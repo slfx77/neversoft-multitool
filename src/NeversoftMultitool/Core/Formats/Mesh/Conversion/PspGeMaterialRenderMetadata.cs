@@ -21,6 +21,10 @@ public sealed record PspGeMaterialRenderMetadata(
     public bool BaseTextureDecoded { get; init; }
 
     public bool BaseTextureBound { get; init; }
+
+    /// <summary>Every source draw using this material supplies valid authored vertex normals.</summary>
+    internal bool HasAuthoredNormals { get; init; }
+
     public string PortableAppearance => "base_texture_approximation";
 
     /// <summary>

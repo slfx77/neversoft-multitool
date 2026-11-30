@@ -16,12 +16,17 @@ internal static class PspRemixSkaterModel
         token.ThrowIfCancellationRequested();
         var selection = actor.Model ?? throw new InvalidDataException($"No supported Remix outfit for '{actor.Name}'.");
         if (Directory.Exists(selection.Owner))
+        {
             return Compose(new PspRemixParkSources(selection.Owner), selection, token);
+        }
         var archive = ArchiveAssetBackend.TryOpen(selection.Owner)
             ?? throw new InvalidDataException("The selected Remix disc could not be reopened.");
         using (archive.FileSystem)
         {
-            if (!PspRemixParkSources.IsDisc(archive)) throw new InvalidDataException("Invalid Remix disc.");
+            if (!PspRemixParkSources.IsDisc(archive))
+            {
+                throw new InvalidDataException("Invalid Remix disc.");
+            }
             return Compose(new PspRemixParkSources(archive), selection, token);
         }
     }
@@ -40,7 +45,9 @@ internal static class PspRemixSkaterModel
         if (rig is not { Version: 2, Bones.Length: > 0 } || animation.BoneTracks.Length != rig.Bones.Length ||
             !SkaCompressedParser.IsThug2LooseFamily(animation.Version, animation.Flags) ||
             !float.IsFinite(animation.Duration) || animation.Duration <= 0)
+        {
             throw new InvalidDataException("The authored Remix shop animation does not address its original rig.");
+        }
 
         var document = new ModelDocument
         {
@@ -61,23 +68,52 @@ internal static class PspRemixSkaterModel
             var board = part.Slot == "board";
             var mesh = board ? PspRemixSkaterBoardArt.Read(source, outfit, Read, token) : PspGeMeshFile.Parse(source);
             if (!PspCutSkinRigResolver.HasCompleteCompatibleJointRange(mesh, rig.Bones.Length))
+            {
                 throw new InvalidDataException($"'{skinPath}' has a GE bone palette outside the declared shop rig.");
+            }
             var firstTexture = document.Textures.Count;
+            var firstMaterial = document.Materials.Count;
             XbxGeometryWriter.AppendExplicitSkinPart(document, mesh.Scene, mesh.ResolveTexture,
                 board ? Thug2XbxSkaterModel.BoardPrefix : Thug2XbxSkaterModel.BodyPrefix, 0, rig, binds, token);
+            RecordAuthoredNormals(document, mesh, firstMaterial, token);
             PspGeMipChainExport.Attach(document, mesh, firstTexture);
         }
         var removal = sidecars.Aggregate(0u, (mask, cas) => mask | cas.RemovalMask);
         if (sidecars.Any(cas => cas.Entries.Any(entry => (entry.Mask & removal) != 0)))
+        {
             throw new InvalidDataException("This Remix outfit requires active CAS polygon removal on its GE parts.");
+        }
         var idle = Thug2XbxShopPose.Apply(animation, rig, profile.Stance.Key, token);
         SkaAnimationWriter.PopulateSkaAnimations(document, 0, [(motion.ClipName, idle)], preserveConstantChannels: true);
         if (document.Animations is not [var action] || !action.Channels.Any(channel => channel.KeyCount > 0))
+        {
             throw new InvalidDataException("The original Remix action contains no bound channels.");
+        }
         document.NativeMetadata.Add(new Thug2XbxSkaterMetadata(profile.Id, motion.ClipName, animation.Duration, IsRemixPsp: true));
         return document;
 
         byte[] Read(string path) => PspRemixSkaterSelection.ReadAsset(sources, path, token);
     }
 
+    private static void RecordAuthoredNormals(ModelDocument document, PspGeMeshFile mesh, int firstMaterial,
+        CancellationToken token)
+    {
+        var authored = mesh.Scene.Sectors.SelectMany(sector => sector.Meshes)
+            .GroupBy(draw => draw.MaterialChecksum)
+            .Where(group => group.All(draw => draw.Vertices.All(HasAuthoredNormal)))
+            .Select(group => group.Key)
+            .ToHashSet();
+        for (var index = firstMaterial; index < document.Materials.Count; index++)
+        {
+            token.ThrowIfCancellationRequested();
+            var metadata = document.Materials[index].NativeMetadata;
+            if (metadata is [PspGeMaterialRenderMetadata state] && authored.Contains(state.Checksum))
+            {
+                metadata[0] = state with { HasAuthoredNormals = true };
+            }
+        }
+    }
+
+    private static bool HasAuthoredNormal(XbxVertex vertex) =>
+        vertex.HasNormal && vertex.Normal.LengthSquared() is > .000001f and < float.PositiveInfinity;
 }

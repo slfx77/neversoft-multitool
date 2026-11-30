@@ -14,6 +14,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 public sealed class P8Ps3SkinAlphaTests(TestPaths paths)
 {
+    private const uint AdamsOpaqueTextureBlendMaterial = 0xD2BC2C44;
+
     [Theory]
     [InlineData(0x0Du, 0u, 20, ModelAlphaMode.Mask, true)]
     [InlineData(0x0Du, 3u, 0, ModelAlphaMode.Blend, true)]
@@ -47,6 +49,10 @@ public sealed class P8Ps3SkinAlphaTests(TestPaths paths)
         var scene = Adapt(document);
         var prepared = Assert.Single(scene.Materials);
         Assert.Equal((SceneAlphaMode)expectedMode, prepared.AlphaMode);
+        Assert.Equal(testEnabled && expectedMode == ModelAlphaMode.Blend ? cutoff / 255f : (float?)null,
+            prepared.BlendAlphaCutoff);
+        Assert.Equal(testEnabled && expectedMode == ModelAlphaMode.Mask ? SceneMaskEdge.Exact : SceneMaskEdge.Smoothed,
+            prepared.MaskEdge);
         Assert.Equal(1f, prepared.BaseColor.W);
         Assert.All(Assert.Single(Assert.Single(scene.Meshes).Primitives).Vertices,
             vertex => Assert.Equal(1f, vertex.Color.W));
@@ -100,13 +106,18 @@ public sealed class P8Ps3SkinAlphaTests(TestPaths paths)
     }
 
     [CorpusTheory]
-    [InlineData(false, "Nyjah Huston", 0u, 20, new uint[] { 0x454861C7, 0x89F8BC6C, 0xFEFF8CFA })]
-    [InlineData(false, "Bob Burnquist", 3u, 0, new uint[] { 0x2971F3F7, 0xFED0D26C })]
-    [InlineData(true, "Tony Hawk", 3u, 0, new uint[] { 0x3BD0EBD9, 0xBECB1113, 0x4CD7DB4F })]
-    [InlineData(true, "Nyjah Huston", 0u, 20, new uint[] { 0x454861C7, 0x89F8BC6C, 0xFEFF8CFA })]
-    public void OriginalHairAndLensesReachBothStaticAndPosedNativeMaterials(bool xbox360, string actorName,
-        uint blend, byte cutoff, uint[] checksums)
+    [InlineData(false, "Nyjah Huston", 0u, 20, 0x0Du, new uint[] { 0x454861C7, 0x89F8BC6C, 0xFEFF8CFA })]
+    [InlineData(false, "Bob Burnquist", 3u, 0, 0x0Du, new uint[] { 0x2971F3F7, 0xFED0D26C })]
+    [InlineData(true, "Tony Hawk", 3u, 0, 0x0Du, new uint[] { 0x3BD0EBD9, 0xBECB1113, 0x4CD7DB4F })]
+    [InlineData(true, "Nyjah Huston", 0u, 20, 0x0Du, new uint[] { 0x454861C7, 0x89F8BC6C, 0xFEFF8CFA })]
+    [InlineData(false, "Lyn-z Adams Hawkins", 3u, 16, 0x0Bu,
+        new uint[] { AdamsOpaqueTextureBlendMaterial, 0xD50C4BC3, 0xA831A97F })]
+    [InlineData(false, "Lyn-z Adams Hawkins", 3u, 32, 0x0Bu,
+        new uint[] { 0x0E7B3089, 0xE71895BC, 0xE07551A5, 0x7E11C406, 0x797C001F, 0x97726133, 0x0916F490 })]
+    public void OriginalCoverageReachesBothStaticAndPosedNativeMaterials(bool xbox360, string actorName,
+        uint blend, byte cutoff, uint flags, uint[] checksums)
     {
+        ArgumentNullException.ThrowIfNull(checksums);
         var token = TestContext.Current.CancellationToken;
         var actor = Entry(actorName, xbox360, token);
         var source = new MeshModelParser().Parse(new MeshImportRequest
@@ -134,16 +145,17 @@ public sealed class P8Ps3SkinAlphaTests(TestPaths paths)
                 : (Assert.IsType<NextGenPs3MaterialInfo>(material.NextGenPs3).ShaderChecksum, material.NextGenPs3!.RenderState);
             Assert.Equal(0x852105C8u, shader);
             Assert.Equal(1u, state[0]);
-            Assert.Equal(0x0Du, state[1]);
+            Assert.Equal(flags, state[1]);
             Assert.Equal(blend, state[4]);
             Assert.Equal((uint)cutoff, state[xbox360 ? 6 : 5] >> 24);
             if (actorName == "Tony Hawk")
             {
                 Assert.Equal(0x318D4B77u, material.Passes[0].TextureChecksum);
             }
-            AssertOriginalMaterial(source, index, blend, cutoff);
+            var hasTransparentTexels = checksum != AdamsOpaqueTextureBlendMaterial;
+            AssertOriginalMaterial(source, index, blend, cutoff, hasTransparentTexels);
             AssertNativeMaterial(source, still, index);
-            AssertOriginalMaterial(posed, index, blend, cutoff);
+            AssertOriginalMaterial(posed, index, blend, cutoff, hasTransparentTexels);
             AssertNativeMaterial(posed, scene!, index);
         }
 
@@ -170,7 +182,8 @@ public sealed class P8Ps3SkinAlphaTests(TestPaths paths)
         }
     }
 
-    private static void AssertOriginalMaterial(SourceDocument source, int index, uint blend, byte cutoff)
+    private static void AssertOriginalMaterial(SourceDocument source, int index, uint blend, byte cutoff,
+        bool hasTransparentTexels)
     {
         var material = source.Materials[index];
         Assert.Equal(blend == 3 ? ModelAlphaMode.Blend : ModelAlphaMode.Mask, material.AlphaMode);
@@ -183,7 +196,7 @@ public sealed class P8Ps3SkinAlphaTests(TestPaths paths)
         using var image = Image.Load<Rgba32>(texture.PngBytes!);
         var pixels = new Rgba32[image.Width * image.Height];
         image.CopyPixelDataTo(pixels);
-        Assert.Contains(pixels, pixel => pixel.A < 255);
+        Assert.Equal(hasTransparentTexels, pixels.Any(pixel => pixel.A < 255));
         Assert.Contains(pixels, pixel => pixel.A > 0);
         var draws = source.Meshes.SelectMany(mesh => mesh.Primitives).Where(p => p.MaterialIndex == index).ToArray();
         Assert.NotEmpty(draws);
@@ -196,6 +209,12 @@ public sealed class P8Ps3SkinAlphaTests(TestPaths paths)
         var actual = scene.Materials[index];
         Assert.Equal((SceneAlphaMode)expected.AlphaMode, actual.AlphaMode);
         Assert.Equal(expected.AlphaCutoff, actual.AlphaCutoff);
+        var alpha = Assert.Single(expected.NativeMetadata.OfType<NextGenSkinAlphaMetadata>());
+        var exactTest = alpha.Profile == XbxNativeSkinProfile.LaterPs3 && alpha.AlphaTestEnabled;
+        Assert.Equal(exactTest && expected.AlphaMode == ModelAlphaMode.Blend ? expected.AlphaCutoff : (float?)null,
+            actual.BlendAlphaCutoff);
+        Assert.Equal(exactTest && expected.AlphaMode == ModelAlphaMode.Mask ? SceneMaskEdge.Exact : SceneMaskEdge.Smoothed,
+            actual.MaskEdge);
         Assert.Equal(1f, actual.BaseColor.W);
         Assert.Equal(source.Textures[expected.TextureIndex!.Value].PngBytes,
             scene.Images[actual.Texture!.Value.ImageIndex].CopyContent());
@@ -219,8 +238,6 @@ public sealed class P8Ps3SkinAlphaTests(TestPaths paths)
         Assert.Equal(original.OriginalDiffuseAlpha, extras.GetProperty("originalDiffuseAlpha").GetSingle());
         Assert.Equal(original.AlphaTestEnabled, Assert.IsType<bool>(exported["alphaTestEnabled"]));
         Assert.Equal(original.CutoffByte, Assert.IsType<byte>(exported["cutoffByte"]));
-        // Mixed state is retained for the native consumer. This is not a claim
-        // that the pinned stock shader already executes a separate test during blending.
     }
 
     private P8SkaterCatalog.Entry Entry(string name, bool xbox360, CancellationToken token)
