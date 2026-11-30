@@ -7,7 +7,7 @@ The supplied corpus has 197 intact native J2ME packages, one N-Gage package, and
 | Family | Available now | Limits and follow-up |
 | --- | --- | --- |
 | All native J2ME titles | JAR listing, CRC-checked reading, extraction, shared filesystem access, and PNG/BMP/static GIF Texture-tab previews / image CLI | Resource-specific behavior is listed below |
-| Pro Skater 4 J2ME | `thps4-j2me-sprites` exports 230 sprites and 64 sequences from seven valid sets; `thps4-j2me-scene` exports both baked backgrounds, normal-rider pose layers and ten constructor draw-slot bindings | Seven BOX files have inconsistent declared lengths and are reported; caller-driven animation timing remains documented separately |
+| Pro Skater 4 J2ME | `thps4-j2me-sprites` exports all 287 visible sprites and 80 sequences directly from the retail JAR; `thps4-j2me-scene` exports both baked backgrounds, normal-rider pose layers and ten constructor draw-slot bindings | Two source clips are empty. Gameplay chooses the sequence and controls its timing |
 | Underground / Level Pack | Screen-engine sprites/animation and ten unique scenes/733 placements; GameMIDlet sprites plus all seven scene tables/587 placements/220 background segments per release; `--render` exports verified authored spawn views; OTA and MIDI SoundFont preview/WAV synthesis; `--embedded-audio` preserves class-embedded effects | Menu records; gameplay state is separate from the defined asset views |
 | American Wasteland J2ME | `thaw-graph --resolve` closes all 42/41 graphs; `thaw-scene --milliseconds` exports all six levels with native timed prop selection; `thaw-animation` exports authored skater poses and selected time states; MIDI SoundFont synthesis | Companion-aware graph browsing directly inside the JAR and documented scene-state fidelity |
 | Downhill Jam J2ME | `dhj-scene` exports all ten textured tracks, 1,118 placements and separate skies; `mascot-model` exports all 256 static models and explicit MTRA source-frame poses with authored normals; `dhj-animation` exports selected rider/prop source-tick histories; AMR/MP3 conversion and MIDI SoundFont synthesis | Native lighting/blending and modified-UTF8 language tables |
@@ -42,8 +42,8 @@ NeversoftMultitool image original.jar -o output/mobile-images
 NeversoftMultitool j2me-images original.jar -o output/packed-images
 NeversoftMultitool thug-sprites path/to/anim.anm -o output/thug-sprites
 NeversoftMultitool thug-scene path/to/levels.lvl -o output/thug-scenes
-NeversoftMultitool thps4-j2me-sprites path/to/THPS4/Contents -o output/thps4-sprites
-NeversoftMultitool thps4-j2me-scene path/to/THPS4/Contents -o output/thps4-scenes
+NeversoftMultitool thps4-j2me-sprites path/to/THPS4.jar -o output/thps4-sprites
+NeversoftMultitool thps4-j2me-scene path/to/THPS4.jar -o output/thps4-scenes
 NeversoftMultitool thug-gamemidlet path/to/GameMIDlet/Contents --embedded-audio -o output/gamemidlet
 NeversoftMultitool thug-gamemidlet-scene path/to/GameMIDlet/Contents --render -o output/gamemidlet-scenes
 NeversoftMultitool p8-scene path/to/Project8/original.jar -o output/p8-scenes

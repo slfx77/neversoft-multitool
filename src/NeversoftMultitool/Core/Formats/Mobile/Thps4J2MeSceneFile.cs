@@ -10,6 +10,8 @@ public sealed class Thps4J2MeSceneFile
     public const int Width = 176;
     public const int Height = 208;
     private static readonly string[] RiderResourceStems = ["tl", "tr"];
+    private const string SpriteLoaderHash = "8b339cb55ce726e07ea59cb50344d4da16ef595882e7d05c1b98b7a0c3ed8b85";
+    private const string SpriteDrawHash = "ecc70b6aa85f3ad454c33ca23b15e6c3348408405a165ac1f0c1ac9a3c1cc1c7";
     public const int ResetWorldX = 27;
     public const int ResetWorldY = 75;
     public const int RiderAnchorX = ResetWorldX - 20 + 30;
@@ -20,13 +22,17 @@ public sealed class Thps4J2MeSceneFile
     private static readonly (string Name, string Hash)[] RevisionClasses =
     [
         ("c.class", "554fef7f07fd10800d45e43077d0f4184c4997a91dd8c6e4dfece4ef006f805c"),
-        ("i.class", "8b339cb55ce726e07ea59cb50344d4da16ef595882e7d05c1b98b7a0c3ed8b85"),
-        ("j.class", "ecc70b6aa85f3ad454c33ca23b15e6c3348408405a165ac1f0c1ac9a3c1cc1c7"),
+        ("i.class", SpriteLoaderHash),
+        ("j.class", SpriteDrawHash),
         ("k.class", "9510e2e859edcc7b3781a057ef98f345ebfdf437ab7f219383d983312a2e6c68"),
         ("d.class", "f71f8b27a9ac0dd4b81acbec35d094e08567d3d6bc59e9c4033d5401d725da75"),
         ("THPS4.class", "a2b57d6d59f26fb1a90a5f0e70db2d82d61deaaf3be3b5d4d548ed8d56b96acb"),
         ("b.class", "2a0e46c1f0344f1c79f3d2117372344cd14b5f4541d14274b3202d359e7a724b")
     ];
+
+    internal static bool HasOriginalSpriteReader(AssetSource source) =>
+        source.TryReadRelativeCompanion("i.class") is { } loader && Hash(loader) == SpriteLoaderHash &&
+        source.TryReadRelativeCompanion("j.class") is { } draw && Hash(draw) == SpriteDrawHash;
 
     private Thps4J2MeSceneFile(byte[][] backgrounds, Thps4J2MeSpriteFile[] riders,
         IReadOnlyList<Thps4J2MeSceneSource> sources)
@@ -60,9 +66,9 @@ public sealed class Thps4J2MeSceneFile
         new Thps4J2MeDrawSlot(7, "sc", "UI", "0", "0", "!THPS4.B", "aY", "runtime mode",
             "constructor frame and visibility depend on runtime state"),
         new Thps4J2MeDrawSlot(8, "ss<selected+1>l", "special rider", "0", "80", "false", "0", "selected special/facing",
-            "seven special BOX sets are damaged; no repair or animation validity is inferred"),
+            "special rider selected by gameplay"),
         new Thps4J2MeDrawSlot(9, "ss<selected+1>r", "special rider", "0", "80", "false", "0", "selected special/facing",
-            "seven special BOX sets are damaged; no repair or animation validity is inferred")
+            "special rider selected by gameplay")
     ]);
 
     public static Thps4J2MeSceneFile Read(string directory, CancellationToken token = default)
