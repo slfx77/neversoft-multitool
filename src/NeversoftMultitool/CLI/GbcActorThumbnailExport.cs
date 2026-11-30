@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Gbc;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.CLI;
@@ -10,7 +11,15 @@ internal static class GbcActorThumbnailExport
     internal static async Task<int> RunAsync(string install, string directory, int size, TextWriter output,
         TextWriter error, CancellationToken token)
     {
-        var cards = Read(install, token);
+        var cards = Read(install, token).Select(card => (card.Id, card.Image)).ToList();
+        if (cards.Count == 0)
+        {
+            foreach (var actor in PspProject8SkaterPortraits.ReadInstall(install, token))
+            {
+                cards.Add((actor.Id, PspProject8SkaterPortraits.ReadImage(actor.Artwork, token)));
+            }
+        }
+
         if (cards.Count == 0)
         {
 #if WINDOWS_GUI

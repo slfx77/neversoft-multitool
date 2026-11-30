@@ -214,6 +214,11 @@
                 <SelectorBarItem x:Name="View3DItem" AutomationProperties.AutomationId="View3DItem"
                                  loc:LiveText.Keys="Text=UI.View3D;AutomationProperties.Name=UI.View3D" />
               </SelectorBar>
+              <ComboBox x:Name="MapStateSelector"
+                        Visibility="Collapsed"
+                        SelectionChanged="MapStateSelector_SelectionChanged"
+                        AutomationProperties.AutomationId="Levels.Map.State"
+                        loc:LiveText.Keys="AutomationProperties.Name=Levels.MapState.Label" />
             </StackPanel>
 
           </Grid>

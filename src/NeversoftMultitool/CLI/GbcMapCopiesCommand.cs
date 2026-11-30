@@ -13,7 +13,7 @@ namespace NeversoftMultitool.CLI;
 /// <summary>Exports authored THPS3 map-copy records and their isolated effects on initial source maps.</summary>
 public static class GbcMapCopiesCommand
 {
-    internal const int ContextCount = 21;
+    internal const int ContextCount = Copies.ContextCount;
     internal const int ExportByteLimit = 32 * 1024 * 1024;
     internal const string Scope =
         "Contexts 0..19 each apply one authored map-copy record to its level's initial source maps. Context 20 applies the 53 source-generated level-2 descriptors in order. These are isolated source-map previews; trigger satisfaction, task allocation, scheduler timing, live sprites and palette effects are not inferred.";
@@ -52,7 +52,7 @@ public static class GbcMapCopiesCommand
             var rom = new byte[(int)handle.Length];
             handle.ReadExactly(rom);
             var copies = Copies.Load(rom, token);
-            var levels = GbcThps3LevelCatalog.Load(rom, token);
+            var levels = copies.LevelCatalog;
             var root = Path.GetFullPath(outputDirectory ?? Path.Combine("TestOutput", "gbc-map-copies"));
             var protection = SourceSafeOutputFile.PrepareSources(AdjacentSources(input, token), token);
             var files = new List<(string Path, byte[] Bytes)>();
@@ -73,8 +73,8 @@ public static class GbcMapCopiesCommand
             foreach (var index in Enumerable.Range(context ?? 0, context is null ? ContextCount : 1))
             {
                 token.ThrowIfCancellationRequested();
-                var generated = index == 20;
-                var levelIndex = generated ? 2 : copies.Descriptors[index].LevelIndex;
+                var generated = index == Copies.DescriptorCount;
+                var levelIndex = copies.GetContextLevel(index);
                 var level = levels.Levels[levelIndex];
                 if (!levelOwners.ContainsKey(levelIndex))
                 {
@@ -94,27 +94,17 @@ public static class GbcMapCopiesCommand
                             level.Setup.RomOffset, setupBytes, Hash(setupBytes)), streams));
                 }
                 var prefix = $"context_{index:D2}";
-                var initial = copies.CreateInitialWram(levelIndex, token);
-                var state = (byte[])initial.Clone();
                 var steps = new List<Step>();
                 var descriptors = new List<byte>();
-                foreach (var ordinal in Enumerable.Range(0, generated ? copies.GeneratedDescriptors.Count : 1))
+                var (initial, state) = copies.ProjectContext(index, token, step =>
                 {
-                    token.ThrowIfCancellationRequested();
-                    var raw = Convert.FromHexString(generated
-                        ? copies.GeneratedDescriptors[ordinal].RawHex : copies.Descriptors[index].RawHex);
-                    descriptors.AddRange(raw);
-                    if (generated) raw.CopyTo(state, 0x9D2);
-                    var before = Hash(state);
-                    var result = generated
-                        ? copies.ApplyGeneratedDescriptor(ordinal, state, token: token)
-                        : copies.ApplyDescriptor(index, state, token: token);
-                    state = result.ReadWram();
-                    steps.Add(new Step(ordinal, generated ? 0xC9D2 : copies.Descriptors[index].Source.Address,
-                        Convert.ToHexStringLower(raw), generated, result.CellCount, before, Hash(state),
+                    var result = step.Copy;
+                    descriptors.AddRange(step.Descriptor);
+                    steps.Add(new Step(step.Ordinal, result.DescriptorAddress,
+                        Convert.ToHexStringLower(step.Descriptor), generated, result.CellCount, Hash(step.Before), Hash(step.After),
                         result.InitialWramBank, result.FinalWramBank, result.StackPointerDelta,
                         result.ReturnedRegisters, result.Actions));
-                }
+                });
 
                 var visual = Copies.ReadVisualMap(state, (ushort)level.WidthMetatiles, (ushort)level.HeightMetatiles);
                 var collision = Copies.ReadCollisionMap(state, (ushort)level.WidthMetatiles, (ushort)level.HeightMetatiles);

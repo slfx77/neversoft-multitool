@@ -16,8 +16,9 @@ internal static class PspProject8ParkPackage
     private const string PackagePath = "pak/qb.pak.psp";
     private const long MaximumScriptBytes = 4 * 1024 * 1024;
 
-    internal static (QbFile Manifest, QbFile Menu)? ReadScripts(PspRemixParkSources sources, CancellationToken token) =>
-        Read(sources, true, token) is { Menu: { } menu } files ? (files.Manifest, menu) : null;
+    internal static (QbFile Manifest, QbFile Menu)? ReadScripts(PspRemixParkSources sources, CancellationToken token,
+        string manifestPath = ManifestPath, string menuPath = MenuPath) =>
+        Read(sources, true, token, manifestPath, menuPath) is { Menu: { } menu } files ? (files.Manifest, menu) : null;
 
     /// <summary>Raw level composition needs only the manifest, not a working frontend menu.</summary>
     internal static QbFile? ReadManifest(PspRemixParkSources sources, CancellationToken token) =>
@@ -26,7 +27,8 @@ internal static class PspProject8ParkPackage
     internal static PspProject8ParkArtwork? ReadArtwork(PspRemixParkSources sources, CancellationToken token) =>
         PspProject8ParkArtwork.Create(sources, token);
 
-    private static Scripts? Read(PspRemixParkSources sources, bool includeMenu, CancellationToken token)
+    private static Scripts? Read(PspRemixParkSources sources, bool includeMenu, CancellationToken token,
+        string manifestPath = ManifestPath, string menuPath = MenuPath)
     {
         token.ThrowIfCancellationRequested();
         try
@@ -35,14 +37,19 @@ internal static class PspProject8ParkPackage
             {
                 // A present original PAK/PAB is authoritative. A damaged or incomplete
                 // pair cannot be completed from a separately extracted script generation.
-                return ReadPackage(package, includeMenu, token);
+                return ReadPackage(package, opened =>
+                {
+                    var first = ReadMember(opened, manifestPath, token);
+                    var second = first != null && includeMenu ? ReadMember(opened, menuPath, token) : null;
+                    return first != null && (!includeMenu || second != null) ? new Scripts(first, second) : null;
+                }, token);
             }
             if (!sources.IsLoose)
             {
                 return null;
             }
-            var manifest = ReadExpanded(ManifestPath);
-            var menu = includeMenu ? ReadExpanded(MenuPath) : null;
+            var manifest = ReadExpanded(manifestPath);
+            var menu = includeMenu ? ReadExpanded(menuPath) : null;
             return manifest != null && (!includeMenu || menu != null) ? new Scripts(manifest, menu) : null;
 
             QbFile? ReadExpanded(string path)
@@ -60,14 +67,6 @@ internal static class PspProject8ParkPackage
             return null;
         }
     }
-
-    private static Scripts? ReadPackage(AssetSource source, bool includeMenu, CancellationToken token)
-        => ReadPackage(source, package =>
-        {
-            var manifest = ReadMember(package, ManifestPath, token);
-            var menu = manifest != null && includeMenu ? ReadMember(package, MenuPath, token) : null;
-            return manifest != null && (!includeMenu || menu != null) ? new Scripts(manifest, menu) : null;
-        }, token);
 
     /// <summary>
     ///     Borrows the caller's physical/member source and owns only its opened PAK.

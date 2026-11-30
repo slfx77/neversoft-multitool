@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
+using NeversoftMultitool.Core.Rendering.Level2d;
 using NeversoftMultitool.Tests.Helpers;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
@@ -30,10 +31,38 @@ public sealed class GbcMapCopiesCommandTests(TestPaths paths)
     {
         WithSource((root, input, original) =>
         {
+            var token = TestContext.Current.CancellationToken;
             var output = Path.Combine(root, "export");
-            Assert.Equal(0, GbcMapCopiesCommand.Execute(input, index, output, TestContext.Current.CancellationToken));
+            Assert.Equal(0, GbcMapCopiesCommand.Execute(input, index, output, token));
             Verify(output, original, index);
             Assert.Equal(2, Directory.GetFiles(output, "*.png", SearchOption.AllDirectories).Length);
+
+            var levels = GbcLevel2DSource.LoadLevels(original, token);
+            var contexts = levels.SelectMany(level => level.MapCopyStates).ToArray();
+            Assert.Equal(Enumerable.Range(0, 21), contexts.Select(state => state.MapCopyContext!.Value).Order());
+            var selectedLevel = levels[index == 0 ? 1 : 2];
+            var selected = Assert.Single(selectedLevel.MapCopyStates, state => state.MapCopyContext == index);
+            Assert.Equal(index == 20, selected.IsGeneratedCopy);
+            Assert.EndsWith($"_copy_{index:D2}{GbcLevel2DSource.EntrySuffix}", selected.EntryName);
+
+            var contextDirectory = Path.Combine(output, $"context_{index:D2}");
+            var export = Path.Combine(root, "selected-map.png");
+            selected.WritePng(Level2DLayer.Art, export, [input], token);
+            using var actual = Image.Load<Rgba32>(export);
+            using var expected = Image.Load<Rgba32>(Path.Combine(contextDirectory, "background.png"));
+            var actualPixels = new byte[actual.Width * actual.Height * 4];
+            var expectedPixels = new byte[expected.Width * expected.Height * 4];
+            actual.CopyPixelDataTo(actualPixels);
+            expected.CopyPixelDataTo(expectedPixels);
+            Assert.Equal((expected.Width, expected.Height), (actual.Width, actual.Height));
+            Assert.Equal(expectedPixels, actualPixels);
+
+            var diagnostic = selected.Render(Level2DLayer.CollisionDiagnostic, token);
+            Assert.NotNull(diagnostic);
+            using var collision = Image.Load<Rgba32>(Path.Combine(contextDirectory, "collision-diagnostic.png"));
+            var collisionPixels = new byte[collision.Width * collision.Height * 4];
+            collision.CopyPixelDataTo(collisionPixels);
+            Assert.Equal(collisionPixels, diagnostic.Value.Rgba);
             Assert.Equal(original, File.ReadAllBytes(input));
         });
     }

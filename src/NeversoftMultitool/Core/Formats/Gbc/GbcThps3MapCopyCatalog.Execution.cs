@@ -2,6 +2,43 @@ namespace NeversoftMultitool.Core.Formats.Gbc;
 
 public sealed partial class GbcThps3MapCopyCatalog
 {
+    internal int GetContextLevel(int context)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(context);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(context, ContextCount);
+        return context == DescriptorCount ? GeneratedProgram.LevelIndex : Descriptors[context].LevelIndex;
+    }
+
+    internal (byte[] InitialWram, byte[] ResultingWram) ProjectContext(int context, CancellationToken token,
+        Action<ProjectionStep>? observeStep = null)
+    {
+        var initial = CreateInitialWram(GetContextLevel(context), token);
+        var generated = context == DescriptorCount;
+        var state = generated ? (byte[])initial.Clone() : initial;
+        var stepCount = generated ? GeneratedDescriptors.Count : 1;
+        for (var ordinal = 0; ordinal < stepCount; ordinal++)
+        {
+            token.ThrowIfCancellationRequested();
+            var raw = Convert.FromHexString(generated ? GeneratedDescriptors[ordinal].RawHex : Descriptors[context].RawHex);
+            if (generated)
+            {
+                raw.CopyTo(state, GeneratedProgram.DescriptorAddress - 0xC000);
+            }
+
+            var result = generated
+                ? ApplyGeneratedDescriptor(ordinal, state, token: token)
+                : ApplyDescriptor(context, state, token: token);
+            var next = result.ReadWram();
+            observeStep?.Invoke(new ProjectionStep(ordinal, raw, state, result, next));
+            state = next;
+        }
+
+        return (initial, state);
+    }
+
+    // The observer consumes the WRAM arrays during the callback, before the next generated descriptor is installed.
+    internal sealed record ProjectionStep(int Ordinal, byte[] Descriptor, byte[] Before, CopyResult Copy, byte[] After);
+
     public CopyResult ApplyDescriptor(int index, ReadOnlySpan<byte> wram, int initialWramBank = 1,
         int cellLimit = 4096, CancellationToken token = default)
     {

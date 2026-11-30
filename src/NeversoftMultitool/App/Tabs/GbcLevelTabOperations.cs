@@ -1,3 +1,4 @@
+using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Rendering.Level2d;
 
@@ -6,11 +7,41 @@ namespace NeversoftMultitool;
 /// <summary>One 2D row per verified cartridge level, with no synthetic mesh counts.</summary>
 internal static class GbcLevelTabOperations
 {
-    public static void ExportPng(MeshFileEntry entry, Level2DLayer layer, string target,
+    public static void ConfigureMapStateSelector(ComboBox selector, GbcLevel2DSource? level)
+    {
+        selector.Items.Clear();
+        if (level is not { MapCopyStates.Count: > 0 })
+        {
+            return;
+        }
+
+        var initial = new ComboBoxItem { Tag = level };
+        LiveText.Bind(initial, ContentControl.ContentProperty, "Levels.MapState.Initial");
+        selector.Items.Add(initial);
+        foreach (var state in level.MapCopyStates)
+        {
+            var item = new ComboBoxItem { Tag = state };
+            if (state.IsGeneratedCopy)
+            {
+                LiveText.Bind(item, ContentControl.ContentProperty, "Levels.MapState.CopySequence");
+            }
+            else
+            {
+                LiveText.Bind(item, ContentControl.ContentProperty, "Levels.MapState.Copy", state.MapCopyContext);
+            }
+            selector.Items.Add(item);
+        }
+        selector.SelectedItem = initial;
+    }
+
+    public static void ExportPng(MeshFileEntry entry, GbcLevel2DSource level, Level2DLayer layer, string target,
         CancellationToken token = default)
     {
-        var level = entry.GbcLevelSource
-                    ?? throw new ArgumentException("Entry is not a source-bound GBC level", nameof(entry));
+        if (entry.GbcLevelSource is not { } initial ||
+            (!ReferenceEquals(initial, level) && !initial.MapCopyStates.Contains(level)))
+        {
+            throw new ArgumentException("The selected GBC map state does not belong to this entry.", nameof(level));
+        }
         var sourcePath = entry.Source.FileSystemPath ?? (entry.Source as ArchiveAssetSource)?.Backend.ArchivePath;
         using var heldSource = sourcePath == null
             ? null

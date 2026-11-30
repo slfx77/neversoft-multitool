@@ -15,6 +15,7 @@ internal static class PspRemixSkaterPortraits
     internal sealed record Actor(string Id, string Name, AssetSource Artwork, string DataDirectory)
     {
         internal PspRemixSkaterSelection? Model { get; init; }
+        internal bool IsProject8 { get; init; }
     }
 
     internal static string? FindOwner(string path)
@@ -60,9 +61,18 @@ internal static class PspRemixSkaterPortraits
     internal static IReadOnlyList<Actor> ReadFolder(string input, CancellationToken token) =>
         FindData(input) is { } root ? Read(new PspRemixParkSources(root), root, root, token) : [];
 
-    internal static IReadOnlyList<Actor> ReadArchive(ArchiveAssetBackend backend, CancellationToken token) =>
-        PspRemixParkSources.IsDisc(backend)
-            ? Read(new PspRemixParkSources(backend), Path.ChangeExtension(backend.ArchivePath, null), backend.ArchivePath, token) : [];
+    internal static IReadOnlyList<Actor> ReadArchive(ArchiveAssetBackend backend, CancellationToken token)
+    {
+        if (!PspRemixParkSources.IsDisc(backend))
+        {
+            return [];
+        }
+
+        var sources = new PspRemixParkSources(backend);
+        var data = Path.ChangeExtension(backend.ArchivePath, null);
+        var remix = Read(sources, data, backend.ArchivePath, token);
+        return remix.Count > 0 ? remix : PspProject8SkaterPortraits.Read(sources, data, token);
+    }
 
     private static List<Actor> Read(PspRemixParkSources sources, string root, string owner, CancellationToken token)
     {

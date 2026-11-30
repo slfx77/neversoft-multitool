@@ -5,7 +5,7 @@ using NeversoftMultitool.Core.Formats.Gbc;
 
 namespace NeversoftMultitool.Core.Rendering.Level2d;
 
-/// <summary>A source-owned initial GBC level background, with a separate native diagnostic where decoded.</summary>
+/// <summary>A source-owned GBC level background, with a separate native diagnostic where decoded.</summary>
 public sealed class GbcLevel2DSource : ILevel2DRegionSource
 {
     public const string EntrySuffix = ".lvl.gbc";
@@ -22,18 +22,20 @@ public sealed class GbcLevel2DSource : ILevel2DRegionSource
 
     private GbcLevel2DSource(int levelIndex, string name, int width, int height, string titleLabel,
         string romSha256, Func<CancellationToken, DecodedImage> renderBackground,
-        Func<CancellationToken, DecodedImage>? renderDiagnostic = null)
+        Func<CancellationToken, DecodedImage>? renderDiagnostic = null, int? mapCopyContext = null)
     {
         LevelIndex = levelIndex;
         DisplayName = name;
         var stem = new string(name.Select(value => char.IsAsciiLetterOrDigit(value)
             ? char.ToLowerInvariant(value)
             : '_').ToArray()).Trim('_');
-        EntryName = $"level_{levelIndex:D2}_{stem}{EntrySuffix}";
+        var stateSuffix = mapCopyContext.HasValue ? $"_copy_{mapCopyContext.Value:D2}" : string.Empty;
+        EntryName = $"level_{levelIndex:D2}_{stem}{stateSuffix}{EntrySuffix}";
         Width = width;
         Height = height;
         TitleLabel = titleLabel;
         RomSha256 = romSha256;
+        MapCopyContext = mapCopyContext;
         _renderBackground = renderBackground;
         _renderDiagnostic = renderDiagnostic;
     }
@@ -46,10 +48,18 @@ public sealed class GbcLevel2DSource : ILevel2DRegionSource
     public string RomSha256 { get; }
     public string DisplayName { get; }
     public IReadOnlyList<Level2DLayer> Layers => _renderDiagnostic == null ? ArtOnly : AvailableLayers;
+    internal int? MapCopyContext { get; }
+    internal bool IsGeneratedCopy => MapCopyContext == GbcThps3MapCopyCatalog.DescriptorCount;
+    internal IReadOnlyList<GbcLevel2DSource> MapCopyStates { get; private init; } = [];
 
     public Level2DRender? Render(Level2DLayer layer)
     {
-        var image = RenderImage(layer, CancellationToken.None);
+        return Render(layer, CancellationToken.None);
+    }
+
+    internal Level2DRender? Render(Level2DLayer layer, CancellationToken token)
+    {
+        var image = RenderImage(layer, token);
         if (image == null)
         {
             return null;
@@ -138,15 +148,37 @@ public sealed class GbcLevel2DSource : ILevel2DRegionSource
             }).ToArray());
         }
 
-        var catalog = GbcThps3LevelCatalog.Load(rom, token);
+        var copies = GbcThps3MapCopyCatalog.Load(rom, token);
+        var catalog = copies.LevelCatalog;
         return Array.AsReadOnly(catalog.Levels.Select(level => new GbcLevel2DSource(level.Index, level.Name,
             level.PixelWidth, level.PixelHeight, "THPS3", catalog.RomSha256,
             cancellation => catalog.RenderBackground(level.Index, cancellation),
             cancellation => catalog.RenderCollisionDiagnostic(level.Index, cancellation))
         {
             BackgroundRegion = (left, top, width, height, destination, cancellation) =>
-                catalog.RenderBackgroundRegion(level.Index, left, top, width, height, destination, cancellation)
+                catalog.RenderBackgroundRegion(level.Index, left, top, width, height, destination, cancellation),
+            MapCopyStates = Array.AsReadOnly(Enumerable.Range(0, GbcThps3MapCopyCatalog.ContextCount)
+                .Where(context => copies.GetContextLevel(context) == level.Index)
+                .Select(context => CreateCopyState(copies, level, context)).ToArray())
         }).ToArray());
+    }
+
+    private static GbcLevel2DSource CreateCopyState(GbcThps3MapCopyCatalog copies, GbcThps3LevelCatalog.Level level,
+        int context)
+    {
+        var catalog = copies.LevelCatalog;
+        return new GbcLevel2DSource(level.Index, level.Name, level.PixelWidth, level.PixelHeight, "THPS3",
+            catalog.RomSha256, token => RenderCopy(false, token), token => RenderCopy(true, token), context);
+
+        DecodedImage RenderCopy(bool collision, CancellationToken token)
+        {
+            var (_, wram) = copies.ProjectContext(context, token);
+            return collision
+                ? catalog.RenderCollisionDiagnosticFromMap(level.Index,
+                    GbcThps3MapCopyCatalog.ReadCollisionMap(wram, level.WidthMetatiles, level.HeightMetatiles), token)
+                : catalog.RenderBackgroundFromMap(level.Index,
+                    GbcThps3MapCopyCatalog.ReadVisualMap(wram, level.WidthMetatiles, level.HeightMetatiles), token);
+        }
     }
 
     /// <summary>Encodes one native-resolution layer into a protected sibling stage before publishing its PNG.</summary>

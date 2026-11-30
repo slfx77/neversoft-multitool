@@ -16,11 +16,17 @@ internal static class PspRemixSkaterRows
         foreach (var candidate in candidates)
         {
             token.ThrowIfCancellationRequested();
-            if (PspRemixSkaterPortraits.FindData(candidate) is not { } data || !found.Add(data))
+            var remix = PspRemixSkaterPortraits.FindData(candidate);
+            var data = remix ?? PspProject8SkaterPortraits.FindData(candidate);
+            if (data is null || !found.Add(data))
             {
                 continue;
             }
-            foreach (var actor in PspRemixSkaterPortraits.ReadFolder(data, token))
+
+            var actors = remix is not null
+                ? PspRemixSkaterPortraits.ReadFolder(data, token)
+                : PspProject8SkaterPortraits.Read(new PspRemixParkSources(data), data, token);
+            foreach (var actor in actors)
             {
                 yield return Create(actor);
             }
@@ -43,7 +49,9 @@ internal static class PspRemixSkaterRows
 
     internal static DecodedImage Read(MeshFileEntry row, int? pixels, CancellationToken token)
     {
-        var portrait = PspRemixSkaterPortraits.ReadImage(row.Source, token);
+        var portrait = row.PspRemixPortrait is { IsProject8: true }
+            ? PspProject8SkaterPortraits.ReadImage(row.Source, token)
+            : PspRemixSkaterPortraits.ReadImage(row.Source, token);
         return pixels is { } size ? ImageThumbnailFitter.Fit(portrait, size, token) : portrait;
     }
 }
