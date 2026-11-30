@@ -1161,7 +1161,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     private static ILevel2DSource? TryCreateLevel2DSource(MeshFileEntry? entry, CancellationToken token)
     {
-        if (entry?.Thps4J2MeLevel is { } handset)
+        if (entry?.HandsetLevel is { } handset)
         {
             return handset;
         }

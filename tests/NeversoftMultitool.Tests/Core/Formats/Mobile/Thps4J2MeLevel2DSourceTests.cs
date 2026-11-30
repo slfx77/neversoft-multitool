@@ -47,7 +47,7 @@ public sealed class Thps4J2MeLevel2DSourceTests(TestPaths paths)
             for (var index = 0; index < parks.Count; index++)
             {
                 var park = parks[index];
-                Assert.Equal(Path.Combine(contents, park.DisplayName + ".png"), park.Background.FileSystemPath);
+                Assert.Equal(Path.Combine(contents, park.DisplayName + ".png"), park.Member.FileSystemPath);
                 Assert.Equal([Level2DLayer.Art], park.Layers);
                 var art = park.Render(Level2DLayer.Art);
                 Assert.NotNull(art);
@@ -56,7 +56,7 @@ public sealed class Thps4J2MeLevel2DSourceTests(TestPaths paths)
                 Assert.Null(park.Render(Level2DLayer.CollisionHeightfield));
                 var thumbnail = park.MakeThumbnail(104, token);
                 Assert.Equal((88, 104), (thumbnail.Width, thumbnail.Height));
-                var facts = new MeshLevelFacts { FileName = park.DisplayName, IsThps4J2MeLevel = true };
+                var facts = new MeshLevelFacts { FileName = park.DisplayName, IsHandsetLevel = true };
                 Assert.True(MeshScanSlicing.Includes(MeshScanSlice.Levels, facts));
                 Assert.False(MeshScanSlicing.Includes(MeshScanSlice.Models, facts));
             }
@@ -73,15 +73,15 @@ public sealed class Thps4J2MeLevel2DSourceTests(TestPaths paths)
         {
             var jar = Path.Combine(root.FullName, "retail-members.jar");
             ZipFile.CreateFromDirectory(contents, jar);
-            IReadOnlyList<Thps4J2MeLevel2DSource> parks;
+            IReadOnlyList<HandsetLevel2DSource> parks;
             using (var fileSystem = ArchiveFileSystem.TryOpen(jar))
             {
                 Assert.NotNull(fileSystem);
                 var archive = ArchiveAssetBackend.TryBorrowLegacy(fileSystem);
                 Assert.NotNull(archive);
                 parks = Thps4J2MeLevel2DSource.ReadArchive(archive, token);
-                Assert.Equal(["alc.png", "cal.png"], parks.Select(park => park.Background.EntryName));
-                Assert.All(parks, park => Assert.Same(archive, Assert.IsType<ArchiveAssetSource>(park.Background).Backend));
+                Assert.Equal(["alc.png", "cal.png"], parks.Select(park => park.Member.EntryName));
+                Assert.All(parks, park => Assert.Same(archive, Assert.IsType<ArchiveAssetSource>(park.Member).Backend));
             }
 
             // Reject replacement of the actual package before writing any output.

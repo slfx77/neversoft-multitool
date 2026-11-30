@@ -133,7 +133,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                 await using var portraitLease = portraitOwner.AcquireLease();
                 return new ThumbnailContent(PspRemixSkaterRows.Read(entry, pixels, token));
             }
-            if (entry.Thps4J2MeLevel is { } handset)
+            if (entry.HandsetLevel is { } handset)
             {
                 return new ThumbnailContent(handset.MakeThumbnail(pixels, token));
             }
