@@ -14,7 +14,8 @@ internal static class XbxSceneMaterials
         RenderMaterial renderMaterial,
         XbxMaterial material,
         MeshChecksumTextureResolver? textureProvider,
-        string? textureNamePrefix, bool windowsShop = false, Thps4PcOutfitOverlay.Variant? outfitTexture = null)
+        string? textureNamePrefix, bool windowsShop = false, Thps4PcOutfitOverlay.Variant? outfitTexture = null,
+        XbxNativeSkinProfile skinProfile = XbxNativeSkinProfile.None)
     {
         if (material.PspGe is { } psp)
         {
@@ -53,10 +54,10 @@ internal static class XbxSceneMaterials
                 material,
                 textureProvider,
                 textureNamePrefix);
-            if (document.NativeSource is XbxSceneNativeSource { IsThawXenPark: true } &&
-                renderMaterial.TextureIndex.HasValue)
+            var isPark = document.NativeSource is XbxSceneNativeSource { IsThawXenPark: true };
+            if (renderMaterial.TextureIndex.HasValue && (isPark || skinProfile == XbxNativeSkinProfile.ThawXen))
             {
-                ApplyThawXenParkBaseAlpha(renderMaterial, xen);
+                ApplyThawXenBaseAlpha(renderMaterial, xen, isPark);
             }
             return;
         }
@@ -90,21 +91,21 @@ internal static class XbxSceneMaterials
         }
     }
 
-    private static void ApplyThawXenParkBaseAlpha(RenderMaterial material, ThawXenV3MaterialInfo source)
+    private static void ApplyThawXenBaseAlpha(RenderMaterial material, ThawXenV3MaterialInfo source, bool isPark)
     {
         if (source.SourcePasses is not [{ SourceIndex: 0, IsColorPass: true } first, ..])
         {
             return;
         }
-        // The low 16 bits match the Windows base blend mode for all 2,330 paired
-        // Santa Monica/Beverly Hills materials. Later passes retain their own state.
+        // The base blend mode matches Windows on the two qualified parks and on all 231
+        // mode-5 draws in the paired retail skins. Auxiliary passes carry separate blend words.
         var blend = first.RawBlendWord & 0xFFFF;
         var cutoff = source.RawCutoffByte;
         if (blend == 5)
         {
             material.AlphaMode = ModelAlphaMode.Blend;
         }
-        else if (blend == 0 && cutoff > 8 && (cutoff & 1) == 0)
+        else if (isPark && blend == 0 && cutoff > 8 && (cutoff & 1) == 0)
         {
             // Portable Windows-equivalent cutoff. Above 8, all 356 paired values
             // equal twice the Windows byte. Xbox byte 8 maps to several thresholds.

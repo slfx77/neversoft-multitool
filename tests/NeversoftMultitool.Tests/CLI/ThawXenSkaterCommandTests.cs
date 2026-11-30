@@ -96,6 +96,11 @@ public sealed class ThawXenSkaterCommandTests(TestPaths paths)
         }
         Assert.True(XbxShopSkaterSceneAdapter.TryAdapt(document, source.DisplayName, out var scene, out var reason, token), reason);
         Assert.Equal("Pro_Idle01", Assert.Single(scene.Animations).Name);
+        var manifest = BlendPackageManifest.FromDocument(document, "hawk.blend");
+        // The face and two overlay draws share the same original head atlas.
+        CheckHeadMaterial(0xA6E85E64, 0, 759, ModelAlphaMode.Opaque, SceneAlphaMode.Opaque);
+        CheckHeadMaterial(0x9254A688, 5, 12, ModelAlphaMode.Blend, SceneAlphaMode.Blend);
+        CheckHeadMaterial(0xA0857C27, 5, 48, ModelAlphaMode.Blend, SceneAlphaMode.Blend);
         var evaluator = ScenePoseEvaluator.CreateRetainingSourceMaterials(scene, token);
         var pose = evaluator.CreateWorkspace(0, token);
         evaluator.EvaluateClip(pose, 0, 0, token);
@@ -103,6 +108,23 @@ public sealed class ThawXenSkaterCommandTests(TestPaths paths)
         Assert.NotNull(bounds);
         Assert.True(XbxShopSkaterPortrait.TryFrame(pose, bounds, 1f, out var frame, token));
         Assert.True(frame.Lens.VerticalExtent < bounds.Maximum.Y - bounds.Minimum.Y);
+
+        void CheckHeadMaterial(uint checksum, uint blendWord, int triangles, ModelAlphaMode portable, SceneAlphaMode native)
+        {
+            var material = Assert.Single(document.Materials, item =>
+                item.NativeMetadata.OfType<ThawXenV3MaterialRenderMetadata>().Any(state => state.Checksum == checksum));
+            var index = document.Materials.IndexOf(material);
+            var state = Assert.IsType<ThawXenV3MaterialRenderMetadata>(Assert.Single(material.NativeMetadata));
+            Assert.Equal(blendWord, state.Passes[0].RawBlendWord);
+            Assert.Equal(8, state.RawCutoffByte);
+            Assert.Equal(0xEA4593D0u, document.Textures[material.TextureIndex!.Value].NativeChecksum);
+            Assert.Equal(triangles, document.Meshes.SelectMany(mesh => mesh.Primitives)
+                .Where(primitive => primitive.MaterialIndex == index).Sum(primitive => primitive.TriangleCount));
+            Assert.Equal(portable, material.AlphaMode);
+            Assert.Equal(native, scene.Materials[index].AlphaMode);
+            Assert.Equal(portable.ToString(), manifest.Materials[index].AlphaMode);
+            Assert.True(manifest.Materials[index].Unlit);
+        }
 
         int Triangles(string prefix) => document.Meshes.Where(mesh => mesh.Name.StartsWith(prefix, StringComparison.Ordinal))
             .SelectMany(mesh => mesh.Primitives).Sum(primitive => primitive.TriangleCount);

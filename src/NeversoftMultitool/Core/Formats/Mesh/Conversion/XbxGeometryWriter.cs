@@ -121,7 +121,7 @@ internal static class XbxGeometryWriter
             if (shop is null)
             {
                 XbxSceneMaterials.Apply(document, document.Materials[documentMaterialIndex], scene.Materials[i],
-                    textureProvider, textureNamePrefix);
+                    textureProvider, textureNamePrefix, skinProfile: scene.NativeSkinProfile);
             }
             else
             {
