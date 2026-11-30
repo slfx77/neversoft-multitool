@@ -4,6 +4,12 @@ The scoped notice below supplements the dependency texts under `LICENSES/nuget/`
 the notices contributed by the pinned Shared projects, and the Blender exporter
 notice under `src/NeversoftMultitool/BlenderExporter/`. It does not replace their terms.
 
+## Application icon
+
+The project author made the skateboard and wrench icon in
+`src/NeversoftMultitool/Assets/AppIcon.png` and `src/NeversoftMultitool/Assets/AppIcon.ico`
+from royalty-free clip art that requires no attribution.
+
 ## Managed dependencies and self-contained runtime
 
 The following MIT-licensed components are used by both the Windows application
