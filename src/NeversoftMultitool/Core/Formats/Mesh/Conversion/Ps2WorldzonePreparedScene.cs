@@ -13,6 +13,8 @@ internal sealed record Ps2WorldzonePreparedScene(
     string SourceName, WorldzoneTimeOfDay TimeOfDay, float CoordinateScale,
     IReadOnlyList<Ps2WorldzonePreparedDraw> Draws)
 {
+    internal Ps2WorldzoneFog? Fog { get; init; }
+
     /// <summary>The separately owned authored sky geometry, outside course bounds and world submission.</summary>
     internal Ps2WorldzonePreparedSky? Sky { get; init; }
 }
@@ -60,6 +62,7 @@ internal sealed record Ps2WorldzonePreparedDraw(
 
     /// <summary>Original bone-free level tree in world space, excluding placed object and sky resources.</summary>
     internal bool IsStaticLevel { get; init; }
+    internal Ps2WorldzoneLeafBounds? Bounds { get; init; }
     internal Ps2WorldzoneReflectionInput? Reflection { get; init; }
 
     /// <summary>Proven passed owner and primary slot; null keeps this draw as a source-order barrier.</summary>

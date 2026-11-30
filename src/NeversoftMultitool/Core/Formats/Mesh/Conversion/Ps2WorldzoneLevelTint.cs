@@ -11,6 +11,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>The selected steady TOD level-colour channel, independent of ambient/directional lighting.</summary>
 internal sealed record Ps2WorldzoneLevelTint(uint Colour, uint LightGroup, uint ResetLightGroup)
 {
+    internal Ps2WorldzoneFog? Fog { get; init; }
+
     private const string Zone = "worlds/worldzones/z_sm/z_sm.pak.ps2";
     private const string ZoneScript = "worlds/worldzones/z_sm/z_sm_scripts.qb.ps2";
     private const string LevelsScript = "scripts/game/levels.qb.ps2";
@@ -127,7 +129,10 @@ internal sealed record Ps2WorldzoneLevelTint(uint Colour, uint LightGroup, uint 
             }
             token.ThrowIfCancellationRequested();
             // 0x1774C4-0x1774E0 packs lev_* with GS-neutral alpha, not ambient RGB.
-            return new Ps2WorldzoneLevelTint(0x80000000u | (uint)b << 16 | (uint)g << 8 | (uint)r, include, reset);
+            return new Ps2WorldzoneLevelTint(0x80000000u | (uint)b << 16 | (uint)g << 8 | (uint)r, include, reset)
+            {
+                Fog = Ps2WorldzoneFog.Read(state)
+            };
         }
         catch (Exception error) when (error is InvalidDataException or ArgumentException or OverflowException
                                       or IndexOutOfRangeException)
