@@ -186,7 +186,7 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
                 var parent = entry is PsxTextureEntry child ? child.Parent : (PsxFileEntry)entry;
                 var index = entry is PsxTextureEntry texture ? texture.Index : 0;
                 var identity = identities[parent];
-                var persistent = identity is not null && parent.Format is not (TextureFileFormat.GbcImages
+                var persistent = identity is not null && parent.Format is not (TextureFileFormat.GbcImages or TextureFileFormat.Thps4J2MeSprites
                     or TextureFileFormat.NdsTextureBank or TextureFileFormat.NextGenTex or TextureFileFormat.Ps3Img);
                 return producer.Produce(parent.Source, identity ?? parent.Source.DisplayName, index, size, persistent,
                     (asset, textureIndex, cancellation) => Decode(asset, textureIndex, parent.Format, cancellation), token);

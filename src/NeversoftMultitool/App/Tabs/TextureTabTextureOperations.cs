@@ -2,6 +2,7 @@ using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Font;
 using NeversoftMultitool.Core.Formats.Gbc;
+using NeversoftMultitool.Core.Formats.Mobile;
 using NeversoftMultitool.Core.Formats.Texture.Gba;
 using NeversoftMultitool.Core.Formats.Texture.N64;
 using NeversoftMultitool.Core.Formats.Texture.Nds;
@@ -47,6 +48,7 @@ internal static class TextureTabTextureOperations
     public static bool IsTextureFile(string path)
     {
         var name = Path.GetFileName(path);
+        if (Thps4J2MeSpriteFile.IsSpriteTable(name)) return true;
         if (InfospaceImageBank.IsCandidateFileName(name))
         {
             return true;
@@ -89,6 +91,7 @@ internal static class TextureTabTextureOperations
 
     public static TextureFileFormat ClassifyFormat(string fileName)
     {
+        if (Thps4J2MeSpriteFile.IsSpriteTable(fileName)) return TextureFileFormat.Thps4J2MeSprites;
         if (InfospaceImageBank.IsCandidateFileName(fileName))
         {
             return TextureFileFormat.InfospaceImages;
@@ -213,6 +216,15 @@ internal static class TextureTabTextureOperations
     public static List<PsxTextureEntry> EnumerateChildren(PsxFileEntry parent)
     {
         var source = parent.Source;
+        if (parent.Format == TextureFileFormat.Thps4J2MeSprites)
+        {
+            return Thps4J2MeTextureSet.Read(source).Select((sprite, index) => new PsxTextureEntry
+            {
+                Parent = parent, NameHash = 0, Index = index, ResolvedName = $"Sprite {sprite.Index}",
+                PaletteType = "RGBA", ImageKind = "sprite", Width = sprite.Width, Height = sprite.Height,
+                SourceFrameIndex = sprite.Index, PixelOriginOffsetX = sprite.X, PixelOriginOffsetY = sprite.Y
+            }).ToList();
+        }
         if (parent.Format == TextureFileFormat.GbcImages)
         {
             return BuildGbcImageEntries(GbcTextureSourceCache.Get(source), parent);
@@ -339,6 +351,13 @@ internal static class TextureTabTextureOperations
         CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        if (format == TextureFileFormat.Thps4J2MeSprites)
+        {
+            var sprites = Thps4J2MeTextureSet.Read(source, token);
+            if ((uint)textureIndex >= sprites.Count) return null;
+            var sprite = sprites[textureIndex];
+            return (sprite.Pixels, sprite.Width, sprite.Height);
+        }
         if (format == TextureFileFormat.GbcImages)
         {
             var catalog = GbcTextureSourceCache.Get(source, token);

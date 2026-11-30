@@ -47,7 +47,7 @@ public sealed class CapabilitiesCommandTests
                 "texture.extract.batch.parallel", "texture.extract.fnt", "texture.extract.gba-image", "texture.extract.gbc-images",
                 "texture.extract.infospace-images", "texture.extract.n64-tex", "texture.extract.nds-texture-bank", "texture.extract.next-gen-tex",
                 "texture.extract.ngc-tex", "texture.extract.ps2-tex", "texture.extract.ps3-img", "texture.extract.psx",
-                "texture.extract.pvr", "texture.extract.standard-image", "texture.extract.thps4-pc-dat-img",
+                "texture.extract.pvr", "texture.extract.standard-image", "texture.extract.thps4-j2me-sprites", "texture.extract.thps4-pc-dat-img",
                 "texture.extract.xbx-family", "texture.extract.xbx-img", "texture.extract.xbx-tex",
                 "video.convert.batch"
             ],
@@ -111,7 +111,7 @@ public sealed class CapabilitiesCommandTests
             .StartsWith("archive.", StringComparison.Ordinal) || item.GetProperty("id").GetString()!
             .StartsWith("texture.", StringComparison.Ordinal) || item.GetProperty("id").GetString() == "bitmap.convert")
             .ToArray();
-        Assert.Equal(38, additions.Length);
+        Assert.Equal(39, additions.Length);
         foreach (var item in additions)
         {
             var id = item.GetProperty("id").GetString()!;
@@ -125,6 +125,7 @@ public sealed class CapabilitiesCommandTests
                 "archive.extract.gob" => ["gfc-companion"],
                 "texture.extract.ps3-img" => ["ps3-vram-companion"],
                 "texture.extract.nds-texture-bank" => ["nds-texture-companions"],
+                "texture.extract.thps4-j2me-sprites" => ["thps4-j2me-sprite-companions"],
                 _ => []
             };
             Assert.Equal(dependencies, item.GetProperty("requiredDependencies").EnumerateArray()

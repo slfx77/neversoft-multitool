@@ -3,6 +3,7 @@ using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gbc;
+using NeversoftMultitool.Core.Formats.Mobile;
 using NeversoftMultitool.Core.Formats.Texture;
 using NeversoftMultitool.Core.Formats.Texture.XbxScene;
 
@@ -130,6 +131,18 @@ internal static class TextureTabFileScanner
                         continue;
                     }
 
+                    if (Thps4J2MeSpriteFile.IsSpriteTable(archiveEntry.Name))
+                    {
+                        try
+                        {
+                            if (Thps4J2MeTextureSet.Read(source, ct).Count == 0) continue;
+                        }
+                        catch (InvalidDataException error)
+                        {
+                            unsupported.Add(new ScanSummaryDialog.UnsupportedFile(archiveEntry.Name, error.Message));
+                            continue;
+                        }
+                    }
                     if (InfospaceImageBank.IsCandidateFileName(archiveEntry.Name) &&
                         !InfospaceImageBank.Parse(source.ReadBytes()).Success)
                     {

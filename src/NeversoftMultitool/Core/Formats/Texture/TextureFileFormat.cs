@@ -43,5 +43,7 @@ internal enum TextureFileFormat
     InfospaceImages,
 
     /// <summary>The loose-file Xbox/PC/next-generation texture family with its original filename-directed parser fallback.</summary>
-    XbxTextureFamily
+    XbxTextureFamily,
+
+    Thps4J2MeSprites
 }

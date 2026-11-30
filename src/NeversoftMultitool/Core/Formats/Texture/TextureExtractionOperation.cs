@@ -1,6 +1,7 @@
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Font;
 using NeversoftMultitool.Core.Formats.Gbc;
+using NeversoftMultitool.Core.Formats.Mobile;
 using NeversoftMultitool.Core.Formats.Texture.Gba;
 using NeversoftMultitool.Core.Formats.Texture.N64;
 using NeversoftMultitool.Core.Formats.Texture.Nds;
@@ -64,6 +65,8 @@ internal sealed class TextureExtractionOperation : IExecutableOperation<TextureE
         {
             return ExtractXbxTextureFamily(entry);
         }
+        if (entry.Format == TextureFileFormat.Thps4J2MeSprites)
+            return Thps4J2MeTextureSet.Export(entry, cancellationToken);
         if (entry.Format == TextureFileFormat.GbcImages)
         {
             return ExtractGbcImages(entry, GbcTextureSourceCache.Get(entry.Source, cancellationToken), outputDir,
