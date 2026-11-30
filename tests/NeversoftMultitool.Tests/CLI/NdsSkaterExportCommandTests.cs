@@ -71,12 +71,41 @@ public sealed class NdsSkaterExportCommandTests(TestPaths paths)
             }
             Assert.NotEmpty(model.LogicalTextures);
             Assert.NotEmpty(model.LogicalSkins);
-            Assert.Equal("Skater selection", Assert.Single(model.LogicalAnimations).Name);
+            var selection = Assert.Single(model.LogicalAnimations);
+            Assert.Equal("Skater selection", selection.Name);
+            CheckHeldSelectionPose(model, selection);
         }
         finally
         {
             directory.Delete(recursive: true);
         }
+    }
+
+    private static void CheckHeldSelectionPose(ModelRoot model, Animation selection)
+    {
+        Assert.All(selection.Channels, channel => Assert.Equal(AnimationInterpolationMode.STEP, channel.TargetNodePath switch
+        {
+            PropertyPath.rotation => channel.GetRotationSampler().InterpolationMode,
+            PropertyPath.translation => channel.GetTranslationSampler().InterpolationMode,
+            PropertyPath.scale => channel.GetScaleSampler().InterpolationMode,
+            _ => throw new InvalidDataException($"Unexpected skater selection channel {channel.TargetNodePath}.")
+        }));
+
+        // Retail head corner bound to joint 11. The GX pose changes visibly from frame 40 to 41.
+        var head = Assert.Single(model.LogicalNodes, node => node.Mesh?.Name == "body_mesh_002");
+        var primitive = Assert.Single(head.Mesh!.Primitives);
+        var positions = primitive.GetVertexAccessor("POSITION").AsVector3Array();
+        var bind = new Vector3(0.13862184f, 2.08967376f, 0.09967037f);
+        var index = Assert.Single(Enumerable.Range(0, positions.Count), i => Vector3.Distance(positions[i], bind) < 1e-6f);
+        Assert.Equal(Vector4.UnitX, primitive.GetVertexAccessor("WEIGHTS_0").AsVector4Array()[index]);
+        var jointIndex = (int)primitive.GetVertexAccessor("JOINTS_0").AsVector4Array()[index].X;
+        var (joint, inverseBind) = head.Skin!.GetJoint(jointIndex);
+        Vector3 Position(float frame) => Vector3.Transform(positions[index], inverseBind * joint.GetWorldMatrix(selection, frame / 30f));
+
+        var frame40 = Position(40f);
+        Assert.InRange(Vector3.Distance(frame40, new Vector3(0.2649383f, 2.0919516f, 0.3385269f)), 0f, .001f);
+        Assert.Equal(frame40, Position(40.5f));
+        Assert.InRange(Vector3.Distance(Position(41f), new Vector3(0.2613243f, 2.0865468f, 0.2944078f)), 0f, .001f);
     }
 
     [Fact]

@@ -249,7 +249,11 @@ internal static class NdsAnimatedModelWriter
 
         var animation = new ModelAnimation { Name = name };
         if (original is not null)
+        {
             animation.NdsSelectionSamples.Add(new ModelJointMatrixSamples(skeletonIndex, times, original));
+        }
+        // The skater selection holds each displayed pose until the next 30 Hz frame.
+        var interpolation = retainSelection ? ModelAnimationInterpolation.Step : ModelAnimationInterpolation.Linear;
         for (var b = 0; b < provenances.Length; b++)
         {
             animation.Channels.Add(new ModelAnimationChannel
@@ -257,6 +261,7 @@ internal static class NdsAnimatedModelWriter
                 SkeletonIndex = skeletonIndex,
                 BoneIndex = b,
                 Property = ModelAnimationProperty.Translation,
+                Interpolation = interpolation,
                 Times = times,
                 Values = translations[b]
             });
@@ -265,6 +270,7 @@ internal static class NdsAnimatedModelWriter
                 SkeletonIndex = skeletonIndex,
                 BoneIndex = b,
                 Property = ModelAnimationProperty.Rotation,
+                Interpolation = interpolation,
                 Times = times,
                 Values = rotations[b]
             });
@@ -273,6 +279,7 @@ internal static class NdsAnimatedModelWriter
                 SkeletonIndex = skeletonIndex,
                 BoneIndex = b,
                 Property = ModelAnimationProperty.Scale,
+                Interpolation = interpolation,
                 Times = times,
                 Values = scales[b]
             });
