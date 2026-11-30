@@ -426,6 +426,12 @@ internal static class MeshConverterTabFileScanner
     {
         sourceOwner.ValidateScanSource(archivePath, directory: false);
         ct.ThrowIfCancellationRequested();
+        if (Path.GetFileName(archivePath) == "a.class")
+        {
+            var rider = J2meRiderRows.TryCreateProject8(new FileSystemAssetSource(archivePath), ct);
+            return rider is null ? [] : [rider];
+        }
+
         if (EndsWith(archivePath, ".gbc"))
         {
             var source = new FileSystemAssetSource(archivePath);

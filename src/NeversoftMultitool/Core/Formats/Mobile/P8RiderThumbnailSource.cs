@@ -1,24 +1,29 @@
 // SPDX-License-Identifier: 0BSD
-using Slfx77.Multitool.Core.Media;
-
 namespace NeversoftMultitool.Core.Formats.Mobile;
 
-/// <summary>The original Project 8 handset gameplay rider at the default selected pose.</summary>
+/// <summary>Finds a single original Project 8 handset rider for thumbnail export.</summary>
 internal static class P8RiderThumbnailSource
 {
-    internal static (DecodedImage Image, string ProtectedPath)? TryRender(string input, CancellationToken token)
+    internal static P8RiderPoseSource? TryOpen(string input, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (Directory.Exists(input))
         {
             var jars = Directory.EnumerateFiles(input, "*.jar", new EnumerationOptions
                 { MatchCasing = MatchCasing.CaseInsensitive });
-            return RenderSinglePackage(jars.Select(path => new FileSystemAssetSource(path)), token);
+            var jar = OpenSingle(jars.Select(path => new FileSystemAssetSource(path)), token);
+            if (jar is not null)
+            {
+                return jar;
+            }
+
+            string[] canvases = [Path.Combine(input, "a.class"), Path.Combine(input, "Contents", "a.class")];
+            return OpenSingle(canvases.Where(File.Exists).Select(path => new FileSystemAssetSource(path)), token);
         }
 
-        if (input.EndsWith(".jar", StringComparison.OrdinalIgnoreCase))
+        if (input.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) || Path.GetFileName(input) == "a.class")
         {
-            return RenderSinglePackage([new FileSystemAssetSource(input)], token);
+            return P8RiderPoseSource.TryOpen(new FileSystemAssetSource(input), token);
         }
 
         if (!input.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
@@ -30,30 +35,29 @@ internal static class P8RiderThumbnailSource
         using (archive.FileSystem)
         {
             var jars = archive.Entries.Where(entry => entry.Name.EndsWith(".jar", StringComparison.OrdinalIgnoreCase));
-            return RenderSinglePackage(jars.Select(entry => new ArchiveAssetSource(archive, entry)), token);
+            return OpenSingle(jars.Select(entry => new ArchiveAssetSource(archive, entry)), token);
         }
     }
 
-    private static (DecodedImage Image, string ProtectedPath)? RenderSinglePackage(IEnumerable<AssetSource> packages,
-        CancellationToken token)
+    private static P8RiderPoseSource? OpenSingle(IEnumerable<AssetSource> sources, CancellationToken token)
     {
         P8RiderPoseSource? selected = null;
-        foreach (var package in packages)
+        foreach (var source in sources)
         {
             token.ThrowIfCancellationRequested();
-            if (P8RiderPoseSource.TryOpen(package, token) is not { } rider)
+            if (P8RiderPoseSource.TryOpen(source, token) is not { } rider)
             {
                 continue;
             }
 
             if (selected is not null)
             {
-                throw new InvalidDataException("More than one original Project 8 J2ME package was found. Select a single JAR.");
+                throw new InvalidDataException("More than one original Project 8 J2ME source was found. Select a single JAR or extracted a.class file.");
             }
 
             selected = rider;
         }
 
-        return selected is null ? null : (selected.RenderDefault(token), selected.ProtectedPath);
+        return selected;
     }
 }

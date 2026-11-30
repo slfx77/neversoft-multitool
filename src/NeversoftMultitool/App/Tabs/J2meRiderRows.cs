@@ -8,7 +8,7 @@ internal static class J2meRiderRows
 {
     internal static MeshFileEntry Create(AssetSource package, string packageHash)
     {
-        return CreateRow(package, Path.GetFileNameWithoutExtension(package.EntryName), packageHash);
+        return CreateRow(package, GetOwnerName(package), packageHash);
     }
 
     internal static MeshFileEntry? TryCreateProject8(AssetSource source, CancellationToken token)
@@ -18,16 +18,21 @@ internal static class J2meRiderRows
             return null;
         }
 
-        var name = Path.GetFileNameWithoutExtension(source.EntryName);
-        if (source is FileSystemAssetSource file && file.EntryName == "a.class" &&
+        return CreateRow(source, GetOwnerName(source), null);
+    }
+
+    internal static string GetOwnerName(AssetSource source)
+    {
+        if (source is FileSystemAssetSource file &&
+            file.EntryName.Equals("a.class", StringComparison.OrdinalIgnoreCase) &&
             Directory.GetParent(file.FileSystemPath) is { } directory)
         {
-            name = directory.Name.Equals("Contents", StringComparison.OrdinalIgnoreCase) && directory.Parent is { } install
+            return directory.Name.Equals("Contents", StringComparison.OrdinalIgnoreCase) && directory.Parent is { } install
                 ? install.Name
                 : directory.Name;
         }
 
-        return CreateRow(source, name, null);
+        return Path.GetFileNameWithoutExtension(source.EntryName);
     }
 
     private static MeshFileEntry CreateRow(AssetSource package, string ownerName, string? pgPackageHash)

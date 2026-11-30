@@ -115,7 +115,7 @@ internal sealed class J2meRiderPosePreview
         if (!CanExport(entry) || _displayed is not { } displayed)
             return;
 
-        var stem = Path.GetFileNameWithoutExtension(entry.Source.EntryName);
+        var stem = J2meRiderRows.GetOwnerName(entry.Source);
         var state = displayed.State;
         var suffix = state.Mirror ? "_mirror" : "";
         var name = FormattableString.Invariant($"{stem}_rider_clip_{state.ClipId:D3}_phase_{state.Phase:D5}{suffix}");

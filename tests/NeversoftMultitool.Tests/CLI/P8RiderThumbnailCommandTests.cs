@@ -67,7 +67,7 @@ public sealed class P8RiderThumbnailCommandTests(TestPaths paths)
     }
 
     [CorpusFact]
-    public void ExtractedRiderUsesTheOriginalClipReferencesAndRejectsUndefinedPhase()
+    public async Task ExtractedRiderPreservesClipReferencesAndProtectsItsBundlesOnExport()
     {
         var original = ReadOriginalPath();
         var token = TestContext.Current.CancellationToken;
@@ -75,16 +75,18 @@ public sealed class P8RiderThumbnailCommandTests(TestPaths paths)
         var scratch = Directory.CreateTempSubdirectory("nmt-p8-rider-pose-");
         try
         {
+            var contents = Directory.CreateDirectory(Path.Combine(scratch.FullName, "Contents")).FullName;
             using (var archive = ZipFile.OpenRead(original))
             {
                 foreach (var entry in archive.Entries.Where(entry => entry.FullName == "a.class" ||
                              entry.Name.StartsWith("res", StringComparison.Ordinal) && entry.Name.EndsWith(".raw", StringComparison.Ordinal)))
                 {
-                    entry.ExtractToFile(Path.Combine(scratch.FullName, entry.Name));
+                    entry.ExtractToFile(Path.Combine(contents, entry.Name));
                 }
             }
 
-            var source = new FileSystemAssetSource(Path.Combine(scratch.FullName, "a.class"));
+            var canvas = Path.Combine(contents, "a.class");
+            var source = new FileSystemAssetSource(canvas);
             Assert.True(P8RiderPoseSource.IsOriginal(source, token));
             IJ2meRiderPoseSource rider = P8RiderPoseSource.Open(source, token);
             Assert.Equal(originalPose.Poses.ClipReferences.Select(reference => reference.Id), rider.ClipIds);
@@ -98,6 +100,22 @@ public sealed class P8RiderThumbnailCommandTests(TestPaths paths)
             var actual = rider.Render(28, 32767, true, token);
             Assert.Equal((expected.View.Width, expected.View.Height), (actual.Width, actual.Height));
             Assert.Equal(P8PoseAssemblyRenderer.Render(expected, token), actual.Pixels.ToArray());
+
+            var thumbnail = PngExporter.Encode(ImageThumbnailFitter.Fit(rider.RenderDefault(token), 64, token), token);
+            var destination = Path.Combine(scratch.FullName, "thumbnail");
+            foreach (var input in new[] { scratch.FullName, contents, canvas })
+            {
+                var (code, error) = await RunAsync(input, destination, token);
+                Assert.True(code == 0, error);
+                Assert.Equal(thumbnail, File.ReadAllBytes(Path.Combine(destination, "rider.png")));
+            }
+
+            var bundle = Path.Combine(contents, "res.raw");
+            var protectedOutput = Path.Combine(destination, "rider.png");
+            File.Copy(bundle, protectedOutput, overwrite: true);
+            var rejection = await RunAsync(scratch.FullName, destination, token);
+            Assert.Equal(1, rejection.Code);
+            Assert.Equal(File.ReadAllBytes(bundle), File.ReadAllBytes(protectedOutput));
         }
         finally
         {

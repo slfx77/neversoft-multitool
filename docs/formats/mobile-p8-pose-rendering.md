@@ -6,7 +6,7 @@ The selected-phase reader, evaluator, renderer and `p8-pose-render` command are 
 
 The manifest retains the source JAR hash; all thirteen original pose, clip, level-path, body-lookup, metric and atlas resource hashes, containing member paths and absolute `res*.raw` payload offsets; exact class/evaluator/component/cache/trigonometry profile hashes; selected source keys and packed frames; joint definitions; body metadata; every ordered component decision; initial player/camera state; output bounds; and the decoded RGBA hash. Body cell file names identify assets exported by `p8-sprites`; this command's complete output set is the PNG and manifest.
 
-`generate-actor-thumbnails ORIGINAL.jar -o OUTPUT --size 96` writes one transparent `rider.png` from clip 3 at phase 0. It also accepts a folder containing an original JAR or a ZIP containing one original JAR. The portrait shows the game's gameplay silhouette.
+`generate-actor-thumbnails ORIGINAL.jar -o OUTPUT --size 96` writes one transparent `rider.png` from clip 3 at phase 0. It also accepts an extracted install, its `a.class` file, a folder containing an original JAR, or a ZIP containing one original JAR. The portrait shows the game's gameplay silhouette.
 
 In Models, open the original JAR, a ZIP containing it, or the extracted install and select the rider row. Choose a clip, keyframe, or phase and use **Mirror** to flip the pose. **Render PNG** saves the displayed pose with transparency.
 
