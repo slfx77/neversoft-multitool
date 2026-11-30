@@ -1437,18 +1437,18 @@ def _make_materials(manifest, package, package_dir):
         # Its retained v3 shader inputs describe the original, not a Blender recipe.
         xen_park_alpha = (is_xbx_scene and unlit and alpha_mode in ("mask", "blend")
                           and len(metadata) == 1 and metadata[0].get("kind") == "thaw_xen_v3_material")
-        p8_skin_alpha = next((item for item in metadata
-                              if item.get("kind") in ("p8_ps3_skin_alpha", "p8_xen_skin_alpha")), None)
+        skin_alpha = next((item for item in metadata if item.get("kind") in
+                           ("p8_ps3_skin_alpha", "p8_xen_skin_alpha", "pg_ps3_hair_alpha")), None)
         blend_cutoff = None
-        if p8_skin_alpha is not None and alpha_mode == "blend" and p8_skin_alpha["alphaTestEnabled"]:
-            reference = p8_skin_alpha["cutoffByte"]
+        if skin_alpha is not None and alpha_mode == "blend" and skin_alpha["alphaTestEnabled"]:
+            reference = skin_alpha["cutoffByte"]
             if type(reference) is not int or not 0 <= reference <= 255:
-                raise ValueError("Project 8 skin alpha reference must be a byte")
+                raise ValueError("Skin alpha reference must be a byte")
             if reference > 0:
                 blend_cutoff = reference / 255
         # DHJ's lit masonry uses the same authored indexed atlas and nearest/clamp
         # sampler as its unlit pieces. Its texture brightness does not encode opacity.
-        is_standard = (xen_park_alpha or p8_skin_alpha is not None
+        is_standard = (xen_park_alpha or skin_alpha is not None
                        or (not has_native_recipe and not psx_additive and (unlit or is_dhj_course)))
         ge_state = next((item for item in metadata if item.get("kind") == "psp_ge_material"), None)
         is_psp_ge = ge_state is not None
@@ -1535,7 +1535,8 @@ def _make_materials(manifest, package, package_dir):
             _build_standard_shader(
                 material, base_color, image, alpha_mode, entry.get("AlphaCutoff", 0.5),
                 wrap_u, wrap_v, nearest, unlit, _VERTEX_COLOR_LAYER,
-                texture_alpha_only=p8_skin_alpha is not None, blend_cutoff=blend_cutoff)
+                texture_alpha_only=skin_alpha is not None and skin_alpha["kind"] != "pg_ps3_hair_alpha",
+                blend_cutoff=blend_cutoff)
             if index in joint_local_materials:
                 material["neversoft_joint_local_material_projection"] = "portable_unlit"
             material.use_backface_culling = not bool(entry.get("DoubleSided", True))

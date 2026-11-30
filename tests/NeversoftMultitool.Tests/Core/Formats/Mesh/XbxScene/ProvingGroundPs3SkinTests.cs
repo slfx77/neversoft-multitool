@@ -43,7 +43,7 @@ public sealed class ProvingGroundPs3SkinTests(TestPaths paths)
     }
 
     [CorpusFact]
-    public void NormalModelImportBindsTonysTwoGlobalTexturesAlongsideAllElevenLocalBindings()
+    public void NormalModelImportBindsGlobalTexturesAndPreservesEachOfTonysHairCoverageStates()
     {
         var skin = Tony("SKIN");
         Assert.SkipWhen(!File.Exists(skin), "Retail Tony PS3 skin unavailable");
@@ -56,6 +56,28 @@ public sealed class ProvingGroundPs3SkinTests(TestPaths paths)
         Assert.All(document.Materials, material => Assert.NotNull(material.TextureIndex));
         Assert.Contains(document.Textures, image => image.NativeChecksum == 0x5595E0E1 && image.PngBytes?.Length > 0);
         Assert.Contains(document.Textures, image => image.NativeChecksum == 0xFD99221E && image.PngBytes?.Length > 0);
+        var scene = Assert.IsType<XbxSceneNativeSource>(document.NativeSource).Scene;
+        Assert.True(P8SkinSceneAdapter.TryAdapt(document, skin, out var preview, out var reason,
+            TestContext.Current.CancellationToken), reason);
+        var projected = new[] { (0x1CCEB8D8u, ModelAlphaMode.Mask, (byte)1), (0x85C7E962u, ModelAlphaMode.Blend, (byte)25) };
+        foreach (var (checksum, expectedMode, threshold) in projected)
+        {
+            var index = Array.FindIndex(scene.Materials, source => source.Checksum == checksum);
+            Assert.InRange(index, 0, scene.Materials.Length - 1);
+            var material = document.Materials[index];
+            var alpha = Assert.Single(material.NativeMetadata.OfType<NextGenSkinAlphaMetadata>());
+            Assert.Equal("pg_ps3_hair_alpha", alpha.Kind);
+            Assert.Equal(threshold, alpha.CutoffByte);
+            Assert.True(alpha.AlphaTestEnabled);
+            Assert.True(material.DoubleSided);
+            Assert.Equal(expectedMode, material.AlphaMode);
+            Assert.Equal(scene.Materials[index].Passes[0].ColorW, material.BaseColor.W);
+            Assert.Equal(threshold / 255f, preview.Materials[index].AlphaCutoff);
+            Assert.Equal((Slfx77.Multitool.Core.Models.SceneAlphaMode)expectedMode, preview.Materials[index].AlphaMode);
+            Assert.All(document.Meshes.SelectMany(m => m.Primitives).Where(p => p.MaterialIndex == index)
+                .SelectMany(p => p.Vertices), vertex => Assert.Equal(1f, vertex.Color.W));
+        }
+        Assert.Equal(2, document.Materials.Count(m => m.NativeMetadata.OfType<NextGenSkinAlphaMetadata>().Any()));
     }
 
     [CorpusFact]
