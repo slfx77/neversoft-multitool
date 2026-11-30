@@ -199,7 +199,14 @@ internal static class MeshConverterTabFileScanner
         {
             if (sourceOwner.OpenFolderArchive(path, ct, ".nds", ArchiveAssetType.Nds) is { } cart)
             {
-                foreach (var level in NdsLevelCatalog.ReadCartridge(cart, sourceOwner, ct))
+                var skaters = NdsSkaterCatalog.ReadCartridge(cart, sourceOwner, ct);
+                foreach (var actor in skaters)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    AddIfNotNull(results, NdsSkaterRows.Create(actor, inputDir));
+                }
+                foreach (var level in NdsLevelCatalog.ReadCartridge(cart, sourceOwner, ct,
+                             openedMainGob: skaters.FirstOrDefault()?.Source.Backend))
                     results.Add(NdsLevelRow(level, inputDir));
             }
             Report();
@@ -477,6 +484,14 @@ internal static class MeshConverterTabFileScanner
         });
 
         var list = RemoveNestedRwDffCopiesThatMatchRoot(results.ToList(), ct);
+        if (backend.Type == ArchiveAssetType.Nds && backend.FindByPath("vvobj/generated/gob/main.gob") is { } gobEntry &&
+            children.TryGetValue((backend, gobEntry), out var gob) && gob is not null)
+        {
+            foreach (var actor in NdsSkaterCatalog.ReadCartridge(backend, sourceOwner, ct, gob))
+            {
+                if (NdsSkaterRows.Create(actor, null) is { } row) list.Add(row);
+            }
+        }
         Thps3Ps2LevelRows.ApplyArchive(backend, list, sourceOwner, children, ct);
         Thug2PackedLevelRows.ApplyArchive(backend, list, ct);
         ThugPs2LevelRows.ApplyArchive(backend, list, ct);

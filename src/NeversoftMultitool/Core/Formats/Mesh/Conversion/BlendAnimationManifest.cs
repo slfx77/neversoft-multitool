@@ -12,6 +12,8 @@ internal sealed class BlendAnimationManifest
     public JsonObject? NativePspPose { get; init; }
     public int? NativePspSkeletonIndex { get; init; }
 
+    public IReadOnlyList<BlendJointMatrixSamples>? NdsSelectionSamples { get; init; }
+
     /// <summary>
     ///     Null unless the animation drives morph weights; an animation may
     ///     carry only this and no bone channels (the GBA skater has no skeleton).

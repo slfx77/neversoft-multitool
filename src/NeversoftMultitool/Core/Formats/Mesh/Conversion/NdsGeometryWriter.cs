@@ -38,20 +38,27 @@ internal static class NdsGeometryWriter
             }
 
             var name = $"{namePrefix}mesh_{index:D3}";
-            var material = BuildMaterial(
-                document, group.Material, index, textures, resourceNamePrefix);
+            var state = group.Material;
+            if (state.TextureIndex >= 0 && state.HasTexture && textures is { OverrideMaterialSlots: true })
+                state = state with { TextureIndex = 0, TexImageParam = textures.Bank[0].TexImageParam };
+            var material = BuildMaterial(document, state, index, textures, resourceNamePrefix);
             var materialIndex = ModelDocumentGeometryAdapter.AddMaterial(document, material);
             if (document.NativeSource is NdsLevelNativeSource level)
-                level.Surfaces.Add(materialIndex, new NdsLevelSurface(group.Material, group.UsesUnresolvedVertexState));
+                level.Surfaces.Add(materialIndex, new NdsLevelSurface(state, group.UsesUnresolvedVertexState));
+            if (document.NativeSource is NdsSkaterNativeSource skater)
+                skater.Surfaces.Add(materialIndex, new NdsLevelSurface(state, group.UsesUnresolvedVertexState));
 
             var mesh = new ModelMesh { Name = name };
             var vertices = new List<ModelVertex>();
             var indices = new List<int>();
             var influences = skin != null ? new List<ModelBoneInfluences>() : null;
-            var scale = TexCoordScale(group.Material);
+            var scale = TexCoordScale(state);
+            var packedNormals = group.BindNormals is null ? null : new List<int>();
+            var normalJoints = packedNormals is not null && skin is not null ? new List<int>() : null;
 
             for (var i = 0; i + 2 < group.Indices.Count; i += 3)
             {
+                var cornerOffset = vertices.Count;
                 var a = group.Vertices[group.Indices[i]];
                 var b = group.Vertices[group.Indices[i + 1]];
                 var c = group.Vertices[group.Indices[i + 2]];
@@ -76,6 +83,28 @@ internal static class NdsGeometryWriter
                     ModelDocumentGeometryAdapter.AddTriangle(
                         vertices, indices, Convert(a, scale), Convert(b, scale), Convert(c, scale));
                 }
+
+                if (packedNormals is not null && vertices.Count > cornerOffset)
+                {
+                    for (var corner = 0; corner < 3; corner++)
+                    {
+                        var normal = group.BindNormals![group.Indices[i + corner]];
+                        packedNormals.Add(normal.Packed);
+                        if (normalJoints is not null)
+                        {
+                            // GX keeps the output of NORMAL across a matrix restore. This vertex's
+                            // position can already belong to the next joint while its light vector does not.
+                            if (!skin!.BoneByProvenance.TryGetValue(normal.MatrixOwner, out var joint))
+                                throw new InvalidDataException($"No DS skater selection joint for NORMAL at matrix {normal.MatrixOwner}.");
+                            normalJoints.Add(joint);
+                        }
+                        var vertex = vertices[cornerOffset + corner];
+                        vertices[cornerOffset + corner] = vertex with
+                        {
+                            Normal = normal.DocumentNormal(skin?.UseLocalPositions == true)
+                        };
+                    }
+                }
             }
 
             var binding = influences == null
@@ -87,6 +116,11 @@ internal static class NdsGeometryWriter
                 };
             var primitive = ModelDocumentGeometryAdapter.AddPrimitive(
                 mesh, name, materialIndex, vertices, indices, binding);
+            if (primitive is not null && packedNormals is not null)
+            {
+                primitive.NdsNormalWords = packedNormals.ToArray();
+                primitive.NdsNormalJoints = normalJoints?.ToArray();
+            }
             if (primitive != null && primitiveMetadata != null)
             {
                 primitive.NativeMetadata.Add(primitiveMetadata);
@@ -291,14 +325,14 @@ internal static class NdsGeometryWriter
         return ((polygonAttr >> 6) & 3) == 3;
     }
 
-    private static Vector2 TexCoordScale(NdsMaterialKey key)
+    internal static Vector2 TexCoordScale(NdsMaterialKey key)
     {
         return key.HasTexture
             ? new Vector2(1f / key.TextureWidth, 1f / key.TextureHeight)
             : Vector2.One;
     }
 
-    private static ModelVertex Convert(NdsVertex vertex, Vector2 scale)
+    internal static ModelVertex Convert(NdsVertex vertex, Vector2 scale)
     {
         var p = vertex.Position;
         // UVs stay in the hardware's own coordinate space (raw texels / size).

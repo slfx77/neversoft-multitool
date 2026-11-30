@@ -181,6 +181,10 @@ internal static class SkaterMeshCommand
                     CancellationToken = token
                 });
             }
+            else if (NdsSkaterExportCommand.TryRun(profile, id, invocation.Output, Write, token))
+            {
+                return 0;
+            }
             else
             {
                 ExportThps3Ps2(profile, id, invocation.Output, Write, token);
@@ -198,7 +202,8 @@ internal static class SkaterMeshCommand
         void Write(MeshImportRequest request)
         {
             var stem = request.Thps4Ps2Skater?.Entry.Id ?? request.Thps4PcSkater?.Id
-                ?? request.Thug2Skater?.Profile.Id ?? request.ThawXenSkater?.Id ?? request.P8Skater?.Id;
+                ?? request.Thug2Skater?.Profile.Id ?? request.ThawXenSkater?.Id ?? request.P8Skater?.Id
+                ?? request.NdsSkater?.Id;
             MeshExportCliOptions.ExportRequest(request, destination, selected, blender, token, exportStem: stem,
                 onPublished: result =>
                 {

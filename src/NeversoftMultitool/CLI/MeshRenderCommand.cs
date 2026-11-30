@@ -186,7 +186,7 @@ public static class MeshRenderCommand
         var published = 0;
         try
         {
-            Validate(options);
+            Validate(options, cancellationToken);
             if (isWorldzone)
             {
                 await ThawWorldzoneCaptureCommand.RenderAsync(options, Published, output, cancellationToken).ConfigureAwait(false);
@@ -247,7 +247,7 @@ public static class MeshRenderCommand
         }
     }
 
-    internal static void Validate(MeshRenderOptions options)
+    internal static void Validate(MeshRenderOptions options, CancellationToken cancellationToken = default)
     {
         var extension = Path.GetExtension(options.Input);
         var isNds = extension.Equals(".nds", StringComparison.OrdinalIgnoreCase);
@@ -297,6 +297,13 @@ public static class MeshRenderCommand
             if (hasInstallRoster && (options.EntryPath is not null || options.AnimationPath is not null))
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.PsxSkaterOwnsPose"), nameof(options));
             hasInstallRoster |= options.EntryPath is null && Thps3SkaterInstall.FindRosterPath(options.Input) is not null;
+            if (!hasInstallRoster && (isNds || Directory.Exists(options.Input) &&
+                NdsLevelExportCommand.FindCartridges(options.Input, cancellationToken).Length != 0))
+            {
+                if (options.EntryPath is not null || options.AnimationPath is not null)
+                    throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.PsxSkaterOwnsPose"), nameof(options));
+                hasInstallRoster = true;
+            }
             if (!hasInstallRoster && !Path.GetFileName(member).Equals("skater_profile.qb", StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.SkaterNeedsRoster"), nameof(options));
             if (options.TexturePath is not null || options.DdxPath is not null || options.DdmTexturePath is not null)

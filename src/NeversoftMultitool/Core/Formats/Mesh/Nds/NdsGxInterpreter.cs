@@ -44,6 +44,8 @@ public sealed class NdsGxInterpreter
     private readonly List<int> _strip = [];
     private readonly Dictionary<int, Matrix4x4> _usedMatrices = [];
     private readonly NdsGxPlacedLighting? _lighting;
+    private NdsGxPlacedLighting? _bindNormalBasis;
+    private NdsAuthoredNormal _lastNormal = new(-1, Vector3.Zero, -1);
     private Vector4 _color = Vector4.One;
     private NdsGeometryGroup? _group;
     private NdsMaterialKey _material = new(0, 0, 0, -1);
@@ -99,12 +101,19 @@ public sealed class NdsGxInterpreter
     public static NdsGxInterpreter RunInterpreter(ReadOnlySpan<byte> data, NdsGeometryFile file)
         => Read(data, file, null);
 
+    internal static NdsGxInterpreter RunBindWithNormals(ReadOnlySpan<byte> data, NdsGeometryFile file) =>
+        Read(data, file, null, new NdsGxPlacedLighting());
+
     internal static IReadOnlyList<NdsGeometryGroup> RunPlaced(ReadOnlySpan<byte> data, NdsGeometryFile file,
         NdsGxPlacedLighting lighting) => Read(data, file, lighting).Groups;
 
-    private static NdsGxInterpreter Read(ReadOnlySpan<byte> data, NdsGeometryFile file, NdsGxPlacedLighting? lighting)
+    internal static NdsGxInterpreter RunPlacedInterpreter(ReadOnlySpan<byte> data, NdsGeometryFile file,
+        NdsGxPlacedLighting lighting) => Read(data, file, lighting);
+
+    private static NdsGxInterpreter Read(ReadOnlySpan<byte> data, NdsGeometryFile file, NdsGxPlacedLighting? lighting,
+        NdsGxPlacedLighting? normalBasis = null)
     {
-        var interpreter = new NdsGxInterpreter(lighting);
+        var interpreter = new NdsGxInterpreter(lighting) { _bindNormalBasis = normalBasis };
         foreach (var subObject in file.SubObjects)
         {
             foreach (var site in subObject.PatchSites)
@@ -125,6 +134,7 @@ public sealed class NdsGxInterpreter
     public void Execute(byte opcode, ReadOnlySpan<uint> p, int parameterOffset)
     {
         _lighting?.Execute(opcode, p, _mode);
+        _bindNormalBasis?.Execute(opcode, p, _mode);
         switch (opcode)
         {
             case NdsGxCommand.MatrixMode:
@@ -209,6 +219,8 @@ public sealed class NdsGxInterpreter
                 _colorFromLighting = false;
                 break;
             case NdsGxCommand.Normal:
+                if (_bindNormalBasis is not null)
+                    _lastNormal = new((int)(p[0] & 0x3FFFFFFF), _bindNormalBasis.TransformedNormal(p[0]), _provenance);
                 if (_lighting is not null && _lighting.TryShade(p[0], out var shaded))
                 {
                     _color = shaded;
@@ -375,6 +387,7 @@ public sealed class NdsGxInterpreter
         {
             LocalPosition = localPosition
         });
+        if (_bindNormalBasis is not null) (group.BindNormals ??= []).Add(_lastNormal);
         _strip.Add(group.Vertices.Count - 1);
         Assemble(group);
     }

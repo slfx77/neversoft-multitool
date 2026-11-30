@@ -22,7 +22,7 @@ internal static class MeshNativeRenderService
     internal static async Task RenderAsync(MeshRenderOptions options, Action<string> onPublished,
         CancellationToken cancellationToken)
     {
-        MeshRenderCommand.Validate(options);
+        MeshRenderCommand.Validate(options, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var path = Path.GetFullPath(options.Input);
         AssetSource source;
@@ -66,6 +66,12 @@ internal static class MeshNativeRenderService
             inputs = new MediaInputOwner(new ExploreArchiveOwner(installation));
             retainedSkaterId = thps3Id;
             retainedInstallation = installation;
+        }
+        else if (options.SkaterId is { } dsId && options.EntryPath is null &&
+                 (Directory.Exists(path) || Path.GetExtension(path).Equals(".nds", StringComparison.OrdinalIgnoreCase)))
+        {
+            (selected, inputs) = OpenNdsSkater(path, dsId, cancellationToken);
+            source = selected.Source;
         }
         else if (options.EntryPath is { } entryPath)
         {
@@ -146,6 +152,23 @@ internal static class MeshNativeRenderService
         {
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
         }
+    }
+
+    private static (MeshFileEntry Row, MediaInputOwner Inputs) OpenNdsSkater(string path, string id,
+        CancellationToken token)
+    {
+        return NdsCartridgeInputs.Run(inputs =>
+        {
+            var roster = NdsSkaterRoster.Open(path, inputs, token)
+                ?? throw new InvalidDataException(CliHelp.Get("CLI.MeshSkater.MissingNdsRoster"));
+            var actor = roster.Select(id);
+            var row = NdsSkaterRows.Create(actor, Directory.Exists(path) ? path : null)
+                ?? throw new InvalidDataException(CliHelp.Format("CLI.Console.MeshRender.NdsMissingSelectionPose", actor.Id));
+            row.SourceLifetime = roster.Owner;
+            var retained = new MediaInputOwner(inputs.AsEnumerable().Reverse().ToArray());
+            inputs.Clear(); // Transfer the cartridge and folder to the native capture owner.
+            return (row, retained);
+        });
     }
 
     /// <summary>Uses the GUI's exact scanner, parser, adapters and material admission, without a compatibility encode.</summary>
@@ -252,7 +275,8 @@ internal static class MeshNativeRenderService
                 includeLevelObjects: options.IncludeLevelObjects,
                 encodeCompatibility: false, preferNativeWorld: placedDdm, texturePath: options.TexturePath,
                 ddxPath: options.DdxPath, ddmTexturePath: options.DdmTexturePath,
-                gbaInspectionLight: options.ObjectReview ? MeshPreviewLighting.SkaterKey : null, cancellationToken: cancellationToken);
+                gbaInspectionLight: options.ObjectReview ? MeshPreviewLighting.SkaterKey : null, cancellationToken: cancellationToken,
+                animateNdsSelection: entry.NdsSkater is not null && options.AnimationTimeSeconds > 0);
         return await CreateCaptureAsync(entry, result, acquireSourceLease, options, cancellationToken).ConfigureAwait(false);
     }
 
@@ -272,7 +296,10 @@ internal static class MeshNativeRenderService
         if (useGameplayIdle && !DffPs2SkinSceneAdapter.CanCaptureIdleThumbnail(scene))
             throw new NotSupportedException(CliHelp.Get("CLI.Console.MeshRender.MissingSkaterIdle"));
         var hasDffPose = useGameplayIdle || options.AnimationPath is not null;
-        if (scene.Animations.Count != 0 && !hasDffPose && !result.HasRosterPose &&
+        if (entry.NdsSkater is { } dsActor && options.AnimationTimeSeconds > 0 && !result.HasNdsSelectionAnimation)
+            throw new NotSupportedException(CliHelp.Format("CLI.Console.MeshRender.NdsMissingSelectionPose", dsActor.Id));
+        var hasRosterClip = result.HasRosterPose || result.HasNdsSelectionAnimation;
+        if (scene.Animations.Count != 0 && !hasDffPose && !hasRosterClip &&
             !PsxNativeColourPulse.HasPresentationClock(scene))
         {
             throw new NotSupportedException("Native mesh PNG capture requires rest geometry or the admitted surface-color clock.");
@@ -290,13 +317,14 @@ internal static class MeshNativeRenderService
             new Vector3(-0.4f, 0.8f, -0.6f), 0.75f, new Vector3(0.2f));
         double? duration = scene.Animations.Count == 1 ? scene.Animations[0].DurationSeconds : null;
         var clipTime = hasDffPose ? options.ResolveDffPoseTime(duration)
-            : result.HasRosterPose ? options.ResolveRosterPoseTime(duration) : 0;
+            : hasRosterClip ? options.ResolveRosterPoseTime(duration) : 0;
         var state = new SceneCaptureState(scene.DefaultSceneIndex, options.Size, options.Size,
             appearance.Camera, appearance.Lens, appearance.Background, appearance.LightDirection,
             appearance.Ambient, appearance.LightIntensity, false,
-            hasDffPose || result.HasRosterPose ? 0 : null, clipTime, 0);
+            hasDffPose || hasRosterClip ? 0 : null, clipTime, 0);
         cancellationToken.ThrowIfCancellationRequested();
-        return new MeshNativePngCaptureSource(scene, state, entry.NamedSkaterId ?? (entry.IsNdsLevel ? entry.FileName : entry.Source.EntryName), acquireSourceLease,
+        var captureName = entry.NdsSkater?.Id ?? entry.NamedSkaterId ?? (entry.IsNdsLevel ? entry.FileName : entry.Source.EntryName);
+        return new MeshNativePngCaptureSource(scene, state, captureName, acquireSourceLease,
             sourceCoordinates ? () => new Rendering.DdmNativeSceneRoute(scene) :
                 options.ObjectReview ? result.InspectionDrawRoute() : result.DrawRouteFactory, sourceCoordinates,
             sourceCoordinates ? NativeSceneColorDomain.DisplaySrgbOpaque : result.ColorDomain,
@@ -307,7 +335,8 @@ internal static class MeshNativeRenderService
             preparedPreview: result)
         {
             LightFromCamera = result.HasRosterPose || DffPs2SkinSceneAdapter.UsesNativeRoute(scene),
-            GbaPortrait = result.GbaPortrait
+            GbaPortrait = result.GbaPortrait,
+            NdsPortrait = result.NdsPortrait
         };
     }
 

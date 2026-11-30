@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Nds;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using SceneAlphaMode = Slfx77.Multitool.Core.Models.SceneAlphaMode;
 using SharedDocument = Slfx77.Multitool.Core.Models.ModelDocument;
@@ -24,6 +25,21 @@ internal static class MeshNativePreviewPreparation
         out string? unsupportedReason, CancellationToken cancellationToken)
     {
         unsupportedReason = null;
+        if (entry.NdsSkater is not null && MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } dsIdentity &&
+            NdsStaticSceneAdapter.TryAdaptSkater(document, dsIdentity, out var dsSkater, out unsupportedReason, cancellationToken))
+        {
+            var source = (NdsSkaterNativeSource)document.NativeSource!;
+            var clip = source.SelectionClip;
+            if (clip is not null) dsSkater = clip.CreateScene(dsSkater, source, cancellationToken);
+            return new MeshPreviewResult(null, document.TriangleCount, groups, null, entry.FormatDisplay)
+            {
+                SharedScene = dsSkater,
+                DrawRouteFactory = clip is null ? null : () => new Rendering.NdsSkaterLightRoute(dsSkater, clip),
+                SourceDocument = document,
+                DisplayBlends = GetParkBlends(dsSkater, cancellationToken),
+                OpeningSkaterCamera = source.Portrait?.OpeningCamera()
+            };
+        }
         if (!skaterPngOnly && (entry.IsLaterPs3Skin || entry.IsLaterXenSkin) && !entry.IsLevelContent &&
             MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } skinIdentity &&
             P8SkinSceneAdapter.TryAdapt(document, skinIdentity, out var skinScene, out unsupportedReason, cancellationToken))

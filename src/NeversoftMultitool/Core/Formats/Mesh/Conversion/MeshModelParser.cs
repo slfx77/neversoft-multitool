@@ -58,6 +58,8 @@ public sealed class MeshModelParser : IModelParser
             ModelSourceKind.N64Model => ParseN64Model(request),
             ModelSourceKind.GbaLevel => ParseGbaLevel(request),
             ModelSourceKind.GbaModel => ParseGbaModel(request),
+            ModelSourceKind.NdsModel when request.NdsSkater is { } dsSkater =>
+                NdsSkaterModel.Build(dsSkater, request.CancellationToken),
             ModelSourceKind.NdsModel => ParseNdsModel(request),
             ModelSourceKind.NdsLevel => ParseNdsLevel(request),
             ModelSourceKind.NdsCollision => ParseNdsCollision(request),

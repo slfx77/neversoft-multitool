@@ -365,6 +365,33 @@ public static class NdsLevelEntities
         return best;
     }
 
+    /// <summary>Sk8land's named spawn lookup uses the label (tag 13) and a fixed-point world position (tag 7).</summary>
+    internal static (int X, int Y, int Z)? FindSk8landSpawn(ReadOnlySpan<byte> data, string label)
+    {
+        if (!TryReadRecords(data, out var records, out var pool)) return null;
+        (int, int, int)? result = null;
+        foreach (var record in records)
+        {
+            var named = false;
+            int? positionAt = null;
+            foreach (var (tag, value, at) in record)
+            {
+                var target = (long)at + value;
+                if (target < pool || target >= data.Length) continue;
+                if (tag == 13 && TryReadString(data, (int)target, out var text))
+                    named = text.Equals(label, StringComparison.Ordinal);
+                if (tag == 7 && target <= data.Length - 12)
+                    positionAt = (int)target;
+            }
+            if (!named) continue;
+            if (positionAt is not { } pos || result is not null) return null;
+            result = (BinaryPrimitives.ReadInt32LittleEndian(data[pos..]),
+                BinaryPrimitives.ReadInt32LittleEndian(data[(pos + 4)..]),
+                BinaryPrimitives.ReadInt32LittleEndian(data[(pos + 8)..]));
+        }
+        return result;
+    }
+
     private static bool TryReadVector(ReadOnlySpan<byte> data, int at, out Vector3 vector)
     {
         vector = default;

@@ -2966,7 +2966,8 @@ def _make_objects(
         materials,
         root,
         armatures=None,
-        colour_pulse_channels=None):
+        colour_pulse_channels=None,
+        selection=None):
     collection = bpy.context.collection
     created = []
     outfit_bones = {}
@@ -3023,11 +3024,14 @@ def _make_objects(
             _enable_psx_untextured_vertex_color_material(
                 material,
                 material.get("neversoft_viewport_blend_hint", "opaque"))
-        try:
-            mesh.normals_split_custom_set_from_vertices(normals)
-            mesh.use_auto_smooth = True
-        except Exception:
-            pass
+        if selection is not None:
+            selection.prepare_normals(mesh, primitive, normals)
+        else:
+            try:
+                mesh.normals_split_custom_set_from_vertices(normals)
+                mesh.use_auto_smooth = True
+            except Exception:
+                pass
 
         object_name = node.get("Name") or f"node_{node_index:04d}"
         if len(mesh_entry.get("Primitives", [])) > 1:
@@ -3531,6 +3535,10 @@ def _apply_scene_metadata(manifest):
 def main():
     manifest, package, package_dir = _load_package()
     blend_path = manifest["BlendPath"]
+    selection = None
+    if any(clip.get("NdsSelectionSamples") for clip in manifest.get("Animations", [])):
+        helper = runpy.run_path(os.path.join(os.path.dirname(__file__), "nds_selection.py"))
+        selection = helper["SelectionRig"](manifest, lambda path: _read_package_bytes(package, package_dir, path))
     joint_local_bindings = _validated_joint_local_bindings(manifest, package, package_dir)
     static_parent_scales = {}
     if any(item.get("kind") == "thug2_xbx_skater" for item in manifest.get("NativeMetadata", [])):
@@ -3552,8 +3560,12 @@ def main():
         materials,
         root,
         armatures,
-        colour_pulse_channels=colour_pulse_channels)
-    _make_animations(manifest, armatures, package, package_dir, joint_local_bindings)
+        colour_pulse_channels=colour_pulse_channels,
+        selection=selection)
+    if selection is None:
+        _make_animations(manifest, armatures, package, package_dir, joint_local_bindings)
+    else:
+        selection.animate(armatures, objects, _get_action_fcurve_container, _stash_actions, _configure_animation_timeline)
     park = next((m for m in manifest.get("NativeMetadata", []) if m.get("kind") == "thps3_ps2_level_composition"), None)
     is_dhj_course = any(m.get("kind") == "dhj_level_composition" for m in manifest.get("NativeMetadata", []))
     if park or manifest.get("FrameParkOnOpen") or manifest.get("SourceKind") == "NdsLevel" or is_dhj_course:

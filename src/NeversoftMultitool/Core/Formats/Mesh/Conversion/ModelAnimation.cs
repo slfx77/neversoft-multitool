@@ -12,6 +12,9 @@ public sealed class ModelAnimation
     /// <summary>Bone TRS tracks. Empty for a clip that animates only by morphing.</summary>
     public List<ModelAnimationChannel> Channels { get; } = [];
 
+    /// <summary>Original discrete GX selection poses for both independently transformed player components.</summary>
+    internal List<ModelJointMatrixSamples> NdsSelectionSamples { get; } = [];
+
     /// <summary>
     ///     Optional morph-weight track, for formats that animate by blending
     ///     complete posed vertex sets rather than by transforming a skeleton.

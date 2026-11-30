@@ -9,4 +9,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// </summary>
 public sealed record NdsTextureSource(
     IReadOnlyList<NdsTextureEntry> Bank,
-    Func<uint, byte[]?> ReadTexels);
+    Func<uint, byte[]?> ReadTexels)
+{
+    /// <summary>The game can bind one texture record to every sub-object of a player board.</summary>
+    internal bool OverrideMaterialSlots { get; init; }
+}

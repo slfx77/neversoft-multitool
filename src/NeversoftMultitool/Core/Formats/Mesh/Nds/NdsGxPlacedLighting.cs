@@ -15,6 +15,16 @@ internal sealed class NdsGxPlacedLighting
     private uint _polygon, _activeLights;
     private int _pointer;
 
+    // An unlit bind-pose read still needs the original GX vector matrix and its stack.
+    internal NdsGxPlacedLighting() => _basis = NdsGxDirectionMatrix.Identity;
+
+    internal Vector3 TransformedNormal(uint word)
+    {
+        var value = Transform(word, _basis) ??
+            throw new InvalidDataException("No vector matrix is available for the DS selection normal.");
+        return new Vector3(SignExtend(value.X, 11), SignExtend(value.Y, 11), SignExtend(value.Z, 11)) / 512f;
+    }
+
     internal NdsGxPlacedLighting(IReadOnlyList<NdsGxLight> slots, NdsGxDirectionMatrix modelBasis)
     {
         if (slots.Count != 4) throw new ArgumentException("Four GX light slots are required.", nameof(slots));

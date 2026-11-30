@@ -81,6 +81,7 @@ internal static class MeshConverterTabFileConverter
     /// <param name="gbaInspectionLight">Optional model-space direction used to select authored GBA outfit shades.</param>
     /// <param name="thps3SourceRead">Observes the exact inputs the named skater importer uses to assemble the outfit.</param>
     /// <param name="skaterPngOnly">Use native capture only for qualified full-body skaters when rendering checked PNGs.</param>
+    /// <param name="animateNdsSelection">Prepare the full DS player selection clip for playback or a timed capture.</param>
     /// <returns>Owned scene arrays and their original document, an encoded preview, or a native-only decline diagnostic.</returns>
     internal static MeshPreviewResult PreparePreview(MeshFileEntry entry,
         WorldzoneTimeOfDay worldzoneTimeOfDay = WorldzoneTimeOfDay.All,
@@ -92,16 +93,17 @@ internal static class MeshConverterTabFileConverter
         IReadOnlyList<(string Name, SkaAnimation Animation)>? skaAnimations = null,
         System.Numerics.Vector3? gbaInspectionLight = null,
         CancellationToken cancellationToken = default, Action<string, byte[]>? thps3SourceRead = null,
-        bool skaterPngOnly = false)
+        bool skaterPngOnly = false, bool animateNdsSelection = false)
     {
-        var document = Parser.Parse(CreateImportRequest(entry, worldzoneTimeOfDay,
+        var document = entry.NdsSkater is { } skater ? NdsSkaterModel.BuildSelectionPose(skater, cancellationToken, animateNdsSelection) :
+            Parser.Parse(CreateImportRequest(entry, worldzoneTimeOfDay,
             MeshGuiCoordinateScalePolicy.Resolve(entry.IsPakWorldzone, worldzoneScale),
             visibilityOverrides, includeLevelObjects, xbxSkeletonSelection, includeCollisionOverlay,
             preparationSource, texturePath, ddxPath, ddmTexturePath, skaAnimations, cancellationToken, thps3SourceRead));
         cancellationToken.ThrowIfCancellationRequested();
         if (skaterPngOnly)
         {
-            preferNative = entry.IsShopSkater || entry.PsxSkater is not null ||
+            preferNative = entry.IsShopSkater || entry.NdsSkater is not null || entry.PsxSkater is not null ||
                 MeshGuiRenderPolicy.IsSkaterPngCandidate(document, entry.FileName, entry.IsThps3Skater);
         }
         var groups = document.VisibilityGroups.ToArray();
@@ -144,7 +146,7 @@ internal static class MeshConverterTabFileConverter
     internal static string? GetNativeSourceIdentity(MeshFileEntry entry)
     {
         if (entry.ScannedSkaterIdentity is { } skaterIdentity) return skaterIdentity;
-        var suffix = entry.NamedSkaterId is { } id ? "::skater/" + id : string.Empty;
+        var suffix = (entry.NamedSkaterId ?? entry.NdsSkater?.Id) is { } id ? "::skater/" + id : string.Empty;
         if (entry.Source is ArchiveAssetSource archive && entry.SourceLifetime is { } owner)
         {
             var reference = owner.GetReference(archive);
@@ -191,7 +193,7 @@ internal static class MeshConverterTabFileConverter
     {
         var effectiveWorldzoneScale = MeshGuiCoordinateScalePolicy.Resolve(
             entry.IsPakWorldzone, worldzoneScale);
-        var document = Parser.Parse(CreateImportRequest(
+        var document = entry.NdsSkater is { } skater ? NdsSkaterModel.Build(skater, cancellationToken) : Parser.Parse(CreateImportRequest(
             entry,
             worldzoneTimeOfDay,
             effectiveWorldzoneScale,

@@ -20,14 +20,17 @@ internal static class NdsLevelCatalog
 
     /// <summary>Folder scans add only whole parks; separately extracted model pieces keep their own rows.</summary>
     internal static IEnumerable<Level> ReadCartridge(ArchiveAssetBackend cart, ExploreSourceLifetime owner,
-        CancellationToken token, string? selectedName = null)
+        CancellationToken token, string? selectedName = null, ArchiveAssetBackend? openedMainGob = null)
     {
         if (cart.Type != ArchiveAssetType.Nds) yield break;
         foreach (var entry in cart.Entries)
         {
             token.ThrowIfCancellationRequested();
-            if (!entry.Name.EndsWith(".gob", StringComparison.OrdinalIgnoreCase) ||
-                owner.OpenNested(cart, entry, token) is not { Type: ArchiveAssetType.Gob } gob) continue;
+            if (!entry.Name.EndsWith(".gob", StringComparison.OrdinalIgnoreCase)) continue;
+            var gob = openedMainGob is not null && ReferenceEquals(openedMainGob.FileSystem.Parent, cart.FileSystem) &&
+                      openedMainGob.DisplayPath == $"{cart.DisplayPath}::{entry.FullName}"
+                ? openedMainGob : owner.OpenNested(cart, entry, token);
+            if (gob is not { Type: ArchiveAssetType.Gob }) continue;
             var sets = NdsLevelComposer.GroupSets(gob.FileSystem, token);
             if (sets.Count == 0) continue;
             var naming = NdsModelNaming.For(gob.FileSystem);

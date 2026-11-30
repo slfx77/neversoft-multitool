@@ -242,6 +242,23 @@ internal static class BlendPackageWriter
                     WriteByteBuffer(archive, colourPulsePath, colourPulseCodes);
                 }
 
+                string? ndsNormalPath = null;
+                if (primitive.NdsNormalWords is { } normalWords)
+                {
+                    if (normalWords.Length != primitive.Vertices.Length)
+                        throw new InvalidDataException($"Invalid DS normal count for {primitive.Name}.");
+                    ndsNormalPath = $"buffers/mesh_{meshIndex:D4}_prim_{primitiveIndex:D4}.normals.bin";
+                    WriteIndexBuffer(archive, ndsNormalPath, normalWords);
+                }
+                string? ndsNormalJointsPath = null;
+                if (primitive.NdsNormalJoints is { } normalJoints)
+                {
+                    if (ndsNormalPath is null || normalJoints.Length != primitive.Vertices.Length)
+                        throw new InvalidDataException($"Invalid DS normal joint count for {primitive.Name}.");
+                    ndsNormalJointsPath = $"buffers/mesh_{meshIndex:D4}_prim_{primitiveIndex:D4}.normaljoints.bin";
+                    WriteIndexBuffer(archive, ndsNormalJointsPath, normalJoints);
+                }
+
                 primitives.Add(new BlendPrimitiveManifest
                 {
                     Name = primitive.Name,
@@ -254,6 +271,8 @@ internal static class BlendPackageWriter
                     TriangleCount = primitive.TriangleCount,
                     Skin = skin,
                     TextureWibbleBuffer = textureWibblePath,
+                    NdsNormalBuffer = ndsNormalPath,
+                    NdsNormalJointsBuffer = ndsNormalJointsPath,
                     ColourPulseBuffer = colourPulsePath,
                     MorphTargets = BlendMorphPackageWriter.WriteTargets(
                         archive, mesh, meshIndex, primitiveIndex, morphTargetCount),
@@ -453,6 +472,7 @@ internal static class BlendPackageWriter
                 NativePspPose = animation.NativePspPose?.ToJson(
                     Enumerable.Range(0, animation.NativePspPose.BoneCount).ToArray()),
                 NativePspSkeletonIndex = animation.NativePspPose == null ? null : animation.NativePspSkeletonIndex,
+                NdsSelectionSamples = BlendJointMatrixSamples.Write(archive, animation, animIndex),
                 MorphChannel = BlendMorphPackageWriter.WriteChannel(archive, document, animation, animIndex)
             });
         }

@@ -1671,8 +1671,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
         if (!entry.IsAnimatableCharacter)
         {
-            _animPanel.Reset(DocumentText.Resource(entry.NamedSkaterId is not null
-                ? "Models.Animation.GameplayIdleUnavailable" : "Models.Animation.NoSkeleton"));
+            var animationStatus = entry.NdsSkater is not null ? DocumentText.Raw(NdsSkaterModel.SelectionAction)
+                : DocumentText.Resource(entry.NamedSkaterId is not null
+                    ? "Models.Animation.GameplayIdleUnavailable" : "Models.Animation.NoSkeleton");
+            _animPanel.Reset(animationStatus);
             await LoadStaticPreviewAsync(entry);
             if (!IsCurrentSelectedEntryState(entry, xbxSkeletonSelection))
             {

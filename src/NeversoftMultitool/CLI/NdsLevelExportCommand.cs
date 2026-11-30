@@ -5,7 +5,6 @@ using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Nds;
-using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.CLI;
@@ -24,9 +23,7 @@ internal static class NdsLevelExportCommand
         {
             return false;
         }
-        var inputs = new List<IAsyncDisposable>();
-        Exception? failure = null;
-        try
+        return NdsCartridgeInputs.Run(inputs =>
         {
             var levels = new List<(NdsLevelCatalog.Level Level, string Cartridge)>();
             foreach (var cartridge in cartridges)
@@ -51,25 +48,7 @@ internal static class NdsLevelExportCommand
             LevelMeshCommand.RunNamed(parks, ModelSourceKind.NdsLevel,
                 name is null ? null : parks[0].Stem, options, invocation, token);
             return true;
-        }
-        catch (Exception error)
-        {
-            failure = error;
-            // Failed export/admission work must retire before any borrowed cartridge data.
-            var pending = error.Data[MeshExportCliOptions.PendingRetirementDataKey] as IAsyncDisposable ??
-                          error.Data[StreamingMediaProcess.RetirementDataKey] as IAsyncDisposable;
-            if (pending is not null)
-            {
-                error.Data[MeshExportCliOptions.PendingRetirementDataKey] =
-                    new MediaInputOwner([pending, .. inputs.AsEnumerable().Reverse()]);
-                inputs.Clear();
-            }
-            throw;
-        }
-        finally
-        {
-            Retire(inputs, failure);
-        }
+        });
     }
 
     /// <summary>Transfers the cartridge into the ordered retirement list before exposing a borrowed backend.</summary>
@@ -190,23 +169,4 @@ internal static class NdsLevelExportCommand
         return NdsLevelCatalog.FromScannedPieces(pieces, token);
     }
 
-    /// <summary>Retires children before cartridges and preserves retry ownership if cleanup fails.</summary>
-    private static void Retire(List<IAsyncDisposable> inputs, Exception? original)
-    {
-        if (inputs.Count == 0)
-        {
-            return;
-        }
-        var owner = new MediaInputOwner(inputs.AsEnumerable().Reverse().ToArray());
-        try
-        {
-            owner.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        }
-        catch (Exception cleanup)
-        {
-            var failure = original is null ? cleanup : new AggregateException(original, cleanup);
-            failure.Data[MeshExportCliOptions.PendingRetirementDataKey] = owner;
-            throw failure;
-        }
-    }
 }
