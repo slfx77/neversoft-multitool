@@ -26,7 +26,7 @@ internal static class ProvingGroundPs3GlobalTextures
             return local;
         }
         var missing = new HashSet<uint>();
-        var waterLerpMaps = new HashSet<uint>();
+        var optionalMaps = new HashSet<uint>();
         foreach (var material in scene.Materials)
         {
             token.ThrowIfCancellationRequested();
@@ -38,14 +38,22 @@ internal static class ProvingGroundPs3GlobalTextures
             if (park && material.NextGenPs3?.ProvingGroundWater is { LerpMap.Checksum: > 0 } water &&
                 local?.Invoke(water.LerpMap.Checksum) is null)
             {
-                waterLerpMaps.Add(water.LerpMap.Checksum);
+                optionalMaps.Add(water.LerpMap.Checksum);
+            }
+            else if (!park && scene.NativeSkinProfile == XbxScene.XbxNativeSkinProfile.ProvingGroundPs3 &&
+                ProvingGroundPs3SkinLayers.From(material, local) is { } layers)
+            {
+                foreach (var layer in layers.Samplers)
+                {
+                    optionalMaps.Add(layer.Checksum);
+                }
             }
         }
         var images = new Dictionary<uint, byte[]>();
         foreach (var bank in park ? Levels : Characters)
         {
-            var includeWaterMaps = bank == Levels[0] && waterLerpMaps.Count > 0;
-            if (missing.Count == 0 && !includeWaterMaps)
+            var includeOptionalMaps = bank == (park ? Levels[0] : Characters[0]) && optionalMaps.Count > 0;
+            if (missing.Count == 0 && !includeOptionalMaps)
             {
                 break;
             }
@@ -57,14 +65,14 @@ internal static class ProvingGroundPs3GlobalTextures
             }
             catch (Exception ex) when (missing.Count == 0 && IsOptionalImageError(ex))
             {
-                // The preview can still display the original geometry without the optional water map.
+                // The original geometry remains usable when an optional shader image is unavailable.
                 continue;
             }
             if (resolve is null)
             {
                 continue;
             }
-            var requested = includeWaterMaps ? missing.Union(waterLerpMaps).ToArray() : missing.ToArray();
+            var requested = includeOptionalMaps ? missing.Union(optionalMaps).ToArray() : missing.ToArray();
             foreach (var key in requested)
             {
                 token.ThrowIfCancellationRequested();
@@ -85,7 +93,8 @@ internal static class ProvingGroundPs3GlobalTextures
                 missing.Remove(key);
             }
         }
-        return images.Count == 0 ? local : checksum => images.GetValueOrDefault(checksum) ?? local?.Invoke(checksum);
+        // A character's own dictionary has precedence over the shared pedestrian bank.
+        return images.Count == 0 ? local : checksum => local?.Invoke(checksum) ?? images.GetValueOrDefault(checksum);
     }
 
     private static bool IsOptionalImageError(Exception error) => error is IOException or InvalidDataException or

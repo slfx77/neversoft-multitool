@@ -6,9 +6,7 @@ using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-internal sealed record BlendWaterSampler(string Name, int TextureUnit, string Checksum, string? Face, string? PngPath);
-
-internal sealed record BlendProvingGroundWater(string MaterialChecksum, List<BlendWaterSampler> Samplers,
+internal sealed record BlendProvingGroundWater(string MaterialChecksum, List<BlendPs3Sampler> Samplers,
     Dictionary<string, float[]> Parameters)
 {
     private static readonly string[] CubeFaces = ["+X", "-X", "+Y", "-Y", "+Z", "-Z"];
@@ -16,9 +14,9 @@ internal sealed record BlendProvingGroundWater(string MaterialChecksum, List<Ble
     internal static BlendProvingGroundWater Write(ZipArchive archive, int materialIndex, ProvingGroundPs3WaterSource source)
     {
         var inputs = source.Inputs;
-        var samplers = new List<BlendWaterSampler>();
+        var samplers = new List<BlendPs3Sampler>();
         var directory = $"native-water/{materialIndex:D4}";
-        var saved = new Dictionary<uint, string?>();
+        var images = new BlendPs3SourceImages(archive, directory, source.Textures);
         AddImage("m_sampLerpMap", inputs.LerpMap);
         AddImage("m_sampWaterNormal", inputs.WaterNormal);
         AddImage("m_sampNoisyNormal", inputs.NoisyNormal);
@@ -54,17 +52,7 @@ internal sealed record BlendProvingGroundWater(string MaterialChecksum, List<Ble
 
         void AddImage(string role, ProvingGroundPs3WaterInputs.Sampler slot)
         {
-            if (!saved.TryGetValue(slot.Checksum, out var path))
-            {
-                path = null;
-                if (source.Textures?.Invoke(slot.Checksum) is { Length: > 0 } png)
-                {
-                    path = $"{directory}/{slot.Checksum:X8}.png";
-                    Save(path, png);
-                }
-                saved.Add(slot.Checksum, path);
-            }
-            samplers.Add(new(role, slot.TextureUnit, slot.Checksum.ToString("X8"), null, path));
+            samplers.Add(images.Write(role, slot.TextureUnit, slot.Checksum));
         }
 
         void Save(string path, byte[] png)

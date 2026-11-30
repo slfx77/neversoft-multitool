@@ -30,6 +30,11 @@ internal static class XbxSceneMaterials
             {
                 renderMaterial.ProvingGroundWater = new(material.Checksum, water, material.ProvingGroundWaterReflection, textureProvider);
             }
+            else if (document.NativeSource is XbxSceneNativeSource { IsProvingGroundPs3Park: false,
+                Scene.NativeSkinProfile: XbxNativeSkinProfile.ProvingGroundPs3 })
+            {
+                renderMaterial.ProvingGroundSkinLayers = ProvingGroundPs3SkinLayers.From(material, textureProvider);
+            }
             // Use the original shader's diffuse inputs. Coverage is applied only for a decoded shader state.
             var pass = material.Passes[0];
             if (pass.HasColor)

@@ -59,6 +59,10 @@ internal static class BlendPackageWriter
             {
                 manifest.Materials[i].ProvingGroundWater = BlendProvingGroundWater.Write(archive, i, source);
             }
+            if (document.Materials[i].ProvingGroundSkinLayers is { } layers)
+            {
+                manifest.Materials[i].ProvingGroundSkinLayers = BlendProvingGroundSkinLayers.Write(archive, i, layers);
+            }
         }
         var manifestEntry = archive.CreateEntry("manifest.json", CompressionLevel.Fastest);
         using var manifestStream = manifestEntry.Open();

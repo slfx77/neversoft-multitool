@@ -1583,10 +1583,16 @@ def _make_materials(manifest, package, package_dir):
                 # (e.g. 0xCCAA1B47) overflow. Store as hex string so callers can parse it.
                 material["neversoft_texture_checksum"] = f"0x{int(checksum) & 0xFFFFFFFF:08X}"
 
-        if entry.get("ProvingGroundWater") is not None:
-            helper = runpy.run_path(os.path.join(os.path.dirname(__file__), "proving_ground_water.py"))
-            helper["retain_water_inputs"](material, entry["ProvingGroundWater"],
-                                         lambda path: _read_package_bytes(package, package_dir, path))
+        water = entry.get("ProvingGroundWater")
+        skin_layers = entry.get("ProvingGroundSkinLayers")
+        if water is not None or skin_layers is not None:
+            helper = runpy.run_path(os.path.join(os.path.dirname(__file__), "proving_ground_materials.py"))
+            def read_source_image(path):
+                return _read_package_bytes(package, package_dir, path)
+            if water is not None:
+                helper["retain_water_inputs"](material, water, read_source_image)
+            if skin_layers is not None:
+                helper["retain_skin_layers"](material, skin_layers, read_source_image)
         materials.append(material)
     return materials
 
