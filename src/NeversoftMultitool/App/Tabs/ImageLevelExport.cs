@@ -9,7 +9,7 @@ internal static class ImageLevelExport
     internal static (int Width, int Height) WritePng(MeshFileEntry entry, ILevel2DSource source,
         Level2DLayer layer, string target, CancellationToken token)
     {
-        if (source is Thps4J2MeLevel2DSource handset && ReferenceEquals(entry.Thps4J2MeLevel, handset))
+        if (source is HandsetLevel2DSource handset && ReferenceEquals(entry.HandsetLevel, handset))
         {
             return handset.ExportPng(target, layer, token);
         }

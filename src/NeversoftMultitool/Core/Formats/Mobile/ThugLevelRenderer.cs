@@ -185,25 +185,10 @@ public static class ThugLevelRenderer
     public static ThugSceneLayers Render(ThugLevelFile file, ThugLevel level, ThugSceneView view, int tick = 0)
     {
         var fullTiles = RenderTileLayer(level);
-        var tiles = Allocate(view.Width, view.Height);
-        for (var y = 0; y < view.Height; y++)
-        {
-            var sourceY = (long)y + view.CameraY;
-            if (sourceY < 0 || sourceY >= level.PixelHeight)
-            {
-                continue;
-            }
-
-            var left = (int)Math.Max(0L, -(long)view.CameraX);
-            var right = (int)Math.Min(view.Width, (long)level.PixelWidth - view.CameraX);
-            if (right <= left)
-            {
-                continue;
-            }
-
-            fullTiles.AsSpan(((int)sourceY * level.PixelWidth + view.CameraX + left) * 4, (right - left) * 4)
-                .CopyTo(tiles.AsSpan((y * view.Width + left) * 4, (right - left) * 4));
-        }
+        var tiles = view is { CameraX: 0, CameraY: 0 } && view.Width == level.PixelWidth &&
+                    view.Height == level.PixelHeight
+            ? fullTiles
+            : CropTiles(fullTiles, level, view);
 
         var backdrop = RenderBackdrop(level, view);
         var poses = ResolveObjects(file, level, tick);
@@ -218,6 +203,31 @@ public static class ThugLevelRenderer
 
         return new ThugSceneLayers(tiles, backdrop, objects, composite, poses,
             order.Select(pose => pose.ObjectIndex).ToArray());
+    }
+
+    private static byte[] CropTiles(byte[] fullTiles, ThugLevel level, ThugSceneView view)
+    {
+        var tiles = Allocate(view.Width, view.Height);
+        var left = Math.Max(0L, -(long)view.CameraX);
+        var right = Math.Min(view.Width, (long)level.PixelWidth - view.CameraX);
+        if (right <= left)
+        {
+            return tiles;
+        }
+        var rowBytes = (int)(right - left) * 4;
+        var destinationX = (int)left;
+        var sourceX = view.CameraX + destinationX;
+        for (var y = 0; y < view.Height; y++)
+        {
+            var sourceY = (long)y + view.CameraY;
+            if (sourceY < 0 || sourceY >= level.PixelHeight)
+            {
+                continue;
+            }
+            fullTiles.AsSpan(((int)sourceY * level.PixelWidth + sourceX) * 4, rowBytes)
+                .CopyTo(tiles.AsSpan((y * view.Width + destinationX) * 4, rowBytes));
+        }
+        return tiles;
     }
 
     private static byte[] Allocate(int width, int height)

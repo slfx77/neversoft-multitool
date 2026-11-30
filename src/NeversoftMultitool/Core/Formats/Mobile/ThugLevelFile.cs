@@ -23,24 +23,32 @@ public sealed class ThugLevelFile
     public static ThugLevelFile Read(AssetSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
+        return Read(source.ReadBytes, name => source.TryReadCompanion(name));
+    }
 
+    internal static ThugLevelFile Read(Func<byte[]> readMaps, Func<string, byte[]?> readCompanion)
+    {
         byte[] Required(string name)
         {
-            return source.TryReadCompanion(name)
+            return readCompanion(name)
                    ?? throw new InvalidDataException($"THUG scene companion {name} is missing.");
         }
 
-        var hasBeach = source.TryReadCompanion("beach.mod") != null;
-        var hasGarden = source.TryReadCompanion("garden.mod") != null;
-        if (hasBeach == hasGarden)
+        var beach = readCompanion("beach.mod");
+        var garden = readCompanion("garden.mod");
+        if ((beach is null) == (garden is null))
         {
             throw new InvalidDataException("THUG scene resource family is missing or ambiguous.");
         }
 
-        var levelPack = hasGarden;
-        var themes = levelPack ? new[] { "garden", "frisco" } : ["beach", "street"];
-        var sets = themes.Select(name => ParseTileSet(name, Required(name + ".mod"), Required(name + ".png")))
-            .ToArray();
+        var levelPack = garden is not null;
+        var firstTheme = levelPack ? "garden" : "beach";
+        var otherTheme = levelPack ? "frisco" : "street";
+        var sets = new[]
+        {
+            ParseTileSet(firstTheme, garden ?? beach!, Required(firstTheme + ".png")),
+            ParseTileSet(otherTheme, Required(otherTheme + ".mod"), Required(otherTheme + ".png"))
+        };
         var sprites = ThugSpriteFile.Parse(Required("anim.anm"), Required("anim0.spr"), Required("anim0.pal"),
             Required("anim1.png"));
         // The Level Pack keeps bg0/bg1 PNGs but removes the backdrop loader
@@ -52,7 +60,7 @@ public sealed class ThugLevelFile
                 DecodeImage("bg1.png", Required("bg1.png"), false),
                 DecodeImage("bg0.png", Required("bg0.png"), false)
             };
-        return Parse(source.ReadBytes(), Required("objects.obj"), Required("objects.dat"), sprites, sets, backdrops,
+        return Parse(readMaps(), Required("objects.obj"), Required("objects.dat"), sprites, sets, backdrops,
             levelPack);
     }
 

@@ -93,7 +93,9 @@ internal static class MeshConverterTabFileScanner
             buckets.PsxFiles);
 
         var results = new ConcurrentBag<MeshFileEntry>();
-        foreach (var level in Thps4J2MeLevel2DSource.ReadFolder(inputDir, ct))
+        foreach (var level in Thps4J2MeLevel2DSource.ReadFolder(inputDir, ct)
+                     .Concat(ThugGameMidletLevelCatalog.ReadFolder(inputDir, ct))
+                     .Concat(ThugScreenLevelCatalog.ReadFolder(inputDir, ct)))
         {
             results.Add(J2MeLevelRow(level, inputDir));
         }
@@ -569,18 +571,20 @@ internal static class MeshConverterTabFileScanner
         };
     }
 
-    private static MeshFileEntry J2MeLevelRow(Thps4J2MeLevel2DSource level, string? folder)
+    private static MeshFileEntry J2MeLevelRow(HandsetLevel2DSource level, string? folder)
     {
-        var source = level.Background;
+        var source = level.Member;
         var path = source.DisplayName;
+        var relative = folder is null ? path : Path.GetRelativePath(folder, path);
+        var selection = level.MemberSelection is { } key ? $"::{key}" : "";
         return new MeshFileEntry
         {
             FileName = level.DisplayName,
-            FilePath = path,
-            RelativePath = folder is null ? path : Path.GetRelativePath(folder, path),
-            Format = "THPS4 J2ME Level",
+            FilePath = path + selection,
+            RelativePath = relative + selection,
+            Format = level.Format,
             Source = source,
-            Thps4J2MeLevel = level,
+            HandsetLevel = level,
             ObjectCount = 0,
             MeshCount = 0
         };
@@ -617,6 +621,8 @@ internal static class MeshConverterTabFileScanner
             if (backend.Type == ArchiveAssetType.Jar)
             {
                 parkRows.AddRange(Thps4J2MeLevel2DSource.ReadArchive(backend, ct)
+                    .Concat(ThugGameMidletLevelCatalog.ReadArchive(backend, ct))
+                    .Concat(ThugScreenLevelCatalog.ReadArchive(backend, ct))
                     .Select(level => J2MeLevelRow(level, null)));
             }
             if (backend.Type == ArchiveAssetType.Zodiac)

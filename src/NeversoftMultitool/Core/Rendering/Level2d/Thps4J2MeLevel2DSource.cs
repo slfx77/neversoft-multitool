@@ -1,58 +1,13 @@
 // SPDX-License-Identifier: 0BSD
-using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mobile;
-using Slfx77.Multitool.Core.Media;
-using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Rendering.Level2d;
 
-/// <summary>One verified handset scene, including the original rider at the game's reset position.</summary>
-internal sealed class Thps4J2MeLevel2DSource : ILevel2DSource
+/// <summary>Discovers the two original THPS4 handset scenes and their rider compositions.</summary>
+internal static class Thps4J2MeLevel2DSource
 {
-    private readonly Thps4J2MeSceneFile _scene;
-    private readonly int _index;
-    private readonly IReadOnlyList<string> _protectedPaths;
-
-    private Thps4J2MeLevel2DSource(Thps4J2MeSceneFile scene, int index, AssetSource background,
-        IReadOnlyList<string> protectedPaths)
-    {
-        _scene = scene;
-        _index = index;
-        Background = background;
-        _protectedPaths = protectedPaths;
-    }
-
-    internal AssetSource Background { get; }
-    public string DisplayName => Thps4J2MeSceneFile.BackgroundNames[_index];
-    public IReadOnlyList<Level2DLayer> Layers { get; } = [Level2DLayer.Art];
-
-    public Level2DRender? Render(Level2DLayer layer) => layer == Level2DLayer.Art ? RenderArt(default) : null;
-
-    private Level2DRender RenderArt(CancellationToken token) =>
-        new(Thps4J2MeSceneFile.Width, Thps4J2MeSceneFile.Height, _scene.Render(_index, token: token).Composite);
-
-    internal DecodedImage MakeThumbnail(int pixels, CancellationToken token)
-    {
-        var art = RenderArt(token);
-        return ImageThumbnailFitter.Fit(new DecodedImage(art.Width, art.Height, art.Rgba), pixels, token);
-    }
-
-    internal (int Width, int Height) ExportPng(string target, Level2DLayer layer, CancellationToken token)
-    {
-        if (layer != Level2DLayer.Art)
-        {
-            throw new ArgumentOutOfRangeException(nameof(layer));
-        }
-        TransactionalOutputFile.WriteTransactionally(target, _protectedPaths, stage =>
-        {
-            var art = RenderArt(token);
-            ImageWriter.WritePng(stage, art.Width, art.Height, art.Rgba);
-        }, token);
-        return (Thps4J2MeSceneFile.Width, Thps4J2MeSceneFile.Height);
-    }
-
-    internal static IReadOnlyList<Thps4J2MeLevel2DSource> ReadFolder(string path, CancellationToken token)
+    internal static IReadOnlyList<HandsetLevel2DSource> ReadFolder(string path, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var directory = File.Exists(Path.Combine(path, "THPS4.class")) ? path : Path.Combine(path, "Contents");
@@ -64,7 +19,7 @@ internal sealed class Thps4J2MeLevel2DSource : ILevel2DSource
         return Read(paths.Select(file => new FileSystemAssetSource(file)), paths, token);
     }
 
-    internal static IReadOnlyList<Thps4J2MeLevel2DSource> ReadArchive(ArchiveAssetBackend archive,
+    internal static IReadOnlyList<HandsetLevel2DSource> ReadArchive(ArchiveAssetBackend archive,
         CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
@@ -76,7 +31,7 @@ internal sealed class Thps4J2MeLevel2DSource : ILevel2DSource
             .Select(entry => new ArchiveAssetSource(archive, entry)), [archive.ArchivePath], token);
     }
 
-    private static Thps4J2MeLevel2DSource[] Read(IEnumerable<AssetSource> members,
+    private static HandsetLevel2DSource[] Read(IEnumerable<AssetSource> members,
         IReadOnlyList<string> protectedPaths, CancellationToken token)
     {
         var resources = new Dictionary<string, AssetSource>(StringComparer.OrdinalIgnoreCase);
@@ -92,7 +47,9 @@ internal sealed class Thps4J2MeLevel2DSource : ILevel2DSource
         {
             var scene = Thps4J2MeSceneFile.Read(resources, token);
             return Thps4J2MeSceneFile.BackgroundNames.Select((name, index) =>
-                new Thps4J2MeLevel2DSource(scene, index, resources[name + ".png"], protectedPaths)).ToArray();
+                new HandsetLevel2DSource("THPS4 J2ME Level", name, resources[name + ".png"], protectedPaths,
+                    cancellation => new Level2DRender(Thps4J2MeSceneFile.Width, Thps4J2MeSceneFile.Height,
+                        scene.Render(index, token: cancellation).Composite))).ToArray();
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException)
         {

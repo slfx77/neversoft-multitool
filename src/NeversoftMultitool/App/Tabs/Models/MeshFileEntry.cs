@@ -223,7 +223,7 @@ public class MeshFileEntry : BaseFileEntry
         PsxIsKnownItemsBank)
     {
         IsZodiacLevel = IsZodiacLevel,
-        IsThps4J2MeLevel = Thps4J2MeLevel is not null,
+        IsHandsetLevel = HandsetLevel is not null,
         IsDownhillJamCourse = IsDownhillJamCourse,
         IsThpsPsxPark = ThpsPsxLevel is not null,
         IsThps3Ps2ParkComponent = IsThps3Ps2ParkComponent,
@@ -245,8 +245,8 @@ public class MeshFileEntry : BaseFileEntry
     internal bool IsDownhillJamCourse { get; init; }
     internal string? BrowserName { get => ThpsPsxLevel?.Name ?? Thps3Ps2Park?.Name ?? Thps4PcPark?.Name ?? ThugPs2Park?.Name ?? Thug2XbxPark?.Name ?? PspRemixPark?.Name ?? field; init; }
     internal bool IsZodiacLevel => Format == ZodiacLevelRows.Format;
-    internal bool IsImageOnlyLevel => IsGbcLevel || IsZodiacLevel || Thps4J2MeLevel is not null;
-    internal Thps4J2MeLevel2DSource? Thps4J2MeLevel { get; init; }
+    internal bool IsImageOnlyLevel => IsGbcLevel || IsZodiacLevel || HandsetLevel is not null;
+    internal HandsetLevel2DSource? HandsetLevel { get; init; }
     internal bool IsGbcLevel => GbcLevelSource != null;
     internal GbcLevel2DSource? GbcLevelSource { get; init; }
     internal bool IsGbaModel => Format == "GBA Character";
