@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: 0BSD
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Gbc;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
+using NeversoftMultitool.Core.Formats.Mobile;
 using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.CLI;
@@ -20,23 +22,33 @@ internal static class GbcActorThumbnailExport
             }
         }
 
-        if (cards.Count == 0 && PgRiderThumbnailExport.TryOpen(install, token) is { } rider)
+        if (cards.Count == 0)
         {
             var target = Path.Combine(directory, "rider.png");
-            rider.SavePng(target, ImageThumbnailFitter.Fit(rider.RenderDefault(token), size, token), token);
+            if (PgRiderThumbnailExport.TryOpen(install, token) is { } provingGround)
+            {
+                provingGround.SavePng(target, ImageThumbnailFitter.Fit(provingGround.RenderDefault(token), size, token), token);
+            }
+            else if (P8RiderThumbnailSource.TryRender(install, token) is { } project8)
+            {
+                var image = ImageThumbnailFitter.Fit(project8.Image, size, token);
+                TransactionalOutputFile.WriteTransactionally(target, [project8.ProtectedPath],
+                    temporary => File.WriteAllBytes(temporary, PngExporter.Encode(image, token)), token);
+            }
+            else
+            {
+#if WINDOWS_GUI
+                return await ActorThumbnailExport.RunAsync(install, directory, size, output, error, token)
+                    .ConfigureAwait(false);
+#else
+                await error.WriteLineAsync(CliHelp.Get("CLI.ActorThumbnails.Unsupported")).ConfigureAwait(false);
+                return 2;
+#endif
+            }
+
             await output.WriteLineAsync(target).ConfigureAwait(false);
             await output.WriteLineAsync(CliHelp.Format("CLI.ActorThumbnails.Summary", 1, 1)).ConfigureAwait(false);
             return 0;
-        }
-
-        if (cards.Count == 0)
-        {
-#if WINDOWS_GUI
-            return await ActorThumbnailExport.RunAsync(install, directory, size, output, error, token).ConfigureAwait(false);
-#else
-            await error.WriteLineAsync(CliHelp.Get("CLI.ActorThumbnails.Unsupported")).ConfigureAwait(false);
-            return 2;
-#endif
         }
 
         Directory.CreateDirectory(directory);

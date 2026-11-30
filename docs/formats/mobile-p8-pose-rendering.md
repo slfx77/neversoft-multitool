@@ -6,6 +6,8 @@ The selected-phase reader, evaluator, renderer and `p8-pose-render` command are 
 
 The manifest retains the source JAR hash; all thirteen original pose, clip, level-path, body-lookup, metric and atlas resource hashes, containing member paths and absolute `res*.raw` payload offsets; exact class/evaluator/component/cache/trigonometry profile hashes; selected source keys and packed frames; joint definitions; body metadata; every ordered component decision; initial player/camera state; output bounds; and the decoded RGBA hash. Body cell file names identify assets exported by `p8-sprites`; this command's complete output set is the PNG and manifest.
 
+`generate-actor-thumbnails ORIGINAL.jar -o OUTPUT --size 96` writes one transparent `rider.png` from clip 3 at phase 0. It also accepts a folder containing an original JAR or a ZIP containing one original JAR. The portrait shows the game's gameplay silhouette.
+
 ## Source fidelity
 
 The original mode-0/2 key search is retained, including authored key order. Mode 0 wraps integer phase into 0–65,535; mode 2 clamps. The source Q8 interpolation preserves all sixteen selector nibbles: polar/Cartesian linear, ease-in, ease-out, endpoint holds and the alternate polar angle-wrap branch. Java signed shifts, arithmetic overflow and division truncation are explicit. Cartesian endpoint differences shift right eight before phase multiplication. Mirrored hierarchy joints use `2 * parent - referencedJoint`, followed by optional global X reflection.
