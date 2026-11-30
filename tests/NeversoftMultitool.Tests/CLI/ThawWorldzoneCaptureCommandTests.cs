@@ -1,5 +1,6 @@
 using System.CommandLine;
 using System.Globalization;
+using System.Numerics;
 using NeversoftMultitool.CLI;
 
 namespace NeversoftMultitool.Tests.CLI;
@@ -9,6 +10,9 @@ public sealed class ThawWorldzoneCaptureCommandTests(TestPaths paths)
     [Theory]
     [InlineData("--camera-target=1,2,3", "both --camera-eye and --camera-target")]
     [InlineData("--camera-eye=0,0,0 --camera-target=1,X,0", "--camera-target requires three finite")]
+    [InlineData("--camera-eye=0,0,0 --camera-target=0,0,1 --camera-up=0,X,0", "--camera-up requires three finite")]
+    [InlineData("--camera-eye=0,0,0 --camera-target=0,0,1 --camera-up=0,0,2", "Camera up must not be parallel")]
+    [InlineData("--camera-eye=0,0,0 --camera-target=0,0,1 --camera-aspect=-0.1", "aspect must be finite and positive")]
     [InlineData("--camera-eye=0,0,0 --camera-target=0,0,1 --elevation=10", "orbit")]
     [InlineData("--sky-background", "--sky-background requires an explicit perspective")]
     [InlineData("--sky-background --camera-target=0,0,1", "both --camera-eye and --camera-target")]
@@ -56,6 +60,36 @@ public sealed class ThawWorldzoneCaptureCommandTests(TestPaths paths)
         {
             temp.Delete(recursive: true);
         }
+    }
+
+    [Fact]
+    public void PerspectiveCameraUsesItsUpAndProjectionRatioWithoutChangingOutputDimensions()
+    {
+        var options = new MeshRenderOptions("z_sm.pak.ps2", null, 512, null, 10, null, null, null, null)
+        {
+            CameraEye = "0,0,0",
+            CameraTarget = "0,0,-1",
+            CameraUp = "1,0,0",
+            CameraFov = 90,
+            CameraAspect = 2,
+            CameraSize = "640x448"
+        };
+        var camera = ThawWorldzoneCaptureCommand.GetCamera(options);
+        Assert.NotNull(camera);
+        Assert.Equal((640, 448), (camera.Width, camera.Height));
+        var point = new Vector3(2, -4, -4);
+        Assert.InRange(Vector3.Distance(camera.ToClipPosition(point), new Vector3(2, 2, 4)), 0, 1e-6f);
+        var view = camera.CreateView(1);
+        Assert.Equal(-Vector3.UnitY, view.Right);
+        Assert.Equal(Vector3.UnitX, view.Up);
+
+        var displayDefault = ThawWorldzoneCaptureCommand.GetCamera(options with
+        {
+            CameraUp = null,
+            CameraAspect = null
+        });
+        Assert.NotNull(displayDefault);
+        Assert.InRange(Vector3.Distance(displayDefault.ToClipPosition(point), new Vector3(1.4f, -4, 4)), 0, 1e-6f);
     }
 
     [CorpusFact]

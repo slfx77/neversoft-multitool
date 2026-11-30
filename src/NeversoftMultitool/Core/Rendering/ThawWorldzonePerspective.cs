@@ -29,7 +29,7 @@ internal sealed class ThawWorldzonePerspective
     private readonly double _worldDepthNumerator;
 
     internal ThawWorldzonePerspective(Vector3 eye, Vector3 target, float verticalFov, int width, int height,
-        float near = 1)
+        float near = 1, Vector3? upHint = null, float? projectionAspect = null)
     {
         var direction = target - eye;
         if (!float.IsFinite(direction.LengthSquared()) || direction.LengthSquared() <= 0)
@@ -50,11 +50,14 @@ internal sealed class ThawWorldzonePerspective
         }
         _eye = eye;
         _forward = Vector3.Normalize(direction);
-        var right = Vector3.Cross(_forward, Vector3.UnitY);
-        _right = right.LengthSquared() > 0 ? Vector3.Normalize(right) : Vector3.UnitX;
+        _right = FindRight(_forward, upHint);
         _up = Vector3.Cross(_right, _forward);
         _tanY = MathF.Tan(float.DegreesToRadians(verticalFov) / 2);
-        _tanX = _tanY * width / height;
+        _tanX = projectionAspect is { } aspect ? _tanY * aspect : _tanY * width / height;
+        if (!float.IsFinite(_tanX) || _tanX <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(projectionAspect), "The camera projection aspect must be finite and positive.");
+        }
         _near = near;
         // Retail EE 001E373C/001E3A48: project camera Z, then apply the GS viewport scale and offset.
         // For inspection near planes beyond the game's far distance, use the infinite-far limit.
@@ -67,6 +70,22 @@ internal sealed class ThawWorldzonePerspective
 
     internal int Width { get; }
     internal int Height { get; }
+
+    private static Vector3 FindRight(Vector3 forward, Vector3? upHint)
+    {
+        var up = upHint ?? Vector3.UnitY;
+        var lengthSquared = up.LengthSquared();
+        if (!float.IsFinite(lengthSquared) || lengthSquared <= 0)
+        {
+            throw new ArgumentException("Camera up must be a finite nonzero direction.", nameof(upHint));
+        }
+        var cross = Vector3.Cross(forward, Vector3.Normalize(up));
+        if (upHint.HasValue && cross.LengthSquared() <= 1e-12f)
+        {
+            throw new ArgumentException("Camera up must not be parallel to the viewing direction.", nameof(upHint));
+        }
+        return cross.LengthSquared() > 0 ? Vector3.Normalize(cross) : Vector3.UnitX;
+    }
 
     private ThawWorldzonePerspective(ThawWorldzonePerspective world)
     {
@@ -94,6 +113,10 @@ internal sealed class ThawWorldzonePerspective
     internal ThawWorldzoneView CreateView(float coordinateScale) =>
         new(_right, _up, -_forward, default, 1, 0, 1, Width, Height, 0, coordinateScale, _eye * coordinateScale);
 
+    internal Vector3 ToClipPosition(Vector3 eyeRelativePosition) =>
+        new(Vector3.Dot(eyeRelativePosition, _right) / _tanX, Vector3.Dot(eyeRelativePosition, _up) / _tanY,
+            Vector3.Dot(eyeRelativePosition, _forward));
+
     internal void Draw(ThawWorldzoneFrame frame, Ps2WorldzonePreparedDraw draw, ThawWorldzonePlacement placement,
         Ps2WorldzoneVertexColour tint, float coordinateScale, ThawWorldzoneFragment shader, GsTexture? texture, bool gouraud,
         CancellationToken token, ThawWorldzoneFogProjection? fog = null)
@@ -118,8 +141,7 @@ internal sealed class ThawWorldzonePerspective
                     clipHistory = 0;
                     batch++;
                 }
-                var position = new Vector3(Vector3.Dot(offset, _right) / _tanX,
-                    Vector3.Dot(offset, _up) / _tanY, Vector3.Dot(offset, _forward));
+                var position = ToClipPosition(offset);
                 var factor = fog is { } projector ? projector.SourceFactor(position, source.SourcePositionW ?? 0, ref clipHistory) : 255;
                 scratch[i] = new ClipVertex(position,
                     reflection?.Coordinates(source.Position, i) ?? new Vector2(source.U, source.V), tint.Apply(color), factor);
