@@ -53,6 +53,13 @@ internal static class BlendPackageWriter
                 skeletons,
                 animations,
                 colourPulseChannels);
+        for (var i = 0; i < document.Materials.Count; i++)
+        {
+            if (document.Materials[i].ProvingGroundWater is { } source)
+            {
+                manifest.Materials[i].ProvingGroundWater = BlendProvingGroundWater.Write(archive, i, source);
+            }
+        }
         var manifestEntry = archive.CreateEntry("manifest.json", CompressionLevel.Fastest);
         using var manifestStream = manifestEntry.Open();
         JsonSerializer.Serialize(manifestStream, manifest, BlendPackageManifest.TypeInfo);

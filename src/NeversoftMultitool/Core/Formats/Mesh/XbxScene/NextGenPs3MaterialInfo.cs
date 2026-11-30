@@ -16,6 +16,8 @@ public sealed record NextGenPs3MaterialInfo(
     IReadOnlyList<uint> RenderState,
     int? DiffuseTextureIndex)
 {
+    internal ProvingGroundPs3WaterInputs? ProvingGroundWater => ProvingGroundPs3WaterInputs.From(this);
+
     /// <summary>Alpha reference byte at +0xE8 of a Proving Ground v4 material.</summary>
     public byte? ProvingGroundAlphaReference { get; init; }
 }

@@ -232,6 +232,35 @@ public static class NextGenTexFile
         return needed;
     }
 
+    /// <summary>Reads a uniquely identified packed BC1 cube from the supplied PS3 dictionary and its VRAM twin.</summary>
+    internal static Ps3Bc1Cubemap? ReadPs3Bc1Cubemap(byte[] dictionary, ReadOnlySpan<byte> vram, uint checksum)
+    {
+        if (!TryReadDictionary(dictionary, out var body, out var header, out _) || header.Platform != 2)
+        {
+            return null;
+        }
+
+        Ps3Bc1Cubemap? cube = null;
+        for (var index = 0; index < header.Count; index++)
+        {
+            var record = ReadRecord(body, header, index);
+            if (record.Checksum != checksum) continue;
+            if (cube is not null) return null;
+            var row = header.TableOffset + index * header.RecordSize;
+            var auxiliary = header.AuxOffset(index);
+            // This PS3 record points to its own gcmTexture at +0x28. A mismatched
+            // pointer does not authorize using a neighboring texture's descriptor.
+            if (BinaryPrimitives.ReadUInt32BigEndian(body.AsSpan(row + 0x28)) != (uint)auxiliary)
+            {
+                return null;
+            }
+            var gcm = body.AsSpan(auxiliary, header.AuxStride);
+            cube = Ps3Bc1Cubemap.Read(checksum, record.Width, record.Height, record.PayloadOffset, record.PayloadLength, gcm, vram);
+            if (cube is null) return null;
+        }
+        return cube;
+    }
+
     private static Ps2Texture ReadTexture(byte[] body, Header header, int index, byte[]? vramPayload)
     {
         var record = ReadRecord(body, header, index);
@@ -773,8 +802,7 @@ public static class NextGenTexFile
 
         var endianMode = 0;
         var resolvedFormat = format;
-        var auxOffset = header.TableOffset + header.Count * header.RecordSize
-                                           + index * header.AuxStride;
+        var auxOffset = header.AuxOffset(index);
         if (isXenon && header.AuxStride >= 24 && auxOffset + header.AuxStride <= body.Length)
         {
             // The tail of the Xenon aux record is the GPU fetch constant: its
@@ -799,7 +827,10 @@ public static class NextGenTexFile
         int TableOffset,
         int DataStart,
         int RecordSize,
-        int AuxStride);
+        int AuxStride)
+    {
+        internal int AuxOffset(int index) => TableOffset + Count * RecordSize + index * AuxStride;
+    }
 
     private readonly record struct Record(
         uint Checksum,

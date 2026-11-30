@@ -44,6 +44,10 @@ NeversoftMultitool mesh-render "<PS3 install>" --level "Skate Park" --azimuth 35
 
 The Windows PNG preview, Blender export and GLB export use the terrain’s original geometry, vertex colors and primary diffuse textures. The park has 30,143 exported triangles and 108 distinct diffuse images. The `.blend` opens with the neighborhood and concrete park framed together. Terrain layer blending, foliage transparency, console lighting, sky and gameplay objects remain open. The material metadata preserves the other source samplers.
 
+## Proving Ground PlayStation 3 BW Bridge water
+
+The direct Blender export retains the original `WaterCubeRefraction` material inputs in a labeled Shader Editor frame. It includes the blend map, the two normal sampler bindings, all six reflection cube faces, and the authored material controls. The active surface still uses the existing base material. The original live ripple passes and effective depth and blend state remain open.
+
 ## American Wasteland PS2 Santa Monica pier
 
 The native WorldZone preview renders the pier deck selected by the original career startup flags. It now uses the PS2 single-sided triangle rule for supported static geometry in both perspective and fitted views. This fixes the dotted band across the solid wall at the pier. The WorldZone PNG command uses the CPU rasterizer on Windows and Linux. Its result is independent of the Direct3D feature level. The direct Blender export includes the deck and uses Blender materials.

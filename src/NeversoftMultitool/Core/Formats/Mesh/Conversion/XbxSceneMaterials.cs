@@ -25,6 +25,11 @@ internal static class XbxSceneMaterials
 
         if (material.NextGenPs3 is not null || material.NextGenXen is not null || material.P8Ps3Park is not null)
         {
+            if (document.NativeSource is XbxSceneNativeSource { IsProvingGroundPs3Park: true } &&
+                material.NextGenPs3?.ProvingGroundWater is { } water)
+            {
+                renderMaterial.ProvingGroundWater = new(material.Checksum, water, material.ProvingGroundWaterReflection, textureProvider);
+            }
             // Use the original shader's diffuse inputs. Coverage is applied only for a decoded shader state.
             var pass = material.Passes[0];
             if (pass.HasColor)

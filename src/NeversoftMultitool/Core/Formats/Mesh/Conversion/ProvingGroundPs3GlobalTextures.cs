@@ -26,6 +26,7 @@ internal static class ProvingGroundPs3GlobalTextures
             return local;
         }
         var missing = new HashSet<uint>();
+        var waterLerpMaps = new HashSet<uint>();
         foreach (var material in scene.Materials)
         {
             token.ThrowIfCancellationRequested();
@@ -34,23 +35,49 @@ internal static class ProvingGroundPs3GlobalTextures
             {
                 missing.Add(pass.TextureChecksum);
             }
+            if (park && material.NextGenPs3?.ProvingGroundWater is { LerpMap.Checksum: > 0 } water &&
+                local?.Invoke(water.LerpMap.Checksum) is null)
+            {
+                waterLerpMaps.Add(water.LerpMap.Checksum);
+            }
         }
         var images = new Dictionary<uint, byte[]>();
         foreach (var bank in park ? Levels : Characters)
         {
-            if (missing.Count == 0)
+            var includeWaterMaps = bank == Levels[0] && waterLerpMaps.Count > 0;
+            if (missing.Count == 0 && !includeWaterMaps)
             {
                 break;
             }
             token.ThrowIfCancellationRequested();
-            if (ReadBank(data, bank, token) is not { } resolve)
+            MeshChecksumTextureResolver? resolve;
+            try
+            {
+                resolve = ReadBank(data, bank, token);
+            }
+            catch (Exception ex) when (missing.Count == 0 && IsOptionalImageError(ex))
+            {
+                // The preview can still display the original geometry without the optional water map.
+                continue;
+            }
+            if (resolve is null)
             {
                 continue;
             }
-            foreach (var key in missing.ToArray())
+            var requested = includeWaterMaps ? missing.Union(waterLerpMaps).ToArray() : missing.ToArray();
+            foreach (var key in requested)
             {
                 token.ThrowIfCancellationRequested();
-                if (resolve(key) is not { Length: > 0 } png)
+                byte[]? png;
+                try
+                {
+                    png = resolve(key);
+                }
+                catch (Exception ex) when (!missing.Contains(key) && IsOptionalImageError(ex))
+                {
+                    continue;
+                }
+                if (png is not { Length: > 0 })
                 {
                     continue;
                 }
@@ -60,6 +87,9 @@ internal static class ProvingGroundPs3GlobalTextures
         }
         return images.Count == 0 ? local : checksum => images.GetValueOrDefault(checksum) ?? local?.Invoke(checksum);
     }
+
+    private static bool IsOptionalImageError(Exception error) => error is IOException or InvalidDataException or
+        UnauthorizedAccessException or ArgumentException or OverflowException or NotSupportedException;
 
     private static string? FindDataRoot(AssetSource source)
     {

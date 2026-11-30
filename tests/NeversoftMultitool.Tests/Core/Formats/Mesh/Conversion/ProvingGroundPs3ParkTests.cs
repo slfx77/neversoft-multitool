@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: 0BSD
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
+using NeversoftMultitool.Core.Formats.Texture.NextGen;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
@@ -43,6 +45,11 @@ public sealed class ProvingGroundPs3ParkTests(TestPaths paths)
             .Select(m => m.Passes[0].TextureChecksum).Where(key => key != 0).Distinct().Order();
         Assert.Equal(expectedImages, doc.Textures.Select(t => t.NativeChecksum!.Value).Order());
         Assert.NotEmpty(doc.Materials.Where(m => m.TextureIndex.HasValue));
+        if (zone == "z_bw_bridge")
+        {
+            CheckWaterReflection(package, native.Scene.Materials);
+            ProvingGroundPs3WaterTests.VerifyDirectBlenderPackage(doc);
+        }
         if (zone == "z_bedroom")
         {
             var drawsWithNan = native.Scene.Sectors.SelectMany(s => s.Meshes)
@@ -64,6 +71,45 @@ public sealed class ProvingGroundPs3ParkTests(TestPaths paths)
                 }
             }
         }
+    }
+
+    private static void CheckWaterReflection(string package, XbxMaterial[] materials)
+    {
+        var water = Assert.Single(materials, m => m.Checksum == 0x84AF582C);
+        var shader = Assert.IsType<NextGenPs3MaterialInfo>(water.NextGenPs3);
+        Assert.Null(shader.DiffuseTextureIndex);
+        Assert.Equal(0xF85AE576u, shader.TextureChecksums[3]);
+        var cube = Assert.IsType<Ps3Bc1Cubemap>(water.ProvingGroundWaterReflection);
+        Assert.Equal((0xF85AE576u, 128, 0xAAE4u), (cube.Checksum, cube.Size, cube.ChannelRemap));
+
+        // Independent offsets in the original PS3 release packages: dictionary member, TVX member,
+        // and the six BC1 faces inside that TVX. Compare every source row without the 2D export flip.
+        using var header = File.OpenRead(package);
+        header.Position = 0xB720;
+        var dictionary = new byte[0x6200];
+        header.ReadExactly(dictionary);
+        var twin = Path.Combine(Path.GetDirectoryName(package)!, "Z_BW_BRIDGE_VRAM.PAK.PS3");
+        using var file = File.OpenRead(twin);
+        file.Position = 0x180;
+        var vram = new byte[0x87500];
+        file.ReadExactly(vram);
+        for (var face = 0; face < 6; face++)
+        {
+            var original = vram.AsSpan(0x7B500 + face * 0x2000, 0x2000);
+            Assert.True(original.SequenceEqual(cube.GetFace(face).Span), $"RSX face {face}");
+        }
+
+        // The neighboring 128×128 BC3 normal has six mips and a clear cubemap bit.
+        Assert.Null(NextGenTexFile.ReadPs3Bc1Cubemap(dictionary, vram, 0x9FDAC991));
+        Assert.Null(NextGenTexFile.ReadPs3Bc1Cubemap(dictionary, vram.AsSpan(0, vram.Length - 1), cube.Checksum));
+        // An invalid per-record auxiliary pointer leaves the optional cube unresolved.
+        const int cubeAuxPointer = 0x1840 + 30 * 48 + 0x28;
+        dictionary[cubeAuxPointer] ^= 0x80;
+        Assert.Null(NextGenTexFile.ReadPs3Bc1Cubemap(dictionary, vram, cube.Checksum));
+        dictionary[cubeAuxPointer] ^= 0x80;
+        // Removing the cube flag must reject the exact same six-face allocation.
+        dictionary[0x1840 + 204 * 48 + 30 * 24 + 3] = 0;
+        Assert.Null(NextGenTexFile.ReadPs3Bc1Cubemap(dictionary, vram, cube.Checksum));
     }
 
     [Fact]

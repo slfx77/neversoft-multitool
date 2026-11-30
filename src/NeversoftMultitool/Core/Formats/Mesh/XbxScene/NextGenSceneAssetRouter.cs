@@ -62,7 +62,7 @@ internal static class NextGenSceneAssetRouter
             {
                 ProvingGroundPs3ParkName = region.Name,
                 ProvingGroundPs3ParkTextures = loadParkTextures ? ProvingGroundPs3GlobalTextures.WithGlobals(source,
-                    scene, region.LoadTextures(cancellationToken), true, cancellationToken) : null
+                    scene, region.LoadTextures(scene, cancellationToken), true, cancellationToken) : null
             };
         }
         return Parse(
