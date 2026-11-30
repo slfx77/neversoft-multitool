@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using System.Text.Json;
+using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Assets;
