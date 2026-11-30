@@ -33,9 +33,9 @@ internal static class SkaterSelectArtwork
     internal static DecodedImage Read(MeshFileEntry entry, int? size, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (entry.PgRiderPackageHash is not null)
+        if (entry.IsJ2meRider)
         {
-            var rider = PgRiderRows.Open(entry, token);
+            var rider = J2meRiderRows.Open(entry, token);
             var image = rider.RenderDefault(token);
             return size is { } extent ? ImageThumbnailFitter.Fit(image, extent, token) : image;
         }

@@ -71,10 +71,12 @@ public class MeshFileEntry : BaseFileEntry
 
     internal GbcSkaterCards.Actor? GbcSelectCard { get; init; }
     internal string? PgRiderPackageHash { get; init; }
+    internal bool IsP8J2meRider { get; init; }
+    internal bool IsJ2meRider => IsP8J2meRider || PgRiderPackageHash is not null;
     internal string? SelectArtworkId => GbcSelectCard?.Id ?? PspRemixPortrait?.Id ??
-        (PgRiderPackageHash is null ? null : "rider");
+        (IsJ2meRider ? "rider" : null);
     internal bool IsArtworkOnlySkater => GbcSelectCard is not null || PspRemixPortrait is { Model: null } ||
-        PgRiderPackageHash is not null;
+        IsJ2meRider;
 
     /// <summary>The playable profile referencing this exact DS cartridge geometry member.</summary>
     internal NdsSkaterCatalog.Entry? NdsSkater { get; init; }

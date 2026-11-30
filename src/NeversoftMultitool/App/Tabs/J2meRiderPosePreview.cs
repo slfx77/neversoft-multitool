@@ -9,7 +9,7 @@ using Slfx77.Multitool.WinUI.Workflows;
 
 namespace NeversoftMultitool;
 
-internal sealed class PgRiderPosePreview
+internal sealed class J2meRiderPosePreview
 {
     private readonly FrameworkElement _controls;
     private readonly ComboBox _clip;
@@ -26,7 +26,7 @@ internal sealed class PgRiderPosePreview
     private CancellationTokenSource? _renderCancellation;
     private bool _populating;
 
-    internal PgRiderPosePreview(FrameworkElement controls, ComboBox clip, ComboBox key, NumberBox phase, CheckBox mirror,
+    internal J2meRiderPosePreview(FrameworkElement controls, ComboBox clip, ComboBox key, NumberBox phase, CheckBox mirror,
         TextBlock unavailable, ImagePreviewControl preview, Action<Func<Task>, Func<bool>> observe, Action updateExport)
     {
         _controls = controls;
@@ -63,11 +63,11 @@ internal sealed class PgRiderPosePreview
     {
         using var load = CancellationTokenSource.CreateLinkedTokenSource(token);
         _loadCancellation = load;
-        PgRiderPoseSource rider;
+        IJ2meRiderPoseSource rider;
         try
         {
             var readToken = load.Token;
-            rider = await Task.Run(() => PgRiderRows.Open(entry, readToken), readToken);
+            rider = await Task.Run(() => J2meRiderRows.Open(entry, readToken), readToken);
         }
         finally
         {
@@ -81,14 +81,18 @@ internal sealed class PgRiderPosePreview
         _populating = true;
         try
         {
-            for (var id = 0; id < rider.ClipCount; id++)
+            ComboBoxItem? initialClip = null;
+            foreach (var id in rider.ClipIds)
             {
-                _clip.Items.Add(new ComboBoxItem
+                var item = new ComboBoxItem
                 {
-                    Content = id.ToString(CultureInfo.CurrentCulture), Tag = id, IsEnabled = rider.SupportsClip(id)
-                });
+                    Content = id.ToString(CultureInfo.CurrentCulture), Tag = id, IsEnabled = rider.GetInitialPhase(id).HasValue
+                };
+                _clip.Items.Add(item);
+                if (id == rider.DefaultClipId)
+                    initialClip = item;
             }
-            _clip.SelectedIndex = rider.DefaultClipId;
+            _clip.SelectedItem = initialClip;
             SetKeyframes(rider, rider.DefaultClipId, rider.DefaultPhase);
             _phase.Value = rider.DefaultPhase;
             _mirror.IsChecked = false;
@@ -143,11 +147,11 @@ internal sealed class PgRiderPosePreview
         QueueRender();
     }
 
-    private void SetKeyframes(PgRiderPoseSource rider, int id, int phase)
+    private void SetKeyframes(IJ2meRiderPoseSource rider, int id, int phase)
     {
         _key.Items.Clear();
         ComboBoxItem? selected = null;
-        foreach (var key in rider.GetClip(id).Keys)
+        foreach (var key in rider.GetKeys(id))
         {
             var item = new ComboBoxItem
             {
@@ -198,14 +202,14 @@ internal sealed class PgRiderPosePreview
         }
 
         _unavailable.Visibility = Visibility.Collapsed;
-        var state = new PgPoseState(clip, (int)phase, _mirror.IsChecked == true);
+        var state = new PoseState(clip, (int)phase, _mirror.IsChecked == true);
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(selection.Token);
         _renderCancellation = cancellation;
         _observe(() => RenderAsync(selection, state, cancellation),
             () => ReferenceEquals(_selection, selection) && !cancellation.IsCancellationRequested);
     }
 
-    private async Task RenderAsync(Selection selection, PgPoseState state, CancellationTokenSource cancellation)
+    private async Task RenderAsync(Selection selection, PoseState state, CancellationTokenSource cancellation)
     {
         using (cancellation)
         {
@@ -246,7 +250,9 @@ internal sealed class PgRiderPosePreview
         previous?.Cancel();
     }
 
-    private sealed record Selection(MeshFileEntry Entry, PgRiderPoseSource Rider, CancellationToken Token);
+    private readonly record struct PoseState(int ClipId, int Phase, bool Mirror);
 
-    private sealed record DisplayedPose(Selection Selection, PgPoseState State, DecodedImage Image);
+    private sealed record Selection(MeshFileEntry Entry, IJ2meRiderPoseSource Rider, CancellationToken Token);
+
+    private sealed record DisplayedPose(Selection Selection, PoseState State, DecodedImage Image);
 }
