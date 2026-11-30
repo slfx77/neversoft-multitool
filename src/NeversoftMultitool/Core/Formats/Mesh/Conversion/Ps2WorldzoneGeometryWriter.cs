@@ -53,7 +53,7 @@ internal static class Ps2WorldzoneGeometryWriter
                 typedEntries,
                 isNetworkArchive);
             var token = nativePreparation?.CancellationToken ?? cancellationToken;
-            var levelTint = !isNetworkArchive && document.NativeSource is Ps2WorldzoneNativeSource native
+            var levelTint = document.NativeSource is Ps2WorldzoneNativeSource native
                 ? Ps2WorldzoneLevelTint.TryRead(native.Source, pakBytes, timeOfDay, token)
                 : null;
             if (nativePreparation != null)

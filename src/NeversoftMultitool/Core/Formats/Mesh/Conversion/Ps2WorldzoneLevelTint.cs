@@ -14,6 +14,7 @@ internal sealed record Ps2WorldzoneLevelTint(uint Colour, uint LightGroup, uint 
     internal Ps2WorldzoneFog? Fog { get; init; }
 
     private const string Zone = "worlds/worldzones/z_sm/z_sm.pak.ps2";
+    private const string NetworkZone = "worlds/worldzones/z_sm/z_sm_net.pak.ps2";
     private const string ZoneScript = "worlds/worldzones/z_sm/z_sm_scripts.qb.ps2";
     private const string LevelsScript = "scripts/game/levels.qb.ps2";
     private const string ManagerScript = "scripts/engine/tod_manager.qb.ps2";
@@ -33,7 +34,9 @@ internal sealed record Ps2WorldzoneLevelTint(uint Colour, uint LightGroup, uint 
         token.ThrowIfCancellationRequested();
         try
         {
-            if (Preset(time) is null || Ps2WorldzoneInstall.FromZone(worldzone, token, Zone) is null)
+            var network = worldzone.EntryName.Equals("z_sm_net.pak.ps2", StringComparison.OrdinalIgnoreCase);
+            if (Preset(time) is null || Ps2WorldzoneInstall.FromZone(worldzone, token, network ? NetworkZone : Zone) is null ||
+                (network && !SharesNetworkZoneParameters(worldzone, token)))
             {
                 return null;
             }
@@ -60,6 +63,24 @@ internal sealed record Ps2WorldzoneLevelTint(uint Colour, uint LightGroup, uint 
             token.ThrowIfCancellationRequested();
             return null;
         }
+    }
+
+    private static bool SharesNetworkZoneParameters(AssetSource source, CancellationToken token)
+    {
+        // Zone_SetAppropriateMap chooses NetSkateZones for PS2 multiplayer; the outdoor
+        // level palette belongs to the same Z_SM_Params used by the ordinary SkateZones entry.
+        var file = Ps2WorldzoneGameScripts.TryRead(source, "scripts/game/zone_links.qb.ps2", token);
+        if (file is null)
+        {
+            return false;
+        }
+        var links = new Thps3ProQb(file, token);
+        var offline = links.RequireGlobal("SkateZones").Require("Z_SM");
+        var network = links.RequireGlobal("NetSkateZones").Require("Z_SM_Net");
+        var parameters = Key.HashLower("Z_SM_Params");
+        return offline.Require("name").Text.Equals("Z_SM", StringComparison.OrdinalIgnoreCase) &&
+               network.Require("name").Text.Equals("Z_SM_Net", StringComparison.OrdinalIgnoreCase) &&
+               offline.Require("params_struct").Key == parameters && network.Require("params_struct").Key == parameters;
     }
 
     /// <summary>Follows the manifest's original main-system reference and selected preset without running scripts.</summary>
