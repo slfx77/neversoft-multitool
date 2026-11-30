@@ -6,14 +6,17 @@ namespace NeversoftMultitool.Core.Formats.Mobile;
 /// <summary>Source-registered P8 poses and body assets for one selected-phase render.</summary>
 public sealed class P8PoseAssemblyFile
 {
+    private const int MaximumCanvasBytes = 2 * 1024 * 1024;
+
     private P8PoseAssemblyFile(P8PoseData poses, P8BodyData body, P8PoseProfile poseProfile,
-        P8PoseAssemblyProfile profile, IReadOnlyList<P8AssemblyResource> resources)
+        P8PoseAssemblyProfile profile, IReadOnlyList<P8AssemblyResource> resources, string[] sourcePaths)
     {
         Poses = poses;
         Body = body;
         PoseProfile = poseProfile;
         Profile = profile;
         Resources = resources;
+        SourcePaths = sourcePaths;
     }
 
     public P8PoseData Poses { get; }
@@ -21,6 +24,7 @@ public sealed class P8PoseAssemblyFile
     public P8PoseProfile PoseProfile { get; }
     public P8PoseAssemblyProfile Profile { get; }
     public IReadOnlyList<P8AssemblyResource> Resources { get; }
+    internal IReadOnlyList<string> SourcePaths { get; }
 
     public static P8PoseAssemblyFile Read(string path, CancellationToken token = default)
     {
@@ -31,22 +35,79 @@ public sealed class P8PoseAssemblyFile
             throw Invalid("Expected an original P8 JAR");
         }
 
-        var profiles = ReadProfiles(jar);
-        return ReadResources(jar, profiles.Pose, profiles.Assembly, token);
+        var backend = ArchiveAssetBackend.TryBorrowLegacy(jar)!;
+        var profiles = ReadProfiles(FindCanvas(backend), token);
+        return ReadResources(GetBundles(backend), profiles.Pose, profiles.Assembly, path, token);
     }
 
-    internal static P8PoseAssemblyFile? TryRead(IArchiveFileSystem jar, CancellationToken token)
+    internal static bool IsOriginal(AssetSource package, CancellationToken token) =>
+        WithInputs(package, (canvas, _) => TryReadProfiles(canvas, token).HasValue, token);
+
+    internal static P8PoseAssemblyFile? TryRead(AssetSource package, CancellationToken token) =>
+        WithInputs<P8PoseAssemblyFile?>(package, (canvas, bundles) =>
+        {
+            if (TryReadProfiles(canvas, token) is not { } profiles)
+            {
+                return null;
+            }
+
+            var path = package is ArchiveAssetSource entry ? entry.Backend.ArchivePath : package.FileSystemPath!;
+            return ReadResources(bundles, profiles.Pose, profiles.Assembly, path, token);
+        }, token);
+
+    private static T WithInputs<T>(AssetSource package, Func<AssetSource?, IEnumerable<AssetSource>, T> read,
+        CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (jar.Type != ArchiveAssetType.Jar)
+        if (package is FileSystemAssetSource { FileSystemPath: { } path } && package.EntryName == "a.class")
         {
-            return null;
+            return read(package, LooseBundles(path));
         }
 
-        (P8PoseProfile Pose, P8PoseAssemblyProfile Assembly) profiles;
+        using var jar = OpenArchive(package, token);
+        if (jar?.Type != ArchiveAssetType.Jar || ArchiveAssetBackend.TryBorrowLegacy(jar) is not { } backend)
+        {
+            return read(null, []);
+        }
+
+        return read(FindCanvas(backend), GetBundles(backend));
+    }
+
+    private static IEnumerable<AssetSource> LooseBundles(string canvas)
+    {
+        var root = Path.GetDirectoryName(Path.GetFullPath(canvas))!;
+        foreach (var file in Directory.EnumerateFiles(root, "*.raw"))
+        {
+            if (P8ScenePackage.IsBundle(Path.GetFileName(file)))
+            {
+                yield return new FileSystemAssetSource(file);
+            }
+        }
+    }
+
+    private static IArchiveFileSystem? OpenArchive(AssetSource source, CancellationToken token) => source switch
+    {
+        ArchiveAssetSource member => member.Backend.FileSystem.TryOpenNested(member.Entry, token),
+        { FileSystemPath: { } path } => ArchiveFileSystem.TryOpen(path),
+        _ => null
+    };
+
+    private static AssetSource? FindCanvas(ArchiveAssetBackend archive)
+    {
+        var canvases = archive.Entries.Where(entry => entry.FullName == "a.class").Take(2).ToArray();
+        return canvases is [var canvas] ? new ArchiveAssetSource(archive, canvas) : null;
+    }
+
+    private static IEnumerable<AssetSource> GetBundles(ArchiveAssetBackend archive) =>
+        archive.Entries.Where(entry => P8ScenePackage.IsBundle(entry.Name))
+            .Select(entry => new ArchiveAssetSource(archive, entry));
+
+    private static (P8PoseProfile Pose, P8PoseAssemblyProfile Assembly)? TryReadProfiles(AssetSource? canvas,
+        CancellationToken token)
+    {
         try
         {
-            profiles = ReadProfiles(jar);
+            return canvas is null ? null : ReadProfiles(canvas, token);
         }
         catch (Exception failure) when ((failure is IOException or InvalidDataException or NotSupportedException or UnauthorizedAccessException) &&
                                         ArchiveFileSystem.IsUnmarkedInputFailure(failure))
@@ -54,24 +115,38 @@ public sealed class P8PoseAssemblyFile
             // Other handset titles can have the same canvas filename.
             return null;
         }
-
-        return ReadResources(jar, profiles.Pose, profiles.Assembly, token);
     }
 
-    private static (P8PoseProfile Pose, P8PoseAssemblyProfile Assembly) ReadProfiles(IArchiveFileSystem jar)
+    private static (P8PoseProfile Pose, P8PoseAssemblyProfile Assembly) ReadProfiles(AssetSource? canvas,
+        CancellationToken token)
     {
-        var canvases = jar.Entries.Where(entry => entry.FullName == "a.class").Take(2).ToArray();
-        if (canvases.Length != 1 || canvases[0].Size > 2 * 1024 * 1024)
+        token.ThrowIfCancellationRequested();
+        if (canvas is null or ArchiveAssetSource { Entry.Size: > MaximumCanvasBytes })
         {
             throw Invalid("Canvas is absent, duplicated or too large");
         }
 
-        var hash = Convert.ToHexStringLower(SHA256.HashData(jar.ReadEntry(canvases[0])));
+        string hash;
+        if (canvas is ArchiveAssetSource packed)
+        {
+            hash = Convert.ToHexStringLower(SHA256.HashData(packed.ReadBytes()));
+        }
+        else
+        {
+            using var stream = canvas.OpenRead(token);
+            if (stream.Length > MaximumCanvasBytes)
+            {
+                throw Invalid("Canvas is absent, duplicated or too large");
+            }
+            hash = Convert.ToHexStringLower(SHA256.HashData(stream));
+        }
+
+        token.ThrowIfCancellationRequested();
         return (P8PoseSourceProfile.Find(hash), P8PoseAssemblySourceProfile.Find(hash));
     }
 
-    private static P8PoseAssemblyFile ReadResources(IArchiveFileSystem jar, P8PoseProfile poseProfile,
-        P8PoseAssemblyProfile profile, CancellationToken token)
+    private static P8PoseAssemblyFile ReadResources(IEnumerable<AssetSource> bundles, P8PoseProfile poseProfile,
+        P8PoseAssemblyProfile profile, string path, CancellationToken token)
     {
         if (profile.ResourceBase != poseProfile.ResourceBase)
         {
@@ -88,24 +163,23 @@ public sealed class P8PoseAssemblyFile
         var resources = new Dictionary<int, byte[]>();
         var provenance = new Dictionary<int, P8AssemblyResource>();
         var ids = new HashSet<int>();
+        var sourcePaths = new List<string> { Path.GetFullPath(path) };
         long archiveBytes = 0, retainedBytes = 0;
-        foreach (var entry in jar.Entries)
+        foreach (var bundle in bundles)
         {
             token.ThrowIfCancellationRequested();
-            if (!entry.Name.StartsWith("res", StringComparison.Ordinal) ||
-                !entry.Name.EndsWith(".raw", StringComparison.Ordinal) ||
-                entry.Name.Length < 7 ||
-                entry.Name.AsSpan(3, entry.Name.Length - 7).ContainsAnyExceptInRange('0', '9'))
-            {
-                continue;
-            }
-
-            if (entry.Size > 16 * 1024 * 1024 || (archiveBytes += entry.Size) > 16 * 1024 * 1024)
+            var size = bundle is ArchiveAssetSource member ? member.Entry.Size : new FileInfo(bundle.FileSystemPath!).Length;
+            if (size > 16 * 1024 * 1024 || (archiveBytes += size) > 16 * 1024 * 1024)
             {
                 throw Invalid("Resource archives exceed the byte budget");
             }
 
-            using var archive = jar.TryOpenNested(entry, token);
+            if (bundle.FileSystemPath is { } loosePath)
+            {
+                sourcePaths.Add(Path.GetFullPath(loosePath));
+            }
+            var bundleName = bundle is ArchiveAssetSource entry ? entry.Entry.FullName : bundle.EntryName;
+            using var archive = OpenArchive(bundle, token);
             if (archive?.Type != ArchiveAssetType.J2meResource)
             {
                 throw Invalid("Malformed resource archive");
@@ -134,7 +208,7 @@ public sealed class P8PoseAssemblyFile
 
                 var bytes = archive.ReadEntry(resource);
                 resources.Add(id, bytes);
-                provenance.Add(id, new P8AssemblyResource(id, kinds[index], entry.FullName, resource.Offset,
+                provenance.Add(id, new P8AssemblyResource(id, kinds[index], bundleName, resource.Offset,
                     bytes.Length,
                     Convert.ToHexStringLower(SHA256.HashData(bytes))));
             }
@@ -165,7 +239,7 @@ public sealed class P8PoseAssemblyFile
         var body = P8BodyFile.Parse(Required(-6), Required(-5), Required(-1), profile.ResourceBase, profile.CacheMode,
             token).Data;
         return new P8PoseAssemblyFile(poses, body, poseProfile, profile,
-            deltas.Select(delta => provenance[profile.ResourceBase + delta]).ToArray());
+            deltas.Select(delta => provenance[profile.ResourceBase + delta]).ToArray(), sourcePaths.ToArray());
     }
 
     private static InvalidDataException Invalid(string message)

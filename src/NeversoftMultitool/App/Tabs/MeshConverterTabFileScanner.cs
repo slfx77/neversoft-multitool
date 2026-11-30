@@ -96,6 +96,7 @@ internal static class MeshConverterTabFileScanner
         var p8Levels = new P8J2MeLevelCatalog();
         foreach (var canvas in buckets.HandsetCanvasFiles)
         {
+            AddIfNotNull(results, J2meRiderRows.TryCreateProject8(new FileSystemAssetSource(canvas), ct));
             foreach (var level in p8Levels.ReadFolder(Path.GetDirectoryName(canvas)!, ct))
                 results.Add(J2MeLevelRow(level, inputDir));
         }
@@ -103,7 +104,7 @@ internal static class MeshConverterTabFileScanner
         var thawLevels = new ThawJ2MeLevelCatalog();
         foreach (var package in buckets.HandsetJarFiles)
         {
-            foreach (var row in ReadPgJ2MeRows(pgLevels, new FileSystemAssetSource(package), inputDir, ct))
+            foreach (var row in ReadHandsetJarRows(pgLevels, new FileSystemAssetSource(package), inputDir, ct))
                 results.Add(row);
             if (!ThawJ2MeLevelCatalog.ContainsScenes(package, ct) ||
                 sourceOwner.OpenFolderArchive(package, ct, ".jar", ArchiveAssetType.Jar) is not { } jar)
@@ -639,14 +640,20 @@ internal static class MeshConverterTabFileScanner
         };
     }
 
-    private static IEnumerable<MeshFileEntry> ReadPgJ2MeRows(PgJ2MeLevelCatalog catalog, AssetSource package,
+    private static IEnumerable<MeshFileEntry> ReadHandsetJarRows(PgJ2MeLevelCatalog catalog, AssetSource package,
         string? folder, CancellationToken token)
     {
         var levels = catalog.Read(package, token, out var originalPackageHash);
         foreach (var level in levels)
             yield return J2MeLevelRow(level, folder);
         if (originalPackageHash is not null)
-            yield return PgRiderRows.Create(package, originalPackageHash);
+        {
+            yield return J2meRiderRows.Create(package, originalPackageHash);
+        }
+        else if (J2meRiderRows.TryCreateProject8(package, token) is { } rider)
+        {
+            yield return rider;
+        }
     }
 
     /// <summary>
@@ -694,7 +701,7 @@ internal static class MeshConverterTabFileScanner
                     .Concat(p8Levels.ReadArchive(backend, ct))
                     .Select(level => J2MeLevelRow(level, null)));
                 if (package is not null)
-                    parkRows.AddRange(ReadPgJ2MeRows(pgLevels, package, null, ct));
+                    parkRows.AddRange(ReadHandsetJarRows(pgLevels, package, null, ct));
             }
             if (backend.Type == ArchiveAssetType.Zodiac)
             {

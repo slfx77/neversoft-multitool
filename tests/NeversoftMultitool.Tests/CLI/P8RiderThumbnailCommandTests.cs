@@ -2,6 +2,7 @@ using System.CommandLine;
 using System.Globalization;
 using System.IO.Compression;
 using NeversoftMultitool.CLI;
+using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mobile;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Images;
@@ -10,12 +11,12 @@ namespace NeversoftMultitool.Tests.CLI;
 
 public sealed class P8RiderThumbnailCommandTests(TestPaths paths)
 {
+    private const string RetailPackage = "02d89f19a3f890f851ab06b1fe42b8be770e15b2dfe13305d8b767a2c730f4b6";
+
     [CorpusFact]
     public async Task OriginalRiderThumbnailUsesTheSamePoseFromJarInstallAndZip()
     {
-        var original = MobileCorpus.Package(paths.SampleBuildsDir,
-            "02d89f19a3f890f851ab06b1fe42b8be770e15b2dfe13305d8b767a2c730f4b6");
-        Assert.SkipUnless(File.Exists(original), "The original Project 8 J2ME build is unavailable.");
+        var original = ReadOriginalPath();
         var token = TestContext.Current.CancellationToken;
         var file = P8PoseAssemblyFile.Read(original, token);
         var plan = P8PoseAssemblyRenderer.Plan(file, new P8PoseRenderRequest(3, Phase: 0), token);
@@ -63,6 +64,52 @@ public sealed class P8RiderThumbnailCommandTests(TestPaths paths)
         {
             scratch.Delete(recursive: true);
         }
+    }
+
+    [CorpusFact]
+    public void ExtractedRiderUsesTheOriginalClipReferencesAndRejectsUndefinedPhase()
+    {
+        var original = ReadOriginalPath();
+        var token = TestContext.Current.CancellationToken;
+        var originalPose = P8PoseAssemblyFile.Read(original, token);
+        var scratch = Directory.CreateTempSubdirectory("nmt-p8-rider-pose-");
+        try
+        {
+            using (var archive = ZipFile.OpenRead(original))
+            {
+                foreach (var entry in archive.Entries.Where(entry => entry.FullName == "a.class" ||
+                             entry.Name.StartsWith("res", StringComparison.Ordinal) && entry.Name.EndsWith(".raw", StringComparison.Ordinal)))
+                {
+                    entry.ExtractToFile(Path.Combine(scratch.FullName, entry.Name));
+                }
+            }
+
+            var source = new FileSystemAssetSource(Path.Combine(scratch.FullName, "a.class"));
+            Assert.True(P8RiderPoseSource.IsOriginal(source, token));
+            IJ2meRiderPoseSource rider = P8RiderPoseSource.Open(source, token);
+            Assert.Equal(originalPose.Poses.ClipReferences.Select(reference => reference.Id), rider.ClipIds);
+            Assert.Equal(3, rider.DefaultClipId);
+            Assert.Equal(0, rider.DefaultPhase);
+            Assert.True(rider.SupportsPhase(28, 32767));
+            Assert.False(rider.SupportsPhase(28, 65535));
+            Assert.Contains(rider.GetKeys(28), key => key.Phase == 65535);
+
+            var expected = P8PoseAssemblyRenderer.Plan(originalPose, new P8PoseRenderRequest(28, 32767, Mirror: true), token);
+            var actual = rider.Render(28, 32767, true, token);
+            Assert.Equal((expected.View.Width, expected.View.Height), (actual.Width, actual.Height));
+            Assert.Equal(P8PoseAssemblyRenderer.Render(expected, token), actual.Pixels.ToArray());
+        }
+        finally
+        {
+            scratch.Delete(recursive: true);
+        }
+    }
+
+    private string ReadOriginalPath()
+    {
+        var original = MobileCorpus.Package(paths.SampleBuildsDir, RetailPackage);
+        Assert.SkipUnless(File.Exists(original), "The original Project 8 J2ME build is unavailable.");
+        return original;
     }
 
     private static async Task<(int Code, string Error)> RunAsync(string input, string destination,

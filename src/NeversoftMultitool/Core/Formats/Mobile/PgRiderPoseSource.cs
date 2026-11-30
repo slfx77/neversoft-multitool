@@ -6,7 +6,7 @@ using Slfx77.Multitool.Media.Images;
 namespace NeversoftMultitool.Core.Formats.Mobile;
 
 /// <summary>One decoded Proving Ground handset rider with source clip IDs and selectable native phases.</summary>
-internal sealed class PgRiderPoseSource
+internal sealed class PgRiderPoseSource : IJ2meRiderPoseSource
 {
     private readonly PgBodyData _data;
     private readonly PgPoseRenderProfile _profile;
@@ -22,6 +22,7 @@ internal sealed class PgRiderPoseSource
         // Separate logical clip IDs may share a record but have different component-order transitions.
         var byOffset = _data.Clips.ToDictionary(clip => clip.Offset);
         _clips = _data.ClipOffsets.Select(offset => byOffset[offset]).ToArray();
+        ClipIds = Enumerable.Range(0, _clips.Length).ToArray();
         _firstPhases = new int?[_clips.Length];
         for (var i = 0; i < _clips.Length; i++)
         {
@@ -38,8 +39,9 @@ internal sealed class PgRiderPoseSource
     }
 
     internal int ClipCount => _clips.Length;
-    internal int DefaultClipId { get; }
-    internal int DefaultPhase => _firstPhases[DefaultClipId]!.Value;
+    public IReadOnlyList<int> ClipIds { get; }
+    public int DefaultClipId { get; }
+    public int DefaultPhase => _firstPhases[DefaultClipId]!.Value;
 
     internal static PgRiderPoseSource Open(AssetSource package, string expectedPackageHash, CancellationToken token = default)
     {
@@ -50,20 +52,22 @@ internal sealed class PgRiderPoseSource
     }
 
     internal PgBodyClip GetClip(int clipId) => _clips[clipId];
-    internal int? GetInitialPhase(int clipId) => _firstPhases[clipId];
+    public int? GetInitialPhase(int clipId) => _firstPhases[clipId];
+    public IEnumerable<(int Index, int Phase)> GetKeys(int clipId) =>
+        GetClip(clipId).Keys.Select(key => (key.Index, key.Phase));
     internal bool SupportsClip(int clipId) => GetInitialPhase(clipId).HasValue;
-    internal bool SupportsPhase(int clipId, int phase) => PgPoseEvaluator.SupportsPhase(GetClip(clipId), phase);
+    public bool SupportsPhase(int clipId, int phase) => PgPoseEvaluator.SupportsPhase(GetClip(clipId), phase);
 
-    internal DecodedImage RenderDefault(CancellationToken token = default) =>
+    public DecodedImage RenderDefault(CancellationToken token = default) =>
         Render(DefaultClipId, DefaultPhase, false, token);
 
-    internal DecodedImage Render(int clipId, int phase, bool mirror, CancellationToken token = default)
+    public DecodedImage Render(int clipId, int phase, bool mirror, CancellationToken token = default)
     {
         var plan = PgPoseRenderer.Plan(_data, _profile, new PgPoseState(clipId, phase, mirror), token: token);
         return new DecodedImage(plan.View.Width, plan.View.Height, PgPoseRenderer.Render(plan, token));
     }
 
-    internal void SavePng(string outputPath, DecodedImage image, CancellationToken token = default) =>
-        TransactionalOutputFile.WriteTransactionally(outputPath, [_protectedPath],
+    public void SavePng(string path, DecodedImage image, CancellationToken token = default) =>
+        TransactionalOutputFile.WriteTransactionally(path, [_protectedPath],
             temporary => File.WriteAllBytes(temporary, PngExporter.Encode(image, token)), token);
 }

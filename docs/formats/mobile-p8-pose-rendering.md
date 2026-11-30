@@ -8,6 +8,8 @@ The manifest retains the source JAR hash; all thirteen original pose, clip, leve
 
 `generate-actor-thumbnails ORIGINAL.jar -o OUTPUT --size 96` writes one transparent `rider.png` from clip 3 at phase 0. It also accepts a folder containing an original JAR or a ZIP containing one original JAR. The portrait shows the game's gameplay silhouette.
 
+In Models, open the original JAR, a ZIP containing it, or the extracted install and select the rider row. Choose a clip, keyframe, or phase and use **Mirror** to flip the pose. **Render PNG** saves the displayed pose with transparency.
+
 ## Source fidelity
 
 The original mode-0/2 key search is retained, including authored key order. Mode 0 wraps integer phase into 0–65,535; mode 2 clamps. The source Q8 interpolation preserves all sixteen selector nibbles: polar/Cartesian linear, ease-in, ease-out, endpoint holds and the alternate polar angle-wrap branch. Java signed shifts, arithmetic overflow and division truncation are explicit. Cartesian endpoint differences shift right eight before phase multiplication. Mirrored hierarchy joints use `2 * parent - referencedJoint`, followed by optional global X reflection.

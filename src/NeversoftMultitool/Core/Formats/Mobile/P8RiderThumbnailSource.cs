@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: 0BSD
-using NeversoftMultitool.Core.Formats.ArchiveFs;
 using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.Mobile;
@@ -19,7 +18,7 @@ internal static class P8RiderThumbnailSource
 
         if (input.EndsWith(".jar", StringComparison.OrdinalIgnoreCase))
         {
-            return TryRender(new FileSystemAssetSource(input), token);
+            return RenderSinglePackage([new FileSystemAssetSource(input)], token);
         }
 
         if (!input.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
@@ -35,43 +34,26 @@ internal static class P8RiderThumbnailSource
         }
     }
 
-    // The caller keeps an archive-backed source alive until the pixels have been read.
-    internal static (DecodedImage Image, string ProtectedPath)? TryRender(AssetSource package, CancellationToken token)
-        => RenderSinglePackage([package], token);
-
     private static (DecodedImage Image, string ProtectedPath)? RenderSinglePackage(IEnumerable<AssetSource> packages,
         CancellationToken token)
     {
-        (P8PoseAssemblyFile File, string Path)? selected = null;
+        P8RiderPoseSource? selected = null;
         foreach (var package in packages)
         {
             token.ThrowIfCancellationRequested();
-            using var jar = package switch
-            {
-                ArchiveAssetSource member => member.Backend.FileSystem.TryOpenNested(member.Entry, token),
-                { FileSystemPath: { } path } => ArchiveFileSystem.TryOpen(path),
-                _ => null
-            };
-            if (jar is null || P8PoseAssemblyFile.TryRead(jar, token) is not { } file)
+            if (P8RiderPoseSource.TryOpen(package, token) is not { } rider)
             {
                 continue;
             }
 
-            if (selected.HasValue)
+            if (selected is not null)
             {
                 throw new InvalidDataException("More than one original Project 8 J2ME package was found. Select a single JAR.");
             }
 
-            selected = (file, Path.GetFullPath(jar.ContainerPath));
+            selected = rider;
         }
 
-        if (selected is not { } original)
-        {
-            return null;
-        }
-
-        var plan = P8PoseAssemblyRenderer.Plan(original.File, new P8PoseRenderRequest(3), token);
-        var image = new DecodedImage(plan.View.Width, plan.View.Height, P8PoseAssemblyRenderer.Render(plan, token));
-        return (image, original.Path);
+        return selected is null ? null : (selected.RenderDefault(token), selected.ProtectedPath);
     }
 }

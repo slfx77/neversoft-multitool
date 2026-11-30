@@ -44,7 +44,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private readonly MeshConverterTabBatchRunner _batchRunner;
     private readonly ObservableCollection<MeshFileEntry> _items = [];
     private readonly MeshBrowserPresentation _browser;
-    private readonly PgRiderPosePreview _pgRiderPreview;
+    private readonly J2meRiderPosePreview _j2meRiderPreview;
     private readonly HashSet<Task> _browserTasks = [];
     private readonly MeshConverterTabOperationCoordinator _operationCoordinator;
     private readonly MeshExportWorkflow _exportWorkflow;
@@ -95,7 +95,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             FilesTableHost, "Models", ReportBrowserFailure);
         _browser.PreviewRequested += Browser_PreviewRequested;
         _browser.ChecksChanged += Browser_ChecksChanged;
-        _pgRiderPreview = new PgRiderPosePreview(PgRiderControls, PgRiderClip, PgRiderKey, PgRiderPhase, PgRiderMirror,
+        _j2meRiderPreview = new J2meRiderPosePreview(PgRiderControls, PgRiderClip, PgRiderKey, PgRiderPhase, PgRiderMirror,
             PgRiderUnavailable, SkaterSelectPortrait, StartBrowserTask, UpdateRenderButtons);
 
         _animPanel = new MeshConverterTabAnimationPanel(
@@ -1589,7 +1589,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
     private void ClearSkaterSelectPortrait()
     {
-        _pgRiderPreview.Clear();
+        _j2meRiderPreview.Clear();
         if (SkaterSelectPortrait.Visibility == Visibility.Visible)
         {
             SkaterSelectPortrait.Clear();
@@ -1641,11 +1641,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         var xbxSkeletonSelection = entry.XbxSkeletonSelection;
         ApplyXbxSkeletonControlState();
         ResetVisibilityGroups(entry);
-        if (entry.PgRiderPackageHash is not null && entry.SourceLifetime is { } riderOwner)
+        if (entry.IsJ2meRider && entry.SourceLifetime is { } riderOwner)
         {
             _animPanel.Reset(DocumentText.Resource("Models.PgRider.Inspector"));
             await using var lease = riderOwner.AcquireLease();
-            if (await _pgRiderPreview.LoadAsync(entry, () => IsPreviewCurrent(entry, generation),
+            if (await _j2meRiderPreview.LoadAsync(entry, () => IsPreviewCurrent(entry, generation),
                     riderOwner.Snapshot.CancellationToken) && IsPreviewCurrent(entry, generation))
             {
                 ModelViewer.Visibility = Visibility.Collapsed;
@@ -2575,9 +2575,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         RenderPngButton.IsEnabled = hasGlb || checkedCount > 0 || selectedEntry?.IsArtworkOnlySkater == true;
         if (selectedEntry?.IsArtworkOnlySkater == true)
         {
-            if (selectedEntry.PgRiderPackageHash is not null &&
+            if (selectedEntry.IsJ2meRider &&
                 (checkedCount == 0 || checkedCount == 1 && selectedEntry.IsChecked))
-                RenderPngButton.IsEnabled = _pgRiderPreview.CanExport(selectedEntry);
+                RenderPngButton.IsEnabled = _j2meRiderPreview.CanExport(selectedEntry);
             RenderGifButton.IsEnabled = false;
             return;
         }
@@ -2600,9 +2600,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         if (selectedEntry is { IsArtworkOnlySkater: true, SelectArtworkId: { } artworkId } &&
             (checkedEntries.Count == 0 || checkedEntries.Count == 1 && ReferenceEquals(checkedEntries[0], selectedEntry)))
         {
-            if (selectedEntry.PgRiderPackageHash is not null)
+            if (selectedEntry.IsJ2meRider)
             {
-                await _pgRiderPreview.SaveDisplayedAsync(selectedEntry, status);
+                await _j2meRiderPreview.SaveDisplayedAsync(selectedEntry, status);
                 return;
             }
             var path = await status.PickSaveFileAsync(artworkId, "PNG image", [".png"], CancellationToken.None);
