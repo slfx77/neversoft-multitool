@@ -86,12 +86,22 @@ internal static class P8SkinSceneAdapter
     /// <summary>Shares the source coverage settings between a loose skin and its posed roster entry.</summary>
     internal static SceneMaterial CreateMaterial(RenderMaterial material, SceneTextureBinding? binding)
     {
-        var extras = material.NativeMetadata is [NextGenSkinAlphaMetadata alpha]
-            ? JsonSerializer.Serialize(alpha.ToDictionary(), NativeRenderMetadataJsonContext.Default.NativeMetadata)
-            : null;
-        return new SceneMaterial(material.Name, material.BaseColor, binding, NeutralSceneCopy.Alpha(material.AlphaMode),
+        string? extras = null;
+        var exactTest = false;
+        if (material.NativeMetadata.Count == 1 && material.NativeMetadata[0] is NextGenSkinAlphaMetadata alpha)
+        {
+            extras = JsonSerializer.Serialize(alpha.ToDictionary(), NativeRenderMetadataJsonContext.Default.NativeMetadata);
+            // The original PS3 SkinShader uses an inclusive hardware alpha test.
+            exactTest = alpha.Profile == XbxNativeSkinProfile.LaterPs3 && alpha.AlphaTestEnabled;
+        }
+        var mode = NeutralSceneCopy.Alpha(material.AlphaMode);
+        return new SceneMaterial(material.Name, material.BaseColor, binding, mode,
             material.AlphaCutoff, material.DoubleSided, material.Unlit, extras)
-        { LightingModel = SceneLightingModel.MetallicRoughness };
+        {
+            LightingModel = SceneLightingModel.MetallicRoughness,
+            BlendAlphaCutoff = exactTest && mode == SceneAlphaMode.Blend ? material.AlphaCutoff : null,
+            MaskEdge = exactTest && mode == SceneAlphaMode.Mask ? SceneMaskEdge.Exact : SceneMaskEdge.Smoothed
+        };
     }
 
     private static string? Admit(ModelDocument document, CancellationToken token)

@@ -24,6 +24,10 @@ internal static class XbxShopSkaterSceneAdapter
     internal static bool UsesNativeRoute(SharedDocument scene) =>
         scene.SourceFormat is Thps4Format or Thps4Ps2Format or Thug2Format or RemixFormat or ThawXenFormat or P8Ps3Format or P8XenFormat;
 
+    internal static bool KeepsAuthoredBackFaceNormals(SharedDocument scene) =>
+        scene.SourceFormat == RemixFormat && scene.Materials.Any(static material =>
+            material.RenderState?.BackFaceLighting == SceneBackFaceLighting.AuthoredNormal);
+
     /// <summary>Snapshots the assembled model directly, retaining its draw order, textures and shared joint palette.</summary>
     internal static bool TryAdapt(ModelDocument document, string sourceIdentity, [NotNullWhen(true)] out SharedDocument? scene,
         out string? reason, CancellationToken token)
@@ -43,8 +47,10 @@ internal static class XbxShopSkaterSceneAdapter
         var validRigs = (shop, underground, ps2, wasteland, project8) switch
         {
             (null, null, null, null, not null) => document.Skeletons is [var human] && P8SkaterModel.IsHumanHeadRig(human) &&
-                document.NativeSource is XbxSceneNativeSource { Scene.NativeSkinProfile: XbxNativeSkinProfile.LaterPs3 or
-                    XbxNativeSkinProfile.LaterXen } source && source.Scene.NativeSkinProfile == project8.Profile,
+                document.NativeSource is XbxSceneNativeSource
+                {
+                    Scene.NativeSkinProfile: XbxNativeSkinProfile.LaterPs3 or XbxNativeSkinProfile.LaterXen
+                } source && source.Scene.NativeSkinProfile == project8.Profile,
             (null, null, null, not null, null) => document.Skeletons is [{ Bones.Count: 52 } xen] &&
                 xen.Bones[ThawXenSkaterModel.HeadJoint].NativeChecksum == 0xDDEC28AF,
             (not null, null, null, null, null) => document.Skeletons is ([{ Bones.Count: JointCount }] or
@@ -127,10 +133,15 @@ internal static class XbxShopSkaterSceneAdapter
             SceneTextureBinding? texture = material.TextureIndex is { } index ? new SceneTextureBinding(index, index) : null;
             // The gallery lights the original textures and vertex normals from the camera side.
             // Prepared texture layers and alpha are shared with the other model-document consumers.
+            var authoredBackFaces = underground?.IsRemixPsp == true && material.DoubleSided &&
+                material.NativeMetadata is [PspGeMaterialRenderMetadata { HasAuthoredNormals: true, State.CullEnable: 0 }];
             materials.Add(project8 is not null
                 ? P8SkinSceneAdapter.CreateMaterial(material, texture)
                 : new SceneMaterial(material.Name, material.BaseColor, texture, NeutralSceneCopy.Alpha(material.AlphaMode),
-                    material.AlphaCutoff, material.DoubleSided, unlit: false));
+                    material.AlphaCutoff, material.DoubleSided, unlit: false)
+                {
+                    RenderState = authoredBackFaces ? new SceneRenderState(backFaceLighting: SceneBackFaceLighting.AuthoredNormal) : null
+                });
         }
 
         var meshNodes = new SceneNode[document.Nodes.Count];
@@ -168,7 +179,14 @@ internal static class XbxShopSkaterSceneAdapter
         };
         var result = new SharedDocument(sourceFormat, document.Name, scenes, nodes, meshes, materials, images, samplers,
             skins: skins, animations: [action], sourceIdentity: sourceIdentity);
-        SceneValidation.Validate(result, token);
+        if (KeepsAuthoredBackFaceNormals(result))
+        {
+            _ = ScenePoseEvaluator.CreateRetainingSourceMaterials(result, token);
+        }
+        else
+        {
+            SceneValidation.Validate(result, token);
+        }
         scene = result;
         reason = null;
         return true;

@@ -155,8 +155,10 @@ internal static class MeshNativePngRenderer
     {
         if (source.DrawRouteFactory is not null)
             return ScenePoseEvaluator.CreateRetainingSourceGeometry(source.Document, source.UsesSourceCoordinates, token);
-        if (source.HasPsxCharacterSelectPose)
+        if (source.HasPsxCharacterSelectPose || XbxShopSkaterSceneAdapter.KeepsAuthoredBackFaceNormals(source.Document))
+        {
             return ScenePoseEvaluator.CreateRetainingSourceMaterials(source.Document, token);
+        }
         return source.UsesSourceCoordinates
             ? ScenePoseEvaluator.CreateInSourceCoordinates(source.Document, true, token)
             : new ScenePoseEvaluator(source.Document, token);

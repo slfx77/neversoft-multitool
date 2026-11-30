@@ -11,6 +11,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psp;
 public sealed class PspRemixSkaterModelTests(TestPaths paths)
 {
     private const string Game = "Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)";
+    private static readonly string[] ArtOnlyActors = ["Surfer Dude", "DJ Skater", "Voltraman"];
 
     [CorpusTheory]
     [InlineData(false, "hawk")]
@@ -25,7 +26,7 @@ public sealed class PspRemixSkaterModelTests(TestPaths paths)
         var owner = PspRemixSkaterPortraits.FindOwner(packed ? wad : install);
         Assert.NotNull(owner);
         var actors = PspRemixSkaterPortraits.ReadOwner(owner, token);
-        Assert.Equal(new[] { "Surfer Dude", "DJ Skater", "Voltraman" }, actors.Where(actor => actor.Model is null)
+        Assert.Equal(ArtOnlyActors, actors.Where(actor => actor.Model is null)
             .Select(actor => actor.Name));
         Assert.Equal(18, actors.Count(actor => actor.Model is not null));
         var selected = Assert.Single(actors, actor => actor.Id == id);
@@ -42,10 +43,25 @@ public sealed class PspRemixSkaterModelTests(TestPaths paths)
         Assert.True(XbxShopSkaterSceneAdapter.TryAdapt(document, owner, out var scene, out var reason, token), reason);
         Assert.Equal("THUG2 Remix PSP skater", scene.SourceFormat);
         if (id == "hawk")
+        {
             AssertTonyHeadTexel(document);
+            Assert.Contains(scene.Meshes.SelectMany(mesh => mesh.Primitives), primitive => primitive.MaterialIndex is { } index &&
+                scene.Materials[index].RenderState?.BackFaceLighting == SceneBackFaceLighting.AuthoredNormal);
+        }
+        foreach (var primitive in scene.Meshes.SelectMany(mesh => mesh.Primitives))
+        {
+            var index = Assert.IsType<int>(primitive.MaterialIndex);
+            var source = document.Materials[index];
+            var authored = source.DoubleSided && source.NativeMetadata is
+                [PspGeMaterialRenderMetadata { HasAuthoredNormals: true, State.CullEnable: 0 }];
+            Assert.Equal(authored ? SceneBackFaceLighting.AuthoredNormal : (SceneBackFaceLighting?)null,
+                scene.Materials[index].RenderState?.BackFaceLighting);
+        }
         Assert.DoesNotContain(scene.Meshes, mesh => mesh.Name.StartsWith("board__", StringComparison.Ordinal));
         Assert.Equal("Ped_M_Idle1", Assert.Single(scene.Animations).Name);
-        var evaluator = new ScenePoseEvaluator(scene, token);
+        var evaluator = XbxShopSkaterSceneAdapter.KeepsAuthoredBackFaceNormals(scene)
+            ? ScenePoseEvaluator.CreateRetainingSourceMaterials(scene, token)
+            : new ScenePoseEvaluator(scene, token);
         var pose = evaluator.CreateWorkspace(0, token);
         var head = scene.Skins[0].JointNodeIndices[XbxShopSkaterSceneAdapter.Thug2HeadJoint];
         evaluator.EvaluateClip(pose, 0, 0, token);
