@@ -11,6 +11,7 @@ public sealed class ProvingGroundPs3ParkTests(TestPaths paths)
     [CorpusTheory]
     [InlineData("Bedroom", "z_bedroom", 20, 72, 2779)]
     [InlineData("BW Bridge", "z_bw_bridge", 363, 698, 50388)]
+    [InlineData("Your Skate Lounge", "z_crib", 36, 63, 1315)]
     public void OriginalPackagesSupplyNamedTerrainAndBaseImages(
         string name, string zone, int sectors, int draws, int sourceTriangles)
     {
@@ -45,6 +46,19 @@ public sealed class ProvingGroundPs3ParkTests(TestPaths paths)
             .Select(m => m.Passes[0].TextureChecksum).Where(key => key != 0).Distinct().Order();
         Assert.Equal(expectedImages, doc.Textures.Select(t => t.NativeChecksum!.Value).Order());
         Assert.NotEmpty(doc.Materials.Where(m => m.TextureIndex.HasValue));
+        if (zone == "z_crib")
+        {
+            Assert.Equal(0x3F19314Au, main.Entry.PakFullNameChecksum);
+            Assert.Equal(0x98D83518u, main.Entry.PakParentChecksum);
+            var dictionary = Assert.Single(main.Backend.Entries, entry => entry.PakFullNameChecksum == 0x98D83518u);
+            Assert.Equal(0u, dictionary.PakParentChecksum);
+            Assert.Equal(0x2C75A91Cu, geometry.Entry.PakFullNameChecksum);
+            var textureVram = Assert.Single(geometry.Backend.Entries, entry => entry.PakFullNameChecksum == 0xF937748Au);
+            Assert.Equal(dictionary.PakFullNameChecksum, textureVram.PakParentChecksum);
+            Assert.Equal(21, doc.Textures.Count);
+            Assert.Equal(50, doc.Materials.Count(material => material.TextureIndex.HasValue));
+            Assert.DoesNotContain(native.Scene.Materials, material => material.NextGenPs3?.ProvingGroundWater is not null);
+        }
         if (zone == "z_bw_bridge")
         {
             CheckWaterReflection(package, native.Scene.Materials);
