@@ -119,7 +119,7 @@ internal sealed class ThawWorldzonePerspective
 
     internal void Draw(ThawWorldzoneFrame frame, Ps2WorldzonePreparedDraw draw, ThawWorldzonePlacement placement,
         Ps2WorldzoneVertexColour tint, float coordinateScale, ThawWorldzoneFragment shader, GsTexture? texture, bool gouraud,
-        CancellationToken token, ThawWorldzoneFogProjection? fog = null)
+        CancellationToken token, ThawWorldzoneFogProjection? fog = null, Vector2 uvOffset = default)
     {
         var vertices = draw.Vertices.Span;
         // SetupAsSky applies this basis scale after decoding the VU's fixed-point coordinates.
@@ -144,7 +144,7 @@ internal sealed class ThawWorldzonePerspective
                 var position = ToClipPosition(offset);
                 var factor = fog is { } projector ? projector.SourceFactor(position, source.SourcePositionW ?? 0, ref clipHistory) : 255;
                 scratch[i] = new ClipVertex(position,
-                    reflection?.Coordinates(source.Position, i) ?? new Vector2(source.U, source.V), tint.Apply(color), factor);
+                    reflection?.Coordinates(source.Position, i) ?? new Vector2(source.U, source.V) + uvOffset, tint.Apply(color), factor);
             }
             var indices = draw.Indices.Span;
             var singleSided = !_skyProjection && ThawWorldzoneKickCulling.IsEligible(draw);

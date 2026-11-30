@@ -110,6 +110,7 @@ internal static class PreparedXbxParkSceneAdapter
         skyMeshes = new bool[document.Meshes.Count];
         if (composition is null && (document.NativeSource, sourceFormat) is not
             ((XbxSceneNativeSource { IsThawXenPark: true }, ThawXenParkSceneAdapter.SourceFormat) or
+             (XbxSceneNativeSource { IsP8XenPark: true }, P8XenParkSceneAdapter.SourceFormat) or
              (XbxSceneNativeSource { IsP8Ps3Park: true }, P8Ps3ParkSceneAdapter.SourceFormat) or
              (XbxSceneNativeSource { IsProvingGroundPs3Park: true }, ProvingGroundPs3ParkSceneAdapter.SourceFormat)))
         {
@@ -270,6 +271,7 @@ internal static class PreparedXbxParkSceneAdapter
         {
             return document.NativeSource switch
             {
+                XbxSceneNativeSource { IsP8XenPark: true } => P8XenParkSceneAdapter.CheckMaterial(material),
                 XbxSceneNativeSource { IsP8Ps3Park: true } => P8Ps3ParkSceneAdapter.CheckBaseMaterial(document, primitive.MaterialIndex),
                 XbxSceneNativeSource { IsProvingGroundPs3Park: true } =>
                     ProvingGroundPs3ParkSceneAdapter.CheckBaseMaterial(document, primitive.MaterialIndex),

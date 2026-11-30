@@ -190,6 +190,21 @@ contain the background alone. See
 
 ## Sprite frame export
 
+### THPS3 skater selection artwork
+
+The retail selector reads 13 named records from `01:7637`. Each record
+binds the original name to two tile streams and two four-color palettes.
+The card is 40 × 96 pixels and combines the original background tiles
+with the original 8 × 16 sprites. The fourteenth entry supplies unnamed
+artwork to the main menu and is outside the skater selector.
+
+The [card reader](../../src/NeversoftMultitool/Core/Formats/Gbc/GbcThps3SkaterCards.cs)
+feeds the Models gallery and `generate-actor-thumbnails`. An independent
+decoder matched all 49,920 RGBA pixels across the 13 cards. The Windows CLI
+exported all 13 cards. The Linux round and Models desktop check are pending.
+
+### Numbered sprite frames
+
 ```powershell
 NeversoftMultitool gbc-sprites path/to/game.gbc --output TestOutput/gbc-sprites
 NeversoftMultitool gbc-sprites path/to/game.gbc --context 0 --frame 0 --clothing 2 --output TestOutput/gbc-sprite-selection
@@ -306,6 +321,25 @@ and `png-level-verification.json` under
 [reproducible Windows harness](../../tools/research/gbc/windows-level-route-oracle/README.md)
 invokes real app operations without opening a visible window; this is not visual
 UI automation. The Windows build passes with eight existing warnings and no errors.
+
+### THPS3 tile states
+
+The THPS3 cartridge contains 18 tile states for Rio, Foundry, Canada, Airport
+and Suburbia. Each replaces the tiles the game selects for VRAM bank 0 at
+`9000`, using the initial map and its palette. Canada’s second state, for
+example, changes 222 pixels without changing its collision map. The
+[tile-state reader](../../src/NeversoftMultitool/Core/Formats/Gbc/GbcThps3TileStates.cs)
+identifies the exact source bytes for each state.
+
+Select a **Tile state** in the Levels map-state picker, or export one full
+background PNG with the same zero-based indices used by the source catalog.
+
+```text
+NeversoftMultitool gbc-levels game.gbc --level 2 --tile-state 1 --output exports
+```
+
+This writes `level_02_tiles_01.png`. These are individual visual states of the
+initial map. The original task timing and tile changes during play remain open.
 
 ## Collision queries
 

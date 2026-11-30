@@ -14,6 +14,8 @@ internal sealed record Ps2WorldzonePreparedScene(
     IReadOnlyList<Ps2WorldzonePreparedDraw> Draws)
 {
     internal Ps2WorldzoneFog? Fog { get; init; }
+    /// <summary>Selectable story flags declared by this WorldZone, including currently hidden groups.</summary>
+    internal IReadOnlyList<string> StoryStateIds { get; init; } = [];
 
     /// <summary>The separately owned authored sky geometry, outside course bounds and world submission.</summary>
     internal Ps2WorldzonePreparedSky? Sky { get; init; }
@@ -64,6 +66,7 @@ internal sealed record Ps2WorldzonePreparedDraw(
     internal bool IsStaticLevel { get; init; }
     internal Ps2WorldzoneLeafBounds? Bounds { get; init; }
     internal Ps2WorldzoneReflectionInput? Reflection { get; init; }
+    internal Ps2WorldzoneUvMotion? UvMotion { get; init; }
 
     /// <summary>Proven passed owner and primary slot; null keeps this draw as a source-order barrier.</summary>
     internal ZoneTextureGroup? SubmissionGroup { get; init; }

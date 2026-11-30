@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using System.Buffers.Binary;
+using System.Numerics;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
@@ -39,13 +40,22 @@ internal static class P8Ps3ParkMaterials
         {
             diffuse = null;
         }
+        inputs = inputs with { DiffuseTextureIndex = diffuse };
+        var pass0Color = P8Ps3ParkSamplerBindings.Pass0Color(inputs);
+        var color = pass0Color.GetValueOrDefault();
         return new XbxMaterial
         {
             Checksum = checksum,
             NameChecksum = checksum,
             NumPasses = 1,
-            Passes = [new XbxPass { TextureChecksum = diffuse is { } slot ? inputs.TextureChecksums[slot] : 0 }],
-            NextGenPs3 = inputs with { DiffuseTextureIndex = diffuse },
+            Passes = [new XbxPass
+            {
+                TextureChecksum = diffuse is { } slot ? inputs.TextureChecksums[slot] : 0,
+                HasColor = pass0Color.HasValue,
+                Color = new Vector3(color.X, color.Y, color.Z),
+                ColorW = color.W
+            }],
+            NextGenPs3 = inputs,
             P8Ps3Park = new P8Ps3ParkMaterialInfo(raw, properties, roles, false, uv.Set, uv.Scale)
         };
     }

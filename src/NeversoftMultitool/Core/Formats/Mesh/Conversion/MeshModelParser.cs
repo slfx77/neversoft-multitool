@@ -2663,6 +2663,7 @@ public sealed class MeshModelParser : IModelParser
                     request.Source, request.FileName),
                 { IsProvingGroundPs3Park: true } => nextGenRoute.ProvingGroundPs3ParkTextures,
                 { IsP8Ps3Park: true } => nextGenRoute.P8Ps3ParkTextures,
+                { IsP8XenRigid: true } => null,
                 { IsExactLaterXenSkin: true } => NextGenSkinTextures.FromXenSkin(request.Source, request.FileName),
                 { IsExactLaterPs3Skin: true, Scene.NativeSkinProfile: XbxNativeSkinProfile.ProvingGroundPs3 } =>
                     ProvingGroundPs3GlobalTextures.WithGlobals(request.Source, nextGenRoute.Scene,
@@ -2708,10 +2709,13 @@ public sealed class MeshModelParser : IModelParser
         {
             Name = request.OutputStem,
             SourceKind = ModelSourceKind.XbxScene,
-            PreserveVertexNormals = nextGenRoute is { IsP8Ps3Park: true } or { IsProvingGroundPs3Park: true },
+            PreserveVertexNormals = nextGenRoute is { IsP8Ps3Park: true } or { IsProvingGroundPs3Park: true } or { IsP8XenRigid: true },
             NativeSource = new XbxSceneNativeSource(scene, textureProvider)
             {
                 IsThawXenPark = nextGenRoute?.ThawXenParkTextureBank is not null,
+                IsP8XenRigid = nextGenRoute?.IsP8XenRigid == true,
+                IsP8XenPark = nextGenRoute?.IsP8XenRigid == true &&
+                    P8XenParkSource.IsMain(request.Source, request.CancellationToken),
                 IsProvingGroundPs3Park = nextGenRoute?.IsProvingGroundPs3Park == true,
                 IsP8Ps3Park = nextGenRoute?.IsP8Ps3Park == true
             }
@@ -3108,8 +3112,10 @@ public sealed class MeshModelParser : IModelParser
                 renderMaterial.NativeMetadata.Add(
                     ThawXenV3MaterialRenderMetadata.From(material.Checksum, thawXenV3));
             }
-            else if (material.NextGenPs3 is null && material.NextGenXen is null)
+            else if (material.NextGenPs3 is null && material.NextGenXen is null &&
+                     (material.Checksum != 0 || document.NativeSource is not XbxSceneNativeSource { IsP8XenRigid: true }))
             {
+                // The empty Project 8 Xen record supplies no legacy Xbox pass state.
                 renderMaterial.NativeMetadata.Add(new XbxMaterialRenderMetadata(
                     material.Checksum,
                     material.NameChecksum,

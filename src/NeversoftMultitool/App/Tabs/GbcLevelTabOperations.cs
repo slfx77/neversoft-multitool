@@ -10,7 +10,7 @@ internal static class GbcLevelTabOperations
     public static void ConfigureMapStateSelector(ComboBox selector, GbcLevel2DSource? level)
     {
         selector.Items.Clear();
-        if (level is not { MapCopyStates.Count: > 0 })
+        if (level == null || !level.MapStates.Any())
         {
             return;
         }
@@ -18,10 +18,14 @@ internal static class GbcLevelTabOperations
         var initial = new ComboBoxItem { Tag = level };
         LiveText.Bind(initial, ContentControl.ContentProperty, "Levels.MapState.Initial");
         selector.Items.Add(initial);
-        foreach (var state in level.MapCopyStates)
+        foreach (var state in level.MapStates)
         {
             var item = new ComboBoxItem { Tag = state };
-            if (state.IsGeneratedCopy)
+            if (state.TileStateIndex is { } tile)
+            {
+                LiveText.Bind(item, ContentControl.ContentProperty, "Levels.MapState.Tile", tile);
+            }
+            else if (state.IsGeneratedCopy)
             {
                 LiveText.Bind(item, ContentControl.ContentProperty, "Levels.MapState.CopySequence");
             }
@@ -38,7 +42,7 @@ internal static class GbcLevelTabOperations
         CancellationToken token = default)
     {
         if (entry.GbcLevelSource is not { } initial ||
-            (!ReferenceEquals(initial, level) && !initial.MapCopyStates.Contains(level)))
+            (!ReferenceEquals(initial, level) && !initial.MapStates.Contains(level)))
         {
             throw new ArgumentException("The selected GBC map state does not belong to this entry.", nameof(level));
         }

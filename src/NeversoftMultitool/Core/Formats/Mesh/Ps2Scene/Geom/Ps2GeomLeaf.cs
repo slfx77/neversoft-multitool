@@ -15,6 +15,7 @@ public sealed class Ps2GeomLeaf
     // Set even when the level tree could not establish a sector. Other model formats retain their own name rules.
     internal Ps2GeomSectorColour.Leaf? LevelNode { get; init; }
     internal Ps2WorldzoneReflectionInput? Reflection { get; init; }
+    internal Ps2WorldzoneUvMotion? UvMotion { get; init; }
 
     /// <summary>Checksum of the reachable scene OBJECT that owns this static level leaf, independent of its VU program.</summary>
     internal uint? SectorChecksum => LevelNode?.SectorColour?.Sector;

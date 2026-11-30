@@ -132,6 +132,22 @@ public sealed class PakArchiveMetadataTests
         Assert.Equal(SkinAssetChecksum, entry.Crc);
     }
 
+    [Theory]
+    [InlineData(true, "probe.pak.xen", 2)]
+    [InlineData(true, "probe.pak.ps3", 2)]
+    [InlineData(true, "probe.pak.ngc", 1)]
+    [InlineData(false, "probe.pak.xen", 1)]
+    public void CompactSubzoneFlagUsesTheSelectedBigEndianPlatform(bool bigEndian, string name, int count)
+    {
+        var data = CreatePak(false, bigEndian, ShortNameChecksum, FullNameChecksum);
+        WriteU32(data, 0x1C, 4, bigEndian);
+        WriteU32(data, 0x3C, 0, bigEndian);
+        var ordinary = PakArchive.GetFileList(data, sourceName: name);
+        var typed = PakArchive.GetTypedEntries(data, sourceName: name);
+        Assert.Equal(count, ordinary.Count);
+        Assert.Equal(ordinary.Select(e => e.PakAssetChecksum), typed.Select(e => e.Entry.PakAssetChecksum));
+    }
+
     private static byte[] CreatePak(
         bool fullEntries, bool bigEndian, uint shortNameChecksum, uint fullNameChecksum)
     {

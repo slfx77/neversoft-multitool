@@ -172,10 +172,16 @@ internal static class XbxGeometryWriter
                 {
                     (diffuseUvs, sourceSecondary) = P8Ps3ParkUvs.Select(xbxMesh, scene.Materials[materialIndex - materialStartIndex]);
                 }
+                else if (xbxMesh.P8XenUvDeclarations.HasValue)
+                {
+                    sourceSecondary = Array.Find(xbxMesh.ExtraTexCoords, lane => lane.Length == xbxMesh.Vertices.Length &&
+                        Array.TrueForAll(lane, static uv => float.IsFinite(uv.X) && float.IsFinite(uv.Y)));
+                }
                 var localMaterial = materialIndex - materialStartIndex;
                 var xenDiffuse = scene.NativeSkinProfile == XbxNativeSkinProfile.LaterXen &&
                     (uint)localMaterial < (uint)scene.Materials.Length && scene.Materials[localMaterial].NextGenXen?.DiffuseTextureIndex is not null;
-                var sourceBottomUp = ps3Park || scene.NativeSkinProfile is XbxNativeSkinProfile.LaterPs3 or XbxNativeSkinProfile.ProvingGroundPs3 || xenDiffuse;
+                var sourceBottomUp = ps3Park || xbxMesh.P8XenUvDeclarations.HasValue ||
+                    scene.NativeSkinProfile is XbxNativeSkinProfile.LaterPs3 or XbxNativeSkinProfile.ProvingGroundPs3 || xenDiffuse;
                 var secondaryUvs = sourceSecondary is null ? null : new List<Vector2>();
                 AddXbxTriangles(vertices, indices, influences, xbxMesh, coordinateScale, reverseWinding,
                     sourceBottomUp, textureAlphaOnly, diffuseUvs, sourceSecondary, secondaryUvs);

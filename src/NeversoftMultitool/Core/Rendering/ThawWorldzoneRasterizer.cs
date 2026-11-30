@@ -11,7 +11,8 @@ namespace NeversoftMultitool.Core.Rendering;
 internal static class ThawWorldzoneRasterizer
 {
     internal static ThawWorldzoneFrame Render(Ps2WorldzonePreparedScene scene, int size, float azimuth,
-        float elevation, CancellationToken token, ThawWorldzonePerspective? camera = null, bool skyBackground = false)
+        float elevation, CancellationToken token, ThawWorldzonePerspective? camera = null, bool skyBackground = false,
+        uint gameTimeMilliseconds = 0)
     {
         var view = camera?.CreateView(scene.CoordinateScale) ?? ThawWorldzoneView.Fit(scene, size, azimuth, elevation, token);
         var frame = new ThawWorldzoneFrame(view.Width, view.Height);
@@ -22,16 +23,17 @@ internal static class ThawWorldzoneRasterizer
                 throw new InvalidDataException("The sky backdrop requires a perspective camera and the original level sky.");
             }
             var skyCamera = camera.ForSky();
-            Draw(frame, sky.Draws, skyCamera.CreateView(scene.CoordinateScale), skyCamera, sky.Colour, null, token);
+            Draw(frame, sky.Draws, skyCamera.CreateView(scene.CoordinateScale), skyCamera, sky.Colour, null, 0, token);
             // This inspection mode puts the sky behind the world irrespective of streaming completion order.
             frame.ClearDepth();
         }
-        Draw(frame, scene.Draws, view, camera, null, scene.Fog, token);
+        Draw(frame, scene.Draws, view, camera, null, scene.Fog, gameTimeMilliseconds, token);
         return frame;
     }
 
     private static void Draw(ThawWorldzoneFrame frame, IReadOnlyList<Ps2WorldzonePreparedDraw> draws,
-        ThawWorldzoneView view, ThawWorldzonePerspective? camera, uint? skyColour, Ps2WorldzoneFog? sceneFog, CancellationToken token)
+        ThawWorldzoneView view, ThawWorldzonePerspective? camera, uint? skyColour, Ps2WorldzoneFog? sceneFog,
+        uint gameTimeMilliseconds, CancellationToken token)
     {
         var scratch = camera == null ? ArrayPool<ThawRasterVertex>.Shared.Rent(draws.Max(draw => draw.Vertices.Length)) : null;
         try
@@ -64,6 +66,7 @@ internal static class ThawWorldzoneRasterizer
                     state.Alpha ?? 0, state.Test ?? 0x50000, state.Frame ?? 0, blended,
                     ((state.Zbuf ?? 0) & (1UL << 32)) == 0, texture, fog?.Fog.Rgb);
                 var placement = view.GetPlacement(draw);
+                var uvOffset = draw.UvMotion?.Sample(gameTimeMilliseconds) ?? Vector2.Zero;
                 var vertices = draw.Vertices.Span;
                 var tint = (skyColour ?? draw.SectorColour) is { } rgb
                     ? Ps2WorldzoneVertexColour.FromSector(rgb)
@@ -71,7 +74,7 @@ internal static class ThawWorldzoneRasterizer
                         draw.Billboard is { HasRetailDispatch: true });
                 if (camera != null)
                 {
-                    camera.Draw(frame, draw, placement, tint, view.CoordinateScale, shader, texture, gouraud, token, fog);
+                    camera.Draw(frame, draw, placement, tint, view.CoordinateScale, shader, texture, gouraud, token, fog, uvOffset);
                     continue;
                 }
                 var projected = scratch!.AsSpan(0, vertices.Length);
@@ -81,7 +84,7 @@ internal static class ThawWorldzoneRasterizer
                     var vertex = view.Project(placement.Position(vertices[i], i), vertices[i]);
                     projected[i] = vertex with
                     {
-                        UV = reflection?.Coordinates(vertices[i].Position, i) ?? vertex.UV,
+                        UV = reflection?.Coordinates(vertices[i].Position, i) ?? vertex.UV + uvOffset,
                         Color = tint.Apply(vertex.Color)
                     };
                 }

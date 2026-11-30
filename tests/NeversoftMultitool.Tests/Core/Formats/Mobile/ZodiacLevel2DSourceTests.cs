@@ -4,6 +4,7 @@ using NeversoftMultitool.Core.Formats.Mobile;
 using NeversoftMultitool.Core.Rendering.Level2d;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Maps;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
 
@@ -17,6 +18,7 @@ public sealed class ZodiacLevel2DSourceTests(TestPaths paths)
         var source = LoadFixture(data);
         var expected = ZodiacScene.Render(ZodiacScene.Parse(data, token), token: token);
         Assert.Equal([Level2DLayer.Art], source.Layers);
+        Assert.Null(source.RailLayer);
         Assert.True(source.TryGetLayerSize(Level2DLayer.Art, out var width, out var height));
         Assert.Equal((16, 16), (width, height));
         foreach (var (left, top) in new[] { (0, 0), (3, 5), (13, 14), (18, 21) })
@@ -76,6 +78,27 @@ public sealed class ZodiacLevel2DSourceTests(TestPaths paths)
         Assert.Equal((1664, 1760), (source.Width, source.Height));
         CheckRegion(source, expected, 733, 875, 143, 95, token);
         CheckOverview(source, expected, 96, 96, token);
+
+        var withRails = ZodiacLevel2DSource.Load(original, token, includeRails: true);
+        var layer = Assert.IsType<MapLayer>(withRails.RailLayer);
+        Assert.False(layer.Visible);
+        Assert.Null(layer.ExclusiveGroupId);
+        Assert.Equal("Authored rails", layer.Label);
+        Assert.Null(layer.LabelResourceKey);
+        using var golden = ZodiacProjectionTests.ReadGolden(paths);
+        var cellblock = golden.RootElement.GetProperty("levels")[8];
+        var lines = cellblock.GetProperty("line_count").GetInt32();
+        var endpointMarkers = (cellblock.GetProperty("rail_count").GetInt32() - lines) * 2;
+        Assert.Equal(lines, layer.Shapes.Count(shape => shape.Kind == MapShapeKind.Polyline));
+        Assert.Equal(endpointMarkers, layer.Shapes.Count(shape => shape.Kind == MapShapeKind.Ellipse));
+        var native = ZodiacNativeData.Parse(ZodiacCorpus.ReadPrc(paths), token);
+        var profile = ZodiacProjection.ReadProfiles(native.ArmImage, token)[8];
+        var rail = native.Levels[8].Rails.First(value => value.Kind == "line");
+        var left = profile.ProjectRaw(rail.P0);
+        var right = profile.ProjectRaw(rail.P1);
+        Assert.Equal([new MapPoint(left.ImageX, left.ImageY), new MapPoint(right.ImageX, right.ImageY)],
+            layer.Shapes.First(shape => shape.Kind == MapShapeKind.Polyline).Points);
+        CheckRegion(withRails, expected, 733, 875, 143, 95, token);
     }
 
     private static ZodiacLevel2DSource LoadFixture(byte[] bytes) =>

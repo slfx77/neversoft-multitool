@@ -22,20 +22,22 @@ public sealed class GbcLevel2DSource : ILevel2DRegionSource
 
     private GbcLevel2DSource(int levelIndex, string name, int width, int height, string titleLabel,
         string romSha256, Func<CancellationToken, DecodedImage> renderBackground,
-        Func<CancellationToken, DecodedImage>? renderDiagnostic = null, int? mapCopyContext = null)
+        Func<CancellationToken, DecodedImage>? renderDiagnostic = null, int? mapCopyContext = null,
+        int? tileStateIndex = null)
     {
         LevelIndex = levelIndex;
         DisplayName = name;
         var stem = new string(name.Select(value => char.IsAsciiLetterOrDigit(value)
             ? char.ToLowerInvariant(value)
             : '_').ToArray()).Trim('_');
-        var stateSuffix = mapCopyContext.HasValue ? $"_copy_{mapCopyContext.Value:D2}" : string.Empty;
+        var stateSuffix = GetStateSuffix(mapCopyContext, tileStateIndex);
         EntryName = $"level_{levelIndex:D2}_{stem}{stateSuffix}{EntrySuffix}";
         Width = width;
         Height = height;
         TitleLabel = titleLabel;
         RomSha256 = romSha256;
         MapCopyContext = mapCopyContext;
+        TileStateIndex = tileStateIndex;
         _renderBackground = renderBackground;
         _renderDiagnostic = renderDiagnostic;
     }
@@ -49,8 +51,21 @@ public sealed class GbcLevel2DSource : ILevel2DRegionSource
     public string DisplayName { get; }
     public IReadOnlyList<Level2DLayer> Layers => _renderDiagnostic == null ? ArtOnly : AvailableLayers;
     internal int? MapCopyContext { get; }
+    internal int? TileStateIndex { get; }
     internal bool IsGeneratedCopy => MapCopyContext == GbcThps3MapCopyCatalog.DescriptorCount;
     internal IReadOnlyList<GbcLevel2DSource> MapCopyStates { get; private init; } = [];
+    internal IReadOnlyList<GbcLevel2DSource> TileStates { get; private init; } = [];
+    internal IEnumerable<GbcLevel2DSource> MapStates => MapCopyStates.Concat(TileStates);
+
+    private static string GetStateSuffix(int? mapCopyContext, int? tileStateIndex)
+    {
+        if (mapCopyContext is { } copy)
+        {
+            return $"_copy_{copy:D2}";
+        }
+
+        return tileStateIndex is { } tile ? $"_tiles_{tile:D2}" : string.Empty;
+    }
 
     public Level2DRender? Render(Level2DLayer layer)
     {
@@ -159,8 +174,22 @@ public sealed class GbcLevel2DSource : ILevel2DRegionSource
                 catalog.RenderBackgroundRegion(level.Index, left, top, width, height, destination, cancellation),
             MapCopyStates = Array.AsReadOnly(Enumerable.Range(0, GbcThps3MapCopyCatalog.ContextCount)
                 .Where(context => copies.GetContextLevel(context) == level.Index)
-                .Select(context => CreateCopyState(copies, level, context)).ToArray())
+                .Select(context => CreateCopyState(copies, level, context)).ToArray()),
+            TileStates = Array.AsReadOnly(Enumerable.Range(0, GbcThps3TileStates.CountFor(level.Index))
+                .Select(state => CreateTileState(catalog, level, state)).ToArray())
         }).ToArray());
+    }
+
+    private static GbcLevel2DSource CreateTileState(GbcThps3LevelCatalog catalog, GbcThps3LevelCatalog.Level level,
+        int state)
+    {
+        return new GbcLevel2DSource(level.Index, level.Name, level.PixelWidth, level.PixelHeight, "THPS3",
+            catalog.RomSha256, token => catalog.RenderBackgroundTileState(level.Index, state, token),
+            token => catalog.RenderCollisionDiagnostic(level.Index, token), tileStateIndex: state)
+        {
+            BackgroundRegion = (left, top, width, height, destination, token) =>
+                catalog.RenderBackgroundTileStateRegion(level.Index, state, left, top, width, height, destination, token)
+        };
     }
 
     private static GbcLevel2DSource CreateCopyState(GbcThps3MapCopyCatalog copies, GbcThps3LevelCatalog.Level level,

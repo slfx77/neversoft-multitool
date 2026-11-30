@@ -1169,7 +1169,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         }
         if (entry?.IsZodiacLevel == true)
         {
-            return ZodiacLevel2DSource.Load(entry.Source, token);
+            return ZodiacLevel2DSource.Load(entry.Source, token, includeRails: true);
         }
         if (entry?.GbcLevelSource is { } gbc)
         {
@@ -1204,7 +1204,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         {
             return;
         }
-        var id = MapViewer.VisibleLayers.SingleOrDefault();
+        var id = MapViewer.VisibleLayers.FirstOrDefault(value => Level2DMapAdapter.TryGetLayer(value, out _));
         if (!Level2DMapAdapter.TryGetLayer(id, out var layer) || layer == _level2DLayer ||
             !_level2D.Layers.Contains(layer))
         {
@@ -1245,6 +1245,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         var generation = _mapGeneration;
         var request = ++_mapRenderGeneration;
         var layer = _level2DLayer;
+        var overlay = (source as ZodiacLevel2DSource)?.RailLayer;
         var tileWidth = 0;
         var tileHeight = 0;
         var tiles = source is ILevel2DRegionSource regional && regional.TryGetLayerSize(layer, out tileWidth, out tileHeight)
@@ -1261,7 +1262,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                 if (tiles is not null)
                 {
                     return Level2DMapAdapter.CreateTiledDocument(domain, occurrence, source.Layers, layer,
-                        tiles, tileWidth, tileHeight);
+                        tiles, tileWidth, tileHeight, overlay);
                 }
                 Level2DRender? render;
                 lock (_mapRenderGate)
@@ -1275,7 +1276,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                     };
                 }
                 token.ThrowIfCancellationRequested();
-                return Level2DMapAdapter.CreateDocument(domain, occurrence, source.Layers, layer, render);
+                return Level2DMapAdapter.CreateDocument(domain, occurrence, source.Layers, layer, render, overlay);
             }, document =>
             {
                 if (!IsMapCurrent(generation) || request != _mapRenderGeneration || layer != _level2DLayer)

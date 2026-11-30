@@ -44,6 +44,25 @@ NeversoftMultitool mesh-render "<PS3 install>" --level "Skate Park" --azimuth 35
 
 The Windows PNG preview, Blender export and GLB export use the terrain’s original geometry, vertex colors and primary diffuse textures. The park has 30,143 exported triangles and 108 distinct diffuse images. The `.blend` opens with the neighborhood and concrete park framed together. Terrain layer blending, foliage transparency, console lighting, sky and gameplay objects remain open. The material metadata preserves the other source samplers.
 
+## Project 8 Xbox 360 Skate Park
+
+The retail Xbox 360 install uses `DATA/COMPRESSED/ZONES/z_cretepark.pak.xen`.
+The corrected archive reader found all 24 records, including the main scene
+and the texture bank named by its parent key. The rigid reader recovered
+352 sectors, 901 draws, 56,815 vertices and 30,169 source triangles. It keeps
+the original normals, vertex colors, and UV channels.
+
+The named park is available to `mesh level` and the Levels browser. On Windows,
+`mesh-render --level "Skate Park"` rendered 30,143 triangles with the shared 3D
+renderer using the original vertex colors. The direct Blender export manifest
+requests framing from the park bounds. The Windows desktop check and opening
+the Xbox 360 `.blend` in Blender are pending.
+
+For the 13 `VertexColorOnly` materials in the main scene, the Xbox shader
+samples the original diffuse image using UV0 and multiplies it by vertex
+color and `m_psPass0Color`. These draws sample mixed alpha and carry nonzero
+alpha references. The effective comparison and sampler state remain open.
+
 ## Proving Ground PlayStation 3 BW Bridge water
 
 The direct Blender export retains the original `WaterCubeRefraction` material inputs in a labeled Shader Editor frame. It includes the blend map, the two normal sampler bindings, all six reflection cube faces, and the authored material controls. The active surface still uses the existing base material. The original live ripple passes and effective depth and blend state remain open.

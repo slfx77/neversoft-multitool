@@ -167,6 +167,7 @@ public class MeshFileEntry : BaseFileEntry
     /// <summary>An original THAW Xbox 360 primary park scene with its own texture bank.</summary>
     internal bool IsThawXenPark { get; init; }
     internal bool IsP8Ps3Park { get; init; }
+    internal bool IsP8XenPark { get; init; }
     internal bool IsProvingGroundPs3Park { get; init; }
 
     /// <summary>
@@ -238,6 +239,7 @@ public class MeshFileEntry : BaseFileEntry
         IsPspRemixParkComponent = IsPspRemixParkComponent,
         IsThawXenPark = IsThawXenPark,
         IsP8Ps3Park = IsP8Ps3Park,
+        IsP8XenPark = IsP8XenPark,
         IsProvingGroundPs3Park = IsProvingGroundPs3Park
     };
 

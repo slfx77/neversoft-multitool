@@ -76,6 +76,31 @@ public sealed class P8Ps3ParkMaterialTests(TestPaths paths)
     }
 
     [Theory]
+    [InlineData(0x3F800000u, true)]  // Authored identity.
+    [InlineData(0u, true)]           // Authored zero.
+    [InlineData(0x7FC00000u, false)] // NaN.
+    [InlineData(0x7F800000u, false)] // Infinity.
+    [InlineData(0x3F800001u, false)] // Outside the portable factor range.
+    public void VertexColorOnlyProjectsRepresentablePass0FactorsWithoutChangingTheTexture(uint bits, bool valid)
+    {
+        var bytes = List(0xA61354DBu, 1, 1);
+        Write(bytes, 0x468, 1);
+        for (var channel = 0; channel < 4; channel++)
+        {
+            Write(bytes, 0x4A0 + channel * 4, bits);
+        }
+        var material = Assert.Single(P8Ps3ParkMaterials.Read(bytes)).Value;
+        var pass = Assert.Single(material.Passes);
+        Assert.Equal(valid, pass.HasColor);
+        Assert.Equal(0xA000u, pass.TextureChecksum);
+        Assert.Equal(bits, BitConverter.SingleToUInt32Bits(Assert.Single(material.NextGenPs3!.PixelProperties).W));
+        if (valid)
+        {
+            Assert.Equal(bits, BitConverter.SingleToUInt32Bits(pass.ColorW));
+        }
+    }
+
+    [Theory]
     [InlineData(0x30, 0x1u)]
     [InlineData(0x450, 0xBEEF0000u)]
     public void UnrecognizedShortRecordRejects(int offset, uint value)

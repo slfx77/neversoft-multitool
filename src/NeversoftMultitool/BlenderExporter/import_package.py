@@ -607,8 +607,8 @@ def _ps2_alpha_ref_to_coverage_cutoff(alpha_ref):
     return max(0.0, min(1.0, (ref - 0.5) / 255.0))
 
 
-def _apply_skater_color(material, base_color, unlit):
-    """Modulate the drawn textured surface by the selected roster's diffuse RGB, leaving alpha alone."""
+def _multiply_textured_color(material, base_color, unlit, label):
+    """Multiply the connected textured surface by its RGB factor, preserving its sampling and coverage."""
     tree = material.node_tree
     shader = next(node for node in tree.nodes if node.type == "BSDF_PRINCIPLED")
     color = ((shader.inputs.get("Emission Color") or shader.inputs["Emission"])
@@ -618,7 +618,7 @@ def _apply_skater_color(material, base_color, unlit):
         return
     source = color.links[0].from_socket
     tint = tree.nodes.new("ShaderNodeMixRGB")
-    tint.label = "Skater skin tone"
+    tint.label = label
     tint.blend_type = "MULTIPLY"
     tint.inputs["Fac"].default_value = 1.0
     tint.inputs["Color2"].default_value = base_color
@@ -1548,10 +1548,13 @@ def _make_materials(manifest, package, package_dir):
             # unresolved GE culling deliberately remains double-sided.
             material.use_backface_culling = not bool(entry.get("DoubleSided", True))
         else:
+            park_pass0_color = (is_xbx_scene and unlit and alpha_mode == "opaque" and len(metadata) == 1
+                                and metadata[0].get("kind") == "p8_ps3_park_material"
+                                and metadata[0].get("pass0ColorProjected") is True)
             _apply_recipe(
                 material,
                 hint,
-                base_color,
+                (*base_color[:3], 1.0) if park_pass0_color else base_color,
                 image,
                 alpha_ref,
                 unlit=unlit,
@@ -1566,9 +1569,11 @@ def _make_materials(manifest, package, package_dir):
                 for node in material.node_tree.nodes:
                     if node.bl_idname == "ShaderNodeTexImage" and node.image == image:
                         node.interpolation = "Closest"
-            if image is not None and any(m.get("kind") == "rw_gs_alpha" and m.get("skaterColorOverride")
-                                         for m in metadata):
-                _apply_skater_color(material, base_color, unlit)
+            if park_pass0_color and image is not None:
+                _multiply_textured_color(material, base_color, unlit, "m_psPass0Color")
+            elif image is not None and any(m.get("kind") == "rw_gs_alpha" and m.get("skaterColorOverride")
+                                           for m in metadata):
+                _multiply_textured_color(material, base_color, unlit, "Skater skin tone")
         material["neversoft_native_metadata"] = _json(metadata)
         material["neversoft_alpha_mode"] = entry.get("AlphaMode", "Opaque")
         material["neversoft_alpha_cutoff"] = entry.get("AlphaCutoff", 0.5)

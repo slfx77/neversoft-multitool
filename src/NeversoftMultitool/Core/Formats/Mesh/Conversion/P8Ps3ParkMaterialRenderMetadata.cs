@@ -18,6 +18,7 @@ public sealed record P8Ps3ParkMaterialRenderMetadata(
         ["sourceTextureChecksums"] = Shader?.TextureChecksums.ToArray(),
         ["sourceSamplerRoles"] = Source.SamplerRoles.ToArray(),
         ["diffuseTextureIndex"] = Shader?.DiffuseTextureIndex,
+        ["pass0ColorProjected"] = Shader is not null && P8Ps3ParkSamplerBindings.Pass0Color(Shader).HasValue,
         ["diffuseUvSet"] = Source.DiffuseUvSet,
         ["diffuseUvScale"] = Source.DiffuseUvSet.HasValue ? Source.DiffuseUvScale : null,
         // Original byte order also preserves unclassified fields, float bit patterns and padding.

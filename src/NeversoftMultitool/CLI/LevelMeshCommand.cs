@@ -79,6 +79,12 @@ internal static class LevelMeshCommand
             {
                 return 0;
             }
+            if (P8XenParkSource.TryOpen(path, token) is { } xbox)
+            {
+                RunOwnedNamed(xbox.Backend.FileSystem, new(P8XenParkSource.Name, P8XenParkSource.Zone, xbox),
+                    name, options, invocation, token);
+                return 0;
+            }
             if (TryRunPsp(path, name, options, invocation, token))
             {
                 return 0;
@@ -301,6 +307,26 @@ internal static class LevelMeshCommand
             // The original loose scenes are independent of a damaged or inaccessible sibling disc.
             token.ThrowIfCancellationRequested();
             return [];
+        }
+    }
+
+    internal static void RunOwnedNamed(IDisposable owner, Park row, string? name, ExportOptions options,
+        InvocationConfiguration invocation, CancellationToken token)
+    {
+        IDisposable? retained = owner;
+        try
+        {
+            RunNamed([row], ModelSourceKind.XbxScene, name, options, invocation, token);
+        }
+        catch (Exception failure) when (MeshExportCliOptions.HasPendingRetirement(failure))
+        {
+            MeshExportCliOptions.RetainSourceBehindPending(failure, owner);
+            retained = null;
+            throw;
+        }
+        finally
+        {
+            retained?.Dispose();
         }
     }
 

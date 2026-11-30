@@ -13,13 +13,15 @@ internal static class NamedParkRenderInput
 {
     internal static bool IsCandidate(string path) => FindThps4Manifest(path) != null || Thug2XbxParkCatalog.FindManifest(path) != null
         || Thug2XbxPackedParkCatalog.FindScriptPackage(path) != null || P8Ps3ParkSource.FindPrimaryPackage(path) is not null
+        || P8XenParkSource.FindPackage(path) is not null
         || ProvingGroundPs3ParkSource.FindPackages(path).Count != 0;
 
     internal static bool IsPspCandidate(string path) => PspRemixParkCatalog.FindLooseSource(path) is not null ||
         PspRemixParkCatalog.FindDisc(path) is not null;
 
     internal static bool IsScenePackage(string path) =>
-        File.Exists(path) && (ProvingGroundPs3ParkSource.TryGetRegion(Path.GetFileName(path), out _, out _) ||
+        File.Exists(path) && (P8XenParkSource.IsPackage(path) ||
+        ProvingGroundPs3ParkSource.TryGetRegion(Path.GetFileName(path), out _, out _) ||
         path.EndsWith("scn.prx", StringComparison.OrdinalIgnoreCase) && Thug2XbxPackedParkCatalog.FindScriptPackage(path) != null);
 
     internal static bool IsThps4Scene(string path) => path.EndsWith(Thps4PcDatSceneFile.SceneSuffix, StringComparison.OrdinalIgnoreCase)
@@ -46,6 +48,23 @@ internal static class NamedParkRenderInput
         if (Ps3ParkCommand.TryOpenRender(path, name, token) is { } ps3)
         {
             return ps3;
+        }
+        if (P8XenParkSource.TryOpen(path, token) is { } xbox)
+        {
+            try
+            {
+                if (name is not null)
+                {
+                    LevelMeshCommand.SelectPark([new LevelMeshCommand.Park(P8XenParkSource.Name, P8XenParkSource.Zone, xbox)], name);
+                }
+            }
+            catch (Exception failure)
+            {
+                AssetInputRetirement.RetireFailedAdmission(failure, [new ExploreArchiveOwner(xbox.Backend.FileSystem)], nameof(NamedParkRenderInput));
+                throw;
+            }
+            var archive = MeshRenderArchiveInput.Adopt(xbox, token);
+            return (xbox, archive, new MediaInputOwner(archive), null);
         }
         var parks = LevelMeshCommand.FindXbxParks(FindThps4Manifest(path) ?? path, token) ?? [];
         if (parks.Length == 0 && IsPspCandidate(path))
