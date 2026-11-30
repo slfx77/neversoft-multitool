@@ -34,7 +34,7 @@ internal static class GbcActorThumbnailExport
         return 0;
     }
 
-    private static IReadOnlyList<GbcThps2SkaterCards.Actor> Read(string input, CancellationToken token)
+    private static IReadOnlyList<GbcSkaterCards.Actor> Read(string input, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (Directory.Exists(input))
@@ -45,7 +45,7 @@ internal static class GbcActorThumbnailExport
             if (cartridges is not [var cartridge]) return [];
             try
             {
-                return GbcThps2SkaterCards.Read(new FileSystemAssetSource(cartridge), token);
+                return GbcSkaterCards.Read(new FileSystemAssetSource(cartridge), token);
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
             {
@@ -65,9 +65,9 @@ internal static class GbcActorThumbnailExport
         }
     }
 
-    private static IReadOnlyList<GbcThps2SkaterCards.Actor> ReadCartridge(AssetSource source, CancellationToken token)
+    private static IReadOnlyList<GbcSkaterCards.Actor> ReadCartridge(AssetSource source, CancellationToken token)
     {
-        var cards = GbcThps2SkaterCards.Read(source, token);
+        var cards = GbcSkaterCards.Read(source, token);
         return cards.Count > 0 ? cards : throw new InvalidDataException(
             CliHelp.Format("CLI.ActorThumbnails.UnsupportedGbc", source.DisplayName));
     }

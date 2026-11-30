@@ -12,22 +12,12 @@ internal static class GbcThps2SkaterCards
     private const int Count = 13;
     private const int Columns = 7, Rows = 14;
     private const int CardX = 96, CardY = 24;
-    internal sealed record Actor(string Id, string Name, DecodedImage Image);
 
-    internal static IReadOnlyList<Actor> Read(AssetSource source, CancellationToken token)
-    {
-        token.ThrowIfCancellationRequested();
-        if (source is ArchiveAssetSource { Entry.Size: not 2097152 } ||
-            source.FileSystemPath is { } path && new FileInfo(path).Length != 2097152)
-            return [];
-        return Read(source.ReadBytes(), token);
-    }
-
-    internal static IReadOnlyList<Actor> Read(ReadOnlySpan<byte> rom, CancellationToken token)
+    internal static IReadOnlyList<GbcSkaterCards.Actor> Read(ReadOnlySpan<byte> rom, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (!GbcThps2ScreenCatalog.IsSupported(rom)) return [];
-        var actors = new Actor[Count];
+        var actors = new GbcSkaterCards.Actor[Count];
         for (var index = 0; index < actors.Length; index++)
         {
             token.ThrowIfCancellationRequested();
@@ -36,7 +26,7 @@ internal static class GbcThps2SkaterCards
             var sourceName = Encoding.ASCII.GetString(rom.Slice(nameOffset, 15)).TrimEnd(' ');
             var lower = sourceName.ToLowerInvariant();
             var name = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(lower);
-            actors[index] = new Actor(lower[(lower.LastIndexOf(' ') + 1)..], name, Render(rom, index, token));
+            actors[index] = new GbcSkaterCards.Actor(lower[(lower.LastIndexOf(' ') + 1)..], name, Render(rom, index, token));
         }
         return Array.AsReadOnly(actors);
     }

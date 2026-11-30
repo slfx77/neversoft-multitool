@@ -56,10 +56,21 @@ public sealed partial class GbcThps1ScreenCatalog
             throw new InvalidDataException("Unsupported THPS1 GBC cartridge extent");
         }
 
+        return TryLoad(rom, token) ?? throw new InvalidDataException("Unverified THPS1 GBC cartridge identity");
+    }
+
+    internal static GbcThps1ScreenCatalog? TryLoad(ReadOnlySpan<byte> rom, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (rom.Length != RomBytes)
+        {
+            return null;
+        }
+
         var snapshot = rom.ToArray();
         if (!IsSupported(snapshot))
         {
-            throw new InvalidDataException("Unverified THPS1 GBC cartridge identity");
+            return null;
         }
 
         GbcCartridgeHeader.Read(snapshot);
