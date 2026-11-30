@@ -139,11 +139,16 @@ internal static class Thug2XbxLevelManifest
                     out var levelsManifestPath,
                     out var menuManifestPath)
                 || levelsManifestPath == null
-                || menuManifestPath == null
-                || (scripts ??= Thug2XbxLevelScripts.Read(location.IsExtractedPre, levelsManifestPath,
-                    menuManifestPath, cancellationToken)) == null
-                || !PathsEqual(scripts.LevelsPath, levelsManifestPath)
-                || !PathsEqual(scripts.MenuPath, menuManifestPath))
+                || menuManifestPath == null)
+            {
+                return false;
+            }
+
+            var levelScripts = scripts ?? Thug2XbxLevelScripts.Read(location.IsExtractedPre, levelsManifestPath,
+                menuManifestPath, cancellationToken);
+            if (levelScripts == null
+                || !PathsEqual(levelScripts.LevelsPath, levelsManifestPath)
+                || !PathsEqual(levelScripts.MenuPath, menuManifestPath))
             {
                 return false;
             }
@@ -188,8 +193,8 @@ internal static class Thug2XbxLevelManifest
 
             resolved = new Resolved(
                 new Entry("Level_" + levelName.ToUpperInvariant(), levelName, skyName),
-                scripts.SourceLayout,
-                scripts.BuildLabel,
+                levelScripts.SourceLayout,
+                levelScripts.BuildLabel,
                 levelsManifestPath,
                 menuManifestPath,
                 expectedMain,
