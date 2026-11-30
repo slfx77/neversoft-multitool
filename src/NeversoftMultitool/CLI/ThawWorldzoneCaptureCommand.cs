@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: 0BSD
+using System.Numerics;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Rendering;
@@ -37,8 +38,17 @@ internal static class ThawWorldzoneCaptureCommand
         {
             throw new ArgumentException(error);
         }
+        Vector3? up = null;
+        if (options.CameraUp is { } hint)
+        {
+            if (!ViewPose.TryParseEye(hint, out var parsed, out _))
+            {
+                throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.WorldzoneCameraUp"));
+            }
+            up = parsed;
+        }
         return new ThawWorldzonePerspective(eye, target, options.CameraFov ?? ViewPose.DefaultFovDegrees,
-            width, height);
+            width, height, upHint: up, projectionAspect: options.CameraAspect);
     }
 
     /// <summary>Captures the original PAK or one exact nested occurrence with its owner-relative texture dictionaries.</summary>

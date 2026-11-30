@@ -298,8 +298,15 @@ NeversoftMultitool mesh-render z_sm.pak.ps2 --worldzone-time-of-day night --sky-
 ```
 
 The GS viewport spans 640 × 448 coordinates and the screenshots display at 16:9.
-The native CLI keeps the camera upright. The comparisons also compensate for the
-recorded camera roll and pixel aspect ratio. These views expose differences in
+Use the original viewport dimensions, the recovered up direction, and the
+projection aspect independently when comparing source pixels. For the planter:
+
+```powershell
+NeversoftMultitool mesh-render z_sm.pak.ps2 --worldzone-time-of-day night --sky-background --camera-eye=-10088.336457,-64.342395,13220.620246 --camera-target=-10557.425032,-364.822144,12390.157826 --camera-up=-0.169700,0.953485,-0.249136 --camera-fov=57.175449 --camera-aspect=1.7777778 --camera-size=640x448 -o previews
+```
+
+This pose uses the center of the original viewport. The resulting comparison
+still needs exact projection, shading and coverage checks. These views expose differences in
 planter shadows, sky brightness and visible scenery. The street markings, mud and
 window shots in B13 use different cameras and the multiplayer package
 `z_sm_net.pak.ps2`. Matching positions in these offline captures verifies geometry

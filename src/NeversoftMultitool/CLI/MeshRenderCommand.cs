@@ -72,6 +72,14 @@ public static class MeshRenderCommand
         {
             Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.target.Help")
         };
+        var up = new Option<string?>("--camera-up")
+        {
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.up.Help")
+        };
+        var aspect = new Option<float?>("--camera-aspect")
+        {
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.aspect.Help")
+        };
         var fov = new Option<float?>(ViewPose.FovOptionName)
         {
             Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.fov.Help")
@@ -128,6 +136,8 @@ public static class MeshRenderCommand
         command.Options.Add(elevation);
         command.Options.Add(eye);
         command.Options.Add(target);
+        command.Options.Add(up);
+        command.Options.Add(aspect);
         command.Options.Add(fov);
         command.Options.Add(cameraSize);
         command.Options.Add(preset);
@@ -156,6 +166,8 @@ public static class MeshRenderCommand
                 SkyBackground = parsed.GetValue(skyBackground),
                 CameraEye = parsed.GetValue(eye),
                 CameraTarget = parsed.GetValue(target),
+                CameraUp = parsed.GetValue(up),
+                CameraAspect = parsed.GetValue(aspect),
                 CameraFov = parsed.GetValue(fov),
                 CameraSize = parsed.GetValue(cameraSize),
                 ExplicitElevation = parsed.GetValue(elevation).HasValue,
@@ -373,10 +385,13 @@ internal sealed record MeshRenderOptions(string Input, string? Output, int Size,
     internal bool SkyBackground { get; init; }
     internal string? CameraEye { get; init; }
     internal string? CameraTarget { get; init; }
+    internal string? CameraUp { get; init; }
+    internal float? CameraAspect { get; init; }
     internal float? CameraFov { get; init; }
     internal string? CameraSize { get; init; }
     internal bool ExplicitElevation { get; init; }
-    internal bool HasCamera => CameraEye != null || CameraTarget != null || CameraFov.HasValue || CameraSize != null;
+    internal bool HasCamera => CameraEye != null || CameraTarget != null || CameraUp != null || CameraAspect.HasValue ||
+        CameraFov.HasValue || CameraSize != null;
     internal bool ObjectReview => string.Equals(Preset, "object-review", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Scopes a GBA park's table-index filename to the selected cartridge.</summary>
