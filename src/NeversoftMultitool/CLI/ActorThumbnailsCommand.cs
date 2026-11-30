@@ -7,11 +7,7 @@ public static class ActorThumbnailsCommand
 {
     public static Command Create()
     {
-#if WINDOWS_GUI
-        return Create(ActorThumbnailExport.RunAsync);
-#else
-        return Create(null);
-#endif
+        return Create(GbcActorThumbnailExport.RunAsync);
     }
 
     internal static Command Create(Func<string, string, int, TextWriter, TextWriter, CancellationToken, Task<int>>? export)

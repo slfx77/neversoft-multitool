@@ -149,7 +149,9 @@ internal static class MeshConverterTabFileScanner
 
         Parallel.ForEach(buckets.GbcFiles, parallelOptions, file =>
         {
-            foreach (var entry in GbcLevelTabOperations.Scan(new FileSystemAssetSource(file), file, inputDir, ct))
+            var source = new FileSystemAssetSource(file);
+            foreach (var entry in GbcLevelTabOperations.Scan(source, file, inputDir, ct)
+                         .Concat(SkaterSelectArtwork.GbcRows(source, ct)))
             {
                 results.Add(entry);
             }
@@ -380,7 +382,8 @@ internal static class MeshConverterTabFileScanner
         ct.ThrowIfCancellationRequested();
         if (EndsWith(archivePath, ".gbc"))
         {
-            return GbcLevelTabOperations.Scan(new FileSystemAssetSource(archivePath), archivePath, "", ct);
+            var source = new FileSystemAssetSource(archivePath);
+            return [.. GbcLevelTabOperations.Scan(source, archivePath, "", ct), .. SkaterSelectArtwork.GbcRows(source, ct)];
         }
 
         // Worldzone PAKs stay on their dedicated single-entry path. Extension-gated:
@@ -450,9 +453,10 @@ internal static class MeshConverterTabFileScanner
             var virtualPath = $"{item.Backend.DisplayPath}::{item.Entry.FullName}";
             if (EndsWith(item.Entry.Name, ".gbc"))
             {
-                foreach (var level in GbcLevelTabOperations.Scan(source, virtualPath, "", ct))
+                foreach (var row in GbcLevelTabOperations.Scan(source, virtualPath, "", ct)
+                             .Concat(SkaterSelectArtwork.GbcRows(source, ct)))
                 {
-                    results.Add(level);
+                    results.Add(row);
                 }
 
                 if (progress != null)

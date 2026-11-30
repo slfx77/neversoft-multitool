@@ -424,9 +424,9 @@ internal sealed class MeshConverterTabBatchRunner(
         IReadOnlyDictionary<string, bool>? visibility, bool includeLevelObjects, XbxSkeletonSelection? skeleton,
         bool includeCollision, MeshPendingNativeCapture? selectedActor, Action<string> onPublished, CancellationToken token)
     {
-        if (entry.IsPspPortraitOnly)
+        if (entry.IsArtworkOnlySkater)
         {
-            var image = PspRemixSkaterRows.Read(entry, null, token);
+            var image = SkaterSelectArtwork.Read(entry, null, token);
             Directory.CreateDirectory(directory);
             var path = Path.Combine(directory, stem + ".png");
             await PngExporter.SavePngAsync(image, path, cancellationToken: token).ConfigureAwait(false);

@@ -1,5 +1,6 @@
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Gbc;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -63,12 +64,14 @@ public class MeshFileEntry : BaseFileEntry
     /// <summary>The original Remix menu record naming this main scene; mesh counts are deferred until opening.</summary>
     internal PspRemixParkCatalog.Park? PspRemixPark { get; set; }
     internal bool IsPspRemixParkComponent { get; init; }
-    private bool HasDeferredMeshCounts => PspRemixPark is not null || IsPspRemixParkComponent || PspRemixPortrait is not null || NdsSkater is not null;
+    private bool HasDeferredMeshCounts => PspRemixPark is not null || IsPspRemixParkComponent || SelectArtworkId is not null || NdsSkater is not null;
 
     /// <summary>An original 2D frontend select image, independent of skinned model and rig admission.</summary>
     internal PspRemixSkaterPortraits.Actor? PspRemixPortrait { get; init; }
 
-    internal bool IsPspPortraitOnly => PspRemixPortrait is { Model: null };
+    internal GbcThps2SkaterCards.Actor? GbcSelectCard { get; init; }
+    internal string? SelectArtworkId => GbcSelectCard?.Id ?? PspRemixPortrait?.Id;
+    internal bool IsArtworkOnlySkater => GbcSelectCard is not null || PspRemixPortrait is { Model: null };
 
     /// <summary>The playable profile referencing this exact DS cartridge geometry member.</summary>
     internal NdsSkaterCatalog.Entry? NdsSkater { get; init; }
