@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Archives;
 
 namespace NeversoftMultitool;
 
@@ -12,6 +13,7 @@ public class SfdFileEntry : BaseFileEntry
     public required string FileName { get; init; }
     public required string FilePath { get; init; }
     public required AssetSource Source { get; init; }
+    internal ExploreSourceLifetime? CartridgeOwner { get; init; }
     public string RelativePath { get; init; } = "";
 
     protected override string ProcessingVerb => "Converting...";

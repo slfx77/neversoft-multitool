@@ -196,8 +196,12 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
         {
             return Task.CompletedTask;
         }
-        BrowserLease? lease;
-        try { lease = snapshot?.AcquireLease(); }
+        MediaInputLease lease;
+        try { lease = VideoSourceRetention.Acquire([entry], snapshot); }
+        catch (OperationCanceledException) when (snapshot?.CancellationToken.IsCancellationRequested == true)
+        {
+            return Task.CompletedTask;
+        }
         catch (InvalidOperationException)
         {
             // A queued selection from a retired source cannot replace the current preview.
@@ -205,7 +209,7 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
         }
         long? autoplay = _view.VideoPlayer.IsPresentationActive ? _view.VideoPlayer.PresentationVersion : null;
         var generation = checked(++_previewGeneration);
-        var sourceOwner = lease is null ? new MediaInputOwner() : new MediaInputOwner(lease);
+        var sourceOwner = new MediaInputOwner(lease);
         return RunPreviewAsync(entry, ffmpegAvailable, snapshot, sourceOwner, autoplay, generation);
     }
 
@@ -239,13 +243,8 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
                     await _playbackRetirement;
                     selectionToken.ThrowIfCancellationRequested();
                     if (!IsCurrentPreview(generation, selectionToken)) { return; }
-                    if (entry.Source is ArchiveAssetSource archiveEntry &&
-                        (snapshot?.Source is not ExploreArchiveSource archive || !archive.Owns(archiveEntry)))
-                    {
-                        throw new InvalidOperationException("The archive entry does not belong to this preview source.");
-                    }
                     var reference = snapshot is null ? null
-                        : VideoPosterReference.TryCreate(snapshot.Source, entry.Source, entry.RelativePath);
+                        : VideoPosterReference.TryCreate(snapshot.Source, entry.Source, entry.RelativePath, entry.CartridgeOwner);
                     await PreparePreviewAsync(entry, ffmpegAvailable, sourceOwner, reference, autoplay, generation, selectionToken);
                 }
                 catch (OperationCanceledException) when (selectionToken.IsCancellationRequested)
