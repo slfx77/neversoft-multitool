@@ -31,15 +31,48 @@ public sealed class P8PoseAssemblyFile
             throw Invalid("Expected an original P8 JAR");
         }
 
-        var canvases = jar.Entries.Where(entry => entry.FullName == "a.class").ToArray();
+        var profiles = ReadProfiles(jar);
+        return ReadResources(jar, profiles.Pose, profiles.Assembly, token);
+    }
+
+    internal static P8PoseAssemblyFile? TryRead(IArchiveFileSystem jar, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (jar.Type != ArchiveAssetType.Jar)
+        {
+            return null;
+        }
+
+        (P8PoseProfile Pose, P8PoseAssemblyProfile Assembly) profiles;
+        try
+        {
+            profiles = ReadProfiles(jar);
+        }
+        catch (Exception failure) when ((failure is IOException or InvalidDataException or NotSupportedException or UnauthorizedAccessException) &&
+                                        ArchiveFileSystem.IsUnmarkedInputFailure(failure))
+        {
+            // Other handset titles can have the same canvas filename.
+            return null;
+        }
+
+        return ReadResources(jar, profiles.Pose, profiles.Assembly, token);
+    }
+
+    private static (P8PoseProfile Pose, P8PoseAssemblyProfile Assembly) ReadProfiles(IArchiveFileSystem jar)
+    {
+        var canvases = jar.Entries.Where(entry => entry.FullName == "a.class").Take(2).ToArray();
         if (canvases.Length != 1 || canvases[0].Size > 2 * 1024 * 1024)
         {
             throw Invalid("Canvas is absent, duplicated or too large");
         }
 
         var hash = Convert.ToHexStringLower(SHA256.HashData(jar.ReadEntry(canvases[0])));
-        var poseProfile = P8PoseSourceProfile.Find(hash);
-        var profile = P8PoseAssemblySourceProfile.Find(hash);
+        return (P8PoseSourceProfile.Find(hash), P8PoseAssemblySourceProfile.Find(hash));
+    }
+
+    private static P8PoseAssemblyFile ReadResources(IArchiveFileSystem jar, P8PoseProfile poseProfile,
+        P8PoseAssemblyProfile profile, CancellationToken token)
+    {
         if (profile.ResourceBase != poseProfile.ResourceBase)
         {
             throw Invalid("Source resource profiles disagree");
