@@ -581,7 +581,8 @@ public sealed class PspGeMeshFile
             var v = BinaryPrimitives.ReadUInt16LittleEndian(record[(layout.TexCoordOffset + 2)..]);
             var decodedU = u / 32768f * uScale + uOffset;
             var decodedV = v / 32768f * vScale + vOffset;
-            texCoord = new Vector2(decodedU, 1f - decodedV);
+            // The GE sampler and our decoded PNG both address texture rows from the top.
+            texCoord = new Vector2(decodedU, decodedV);
         }
 
         Span<int> joints = stackalloc int[8];

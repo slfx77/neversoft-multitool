@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: 0BSD
+using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Core.Models;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psp;
@@ -38,6 +41,8 @@ public sealed class PspRemixSkaterModelTests(TestPaths paths)
         Assert.Contains(document.Textures, texture => texture.NativePspMipLevels is { Count: > 1 });
         Assert.True(XbxShopSkaterSceneAdapter.TryAdapt(document, owner, out var scene, out var reason, token), reason);
         Assert.Equal("THUG2 Remix PSP skater", scene.SourceFormat);
+        if (id == "hawk")
+            AssertTonyHeadTexel(document);
         Assert.DoesNotContain(scene.Meshes, mesh => mesh.Name.StartsWith("board__", StringComparison.Ordinal));
         Assert.Equal("Ped_M_Idle1", Assert.Single(scene.Animations).Name);
         var evaluator = new ScenePoseEvaluator(scene, token);
@@ -51,5 +56,20 @@ public sealed class PspRemixSkaterModelTests(TestPaths paths)
         Assert.NotNull(bounds);
         Assert.True(XbxShopSkaterPortrait.TryFrame(pose, bounds, 1, out var frame, token));
         Assert.InRange(frame.Lens.VerticalExtent, 0.1f, (bounds.Maximum.Y - bounds.Minimum.Y) * 0.6f);
+    }
+
+    private static void AssertTonyHeadTexel(NeversoftMultitool.Core.Formats.Mesh.Conversion.ModelDocument document)
+    {
+        // Head joint 28, original signed position (42, 7, 1023) in skater_hawk.skin.psp.
+        // GE words (32850, 32822) with scale 128 and offset -128 land at this texel center.
+        var position = new Vector3(42, 1023, -7) / 16f;
+        var (material, uv) = Assert.Single(document.Meshes.SelectMany(mesh => mesh.Primitives)
+            .SelectMany(primitive => primitive.Vertices.Where(vertex => vertex.Position == position)
+                .Select(vertex => (primitive.MaterialIndex, vertex.TexCoord))).Distinct());
+        Assert.Equal(new Vector2(20.5f, 13.5f) / 64f, uv);
+        var imageIndex = Assert.IsType<int>(document.Materials[material].TextureIndex);
+        using var image = Image.Load<Rgba32>(document.Textures[imageIndex].PngBytes!);
+        Assert.Equal((64, 64), (image.Width, image.Height));
+        Assert.Equal(new Rgba32(218, 151, 116), image[(int)(image.Width * uv.X), (int)(image.Height * uv.Y)]);
     }
 }
