@@ -1,0 +1,62 @@
+"""Copy the development compatibility matrix into the NMT README or check its current copy."""
+
+import argparse
+import posixpath
+import re
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[2]
+START = "<!-- game-compatibility:begin -->"
+END = "<!-- game-compatibility:end -->"
+README_INTRO = (
+    "## Game compatibility\n\n"
+    "The matrix tracks the development branch. "
+    "[Editable matrix and supporting evidence](docs/game-compatibility.md)\n\n"
+)
+
+
+def marked_section(text):
+    if text.count(START) != 1 or text.count(END) != 1:
+        raise ValueError("Expected exactly one marked game compatibility section")
+    start = text.index(START)
+    return start, text.index(END, start) + len(END)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="report whether README matches")
+    args = parser.parse_args()
+    source = (ROOT / "docs/game-compatibility.md").read_text(encoding="utf-8")
+    start, end = marked_section(source)
+    block = source[start:end]
+    # The README lives one directory above the editable table and its evidence links.
+    block = re.sub(r"\]\((?!/)([^)#:\s]+)(#[^)]*)?\)",
+                   lambda m: "](" + posixpath.normpath(posixpath.join("docs", m[1]))
+                   + (m[2] or "") + ")", block)
+
+    readme = ROOT / "README.md"
+    with readme.open(encoding="utf-8", newline="") as stream:
+        current = stream.read()
+    newline = "\r\n" if "\r\n" in current else "\n"
+    if START in current or END in current:
+        start, end = marked_section(current)
+        result = current[:start] + block.replace("\n", newline) + current[end:]
+    else:
+        # A stable-release README can predate the development matrix.
+        heading = re.search(r"^## ", current, re.MULTILINE)
+        offset = heading.start() if heading else len(current)
+        section = (README_INTRO + block + "\n\n").replace("\n", newline)
+        result = current[:offset].rstrip("\r\n") + newline * 2 + section + current[offset:]
+    if result == current:
+        return 0
+    if args.check:
+        print("README game compatibility differs from docs/game-compatibility.md")
+        return 1
+    with readme.open("w", encoding="utf-8", newline="") as stream:
+        stream.write(result)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

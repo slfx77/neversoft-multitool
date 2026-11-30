@@ -1,0 +1,396 @@
+# Game compatibility
+
+<!-- game-compatibility:begin -->
+
+**The target is Supported for every applicable game build and media type, alongside the six framework milestones.** Ratings cover NMT’s normal product workflows. The initial inventory contains 199 available builds across 60 game/platform combinations and two additional catalogued builds awaiting media. Each handset package, demo, prototype and revision has its own row.
+
+| Rating | Meaning |
+|---|---|
+| S · Supported | The build’s applicable media can be opened, viewed or played, and exported through the ordinary workflow. Representative real assets have been checked and no material gap is known within that cell’s stated scope. |
+| P · Partial | At least one part works for the build. Coverage, fidelity, or verification of the end-user workflow is incomplete. For some movies the established part is discovery alone. |
+| CLI | A dedicated command has verified output. The complete GUI workflow is open. |
+| No | A known missing implementation prevents the workflow. |
+| ? · Unverified | The available evidence is insufficient to rate this build and media type. |
+| N/A | An audit of the original build establishes that it has no applicable media of this type. |
+
+**Columns.** Archives covers browsing and extraction. Images includes textures, bitmaps and sprites. Audio includes sounds and music. Video means prerecorded movies. Meshes covers individual 3D assets. Actors covers the named characters, appearances and portraits present in a game. Animation covers playback and usable export of the source motions. Levels includes the native 2D or 3D view, sky and placed objects where present. Collision covers authored surfaces and their placement against the level. Scripts covers game scripts that NMT can browse and represent.
+
+### Current work
+
+1. **American Sk8land, DS — Actors.** The cartridge has separate playable and NPC models. Resolve the playable roster, its board and deck, and the character-select pose. Check a real portrait, full-body view and editable export before promoting the cell. [DS levels and actor placement](development-status.md#nintendo-ds-levels-from-install-folders)
+2. **Proving Ground, PS3 — Meshes and Levels.** The retail scene layout still needs reconstruction. Project 8’s PS3 park reader is verified on Skate Park, with terrain layers and console lighting still open. [Console format coverage](corpus-robustness.md#platform-and-engine-matrix) · [Project 8 Skate Park](development-status.md#project-8-playstation-3-skate-park)
+3. **American Wasteland, PS2 — Levels.** Reproduce the asphalt, mud, concrete shadows and windows in Santa Monica against the original game. The pavement depth fix addresses one of those surfaces. [WorldZone rendering](formats/thaw-worldzone-mdl.md) · [Santa Monica](development-status.md#american-wasteland-ps2-santa-monica-pier)
+4. **Handheld and mobile — Actors, Animation and Levels.** Bring verified source exports into the relevant galleries and exercise browse, playback and export. The DS roster, PSP menu art and J2ME sprite rigs need different handling. [Mobile feature evidence](formats/mobile-parity.md) · [GBA capability matrix](formats/gba-tony-hawk-support.md#capability-matrix)
+
+### Build ratings
+
+The two rows marked “media missing” remain in the work queue. Disney’s Extreme Skate Adventure is also in the documented project scope and awaits a build inventory. [Mobile scope](formats/mobile-corpus-scope.md)
+
+<details>
+<summary>Apocalypse (1 build)</summary>
+
+| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| PS1 | 1998-10-13, Final | P | P | P | P | P | ? | P | P | P | P |
+
+</details>
+
+<details>
+<summary>Kelly Slater's Pro Surfer (1 build)</summary>
+
+| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| PS2 | 2002-8-8, Final | ? | ? | ? | P | ? | ? | ? | ? | ? | ? |
+
+</details>
+
+<details>
+<summary>Shaun Palmer's Pro Snowboarder (1 build)</summary>
+
+| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| PS2 | 2001-10-2, Final · media missing | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? |
+
+</details>
+
+<details>
+<summary>Spider-Man (8 builds)</summary>
+
+| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Dreamcast | 2001-1-16, Prototype | P | P | P | P | P | ? | P | P | P | P |
+| N64 | 2000-11-21, Final | P | P | P | ? | P | ? | P | P | P | ? |
+| Windows | 2001-8-20, Final | P | P | P | P | P | ? | P | P | P | P |
+| PS1 | 1999-12-15, Prototype | ? | ? | ? | P | P | ? | ? | P | P | P |
+| PS1 | 2000-2-4, Prototype | ? | ? | ? | P | P | ? | ? | P | P | P |
+| PS1 | 2000-4-29, Prototype | ? | ? | ? | P | P | ? | ? | P | P | P |
+| PS1 | 2000-6-12, Prototype | ? | ? | ? | P | P | ? | ? | P | P | P |
+| PS1 | 2000-9-1, Final | P | P | P | P | P | ? | P | P | P | P |
+
+</details>
+
+<details>
+<summary>Spider-Man 2 - Enter Electro (3 builds)</summary>
+
+| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| PS1 | 2001-8-13, Prototype | ? | ? | ? | P | P | ? | ? | P | P | P |
+| PS1 | 2001-8-15, Final | P | P | P | P | P | ? | P | P | P | P |
+| PS1 | 2001-9-28, Rev1 | ? | ? | ? | P | P | ? | ? | P | P | P |
+
+</details>
+
+<details>
+<summary>Tony Hawk's American Sk8land (2 builds)</summary>
+
+| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| DS | 2005-10-1, Final | P | P | P | P | P | P | P | P | P | ? |
+| GBA | 2005-10, Final | P | P | P | ? | P | P | P | P | P | ? |
+
+</details>
+
+<details>
+<summary>Tony Hawk's American Wasteland (11 builds)</summary>
+
+| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| GameCube | 2005-8-22, Final | P | P | P | P | P | ? | P | P | P | ? |
+| J2ME | 2005-10-28, Final; 1.2.67 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2005-11-9, Final; 1.0.83-1330e9a8 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2005-11-9, Final; 1.0.83-894f0151 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2005-11-9, Final; 1.0.83-cd9d532f | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2005-12-10, Final; 1.0.83 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2007-6-9, Final; 1.0.83 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2007-9-17, Final; 1.2.67 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| Windows | 2006-3-1, Final | P | P | P | P | P | ? | P | P | P | ? |
+| PS2 | 2005-8-22, Final | P | P | P | P | P | ? | P | P | P | ? |
+| Xbox 360 | 2005-10-29, Final | P | P | P | P | P | P | P | P | P | ? |
+
+</details>
+
+<details>
+<summary>Tony Hawk's Downhill Jam (11 builds)</summary>
+
+| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| DS | 2006-10-24, Final | P | P | P | P | P | ? | P | P | P | ? |
+| GBA | 2006-10-24, Final | P | P | P | ? | P | P | P | P | P | ? |
+| J2ME | 2007-10-14, Final; 1.0.2 | P | P | P | N/A | CLI | CLI | CLI | P | ? | ? |
+| J2ME | 2007-6-13, Final; 1.0.2-2c407eb7 | P | P | P | N/A | CLI | CLI | CLI | P | ? | ? |
+| J2ME | 2007-6-13, Final; 1.0.2-f61464d7 | P | P | P | N/A | CLI | CLI | CLI | P | ? | ? |
+| J2ME | 2007-7-15, Final; 1.0.2 | P | P | P | N/A | CLI | CLI | CLI | P | ? | ? |
+| J2ME | 2007-7-6, Final; 1.0.2 | P | P | P | N/A | CLI | CLI | CLI | P | ? | ? |
+| J2ME | 2007-9-9, Final; 1.0.2 | P | P | P | N/A | CLI | CLI | CLI | P | ? | ? |
+| J2ME | 2009-2-3, Final; 1.0.2 | P | P | P | N/A | CLI | CLI | CLI | P | ? | ? |
+| J2ME | Final; 1.0.2 | P | P | P | N/A | CLI | CLI | CLI | P | ? | ? |
+| Wii | 2006-11-19, Final | ? | P | P | P | P | ? | ? | P | P | ? |
+
+</details>
+
+<details>
+<summary>Tony Hawk's Pro Skater (6 builds)</summary>
+
+| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Dreamcast | 2000-4-17, Final · media missing | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? |
+| GBC | 2000-3, Final | P | P | P | ? | ? | ? | P | P | P | ? |
+| N-Gage | 2003-10-1, Final | P | P | P | N/A | CLI | CLI | CLI | CLI | CLI | ? |
+| N64 | 2000-3, Final | P | P | P | ? | P | ? | P | P | P | ? |
+| PS1 | 1999-1-4, Prototype | ? | ? | ? | P | P | ? | ? | P | P | P |
+| PS1 | 1999-8-22, Final | P | P | P | P | P | P | P | P | P | P |
+
+</details>
+
+<details>
+<summary>Tony Hawk's Pro Skater 2 (8 builds)</summary>
+
+| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Dreamcast | 2000-10-11, Final | P | P | P | P | P | ? | P | P | P | P |
+| GBA | 2001-6-11, Final | P | P | P | ? | P | P | P | P | P | ? |
+| GBC | 2000-11, Final | P | P | P | ? | ? | ? | P | P | P | ? |
+| N64 | 2001-8-21, Final | P | P | P | ? | P | ? | P | P | P | ? |
+| PS1 | 2000-3-29, Prototype | ? | ? | ? | P | P | ? | ? | P | P | P |
+| PS1 | 2000-5-9, Demo | ? | ? | ? | P | P | ? | ? | P | P | P |
+| PS1 | 2000-6-2, Prototype | ? | ? | ? | ? | P | ? | ? | P | P | ? |
+| PS1 | 2000-9-19, Final | P | P | P | P | P | P | P | P | P | P |
+
+</details>
+
+<details>
+<summary>Tony Hawk's Pro Skater 2X (1 build)</summary>
+
+| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Xbox | 2001-11-3, Final | P | P | P | P | P | ? | P | P | P | ? |
+
+</details>
+
+<details>
+<summary>Tony Hawk's Pro Skater 3 (5 builds)</summary>
+
+| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| GBA | 2002-1-12, Final | P | P | P | ? | P | P | P | P | P | ? |
+| GBC | 2001-11, Final | P | P | P | ? | ? | ? | P | P | P | ? |
+| N64 | 2002-8-20, Final | P | P | P | ? | P | ? | P | P | P | ? |
+| PS2 | 2001-10-25, Final | P | P | P | P | P | P | P | P | P | P |
+| PS1 | 2001-10-3, Final | P | P | P | P | P | P | P | P | P | P |
+
+</details>
+
+<details>
+<summary>Tony Hawk's Pro Skater 4 (6 builds)</summary>
+
+| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| GBA | 2002-10-23, Final | P | P | P | ? | P | P | P | P | P | ? |
+| J2ME | 2006-4-1, Final; 1.0.0 | P | P | N/A | N/A | N/A | P | P | S | ? | ? |
+| Windows | 2003-7-18, Final | P | P | P | P | P | P | P | P | P | P |
+| PS2 | 2002-9-30, Final | P | P | P | P | P | P | P | P | S | P |
+| PS1 | 2002-9-28, Final | P | P | P | P | P | P | P | P | P | P |
+| Zodiac | 2005-4-5, Final | P | P | P | N/A | CLI | CLI | CLI | P | CLI | ? |
+
+</details>
+
+<details>
+<summary>Tony Hawk's Project 8 (57 builds)</summary>
+
+| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| J2ME | 2006-10-19, Final; 01.01.01-085129bd | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-10-19, Final; 01.01.01-eee58304 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-10-19, Final; 1.1.1-04668905 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-10-19, Final; 1.1.1-12668a82 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-10-19, Final; 1.1.1-27d10435 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-10-19, Final; 1.1.1-52f3c203 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-10-19, Final; 1.1.1-8d076e5b | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-10-19, Final; 1.1.1-a9652baf | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-10-19, Final; 1.1.1-c8579f60 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-10-19, Final; 1.1.1-e4ffc1b3 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-10, Final; 1.1.5-0e6c0d88 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-10, Final; 1.1.5-c80d5b8c | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-13, Final; 1.1.6 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-13, Final; 1.1.7 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-14, Final; 1.1.7 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-15, Final; 1.1.6 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-15, Final; 1.1.7 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-17, Final; 1.1.7 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-2, Final; 1.1.4 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-2, Final; 1.1.5-75045703 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-2, Final; 1.1.5-8b82fd1a | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-2, Final; 1.1.5-f65b6d14 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-21, Final; 1.1.8 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-21, Final; 1.1.9 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-24, Final; 1.2.0 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-28, Final; 1.2.0 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-29, Final; 1.1.9 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-3, Final; 01.01.02 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-3, Final; 1.1.2 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-3, Final; 1.1.5 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-30, Final; 1.1.6 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-30, Final; 1.1.9 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-30, Final; 1.2.0 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-30, Final; 1.2.1 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-30, Final; 1.2.2 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-8, Final; 1.1.5-9b76068d | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-8, Final; 1.1.5-c6eb8a3a | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-12-1, Final; 1.2.2 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-12-4, Final; 1.1.6-08741d4d | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-12-4, Final; 1.1.6-258fa2e0 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-12-4, Final; 1.2.2 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-12-5, Final; 1.2.4 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-12-6, Final; 1.1.7 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-12-6, Final; 1.2.2 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-12-7, Final; 1.1.7 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2007-2-21, Final; 1.2.6 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2007-2-23, Final; 1.2.9 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2007-2-7, Final; 1.1.7 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2007-3-1, Final; 1.2.9 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2007-3-18, Final; 1.1.7 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-11-28, Final; 1.1.1 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-12-15, Final; 1.0 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| PS2 | 2006-9-22, Final | P | P | P | P | P | ? | P | P | P | ? |
+| PS3 | 2006-10-6, Final | P | P | P | P | P | P | P | P | ? | ? |
+| PSP | 2006-10-15, Final | P | P | P | P | P | ? | P | P | P | ? |
+| PSP | 2007-2-17, Rev1 | P | P | P | P | P | ? | P | P | P | ? |
+| Xbox 360 | 2006-11-7, Final | P | P | P | P | P | P | P | ? | ? | ? |
+
+</details>
+
+<details>
+<summary>Tony Hawk's Proving Ground (68 builds)</summary>
+
+| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| DS | 2007-8-13, Final | P | P | P | P | P | ? | P | P | P | ? |
+| J2ME | 2008-7-17, Final; 01.00.05 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-7-25, Final; 01.00.00 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-7-28, Final; 01.00.00 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-7-30, Final; 01.00.09-1768d8c6 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-7-30, Final; 01.00.09-4563f5ac | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-7-30, Final; 01.00.09-e208508b | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-7-30, Final; 01.00.09-f236c953 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-7-30, Final; 01.00.41 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-7-31, Final; 01.00.09-a08bf723 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-7-31, Final; 01.00.09-be22fd23 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-7-31, Final; 01.00.09-cbddc440 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-7-31, Final; 01.00.44 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-8-1, Final; 01.00.00 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-8-1, Final; 01.00.09-983ce532 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-8-1, Final; 01.00.09-b4ce2a6a | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-8-1, Final; 01.00.09-bb19ca3c | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-8-11, Final; 01.00.11-52bd9a17 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-8-11, Final; 01.00.11-808cfaf3 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-8-18, Final; 01.00.13 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-8-7, Final; 01.00.10 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-8-9, Final; 01.00.00 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-9-15, Final; 01.00.00 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-9-17, Final; 1.0 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.00-0d805183 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.00-2aea7e96 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.00-37627a79 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.00-5b2de420 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.00-71b8500e | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.00-74e0a898 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.00-7882f010 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.00-89b5e88f | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.00-aeab118a | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.00-b65b8330 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.00-bde808d5 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.01-20ecbf69 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.01-da886998 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.05 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-06fc12bb | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-10adc64b | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-15ad4b46 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-4d692454 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-5d860c0b | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-9918f84d | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-9e539a05 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-afb09d32 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-b71664a4 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-ccede1f4 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-cfd3cd49 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-ed8337e9 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.10-3d21d5de | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.10-7a90c4a5 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.10-c9ee04b5 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.10-d0b504e6 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.11-3b1ce2c7 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.11-43074a14 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.11-4454f88d | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.11-b9ebf58a | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.13 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.41 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.42 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.44 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.52 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-8-4, Final; 01.00.11 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| PS2 | 2007-9-2, Final | P | P | P | P | P | ? | P | P | P | ? |
+| PS3 | 2007-8-31, Final | ? | P | P | P | No | ? | ? | No | ? | ? |
+| Wii | 2007-10-16, Final | P | P | P | P | P | ? | ? | P | P | ? |
+| Xbox 360 | 2007-8-30, Final | ? | P | P | P | ? | ? | ? | ? | ? | ? |
+
+</details>
+
+<details>
+<summary>Tony Hawk's Underground (5 builds)</summary>
+
+| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| GBA | 2003-10-27, Final | P | P | P | ? | P | P | P | P | P | ? |
+| J2ME | 2003-11-14, Final; 1.1.7 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2003-12-3, Final; 1.53 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2004-2-15, Final; 1.68.0 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| PS2 | 2003-10-2, Final | P | P | P | P | P | ? | P | P | P | P |
+
+</details>
+
+<details>
+<summary>Tony Hawk's Underground 2 (5 builds)</summary>
+
+| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| GBA | 2004-10-4, Final | P | P | P | ? | P | P | P | P | P | ? |
+| J2ME | 2005-6-13, Demo | P | ? | ? | ? | ? | ? | ? | ? | ? | ? |
+| Windows | 2004-10-5, Final | P | P | P | P | P | P | P | P | P | P |
+| PS2 | 2004-8-22, Final | P | P | P | P | P | ? | P | P | P | P |
+| Xbox | 2004-8-25, Final | P | P | P | P | P | P | P | P | P | P |
+
+</details>
+
+<details>
+<summary>Tony Hawk's Underground 2 Remix (1 build)</summary>
+
+| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| PSP | 2005-2-15, Final | P | P | P | P | P | P | P | P | P | ? |
+
+</details>
+
+<details>
+<summary>Tony Hawk's Underground Level Pack (1 build)</summary>
+
+| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| J2ME | 2004-6-6, Final; 1.1.5 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+
+</details>
+
+### Reading the ratings
+
+- **THPS4 J2ME levels.** On November 29, 2026, Windows development build `a5d8885d` opened the original 1.0.0 JAR in Explore. Maps found both authored levels, `alc` and `cal`. Each preview showed the rider at the reset position. Both 176 × 208 PNGs saved with **Export image as PNG** matched independent composites of the original background and rider sprite, pixel for pixel. The list in that build truncates the archive paths in its Level column. [Game assets and reference composition](formats/mobile-thps4-j2me.md)
+- **Mobile archives.** The ordinary `archive` command extracted all 7,737 files from all 136 catalogued JARs, including the Underground 2 demo. Every filename and its bytes matched the original ZIP member. The same command extracted all 428 files from the N-Gage DTRZ and all 33 from the Zodiac DAT. These checks cover command-line extraction. End-to-end browsing in the app remains open, including American Wasteland’s multipart archive inside the JAR. [Archive workflows and known gaps](formats/mobile-support.md)
+
+- **Trigger scripts.** NMT’s script parser read a loose TRG from each of 19 listed PS1, Dreamcast and Windows builds. Every node in those samples had a recognized type, from 29 nodes in Spider-Man’s demo triggers to 1,322 in THPS3’s Airport. Script browsing and export still need per-build checks. [Script parser](../src/NeversoftMultitool/Core/Formats/Script/ScriptAssetParser.cs) · [Retail trigger tests](../tests/NeversoftMultitool.Tests/Core/Formats/Trg/TrgFileTests.cs)
+- **Game Boy Color actors.** The three cartridges support frame export by numeric artwork context. THPS2 also exposes three clothing choices. Named roster selections and portraits remain unverified. [Sprite frame export](formats/gbc-support.md#sprite-frame-export)
+- **PS1, Dreamcast, N64, Windows and later consoles.** The engine-family audit records geometry, collision, texture and media coverage and its limits. A family result supplies context for an individual build. Unverified roster selections or previews remain open. The per-build movie inventory identifies actual files; recognition alone earns at most Partial. [Engine-family evidence](corpus-robustness.md#platform-and-engine-matrix) · [Movie inventory test](../tests/NeversoftMultitool.Tests/Core/Formats/Video/VideoCorpusRecognitionTests.cs)
+- **PlayStation and Xbox actors.** The four US PS1 games have retail roster captures. THPS3 PS2 has 21 skaters; Project 8 on PS3 and Xbox 360 currently has 17 fixed outfits out of 32 profile records. An editable Tony model or a correct hair material covers only part of the asset and animation cells. [Skater portraits](development-status.md#generating-skater-portraits) · [Project 8 actors](development-status.md#project-8-skaters-and-the-american-wasteland-xbox-360-roster)
+- **THPS4 PS2 collision.** The retail level script binds collision packages for all 13 authored main scenes and both editor shells. The viewer and actual Blender/GLB outputs were checked. The cell covers the authored collision geometry and overlay. Reconstructing a user-created park belongs in Levels. [Package ownership](formats/thps4-ps2-collision.md) · [Viewer and export checks](corpus-robustness.md#ordered-remaining-work)
+- **Wii, N64 and PS1 audio.** All 4,706 indexed Proving Ground Wii sources converted to the expected one-pass PCM and the Windows app passed browse, playback and seek checks. Authored loop behavior is still open. THPS2 N64 has live playback and exported effects with unresolved cue rows. Apocalypse has live SEQ playback and export; native SPU fidelity remains partial. [Audio checks](corpus-robustness.md#ordered-remaining-work)
+- **DS, PSP, GBA and GBC.** The three DS cartridges yield named parks and source-bound animation, with remaining material and pose limitations. PSP has scoped mesh, animation and movie paths. GBA records identify which rider and level features work per cartridge. GBC renders sourced sprites and levels; its mesh and movie applicability audit remains open. [DS assets](formats/ds-gob-gfc.md) · [PSP meshes](formats/psp-ge-mesh-textures.md) · [GBA](formats/gba-tony-hawk-support.md) · [GBC](formats/gbc-support.md)
+- **J2ME, N-Gage and Zodiac.** The current catalogue holds 135 native J2ME packages plus the separately carved Underground 2 demo. The curated 52 Project 8 and 63 Proving Ground JAR identities match their build-specific scene and pose fixtures. Earlier comparisons counted additional copies and variants. The demo has no inherited Level Pack ratings. The audited J2ME families, N-Gage and Zodiac have no prerecorded movies. The THPS4 handset package also has no authored audio or 3D mesh and uses painted backgrounds and sprites. [Mobile scope and workflows](formats/mobile-support.md) · [Media applicability](formats/mobile-media-inventory.md) · [Package-level comparisons](formats/mobile-parity.md)
+
+<!-- game-compatibility:end -->

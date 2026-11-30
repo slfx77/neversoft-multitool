@@ -1,5 +1,7 @@
 # Development status (unreleased)
 
+The [game compatibility matrix](game-compatibility.md) tracks NMT's remaining work by build and media type alongside the framework milestones. Edit ratings there, then run `python tools/scripts/sync-game-compatibility.py` to refresh the README table.
+
 ## Project 8 skaters and the American Wasteland Xbox 360 roster
 
 Opening a Project 8 PS3 skin uses its matching geometry and texture files. For Tony, keep `pro_hawk.skin.ps3`, `pro_hawk.skiv.ps3`, `pro_hawk.tex.ps3` and `pro_hawk.tvx.ps3` together. Use `mesh pro_hawk.skin.ps3 --format blend -o out` for a static Blender model. The ordinary mesh and skinned-animation exports use the diffuse texture and color declared by each supported skin shader. The original normal maps, specular response and character customization layers still need shader support. The default PS3 SkinShader takes alpha from the diffuse texture. Nyjah’s hair discards samples below 20/255 and Bob Burnquist’s glasses use straight-alpha blending. The editable Blender shader also handles the ten `pro_adams` draws that test alpha before blending. The stock native preview and standard glTF viewers blend those ten draws without the additional cutoff. NMT preserves their original cutoff in the exported material metadata.
