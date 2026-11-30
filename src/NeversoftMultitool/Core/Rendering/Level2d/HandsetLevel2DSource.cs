@@ -16,7 +16,9 @@ internal sealed class HandsetLevel2DSource(string format, string name, AssetSour
     internal string? MemberSelection { get; } = memberSelection;
     public string DisplayName { get; } = name;
     public IReadOnlyList<Level2DLayer> Layers { get; } = [Level2DLayer.Art];
-    public Level2DRender? Render(Level2DLayer layer) => layer == Level2DLayer.Art ? render(default) : null;
+    public Level2DRender? Render(Level2DLayer layer) => Render(layer, default);
+    internal Level2DRender? Render(Level2DLayer layer, CancellationToken token) =>
+        layer == Level2DLayer.Art ? render(token) : null;
 
     internal DecodedImage MakeThumbnail(int pixels, CancellationToken token)
     {

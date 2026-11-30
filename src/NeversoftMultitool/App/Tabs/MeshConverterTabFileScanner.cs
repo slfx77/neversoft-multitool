@@ -93,6 +93,12 @@ internal static class MeshConverterTabFileScanner
             buckets.PsxFiles);
 
         var results = new ConcurrentBag<MeshFileEntry>();
+        var p8Levels = new P8J2MeLevelCatalog();
+        foreach (var canvas in buckets.HandsetCanvasFiles)
+        {
+            foreach (var level in p8Levels.ReadFolder(Path.GetDirectoryName(canvas)!, ct))
+                results.Add(J2MeLevelRow(level, inputDir));
+        }
         foreach (var level in Thps4J2MeLevel2DSource.ReadFolder(inputDir, ct)
                      .Concat(ThugGameMidletLevelCatalog.ReadFolder(inputDir, ct))
                      .Concat(ThugScreenLevelCatalog.ReadFolder(inputDir, ct)))
@@ -615,6 +621,7 @@ internal static class MeshConverterTabFileScanner
         AssetSource? skaterIdle = null;
         var skaterProfile = Thps3SkaterRows.FindArchiveProfile(root);
         var iskinStems = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var p8Levels = new P8J2MeLevelCatalog();
         var pending = new Queue<ArchiveAssetBackend>();
         pending.Enqueue(root);
 
@@ -627,6 +634,7 @@ internal static class MeshConverterTabFileScanner
                 parkRows.AddRange(Thps4J2MeLevel2DSource.ReadArchive(backend, ct)
                     .Concat(ThugGameMidletLevelCatalog.ReadArchive(backend, ct))
                     .Concat(ThugScreenLevelCatalog.ReadArchive(backend, ct))
+                    .Concat(p8Levels.ReadArchive(backend, ct))
                     .Select(level => J2MeLevelRow(level, null)));
             }
             if (backend.Type == ArchiveAssetType.Zodiac)
@@ -808,6 +816,11 @@ internal static class MeshConverterTabFileScanner
         foreach (var file in EnumerateFiles(inputDir, ct))
         {
             var fileName = Path.GetFileName(file);
+            if (fileName == "a.class")
+            {
+                buckets.HandsetCanvasFiles.Add(file);
+                continue;
+            }
             if (Ps3ParkRows.IsPrimary(fileName))
             {
                 buckets.Ps3ParkPackages.Add(file);
@@ -1623,6 +1636,7 @@ internal static class MeshConverterTabFileScanner
         public List<string> N64ModelFiles { get; } = [];
         public List<string> GbaLevelFiles { get; } = [];
         public List<string> ZodiacArchives { get; } = [];
+        public List<string> HandsetCanvasFiles { get; } = [];
         public List<string> Ps3ParkPackages { get; } = [];
         public List<string> GbcFiles { get; } = [];
         public List<string> GbaModelFiles { get; } = [];

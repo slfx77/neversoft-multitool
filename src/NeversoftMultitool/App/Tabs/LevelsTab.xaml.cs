@@ -1250,7 +1250,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                 lock (_mapRenderGate)
                 {
                     token.ThrowIfCancellationRequested();
-                    render = source.Render(layer);
+                    render = source is HandsetLevel2DSource handset ? handset.Render(layer, token) : source.Render(layer);
                 }
                 token.ThrowIfCancellationRequested();
                 return Level2DMapAdapter.CreateDocument(domain, occurrence, source.Layers, layer, render);
@@ -1921,6 +1921,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
         if (selectedEntry is MeshFileEntry { IsImageOnlyLevel: true } imageEntry)
         {
+            await using var lease = imageEntry.HandsetLevel is null ? null : imageEntry.SourceLifetime?.AcquireLease();
             var layer = selectedLayer;
             var stemName = imageEntry.GbcLevelSource is { } gbc
                 ? gbc.EntryName[..^GbcLevel2DSource.EntrySuffix.Length]
