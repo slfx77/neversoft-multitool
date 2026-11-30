@@ -42,6 +42,9 @@ public sealed class ArchiveEntry
     /// </summary>
     public uint PakFullNameChecksum { get; init; }
 
+    /// <summary>Original PAK basename key at +0x14, retained separately from the generated archive entry name.</summary>
+    public uint PakNameChecksum { get; init; }
+
     /// <summary>
     ///     Raw PAK header word at +0x18, decoded in the source byte order. THAW PS2
     ///     resource loading uses it as a parent resource checksum; other platforms

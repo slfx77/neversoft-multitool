@@ -8,7 +8,7 @@ using SharedDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Snapshots the Project 8 PS3 or Xbox 360 diffuse projection for static model inspection.</summary>
+/// <summary>Copies the base diffuse materials of Project 8 PS3 and Xbox 360 skins and Proving Ground PS3 skins for static model inspection.</summary>
 /// <remarks>This copies the prepared geometry and original diffuse images, not the original console shader.
 /// Normal/specular programs remain in the retained source document. Explicit rigs and actions keep their existing
 /// preparation route; this adapter never replaces a requested pose with unbound geometry.</remarks>
@@ -16,8 +16,9 @@ internal static class P8SkinSceneAdapter
 {
     internal const string Ps3Format = "Project 8 PS3 diffuse preview";
     internal const string XenFormat = "Project 8 Xbox 360 diffuse preview";
+    internal const string ProvingGroundPs3Format = "Proving Ground PS3 diffuse preview";
 
-    internal static bool IsDiffusePreview(string format) => format is Ps3Format or XenFormat;
+    internal static bool IsDiffusePreview(string format) => format is Ps3Format or XenFormat or ProvingGroundPs3Format;
 
     /// <summary>Copies an exact parsed skin's prepared static scene without any source/provider reads.</summary>
     /// <param name="document">The source-qualified model, already populated by the normal model parser.</param>
@@ -69,7 +70,12 @@ internal static class P8SkinSceneAdapter
         var nodes = document.Nodes.Select(static node =>
             new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex)).ToArray();
         var source = (XbxSceneNativeSource)document.NativeSource!;
-        var format = source.Scene.NativeSkinProfile == XbxNativeSkinProfile.LaterXen ? XenFormat : Ps3Format;
+        var format = source.Scene.NativeSkinProfile switch
+        {
+            XbxNativeSkinProfile.LaterXen => XenFormat,
+            XbxNativeSkinProfile.ProvingGroundPs3 => ProvingGroundPs3Format,
+            _ => Ps3Format
+        };
         var result = new SharedDocument(format, document.Name, NeutralSceneCopy.Scenes(document),
             nodes, meshes, materials, images, samplers, sourceIdentity: sourceIdentity);
         SceneValidation.Validate(result, token);
@@ -91,9 +97,9 @@ internal static class P8SkinSceneAdapter
     private static string? Admit(ModelDocument document, CancellationToken token)
     {
         if (document.SourceKind != ModelSourceKind.XbxScene || document.NativeSource is not
-            XbxSceneNativeSource { Scene.NativeSkinProfile: XbxNativeSkinProfile.LaterPs3 or XbxNativeSkinProfile.LaterXen } source)
+            XbxSceneNativeSource { Scene.NativeSkinProfile: XbxNativeSkinProfile.LaterPs3 or XbxNativeSkinProfile.LaterXen or XbxNativeSkinProfile.ProvingGroundPs3 } source)
         {
-            return "An exact Project 8 character skin is required.";
+            return "An exact Project 8 or Proving Ground character skin is required.";
         }
         if (document.Skeletons.Count != 0 || document.Animations.Count != 0)
         {
@@ -158,7 +164,7 @@ internal static class P8SkinSceneAdapter
         var native = source.Scene.Materials[materialIndex];
         (int? slot, IReadOnlyList<uint>? textures) = source.Scene.NativeSkinProfile switch
         {
-            XbxNativeSkinProfile.LaterPs3 when native.NextGenPs3 is { } ps3 => (ps3.DiffuseTextureIndex, ps3.TextureChecksums),
+            XbxNativeSkinProfile.LaterPs3 or XbxNativeSkinProfile.ProvingGroundPs3 when native.NextGenPs3 is { } ps3 => (ps3.DiffuseTextureIndex, ps3.TextureChecksums),
             XbxNativeSkinProfile.LaterXen when native.NextGenXen is { } xen => (xen.DiffuseTextureIndex, xen.TextureChecksums),
             _ => (null, null)
         };

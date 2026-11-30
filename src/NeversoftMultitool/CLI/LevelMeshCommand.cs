@@ -75,7 +75,7 @@ internal static class LevelMeshCommand
         try
         {
             var path = Path.GetFullPath(input);
-            if (P8Ps3ParkCommand.TryExport(path, name, options, invocation, token))
+            if (Ps3ParkCommand.TryExport(path, name, options, invocation, token))
             {
                 return 0;
             }

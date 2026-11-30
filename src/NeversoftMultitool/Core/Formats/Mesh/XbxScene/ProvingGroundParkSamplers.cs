@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: 0BSD
+namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
+
+/// <summary>Named base diffuse samplers, UVIn / UVTiling annotations, and material colors in the PS3
+/// MATERIALLIBRARY.BIN default techniques used by Bedroom and BW Bridge.</summary>
+internal static class ProvingGroundParkSamplers
+{
+    internal readonly record struct Binding(int Sampler, int UvSet, int? TilingRegister, int? ColorRegister);
+
+    internal static Binding? Get(uint shader) => shader switch
+    {
+        // m_sampPass0Diffuse, m_psPass0Tiling.x and m_psPass0MaterialColor.
+        0x0543D52D or 0x078B2497 or 0x0E19906E or 0x142E8E00 or 0x1611ED79 or 0x1F7A935A or
+        0x300A6423 or 0x34ABCFB0 or 0x35A9B5D3 or 0x3B589F65 or 0x4612FCF3 or 0x48F6BA65 or
+        0x67AA2AE2 or 0x6C12D228 or 0x7244E5BB or 0x739EE1F9 or 0x976C6B62 or 0xA45C7090 or
+        0xACA0E469 or 0xB52F4CFE or 0xB9DF8FEC or 0xF4E6DB51 or 0xFCC5667F => new(0, 0, 2, 1),
+        0x0BA67E59 or 0x253CD303 or 0x295D9C09 or 0x92AF2FE3 or 0xE0AB9772 => new(0, 0, null, 0),
+        0x97ACA7E4 or 0xADD175ED => new(0, 1, null, 0),
+        // D_N_S_Prop_ChkBox uses its single authored coordinate set in both original zones.
+        0x2D29C7A8 => new(0, 0, null, 1),
+        0xE2D4E7A3 => new(0, 1, null, null),
+        0x2C9189EB or 0x605717BF or 0xD825B71C => new(0, 0, 1, 0),
+        0x10AD1A74 or 0x99E76240 => new(0, 1, 2, 1),
+        0x6D5FCB35 or 0x9DDE0964 or 0x9DF83EDE => new(3, 1, 5, 4),
+        0x0EA5F65E => new(0, 3, null, 0),
+        // WaterCubeRefraction has no base diffuse. Its original texture/register lists remain in NextGenPs3.
+        _ => null
+    };
+}

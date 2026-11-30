@@ -12,7 +12,7 @@ internal sealed record P8SkinAlphaMetadata(XbxNativeSkinProfile Profile, uint Ch
 
     internal static void Apply(ModelDocument document, RenderMaterial material, XbxMaterial source)
     {
-        if (document.NativeSource is not XbxSceneNativeSource { IsP8Ps3Park: false } native
+        if (document.NativeSource is not XbxSceneNativeSource { IsP8Ps3Park: false, IsProvingGroundPs3Park: false } native
             || source.P8Ps3Park is not null || material.TextureIndex is null
             || source.Passes is not [{ HasColor: true } pass] || pass.TextureChecksum == 0)
         {

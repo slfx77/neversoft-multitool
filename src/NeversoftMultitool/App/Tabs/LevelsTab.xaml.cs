@@ -607,7 +607,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                 ".ps2", ".ps3", ".psp", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".gba", ".gbc", ".dat", ".nds", ".gob", ".dz",
                 ".jar"
             ]);
-            return _disposed || path is null || P8Ps3ParkRows.IsOtherPs3File(path) ? null : new ExploreSourceRequest(path, true);
+            return _disposed || path is null || Ps3ParkRows.IsOtherPs3File(path) ? null : new ExploreSourceRequest(path, true);
         });
     }
 

@@ -96,15 +96,18 @@ internal static class NextGenSkinTextures
         _ => null
     };
 
-    internal static MeshChecksumTextureResolver FromPark(P8Ps3ParkSource park, CancellationToken token)
+    internal static MeshChecksumTextureResolver FromPark(P8Ps3ParkSource park, CancellationToken token) =>
+        FromPark(park.Textures, park.TextureVram, token);
+
+    internal static MeshChecksumTextureResolver FromPark(AssetSource textures, AssetSource textureVram, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var header = park.Textures.ReadBytes();
+        var header = textures.ReadBytes();
         if (!NextGenTexFile.TryProbe(header, out var isPs3, out _) || !isPs3)
         {
             throw new InvalidDataException("The park requires its original PS3 texture dictionary.");
         }
-        var decoded = NextGenTexFile.Parse(header, park.TextureVram.ReadBytes());
+        var decoded = NextGenTexFile.Parse(header, textureVram.ReadBytes());
         token.ThrowIfCancellationRequested();
         return FromDecoded(decoded) ?? throw new InvalidDataException(decoded.ErrorMessage ?? "The park texture dictionary is incomplete.");
     }

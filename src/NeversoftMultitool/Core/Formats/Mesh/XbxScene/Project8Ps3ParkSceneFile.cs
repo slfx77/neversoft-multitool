@@ -8,10 +8,15 @@ namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 /// <summary>Original rigid CScene and its PAK-owned RSX geometry allocation. Package selection belongs to the caller.</summary>
 internal static class Project8Ps3ParkSceneFile
 {
-    private const int SectorSize = 0x50;
     private const int GeometrySize = 0x60;
 
-    internal static XbxScene Parse(byte[] sceneData, byte[] geometryVram, CancellationToken token = default)
+    internal static XbxScene Parse(byte[] sceneData, byte[] geometryVram, CancellationToken token = default) =>
+        ParseCore(sceneData, geometryVram, false, token);
+
+    internal static XbxScene ParseProvingGround(byte[] sceneData, byte[] geometryVram, CancellationToken token) =>
+        ParseCore(sceneData, geometryVram, true, token);
+
+    private static XbxScene ParseCore(byte[] sceneData, byte[] geometryVram, bool provingGround, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(sceneData);
         ArgumentNullException.ThrowIfNull(geometryVram);
@@ -19,42 +24,46 @@ internal static class Project8Ps3ParkSceneFile
         if (!NextGenSceneHeader.TryFindSceneOffset(sceneData, out var scene) || scene > sceneData.Length - 0x84 ||
             !NextGenMeshTable.TryFindExact(sceneData, scene, out var table, out var meshCount))
         {
-            throw new InvalidDataException("Project 8 PS3 rigid scene has no exact CScene mesh table.");
+            throw new InvalidDataException("PS3 rigid scene has no exact CScene mesh table.");
         }
 
+        var sectorSize = provingGround ? 0x60 : 0x50;
         var sectorCount = ReadUInt32(sceneData, scene + 0x6C);
         var sectorsStart = scene + (long)ReadUInt32(sceneData, scene + 0x70);
         var geomsStart = scene + (long)ReadUInt32(sceneData, scene + 0x74);
         if (sectorCount is 0 or > ushort.MaxValue || sectorsStart < scene + 0x84L ||
-            sectorsStart + sectorCount * (long)SectorSize > geomsStart ||
+            sectorsStart + sectorCount * (long)sectorSize > geomsStart ||
             geomsStart + sectorCount * (long)GeometrySize > table)
         {
-            throw new InvalidDataException("Project 8 PS3 sector or geometry records exceed their declared tables.");
+            throw new InvalidDataException("PS3 sector or geometry records exceed their declared tables.");
         }
 
-        var materials = P8Ps3ParkMaterials.Read(sceneData, token);
+        var materials = provingGround
+            ? ProvingGroundSkinMaterials.ReadOptional(sceneData, park: true, token: token) ??
+              throw new InvalidDataException("Invalid Proving Ground PS3 v4 park material list.")
+            : P8Ps3ParkMaterials.Read(sceneData, token);
         var sectors = new XbxSector[(int)sectorCount];
         var nextMesh = 0;
         long previousBufferEnd = 0;
         for (var s = 0; s < sectors.Length; s++)
         {
             token.ThrowIfCancellationRequested();
-            var sector = (int)sectorsStart + s * SectorSize;
+            var sector = (int)sectorsStart + s * sectorSize;
             var geom = (int)geomsStart + s * GeometrySize;
             var first = ReadUInt32(sceneData, geom + 0x48);
             var count = ReadUInt32(sceneData, geom + 0x4C);
             if (first != nextMesh || count > meshCount - nextMesh)
             {
-                throw new InvalidDataException("Project 8 PS3 sector has an invalid mesh range.");
+                throw new InvalidDataException("PS3 sector has an invalid mesh range.");
             }
             var meshes = new XbxMesh[(int)count];
             for (var m = 0; m < meshes.Length; m++, nextMesh++)
             {
                 var record = table + nextMesh * SMeshRecordSize;
-                var mesh = ReadMesh(sceneData, geometryVram, scene, record, ref previousBufferEnd, token);
+                var mesh = ReadMesh(sceneData, geometryVram, scene, record, provingGround, ref previousBufferEnd, token);
                 if (!materials.ContainsKey(mesh.MaterialChecksum))
                 {
-                    throw new InvalidDataException($"Project 8 PS3 draw references absent material {mesh.MaterialChecksum:X8}.");
+                    throw new InvalidDataException($"PS3 draw references absent material {mesh.MaterialChecksum:X8}.");
                 }
                 meshes[m] = mesh;
             }
@@ -72,12 +81,12 @@ internal static class Project8Ps3ParkSceneFile
         }
         if (nextMesh != meshCount)
         {
-            throw new InvalidDataException("Project 8 PS3 sectors do not account for every declared draw.");
+            throw new InvalidDataException("PS3 sectors do not account for every declared draw.");
         }
         return new XbxScene { Materials = materials.Values.ToArray(), Sectors = sectors, Links = [] };
     }
 
-    private static XbxMesh ReadMesh(byte[] data, byte[] vram, int scene, int record, ref long previousBufferEnd,
+    private static XbxMesh ReadMesh(byte[] data, byte[] vram, int scene, int record, bool provingGround, ref long previousBufferEnd,
         CancellationToken token)
     {
         var count = ReadUInt16(data, record + 0x26);
@@ -90,23 +99,29 @@ internal static class Project8Ps3ParkSceneFile
         var colorOffset = data[record + 0x1F];
         var uvOffset = data[record + 0x1E];
         var uvMask = ReadUInt16(data, record + 0x18);
+        var normalOffset = data[record + 0x1C];
+        var tangentOffset = data[record + 0x1D];
+        var standard = tangentBytes is 0 or 4 or 8 && normalOffset == 12 &&
+            tangentOffset == (tangentBytes == 0 ? 0 : 16) && colorOffset == 16 + tangentBytes;
+        // Bridge also has seven position/wibble streams. Their position is first, followed by the
+        // extra vertex inputs, then the packed normal and RGBA at the declared offsets.
+        var wibble = provingGround && tangentBytes == 16 && normalOffset == 24 && tangentOffset == 0 && colorOffset == 28;
+        var uvBit = provingGround ? 1 : 2;
         var indexEnd = indexStart + (long)indexCount * sizeof(ushort);
         // Each PS3 draw owns adjacent vertex/index ranges in the single .vgeom allocation.
         // The separate skin position descriptor at +60 must be absent on this rigid route.
         if (ReadUInt32(data, record + 0x60) != uint.MaxValue || first < previousBufferEnd ||
             indexStart != first + (long)bytes || indexEnd > vram.Length || bytes != count * stride ||
-            tangentBytes is not (0 or 4 or 8) || data[record + 0x1B] != 0x78 || data[record + 0x1C] != 12 ||
-            data[record + 0x1D] != (tangentBytes == 0 ? 0 : 16) ||
-            colorOffset != 16 + tangentBytes || uvOffset != colorOffset + 4 ||
-            uvMask == 0 || (uvMask & 0x5555) != 0 || uvOffset + 4 * BitOperations.PopCount((uint)uvMask) != stride)
+            (!standard && !wibble) || data[record + 0x1B] != 0x78 || uvOffset != colorOffset + 4 ||
+            uvMask == 0 || (uvMask & (provingGround ? 0xAAAA : 0x5555)) != 0 || uvOffset + 4 * BitOperations.PopCount((uint)uvMask) != stride)
         {
-            throw new InvalidDataException("Project 8 PS3 rigid draw has invalid stream ownership or vertex declarations.");
+            throw new InvalidDataException("PS3 rigid draw has invalid stream ownership or vertex declarations.");
         }
         previousBufferEnd = indexEnd;
         var indices = NextGenLaterRevision.ReadIndices(data, scene, record, indexCount, count, vram);
         if (indices.Length == 0)
         {
-            throw new InvalidDataException("Project 8 PS3 rigid draw has invalid strip topology.");
+            throw new InvalidDataException("PS3 rigid draw has invalid strip topology.");
         }
         // Each occupied two-bit slot declares a half2. Holes occupy no buffer bytes,
         // but keep their native channel indices, including the three draws lacking UV0.
@@ -114,7 +129,7 @@ internal static class Project8Ps3ParkSceneFile
         var extras = new Vector2[slots - 1][];
         for (var slot = 1; slot < slots; slot++)
         {
-            extras[slot - 1] = (uvMask & (2 << (slot * 2))) != 0 ? new Vector2[count] : [];
+            extras[slot - 1] = (uvMask & (uvBit << (slot * 2))) != 0 ? new Vector2[count] : [];
         }
         var vertices = new XbxVertex[count];
         for (var i = 0; i < count; i++)
@@ -129,7 +144,7 @@ internal static class Project8Ps3ParkSceneFile
             vertices[i] = new XbxVertex
             {
                 Position = ReadVec3(vram, offset),
-                Normal = UnpackUnitVector(ReadUInt32(vram, offset + 12)),
+                Normal = UnpackUnitVector(ReadUInt32(vram, offset + normalOffset)),
                 HasNormal = true,
                 Color = new Vector4(vram[color], vram[color + 1], vram[color + 2], vram[color + 3]) / 255f,
                 HasColor = true
@@ -137,7 +152,7 @@ internal static class Project8Ps3ParkSceneFile
             var cursor = offset + uvOffset;
             for (var slot = 0; slot < slots; slot++)
             {
-                if ((uvMask & (2 << (slot * 2))) == 0)
+                if ((uvMask & (uvBit << (slot * 2))) == 0)
                 {
                     continue;
                 }
@@ -157,7 +172,7 @@ internal static class Project8Ps3ParkSceneFile
         var radius = ReadSingle(data, record + 0x0C);
         if (!NextGenLaterRevision.IsBoundingSphereCredible(vertices, centre, radius))
         {
-            throw new InvalidDataException("Project 8 PS3 rigid draw fails its declared bounding sphere.");
+            throw new InvalidDataException("PS3 rigid draw fails its declared bounding sphere.");
         }
         return new XbxMesh
         {
@@ -166,7 +181,8 @@ internal static class Project8Ps3ParkSceneFile
             MaterialChecksum = ReadUInt32(data, record + 0x14),
             Vertices = vertices,
             ExtraTexCoords = extras,
-            P8Ps3UvDeclarations = uvMask,
+            P8Ps3UvDeclarations = provingGround ? null : uvMask,
+            ProvingGroundPs3UvDeclarations = provingGround ? uvMask : null,
             FaceIndices = indices,
             IsPreTriangulated = true
         };

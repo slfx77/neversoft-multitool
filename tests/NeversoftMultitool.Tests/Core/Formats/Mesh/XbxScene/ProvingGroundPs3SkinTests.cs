@@ -1,0 +1,111 @@
+using System.Buffers.Binary;
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
+using NativeScene = NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene;
+
+namespace NeversoftMultitool.Tests.Core.Formats.Mesh.XbxScene;
+
+public sealed class ProvingGroundPs3SkinTests(TestPaths paths)
+{
+    private string Tony(string extension) => Path.Combine(paths.SampleBuildsDir ?? "",
+        "Tony Hawk's Proving Ground (2007-8-31, PS3 - Final)", "PS3_GAME", "USRDIR", "DATA",
+        "MODELS", "SKATER_PRO", $"PRO_HAWK.{extension}.PS3");
+
+    [CorpusFact]
+    public void OriginalTonyMatchesEveryMaterialAndOrientedTriangleCornerInXbox360Release()
+    {
+        var skin = Tony("SKIN");
+        var vram = Tony("SKIV");
+        var xen = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Proving Ground (2007-8-30, X360 - Final)",
+            "DATA", "COMPRESSED", "PAK", "cas_pros.pak", "PRO_HAWK.SKIN.XEN");
+        Assert.SkipWhen(!File.Exists(skin) || !File.Exists(vram) || !File.Exists(xen), "Retail Tony fixtures unavailable");
+        var source = new FileSystemAssetSource(skin);
+        var route = NextGenSceneAssetRouter.Parse(Path.GetFileName(skin), source.ReadBytes(), source);
+        Assert.True(route.IsExactLaterPs3Skin);
+        Assert.Equal("PS3 (Proving Ground)", route.DisplayFormat);
+        Assert.Equal(XbxNativeSkinProfile.ProvingGroundPs3, route.Scene.NativeSkinProfile);
+        Assert.Equal(13, route.Scene.Materials.Length);
+        Assert.Equal(6297, route.Scene.TotalTriangles);
+        var hair = Assert.Single(route.Scene.Materials, material => material.Checksum == 0x85C7E962);
+        Assert.Equal(0x24DB824Cu, hair.Passes[0].TextureChecksum);
+        Assert.Equal(0x6F3F03F3u, hair.NextGenPs3!.ShaderChecksum);
+        var textures = NextGenSkinTextures.FromPs3Skin(source, source.EntryName);
+        Assert.NotNull(textures);
+        Assert.NotEmpty(textures(hair.Passes[0].TextureChecksum)!);
+        var xbox = NextGenSceneFile.ParseLaterXenSkin(Path.GetFileName(xen), File.ReadAllBytes(xen));
+        // XbxVertex value equality includes normal, UV, color, palette slots and weights.
+        // Shared corner IDs keep exact seams and distinguish reversed winding.
+        var corners = new Dictionary<XbxVertex, int>();
+        var expected = ReadTriangles(xbox, corners);
+        var actual = ReadTriangles(route.Scene, corners);
+        Assert.Equal(expected.OrderBy(pair => pair.Key), actual.OrderBy(pair => pair.Key));
+    }
+
+    [CorpusFact]
+    public void NormalModelImportBindsTonysTwoGlobalTexturesAlongsideAllElevenLocalBindings()
+    {
+        var skin = Tony("SKIN");
+        Assert.SkipWhen(!File.Exists(skin), "Retail Tony PS3 skin unavailable");
+        var document = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = new FileSystemAssetSource(skin), FileName = Path.GetFileName(skin), OutputStem = "PRO_HAWK",
+            SourceKind = ModelSourceKind.XbxScene, CancellationToken = TestContext.Current.CancellationToken
+        });
+        Assert.Equal(13, document.Materials.Count);
+        Assert.All(document.Materials, material => Assert.NotNull(material.TextureIndex));
+        Assert.Contains(document.Textures, image => image.NativeChecksum == 0x5595E0E1 && image.PngBytes?.Length > 0);
+        Assert.Contains(document.Textures, image => image.NativeChecksum == 0xFD99221E && image.PngBytes?.Length > 0);
+    }
+
+    [CorpusFact]
+    public void RejectsDuplicateAndOutOfRangeDestinationSlots()
+    {
+        var skin = Tony("SKIN");
+        var vram = Tony("SKIV");
+        Assert.SkipWhen(!File.Exists(skin) || !File.Exists(vram), "Retail Tony PS3 fixtures unavailable");
+        var data = File.ReadAllBytes(skin);
+        var graphics = File.ReadAllBytes(vram);
+        var descriptor = NextGenSceneBinary.FindDescriptors(data).Min();
+        var first = descriptor + NextGenSceneBinary.LongBufferDescriptorSize + 0x1C;
+        // The first retail batch has at least two vertices. Reusing its first slot would discard one.
+        Assert.True(NextGenSceneBinary.ReadUInt32(data, descriptor + 0x30) >= 2);
+        var firstSlot = NextGenSceneBinary.ReadUInt16(data, first);
+        BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(first + NextGenSceneBinary.VertexStride), firstSlot);
+        Assert.Throws<InvalidDataException>(() => NextGenSceneFile.ParseLaterPs3Skin(Path.GetFileName(skin), data, graphics));
+        BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(first), ushort.MaxValue);
+        Assert.Throws<InvalidDataException>(() => NextGenSceneFile.ParseLaterPs3Skin(Path.GetFileName(skin), data, graphics));
+    }
+
+    private static Dictionary<(uint Material, int A, int B, int C), int> ReadTriangles(
+        NativeScene scene, Dictionary<XbxVertex, int> corners)
+    {
+        var result = new Dictionary<(uint, int, int, int), int>();
+        foreach (var mesh in scene.Sectors.SelectMany(sector => sector.Meshes))
+        {
+            var ids = new int[mesh.Vertices.Length];
+            for (var i = 0; i < ids.Length; i++)
+            {
+                var vertex = mesh.Vertices[i];
+                if (!corners.TryGetValue(vertex, out var id))
+                {
+                    id = corners.Count;
+                    corners.Add(vertex, id);
+                }
+                ids[i] = id;
+            }
+            for (var i = 0; i < mesh.FaceIndices.Length; i += 3)
+            {
+                var a = ids[mesh.FaceIndices[i]];
+                var b = ids[mesh.FaceIndices[i + 1]];
+                var c = ids[mesh.FaceIndices[i + 2]];
+                var triangle = (a,b,c);
+                if ((b,c,a).CompareTo(triangle) < 0) triangle = (b,c,a);
+                if ((c,a,b).CompareTo(triangle) < 0) triangle = (c,a,b);
+                var key = (mesh.MaterialChecksum, triangle.Item1, triangle.Item2, triangle.Item3);
+                result[key] = result.GetValueOrDefault(key) + 1;
+            }
+        }
+        return result;
+    }
+}

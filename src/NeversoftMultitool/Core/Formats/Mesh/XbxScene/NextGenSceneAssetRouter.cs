@@ -54,12 +54,22 @@ internal static class NextGenSceneAssetRouter
                 P8Ps3ParkTextures = loadParkTextures ? NextGenSkinTextures.FromPark(park, cancellationToken) : null
             };
         }
+        using var region = ProvingGroundPs3ParkSource.TryOpen(source, cancellationToken);
+        if (region is not null)
+        {
+            var scene = region.Parse(data, cancellationToken);
+            return new NextGenSceneAssetRoute(scene, "PS3 (Proving Ground level)", false, false, false)
+            {
+                ProvingGroundPs3ParkName = region.Name,
+                ProvingGroundPs3ParkTextures = loadParkTextures ? ProvingGroundPs3GlobalTextures.WithGlobals(source,
+                    scene, region.LoadTextures(cancellationToken), true, cancellationToken) : null
+            };
+        }
         return Parse(
             GetEntryBasename(fileName),
             data,
-            name => source is ArchiveAssetSource archive
-                ? archive.TryReadSameDirectoryCompanion(name)
-                : source.TryReadCompanion(name));
+            name => ProvingGroundPs3SkinSource.TryRead(source, data, name, cancellationToken) ??
+                (source is ArchiveAssetSource archive ? archive.TryReadSameDirectoryCompanion(name) : source.TryReadCompanion(name)));
     }
 
     internal static NextGenSceneAssetRoute Parse(
@@ -117,9 +127,9 @@ internal static class NextGenSceneAssetRouter
         {
             try
             {
+                var skin = NextGenSceneFile.ParseLaterPs3Skin(fileName, data, vram);
                 return new NextGenSceneAssetRoute(
-                    NextGenSceneFile.ParseLaterPs3Skin(fileName, data, vram),
-                    "PS3 (Project 8)",
+                    skin, skin.NativeSkinProfile == XbxNativeSkinProfile.ProvingGroundPs3 ? "PS3 (Proving Ground)" : "PS3 (Project 8)",
                     false,
                     false,
                     true);
@@ -128,7 +138,7 @@ internal static class NextGenSceneAssetRouter
                                            or OverflowException or IndexOutOfRangeException)
             {
                 // Preserve the recoverable rigid viewer for malformed P8 skins.
-                // PG PS3 still reaches its explicit unreadable-topology refusal.
+                // A PG scatter descriptor must also pass exact validation during recovery.
             }
         }
 

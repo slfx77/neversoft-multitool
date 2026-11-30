@@ -22,6 +22,6 @@ internal static class XbxSkeletonEligibility
                    || format?.StartsWith("PSP (", StringComparison.Ordinal) == true
                    || (isThawXenSkin && format == "Xbox 360 (THAW)")
                    || (isLaterXenSkin && format == "Xbox 360 (Project 8/Proving Ground)")
-                   || (isLaterPs3Skin && format == "PS3 (Project 8)"));
+                   || (isLaterPs3Skin && format is "PS3 (Project 8)" or "PS3 (Proving Ground)"));
     }
 }

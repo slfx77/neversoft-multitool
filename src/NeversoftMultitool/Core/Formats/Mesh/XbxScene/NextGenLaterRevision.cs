@@ -51,9 +51,8 @@ internal static class NextGenLaterRevision
     }
 
     /// <summary>
-    ///     Strict descriptor-bearing Project 8 PlayStation 3 skin profile. Its
-    ///     position/weight stream uses the same standard descriptor as Xen, while
-    ///     attributes and topology live at raw offsets in the required VRAM twin.
+    ///     Reads the PS3 position/weight batches and the VRAM-resident attributes and topology.
+    ///     Proving Ground explicitly scatters batch vertices to the RSX draw order.
     /// </summary>
     public static XbxScene ParseExactPs3Skin(byte[] data, int scene, byte[] vram)
     {
@@ -73,15 +72,21 @@ internal static class NextGenLaterRevision
             throw new InvalidDataException("Later native skin has no exact stated sMesh table");
         }
 
-        var sourceMaterials = profile == XbxNativeSkinProfile.LaterPs3
-            ? NextGenPs3Materials.ReadOptional(data)
-            : NextGenXenMaterials.ReadOptional(data);
+        if (profile == XbxNativeSkinProfile.LaterPs3 && HasPgDescriptor(data, scene, table, meshCount))
+            profile = XbxNativeSkinProfile.ProvingGroundPs3;
+        var sourceMaterials = profile switch
+        {
+            XbxNativeSkinProfile.LaterPs3 => NextGenPs3Materials.ReadOptional(data),
+            XbxNativeSkinProfile.ProvingGroundPs3 => ProvingGroundSkinMaterials.ReadOptional(data),
+            XbxNativeSkinProfile.LaterXen => NextGenXenMaterials.ReadOptional(data),
+            _ => null
+        };
         var materials = new Dictionary<uint, XbxMaterial>();
         var meshes = new XbxMesh[meshCount];
         for (var i = 0; i < meshCount; i++)
         {
             var record = checked(table + SMeshRecordSize * i);
-            meshes[i] = ReadExactSkinMesh(data, scene, descriptors, record, vram);
+            meshes[i] = ReadExactSkinMesh(data, scene, descriptors, record, vram, profile == XbxNativeSkinProfile.ProvingGroundPs3);
             if (!materials.ContainsKey(meshes[i].MaterialChecksum))
             {
                 materials[meshes[i].MaterialChecksum] = ResolveMaterial(sourceMaterials, meshes[i].MaterialChecksum);
@@ -114,7 +119,8 @@ internal static class NextGenLaterRevision
             throw new InvalidDataException("Next-gen later-revision scene has no resolvable sMesh table");
         }
 
-        RequireUsableTopology(data, scene, table, meshCount, vram);
+        if (vram is not null && HasPgDescriptor(data, scene, table, meshCount))
+            return ParseExactPs3Skin(data, scene, vram);
 
         var materials = new Dictionary<uint, XbxMaterial>();
         var meshes = new List<XbxMesh>(meshCount);
@@ -150,36 +156,8 @@ internal static class NextGenLaterRevision
         };
     }
 
-    /// <summary>
-    ///     Refuses the one combination whose topology we cannot yet read: Proving
-    ///     Ground's PlayStation 3 build.
-    ///     <para>
-    ///         Its POSITIONS are fine — the long descriptor reproduces every declared
-    ///         bounding sphere — but the sphere is order-insensitive and the indices
-    ///         are wrong, which renders as a shattered fan of triangles. Measured with
-    ///         a locality oracle (median triangle edge over the bounding radius, which
-    ///         is small for real topology and large for garbage): Project 8's PS3 build
-    ///         scores 0.21-0.39 like its Xbox 360 sibling, while Proving Ground's sits
-    ///         at 0.50-0.62 for single- and multi-batch meshes alike, at every
-    ///         index-base offset from 0x00 to 0x60, and for the alternative pointer and
-    ///         position sources tested. So it is neither a shift, nor the batch chain,
-    ///         nor a swapped pointer.
-    ///     </para>
-    ///     <para>
-    ///         The long descriptor is exactly this build (231 of 231 sampled PG-PS3
-    ///         descriptors carry its marker, 0 of 708 elsewhere), so declining on it
-    ///         costs nothing else. Emitting the geometry would pass the glTF validator
-    ///         and the bounding-sphere gate while being visibly wrong.
-    ///     </para>
-    /// </summary>
-    private static void RequireUsableTopology(
-        byte[] data, int scene, int table, int meshCount, byte[]? vram)
+    private static bool HasPgDescriptor(byte[] data, int scene, int table, int meshCount)
     {
-        if (vram is null)
-        {
-            return;
-        }
-
         for (var i = 0; i < meshCount; i++)
         {
             var pointer = ReadUInt32(data, table + SMeshRecordSize * i + 0x60);
@@ -199,13 +177,9 @@ internal static class NextGenLaterRevision
                 continue;
             }
 
-            throw new InvalidDataException(
-                "Proving Ground's PlayStation 3 scenes decode their positions but not " +
-                "their topology: the index buffer is not at the offset its record names " +
-                "in the VRAM companion, so the file is declined rather than exported " +
-                "with scrambled triangles. The Xbox 360 build of the same game is fully " +
-                "supported, as is Project 8 on PlayStation 3");
+            return true;
         }
+        return false;
     }
 
     /// <summary>
@@ -263,7 +237,8 @@ internal static class NextGenLaterRevision
         int scene,
         HashSet<int> descriptors,
         int record,
-        byte[]? vram)
+        byte[]? vram,
+        bool pgSlots)
     {
         if (record < 0 || record > data.Length - SMeshRecordSize)
         {
@@ -288,29 +263,25 @@ internal static class NextGenLaterRevision
             throw new InvalidDataException("Later native skin vertex descriptor does not resolve exactly");
         }
 
-        var vertices = NextGenVertexDecoder.ReadExactLaterSkin(
+        var vertices = NextGenSkinVertices.Read(
             data,
             (int)descriptorOffset,
             vertexCount,
+            pgSlots,
             out var batchCount);
 
-        // Zero is not an authored index pointer in either exact skin profile.
-        // On Xen it would reinterpret scene+0x20 as payload; on PS3 it would
-        // reinterpret the start of the sibling VRAM allocation. Attribute offset
-        // zero is separately proven and remains valid, but no P8 PS3 index stream
-        // uses it.
-        if (ReadUInt32(data, record + 0x5C) == 0)
+        // PG's position-only cutscene meshes start their first strip at byte zero of
+        // the VRAM package. Other exact skins use zero as a missing index pointer.
+        var indicesAtStart = pgSlots && vram != null &&
+                             ReadUInt32(data, record + 0x40) == uint.MaxValue &&
+                             ReadUInt32(data, record + 0x4C) == 0;
+        if (ReadUInt32(data, record + 0x5C) == 0 && !indicesAtStart)
         {
             throw new InvalidDataException("Later native skin mesh has no native index block");
         }
 
         var indices = ReadIndices(
-            data,
-            scene,
-            record,
-            ReadUInt16(data, record + 0x24),
-            vertices.Length,
-            vram);
+            data, scene, record, ReadUInt16(data, record + 0x24), vertices.Length, vram, indicesAtStart);
         if (indices.Length == 0)
         {
             throw new InvalidDataException("Later native skin mesh has no valid emitted topology");
@@ -329,7 +300,7 @@ internal static class NextGenLaterRevision
         }
         else
         {
-            NextGenVertexDecoder.ApplyExactPs3SkinAttributes(data, record, vertices, vram);
+            NextGenVertexDecoder.ApplyExactPs3SkinAttributes(data, record, vertices, vram, pgSlots);
         }
 
         return new XbxMesh
@@ -400,11 +371,11 @@ internal static class NextGenLaterRevision
     ///     triangles.
     /// </summary>
     internal static ushort[] ReadIndices(
-        byte[] data, int scene, int record, int indexCount, int vertexCount, byte[]? vram)
+        byte[] data, int scene, int record, int indexCount, int vertexCount, byte[]? vram, bool allowZeroVramOffset = false)
     {
         var pointer = ReadUInt32(data, record + 0x5C);
         if (indexCount <= 0 || vertexCount <= 0 || pointer == uint.MaxValue
-            || (vram is not null && pointer == 0))
+            || (vram is not null && pointer == 0 && !allowZeroVramOffset))
         {
             return [];
         }

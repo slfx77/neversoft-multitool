@@ -37,6 +37,8 @@ public sealed class XbxMaterial
 
     /// <summary>Original record, property bytes and technique sampler roles of a qualified Project 8 PS3 park.</summary>
     public P8Ps3ParkMaterialInfo? P8Ps3Park { get; init; }
+    public int? ProvingGroundDiffuseUv { get; init; }
+    public float ProvingGroundDiffuseTiling { get; init; } = 1f;
 
     /// <summary>Native PSP GE registers; never interpret these as Xbox pass blend modes.</summary>
     public PspGeMaterialInfo? PspGe { get; init; }
