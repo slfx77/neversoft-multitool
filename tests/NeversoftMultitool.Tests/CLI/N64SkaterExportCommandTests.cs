@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: 0BSD
 using System.CommandLine;
 using System.Globalization;
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.N64;
 using SharpGLTF.Schema2;
+using Slfx77.Multitool.Core.Models;
 
 namespace NeversoftMultitool.Tests.CLI;
 
@@ -45,6 +49,61 @@ public sealed class N64SkaterExportCommandTests(TestPaths paths)
         {
             destination.Delete(recursive: true);
         }
+    }
+
+    [CorpusFact]
+    public void RetailHawkDirectSceneRetainsPreparedCornersAndAllImageBindings()
+    {
+        var cartridge = paths.FindSampleFile("Tony Hawk's Pro Skater 2 (2001-8-21, N64 - Final)",
+            "Tony Hawk's Pro Skater 2 (USA).z64");
+        Assert.SkipWhen(cartridge is null, "Retail THPS2 Nintendo 64 cartridge unavailable.");
+        var token = TestContext.Current.CancellationToken;
+        var archive = ArchiveAssetBackend.TryOpen(cartridge);
+        Assert.NotNull(archive);
+        using var fileSystem = archive.FileSystem;
+        var actor = Assert.Single(Thps2N64SkaterCatalog.Read(archive, token), entry => entry.Id == "hawk2");
+        var document = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = actor.Source,
+            FileName = actor.Source.EntryName,
+            OutputStem = actor.Id,
+            SourceKind = ModelSourceKind.N64Model,
+            CancellationToken = token
+        });
+
+        Assert.True(N64StaticSceneAdapter.TryAdapt(document, actor.Source.DisplayName, out var adapted, out var reason, token), reason);
+        Assert.NotNull(adapted);
+        Assert.Equal(actor.Source.DisplayName, adapted.SourceIdentity);
+        Assert.Equal(573, document.TriangleCount);
+        Assert.Equal(23, adapted.Meshes.Count);
+        Assert.Equal(document.Meshes.Count, adapted.Meshes.Count);
+        foreach (var (sourceMesh, mesh) in document.Meshes.Zip(adapted.Meshes))
+        {
+            Assert.Equal(sourceMesh.Primitives.Count, mesh.Primitives.Count);
+            foreach (var (source, primitive) in sourceMesh.Primitives.Zip(mesh.Primitives))
+            {
+                Assert.Equal(source.Indices, primitive.Indices.ToArray());
+                Assert.Equal(source.MaterialIndex, primitive.MaterialIndex);
+                Assert.Equal(source.Vertices.Select(vertex => new SceneVertex(vertex.Position, vertex.Normal,
+                    vertex.Color, vertex.TexCoord)), primitive.Vertices);
+            }
+        }
+        Assert.Equal(11, adapted.Images.Count);
+        Assert.Equal(document.Textures.Count, adapted.Images.Count);
+        foreach (var (texture, image) in document.Textures.Zip(adapted.Images))
+        {
+            Assert.Equal(texture.PngBytes, image.CopyContent());
+        }
+        Assert.Equal(document.Materials.Count, adapted.Materials.Count);
+        foreach (var (material, sceneMaterial) in document.Materials.Zip(adapted.Materials))
+        {
+            Assert.True(sceneMaterial.Unlit);
+            Assert.Equal(material.DoubleSided, sceneMaterial.DoubleSided);
+            Assert.Equal(material.TextureIndex, sceneMaterial.Texture?.ImageIndex);
+            Assert.Equal(material.TextureIndex, sceneMaterial.Texture?.SamplerIndex);
+            Assert.Equal(material.AlphaMode.ToString(), sceneMaterial.AlphaMode.ToString());
+        }
+        Assert.Empty(adapted.Animations);
     }
 
     private static async Task<(int Code, string Output, string Error)> Run(params string[] args)

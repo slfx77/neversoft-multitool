@@ -367,6 +367,10 @@ that cartridge. Select an original outfit ID, for example `hawk2b`, and use
 `--format glb` or `--format blend` to export the textured model. The roster's model
 name and geometry bank identify each outfit. These exports use the static model.
 
+Models can preview rigid Nintendo 64 objects directly in the shared renderer
+when their materials use the ordinary opaque, masked or source-over modes.
+The preview retains the prepared corner normals, colors and texture bindings.
+
 ## Inspecting Xbox DDM and PlayStation PSX models
 
 `mesh info <file.ddm>` reads the original object bank and looks beside it for a same-stem DDX texture archive.

@@ -156,6 +156,16 @@ internal static class MeshNativePreviewPreparation
                 };
             }
         }
+        if (!skaterPngOnly && entry.IsN64Model && !entry.IsLevelContent &&
+            MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } n64Identity &&
+            N64StaticSceneAdapter.TryAdapt(document, n64Identity, out var n64Scene, out unsupportedReason, cancellationToken))
+        {
+            return new MeshPreviewResult(null, document.TriangleCount, groups, null, entry.FormatDisplay)
+            {
+                SharedScene = n64Scene,
+                SourceDocument = document
+            };
+        }
         if (PsxSkaterPreview.IsCandidate(entry) && MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } skaterIdentity)
         {
             var skater = PsxSkaterPreview.Prepare(document, skaterIdentity, entry.FormatDisplay,
