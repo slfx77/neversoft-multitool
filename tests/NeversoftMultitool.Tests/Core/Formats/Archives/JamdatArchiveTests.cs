@@ -125,7 +125,7 @@ public class JamdatArchiveTests(TestPaths paths)
         var catalogPath = Path.Combine(paths.SampleBuildsDir!, "mobile-catalog.json");
         Assert.SkipWhen(!File.Exists(catalogPath), "Mobile catalog unavailable.");
         using var catalog = JsonDocument.Parse(File.ReadAllText(catalogPath));
-        var families = new Dictionary<string, (int Members, int Length)>();
+        var families = new Dictionary<string, (int Copies, int Members, int Length)>();
         foreach (var variant in catalog.RootElement.GetProperty("variants").EnumerateArray())
         {
             if (variant.GetProperty("status").GetString() != "imported" ||
@@ -148,13 +148,17 @@ public class JamdatArchiveTests(TestPaths paths)
             foreach (var entry in nested.Entries)
                 Assert.Equal(data.AsSpan((int)entry.Offset, (int)entry.Size).ToArray(), nested.ReadEntry(entry));
             var hash = Convert.ToHexStringLower(SHA256.HashData(data));
-            families[hash] = (entries.Count, data.Length);
+            families.TryGetValue(hash, out var prior);
+            families[hash] = (prior.Copies + 1, entries.Count, data.Length);
         }
 
         Assert.Equal(2, families.Count);
-        Assert.Equal((42, 234507),
+        // The curated media corpus excludes four packages present in the historical import.
+        var curatedLayout = catalog.RootElement.TryGetProperty("layout", out var layout) &&
+                            layout.GetString()?.Contains("../Media/<outputPath>/", StringComparison.Ordinal) == true;
+        Assert.Equal((curatedLayout ? 2 : 5, 42, 234507),
             families["6e1515b3d0f5ec7b645d1de322e15179af3d310de1abbdd5212015753ce33a06"]);
-        Assert.Equal((41, 251236),
+        Assert.Equal((curatedLayout ? 5 : 6, 41, 251236),
             families["aa46363e9299e6e536ff1d3c5c3e0e7f635e577788ed2f5f5c2f5d684426897b"]);
     }
 
