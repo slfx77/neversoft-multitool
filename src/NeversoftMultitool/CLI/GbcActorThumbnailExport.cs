@@ -43,7 +43,15 @@ internal static class GbcActorThumbnailExport
             var cartridges = Directory.EnumerateFiles(input, "*.gbc", new EnumerationOptions
                 { MatchCasing = MatchCasing.CaseInsensitive }).Take(2).ToArray();
             if (cartridges is not [var cartridge]) return [];
-            input = cartridge;
+            try
+            {
+                return GbcThps2SkaterCards.Read(new FileSystemAssetSource(cartridge), token);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                // This is an optional folder candidate. Other game sources in the folder can still contribute rows.
+                return [];
+            }
         }
         if (Path.GetExtension(input).Equals(".gbc", StringComparison.OrdinalIgnoreCase))
             return ReadCartridge(new FileSystemAssetSource(input), token);

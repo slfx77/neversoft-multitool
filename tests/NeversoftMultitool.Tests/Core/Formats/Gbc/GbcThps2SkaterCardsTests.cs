@@ -94,6 +94,41 @@ public sealed class GbcThps2SkaterCardsTests(TestPaths paths)
         }
     }
 
+    [Fact]
+    public async Task UnsupportedIncidentalCartridgeAllowsFolderFallbackAndExplicitCartridgeReportsTheSource()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var folder = Directory.CreateTempSubdirectory("nmt-gbc-source-");
+        try
+        {
+            var cartridge = Path.Combine(folder.FullName, "unknown.gbc");
+            await File.WriteAllBytesAsync(cartridge, new byte[8], token);
+            var target = Path.Combine(folder.FullName, "output");
+            async Task<(int Code, string Error)> Run(string source)
+            {
+                var command = ActorThumbnailsCommand.Create().Parse([source, "-o", target]);
+                using var error = new StringWriter(CultureInfo.InvariantCulture);
+                var code = await command.InvokeAsync(new InvocationConfiguration
+                {
+                    Output = TextWriter.Null, Error = error, EnableDefaultExceptionHandler = false
+                }, token);
+                return (code, error.ToString().Trim());
+            }
+
+            var direct = await Run(cartridge);
+            Assert.Equal(1, direct.Code);
+            Assert.Contains("Game Boy Color cartridge", direct.Error, StringComparison.Ordinal);
+            Assert.Contains("unknown.gbc", direct.Error, StringComparison.Ordinal);
+            var incidental = await Run(folder.FullName);
+            Assert.NotEqual(0, incidental.Code);
+            Assert.DoesNotContain("Game Boy Color cartridge:", incidental.Error, StringComparison.Ordinal);
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
     private string Cartridge()
     {
         Assert.SkipWhen(!paths.HasSampleBuilds, "Original THPS2 Game Boy Color cartridge unavailable.");
