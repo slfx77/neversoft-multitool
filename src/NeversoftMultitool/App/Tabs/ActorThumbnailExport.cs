@@ -127,9 +127,9 @@ internal static class ActorThumbnailExport
 
     private static string PreferredStem(MeshFileEntry row)
     {
-        if (row.PspRemixPortrait is { } portrait)
+        if (row.SelectArtworkId is { } artworkId)
         {
-            return portrait.Id;
+            return artworkId;
         }
         var fileName = row.PsxSkater?.GameplayFile ?? PsxSkaterSelectPose.GetGameplayFileName(row.FileName) ?? row.FileName;
         return row.NdsSkater?.Id ?? row.NamedSkaterId ?? MeshTypeDetector.GetStem(fileName);
@@ -163,6 +163,11 @@ internal static class ActorThumbnailExport
         {
             var path = Path.Combine(install, file.Reference.Path);
             var name = Path.GetFileName(path);
+            if (name.EndsWith(".gbc", StringComparison.OrdinalIgnoreCase))
+            {
+                rows.AddRange(SkaterSelectArtwork.GbcRows(new FileSystemAssetSource(path), token));
+                continue;
+            }
             if (name.EndsWith(".nds", StringComparison.OrdinalIgnoreCase))
             {
                 rows.AddRange(ReadDsSkaters(path, install, owner, token));

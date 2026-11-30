@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: 0BSD
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Gbc;
+using Slfx77.Multitool.Media.Images;
+
+namespace NeversoftMultitool.CLI;
+
+internal static class GbcActorThumbnailExport
+{
+    internal static async Task<int> RunAsync(string install, string directory, int size, TextWriter output,
+        TextWriter error, CancellationToken token)
+    {
+        var cards = Read(install, token);
+        if (cards.Count == 0)
+        {
+#if WINDOWS_GUI
+            return await ActorThumbnailExport.RunAsync(install, directory, size, output, error, token).ConfigureAwait(false);
+#else
+            await error.WriteLineAsync(CliHelp.Get("CLI.ActorThumbnails.Unsupported")).ConfigureAwait(false);
+            return 2;
+#endif
+        }
+
+        Directory.CreateDirectory(directory);
+        foreach (var card in cards)
+        {
+            token.ThrowIfCancellationRequested();
+            var target = Path.Combine(directory, card.Id + ".png");
+            var image = ImageThumbnailFitter.Fit(card.Image, size, token);
+            await PngExporter.SavePngAsync(image, target, cancellationToken: token).ConfigureAwait(false);
+            output.WriteLine(target);
+        }
+        output.WriteLine(CliHelp.Format("CLI.ActorThumbnails.Summary", cards.Count, cards.Count));
+        return 0;
+    }
+
+    private static IReadOnlyList<GbcThps2SkaterCards.Actor> Read(string input, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (Directory.Exists(input))
+        {
+            // A supplied build folder owns its loose cartridge. Mixed collection folders use the normal scanner.
+            var cartridges = Directory.EnumerateFiles(input, "*.gbc", new EnumerationOptions
+                { MatchCasing = MatchCasing.CaseInsensitive }).Take(2).ToArray();
+            if (cartridges is not [var cartridge]) return [];
+            input = cartridge;
+        }
+        if (Path.GetExtension(input).Equals(".gbc", StringComparison.OrdinalIgnoreCase))
+            return ReadCartridge(new FileSystemAssetSource(input), token);
+        if (!Path.GetExtension(input).Equals(".zip", StringComparison.OrdinalIgnoreCase) ||
+            ArchiveAssetBackend.TryOpenIncludingZip(input) is not { } archive) return [];
+        using (archive.FileSystem)
+        {
+            var games = archive.Entries.Where(e => e.Name.EndsWith(".gbc", StringComparison.OrdinalIgnoreCase))
+                .Take(2).ToArray();
+            return games is [var game] ? ReadCartridge(new ArchiveAssetSource(archive, game), token) : [];
+        }
+    }
+
+    private static IReadOnlyList<GbcThps2SkaterCards.Actor> ReadCartridge(AssetSource source, CancellationToken token)
+    {
+        var cards = GbcThps2SkaterCards.Read(source, token);
+        return cards.Count > 0 ? cards : throw new InvalidDataException(
+            CliHelp.Format("CLI.ActorThumbnails.UnsupportedGbc", source.DisplayName));
+    }
+}
