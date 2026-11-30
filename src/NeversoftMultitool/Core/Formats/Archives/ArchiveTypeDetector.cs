@@ -44,7 +44,7 @@ public static class ArchiveTypeDetector
     /// </summary>
     public static bool CanNest(string entryName)
     {
-        return NestedArchiveExtensions.Contains(GetArchiveExtension(entryName));
+        return JamdatArchive.IsFirstChunk(entryName) || NestedArchiveExtensions.Contains(GetArchiveExtension(entryName));
     }
 
     /// <summary>

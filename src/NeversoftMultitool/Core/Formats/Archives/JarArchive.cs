@@ -185,6 +185,10 @@ public static class JarArchive
             (output, copyToken) => CopyMember(member, entry, output, copyToken), member.Length, token);
     }
 
+    /// <summary>Copies one original ZIP occurrence to borrowed output with the same extent and CRC checks as extraction.</summary>
+    internal static void CopyEntry(ZipArchive archive, ArchiveEntry entry, Stream output, CancellationToken token) =>
+        CopyMember(GetMember(archive, entry), entry, output, token);
+
     /// <summary>Resolves the original ordinal and validates the unchanged central-directory identity and size limit.</summary>
     /// <param name="archive">The borrowed central-directory package.</param>
     /// <param name="entry">The original ordinal, path, size and CRC declaration.</param>
