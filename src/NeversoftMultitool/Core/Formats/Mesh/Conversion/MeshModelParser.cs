@@ -1401,7 +1401,8 @@ public sealed class MeshModelParser : IModelParser
                 // Exact N-Gage TRGs contain no BackgroundCreate registrations.
                 // Preserve their bank positions rather than inferring a native
                 // camera-locked layer from the shape of a reused PS1 model.
-                var sky = NgageSceneProfile.UsesExplicitSkyBindings(request.Source, trg)
+                var isNgage = NgageSceneProfile.UsesExplicitSkyBindings(request.Source, trg);
+                var sky = isNgage
                     ? PsxSkyDomeClassifier.ClassifyExplicitRegistrationsOnly(bank, trg)
                     : PsxSkyDomeClassifier.Classify(levelMesh, bank, trg);
                 if (sky != null)
@@ -1451,11 +1452,15 @@ public sealed class MeshModelParser : IModelParser
                         $"Unable to resolve placed PSX coplanar overlays: {ex.Message}");
                 }
 
+                var textureLibraries = startupTextureLibraries ??
+                    (isNgage && trg is not null
+                        ? NgageStartupScene.ReadDefaultLibraries(trg, request.FileName, companionName)
+                        : null);
                 PsxGeometryWriter.PopulatePsx(
                     document,
                     bank,
                     MeshCompanionResolver.BuildPsxTextureProvider(
-                        request.Source, companionName, companionBytes, startupTextureLibraries),
+                        request.Source, companionName, companionBytes, textureLibraries),
                     nodeNamePrefix: "objects",
                     context: geometryContext,
                     objectPlacements: remainingBank,

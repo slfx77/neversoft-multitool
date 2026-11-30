@@ -150,6 +150,15 @@ public sealed class NgageStartupSelectionTests(TestPaths paths)
             MeshCompanionResolver.BuildPsxTextureProvider(source, resolution.BankName, bank, resolution.SpooledRegions);
         var hashes = resolution.Bank!.Meshes.SelectMany(mesh => mesh.Faces).Where(face => face.IsTextured)
             .Select(face => face.TextureHash).Distinct().ToArray();
+        var browserScene = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = source,
+            FileName = source.EntryName,
+            OutputStem = "roswell",
+            SourceKind = ModelSourceKind.Psx,
+            IncludeLevelObjects = true,
+            CancellationToken = TestContext.Current.CancellationToken
+        });
         Assert.Equal(3, hashes.Length);
         foreach (var hash in hashes)
         {
@@ -157,8 +166,10 @@ public sealed class NgageStartupSelectionTests(TestPaths paths)
             var expected =
                 PsxLibrary.ExtractTextureByHash(library, hash, "SkRos_L.psx", preserveRuntimeSemiTransparency: true);
             Assert.NotNull(expected);
-            Assert.Equal(ImageWriter.WritePngToMemory(expected.Value.Width, expected.Value.Height, expected.Value.Rgba),
-                selected(hash));
+            var png = ImageWriter.WritePngToMemory(expected.Value.Width, expected.Value.Height, expected.Value.Rgba);
+            Assert.Equal(png, selected(hash));
+            Assert.Contains(browserScene.Textures, texture =>
+                texture.NativeChecksum == hash && texture.PngBytes is { } bytes && bytes.AsSpan().SequenceEqual(png));
         }
     }
 
