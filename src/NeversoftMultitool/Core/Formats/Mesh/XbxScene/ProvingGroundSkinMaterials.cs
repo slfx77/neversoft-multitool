@@ -112,6 +112,9 @@ internal static class ProvingGroundSkinMaterials
             ProvingGroundDiffuseUv = park ? binding?.UvSet : null,
             ProvingGroundDiffuseTiling = tiling,
             NextGenPs3 = new NextGenPs3MaterialInfo(shader, textures, vertex, pixel, state, binding?.Sampler)
+            {
+                ProvingGroundAlphaReference = data[record + 0xE8]
+            }
         };
     }
 

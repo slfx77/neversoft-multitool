@@ -1285,10 +1285,9 @@ public sealed class GltfModelExporter : IModelExporter
 
         foreach (var metadata in material.NativeMetadata)
         {
-            if (metadata is P8SkinAlphaMetadata skinAlpha)
+            if (metadata is NextGenSkinAlphaMetadata skinAlpha)
             {
-                var key = skinAlpha.Profile == XbxNativeSkinProfile.LaterXen ? "neversoftP8XenSkinAlpha" : "neversoftP8Ps3SkinAlpha";
-                SetMaterialExtra(builder, key, JsonSerializer.SerializeToNode(
+                SetMaterialExtra(builder, skinAlpha.GltfExtrasKey, JsonSerializer.SerializeToNode(
                     skinAlpha.ToDictionary(), NativeRenderMetadataJsonContext.Default.NativeMetadata));
                 continue;
             }

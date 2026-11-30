@@ -27,7 +27,7 @@ public sealed class P8Ps3SkinAlphaTests(TestPaths paths)
     {
         var document = Create(flags, blend, cutoff);
         var material = Assert.Single(document.Materials);
-        var metadata = Assert.Single(material.NativeMetadata.OfType<P8SkinAlphaMetadata>());
+        var metadata = Assert.Single(material.NativeMetadata.OfType<NextGenSkinAlphaMetadata>());
         Assert.Equal(flags, metadata.Flags);
         Assert.Equal(blend, metadata.BlendMode);
         Assert.Equal(cutoff, metadata.CutoffByte);
@@ -74,7 +74,7 @@ public sealed class P8Ps3SkinAlphaTests(TestPaths paths)
     {
         var document = Create(0x0D, 0, 20, includePixels: false);
         Assert.Empty(document.Textures);
-        Assert.Empty(Assert.Single(document.Materials).NativeMetadata.OfType<P8SkinAlphaMetadata>());
+        Assert.Empty(Assert.Single(document.Materials).NativeMetadata.OfType<NextGenSkinAlphaMetadata>());
         Assert.All(Assert.Single(Assert.Single(document.Meshes).Primitives).Vertices,
             vertex => Assert.Equal(.375f, vertex.Color.W));
         Assert.False(P8SkinSceneAdapter.TryAdapt(document, "missing.skin.ps3", out _, out _,
@@ -92,7 +92,7 @@ public sealed class P8Ps3SkinAlphaTests(TestPaths paths)
     {
         var document = Create(0x0D, blend, 20, profile, shader, technique);
         var material = Assert.Single(document.Materials);
-        Assert.Empty(material.NativeMetadata.OfType<P8SkinAlphaMetadata>());
+        Assert.Empty(material.NativeMetadata.OfType<NextGenSkinAlphaMetadata>());
         Assert.Equal(ModelAlphaMode.Opaque, material.AlphaMode);
         Assert.Equal(.25f, material.BaseColor.W);
         var primitive = Assert.Single(Assert.Single(document.Meshes).Primitives);
@@ -164,7 +164,7 @@ public sealed class P8Ps3SkinAlphaTests(TestPaths paths)
             Assert.Equal(ModelAlphaMode.Opaque, source.Materials[bodyIndex].AlphaMode);
             Assert.Equal(1f, source.Materials[bodyIndex].BaseColor.W);
             Assert.False(Assert.Single(source.Materials[bodyIndex].NativeMetadata
-                .OfType<P8SkinAlphaMetadata>()).AlphaTestEnabled);
+                .OfType<NextGenSkinAlphaMetadata>()).AlphaTestEnabled);
             AssertNativeMaterial(source, still, bodyIndex);
             AssertNativeMaterial(posed, scene!, bodyIndex);
         }
@@ -176,7 +176,7 @@ public sealed class P8Ps3SkinAlphaTests(TestPaths paths)
         Assert.Equal(blend == 3 ? ModelAlphaMode.Blend : ModelAlphaMode.Mask, material.AlphaMode);
         Assert.Equal(cutoff / 255f, material.AlphaCutoff);
         Assert.Equal(1f, material.BaseColor.W);
-        var metadata = Assert.Single(material.NativeMetadata.OfType<P8SkinAlphaMetadata>());
+        var metadata = Assert.Single(material.NativeMetadata.OfType<NextGenSkinAlphaMetadata>());
         Assert.True(metadata.AlphaTestEnabled);
         Assert.Equal(cutoff, metadata.CutoffByte);
         var texture = source.Textures[Assert.IsType<int>(material.TextureIndex)];
@@ -204,7 +204,7 @@ public sealed class P8Ps3SkinAlphaTests(TestPaths paths)
 
     private static void AssertAlphaMetadata(RenderMaterial source, SceneMaterial actual, XbxNativeSkinProfile profile)
     {
-        var original = Assert.Single(source.NativeMetadata.OfType<P8SkinAlphaMetadata>());
+        var original = Assert.Single(source.NativeMetadata.OfType<NextGenSkinAlphaMetadata>());
         var exported = NativeRenderMetadataJson.ToDictionary(original);
         using var json = JsonDocument.Parse(actual.ExtrasJson!);
         var extras = json.RootElement;

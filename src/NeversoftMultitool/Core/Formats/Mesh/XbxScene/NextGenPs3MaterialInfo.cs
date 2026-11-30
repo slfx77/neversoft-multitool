@@ -14,4 +14,8 @@ public sealed record NextGenPs3MaterialInfo(
     IReadOnlyList<Vector4> VertexProperties,
     IReadOnlyList<Vector4> PixelProperties,
     IReadOnlyList<uint> RenderState,
-    int? DiffuseTextureIndex);
+    int? DiffuseTextureIndex)
+{
+    /// <summary>Alpha reference byte at +0xE8 of a Proving Ground v4 material.</summary>
+    public byte? ProvingGroundAlphaReference { get; init; }
+}
