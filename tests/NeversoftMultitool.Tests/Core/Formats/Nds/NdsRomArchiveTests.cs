@@ -9,7 +9,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Nds;
 
 /// <summary>
 ///     Pins the NDS Nitro-filesystem reader: a synthetic ROM round-trips through
-///     <see cref="NdsRomArchive.GetFileList" /> and the rejection gates, and the
+///     <see cref="NdsRomArchive.GetFileList(string)" /> and the rejection gates, and the
 ///     three shipped Tony Hawk DS carts enumerate their real Nitro trees plus the
 ///     <c>_system/</c> loader components with byte-exact reads.
 /// </summary>
