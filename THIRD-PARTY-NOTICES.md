@@ -8,7 +8,8 @@ notice under `src/NeversoftMultitool/BlenderExporter/`. It does not replace thei
 
 The project author made the skateboard and wrench icon in
 `src/NeversoftMultitool/Assets/AppIcon.png` and `src/NeversoftMultitool/Assets/AppIcon.ico`
-from royalty-free clip art that requires no attribution.
+entirely from two pieces of royalty-free clip art sourced outside the games.
+Both pieces require no attribution.
 
 ## Managed dependencies and self-contained runtime
 
