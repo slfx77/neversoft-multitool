@@ -162,6 +162,13 @@ public sealed class GbcThps3LevelCatalog
         return Render(index, false, token);
     }
 
+    internal DecodedImage RenderBackgroundTileState(int levelIndex, int stateIndex, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        var replacement = GbcThps3TileStates.Payload(_rom, levelIndex, stateIndex);
+        return RenderMaps(levelIndex, false, _visualMaps[levelIndex], [], token, replacement);
+    }
+
     /// <summary>Decodes only hardware cells intersecting a borrowed packed RGBA region, without creating a whole-image raster.</summary>
     /// <param name="levelIndex">The existing immutable catalog level index.</param>
     /// <param name="left">The nonnegative source-space left edge of the requested region.</param>
@@ -178,6 +185,15 @@ public sealed class GbcThps3LevelCatalog
     /// catalog level; tile pixels are never cached here. Inputs stay immutable and no destination ownership transfers.</remarks>
     public void RenderBackgroundRegion(int levelIndex, int left, int top, int width, int height,
         Memory<byte> destination, CancellationToken token = default)
+        => RenderBackgroundRegion(levelIndex, left, top, width, height, destination, token, []);
+
+    internal void RenderBackgroundTileStateRegion(int levelIndex, int stateIndex, int left, int top, int width,
+        int height, Memory<byte> destination, CancellationToken token)
+        => RenderBackgroundRegion(levelIndex, left, top, width, height, destination, token,
+            GbcThps3TileStates.Payload(_rom, levelIndex, stateIndex));
+
+    private void RenderBackgroundRegion(int levelIndex, int left, int top, int width, int height,
+        Memory<byte> destination, CancellationToken token, ReadOnlySpan<byte> replacement)
     {
         token.ThrowIfCancellationRequested();
         var level = GetLevel(levelIndex);
@@ -209,7 +225,11 @@ public sealed class GbcThps3LevelCatalog
                 var attributes = (byte)(_rom[source + 1] ^ (flipX ? 32 : 0) ^ (flipY ? 64 : 0));
                 var offset = ((attributes & 8) != 0 ? 8192 : 0)
                              + 4096 + unchecked((sbyte)tile) * 16;
-                GbcGraphics.DecodeCell(prepared.AsSpan(offset, 16),
+                var replacementOffset = offset - GbcThps3TileStates.Destination;
+                var tileBytes = (uint)replacementOffset < replacement.Length
+                    ? replacement.Slice(replacementOffset, 16)
+                    : prepared.AsSpan(offset, 16);
+                GbcGraphics.DecodeCell(tileBytes,
                     prepared.AsSpan(16384 + (attributes & 7) * 8, 8), cell,
                     (attributes & 32) != 0, (attributes & 64) != 0, false, token);
                 GbcRegionRaster.CopyCell(cell, column * 8, row * 8, region, output, token);
@@ -306,7 +326,7 @@ public sealed class GbcThps3LevelCatalog
     }
 
     private DecodedImage RenderMaps(int index, bool collision, ReadOnlySpan<ushort> visualMap,
-        ReadOnlySpan<byte> collisionMap, CancellationToken token)
+        ReadOnlySpan<byte> collisionMap, CancellationToken token, ReadOnlySpan<byte> replacement = default)
     {
         token.ThrowIfCancellationRequested();
         var level = GetLevel(index);
@@ -323,6 +343,7 @@ public sealed class GbcThps3LevelCatalog
             }
         }
 
+        replacement.CopyTo(vram.AsSpan(GbcThps3TileStates.Destination));
         var widthTiles = level.WidthMetatiles * 2;
         var heightTiles = level.HeightMetatiles * 2;
         var map = new byte[widthTiles * heightTiles];

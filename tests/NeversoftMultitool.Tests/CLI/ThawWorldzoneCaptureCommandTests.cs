@@ -2,6 +2,8 @@ using System.CommandLine;
 using System.Globalization;
 using System.Numerics;
 using NeversoftMultitool.CLI;
+using SixLabors.ImageSharp.PixelFormats;
+using Image = SixLabors.ImageSharp.Image;
 
 namespace NeversoftMultitool.Tests.CLI;
 
@@ -16,6 +18,9 @@ public sealed class ThawWorldzoneCaptureCommandTests(TestPaths paths)
     [InlineData("--camera-eye=0,0,0 --camera-target=0,0,1 --elevation=10", "orbit")]
     [InlineData("--sky-background", "--sky-background requires an explicit perspective")]
     [InlineData("--sky-background --camera-target=0,0,1", "both --camera-eye and --camera-target")]
+    [InlineData("--time=4300000", "4294967295 milliseconds")]
+    [InlineData("--worldzone-state NOT_A_STATE=on", "Invalid or repeated WorldZone state")]
+    [InlineData("--worldzone-state TEST=visible --worldzone-state test=hidden", "Invalid or repeated WorldZone state")]
     public async Task CameraErrorsPrecedeOpeningAWorldzone(string arguments, string expected)
     {
         ArgumentNullException.ThrowIfNull(arguments);
@@ -62,6 +67,30 @@ public sealed class ThawWorldzoneCaptureCommandTests(TestPaths paths)
         }
     }
 
+    [Theory]
+    [InlineData("z_sm.pak.ps2", "has no authored story flag")]
+    [InlineData("actor.skin.xen", "--worldzone-state requires a THAW PS2 WorldZone")]
+    public async Task StateSelectionRejectsUnownedFlags(string name, string expected)
+    {
+        var temp = Directory.CreateTempSubdirectory("nmt-worldzone-flag-");
+        try
+        {
+            var token = TestContext.Current.CancellationToken;
+            var input = Path.Combine(temp.FullName, name);
+            await File.WriteAllBytesAsync(input, Ps2SceneCommandTests.CreateEmptyRecognizedWorldzonePak(), token);
+            using var output = new StringWriter(CultureInfo.InvariantCulture);
+            var parsed = MeshRenderCommand.Create(null, output).Parse([input, "--worldzone-state", "UNKNOWN=hidden"]);
+            Assert.Empty(parsed.Errors);
+            Assert.Equal(1, await parsed.InvokeAsync(new InvocationConfiguration(), token));
+            Assert.Contains(expected, output.ToString(), StringComparison.Ordinal);
+            Assert.Empty(temp.EnumerateFiles("*.png"));
+        }
+        finally
+        {
+            temp.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public void PerspectiveCameraUsesItsUpAndProjectionRatioWithoutChangingOutputDimensions()
     {
@@ -93,6 +122,40 @@ public sealed class ThawWorldzoneCaptureCommandTests(TestPaths paths)
     }
 
     [CorpusFact]
+    public async Task SantaMonicaCanCaptureTheCourthouseAfterTheRoofBreaks()
+    {
+        var builds = paths.SampleBuildsDir;
+        Assert.SkipWhen(builds is null, "Santa Monica retail PS2 install is unavailable.");
+        var buildName = paths.ResolveBuildName("Tony Hawk's American Wasteland (2005-8-22, PS2 - Final)");
+        var input = Path.Combine(builds, buildName, "DATAP", "worlds", "worldzones", "z_sm", "z_sm.pak.ps2");
+        Assert.SkipWhen(!File.Exists(input), "Santa Monica retail PS2 PAK is unavailable.");
+        var temp = Directory.CreateTempSubdirectory("nmt-courthouse-state-");
+        try
+        {
+            using var output = new StringWriter(CultureInfo.InvariantCulture);
+            var parsed = MeshRenderCommand.Create(null, output).Parse([input,
+                "--worldzone-time-of-day", "night", "--worldzone-state", "NODEFLAG_Z_SM_COURTHOUSEROOF_BEFORE=hidden",
+                "--worldzone-state", "NODEFLAG_Z_SM_COURTHOUSEROOF_AFTER=visible",
+                "--camera-eye=-10088.336457,-64.342395,13220.620246",
+                "--camera-target=-10557.43,-364.82,12390.16", "--camera-up=-0.169700,0.953485,-0.249136",
+                "--camera-size=640x448", "--camera-fov=57.175449", "--camera-aspect=1.7777778", "-o", temp.FullName]);
+            Assert.Empty(parsed.Errors);
+            Assert.Equal(0, await parsed.InvokeAsync(new InvocationConfiguration(), TestContext.Current.CancellationToken));
+            using var image = Image.Load<Rgba32>(Assert.Single(temp.EnumerateFiles("*.png")).FullName);
+            // The May 7 23:39:34 retail frame shows the facade (59,64,56) at this sample.
+            // At the same camera the fresh-story roof covers it with (7,16,24).
+            var pixel = image[500, 64];
+            Assert.InRange((int)pixel.R, 55, 65);
+            Assert.InRange((int)pixel.G, 60, 70);
+            Assert.InRange((int)pixel.B, 52, 62);
+        }
+        finally
+        {
+            temp.Delete(recursive: true);
+        }
+    }
+
+    [CorpusFact]
     public async Task MeshRenderCapturesOriginalSantaMonicaOnPortableBuild()
     {
         var input = paths.FindSampleFile("Tony Hawk's American Wasteland (2005-8-22, PS2 - Final)", "z_sm.pak.ps2");
@@ -103,7 +166,7 @@ public sealed class ThawWorldzoneCaptureCommandTests(TestPaths paths)
         {
             var result = await MeshRenderCommand.Create(null, output)
                 .Parse([input, "--worldzone-time-of-day", "day", "--azimuth", "55", "--elevation", "30",
-                    "--size", "128", "-o", temp.FullName])
+                    "--time", "1.5", "--size", "128", "-o", temp.FullName])
                 .InvokeAsync(new InvocationConfiguration(), TestContext.Current.CancellationToken);
             Assert.Equal(0, result);
             var png = Assert.Single(temp.EnumerateFiles());

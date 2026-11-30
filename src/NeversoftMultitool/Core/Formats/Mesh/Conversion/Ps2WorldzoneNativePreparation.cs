@@ -81,7 +81,10 @@ internal sealed class Ps2WorldzoneNativePreparation(
         Ps2WorldzoneGeometryWriter.PopulatePs2Worldzone(scratch, bytes, source.Source.EntryName,
             null, null, catalog?.CreateTex0ChecksumResolver(textureHint), catalog, textureHint,
             timeOfDay, coordinateScale, visibilityOverrides: visibilityOverrides, nativePreparation: preparation);
-        var world = preparation.Complete(source.Source.EntryName, timeOfDay);
+        var world = preparation.Complete(source.Source.EntryName, timeOfDay) with
+        {
+            StoryStateIds = scratch.VisibilityGroups.Select(group => group.Id).ToArray()
+        };
         return includeSkyBackground
             ? world with { Sky = Ps2WorldzoneSkySource.TryPrepare(source.Source, bytes, timeOfDay, coordinateScale, token) }
             : world;
@@ -150,6 +153,7 @@ internal sealed class Ps2WorldzoneNativePreparation(
                     IsStaticLevel = isStaticLevel,
                     Bounds = isStaticLevel ? leaf.LevelNode?.Bounds : null,
                     Reflection = isStaticLevel ? leaf.Reflection : null,
+                    UvMotion = isStaticLevel ? leaf.UvMotion : null,
                     SubmissionGroup = group,
                     SectorColour = activeColour
                 });

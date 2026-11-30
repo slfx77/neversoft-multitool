@@ -50,7 +50,8 @@ internal static class MeshNativePreviewPreparation
                 SharedScene = skinScene
             };
         }
-        if ((entry.Thug2XbxPark is not null || entry.Thps4PcPark is not null || entry.PspRemixPark is not null || entry.IsThawXenPark || entry.IsP8Ps3Park || entry.IsProvingGroundPs3Park) &&
+        if ((entry.Thug2XbxPark is not null || entry.Thps4PcPark is not null || entry.PspRemixPark is not null ||
+             entry.IsThawXenPark || entry.IsP8Ps3Park || entry.IsP8XenPark || entry.IsProvingGroundPs3Park) &&
             MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } parkIdentity)
         {
             var underground = entry.Thug2XbxPark;
@@ -63,6 +64,10 @@ internal static class MeshNativePreviewPreparation
             else if (entry.IsP8Ps3Park)
             {
                 admitted = P8Ps3ParkSceneAdapter.TryAdapt(document, parkIdentity, out park, out unsupportedReason, cancellationToken);
+            }
+            else if (entry.IsP8XenPark)
+            {
+                admitted = P8XenParkSceneAdapter.TryAdapt(document, parkIdentity, out park, out unsupportedReason, cancellationToken);
             }
             else if (entry.IsThawXenPark)
             {
@@ -83,7 +88,9 @@ internal static class MeshNativePreviewPreparation
             if (admitted && park is not null)
             {
                 var project8 = entry.PspRemixPark is { } psp ? PspProject8ParkFocus.Measure(psp, document, cancellationToken) : null;
-                return new MeshPreviewResult(null, document.TriangleCount, groups, null, entry.IsThawXenPark || entry.IsP8Ps3Park || entry.IsProvingGroundPs3Park ? park.SourceFormat : entry.FormatDisplay)
+                return new MeshPreviewResult(null, document.TriangleCount, groups, null,
+                    entry.IsThawXenPark || entry.IsP8Ps3Park || entry.IsP8XenPark || entry.IsProvingGroundPs3Park
+                        ? park.SourceFormat : entry.FormatDisplay)
                 {
                     SourceDocument = document,
                     SharedScene = park,

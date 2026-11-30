@@ -5,6 +5,7 @@ using System.Text.Json;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gbc;
+using Slfx77.Multitool.Media.Images;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
@@ -17,23 +18,41 @@ public static class GbcLevelsCommand
         var strings = CliHelp.Catalog;
         var input = new Argument<string>("input") { Description = CliHelp.Get("CLI.Help.GbcLevelsCommand.Create.input.Help") };
         var output = new Option<string?>("-o", "--output") { Description = CliHelp.Get("CLI.Help.GbcLevelsCommand.Create.output.Help") };
+        var level = new Option<int?>("--level")
+        {
+            Description = CliHelp.Get("CLI.Help.GbcLevelsCommand.Create.level.Help"), Arity = ArgumentArity.ExactlyOne
+        };
+        var tileState = new Option<int?>("--tile-state")
+        {
+            Description = CliHelp.Get("CLI.Help.GbcLevelsCommand.Create.tileState.Help"), Arity = ArgumentArity.ExactlyOne
+        };
         var command = new Command("gbc-levels",
             CliHelp.Get("CLI.Help.GbcLevelsCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(output);
+        command.Options.Add(level);
+        command.Options.Add(tileState);
         command.SetAction((result, token) =>
         {
             using var catalogScope = CliHelp.Use(strings);
-            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output), token));
+            return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output),
+                result.GetValue(level), result.GetValue(tileState), token));
         });
         return command;
     }
 
     internal static int Execute(string input, string? outputDirectory, CancellationToken token = default)
+        => Execute(input, outputDirectory, null, null, token);
+
+    private static int Execute(string input, string? outputDirectory, int? levelIndex, int? stateIndex, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         try
         {
+            if (levelIndex.HasValue != stateIndex.HasValue)
+            {
+                throw new ArgumentException("--level and --tile-state must be supplied together.");
+            }
             using var source = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (source.Length is not (1048576 or 2097152))
             {
@@ -43,12 +62,12 @@ public static class GbcLevelsCommand
             var rom = new byte[(int)source.Length];
             source.ReadExactly(rom);
             var header = GbcCartridgeHeader.Read(rom);
-            if (GbcThps1LevelCatalog.IsSupported(rom))
+            if (!levelIndex.HasValue && GbcThps1LevelCatalog.IsSupported(rom))
             {
                 return GbcThps12LevelsExport.ExecuteThps1(input, outputDirectory, rom, token);
             }
 
-            if (GbcThps2LevelCatalog.IsSupported(rom))
+            if (!levelIndex.HasValue && GbcThps2LevelCatalog.IsSupported(rom))
             {
                 return GbcThps12LevelsExport.ExecuteThps2(input, outputDirectory, rom, token);
             }
@@ -56,6 +75,21 @@ public static class GbcLevelsCommand
             var catalog = GbcThps3LevelCatalog.Load(rom, token);
             var root = Path.GetFullPath(outputDirectory ?? Path.Combine("TestOutput", "gbc-levels"));
             var sources = SourceSafeOutputFile.PrepareSources(AdjacentSources(input, token), token);
+            if (levelIndex is { } selectedLevel && stateIndex is { } selectedState)
+            {
+                var name = FormattableString.Invariant($"level_{selectedLevel:D2}_tiles_{selectedState:D2}.png");
+                var path = ArchiveExtractionPath.GetContainedPath(root, name, "GBC levels");
+                sources.RejectAliases(path);
+                var image = catalog.RenderBackgroundTileState(selectedLevel, selectedState, token);
+                SourceSafeOutputFile.WriteTransactionally(path, sources, temporary =>
+                {
+                    using var stream = File.Create(temporary);
+                    PngExporter.WriteAsync(image, stream, token).GetAwaiter().GetResult();
+                }, token);
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbcLevels.TileStateCompleted",
+                    selectedLevel, selectedState, Markup.Escape(path)));
+                return 0;
+            }
             var planned = new List<(string Path, Func<byte[]> Content)>();
             var destinations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var artifacts = new List<Artifact>();

@@ -8,6 +8,30 @@ namespace NeversoftMultitool.CLI;
 
 internal static class ThawWorldzoneCaptureCommand
 {
+    private static Dictionary<string, bool>? ParseStoryStates(string[] assignments)
+    {
+        if (assignments.Length == 0)
+        {
+            return null;
+        }
+        var states = new Dictionary<string, bool>(StringComparer.Ordinal);
+        foreach (var assignment in assignments)
+        {
+            if (assignment.Split('=') is [var flag, var value] && flag.Length > 0 &&
+                flag.All(c => char.IsAsciiLetterOrDigit(c) || c == '_'))
+            {
+                var visible = value.Equals("visible", StringComparison.OrdinalIgnoreCase);
+                if ((visible || value.Equals("hidden", StringComparison.OrdinalIgnoreCase)) &&
+                    states.TryAdd(Ps2WorldzoneGeometryWriter.StoryStateIdPrefix + flag.ToLowerInvariant(), visible))
+                {
+                    continue;
+                }
+            }
+            throw new ArgumentException(CliHelp.Format("CLI.Console.MeshRender.WorldzoneStateInvalid", assignment));
+        }
+        return states;
+    }
+
     internal static ThawWorldzonePerspective? GetCamera(MeshRenderOptions options)
     {
         if (!options.HasCamera)
@@ -56,7 +80,7 @@ internal static class ThawWorldzoneCaptureCommand
         CancellationToken token)
     {
         if (options.TexturePath != null || options.DdxPath != null || options.DdmTexturePath != null ||
-            options.AnimationPath != null || options.AnimationTimeSeconds != null)
+            options.AnimationPath != null)
         {
             throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.WorldzoneOwnsInputs"));
         }
@@ -65,6 +89,12 @@ internal static class ThawWorldzoneCaptureCommand
             throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.WorldzoneTime"));
         }
         var camera = GetCamera(options);
+        var states = ParseStoryStates(options.WorldzoneStates);
+        var milliseconds = Math.Round((options.AnimationTimeSeconds ?? 0) * 1000d, MidpointRounding.AwayFromZero);
+        if (milliseconds > uint.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), CliHelp.Get("CLI.Console.MeshRender.WorldzoneClockRange"));
+        }
         var input = Path.GetFullPath(options.Input);
         AssetSource source = new FileSystemAssetSource(input);
         MeshRenderArchiveInput? archive = null;
@@ -76,8 +106,18 @@ internal static class ThawWorldzoneCaptureCommand
         Ps2WorldzonePreparedScene scene;
         try
         {
-            scene = new Ps2WorldzoneNativeSource(source).Prepare(timeOfDay, 1, includeSkyBackground: options.SkyBackground,
-                token: token);
+            scene = new Ps2WorldzoneNativeSource(source).Prepare(timeOfDay, 1, states, options.SkyBackground, token);
+            if (states is not null)
+            {
+                foreach (var key in states.Keys)
+                {
+                    if (!scene.StoryStateIds.Contains(key, StringComparer.Ordinal))
+                    {
+                        throw new ArgumentException(CliHelp.Format("CLI.Console.MeshRender.WorldzoneStateUnknown",
+                            key[Ps2WorldzoneGeometryWriter.StoryStateIdPrefix.Length..]));
+                    }
+                }
+            }
             if (options.SkyBackground && scene.Sky is null)
             {
                 throw new InvalidDataException(CliHelp.Get("CLI.Console.MeshRender.WorldzoneSkyUnavailable"));
@@ -114,7 +154,8 @@ internal static class ThawWorldzoneCaptureCommand
         var directory = options.Output is { } destination ? Path.GetFullPath(destination) : Path.GetDirectoryName(input)!;
         var missing = ThawWorldzonePngCapture.Write(scene, directory, options.GetOutputStem(scene.SourceName),
             [input, source is FileSystemAssetSource ? scene.Sky?.SourceName : null],
-            options.Size, options.Azimuth, options.Elevation, options.ObjectReview, publish, token, camera, options.SkyBackground);
+            options.Size, options.Azimuth, options.Elevation, options.ObjectReview, publish, token, camera, options.SkyBackground,
+            (uint)milliseconds);
         await output.WriteLineAsync(CliHelp.Format(CliHelp.Catalog, "CLI.Console.MeshRender.WorldzoneDraws",
             scene.Draws.Count, missing)).ConfigureAwait(false);
     }

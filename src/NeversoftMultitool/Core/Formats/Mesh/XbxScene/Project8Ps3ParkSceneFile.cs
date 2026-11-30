@@ -8,8 +8,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 /// <summary>Original rigid CScene and its PAK-owned RSX geometry allocation. Package selection belongs to the caller.</summary>
 internal static class Project8Ps3ParkSceneFile
 {
-    private const int GeometrySize = 0x60;
-
     internal static XbxScene Parse(byte[] sceneData, byte[] geometryVram, CancellationToken token = default) =>
         ParseCore(sceneData, geometryVram, false, token);
 
@@ -28,62 +26,13 @@ internal static class Project8Ps3ParkSceneFile
         }
 
         var sectorSize = provingGround ? 0x60 : 0x50;
-        var sectorCount = ReadUInt32(sceneData, scene + 0x6C);
-        var sectorsStart = scene + (long)ReadUInt32(sceneData, scene + 0x70);
-        var geomsStart = scene + (long)ReadUInt32(sceneData, scene + 0x74);
-        if (sectorCount is 0 or > ushort.MaxValue || sectorsStart < scene + 0x84L ||
-            sectorsStart + sectorCount * (long)sectorSize > geomsStart ||
-            geomsStart + sectorCount * (long)GeometrySize > table)
-        {
-            throw new InvalidDataException("PS3 sector or geometry records exceed their declared tables.");
-        }
-
         var materials = provingGround
             ? ProvingGroundSkinMaterials.ReadOptional(sceneData, park: true, token: token) ??
               throw new InvalidDataException("Invalid Proving Ground PS3 v4 park material list.")
             : P8Ps3ParkMaterials.Read(sceneData, token);
-        var sectors = new XbxSector[(int)sectorCount];
-        var nextMesh = 0;
         long previousBufferEnd = 0;
-        for (var s = 0; s < sectors.Length; s++)
-        {
-            token.ThrowIfCancellationRequested();
-            var sector = (int)sectorsStart + s * sectorSize;
-            var geom = (int)geomsStart + s * GeometrySize;
-            var first = ReadUInt32(sceneData, geom + 0x48);
-            var count = ReadUInt32(sceneData, geom + 0x4C);
-            if (first != nextMesh || count > meshCount - nextMesh)
-            {
-                throw new InvalidDataException("PS3 sector has an invalid mesh range.");
-            }
-            var meshes = new XbxMesh[(int)count];
-            for (var m = 0; m < meshes.Length; m++, nextMesh++)
-            {
-                var record = table + nextMesh * SMeshRecordSize;
-                var mesh = ReadMesh(sceneData, geometryVram, scene, record, provingGround, ref previousBufferEnd, token);
-                if (!materials.ContainsKey(mesh.MaterialChecksum))
-                {
-                    throw new InvalidDataException($"PS3 draw references absent material {mesh.MaterialChecksum:X8}.");
-                }
-                meshes[m] = mesh;
-            }
-            sectors[s] = new XbxSector
-            {
-                Checksum = ReadUInt32(sceneData, sector + 4),
-                Flags = unchecked((int)ReadUInt32(sceneData, sector + 8)),
-                BoneIndex = -1,
-                BboxMin = ReadVec3(sceneData, geom + 0x10),
-                BboxMax = ReadVec3(sceneData, geom + 0x20),
-                BsphereCenter = ReadVec3(sceneData, sector + 0x30),
-                BsphereRadius = ReadSingle(sceneData, sector + 0x3C),
-                Meshes = meshes
-            };
-        }
-        if (nextMesh != meshCount)
-        {
-            throw new InvalidDataException("PS3 sectors do not account for every declared draw.");
-        }
-        return new XbxScene { Materials = materials.Values.ToArray(), Sectors = sectors, Links = [] };
+        return NextGenRigidGeometry.ReadSectors(sceneData, scene, table, meshCount, sectorSize, materials,
+            record => ReadMesh(sceneData, geometryVram, scene, record, provingGround, ref previousBufferEnd, token), token);
     }
 
     private static XbxMesh ReadMesh(byte[] data, byte[] vram, int scene, int record, bool provingGround, ref long previousBufferEnd,
@@ -123,51 +72,8 @@ internal static class Project8Ps3ParkSceneFile
         {
             throw new InvalidDataException("PS3 rigid draw has invalid strip topology.");
         }
-        // Each occupied two-bit slot declares a half2. Holes occupy no buffer bytes,
-        // but keep their native channel indices, including the three draws lacking UV0.
-        var slots = (BitOperations.Log2((uint)uvMask) / 2) + 1;
-        var extras = new Vector2[slots - 1][];
-        for (var slot = 1; slot < slots; slot++)
-        {
-            extras[slot - 1] = (uvMask & (uvBit << (slot * 2))) != 0 ? new Vector2[count] : [];
-        }
-        var vertices = new XbxVertex[count];
-        for (var i = 0; i < count; i++)
-        {
-            if ((i & 1023) == 0)
-            {
-                token.ThrowIfCancellationRequested();
-            }
-            var offset = (int)first + i * stride;
-            var color = offset + colorOffset;
-            // The corresponding Xen vertex has A,R,G,B; PS3 stores R,G,B,A.
-            vertices[i] = new XbxVertex
-            {
-                Position = ReadVec3(vram, offset),
-                Normal = UnpackUnitVector(ReadUInt32(vram, offset + normalOffset)),
-                HasNormal = true,
-                Color = new Vector4(vram[color], vram[color + 1], vram[color + 2], vram[color + 3]) / 255f,
-                HasColor = true
-            };
-            var cursor = offset + uvOffset;
-            for (var slot = 0; slot < slots; slot++)
-            {
-                if ((uvMask & (uvBit << (slot * 2))) == 0)
-                {
-                    continue;
-                }
-                var uv = new Vector2(HalfToSingle(ReadUInt16(vram, cursor)), HalfToSingle(ReadUInt16(vram, cursor + 2)));
-                if (slot == 0)
-                {
-                    vertices[i].TexCoord = uv;
-                }
-                else
-                {
-                    extras[slot - 1][i] = uv;
-                }
-                cursor += 4;
-            }
-        }
+        var (vertices, extras) = NextGenRigidGeometry.ReadVertices(vram, (int)first, count, stride, normalOffset,
+            colorOffset, uvOffset, uvMask, uvBit, false, token);
         var centre = ReadVec3(data, record);
         var radius = ReadSingle(data, record + 0x0C);
         if (!NextGenLaterRevision.IsBoundingSphereCredible(vertices, centre, radius))

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using System.Collections.Frozen;
 using System.Collections.ObjectModel;
+using System.Numerics;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
@@ -104,6 +105,21 @@ internal static class P8Ps3ParkSamplerBindings
     }
 
     /// <summary>Original vertex input and pixel constant consumed by the selected Cg diffuse sampler.</summary>
+    internal static Vector4? Pass0Color(NextGenPs3MaterialInfo inputs)
+    {
+        // This Cg technique multiplies its single diffuse sample and vertex color by m_psPass0Color.
+        if (inputs.ShaderChecksum != VertexColorOnly || inputs.RenderState[0] != 1 ||
+            inputs.DiffuseTextureIndex != 0 || inputs.TextureChecksums.Count != 1 ||
+            inputs.PixelProperties is not [var color])
+        {
+            return null;
+        }
+
+        // The portable base-color factor admits only [0,1]. Other values stay in the original property block.
+        return color.X is >= 0 and <= 1 && color.Y is >= 0 and <= 1 &&
+               color.Z is >= 0 and <= 1 && color.W is >= 0 and <= 1 ? color : null;
+    }
+
     internal static (int? Set, float Scale) DiffuseCoordinates(NextGenPs3MaterialInfo inputs, string role)
     {
         // The vertex program packs ATTR8.xy and ATTR9.xy into TEX0.xy and TEX0.zw.

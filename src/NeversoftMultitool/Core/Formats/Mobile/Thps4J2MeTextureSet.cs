@@ -2,40 +2,70 @@
 using System.Runtime.CompilerServices;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Texture;
+using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.Mobile;
 
-/// <summary>Visible clips of the selected THPS4 handset sheet, in original BOX order.</summary>
-internal static class Thps4J2MeTextureSet
+/// <summary>Visible BOX crops and original SEQ steps of a single handset sheet.</summary>
+internal sealed class Thps4J2MeTextureSet
 {
-    private static readonly ConditionalWeakTable<AssetSource, Thps4J2MeSprite[]> Sets = new();
+    private static readonly ConditionalWeakTable<AssetSource, Thps4J2MeTextureSet> Sets = new();
+    private readonly Thps4J2MeSpriteFile? _file;
+    private readonly string?[] _originals = [];
+    private readonly IReadOnlyList<Thps4J2MeSprite> _visible = [];
 
-    internal static IReadOnlyList<Thps4J2MeSprite> Read(AssetSource source, CancellationToken token = default)
+    private Thps4J2MeTextureSet(AssetSource source)
+    {
+        Stem = Path.GetFileNameWithoutExtension(source.EntryName);
+        if (!Thps4J2MeSceneFile.HasOriginalSpriteReader(source))
+        {
+            return;
+        }
+        _file = Thps4J2MeSpriteFile.Read(source);
+        _visible = _file.Sprites.Where(sprite => sprite.Pixels.Length != 0).ToArray();
+        _originals = source is ArchiveAssetSource member ? [member.Backend.ArchivePath] :
+            [source.FileSystemPath, source.TryResolveCompanionPath(Stem + ".png"), source.TryResolveCompanionPath(Stem + ".seq"),
+             source.TryResolveCompanionPath("i.class"), source.TryResolveCompanionPath("j.class")];
+    }
+
+    internal string Stem { get; }
+    internal IReadOnlyList<Thps4J2MeAnimation> Sequences => _file?.Animations ?? [];
+
+    internal static Thps4J2MeTextureSet Open(AssetSource source, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        var sprites = Sets.GetValue(source, static selected =>
-        {
-            if (!Thps4J2MeSceneFile.HasOriginalSpriteReader(selected))
-                return [];
-            return Thps4J2MeSpriteFile.Read(selected).Sprites.Where(sprite => sprite.Pixels.Length != 0).ToArray();
-        });
+        var set = Sets.GetValue(source, static selected => new Thps4J2MeTextureSet(selected));
         token.ThrowIfCancellationRequested();
-        return sprites;
+        return set;
+    }
+
+    internal static IReadOnlyList<Thps4J2MeSprite> Read(AssetSource source, CancellationToken token = default) =>
+        Open(source, token)._visible;
+
+    internal DecodedImage RenderStep(int sequence, int step)
+    {
+        var animation = Sequences[sequence];
+        var canvas = _file!.GetCanvas(animation);
+        return new DecodedImage(canvas.Width, canvas.Height, _file.RenderFrame(animation.Frames[step], canvas));
+    }
+
+    internal void ExportStep(string path, int sequence, int step, CancellationToken token)
+    {
+        var image = RenderStep(sequence, step);
+        TransactionalOutputFile.WriteTransactionally(path, _originals,
+            temp => ImageWriter.WritePng(temp, image.Width, image.Height, image.Pixels.ToArray()), token);
     }
 
     internal static TextureExtractionResult Export(TextureExtractionRequest request, CancellationToken token)
     {
         var source = request.Source;
-        var sprites = Read(source, token);
+        var set = Open(source, token);
+        var sprites = set._visible;
         if (sprites.Count == 0)
             return new(0, 0, false, false, "No visible THPS4 handset sprites in this table.");
         var relative = string.IsNullOrEmpty(request.RelativePath) ? request.FileName : request.RelativePath;
         var directory = StandardImagePaths.GetBankDirectory(request.OutputDirectory, relative, request.CreateSubdirectories);
-        var stem = Path.GetFileNameWithoutExtension(source.EntryName);
-        string?[] originals = source is ArchiveAssetSource member ? [member.Backend.ArchivePath] :
-            [source.FileSystemPath, source.TryResolveCompanionPath(stem + ".png"), source.TryResolveCompanionPath(stem + ".seq"),
-             source.TryResolveCompanionPath("i.class"), source.TryResolveCompanionPath("j.class")];
-        var protectedSources = TransactionalOutputFile.PrepareSources(originals, token);
+        var protectedSources = TransactionalOutputFile.PrepareSources(set._originals, token);
         var written = 0;
         foreach (var sprite in sprites)
         {

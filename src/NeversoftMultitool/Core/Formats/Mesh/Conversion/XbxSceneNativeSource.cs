@@ -7,5 +7,7 @@ public sealed record XbxSceneNativeSource(
 {
     internal bool IsProvingGroundPs3Park { get; init; }
     internal bool IsP8Ps3Park { get; init; }
+    internal bool IsP8XenRigid { get; init; }
+    internal bool IsP8XenPark { get; init; }
     internal bool IsThawXenPark { get; init; }
 }

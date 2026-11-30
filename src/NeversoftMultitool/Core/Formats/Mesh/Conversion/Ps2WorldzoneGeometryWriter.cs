@@ -13,6 +13,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// </summary>
 internal static class Ps2WorldzoneGeometryWriter
 {
+    internal const string StoryStateIdPrefix = "thaw.variant.";
+
     public static void PopulatePs2Worldzone(
         ModelDocument document,
         byte[] pakBytes,
@@ -382,7 +384,7 @@ internal static class Ps2WorldzoneGeometryWriter
             {
                 label = label["NODEFLAG_".Length..];
             }
-            var id = $"thaw.variant.{(resolved ?? variant.Key.ToString("X8")).ToLowerInvariant()}";
+            var id = StoryStateIdPrefix + (resolved ?? variant.Key.ToString("X8")).ToLowerInvariant();
             var defaultEnabled = defaults?.Contains(variant.Key) == true;
             var isEnabled = visibilityOverrides?.TryGetValue(id, out var selected) == true ? selected : defaultEnabled;
             document.VisibilityGroups.Add(new ModelVisibilityGroup

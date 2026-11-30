@@ -120,6 +120,12 @@ public static class MeshRenderCommand
         {
             Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.worldzoneTime.Help")
         };
+        var worldzoneState = new Option<string[]>("--worldzone-state")
+        {
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.worldzoneState.Help"),
+            Arity = ArgumentArity.OneOrMore,
+            AllowMultipleArgumentsPerToken = false
+        };
         var skyBackground = new Option<bool>("--sky-background")
         {
             Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.skyBackground.Help")
@@ -148,6 +154,7 @@ public static class MeshRenderCommand
         command.Options.Add(skater);
         command.Options.Add(time);
         command.Options.Add(worldzoneTime);
+        command.Options.Add(worldzoneState);
         command.Options.Add(skyBackground);
         command.SetAction(async (parsed, token) =>
         {
@@ -163,6 +170,7 @@ public static class MeshRenderCommand
                 SkaterId = parsed.GetValue(skater),
                 AnimationPath = parsed.GetValue(animation),
                 WorldzoneTime = parsed.GetValue(worldzoneTime),
+                WorldzoneStates = parsed.GetValue(worldzoneState) ?? [],
                 SkyBackground = parsed.GetValue(skyBackground),
                 CameraEye = parsed.GetValue(eye),
                 CameraTarget = parsed.GetValue(target),
@@ -183,8 +191,12 @@ public static class MeshRenderCommand
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var isWorldzone = options.LevelName == null && options.SkaterId == null &&
-            MeshTypeDetector.IsWorldzoneCandidate(options.EntryPath ?? options.Input);
+        var isWorldzone = options.IsWorldzone;
+        if (options.WorldzoneStates.Length > 0 && !isWorldzone)
+        {
+            await output.WriteLineAsync(CliHelp.Get("CLI.Console.MeshRender.WorldzoneStateOnly")).ConfigureAwait(false);
+            return 1;
+        }
         if (options.SkyBackground && !isWorldzone)
         {
             await output.WriteLineAsync(CliHelp.Get("CLI.Console.MeshRender.WorldzoneSkyOnly")).ConfigureAwait(false);
@@ -339,7 +351,7 @@ public static class MeshRenderCommand
                 "CLI.Console.MeshRender.UnknownPresetSupportedObjectReview"), nameof(options));
         }
         if (options.AnimationTimeSeconds is { } time &&
-            (!float.IsFinite(time) || time < 0 || options.AnimationPath is null && options.SkaterId is null))
+            (!float.IsFinite(time) || time < 0 || options.AnimationPath is null && options.SkaterId is null && !options.IsWorldzone))
         {
             throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.InvalidAnimationTime"), nameof(options));
         }
@@ -374,6 +386,9 @@ public static class MeshRenderCommand
 internal sealed record MeshRenderOptions(string Input, string? Output, int Size, float? Azimuth,
     float Elevation, string? Preset, string? TexturePath, string? DdxPath, string? DdmTexturePath)
 {
+    internal bool IsWorldzone => LevelName is null && SkaterId is null &&
+        MeshTypeDetector.IsWorldzoneCandidate(EntryPath ?? Input);
+
     /// <summary>Exact archive-relative path, or null to retain loose-file input.</summary>
     internal string? EntryPath { get; init; }
     internal string? LevelName { get; init; }
@@ -382,6 +397,7 @@ internal sealed record MeshRenderOptions(string Input, string? Output, int Size,
     internal string? AnimationPath { get; init; }
     internal float? AnimationTimeSeconds { get; init; }
     internal string? WorldzoneTime { get; init; }
+    internal string[] WorldzoneStates { get; init; } = [];
     internal bool SkyBackground { get; init; }
     internal string? CameraEye { get; init; }
     internal string? CameraTarget { get; init; }

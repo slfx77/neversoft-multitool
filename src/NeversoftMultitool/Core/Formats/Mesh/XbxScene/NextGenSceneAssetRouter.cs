@@ -69,13 +69,14 @@ internal static class NextGenSceneAssetRouter
             GetEntryBasename(fileName),
             data,
             name => ProvingGroundPs3SkinSource.TryRead(source, data, name, cancellationToken) ??
-                (source is ArchiveAssetSource archive ? archive.TryReadSameDirectoryCompanion(name) : source.TryReadCompanion(name)));
+                (source is ArchiveAssetSource archive ? archive.TryReadSameDirectoryCompanion(name) : source.TryReadCompanion(name)),
+            cancellationToken);
     }
 
     internal static NextGenSceneAssetRoute Parse(
         string fileName,
         byte[] data,
-        Func<string, byte[]?>? companionReader = null)
+        Func<string, byte[]?>? companionReader = null, CancellationToken cancellationToken = default)
     {
         if (!NextGenSceneFile.IsNextGenScene(data))
         {
@@ -83,6 +84,13 @@ internal static class NextGenSceneAssetRouter
         }
 
         var usesThawLayout = NextGenSceneFile.UsesThawSceneLayout(data);
+        if (!usesThawLayout && Project8XenRigidSceneFile.TryParse(fileName, data, cancellationToken) is { } rigid)
+        {
+            return new NextGenSceneAssetRoute(rigid, "Xbox 360 (Project 8 rigid)", false, false, false)
+            {
+                IsP8XenRigid = true
+            };
+        }
         if (usesThawLayout && NextGenSceneFile.IsThawXenSkinFileName(fileName))
         {
             return new NextGenSceneAssetRoute(

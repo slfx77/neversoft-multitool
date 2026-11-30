@@ -628,6 +628,13 @@ game-clock zero is also `(19,0)` because EE `CVT.W.S` truncates toward zero.
 The final capture's absolute game-clock time remains unknown.
 [EE Core User’s Manual, §8.7](https://docs.alexrp.com/mips/ee.pdf)
 
+The native WorldZone PNG renderer samples these offsets in both fitted and
+perspective views. Pass `--time 1.5` to `mesh-render` to sample the game clock
+at 1,500 milliseconds. The default is game-clock zero. The MDL supplies signed
+velocity, frequency, amplitude and phase pairs relative to the geometry section.
+The ordinary slot-72 path uses the 118-interval quarter-wave table initialized
+at `00110340`. Explicit offsets set by gameplay scripts use a separate path.
+
 `FUN_001C49A0` can regroup equal priorities by flag `0x8`, which scene
 construction applies across an owner at `001E5418–001E5440`. The equal-priority
 loop at `001C4A08–001C4A38` tests mask `8`. Santa Monica's slot 17 carries

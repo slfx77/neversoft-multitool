@@ -195,7 +195,8 @@ internal static class Ps2LevelMdlParser
                     batch.Vertices, gsCtx, leaf.MaterialGroup,
                     recordFlags: leaf.Flags, levelNode: node,
                     reflection: node.SectorColour.HasValue ? Ps2WorldzoneReflectionInput.Read(data, nodeOffset, scanned?.ReflectionLane,
-                        batch.Vertices.Length) : null));
+                        batch.Vertices.Length) : null,
+                    uvMotion: node.SectorColour.HasValue ? Ps2WorldzoneUvMotion.Read(data, k, nodeOffset, gsCtx.DrawDispatch) : null));
             }
         }
 

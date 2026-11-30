@@ -448,12 +448,13 @@ public static class PakArchive
                 continue;
             }
 
-            if (LooksLikeEntryAt(data, i - CompactEntrySize, false, i, bigEndian))
+            var context = new PakContext(bigEndian, null);
+            if (LooksLikeEntryAt(data, i - CompactEntrySize, false, i, context))
             {
                 return true;
             }
 
-            if (LooksLikeEntryAt(data, i - FullEntrySize, true, i, bigEndian))
+            if (LooksLikeEntryAt(data, i - FullEntrySize, true, i, context))
             {
                 return true;
             }
@@ -655,7 +656,7 @@ public static class PakArchive
         }
 
         var flags = ReadU32(data, current + 0x1C, bigEndian);
-        if (!IsValidPakFlags(flags, context.BeSourceSuffix == ".ps3"))
+        if (!IsValidPakFlags(flags, context))
         {
             return null;
         }
@@ -968,8 +969,7 @@ public static class PakArchive
         }
 
         var candidatePos = pos - entrySize;
-        if (!LooksLikeEntryAt(data, candidatePos, hasFilename, pos, context.BigEndian,
-                context.BeSourceSuffix == ".ps3"))
+        if (!LooksLikeEntryAt(data, candidatePos, hasFilename, pos, context))
         {
             return false;
         }
@@ -994,7 +994,7 @@ public static class PakArchive
             }
 
             var flags = ReadU32(data, current + 0x1C, bigEndian);
-            if (!IsValidPakFlags(flags, context.BeSourceSuffix == ".ps3"))
+            if (!IsValidPakFlags(flags, context))
             {
                 break;
             }
@@ -1048,9 +1048,9 @@ public static class PakArchive
     }
 
     /// <summary>Applies the existing conservative flags, name and lenient big-endian offset probe.</summary>
-    private static bool LooksLikeEntryAt(PakArchiveData data, long pos, bool hasFilename, long nextPos, bool bigEndian,
-        bool ps3Subzones = false)
+    private static bool LooksLikeEntryAt(PakArchiveData data, long pos, bool hasFilename, long nextPos, PakContext context)
     {
+        var bigEndian = context.BigEndian;
         if (pos < 0 || pos > data.Length - CompactEntrySize)
         {
             return false;
@@ -1060,7 +1060,7 @@ public static class PakArchive
         var candidateFlags = ReadU32(data, pos + 0x1C, bigEndian);
         if (candidateType == 0 ||
             IsSentinel(candidateType) ||
-            !IsValidPakFlags(candidateFlags, ps3Subzones) ||
+            !IsValidPakFlags(candidateFlags, context) ||
             HasEmbeddedFilename(candidateFlags) != hasFilename)
         {
             return false;
@@ -1088,12 +1088,16 @@ public static class PakArchive
         return true;
     }
 
-    private static bool IsValidPakFlags(uint flags, bool ps3Subzones = false)
+    private static bool IsValidPakFlags(uint flags, PakContext context)
     {
-        // Project 8 PS3's flag-4 subzone records retain the ordinary compact/full
-        // layout and header-relative offsets. They are not a table boundary.
-        // Keep the previous admission mask for every other platform.
-        var familyFlags = SupportedVariantFlags | (ps3Subzones ? 4u : 0u);
+        // The Xbox 360 Skate Park PAK puts five compact, header-relative subzone
+        // records between the main scene and the prop records. PS3 also uses this
+        // bit on full records with embedded names.
+        if (flags == 4 && context is { BigEndian: true, BeSourceSuffix: ".xen" })
+        {
+            return true;
+        }
+        var familyFlags = SupportedVariantFlags | (context.BeSourceSuffix == ".ps3" ? 4u : 0u);
         return (flags & ~(familyFlags | HasFilenameFlag | DataInPakFlag)) == 0;
     }
 

@@ -20,6 +20,7 @@ internal static class Level2DMapAdapter
     /// <param name="availableLayers">The source's supported layer order; alternatives remain lazy and empty.</param>
     /// <param name="selectedLayer">The supported layer represented by <paramref name="render" />.</param>
     /// <param name="render">The existing top-left-origin, row-major RGBA8 picture, or null when this layer has no image.</param>
+    /// <param name="overlay">Optional source-owned vectors independently toggled over the active raster.</param>
     /// <returns>A pixel-coordinate document with the exact supplied domain and initially selected alternative.</returns>
     /// <exception cref="ArgumentNullException">The domain or layer list is null.</exception>
     /// <exception cref="ArgumentException">The occurrence is blank, layers repeat, the selection is absent, or pixels are malformed.</exception>
@@ -33,7 +34,8 @@ internal static class Level2DMapAdapter
     ///     revisiting layers; no alignment between alternatives or three-dimensional world mapping is inferred.
     /// </remarks>
     public static MapDocument CreateDocument(InspectionDomain domain, string entryOccurrenceId,
-        IReadOnlyList<Level2DLayer> availableLayers, Level2DLayer selectedLayer, Level2DRender? render)
+        IReadOnlyList<Level2DLayer> availableLayers, Level2DLayer selectedLayer, Level2DRender? render,
+        MapLayer? overlay = null)
     {
         ArgumentNullException.ThrowIfNull(domain);
         ArgumentException.ThrowIfNullOrWhiteSpace(entryOccurrenceId);
@@ -45,7 +47,7 @@ internal static class Level2DMapAdapter
         var raster = render is { } pixels
             ? new MapRaster(new DecodedImage(pixels.Width, pixels.Height, pixels.Rgba), bounds)
             : null;
-        var layers = CreateLayers(availableLayers, selectedLayer, raster, null);
+        var layers = CreateLayers(availableLayers, selectedLayer, raster, null, overlay);
         return new MapDocument(domain, new MapCoordinateSpace(entryOccurrenceId, selectedId, "Pixel"), bounds, layers);
     }
 
@@ -57,6 +59,7 @@ internal static class Level2DMapAdapter
     /// <param name="tileSource">The retained regional producer; the caller drains it before releasing source inputs.</param>
     /// <param name="width">Original image width in pixels, without alignment padding.</param>
     /// <param name="height">Original image height in pixels, without alignment padding.</param>
+    /// <param name="overlay">Optional source-owned vectors independently toggled over the active raster.</param>
     /// <returns>A native map document with one initially visible tiled layer and unchanged lazy alternatives.</returns>
     /// <exception cref="ArgumentNullException">A required domain, layer list or producer is null.</exception>
     /// <exception cref="ArgumentException">The occurrence, layer list or selection is invalid.</exception>
@@ -65,7 +68,7 @@ internal static class Level2DMapAdapter
     /// Edge tiles retain their full pixel density; the document navigation bounds remain the original image extent.</remarks>
     public static MapDocument CreateTiledDocument(InspectionDomain domain, string entryOccurrenceId,
         IReadOnlyList<Level2DLayer> availableLayers, Level2DLayer selectedLayer, IMapRasterTileSource tileSource,
-        int width, int height)
+        int width, int height, MapLayer? overlay = null)
     {
         ArgumentNullException.ThrowIfNull(domain);
         ArgumentException.ThrowIfNullOrWhiteSpace(entryOccurrenceId);
@@ -75,7 +78,7 @@ internal static class Level2DMapAdapter
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
         var selectedId = GetLayerId(selectedLayer);
         var bounds = new MapRectangle(0, 0, width, height);
-        var layers = CreateLayers(availableLayers, selectedLayer, null, tileSource);
+        var layers = CreateLayers(availableLayers, selectedLayer, null, tileSource, overlay);
         return new MapDocument(domain, new MapCoordinateSpace(entryOccurrenceId, selectedId, "Pixel"), bounds, layers);
     }
 
@@ -84,14 +87,15 @@ internal static class Level2DMapAdapter
     /// <param name="selectedLayer">The original selected kind, used for invalid-selection diagnostics.</param>
     /// <param name="raster">One already completed borrowed picture, or null for lazy tiles.</param>
     /// <param name="tileSource">The selected layer's producer, or null for a completed picture.</param>
+    /// <param name="overlay">Optional source-owned vectors rendered atop the selected picture.</param>
     /// <returns>The original exclusive alternatives with only the selected presentation populated.</returns>
     /// <exception cref="ArgumentException">The selected layer is not available.</exception>
     /// <exception cref="ArgumentOutOfRangeException">An alternative layer is undefined.</exception>
     private static MapLayer[] CreateLayers(IReadOnlyList<Level2DLayer> availableLayers, Level2DLayer selectedLayer,
-        MapRaster? raster, IMapRasterTileSource? tileSource)
+        MapRaster? raster, IMapRasterTileSource? tileSource, MapLayer? overlay)
     {
         var selectedId = GetLayerId(selectedLayer);
-        var layers = new MapLayer[availableLayers.Count];
+        var layers = new MapLayer[availableLayers.Count + (overlay is null ? 0 : 1)];
         var hasSelection = false;
         for (var index = 0; index < availableLayers.Count; index++)
         {
@@ -110,6 +114,11 @@ internal static class Level2DMapAdapter
         if (!hasSelection)
         {
             throw new ArgumentException("The selected layer is not available in this source.", nameof(selectedLayer));
+        }
+
+        if (overlay is not null)
+        {
+            layers[^1] = overlay;
         }
 
         return layers;

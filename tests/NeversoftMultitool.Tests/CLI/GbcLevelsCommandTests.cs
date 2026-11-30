@@ -1,4 +1,5 @@
 using NeversoftMultitool.Tests.Helpers;
+using System.CommandLine;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
@@ -91,6 +92,58 @@ public sealed class GbcLevelsCommandTests(TestPaths paths)
     }
 
     [Fact]
+    public void SelectedCanadaTileStateWritesOnlyItsExactPng()
+    {
+        WithSource((root, input, original) =>
+        {
+            var output = Path.Combine(root, "state");
+            Assert.Equal(0, GbcLevelsCommand.Create().Parse([input, "-o", output, "--level", "2", "--tile-state", "1"]).Invoke());
+            var file = Assert.Single(Directory.GetFileSystemEntries(output));
+            Assert.Equal("level_02_tiles_01.png", Path.GetFileName(file));
+            var token = TestContext.Current.CancellationToken;
+            var expected = GbcThps3LevelCatalog.Load(original, token).RenderBackgroundTileState(2, 1, token);
+            using var image = Image.Load<Rgba32>(file);
+            Assert.Equal(expected.Width, image.Width);
+            Assert.Equal(expected.Height, image.Height);
+            var rgba = new byte[expected.Pixels.Length];
+            image.CopyPixelDataTo(rgba);
+            Assert.True(expected.Pixels.Span.SequenceEqual(rgba));
+        });
+    }
+
+    [Fact]
+    public void IncompleteOrOutOfRangeSelectionWritesNothingAndAdjacentSourcesAreProtected()
+    {
+        WithSource((root, input, _) =>
+        {
+            var output = Path.Combine(root, "state");
+            var command = GbcLevelsCommand.Create();
+            Assert.Equal(1, command.Parse([input, "-o", output, "--level", "2"]).Invoke());
+            Assert.Equal(1, command.Parse([input, "-o", output, "--tile-state", "1"]).Invoke());
+            Assert.Equal(1, command.Parse([input, "-o", output, "--level", "2", "--tile-state", "999"]).Invoke());
+            Assert.False(Directory.Exists(output));
+
+            var adjacent = Path.Combine(root, "level_02_tiles_01.png");
+            File.WriteAllBytes(adjacent, [2, 1]);
+            Assert.Equal(1, command.Parse([input, "-o", root, "--level", "2", "--tile-state", "1"]).Invoke());
+            Assert.Equal(new byte[] { 2, 1 }, File.ReadAllBytes(adjacent));
+        });
+    }
+
+    [Theory]
+    [InlineData("Tony Hawk's Pro Skater (2000-3, GBC - Final)")]
+    [InlineData("Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)")]
+    public void EarlierTitlesDeclineExplicitThps3TileStates(string sample)
+    {
+        WithSource((root, input, _) =>
+        {
+            var output = Path.Combine(root, "state");
+            Assert.Equal(1, GbcLevelsCommand.Create().Parse([input, "-o", output, "--level", "0", "--tile-state", "0"]).Invoke());
+            Assert.False(Directory.Exists(output));
+        }, sample);
+    }
+
+    [Fact]
     public void LastDestinationConflictPreventsAllEarlierPublication()
     {
         WithSource((root, input, original) =>
@@ -140,10 +193,11 @@ public sealed class GbcLevelsCommandTests(TestPaths paths)
             GbcLevelsCommand.Execute("absent.gbc", null, cancellation.Token));
     }
 
-    private void WithSource([JetBrains.Annotations.InstantHandle] Action<string, string, byte[]> action)
+    private void WithSource([JetBrains.Annotations.InstantHandle] Action<string, string, byte[]> action,
+        string sample = "Tony Hawk's Pro Skater 3 (2001-11, GBC - Final)")
     {
-        var source = paths.FindGbcRom("Tony Hawk's Pro Skater 3 (2001-11, GBC - Final)");
-        Assert.SkipWhen(source == null, "THPS3 GBC cartridge not available");
+        var source = paths.FindGbcRom(sample);
+        Assert.SkipWhen(source == null, $"{sample} cartridge not available");
         var original = File.ReadAllBytes(source);
         var parent = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(paths.SampleBuildsDir!)!)!, "TestOutput");
         var root = Path.Combine(parent, "gbc-levels-test-" + Guid.NewGuid().ToString("N"));

@@ -58,7 +58,8 @@ internal sealed class BlendPackageManifest
         {
             Name = document.Name,
             SourceKind = document.SourceKind.ToString(),
-            FrameParkOnOpen = document.NativeSource is XbxSceneNativeSource { IsThawXenPark: true } or XbxSceneNativeSource { IsP8Ps3Park: true }
+            FrameParkOnOpen = document.NativeSource is XbxSceneNativeSource { IsThawXenPark: true }
+                or XbxSceneNativeSource { IsP8Ps3Park: true } or XbxSceneNativeSource { IsP8XenPark: true }
                 or XbxSceneNativeSource { IsProvingGroundPs3Park: true },
             BlendPath = blendPath,
             Textures = textures ?? document.Textures.Select(static texture => new BlendTextureManifest

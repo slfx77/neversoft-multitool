@@ -92,7 +92,7 @@ public static class ZodiacProjection
             var entry = matches[0];
             var decoded = ZodiacLvc.Decompress(archive.AsSpan(checked((int)entry.Offset), checked((int)entry.Size)),
                 token);
-            if (Convert.ToHexStringLower(SHA256.HashData(decoded)) != SceneHashes[profile.Index])
+            if (!MatchesSceneRevision(profile, decoded))
             {
                 throw new NotSupportedException("Zodiac projection has no verified binding for scene revision: " +
                                                 profile.Name);
@@ -109,6 +109,12 @@ public static class ZodiacProjection
         }
 
         return result;
+    }
+
+    internal static bool MatchesSceneRevision(Profile profile, ReadOnlySpan<byte> decoded)
+    {
+        return (uint)profile.Index < SceneHashes.Length &&
+            Convert.ToHexStringLower(SHA256.HashData(decoded)) == SceneHashes[profile.Index];
     }
 
     /// <summary>

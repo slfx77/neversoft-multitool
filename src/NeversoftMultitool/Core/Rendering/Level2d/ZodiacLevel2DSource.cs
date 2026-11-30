@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mobile;
+using Slfx77.Multitool.Core.Maps;
 
 namespace NeversoftMultitool.Core.Rendering.Level2d;
 
@@ -32,8 +33,10 @@ internal sealed class ZodiacLevel2DSource : ILevel2DRegionSource
     public int Width => _scene.Width;
     public int Height => _scene.Height;
     public IReadOnlyList<Level2DLayer> Layers => ArtOnly;
+    internal MapLayer? RailLayer { get; private init; }
 
-    internal static ZodiacLevel2DSource Load(AssetSource source, CancellationToken token = default)
+    internal static ZodiacLevel2DSource Load(AssetSource source, CancellationToken token = default,
+        bool includeRails = false)
     {
         token.ThrowIfCancellationRequested();
         if (!ZodiacLevelCatalog.IsLevelMember(source.EntryName))
@@ -62,7 +65,10 @@ internal sealed class ZodiacLevel2DSource : ILevel2DRegionSource
             data = ZodiacLvc.Decompress(data, token);
         }
         var scene = ZodiacScene.Parse(data, token);
-        return new ZodiacLevel2DSource(ZodiacLevelCatalog.GetDisplayName(source.EntryName), scene);
+        return new ZodiacLevel2DSource(ZodiacLevelCatalog.GetDisplayName(source.EntryName), scene)
+        {
+            RailLayer = includeRails ? ZodiacRailLayer.TryLoad(source, scene, token) : null
+        };
     }
 
     public bool TryGetLayerSize(Level2DLayer layer, out int width, out int height)

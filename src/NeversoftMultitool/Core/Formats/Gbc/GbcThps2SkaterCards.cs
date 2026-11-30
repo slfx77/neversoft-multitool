@@ -83,17 +83,7 @@ internal static class GbcThps2SkaterCards
             dst[3] = (byte)(((rom[p + 3] ^ (rom[setup + 1] & 0xF0)) | rom[p + 4]) + rom[setup + 2]);
         }
         var overlay = GbcSpritePlane.Render(oam, vram, objPalettes, token);
-        var pixels = body.Pixels.ToArray();
-        for (var y = 0; y < body.Height; y++)
-        {
-            token.ThrowIfCancellationRequested();
-            var row = overlay.Pixels.Span.Slice(((y + CardY) * overlay.Width + CardX) * 4, body.Width * 4);
-            for (var x = 0; x < row.Length; x += 4)
-            {
-                if (row[x + 3] != 0) row.Slice(x, 4).CopyTo(pixels.AsSpan(y * body.Width * 4 + x, 4));
-            }
-        }
-        return new DecodedImage(body.Width, body.Height, pixels);
+        return GbcSkaterCards.CompositeArtwork(body, overlay, CardX, CardY, token);
     }
 
     private static int InBank(int bank, int address) => (bank - 1) * 0x4000 + address;

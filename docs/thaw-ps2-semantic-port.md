@@ -305,6 +305,13 @@ projection aspect independently when comparing source pixels. For the planter:
 NeversoftMultitool mesh-render z_sm.pak.ps2 --worldzone-time-of-day night --sky-background --camera-eye=-10088.336457,-64.342395,13220.620246 --camera-target=-10557.425032,-364.822144,12390.157826 --camera-up=-0.169700,0.953485,-0.249136 --camera-fov=57.175449 --camera-aspect=1.7777778 --camera-size=640x448 -o previews
 ```
 
+The command opens the park in its fresh-career state. To reproduce the broken courthouse
+roof visible in the 23:39:34 planter frame, add both authored flags to the same command.
+
+```text
+--worldzone-state NODEFLAG_Z_SM_COURTHOUSEROOF_BEFORE=hidden --worldzone-state NODEFLAG_Z_SM_COURTHOUSEROOF_AFTER=visible
+```
+
 This pose uses the center of the original viewport. The resulting comparison
 still needs exact projection, shading and coverage checks. These views expose differences in
 planter shadows, sky brightness and visible scenery. The street markings, mud and

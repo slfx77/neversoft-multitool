@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Mobile;
 using NeversoftMultitool.Core.Formats.Texture;
 using NeversoftMultitool.Core.Formats.Texture.Pvr;
 using Slfx77.Multitool.Core.Browsing;
@@ -37,6 +38,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     private readonly ObservableCollection<IListEntry> _items = [];
     private readonly List<PsxFileEntry> _parentFiles = [];
     private readonly TextureBrowserPresentation _browser;
+    private readonly Thps4J2MeSequencePreview _handsetSequences;
     private CancellationTokenSource? _cts;
     private bool _disposed;
     private string _inputDir = "";
@@ -105,6 +107,8 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     public TextureTab()
     {
         InitializeComponent();
+        _handsetSequences = new(HandsetSequencePanel, HandsetSequence, HandsetStep, SaveHandsetStep, TexturePreview,
+            () => _status);
         _extraction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState,
             error =>
             {
@@ -1679,6 +1683,19 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                 {
                     return;
                 }
+                if (parent.Format == TextureFileFormat.Thps4J2MeSprites)
+                {
+                    var sheet = await Task.Run(() => Thps4J2MeTextureSet.Open(parent.Source, token), token);
+                    if (!IsCurrentTexturePreview(source, parent, selected, revision, token))
+                    {
+                        return;
+                    }
+                    if (sheet.Sequences.Count > 0)
+                    {
+                        _handsetSequences.Show(sheet, source.Snapshot.CancellationToken);
+                        return;
+                    }
+                }
                 texture = parent.CachedChildren?.FirstOrDefault();
                 if (texture is null)
                 {
@@ -1878,6 +1895,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         _previewImages = [];
         _previewPalette = null;
         _previewImagesSource = null;
+        _handsetSequences.Clear();
         TexturePreview.SetPalette(null);
         if (revision == _previewRevision)
         {

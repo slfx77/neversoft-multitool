@@ -62,5 +62,50 @@ public sealed class Thps4J2MeTextureSetTests(TestPaths paths)
         Assert.False(Thps4J2MeSpriteFile.IsSpriteTable("menu.box"));
         var unrelated = new BufferedAssetSource("another game", "tr.box", [1, 0, 0, 5, 5]);
         Assert.Empty(Thps4J2MeTextureSet.Read(unrelated));
+        Assert.Empty(Thps4J2MeTextureSet.Open(unrelated).Sequences);
+    }
+
+    [CorpusFact]
+    public void SequencePreviewAndPngExportKeepRepeatedAndTransparentStepsAtTheirOriginalOffsets()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var contents = Thps4J2MeSceneTests.CorpusDirectory(paths);
+        var jar = MobileCorpus.PackageIn(Path.GetDirectoryName(contents)!);
+        using var archive = ArchiveFileSystem.TryOpen(jar);
+        Assert.NotNull(archive);
+        var backend = ArchiveAssetBackend.TryBorrowLegacy(archive);
+        Assert.NotNull(backend);
+        var tables = backend.Entries.Where(e => Thps4J2MeSpriteFile.IsSpriteTable(e.Name))
+            .ToDictionary(e => e.Name, e => Thps4J2MeTextureSet.Open(new ArchiveAssetSource(backend, e), token));
+        Assert.Equal(80, tables.Values.Sum(sheet => sheet.Sequences.Count));
+        Assert.Equal(750, tables.Values.SelectMany(sheet => sheet.Sequences).Sum(sequence => sequence.Frames.Count));
+
+        var right = tables["tr.box"];
+        Assert.Equal(new[] { 7, 7, 8, 9, 9, 10, 11, 11, 12, 13 }, right.Sequences[1].Frames);
+        var first = right.RenderStep(1, 0);
+        Assert.Equal((22, 27), (first.Width, first.Height));
+        Assert.Equal(first.Pixels.ToArray(), right.RenderStep(1, 1).Pixels.ToArray());
+        Assert.False(first.Pixels.Span.SequenceEqual(right.RenderStep(1, 2).Pixels.Span));
+
+        var grab = Thps4J2MeTextureSet.Open(new FileSystemAssetSource(Path.Combine(contents, "ss5r.box")), token);
+        var posed = grab.RenderStep(0, 0);
+        Assert.Equal((38, 27), (posed.Width, posed.Height));
+        Assert.Equal(new byte[] { 0, 24, 112, 255 }, posed.Pixels.Slice((8 * posed.Width + 6) * 4, 4).ToArray());
+        var root = Directory.CreateTempSubdirectory("nmt-handset-step-");
+        try
+        {
+            CheckExport(right, 1, 1, first.Pixels.ToArray(), 22, 27);
+            CheckExport(grab, 0, 10, new byte[38 * 27 * 4], 38, 27);
+        }
+        finally { root.Delete(true); }
+
+        void CheckExport(Thps4J2MeTextureSet sheet, int sequence, int step, byte[] expected, int width, int height)
+        {
+            var target = Path.Combine(root.FullName, sheet.Stem + ".png");
+            sheet.ExportStep(target, sequence, step, token);
+            var saved = Assert.Single(StandardImageFile.Parse(File.ReadAllBytes(target)).Textures);
+            Assert.Equal((width, height), (saved.Width, saved.Height));
+            Assert.Equal(expected, saved.Pixels);
+        }
     }
 }

@@ -60,6 +60,9 @@ public readonly record struct MeshLevelFacts(
     /// <summary>The original Project 8 PS3 package identifies this member as its main terrain.</summary>
     public bool IsP8Ps3Park { get; init; }
 
+    /// <summary>The original Project 8 Xbox 360 package identifies this rigid scene as its main park.</summary>
+    public bool IsP8XenPark { get; init; }
+
     /// <summary>A Proving Ground PS3 region identified by its original package and main scene.</summary>
     public bool IsProvingGroundPs3Park { get; init; }
 

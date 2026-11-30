@@ -1,6 +1,6 @@
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
-/// <summary>Original Xbox 360 0x134-byte material records in the qualified later native skin route.</summary>
+/// <summary>Original Xbox 360 v3 material records and the shader inputs owned by each record.</summary>
 internal static class NextGenXenMaterials
 {
     internal const int RecordSize = 0x134;
@@ -23,6 +23,20 @@ internal static class NextGenXenMaterials
             (checksum, _, start, end, _) => ReadMaterial(checksum, NextGenMaterialList.ReadInputs(data, start, end, 0)),
             default);
 
+    internal static Dictionary<uint, XbxMaterial>? ReadRigid(byte[] data, CancellationToken token) =>
+        NextGenMaterialList.Read(data, RecordSize, 0x12C, (checksum, _, start, end, last) =>
+        {
+            // The last zero-key record has no shader arrays. Skate Park references it from one draw.
+            if (last && checksum == 0 && end - start == 16 && NextGenSceneBinary.ReadUInt32(data, start) == 0)
+            {
+                return new XbxMaterial { Checksum = checksum, NumPasses = 1, Passes = [new XbxPass()] };
+            }
+            // Preserve all original shader inputs for inspection. The park shaders use
+            // different techniques from the qualified skater diffuse projections.
+            var inputs = NextGenMaterialList.ReadInputs(data, start, end, 0);
+            return CreateMaterial(checksum, inputs, -1, -1);
+        }, token);
+
     private static XbxMaterial ReadMaterial(uint checksum, NextGenMaterialList.Inputs inputs)
     {
         // The shipped Xen MATL library independently maps m_TopSampler and m_d.
@@ -33,6 +47,11 @@ internal static class NextGenXenMaterials
             (0xCC90770A, 1 or 2 or 5 or 6) => (0, 1),
             _ => (-1, -1)
         };
+        return CreateMaterial(checksum, inputs, diffuse, color);
+    }
+
+    private static XbxMaterial CreateMaterial(uint checksum, NextGenMaterialList.Inputs inputs, int diffuse, int color)
+    {
         return new XbxMaterial
         {
             Checksum = checksum,

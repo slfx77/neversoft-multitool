@@ -26,34 +26,14 @@ internal static class Ps3ParkCommand
             }
             var region = SelectRegion(regions, name);
             var park = OpenRegion(path, region, token);
-            Export(park, new(park.Name, park.Zone, park.Main), name, options, invocation, token);
+            LevelMeshCommand.RunOwnedNamed(park, new(park.Name, park.Zone, park.Main), name, options, invocation, token);
             return true;
         }
 
         var project8 = P8Ps3ParkSource.TryOpen(path, token);
         if (project8 is null) return false;
-        Export(project8, new(P8Ps3ParkSource.Name, "z_cretepark", project8.Main), name, options, invocation, token);
+        LevelMeshCommand.RunOwnedNamed(project8, new(P8Ps3ParkSource.Name, "z_cretepark", project8.Main), name, options, invocation, token);
         return true;
-    }
-
-    private static void Export(IDisposable owner, LevelMeshCommand.Park row, string? name,
-        LevelMeshCommand.ExportOptions options, InvocationConfiguration invocation, CancellationToken token)
-    {
-        IDisposable? retained = owner;
-        try
-        {
-            LevelMeshCommand.RunNamed([row], ModelSourceKind.XbxScene, name, options, invocation, token);
-        }
-        catch (Exception failure) when (MeshExportCliOptions.HasPendingRetirement(failure))
-        {
-            MeshExportCliOptions.RetainSourceBehindPending(failure, owner);
-            retained = null;
-            throw;
-        }
-        finally
-        {
-            retained?.Dispose();
-        }
     }
 
     internal static (AssetSource Scene, MeshRenderArchiveInput? Archive, MediaInputOwner Inputs, PspRemixParkCatalog.Park? Psp)?

@@ -26,6 +26,20 @@ public sealed class Ps2WorldzoneDepthTagTests(TestPaths paths)
 
         var shadow = Assert.Single(scene.Draws, draw => draw.Id.MdlName == "003A11E0" && draw.Id.LeafIndex == 484);
         Assert.Equal(72, shadow.DrawDispatch);
+        var sibling = Assert.Single(scene.Draws, draw => draw.Id.MdlName == "003A11E0" && draw.Id.LeafIndex == 485);
+        var motion = Assert.IsType<Ps2WorldzoneUvMotion>(shadow.UvMotion);
+        Assert.Equal(motion, sibling.UvMotion);
+        Assert.Equal(Vector2.Zero, motion.Velocity);
+        Assert.Equal(new Vector2(1, .5f), motion.Frequency);
+        Assert.Equal(new Vector2(.01f, .01f), motion.Amplitude);
+        Assert.Equal(new Vector2(.5f, .005f), motion.Phase);
+        // VF27 in the final May 7 capture also contains (+19,0). Its absolute game clock is unknown.
+        Assert.Equal(new Vector2(19, 0), motion.Sample(0) * 4096);
+        Assert.Equal(new Vector2(40, 19), motion.Sample(1000) * 4096);
+        // The retail table interpolation produces 31 here; taking a smooth sine instead yields 32.
+        Assert.Equal(31f, motion.Sample(1745).X * 4096);
+        Assert.Equal(new Vector2(-36, -39), motion.Sample(10000) * 4096);
+        Assert.Null(Assert.Single(scene.Draws, draw => draw.Id.MdlName == "003A11E0" && draw.Id.LeafIndex == 1230).UvMotion);
         var bounds = Assert.IsType<Ps2WorldzoneLeafBounds>(shadow.Bounds);
         Assert.Equal(new Vector3(-10886.65625f, -162.78125f, 12304.28125f), bounds.Leaf.Center);
         Assert.Equal(new Vector3(777.34375f, 34.96875f, 1008.03125f), bounds.Leaf.HalfExtents);
