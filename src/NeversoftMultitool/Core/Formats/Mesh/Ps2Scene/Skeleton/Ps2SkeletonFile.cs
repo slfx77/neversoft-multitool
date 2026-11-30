@@ -1,4 +1,5 @@
 using System.Numerics;
+using Slfx77.Multitool.Core.Models;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 
@@ -123,8 +124,7 @@ public static class Ps2SkeletonFile
 
                 // Replicate THUG logic: neutralPose *= inverse(parent.inverseBind)
                 // i.e., neutralPose *= parent.forwardWorldPose
-                if (!Matrix4x4.Invert(inverseBindMatrices[parentIndex], out var parentForward)
-                    || !IsFinite(parentForward))
+                if (!SceneAffineTransform.TryInvert(inverseBindMatrices[parentIndex], out var parentForward))
                 {
                     throw new InvalidDataException(
                         $"Bone {i} parent neutral transform is singular or non-finite");
@@ -139,12 +139,8 @@ public static class Ps2SkeletonFile
                 neutralPoseMatrix.M44 = 1f;
             }
 
-            // Finite source values can still yield a singular transform or
-            // overflow during composition. Reject rather than normalize/repair
-            // the quaternion or let a failed inversion publish NaN skin binds.
-            if (!IsFinite(neutralPoseMatrix)
-                || !Matrix4x4.Invert(neutralPoseMatrix, out var inverseBind)
-                || !IsFinite(inverseBind))
+            // Keep the exact affine column when inverting the authored basis.
+            if (!SceneAffineTransform.TryInvert(neutralPoseMatrix, out var inverseBind))
             {
                 throw new InvalidDataException(
                     $"Bone {i} neutral transform is singular or non-finite");
@@ -170,18 +166,6 @@ public static class Ps2SkeletonFile
             Flags = flags,
             Bones = bones
         };
-    }
-
-    private static bool IsFinite(Matrix4x4 value)
-    {
-        return float.IsFinite(value.M11) && float.IsFinite(value.M12)
-                                         && float.IsFinite(value.M13) && float.IsFinite(value.M14)
-                                         && float.IsFinite(value.M21) && float.IsFinite(value.M22)
-                                         && float.IsFinite(value.M23) && float.IsFinite(value.M24)
-                                         && float.IsFinite(value.M31) && float.IsFinite(value.M32)
-                                         && float.IsFinite(value.M33) && float.IsFinite(value.M34)
-                                         && float.IsFinite(value.M41) && float.IsFinite(value.M42)
-                                         && float.IsFinite(value.M43) && float.IsFinite(value.M44);
     }
 
 }
