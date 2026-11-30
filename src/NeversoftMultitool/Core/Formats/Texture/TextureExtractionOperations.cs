@@ -28,6 +28,7 @@ internal static class TextureExtractionOperations
             (TextureFileFormat.GbaImage, "texture.extract.gba-image", "Texture.Extract.GbaImage"),
             (TextureFileFormat.GbcImages, "texture.extract.gbc-images", "Texture.Extract.GbcImages"),
             (TextureFileFormat.NdsTextureBank, "texture.extract.nds-texture-bank", "Texture.Extract.NdsTextureBank"),
+            (TextureFileFormat.Thps4J2MeSprites, "texture.extract.thps4-j2me-sprites", "Texture.Extract.Thps4J2MeSprites"),
             (TextureFileFormat.StandardImage, "texture.extract.standard-image", "Texture.Extract.StandardImage"),
             (TextureFileFormat.InfospaceImages, "texture.extract.infospace-images", "Texture.Extract.InfospaceImages")
         ]);
@@ -100,6 +101,7 @@ internal static class TextureExtractionOperations
                 {
                     TextureFileFormat.NdsTextureBank => ["nds-texture-companions"],
                     TextureFileFormat.Ps3Img => ["ps3-vram-companion"],
+                    TextureFileFormat.Thps4J2MeSprites => ["thps4-j2me-sprite-companions"],
                     _ => []
                 }),
             new TextureFormatExtractionOperation(format.Format, operation));

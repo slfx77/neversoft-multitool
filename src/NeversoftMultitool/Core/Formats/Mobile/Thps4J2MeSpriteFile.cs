@@ -40,7 +40,14 @@ public sealed class Thps4J2MeSpriteFile
         (source is ArchiveAssetSource ? source.TryReadRelativeCompanion(name) : source.TryReadCompanion(name))
         ?? throw new InvalidDataException($"THPS4 J2ME companion {name} is missing.");
 
-    public static (int Width, int Height) GetCellSize(string stem)
+    public static (int Width, int Height) GetCellSize(string stem) =>
+        CellSize(stem) ?? throw new NotSupportedException($"No verified THPS4 J2ME cell size for {stem}.");
+
+    internal static bool IsSpriteTable(string name) =>
+        Path.GetExtension(name).Equals(".box", StringComparison.OrdinalIgnoreCase) &&
+        CellSize(Path.GetFileNameWithoutExtension(name)) is not null;
+
+    private static (int Width, int Height)? CellSize(string stem)
     {
         // c.b() constructs j objects with these dimensions; b.k/b.aC hold
         // the five ss sheet sizes. BOX width is a clip width, not the stride.
@@ -54,7 +61,7 @@ public sealed class Thps4J2MeSpriteFile
             "ss3l" or "ss3r" => (24, 18),
             "ss4l" or "ss4r" => (20, 26),
             "ss5l" or "ss5r" => (20, 19),
-            _ => throw new NotSupportedException($"No verified THPS4 J2ME cell size for {stem}.")
+            _ => null
         };
     }
 

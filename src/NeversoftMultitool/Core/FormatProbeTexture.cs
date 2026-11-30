@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Font;
 using NeversoftMultitool.Core.Formats.Gbc;
+using NeversoftMultitool.Core.Formats.Mobile;
 using NeversoftMultitool.Core.Formats.Texture;
 using NeversoftMultitool.Core.Formats.Texture.Gba;
 using NeversoftMultitool.Core.Formats.Texture.N64;
@@ -37,6 +38,21 @@ internal static class FormatProbeTexture
     {
         cancellationToken.ThrowIfCancellationRequested();
         var name = Path.GetFileName(filePath);
+
+        if (Thps4J2MeSpriteFile.IsSpriteTable(name))
+        {
+            try
+            {
+                var count = Thps4J2MeTextureSet.Read(new FileSystemAssetSource(filePath), cancellationToken).Count;
+                return count > 0
+                    ? new(FormatProbe.FormatSupport.Supported, $"THPS4 sprites ({count})")
+                    : new(FormatProbe.FormatSupport.Unsupported, "BOX", "No matching THPS4 handset sprite resources.");
+            }
+            catch (InvalidDataException ex)
+            {
+                return new(FormatProbe.FormatSupport.Unsupported, "BOX", ex.Message);
+            }
+        }
 
         if (InfospaceImageBank.IsCandidateFileName(name))
         {

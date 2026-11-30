@@ -1243,7 +1243,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         }
 
         var imageOutputs = entries.Where(entry => entry.Format is TextureFileFormat.StandardImage
-                or TextureFileFormat.InfospaceImages or TextureFileFormat.GbcImages)
+                or TextureFileFormat.InfospaceImages or TextureFileFormat.GbcImages or TextureFileFormat.Thps4J2MeSprites)
             .Select(entry => ImageOutputPath(entry, outputDir, createSubDirs));
         if (imageOutputs.GroupBy(path => path, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
         {
@@ -1931,9 +1931,9 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                 outputDir, relative, subDirectories, Core.Formats.Gbc.GbcTextureSourceCache.Get(entry.Source));
         }
 
-        if (entry.Format == TextureFileFormat.InfospaceImages)
+        if (entry.Format is TextureFileFormat.InfospaceImages or TextureFileFormat.Thps4J2MeSprites)
         {
-            return Core.Formats.Texture.InfospaceImageBank.GetOutputDirectory(
+            return StandardImagePaths.GetBankDirectory(
                 outputDir, relative, subDirectories);
         }
 

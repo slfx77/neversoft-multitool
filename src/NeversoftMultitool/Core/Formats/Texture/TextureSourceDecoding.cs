@@ -1,6 +1,7 @@
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Font;
 using NeversoftMultitool.Core.Formats.Gbc;
+using NeversoftMultitool.Core.Formats.Mobile;
 using NeversoftMultitool.Core.Formats.Texture.Gba;
 using NeversoftMultitool.Core.Formats.Texture.N64;
 using NeversoftMultitool.Core.Formats.Texture.Nds;
@@ -119,7 +120,11 @@ internal static class TextureSourceDecoding
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
         int count;
-        if (format == TextureFileFormat.GbcImages)
+        if (format == TextureFileFormat.Thps4J2MeSprites)
+        {
+            count = Thps4J2MeTextureSet.Read(source, cancellationToken).Count;
+        }
+        else if (format == TextureFileFormat.GbcImages)
         {
             count = GbcTextureSourceCache.Get(source, cancellationToken).Entries.Count;
         }

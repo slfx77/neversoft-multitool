@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using NeversoftMultitool.Core.Formats.Archives;
 
 namespace NeversoftMultitool.Core.Formats.Texture;
 
@@ -21,22 +20,8 @@ public static class InfospaceImageBank
                int.TryParse(name.AsSpan(9, 3), out var id) && id is >= 0 and <= 255;
     }
 
-    public static string GetOutputDirectory(string outputRoot, string relativePath, bool createSubdirectories = true)
-    {
-        var parts = relativePath.Replace('\\', '/').Split("::");
-        if (parts.Length > 1)
-        {
-            parts[0] = Path.GetFileName(parts[0]);
-        }
-
-        var path = string.Join('/', parts);
-        if (!createSubdirectories)
-        {
-            path = Path.GetFileName(path);
-        }
-
-        return ArchiveExtractionPath.GetContainedPath(outputRoot, path + "_images", "Packed image output");
-    }
+    public static string GetOutputDirectory(string outputRoot, string relativePath, bool createSubdirectories = true) =>
+        StandardImagePaths.GetBankDirectory(outputRoot, relativePath, createSubdirectories);
 
     public static string CreateManifest(string source, byte[] data, IReadOnlyList<ImageRecord> records)
     {
