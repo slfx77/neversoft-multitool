@@ -23,10 +23,11 @@ internal sealed class ThawWorldzoneFragment
     private readonly GsFrame _frame;
     private readonly bool _blendEnabled;
     private readonly bool _depthWrite;
+    private readonly uint? _fogColour;
     private readonly ThawWorldzoneTextureSampler? _texture;
 
     internal ThawWorldzoneFragment(ulong tex0, ulong tex1, ulong clamp, ulong alpha, ulong test, ulong frame,
-        bool blendEnabled, bool depthWrite, GsTexture? texture)
+        bool blendEnabled, bool depthWrite, GsTexture? texture, uint? fogColour = null)
     {
         _tex0 = new GsTex0(tex0);
         _alpha = new GsAlpha(alpha);
@@ -34,12 +35,13 @@ internal sealed class ThawWorldzoneFragment
         _frame = new GsFrame(frame);
         _blendEnabled = blendEnabled;
         _depthWrite = depthWrite;
+        _fogColour = fogColour;
         _texture = texture != null ? new ThawWorldzoneTextureSampler(texture, tex0, tex1, clamp) : null;
     }
 
     /// <summary>RGBA words have red in the low byte. Larger unsigned Z values are closer.</summary>
     internal WorldzoneWrites Shade(float u, float v, uint rgba, uint z, ref uint destinationRgba,
-        ref uint destinationZ, bool minifying = false, float textureQ = 1f)
+        ref uint destinationZ, bool minifying = false, float textureQ = 1f, float fog = 255f)
     {
         var psm = _frame.Psm;
         if (psm is not (Ps2GsVram.PSMCT32 or Ps2GsVram.PSMCT24 or Ps2GsVram.PSMCT16 or Ps2GsVram.PSMCT16S))
@@ -54,6 +56,11 @@ internal sealed class ThawWorldzoneFragment
         }
 
         var source = SourceColour(u, v, rgba, minifying, textureQ);
+        if (_fogColour is { } fogColour)
+        {
+            var mixed = GsPixelPipeline.ApplyFog((source.R, source.G, source.B, source.A), fog, fogColour);
+            source = ((byte)mixed.R, (byte)mixed.G, (byte)mixed.B, source.A);
+        }
         var outcome = GsAlphaTest.Outcome(_test, source.A, psm);
         var writes = WorldzoneWrites.None;
         if (_depthWrite && outcome is GsAlphaOutcome.Pass or GsAlphaOutcome.FailZBufferOnly)

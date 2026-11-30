@@ -22,16 +22,16 @@ internal static class ThawWorldzoneRasterizer
                 throw new InvalidDataException("The sky backdrop requires a perspective camera and the original level sky.");
             }
             var skyCamera = camera.ForSky();
-            Draw(frame, sky.Draws, skyCamera.CreateView(scene.CoordinateScale), skyCamera, sky.Colour, token);
+            Draw(frame, sky.Draws, skyCamera.CreateView(scene.CoordinateScale), skyCamera, sky.Colour, null, token);
             // This inspection mode puts the sky behind the world irrespective of streaming completion order.
             frame.ClearDepth();
         }
-        Draw(frame, scene.Draws, view, camera, null, token);
+        Draw(frame, scene.Draws, view, camera, null, scene.Fog, token);
         return frame;
     }
 
     private static void Draw(ThawWorldzoneFrame frame, IReadOnlyList<Ps2WorldzonePreparedDraw> draws,
-        ThawWorldzoneView view, ThawWorldzonePerspective? camera, uint? skyColour, CancellationToken token)
+        ThawWorldzoneView view, ThawWorldzonePerspective? camera, uint? skyColour, Ps2WorldzoneFog? sceneFog, CancellationToken token)
     {
         var scratch = camera == null ? ArrayPool<ThawRasterVertex>.Shared.Rent(draws.Max(draw => draw.Vertices.Length)) : null;
         try
@@ -59,9 +59,10 @@ internal static class ThawWorldzoneRasterizer
                 var texture = textured ? draw.Texture : null;
                 var blended = attributes is { } attrib ? (attrib & 64) != 0 : state.Alpha.HasValue;
                 var gouraud = attributes is not { } modeBits || (modeBits & 8) != 0;
+                var fog = camera?.ResolveFog(draw, sceneFog);
                 var shader = new ThawWorldzoneFragment(state.Tex0 ?? 0, state.Tex1 ?? 0, state.Clamp ?? 0,
                     state.Alpha ?? 0, state.Test ?? 0x50000, state.Frame ?? 0, blended,
-                    ((state.Zbuf ?? 0) & (1UL << 32)) == 0, texture);
+                    ((state.Zbuf ?? 0) & (1UL << 32)) == 0, texture, fog?.Fog.Rgb);
                 var placement = view.GetPlacement(draw);
                 var vertices = draw.Vertices.Span;
                 var tint = (skyColour ?? draw.SectorColour) is { } rgb
@@ -70,7 +71,7 @@ internal static class ThawWorldzoneRasterizer
                         draw.Billboard is { HasRetailDispatch: true });
                 if (camera != null)
                 {
-                    camera.Draw(frame, draw, placement, tint, view.CoordinateScale, shader, texture, gouraud, token);
+                    camera.Draw(frame, draw, placement, tint, view.CoordinateScale, shader, texture, gouraud, token, fog);
                     continue;
                 }
                 var projected = scratch!.AsSpan(0, vertices.Length);
@@ -177,6 +178,8 @@ internal sealed class ThawWorldzoneFrame(int width, int height)
         var uvC = (perspective ? c.UV * c.Q : c.UV) - uvA;
         var colorB = b.Color - a.Color;
         var colorC = c.Color - a.Color;
+        var fogB = b.Fog - a.Fog;
+        var fogC = c.Fog - a.Fog;
         var eyeB = b.SourceEyeDistance - a.SourceEyeDistance;
         var eyeC = c.SourceEyeDistance - a.SourceEyeDistance;
         var pixelArea = (float)invArea;
@@ -227,7 +230,8 @@ internal sealed class ThawWorldzoneFrame(int width, int height)
                 var color = gouraud ? Pack(a.Color + colorB * (float)wb + colorC * (float)wc) : flat;
                 var depth = (uint)Math.Round(a.Z + wb * (b.Z - a.Z) + wc * (c.Z - a.Z));
                 var index = y * width + x;
-                var writes = shader.Shade(uv.X, uv.Y, color, depth, ref _color[index], ref _depth[index], minifying, q);
+                var fog = (float)(a.Fog + fogB * wb + fogC * wc);
+                var writes = shader.Shade(uv.X, uv.Y, color, depth, ref _color[index], ref _depth[index], minifying, q, fog);
                 if ((writes & WorldzoneWrites.Rgb) != 0)
                 {
                     _covered[index] = true;

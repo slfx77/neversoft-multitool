@@ -144,6 +144,10 @@ public sealed class Ps2WorldzoneLevelTintTests(TestPaths paths)
                 var tint = Ps2WorldzoneLevelTint.TryRead(source, bytes, time, TestContext.Current.CancellationToken);
                 Assert.NotNull(tint);
                 Assert.Equal(colour, tint.Colour);
+                var fog = Assert.IsType<Ps2WorldzoneFog>(tint.Fog);
+                Assert.Equal(time == WorldzoneTimeOfDay.Day ? 0x846069u : 0x161005u, fog.Rgb);
+                Assert.Equal(time == WorldzoneTimeOfDay.Day ? 803f : 680f, fog.Distance);
+                Assert.Equal((time == WorldzoneTimeOfDay.Day ? 60 : 63) / 128f, fog.EffectiveAlpha);
                 Assert.Equal(Key.HashLower("outdoor"), tint.LightGroup);
                 Assert.Equal(Key.HashLower("indoor"), tint.ResetLightGroup);
             }

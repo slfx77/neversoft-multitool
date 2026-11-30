@@ -88,7 +88,7 @@ internal sealed class GsPixelPipeline
 
         if (pass.FogEnabled)
         {
-            source = ApplyFog(source, fog);
+            source = ApplyFog(source, fog, _state.Regs.FogCol);
         }
 
         var zbuf = new GsZbuf(context.Zbuf);
@@ -226,10 +226,10 @@ internal sealed class GsPixelPipeline
     ///     Fog (PRIM.FGE): each colour channel moves toward FOGCOL (FCR bits 0 to 7, FCG 8 to 15, FCB 16 to 23) by
     ///     the weight F / 256 limited to 0 .. 1, and is truncated toward zero. Alpha is unchanged.
     /// </summary>
-    private (float R, float G, float B, float A) ApplyFog((float R, float G, float B, float A) colour, float fog)
+    internal static (float R, float G, float B, float A) ApplyFog((float R, float G, float B, float A) colour,
+        float fog, ulong fogColour)
     {
         var weight = Math.Clamp(fog / 256f, 0f, 1f);
-        var fogColour = _state.Regs.FogCol;
         var fogR = (float)(fogColour & 0xFF);
         var fogG = (float)((fogColour >> 8) & 0xFF);
         var fogB = (float)((fogColour >> 16) & 0xFF);

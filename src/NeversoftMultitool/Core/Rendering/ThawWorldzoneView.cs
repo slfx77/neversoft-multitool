@@ -136,4 +136,4 @@ internal readonly record struct ThawWorldzonePlacement(
 }
 
 internal readonly record struct ThawRasterVertex(int X, int Y, double Z, Vector2 UV, Vector4 Color,
-    float SourceEyeDistance = 1, float Q = 0);
+    float SourceEyeDistance = 1, float Q = 0, float Fog = 255);

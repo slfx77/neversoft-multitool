@@ -85,6 +85,10 @@ internal sealed class ThawWorldzonePerspective
 
     internal ThawWorldzonePerspective ForSky() => new(this);
 
+    internal ThawWorldzoneFogProjection? ResolveFog(Ps2WorldzonePreparedDraw draw, Ps2WorldzoneFog? fog) =>
+        _skyProjection ? null : ThawWorldzoneFogProjection.Create(fog, draw, _eye, _right, _up, _forward,
+            _tanX, _tanY, _near, RetailFar);
+
     private int PlaneCount => _skyProjection ? SkyPlaneCount : WorldPlaneCount;
 
     internal ThawWorldzoneView CreateView(float coordinateScale) =>
@@ -92,7 +96,7 @@ internal sealed class ThawWorldzonePerspective
 
     internal void Draw(ThawWorldzoneFrame frame, Ps2WorldzonePreparedDraw draw, ThawWorldzonePlacement placement,
         Ps2WorldzoneVertexColour tint, float coordinateScale, ThawWorldzoneFragment shader, GsTexture? texture, bool gouraud,
-        CancellationToken token)
+        CancellationToken token, ThawWorldzoneFogProjection? fog = null)
     {
         var vertices = draw.Vertices.Span;
         // SetupAsSky applies this basis scale after decoding the VU's fixed-point coordinates.
@@ -101,14 +105,24 @@ internal sealed class ThawWorldzonePerspective
         var scratch = ArrayPool<ClipVertex>.Shared.Rent(vertices.Length);
         try
         {
+            var batchStarts = draw.SourceBatchStarts.Span;
+            var batch = 0;
+            var clipHistory = 0;
             for (var i = 0; i < vertices.Length; i++)
             {
                 ref readonly var source = ref vertices[i];
                 var color = source.HasColor ? new Vector4(source.R, source.G, source.B, source.A) : new Vector4(128);
                 var offset = (placement.Position(source, i) / coordinateScale - _eye) * basisScale;
-                scratch[i] = new ClipVertex(new Vector3(Vector3.Dot(offset, _right) / _tanX,
-                    Vector3.Dot(offset, _up) / _tanY, Vector3.Dot(offset, _forward)),
-                    reflection?.Coordinates(source.Position, i) ?? new Vector2(source.U, source.V), tint.Apply(color));
+                if (batch < batchStarts.Length && i == batchStarts[batch])
+                {
+                    clipHistory = 0;
+                    batch++;
+                }
+                var position = new Vector3(Vector3.Dot(offset, _right) / _tanX,
+                    Vector3.Dot(offset, _up) / _tanY, Vector3.Dot(offset, _forward));
+                var factor = fog is { } projector ? projector.SourceFactor(position, source.SourcePositionW ?? 0, ref clipHistory) : 255;
+                scratch[i] = new ClipVertex(position,
+                    reflection?.Coordinates(source.Position, i) ?? new Vector2(source.U, source.V), tint.Apply(color), factor);
             }
             var indices = draw.Indices.Span;
             var singleSided = !_skyProjection && ThawWorldzoneKickCulling.IsEligible(draw);
@@ -130,7 +144,7 @@ internal sealed class ThawWorldzonePerspective
                     continue;
                 }
                 DrawTriangle(frame, scratch[indices[i]], scratch[indices[i + 1]], scratch[kick],
-                    shader, texture, gouraud, depthTag, token);
+                    shader, texture, gouraud, depthTag, token, fog);
             }
         }
         finally
@@ -141,11 +155,12 @@ internal sealed class ThawWorldzonePerspective
 
     // Clipping in camera space also bounds the rasterizer's fixed-point edge arithmetic at the viewport.
     internal void DrawTriangle(ThawWorldzoneFrame frame, ClipVertex a, ClipVertex b, ClipVertex c,
-        ThawWorldzoneFragment shader, GsTexture? texture, bool gouraud, float depthTag, CancellationToken token)
+        ThawWorldzoneFragment shader, GsTexture? texture, bool gouraud, float depthTag, CancellationToken token,
+        ThawWorldzoneFogProjection? fog = null)
     {
-        var flagsA = Flags(a);
-        var flagsB = Flags(b);
-        var flagsC = Flags(c);
+        var flagsA = Flags(a, fog);
+        var flagsB = Flags(b, fog);
+        var flagsC = Flags(c, fog);
         if (flagsA < 0 || flagsB < 0 || flagsC < 0 || (flagsA & flagsB & flagsC) != 0)
         {
             return;
@@ -173,19 +188,27 @@ internal sealed class ThawWorldzonePerspective
         vertices[2] = c;
         var start = 0;
         var count = 3;
-        for (var plane = 0; plane < PlaneCount; plane++)
+        for (var plane = 0; plane < (fog.HasValue ? 6 : PlaneCount); plane++)
         {
             if ((planes & (1 << plane)) == 0)
             {
                 continue;
             }
             var next = capacity - start;
-            count = Clip(vertices.Slice(start, count), vertices.Slice(next, capacity), plane);
+            count = Clip(vertices.Slice(start, count), vertices.Slice(next, capacity), plane, fog);
             if (count < 3)
             {
                 return;
             }
             start = next;
+        }
+        if (fog is { } clipped)
+        {
+            // Retail FanLoop evaluates fog on the re-emitted polygon after clipping to the outer volume.
+            for (var i = start; i < start + count; i++)
+            {
+                vertices[i] = vertices[i] with { Fog = clipped.Fog.VertexFactor(vertices[i].Position.Z, 0) };
+            }
         }
         var first = Project(vertices[start], depthNumerator);
         var previous = Project(vertices[start + 1], depthNumerator);
@@ -198,14 +221,14 @@ internal sealed class ThawWorldzonePerspective
         }
     }
 
-    private int Clip(ReadOnlySpan<ClipVertex> source, Span<ClipVertex> output, int plane)
+    private int Clip(ReadOnlySpan<ClipVertex> source, Span<ClipVertex> output, int plane, ThawWorldzoneFogProjection? fog)
     {
         var count = 0;
         var previous = source[^1];
-        var d0 = Distance(previous.Position, plane);
+        var d0 = Distance(previous.Position, plane, fog);
         foreach (var current in source)
         {
-            var d1 = Distance(current.Position, plane);
+            var d1 = Distance(current.Position, plane, fog);
             if ((d0 > 0 && d1 < 0) || (d0 < 0 && d1 > 0))
             {
                 var t = d0 / (d0 - d1);
@@ -225,7 +248,7 @@ internal sealed class ThawWorldzonePerspective
         return count;
     }
 
-    private int Flags(ClipVertex vertex)
+    private int Flags(ClipVertex vertex, ThawWorldzoneFogProjection? fog)
     {
         var p = vertex.Position;
         if (!float.IsFinite(p.X) || !float.IsFinite(p.Y) || !float.IsFinite(p.Z))
@@ -233,9 +256,9 @@ internal sealed class ThawWorldzonePerspective
             return -1;
         }
         var flags = 0;
-        for (var i = 0; i < PlaneCount; i++)
+        for (var i = 0; i < (fog.HasValue ? 6 : PlaneCount); i++)
         {
-            if (Distance(vertex.Position, i) < 0)
+            if (Distance(vertex.Position, i, fog) < 0)
             {
                 flags |= 1 << i;
             }
@@ -243,7 +266,7 @@ internal sealed class ThawWorldzonePerspective
         return flags;
     }
 
-    private float Distance(Vector3 p, int plane) => plane switch
+    private float Distance(Vector3 p, int plane, ThawWorldzoneFogProjection? fog) => fog?.Distance(p, plane) ?? (plane switch
     {
         0 => p.Z - _near,
         1 => p.Z + p.X,
@@ -251,7 +274,7 @@ internal sealed class ThawWorldzonePerspective
         3 => p.Z + p.Y,
         4 => p.Z - p.Y,
         _ => RetailFar - p.Z
-    };
+    });
 
     private ThawRasterVertex Project(ClipVertex vertex, double depthNumerator)
     {
@@ -266,8 +289,8 @@ internal sealed class ThawWorldzonePerspective
             var ndcZ = (2d * _near * RetailFar / vertex.Position.Z - RetailFar - _near) / (RetailFar - _near);
             z = Math.Truncate(16 * (1 + .01 * ndcZ));
         }
-        return new ThawRasterVertex((int)MathF.Round(x), (int)MathF.Round(y), z, vertex.UV, vertex.Color, Q: q);
+        return new ThawRasterVertex((int)MathF.Round(x), (int)MathF.Round(y), z, vertex.UV, vertex.Color, Q: q, Fog: vertex.Fog);
     }
 
-    internal readonly record struct ClipVertex(Vector3 Position, Vector2 UV, Vector4 Color);
+    internal readonly record struct ClipVertex(Vector3 Position, Vector2 UV, Vector4 Color, float Fog = 255);
 }

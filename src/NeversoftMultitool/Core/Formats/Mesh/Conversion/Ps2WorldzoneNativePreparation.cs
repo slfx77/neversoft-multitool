@@ -15,6 +15,8 @@ internal sealed class Ps2WorldzoneNativePreparation(
     private readonly List<Ps2WorldzonePreparedDraw> _draws = [];
     private Dictionary<long, long> _groupOwners = [];
 
+    internal Ps2WorldzoneFog? Fog { get; set; }
+
     internal CancellationToken CancellationToken { get; } = cancellationToken;
 
     /// <summary>Captures resource links from the same PAK list already used by the geometry traversal.</summary>
@@ -89,7 +91,7 @@ internal sealed class Ps2WorldzoneNativePreparation(
     internal Ps2WorldzonePreparedScene Complete(string sourceName, WorldzoneTimeOfDay timeOfDay)
     {
         CancellationToken.ThrowIfCancellationRequested();
-        return new Ps2WorldzonePreparedScene(sourceName, timeOfDay, coordinateScale, CompleteDraws());
+        return new Ps2WorldzonePreparedScene(sourceName, timeOfDay, coordinateScale, CompleteDraws()) { Fog = Fog };
     }
 
     internal IReadOnlyList<Ps2WorldzonePreparedDraw> CompleteDraws() =>
@@ -146,6 +148,7 @@ internal sealed class Ps2WorldzoneNativePreparation(
                     DrawDispatch = leaf.SourceGsContext.DrawDispatch,
                     DepthTag = isStaticLevel && (leaf.Flags & 0x08000000) == 0 ? leaf.SourceGsContext.DepthTag : null,
                     IsStaticLevel = isStaticLevel,
+                    Bounds = isStaticLevel ? leaf.LevelNode?.Bounds : null,
                     Reflection = isStaticLevel ? leaf.Reflection : null,
                     SubmissionGroup = group,
                     SectorColour = activeColour

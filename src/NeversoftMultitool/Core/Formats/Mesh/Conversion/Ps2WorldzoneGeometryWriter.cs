@@ -56,6 +56,10 @@ internal static class Ps2WorldzoneGeometryWriter
             var levelTint = !isNetworkArchive && document.NativeSource is Ps2WorldzoneNativeSource native
                 ? Ps2WorldzoneLevelTint.TryRead(native.Source, pakBytes, timeOfDay, token)
                 : null;
+            if (nativePreparation != null)
+            {
+                nativePreparation.Fog = levelTint?.Fog;
+            }
             IReadOnlyDictionary<uint, Ps2WorldzoneNodeGates> nodeGates;
             Func<Ps2GeomLeaf, uint?>? sectorColour = null;
             if (levelTint is null)
