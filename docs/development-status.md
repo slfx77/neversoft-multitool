@@ -248,6 +248,12 @@ The THPS4 handset release has two 176×208 scenes. Open its JAR or extracted ins
 
 Downhill Jam uses textured 3D models. Run `mesh level "<install or JAR>"` to list its ten tracks, then `mesh level "<install or JAR>" cn_01 --format blend -o "<directory>"` to export the selected course. The companion `cn_01_sky.blend` contains the sky that follows the game camera. Both Blender and GLB exports read the model documents directly.
 
+## Tony Hawk's Pro Skater on N-Gage
+
+The Levels folder scan now looks for the original `game_data.dz` and lists the geometry regions registered by the supplied game’s trigger scripts. Preview and export use the original archive entries. For Roswell’s two-player geometry, the ordinary object-bank preview can now resolve textures from `SkRos_L.psx`, the library that the original startup script loads.
+
+The browser retains its existing region defaults. Use `ngage-scene` with `--players` and `--mode` to select explicit startup inputs independently of the geometry. Runtime visibility and motion still need separate validation. [N-Gage startup and original mesh bindings](formats/mobile-ngage-scene.md)
+
 ## THPS3 PlayStation 2 parks
 
 Open the retail game folder or `SKATE3.WAD` in Levels to browse the 13 named parks with their original loading pictures. Other BSP worlds, including editor and test scenes, keep their filenames.

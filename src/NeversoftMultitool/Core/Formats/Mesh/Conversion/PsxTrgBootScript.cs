@@ -94,7 +94,7 @@ internal static class PsxTrgBootScript
     ///     <c>Trig_InitialParseTRGFile</c>'s selection, verbatim: AUTOEXEC2 wins
     ///     outright in two-player when present, otherwise AUTOEXEC runs.
     /// </summary>
-    private static List<TrgNode> SelectBootNodes(TrgFile trg, bool twoPlayer)
+    internal static List<TrgNode> SelectBootNodes(TrgFile trg, bool twoPlayer)
     {
         if (twoPlayer)
         {

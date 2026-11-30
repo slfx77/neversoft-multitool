@@ -7,6 +7,32 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>Source-revision-gated N-Gage boot bank selection; no gameplay visibility is evaluated.</summary>
 internal static class NgageStartupScene
 {
+    internal const int MaxResourceBytes = 4 * 1024 * 1024;
+
+    internal static bool IsRegisteredRegion(AssetSource source, CancellationToken token)
+    {
+        var stem = Path.GetFileNameWithoutExtension(source.EntryName);
+        var triggerName = LevelStem(stem) + "_t.trg";
+        try
+        {
+            using var stream = source.TryOpenCompanion(triggerName, MaxResourceBytes, token);
+            if (stream is null || stream.Length is <= 0 or > MaxResourceBytes)
+                return false;
+            var bytes = new byte[checked((int)stream.Length)];
+            stream.ReadExactly(bytes);
+            token.ThrowIfCancellationRequested();
+            if (!NgageSceneProfile.IsKnownTriggerRevision(bytes))
+                return false;
+            using var reader = new BinaryReader(new MemoryStream(bytes, false));
+            return RegistersRegion(TrgFile.Parse(reader, triggerName), stem);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
+        {
+            token.ThrowIfCancellationRequested();
+            return false;
+        }
+    }
+
     internal static Resolution Resolve(AssetSource source, string geometryName, NgageStartupSelection state,
         CancellationToken token = default)
     {
@@ -24,25 +50,20 @@ internal static class NgageStartupScene
         }
 
         var stem = Path.GetFileNameWithoutExtension(geometryName);
-        var level = stem.EndsWith("_2", StringComparison.OrdinalIgnoreCase) ||
-                    stem.EndsWith("_h", StringComparison.OrdinalIgnoreCase)
-            ? stem[..^2]
-            : stem;
+        var level = LevelStem(stem);
         var triggerName = level + "_t.trg";
         var bytes = source.TryReadCompanion(triggerName)
                     ?? throw new InvalidDataException(
                         "Explicit N-Gage startup selection requires its original trigger companion");
         token.ThrowIfCancellationRequested();
-        if (bytes.Length > 4 * 1024 * 1024 || !NgageSceneProfile.IsKnownTriggerRevision(bytes))
+        if (bytes.Length > MaxResourceBytes || !NgageSceneProfile.IsKnownTriggerRevision(bytes))
         {
             throw new InvalidDataException("Unsupported N-Gage trigger revision for explicit startup selection");
         }
 
         using var reader = new BinaryReader(new MemoryStream(bytes, false));
         var trigger = TrgFile.Parse(reader, triggerName);
-        if (!trigger.Nodes.Where(node => node.Commands != null).SelectMany(node => node.Commands!)
-                .Any(command => command is { Opcode: 0x80, Args: [string name, ..] } &&
-                                                       name.Equals(stem, StringComparison.OrdinalIgnoreCase)))
+        if (!RegistersRegion(trigger, stem))
         {
             throw new InvalidDataException("N-Gage trigger does not register the selected geometry region");
         }
@@ -58,12 +79,8 @@ internal static class NgageStartupScene
             throw new InvalidDataException("N-Gage trigger has no selected startup script");
         }
 
-        var bootNodes = trigger.Nodes.Where(node => node.TypeId == (useAutoexec2
-            ? TrgNodeMetadata.TypeAutoexec2
-            : TrgNodeMetadata.TypeAutoexec)).Select(node => node.Index).ToArray();
-        var spooledRegions = bootNodes.SelectMany(index => trigger.Nodes[index].Commands ?? [])
-            .Where(command => command is { Opcode: 0x7E, Args: [string, ..] })
-            .Select(command => (string)command.Args![0] + ".psx").Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var bootNodes = PsxTrgBootScript.SelectBootNodes(trigger, useAutoexec2);
+        var spooledRegions = ReadSpooledRegions(bootNodes);
         var bankName = selected.NamesBank ? selected.BankName + ".psx" : "";
         PsxMeshFile? bank = null;
         string? bankHash = null;
@@ -73,7 +90,7 @@ internal static class NgageStartupScene
             var bankBytes = source.TryReadCompanion(bankName)
                             ?? throw new InvalidDataException(
                                 "The selected N-Gage startup bank is absent; no filename fallback is permitted");
-            if (bankBytes.Length > 4 * 1024 * 1024)
+            if (bankBytes.Length > MaxResourceBytes)
             {
                 throw new InvalidDataException("N-Gage bank exceeds four MiB");
             }
@@ -83,9 +100,35 @@ internal static class NgageStartupScene
             bankHash = Hash(bankBytes);
         }
 
-        return new Resolution(level, geometryName, triggerName, Hash(bytes), trigger, state, useAutoexec2, bootNodes,
-            bankName, bankHash, bank, spooledRegions);
+        return new Resolution(level, geometryName, triggerName, Hash(bytes), trigger, state, useAutoexec2,
+            bootNodes.Select(node => node.Index).ToArray(), bankName, bankHash, bank, spooledRegions);
     }
+
+    /// <summary>Supplies libraries for the browser's existing region default when its bank is the authored selection.</summary>
+    internal static string[]? ReadDefaultLibraries(TrgFile trigger, string geometryName, string bankName)
+    {
+        var stem = Path.GetFileNameWithoutExtension(geometryName);
+        var twoPlayer = LevelStem(stem).Length != stem.Length;
+        if (!RegistersRegion(trigger, stem) ||
+            !PsxTrgBootScript.TryResolveBank(trigger, twoPlayer, out var selected) || !selected.NamesBank ||
+            !bankName.Equals(selected.BankName + ".psx", StringComparison.OrdinalIgnoreCase))
+            return null;
+        return ReadSpooledRegions(PsxTrgBootScript.SelectBootNodes(trigger, twoPlayer));
+    }
+
+    private static string LevelStem(string stem) =>
+        stem.EndsWith("_2", StringComparison.OrdinalIgnoreCase) || stem.EndsWith("_h", StringComparison.OrdinalIgnoreCase)
+            ? stem[..^2] : stem;
+
+    private static bool RegistersRegion(TrgFile trigger, string stem) =>
+        trigger.Nodes.SelectMany(node => node.Commands ?? [])
+            .Any(command => command is { Opcode: 0x80, Args: [string name, ..] } &&
+                            name.Equals(stem, StringComparison.OrdinalIgnoreCase));
+
+    private static string[] ReadSpooledRegions(List<TrgNode> bootNodes) =>
+        bootNodes.SelectMany(node => node.Commands ?? [])
+            .Where(command => command is { Opcode: 0x7E, Args: [string, ..] })
+            .Select(command => (string)command.Args![0] + ".psx").Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
     private static string Hash(byte[] bytes)
     {

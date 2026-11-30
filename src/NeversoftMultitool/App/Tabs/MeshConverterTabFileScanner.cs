@@ -236,6 +236,13 @@ internal static class MeshConverterTabFileScanner
             Report();
         }
 
+        foreach (var path in buckets.NgageArchives)
+        {
+            foreach (var source in NgageLevelCatalog.ReadFolderArchive(path, sourceOwner, ct))
+                AddIfNotNull(results, ScanPsxFile(source, source.DisplayName, inputDir, isRegisteredNgageLevel: true));
+            Report();
+        }
+
         foreach (var path in buckets.NdsCartridges)
         {
             if (sourceOwner.OpenFolderArchive(path, ct, ".nds", ArchiveAssetType.Nds) is { } cart)
@@ -926,6 +933,11 @@ internal static class MeshConverterTabFileScanner
                 buckets.ZodiacArchives.Add(file);
                 continue;
             }
+            if (NgageLevelCatalog.IsArchiveName(fileName))
+            {
+                buckets.NgageArchives.Add(file);
+                continue;
+            }
             if (EndsWith(fileName, ".gbc"))
             {
                 buckets.GbcFiles.Add(file);
@@ -1204,7 +1216,8 @@ internal static class MeshConverterTabFileScanner
         }
     }
 
-    internal static MeshFileEntry? ScanPsxFile(AssetSource source, string displayPath, string rootDir)
+    internal static MeshFileEntry? ScanPsxFile(AssetSource source, string displayPath, string rootDir,
+        bool isRegisteredNgageLevel = false)
     {
         try
         {
@@ -1225,7 +1238,7 @@ internal static class MeshConverterTabFileScanner
                 PsxIsSuperModel = psxFile.IsSuperModel,
                 PsxFormatRevision = psxFile.FormatRevision,
                 PsxIsKnownItemsBank = PsxPowerupPlacementResolver.IsKnownApocalypseItemsBank(source.EntryName, psxFile),
-                HasSupportedLevelObjectCompanion =
+                HasSupportedLevelObjectCompanion = isRegisteredNgageLevel ||
                     MeshCompanionResolver.HasSupportedLevelObjectCompanion(
                         source,
                         source.EntryName),
@@ -1692,6 +1705,7 @@ internal static class MeshConverterTabFileScanner
         public List<string> N64ModelFiles { get; } = [];
         public List<string> GbaLevelFiles { get; } = [];
         public List<string> ZodiacArchives { get; } = [];
+        public List<string> NgageArchives { get; } = [];
         public List<string> HandsetCanvasFiles { get; } = [];
         public List<string> HandsetJarFiles { get; } = [];
         public List<string> JamdatFiles { get; } = [];
