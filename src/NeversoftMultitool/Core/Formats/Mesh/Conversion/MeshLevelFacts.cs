@@ -60,6 +60,9 @@ public readonly record struct MeshLevelFacts(
     /// <summary>The original Project 8 PS3 package identifies this member as its main terrain.</summary>
     public bool IsP8Ps3Park { get; init; }
 
+    /// <summary>A Proving Ground PS3 region identified by its original package and main scene.</summary>
+    public bool IsProvingGroundPs3Park { get; init; }
+
     /// <summary>A Visual Impact polygon course with its original coordinate scale.</summary>
     public bool IsDownhillJamCourse { get; init; }
 

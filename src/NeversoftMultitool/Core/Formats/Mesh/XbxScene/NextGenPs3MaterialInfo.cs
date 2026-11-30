@@ -3,7 +3,7 @@ using System.Numerics;
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
 /// <summary>
-///     Original PS3 v3 shader inputs. Only the named diffuse sampler and material
+///     Original PS3 skin or park shader inputs. Only the named diffuse sampler and material
 ///     color of supported templates are projected into the portable base pass.
 ///     Normal/specular maps, CAS layers and packed render state remain source data;
 ///     these are not legacy Xbox blend flags or a console shader implementation.

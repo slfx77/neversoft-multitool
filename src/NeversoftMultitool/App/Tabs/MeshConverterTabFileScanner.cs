@@ -269,7 +269,7 @@ internal static class MeshConverterTabFileScanner
 
         var list = results.ToList();
         list.AddRange(remixRows);
-        P8Ps3ParkRows.AddFolder(list, buckets.P8Ps3ParkPackages, inputDir, sourceOwner, ct);
+        Ps3ParkRows.AddFolder(list, buckets.Ps3ParkPackages, inputDir, sourceOwner, ct);
         Thps3Ps2LevelRows.ApplyFolder(inputDir, list, buckets.Thps3Ps2ParkSources, sourceOwner, ct);
         Thps4PcLevelRows.Apply(list, ct);
         Thug2XbxLevelRows.Apply(list, ct);
@@ -798,9 +798,9 @@ internal static class MeshConverterTabFileScanner
         foreach (var file in EnumerateFiles(inputDir, ct))
         {
             var fileName = Path.GetFileName(file);
-            if (fileName.Equals(P8Ps3ParkSource.PrimaryName, StringComparison.OrdinalIgnoreCase))
+            if (Ps3ParkRows.IsPrimary(fileName))
             {
-                buckets.P8Ps3ParkPackages.Add(file);
+                buckets.Ps3ParkPackages.Add(file);
                 continue;
             }
             if (fileName.Equals("qb.pak.xen", StringComparison.OrdinalIgnoreCase))
@@ -1420,6 +1420,7 @@ internal static class MeshConverterTabFileScanner
                 cancellationToken: cancellationToken);
             var isThawXenSkin = nextGenRoute?.IsExactThawXenSkin == true;
             var isP8Ps3Park = nextGenRoute?.IsP8Ps3Park == true;
+            var isProvingGroundPs3Park = nextGenRoute?.IsProvingGroundPs3Park == true;
             var isThawXenPark = nextGenRoute?.ThawXenParkTextureBank is not null;
             var isLaterXenSkin = nextGenRoute?.IsExactLaterXenSkin == true;
             var isLaterPs3Skin = nextGenRoute?.IsExactLaterPs3Skin == true;
@@ -1511,7 +1512,7 @@ internal static class MeshConverterTabFileScanner
                 ObjectCount = scene.Sectors.Length,
                 MeshCount = pspLevel?.Summary.PrimitiveCount
                             ?? pspMesh?.Summary.PrimitiveCount
-                            ?? (isThps4PcDat || isThawXenSkin || isThawXenPark || isP8Ps3Park || isLaterXenSkin || isLaterPs3Skin
+                            ?? (isThps4PcDat || isThawXenSkin || isThawXenPark || isP8Ps3Park || isProvingGroundPs3Park || isLaterXenSkin || isLaterPs3Skin
                                 ? scene.Sectors.Sum(static sector => sector.Meshes.Length)
                                 : scene.Materials.Length),
                 Source = source,
@@ -1521,7 +1522,8 @@ internal static class MeshConverterTabFileScanner
                 IsThawXenSkin = isThawXenSkin,
                 IsThawXenPark = isThawXenPark,
                 IsP8Ps3Park = isP8Ps3Park,
-                BrowserName = isP8Ps3Park ? P8Ps3ParkSource.Name : null,
+                IsProvingGroundPs3Park = isProvingGroundPs3Park,
+                BrowserName = isP8Ps3Park ? P8Ps3ParkSource.Name : nextGenRoute?.ProvingGroundPs3ParkName,
                 IsLaterXenSkin = isLaterXenSkin,
                 IsLaterPs3Skin = isLaterPs3Skin,
                 XbxSkeletonSelection = pspSkeletonSelection
@@ -1611,7 +1613,7 @@ internal static class MeshConverterTabFileScanner
         public List<string> N64ModelFiles { get; } = [];
         public List<string> GbaLevelFiles { get; } = [];
         public List<string> ZodiacArchives { get; } = [];
-        public List<string> P8Ps3ParkPackages { get; } = [];
+        public List<string> Ps3ParkPackages { get; } = [];
         public List<string> GbcFiles { get; } = [];
         public List<string> GbaModelFiles { get; } = [];
         public List<string> GbaCartridges { get; } = [];

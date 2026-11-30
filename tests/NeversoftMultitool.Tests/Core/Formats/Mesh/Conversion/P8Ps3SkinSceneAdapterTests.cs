@@ -228,6 +228,19 @@ public sealed class P8Ps3SkinSceneAdapterTests(TestPaths paths)
         }
     }
 
+    [CorpusFact]
+    public void ProvingGroundRetailBoardKeepsAllFourOriginalBaseBindings()
+    {
+        var file = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Proving Ground (2007-8-31, PS3 - Final)",
+            "PS3_GAME", "USRDIR", "DATA", "MODELS", "SKATER_MALE", "BOARD_DEFAULT.SKIN.PS3");
+        Assert.SkipWhen(!File.Exists(file), "The original Proving Ground PS3 skateboard is unavailable.");
+        var document = Parse(new FileSystemAssetSource(file));
+        var scene = Adapt(document);
+        Assert.Equal(P8SkinSceneAdapter.ProvingGroundPs3Format, scene.SourceFormat);
+        Assert.Equal(4, scene.Materials.Count);
+        Assert.All(scene.Materials, material => Assert.NotNull(material.Texture));
+    }
+
     private static SourceDocument Parse(AssetSource source) => new MeshModelParser().Parse(new MeshImportRequest
     {
         Source = source,

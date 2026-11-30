@@ -35,187 +35,6 @@ internal static class NextGenVertexDecoder
     }
 
     /// <summary>
-    ///     Exact native Project 8 / Proving Ground skin stream used by Xbox 360
-    ///     and Project 8 PS3. The three
-    ///     descriptor counts at +14/+18/+1C partition the batch headers, in order,
-    ///     into one-, two-, and three-influence groups. The two stored weight lanes
-    ///     are intentionally crossed relative to their byte order: +0E drives
-    ///     palette slot 0, +0C drives slot 1, and class three assigns the residual
-    ///     to slot 2.
-    /// </summary>
-    internal static XbxVertex[] ReadExactLaterSkin(
-        byte[] data,
-        int descriptor,
-        int vertexCount,
-        out int batchCount)
-    {
-        batchCount = 0;
-        if (vertexCount <= 0 || descriptor < 0 || descriptor > data.Length - BufferDescriptorSize)
-        {
-            throw new InvalidDataException("Later native skin has an invalid vertex descriptor");
-        }
-
-        if (DescriptorShape(data, descriptor).DataOffset != BufferDescriptorSize)
-        {
-            throw new InvalidDataException("Later native skin uses an incompatible long descriptor shape");
-        }
-
-        var groupCounts = new int[3];
-        long declaredBatches = 0;
-        for (var group = 0; group < groupCounts.Length; group++)
-        {
-            var raw = ReadUInt32(data, descriptor + 0x14 + group * 4);
-            if (raw > int.MaxValue)
-            {
-                throw new InvalidDataException("Later native skin batch-group count overflows");
-            }
-
-            groupCounts[group] = (int)raw;
-            declaredBatches += raw;
-        }
-
-        // Every batch contributes at least one vertex, so this is both a bound and
-        // a proof that the descriptor cannot make us walk an arbitrary header run.
-        if (declaredBatches <= 0 || declaredBatches > vertexCount)
-        {
-            throw new InvalidDataException(
-                $"Later native skin declares {declaredBatches} batches for {vertexCount} vertices");
-        }
-
-        var vertices = new XbxVertex[vertexCount];
-        var produced = 0;
-        var cursor = descriptor + 0x20;
-        for (var group = 0; group < groupCounts.Length; group++)
-        {
-            var influenceClass = group + 1;
-            for (var inGroup = 0; inGroup < groupCounts[group]; inGroup++)
-            {
-                RequireRange(data, cursor, BatchHeaderSize, "later native skin batch header");
-                var rawBatchVertices = ReadUInt32(data, cursor);
-                if (rawBatchVertices == 0 || rawBatchVertices > (uint)(vertexCount - produced))
-                {
-                    throw new InvalidDataException(
-                        $"Later native skin batch count {rawBatchVertices} exceeds " +
-                        $"the {vertexCount - produced} remaining vertices");
-                }
-
-                var count = (int)rawBatchVertices;
-                var palette0 = data[cursor + 4];
-                var palette1 = data[cursor + 5];
-                var palette2 = data[cursor + 6];
-                if (data[cursor + 7] != 0)
-                {
-                    throw new InvalidDataException("Later native skin palette slot 3 is non-zero");
-                }
-
-                if (influenceClass == 1 && (palette1 != 0 || palette2 != 0))
-                {
-                    throw new InvalidDataException(
-                        "Later native one-influence skin batch has populated spare palette slots");
-                }
-
-                if (influenceClass == 2 && palette2 != 0)
-                {
-                    throw new InvalidDataException(
-                        "Later native two-influence skin batch has a populated spare palette slot");
-                }
-
-                cursor += BatchHeaderSize;
-                RequireRange(
-                    data,
-                    cursor,
-                    checked(count * VertexStride),
-                    "later native skin vertex batch");
-
-                for (var i = 0; i < count; i++)
-                {
-                    var offset = cursor + i * VertexStride;
-                    var position = ReadVec3(data, offset);
-                    if (!float.IsFinite(position.X) ||
-                        !float.IsFinite(position.Y) ||
-                        !float.IsFinite(position.Z))
-                    {
-                        throw new InvalidDataException("Later native skin contains a non-finite position");
-                    }
-
-                    var firstLane = ReadUInt16(data, offset + 0x0C);
-                    var secondLane = ReadUInt16(data, offset + 0x0E);
-                    var laneSum = (uint)firstLane + secondLane;
-                    if (laneSum > ushort.MaxValue)
-                    {
-                        throw new InvalidDataException("Later native skin weight lanes exceed 65535");
-                    }
-
-                    var residual = ushort.MaxValue - laneSum;
-
-                    // The descriptor group states the number of palette slots
-                    // available to the batch, not the number every vertex must
-                    // use. Two-slot vertices may therefore have a zero first lane,
-                    // and three-slot vertices may have a zero first lane or residual.
-                    // The second lane is always populated. The one-slot compiler
-                    // emits only its two canonical encodings, while a full two-lane
-                    // sum is quantized to either 65534 or 65535.
-                    var lanesMatchClass = influenceClass switch
-                    {
-                        1 => (firstLane == 0 && secondLane == ushort.MaxValue) ||
-                             (firstLane == 4 && secondLane == ushort.MaxValue - 5),
-                        2 => secondLane > 0 &&
-                             laneSum >= ushort.MaxValue - 1 &&
-                             secondLane >= firstLane,
-                        3 => secondLane > 0 &&
-                             secondLane >= firstLane &&
-                             secondLane >= residual &&
-                             (uint)firstLane + 3 >= residual &&
-                             firstLane + residual > 0,
-                        _ => false
-                    };
-                    if (!lanesMatchClass)
-                    {
-                        throw new InvalidDataException(
-                            $"Later native skin class {influenceClass} has incompatible " +
-                            $"weight lanes {firstLane}/{secondLane}");
-                    }
-
-                    var weight0 = influenceClass == 1 ? 1f : secondLane / 65535f;
-                    var weight1 = influenceClass >= 2 ? firstLane / 65535f : 0f;
-                    var weight2 = influenceClass == 3
-                        ? residual / 65535f
-                        : 0f;
-
-                    vertices[produced++] = new XbxVertex
-                    {
-                        Position = position,
-                        Normal = UnpackUnitVector(ReadUInt32(data, offset + 0x10)),
-                        HasNormal = true,
-                        Color = Vector4.One,
-                        HasSkinData = true,
-                        BoneIndex0 = palette0,
-                        BoneIndex1 = influenceClass >= 2 ? palette1 : 0,
-                        BoneIndex2 = influenceClass == 3 ? palette2 : 0,
-                        BoneIndex3 = 0,
-                        BoneWeight0 = weight0,
-                        BoneWeight1 = weight1,
-                        BoneWeight2 = weight2,
-                        BoneWeight3 = 0f
-                    };
-                }
-
-                cursor += count * VertexStride;
-                batchCount++;
-            }
-        }
-
-        if (batchCount != declaredBatches || produced != vertexCount)
-        {
-            throw new InvalidDataException(
-                $"Later native skin consumed {batchCount}/{declaredBatches} batches " +
-                $"and {produced}/{vertexCount} vertices");
-        }
-
-        return vertices;
-    }
-
-    /// <summary>
     ///     Strict attribute counterpart to <see cref="ApplyAttributes" />. Native
     ///     Any present attribute block must resolve exactly. The canonical all-zero
     ///     declaration with a null pointer is an authored no-attribute mesh, while
@@ -281,7 +100,7 @@ internal static class NextGenVertexDecoder
     }
 
     /// <summary>
-    ///     Strict Project 8 PS3 counterpart to
+    ///     Strict PS3 counterpart to
     ///     <see cref="ApplyExactXenSkinAttributes" />. The declarations move to
     ///     +0x1E/+0x1F and the block pointer is a raw byte offset into the sibling
     ///     <c>.skiv.ps3</c>; offset zero is valid and must not be treated as null.
@@ -290,7 +109,8 @@ internal static class NextGenVertexDecoder
         byte[] data,
         int record,
         XbxVertex[] vertices,
-        byte[] vram)
+        byte[] vram,
+        bool rgba = false)
     {
         ArgumentNullException.ThrowIfNull(vram);
 
@@ -338,7 +158,7 @@ internal static class NextGenVertexDecoder
 
             if (hasColor)
             {
-                ApplyColor(vram, entry, ref vertices[i]);
+                ApplyColor(vram, entry, ref vertices[i], rgba);
             }
         }
     }
@@ -437,14 +257,6 @@ internal static class NextGenVertexDecoder
         }
 
         return (long)batch * VertexStride <= data.Length - cursor;
-    }
-
-    private static void RequireRange(byte[] data, long offset, long size, string what)
-    {
-        if (offset < 0 || size < 0 || offset > data.Length || size > data.Length - offset)
-        {
-            throw new InvalidDataException($"{what} lies outside the file");
-        }
     }
 
     /// <summary>
@@ -590,12 +402,13 @@ internal static class NextGenVertexDecoder
     ///     its ubiquitous <c>FFFFFFFF</c> is opaque white, unlike THAW's separate
     ///     BGRA /128 fixed-function path.
     /// </summary>
-    private static void ApplyColor(byte[] buffer, int offset, ref XbxVertex vertex)
+    private static void ApplyColor(byte[] buffer, int offset, ref XbxVertex vertex, bool rgba = false)
     {
-        var alpha = buffer[offset];
-        var red = buffer[offset + 1];
-        var green = buffer[offset + 2];
-        var blue = buffer[offset + 3];
+        var colorStart = rgba ? offset : offset + 1;
+        var alpha = buffer[rgba ? offset + 3 : offset];
+        var red = buffer[colorStart];
+        var green = buffer[colorStart + 1];
+        var blue = buffer[colorStart + 2];
         vertex.Color = new Vector4(red / 255f, green / 255f, blue / 255f, alpha / 255f);
         vertex.HasColor = true;
     }

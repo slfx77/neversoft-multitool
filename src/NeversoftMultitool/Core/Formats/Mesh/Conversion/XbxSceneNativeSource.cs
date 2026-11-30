@@ -5,6 +5,7 @@ public sealed record XbxSceneNativeSource(
     MeshChecksumTextureResolver? TextureProvider)
     : ModelNativeSource(ModelSourceKind.XbxScene)
 {
+    internal bool IsProvingGroundPs3Park { get; init; }
     internal bool IsP8Ps3Park { get; init; }
     internal bool IsThawXenPark { get; init; }
 }

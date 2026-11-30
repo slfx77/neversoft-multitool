@@ -194,10 +194,9 @@ public static class NextGenSceneFile
     }
 
     /// <summary>
-    ///     Exact Project 8 PlayStation 3 native-skin classifier. The scene owns
+    ///     Exact Project 8 and Proving Ground PlayStation 3 native-skin classifier. The scene owns
     ///     its position/weight batches while <paramref name="vram" /> owns the raw
-    ///     attribute and index ranges. Proving Ground's incompatible long
-    ///     descriptor never passes this contract.
+    ///     attribute and index ranges. Proving Ground's long descriptor maps each batch vertex to an RSX slot.
     /// </summary>
     public static bool IsLaterPs3Skin(string fileName, byte[] data, byte[] vram)
     {
@@ -291,9 +290,7 @@ public static class NextGenSceneFile
     }
 
     /// <summary>
-    ///     Reads the exact native weighted Project 8 PlayStation 3 skin profile.
-    ///     The ordinary <c>Parse</c> entry point remains the rigid recovery reader
-    ///     and does not publish skin provenance.
+    ///     Reads the exact native weighted Project 8 or Proving Ground PlayStation 3 skin profile.
     /// </summary>
     public static XbxScene ParseLaterPs3Skin(string fileName, byte[] data, byte[] vram)
     {

@@ -6,5 +6,6 @@ public enum XbxNativeSkinProfile
     ThawXen,
     LaterXen,
     LaterPs3,
-    Psp
+    Psp,
+    ProvingGroundPs3
 }

@@ -110,7 +110,8 @@ internal static class PreparedXbxParkSceneAdapter
         skyMeshes = new bool[document.Meshes.Count];
         if (composition is null && (document.NativeSource, sourceFormat) is not
             ((XbxSceneNativeSource { IsThawXenPark: true }, ThawXenParkSceneAdapter.SourceFormat) or
-             (XbxSceneNativeSource { IsP8Ps3Park: true }, P8Ps3ParkSceneAdapter.SourceFormat)))
+             (XbxSceneNativeSource { IsP8Ps3Park: true }, P8Ps3ParkSceneAdapter.SourceFormat) or
+             (XbxSceneNativeSource { IsProvingGroundPs3Park: true }, ProvingGroundPs3ParkSceneAdapter.SourceFormat)))
         {
             return "An original main park scene is required.";
         }
@@ -267,9 +268,13 @@ internal static class PreparedXbxParkSceneAdapter
         var material = document.Materials[primitive.MaterialIndex];
         if (composition is null)
         {
-            return document.NativeSource is XbxSceneNativeSource { IsP8Ps3Park: true }
-                ? P8Ps3ParkSceneAdapter.CheckBaseMaterial(document, primitive.MaterialIndex)
-                : ThawXenParkSceneAdapter.CheckBaseMaterial(document, primitive.MaterialIndex);
+            return document.NativeSource switch
+            {
+                XbxSceneNativeSource { IsP8Ps3Park: true } => P8Ps3ParkSceneAdapter.CheckBaseMaterial(document, primitive.MaterialIndex),
+                XbxSceneNativeSource { IsProvingGroundPs3Park: true } =>
+                    ProvingGroundPs3ParkSceneAdapter.CheckBaseMaterial(document, primitive.MaterialIndex),
+                _ => ThawXenParkSceneAdapter.CheckBaseMaterial(document, primitive.MaterialIndex)
+            };
         }
         if (!material.Unlit || material.NativeMetadata.Any(static value => value is not XbxMaterialRenderMetadata))
         {

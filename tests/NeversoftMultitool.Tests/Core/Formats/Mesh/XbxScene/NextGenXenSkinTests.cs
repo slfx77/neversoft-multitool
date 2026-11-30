@@ -387,17 +387,15 @@ public sealed class NextGenXenSkinTests(TestPaths paths)
     }
 
     [Fact]
-    public void SharedAssetRouter_PgPs3RemainsRejectedWithVramCompanion()
+    public void SharedAssetRouter_LongMarkerAloneDoesNotQualifySkinBatches()
     {
         var vram = BuildPs3Vram(BuildSkin());
-        // The long descriptor is exclusive to PG PS3. Supplying its companion
-        // must still reach the established unreadable-topology refusal.
+        // A long marker on a short Project 8 batch does not supply PG destination indices.
         var pg = BuildSkin();
         WriteUInt32(pg, Descriptor + 0x38, 0xFACEF000);
         WriteUInt32(pg, Descriptor + 0x3C, 0xFACEF001);
-        var rejected = Assert.Throws<InvalidDataException>(() =>
+        Assert.Throws<InvalidDataException>(() =>
             NextGenSceneAssetRouter.Parse("character.skin.ps3", pg, _ => vram));
-        Assert.Contains("Proving Ground", rejected.Message);
     }
 
     [Theory]

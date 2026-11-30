@@ -179,4 +179,12 @@ internal static class NextGenSceneBinary
     {
         return new Vector3(ReadSingle(d, o), ReadSingle(d, o + 4), ReadSingle(d, o + 8));
     }
+
+    internal static void RequireRange(byte[] data, long offset, long size, string what)
+    {
+        if (offset < 0 || size < 0 || offset > data.Length || size > data.Length - offset)
+        {
+            throw new InvalidDataException($"{what} lies outside the file");
+        }
+    }
 }

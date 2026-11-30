@@ -167,7 +167,7 @@ internal static class XbxGeometryWriter
                     .Exists(static metadata => metadata is P8SkinAlphaMetadata);
                 Vector2[]? diffuseUvs = null;
                 var sourceSecondary = shop is not null && xbxMesh.ExtraTexCoords.Length > 0 ? xbxMesh.ExtraTexCoords[0] : null;
-                var ps3Park = xbxMesh.P8Ps3UvDeclarations.HasValue;
+                var ps3Park = xbxMesh.P8Ps3UvDeclarations.HasValue || xbxMesh.ProvingGroundPs3UvDeclarations.HasValue;
                 if (ps3Park)
                 {
                     (diffuseUvs, sourceSecondary) = P8Ps3ParkUvs.Select(xbxMesh, scene.Materials[materialIndex - materialStartIndex]);
@@ -175,7 +175,7 @@ internal static class XbxGeometryWriter
                 var localMaterial = materialIndex - materialStartIndex;
                 var xenDiffuse = scene.NativeSkinProfile == XbxNativeSkinProfile.LaterXen &&
                     (uint)localMaterial < (uint)scene.Materials.Length && scene.Materials[localMaterial].NextGenXen?.DiffuseTextureIndex is not null;
-                var sourceBottomUp = ps3Park || scene.NativeSkinProfile == XbxNativeSkinProfile.LaterPs3 || xenDiffuse;
+                var sourceBottomUp = ps3Park || scene.NativeSkinProfile is XbxNativeSkinProfile.LaterPs3 or XbxNativeSkinProfile.ProvingGroundPs3 || xenDiffuse;
                 var secondaryUvs = sourceSecondary is null ? null : new List<Vector2>();
                 AddXbxTriangles(vertices, indices, influences, xbxMesh, coordinateScale, reverseWinding,
                     sourceBottomUp, textureAlphaOnly, diffuseUvs, sourceSecondary, secondaryUvs);
@@ -364,6 +364,7 @@ internal static class XbxGeometryWriter
         // back to the established rigid output.
         if ((scene.NativeSkinProfile is XbxNativeSkinProfile.LaterXen
                 or XbxNativeSkinProfile.LaterPs3
+                or XbxNativeSkinProfile.ProvingGroundPs3
                 or XbxNativeSkinProfile.Psp)
             && scene.Sectors.Where(static sector => sector.IsSkinned)
                 .SelectMany(static sector => sector.Meshes)

@@ -979,26 +979,21 @@ public class NextGenSceneFileTests(TestPaths paths)
         Assert.Equal(481_499, colorVertices);
     }
 
-    /// <summary>
-    ///     Proving Ground's PS3 build decodes its positions but not its topology, and
-    ///     is declined rather than exported with scrambled triangles. Its geometry
-    ///     passes both the glTF validator and the bounding-sphere gate — the sphere is
-    ///     order-insensitive — so nothing short of an explicit refusal would catch it.
-    /// </summary>
     [CorpusFact]
-    public void ProvingGroundPs3_IsDeclinedForItsUnreadableTopology()
+    public void ProvingGroundPs3_CutsceneReadsPositionOnlyDrawsFromThePairedVramPackage()
     {
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
-        var scenePath = SampleFile(PgPs3,
-            @"PS3_GAME\USRDIR\DATA\COMPRESSED\PS3\CUTSCENES\BAM_MUGGING_MAIN.PAK\cutscene.skin.ps3");
-        var vramPath = SampleFile(PgPs3,
-            @"PS3_GAME\USRDIR\DATA\COMPRESSED\PS3\CUTSCENES\BAM_MUGGING_MAIN.PAK\cutscene.skiv.ps3");
-        Assert.SkipWhen(scenePath == null || vramPath == null,
-            "Proving Ground PS3 cutscene pair not present");
+        const string folder = @"PS3_GAME\USRDIR\DATA\COMPRESSED\PS3\CUTSCENES";
+        var scenePath = SampleFile(PgPs3, folder + @"\BAM_MUGGING_MAIN.PAK\cutscene.skin.ps3");
+        var incorrect = SampleFile(PgPs3, folder + @"\BAM_MUGGING_MAIN.PAK\cutscene.skiv.ps3");
+        var vram = SampleFile(PgPs3, folder + @"\BAM_MUGGING_MAIN_VRAM.PAK\cutscene.skiv.ps3");
+        Assert.SkipWhen(scenePath == null || incorrect == null || vram == null, "Retail cutscene packages unavailable");
 
-        var ex = Assert.Throws<InvalidDataException>(() => NextGenSceneFile.Parse(
-            File.ReadAllBytes(scenePath), File.ReadAllBytes(vramPath)));
-        Assert.Contains("Proving Ground", ex.Message);
+        var data = File.ReadAllBytes(scenePath);
+        Assert.Throws<InvalidDataException>(() => NextGenSceneFile.Parse(data, File.ReadAllBytes(incorrect)));
+        var scene = NextGenSceneFile.Parse(data, File.ReadAllBytes(vram));
+        Assert.Equal(XbxNativeSkinProfile.ProvingGroundPs3, scene.NativeSkinProfile);
+        Assert.Equal([50, 38, 72, 1368, 168, 196], Assert.Single(scene.Sectors).Meshes.Select(mesh => mesh.TriangleCount));
     }
 
     /// <summary>

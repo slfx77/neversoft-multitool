@@ -2654,8 +2654,12 @@ public sealed class MeshModelParser : IModelParser
                     request.CancellationToken),
                 { IsExactThawXenSkin: true } => MeshCompanionResolver.BuildThawXenSkinTextureProvider(
                     request.Source, request.FileName),
+                { IsProvingGroundPs3Park: true } => nextGenRoute.ProvingGroundPs3ParkTextures,
                 { IsP8Ps3Park: true } => nextGenRoute.P8Ps3ParkTextures,
                 { IsExactLaterXenSkin: true } => NextGenSkinTextures.FromXenSkin(request.Source, request.FileName),
+                { IsExactLaterPs3Skin: true, Scene.NativeSkinProfile: XbxNativeSkinProfile.ProvingGroundPs3 } =>
+                    ProvingGroundPs3GlobalTextures.WithGlobals(request.Source, nextGenRoute.Scene,
+                        NextGenSkinTextures.FromPs3Skin(request.Source, request.FileName), false, request.CancellationToken),
                 { IsExactLaterPs3Skin: true } => NextGenSkinTextures.FromPs3Skin(request.Source, request.FileName),
                 _ when isNgc => MeshCompanionResolver.BuildNgcSceneTextureProvider(
                     request.Source, request.OutputStem, request.TexturePath),
@@ -2697,10 +2701,11 @@ public sealed class MeshModelParser : IModelParser
         {
             Name = request.OutputStem,
             SourceKind = ModelSourceKind.XbxScene,
-            PreserveVertexNormals = nextGenRoute?.IsP8Ps3Park == true,
+            PreserveVertexNormals = nextGenRoute is { IsP8Ps3Park: true } or { IsProvingGroundPs3Park: true },
             NativeSource = new XbxSceneNativeSource(scene, textureProvider)
             {
                 IsThawXenPark = nextGenRoute?.ThawXenParkTextureBank is not null,
+                IsProvingGroundPs3Park = nextGenRoute?.IsProvingGroundPs3Park == true,
                 IsP8Ps3Park = nextGenRoute?.IsP8Ps3Park == true
             }
         };

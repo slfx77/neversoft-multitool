@@ -12,13 +12,15 @@ namespace NeversoftMultitool.CLI;
 internal static class NamedParkRenderInput
 {
     internal static bool IsCandidate(string path) => FindThps4Manifest(path) != null || Thug2XbxParkCatalog.FindManifest(path) != null
-        || Thug2XbxPackedParkCatalog.FindScriptPackage(path) != null || P8Ps3ParkSource.FindPrimaryPackage(path) is not null;
+        || Thug2XbxPackedParkCatalog.FindScriptPackage(path) != null || P8Ps3ParkSource.FindPrimaryPackage(path) is not null
+        || ProvingGroundPs3ParkSource.FindPackages(path).Count != 0;
 
     internal static bool IsPspCandidate(string path) => PspRemixParkCatalog.FindLooseSource(path) is not null ||
         PspRemixParkCatalog.FindDisc(path) is not null;
 
-    internal static bool IsScenePackage(string path) => path.EndsWith("scn.prx", StringComparison.OrdinalIgnoreCase)
-        && File.Exists(path) && Thug2XbxPackedParkCatalog.FindScriptPackage(path) != null;
+    internal static bool IsScenePackage(string path) =>
+        File.Exists(path) && (ProvingGroundPs3ParkSource.TryGetRegion(Path.GetFileName(path), out _, out _) ||
+        path.EndsWith("scn.prx", StringComparison.OrdinalIgnoreCase) && Thug2XbxPackedParkCatalog.FindScriptPackage(path) != null);
 
     internal static bool IsThps4Scene(string path) => path.EndsWith(Thps4PcDatSceneFile.SceneSuffix, StringComparison.OrdinalIgnoreCase)
         && Thps4PcDatSceneFile.IsCandidateFileName(path);
@@ -41,9 +43,9 @@ internal static class NamedParkRenderInput
         string path, string? name, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (P8Ps3ParkSource.TryOpen(path, token) is { } ps3)
+        if (Ps3ParkCommand.TryOpenRender(path, name, token) is { } ps3)
         {
-            return P8Ps3ParkCommand.OpenRender(ps3, name, token);
+            return ps3;
         }
         var parks = LevelMeshCommand.FindXbxParks(FindThps4Manifest(path) ?? path, token) ?? [];
         if (parks.Length == 0 && IsPspCandidate(path))
