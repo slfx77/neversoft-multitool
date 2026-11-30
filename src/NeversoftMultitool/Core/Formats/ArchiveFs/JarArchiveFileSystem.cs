@@ -145,6 +145,15 @@ internal sealed class JarArchiveFileSystem : ArchiveFileSystemBase
         Task.Run(operation).GetAwaiter().GetResult();
     }
 
+    internal IArchiveFileSystem OpenJamdat(ArchiveEntry entry, CancellationToken token)
+    {
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return NestedJamdatArchive.Open(this, _archive, entry, token);
+        }
+    }
+
     public override byte[] ReadEntry(ArchiveEntry entry)
     {
         lock (_gate)

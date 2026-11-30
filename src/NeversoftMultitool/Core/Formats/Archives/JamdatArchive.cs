@@ -282,22 +282,10 @@ public static class JamdatArchive
         foreach (var candidate in Directory.EnumerateFiles(directory))
         {
             var name = Path.GetFileName(candidate);
-            if (!name.StartsWith("game.", StringComparison.OrdinalIgnoreCase))
+            var index = GetChunkIndex(name, chunkCount);
+            if (index < 0)
             {
                 continue;
-            }
-
-            var suffix = name.AsSpan(5);
-            if (suffix.IsEmpty || !ContainsOnlyDigits(suffix))
-            {
-                continue;
-            }
-
-            if (!int.TryParse(suffix, NumberStyles.None, CultureInfo.InvariantCulture, out var index) ||
-                index >= chunkCount ||
-                !suffix.SequenceEqual(index.ToString(CultureInfo.InvariantCulture).AsSpan()))
-            {
-                throw new InvalidDataException($"Unexpected JAMDAT companion '{name}'.");
             }
 
             if (chunkPaths[index] != null)
@@ -628,7 +616,7 @@ public static class JamdatArchive
         return entries;
     }
 
-    private static (int ChunkSize, int TotalLength) ReadHeader(ReadOnlySpan<byte> data)
+    internal static (int ChunkSize, int TotalLength) ReadHeader(ReadOnlySpan<byte> data)
     {
         if (data.Length < 8)
         {
@@ -684,6 +672,20 @@ public static class JamdatArchive
     internal static bool IsFirstChunk(string path)
     {
         return string.Equals(Path.GetFileName(path), "game.0", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Returns the canonical numeric index, ignores unrelated names and rejects aliases or extra chunks.</summary>
+    internal static int GetChunkIndex(string name, int chunkCount)
+    {
+        if (!name.StartsWith("game.", StringComparison.OrdinalIgnoreCase))
+            return -1;
+        var suffix = name.AsSpan(5);
+        if (suffix.IsEmpty || !ContainsOnlyDigits(suffix))
+            return -1;
+        if (!int.TryParse(suffix, NumberStyles.None, CultureInfo.InvariantCulture, out var index) ||
+            index >= chunkCount || !suffix.SequenceEqual(index.ToString(CultureInfo.InvariantCulture).AsSpan()))
+            throw new InvalidDataException($"Unexpected JAMDAT companion '{name}'.");
+        return index;
     }
 
     private static bool ContainsOnlyDigits(ReadOnlySpan<char> text)

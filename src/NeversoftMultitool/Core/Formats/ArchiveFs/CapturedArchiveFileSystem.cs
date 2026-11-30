@@ -36,7 +36,7 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
     /// <param name="primary">The stable raw or decoded coordinates retained by the input owner.</param>
     /// <param name="inputOwner">The existing owner retaining every private cursor through retryable retirement.</param>
     /// <param name="companion">The exact selected PAK companion coordinates, or null when none was admitted.</param>
-    private CapturedArchiveFileSystem(IArchiveFileSystem parent, ArchiveEntry entry, ArchiveAssetType type, List<ArchiveEntry> entries,
+    internal CapturedArchiveFileSystem(IArchiveFileSystem parent, ArchiveEntry entry, ArchiveAssetType type, List<ArchiveEntry> entries,
         Stream primary, MediaInputOwner inputOwner, Stream? companion = null)
         : base($"{parent.DisplayPath}::{entry.FullName}", parent.ContainerPath, type,
             parent.NestingDepth + 1, entries, parent)

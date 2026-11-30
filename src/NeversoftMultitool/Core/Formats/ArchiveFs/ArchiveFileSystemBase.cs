@@ -154,14 +154,16 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
             }
         }
 
-        if (ext is ".raw" or ".dat" or ".dz")
+        if (ext is ".raw" or ".dat" or ".dz" or ".0")
         {
             try
             {
+                if (ext == ".0")
+                    return this is JarArchiveFileSystem jar ? jar.OpenJamdat(entry, cancellationToken) : null;
                 return CapturedArchiveFileSystem.OpenNested(this, entry, cancellationToken);
             }
-            catch (Exception failure) when (failure is InvalidDataException or IOException or ArgumentException
-                                               or OverflowException
+            catch (Exception failure) when ((failure is InvalidDataException or IOException or ArgumentException or OverflowException ||
+                                             (ext == ".0" && failure is NotSupportedException))
                 && AssetInputRetirement.GetRetirement(failure, "ArchiveFileSystemBase.NestedMobileRetirement",
                     [[StreamingMediaProcess.RetirementDataKey], ["SeekableInputSnapshot.InputRetirement"]], []) is null)
             {
