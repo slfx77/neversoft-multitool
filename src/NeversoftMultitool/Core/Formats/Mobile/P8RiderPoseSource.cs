@@ -28,7 +28,6 @@ internal sealed class P8RiderPoseSource : IJ2meRiderPoseSource
     internal static P8RiderPoseSource? TryOpen(AssetSource package, CancellationToken token) =>
         P8PoseAssemblyFile.TryRead(package, token) is { } file ? new P8RiderPoseSource(file) : null;
 
-    internal string ProtectedPath => _file.SourcePaths[0];
     public IReadOnlyList<int> ClipIds { get; }
     public int DefaultClipId => 3;
     public int DefaultPhase => 0;

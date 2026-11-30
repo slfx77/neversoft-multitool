@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: 0BSD
-using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Gbc;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
@@ -29,11 +28,9 @@ internal static class GbcActorThumbnailExport
             {
                 provingGround.SavePng(target, ImageThumbnailFitter.Fit(provingGround.RenderDefault(token), size, token), token);
             }
-            else if (P8RiderThumbnailSource.TryRender(install, token) is { } project8)
+            else if (P8RiderThumbnailSource.TryOpen(install, token) is { } project8)
             {
-                var image = ImageThumbnailFitter.Fit(project8.Image, size, token);
-                TransactionalOutputFile.WriteTransactionally(target, [project8.ProtectedPath],
-                    temporary => File.WriteAllBytes(temporary, PngExporter.Encode(image, token)), token);
+                project8.SavePng(target, ImageThumbnailFitter.Fit(project8.RenderDefault(token), size, token), token);
             }
             else
             {
