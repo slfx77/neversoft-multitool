@@ -33,6 +33,12 @@ internal static class SkaterSelectArtwork
     internal static DecodedImage Read(MeshFileEntry entry, int? size, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        if (entry.PgRiderPackageHash is not null)
+        {
+            var rider = PgRiderRows.Open(entry, token);
+            var image = rider.RenderDefault(token);
+            return size is { } extent ? ImageThumbnailFitter.Fit(image, extent, token) : image;
+        }
         if (entry.GbcSelectCard is not { } card) return PspRemixSkaterRows.Read(entry, size, token);
         return size is { } pixels ? ImageThumbnailFitter.Fit(card.Image, pixels, token) : card.Image;
     }

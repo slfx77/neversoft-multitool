@@ -271,6 +271,17 @@ The THPS4 handset release has two 176×208 scenes. Open its JAR or extracted ins
 
 Downhill Jam uses textured 3D models. Run `mesh level "<install or JAR>"` to list its ten tracks, then `mesh level "<install or JAR>" cn_01 --format blend -o "<directory>"` to export the selected course. The companion `cn_01_sky.blend` contains the sky that follows the game camera. Both Blender and GLB exports read the model documents directly.
 
+## Proving Ground J2ME rider
+
+In Models, an admitted Proving Ground J2ME package exposes a Rider row. Choose
+an original clip and keyframe, or enter a phase to inspect the interpolated
+pose. PNG export saves the displayed frame at its native pixel dimensions.
+`generate-actor-thumbnails "<install or JAR>" -o portraits` exports the same
+opening pose used in the Models gallery. A ZIP with one original JAR also works.
+The pose source rendered a visible opening pose for all 63 catalogued retail
+packages. Two nested JARs produced the same selected pixels as their standalone
+copies and the existing CLI. The Models desktop check is pending. [Proving Ground animation](formats/mobile-pg-animation.md)
+
 ## Tony Hawk's Pro Skater on N-Gage
 
 The Levels folder scan now looks for the original `game_data.dz` and lists the geometry regions registered by the supplied game’s trigger scripts. Preview and export use the original archive entries. For Roswell’s two-player geometry, the ordinary object-bank preview can now resolve textures from `SkRos_L.psx`, the library that the original startup script loads.

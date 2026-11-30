@@ -424,6 +424,15 @@ internal sealed class MeshConverterTabBatchRunner(
         IReadOnlyDictionary<string, bool>? visibility, bool includeLevelObjects, XbxSkeletonSelection? skeleton,
         bool includeCollision, MeshPendingNativeCapture? selectedActor, Action<string> onPublished, CancellationToken token)
     {
+        if (entry.PgRiderPackageHash is not null)
+        {
+            var rider = PgRiderRows.Open(entry, token);
+            var image = rider.RenderDefault(token);
+            var path = Path.Combine(directory, stem + ".png");
+            rider.SavePng(path, image, token);
+            onPublished(path);
+            return true;
+        }
         if (entry.IsArtworkOnlySkater)
         {
             var image = SkaterSelectArtwork.Read(entry, null, token);

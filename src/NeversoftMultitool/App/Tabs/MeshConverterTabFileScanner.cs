@@ -103,8 +103,8 @@ internal static class MeshConverterTabFileScanner
         var thawLevels = new ThawJ2MeLevelCatalog();
         foreach (var package in buckets.HandsetJarFiles)
         {
-            foreach (var level in pgLevels.Read(new FileSystemAssetSource(package), ct))
-                results.Add(J2MeLevelRow(level, inputDir));
+            foreach (var row in ReadPgJ2MeRows(pgLevels, new FileSystemAssetSource(package), inputDir, ct))
+                results.Add(row);
             if (!ThawJ2MeLevelCatalog.ContainsScenes(package, ct) ||
                 sourceOwner.OpenFolderArchive(package, ct, ".jar", ArchiveAssetType.Jar) is not { } jar)
             {
@@ -639,6 +639,16 @@ internal static class MeshConverterTabFileScanner
         };
     }
 
+    private static IEnumerable<MeshFileEntry> ReadPgJ2MeRows(PgJ2MeLevelCatalog catalog, AssetSource package,
+        string? folder, CancellationToken token)
+    {
+        var levels = catalog.Read(package, token, out var originalPackageHash);
+        foreach (var level in levels)
+            yield return J2MeLevelRow(level, folder);
+        if (originalPackageHash is not null)
+            yield return PgRiderRows.Create(package, originalPackageHash);
+    }
+
     /// <summary>
     ///     Breadth-first walk over an archive and its nested archives, returning
     ///     scan candidates plus the .iskin.ps2 stem set across ALL levels. Only
@@ -682,8 +692,9 @@ internal static class MeshConverterTabFileScanner
                     .Concat(ThugGameMidletLevelCatalog.ReadArchive(backend, ct))
                     .Concat(ThugScreenLevelCatalog.ReadArchive(backend, ct))
                     .Concat(p8Levels.ReadArchive(backend, ct))
-                    .Concat(package is null ? [] : pgLevels.Read(package, ct))
                     .Select(level => J2MeLevelRow(level, null)));
+                if (package is not null)
+                    parkRows.AddRange(ReadPgJ2MeRows(pgLevels, package, null, ct));
             }
             if (backend.Type == ArchiveAssetType.Zodiac)
             {

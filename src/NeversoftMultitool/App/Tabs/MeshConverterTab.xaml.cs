@@ -44,6 +44,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private readonly MeshConverterTabBatchRunner _batchRunner;
     private readonly ObservableCollection<MeshFileEntry> _items = [];
     private readonly MeshBrowserPresentation _browser;
+    private readonly PgRiderPosePreview _pgRiderPreview;
     private readonly HashSet<Task> _browserTasks = [];
     private readonly MeshConverterTabOperationCoordinator _operationCoordinator;
     private readonly MeshExportWorkflow _exportWorkflow;
@@ -94,6 +95,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             FilesTableHost, "Models", ReportBrowserFailure);
         _browser.PreviewRequested += Browser_PreviewRequested;
         _browser.ChecksChanged += Browser_ChecksChanged;
+        _pgRiderPreview = new PgRiderPosePreview(PgRiderControls, PgRiderClip, PgRiderKey, PgRiderPhase, PgRiderMirror,
+            PgRiderUnavailable, SkaterSelectPortrait, StartBrowserTask, UpdateRenderButtons);
 
         _animPanel = new MeshConverterTabAnimationPanel(
             AnimDiscoveryStatusText,
@@ -451,6 +454,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         _browser.ChecksChanged -= Browser_ChecksChanged;
         UserSettings.Changed -= OnUserSettingsChanged;
         ModelViewer.ModelLoaded -= ModelViewer_ModelLoaded;
+        ClearSkaterSelectPortrait();
         UnregisterPropertyChangedCallback(VisibilityProperty, _previewVisibilityToken);
         if (_preview is not null)
         {
@@ -1585,6 +1589,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
     private void ClearSkaterSelectPortrait()
     {
+        _pgRiderPreview.Clear();
         if (SkaterSelectPortrait.Visibility == Visibility.Visible)
         {
             SkaterSelectPortrait.Clear();
@@ -1636,6 +1641,20 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         var xbxSkeletonSelection = entry.XbxSkeletonSelection;
         ApplyXbxSkeletonControlState();
         ResetVisibilityGroups(entry);
+        if (entry.PgRiderPackageHash is not null && entry.SourceLifetime is { } riderOwner)
+        {
+            _animPanel.Reset(DocumentText.Resource("Models.PgRider.Inspector"));
+            await using var lease = riderOwner.AcquireLease();
+            if (await _pgRiderPreview.LoadAsync(entry, () => IsPreviewCurrent(entry, generation),
+                    riderOwner.Snapshot.CancellationToken) && IsPreviewCurrent(entry, generation))
+            {
+                ModelViewer.Visibility = Visibility.Collapsed;
+                SkaterSelectPortrait.Visibility = Visibility.Visible;
+                UpdateRenderButtons();
+                UpdateSurfaceAnimationToggleAvailability();
+            }
+            return;
+        }
         if (entry.IsArtworkOnlySkater && entry.SourceLifetime is { } portraitOwner)
         {
             _animPanel.Reset(DocumentText.Resource("Models.Animation.NoSkeleton"));
@@ -2556,6 +2575,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         RenderPngButton.IsEnabled = hasGlb || checkedCount > 0 || selectedEntry?.IsArtworkOnlySkater == true;
         if (selectedEntry?.IsArtworkOnlySkater == true)
         {
+            if (selectedEntry.PgRiderPackageHash is not null &&
+                (checkedCount == 0 || checkedCount == 1 && selectedEntry.IsChecked))
+                RenderPngButton.IsEnabled = _pgRiderPreview.CanExport(selectedEntry);
             RenderGifButton.IsEnabled = false;
             return;
         }
@@ -2578,6 +2600,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         if (selectedEntry is { IsArtworkOnlySkater: true, SelectArtworkId: { } artworkId } &&
             (checkedEntries.Count == 0 || checkedEntries.Count == 1 && ReferenceEquals(checkedEntries[0], selectedEntry)))
         {
+            if (selectedEntry.PgRiderPackageHash is not null)
+            {
+                await _pgRiderPreview.SaveDisplayedAsync(selectedEntry, status);
+                return;
+            }
             var path = await status.PickSaveFileAsync(artworkId, "PNG image", [".png"], CancellationToken.None);
             if (!_disposed && path is not null)
             {

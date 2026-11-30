@@ -12,9 +12,11 @@ internal sealed class PgJ2MeLevelCatalog
     private AssetSource? _activePackage;
     private PgSceneSource? _activeScene;
 
-    internal IReadOnlyList<HandsetLevel2DSource> Read(AssetSource package, CancellationToken token)
+    internal IReadOnlyList<HandsetLevel2DSource> Read(AssetSource package, CancellationToken token,
+        out string? originalPackageHash)
     {
         token.ThrowIfCancellationRequested();
+        originalPackageHash = null;
         try
         {
             if (PgSceneSource.ReadOriginalAreaIndex(package, token) is not { } index)
@@ -33,6 +35,7 @@ internal sealed class PgJ2MeLevelCatalog
                     renderToken => Render(package, index.PackageHash, selectedArea, renderToken), memberSelection: key);
             }
 
+            originalPackageHash = index.PackageHash;
             return levels;
         }
         catch (Exception error) when ((error is IOException or InvalidDataException or NotSupportedException
