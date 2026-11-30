@@ -100,10 +100,35 @@ internal static class MeshConverterTabFileScanner
                 results.Add(J2MeLevelRow(level, inputDir));
         }
         var pgLevels = new PgJ2MeLevelCatalog();
+        var thawLevels = new ThawJ2MeLevelCatalog();
         foreach (var package in buckets.HandsetJarFiles)
         {
             foreach (var level in pgLevels.Read(new FileSystemAssetSource(package), ct))
                 results.Add(J2MeLevelRow(level, inputDir));
+            if (!ThawJ2MeLevelCatalog.ContainsScenes(package, ct) ||
+                sourceOwner.OpenFolderArchive(package, ct, ".jar", ArchiveAssetType.Jar) is not { } jar)
+            {
+                continue;
+            }
+
+            foreach (var primary in jar.Entries.Where(entry => JamdatArchive.IsFirstChunk(entry.Name)))
+            {
+                if (sourceOwner.OpenNested(jar, primary, ct) is not { } nested)
+                {
+                    continue;
+                }
+
+                foreach (var level in thawLevels.ReadArchive(jar, primary, nested.FileSystem, ct))
+                    results.Add(J2MeLevelRow(level, null));
+            }
+        }
+        foreach (var game in buckets.JamdatFiles)
+        {
+            if (sourceOwner.OpenFolderArchive(game, ct, ".0", ArchiveAssetType.Jamdat) is { } archive)
+            {
+                foreach (var level in thawLevels.ReadLoose(game, archive.FileSystem, ct))
+                    results.Add(J2MeLevelRow(level, inputDir));
+            }
         }
         foreach (var level in Thps4J2MeLevel2DSource.ReadFolder(inputDir, ct)
                      .Concat(ThugGameMidletLevelCatalog.ReadFolder(inputDir, ct))
@@ -629,6 +654,12 @@ internal static class MeshConverterTabFileScanner
         var iskinStems = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var p8Levels = new P8J2MeLevelCatalog();
         var pgLevels = new PgJ2MeLevelCatalog();
+        var thawLevels = new ThawJ2MeLevelCatalog();
+        if (root.Type == ArchiveAssetType.Jamdat && root.FileSystem.Parent is null)
+        {
+            parkRows.AddRange(thawLevels.ReadLoose(root.ArchivePath, root.FileSystem, ct)
+                .Select(level => J2MeLevelRow(level, null)));
+        }
         var pending = new Queue<(ArchiveAssetBackend Backend, AssetSource? Package)>();
         pending.Enqueue((root, root.Type == ArchiveAssetType.Jar && root.FileSystem.Parent is null
             ? new FileSystemAssetSource(root.ArchivePath) : null));
@@ -703,6 +734,11 @@ internal static class MeshConverterTabFileScanner
                 if (nested != null)
                 {
                     children.Add((backend, archiveEntry), nested);
+                    if (nested.Type == ArchiveAssetType.Jamdat)
+                    {
+                        parkRows.AddRange(thawLevels.ReadArchive(backend, archiveEntry, nested.FileSystem, ct)
+                            .Select(level => J2MeLevelRow(level, null)));
+                    }
                     if (ReferenceEquals(backend, root))
                     {
                         skaterIdle ??= Thps3SkaterIdleSource.FindNestedIdle(backend, archiveEntry, nested);
@@ -834,6 +870,11 @@ internal static class MeshConverterTabFileScanner
             if (EndsWith(fileName, ".jar"))
             {
                 buckets.HandsetJarFiles.Add(file);
+                continue;
+            }
+            if (JamdatArchive.IsFirstChunk(fileName))
+            {
+                buckets.JamdatFiles.Add(file);
                 continue;
             }
             if (Ps3ParkRows.IsPrimary(fileName))
@@ -1653,6 +1694,7 @@ internal static class MeshConverterTabFileScanner
         public List<string> ZodiacArchives { get; } = [];
         public List<string> HandsetCanvasFiles { get; } = [];
         public List<string> HandsetJarFiles { get; } = [];
+        public List<string> JamdatFiles { get; } = [];
         public List<string> Ps3ParkPackages { get; } = [];
         public List<string> GbcFiles { get; } = [];
         public List<string> GbaModelFiles { get; } = [];

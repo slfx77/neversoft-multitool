@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Archives;
 
 namespace NeversoftMultitool.Core.Formats.Mobile;
@@ -33,27 +34,54 @@ public sealed class ThawGraphBundleFile
             throw Invalid("Bundle or loader class exceeds its input bound");
         }
 
-        var loaderSha = Convert.ToHexStringLower(SHA256.HashData(loaderClass));
-        var profile = loaderSha switch
-        {
-            "01bde93501fb395c1a2278bcbc06240e409703350754be6bbd12b5d4550b632b" => "1.2.67",
-            "6fefd9d5c277118924b124f732bf14b484e2e6c6ed66f5e66d0ad520cd6d35ca" => "1.0.83",
-            _ => throw new NotSupportedException(
-                "THAW graph resolution requires one of the two audited i.class SHA-256 profiles.")
-        };
+        var loader = IdentifyLoader(loaderClass);
         if (languageCode is < 3 or > 8)
         {
             throw new ArgumentOutOfRangeException(nameof(languageCode));
         }
 
-        var entries = JamdatArchive.GetFileList(joined);
-        var newer = profile == "1.2.67";
-        if (entries.Count != (newer ? 42 : 41))
+        return ParseMembers(loader, JamdatArchive.GetFileList(joined),
+            entry => joined.AsSpan(checked((int)entry.Offset), checked((int)entry.Size)).ToArray(),
+            languageCode, token);
+    }
+
+    internal static ThawGraphBundleFile Parse(IArchiveFileSystem bundle, byte[] loaderClass, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (bundle.Type != ArchiveAssetType.Jamdat)
+        {
+            throw Invalid("THAW graph resolution requires original JAMDAT member coordinates");
+        }
+
+        return ParseMembers(IdentifyLoader(loaderClass), bundle.Entries, bundle.ReadEntry, 7, token);
+    }
+
+    internal static (string Profile, string LoaderSha, int MemberCount) IdentifyLoader(byte[] loaderClass)
+    {
+        if (loaderClass.Length > 1024 * 1024)
+        {
+            throw Invalid("Loader class exceeds its input bound");
+        }
+
+        var sha = Convert.ToHexStringLower(SHA256.HashData(loaderClass));
+        return sha switch
+        {
+            "01bde93501fb395c1a2278bcbc06240e409703350754be6bbd12b5d4550b632b" => ("1.2.67", sha, 42),
+            "6fefd9d5c277118924b124f732bf14b484e2e6c6ed66f5e66d0ad520cd6d35ca" => ("1.0.83", sha, 41),
+            _ => throw new NotSupportedException(
+                "THAW graph resolution requires one of the two audited i.class SHA-256 profiles.")
+        };
+    }
+
+    private static ThawGraphBundleFile ParseMembers((string Profile, string LoaderSha, int MemberCount) loader,
+        IReadOnlyList<ArchiveEntry> entries, Func<ArchiveEntry, byte[]> readEntry, int languageCode, CancellationToken token)
+    {
+        if (entries.Count != loader.MemberCount)
         {
             throw Invalid("Graph count disagrees with the audited loader profile");
         }
 
-        var (keys, dependencies) = ResourceMap(newer, languageCode);
+        var (keys, dependencies) = ResourceMap(loader.MemberCount == 42, languageCode);
         var graphs = new ThawGraphFile?[entries.Count];
         var visiting = new HashSet<int>();
         long pixels = 0, pngBytes = 0, integers = 0, nodes = 0, references = 0, fields = 0;
@@ -62,7 +90,7 @@ public sealed class ThawGraphBundleFile
             Load(index);
         }
 
-        return new ThawGraphBundleFile(profile, loaderSha, languageCode, keys,
+        return new ThawGraphBundleFile(loader.Profile, loader.LoaderSha, languageCode, keys,
             graphs.Select(graph => graph!).ToArray());
 
         ThawGraphFile Load(int index)
@@ -84,8 +112,7 @@ public sealed class ThawGraphBundleFile
                 tables.Add(new ThawGraphExternalTable(member, Load(member).RootObjects));
             }
 
-            var entry = entries[index];
-            var data = joined.AsSpan(checked((int)entry.Offset), checked((int)entry.Size)).ToArray();
+            var data = readEntry(entries[index]);
             var graph = ThawGraphFile.ParseResolved(data, index, tables,
                 Math.Max(1, checked(16 * 1024 * 1024 - (int)pixels)),
                 Math.Max(1, checked(64 * 1024 * 1024 - (int)pngBytes)),
