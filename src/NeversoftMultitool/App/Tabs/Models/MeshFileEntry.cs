@@ -69,7 +69,7 @@ public class MeshFileEntry : BaseFileEntry
     /// <summary>An original 2D frontend select image, independent of skinned model and rig admission.</summary>
     internal PspRemixSkaterPortraits.Actor? PspRemixPortrait { get; init; }
 
-    internal GbcThps2SkaterCards.Actor? GbcSelectCard { get; init; }
+    internal GbcSkaterCards.Actor? GbcSelectCard { get; init; }
     internal string? SelectArtworkId => GbcSelectCard?.Id ?? PspRemixPortrait?.Id;
     internal bool IsArtworkOnlySkater => GbcSelectCard is not null || PspRemixPortrait is { Model: null };
 

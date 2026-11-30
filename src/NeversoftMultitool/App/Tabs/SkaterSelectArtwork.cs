@@ -10,10 +10,10 @@ internal static class SkaterSelectArtwork
 {
     internal static IEnumerable<MeshFileEntry> GbcRows(AssetSource source, CancellationToken token)
     {
-        IReadOnlyList<GbcThps2SkaterCards.Actor> cards;
+        IReadOnlyList<GbcSkaterCards.Actor> cards;
         try
         {
-            cards = GbcThps2SkaterCards.Read(source, token);
+            cards = GbcSkaterCards.Read(source, token);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
