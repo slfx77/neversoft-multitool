@@ -11,9 +11,10 @@ namespace NeversoftMultitool.Core.Formats.GsDump;
 internal static class GsTextureSampler
 {
     /// <summary>
-    ///     Samples the texture at normalised coordinates with the context's CLAMP wrap modes. TEX1 selects bilinear
-    ///     filtering when MMAG is 1, MMIN is 1 or MMIN has bit 2 set; otherwise the nearest texel is taken. No level
-    ///     of detail is computed. Alpha is the texel's when TEX0.TCC is 1, else 255.
+    ///     Samples the texture at normalised coordinates with the context's CLAMP wrap modes.
+    ///     MMAG selects the filter when MXL is zero. With mip levels, this sampler allows either
+    ///     declared linear filter because it does not compute a level of detail.
+    ///     Alpha is the texel's when TEX0.TCC is 1, else 255.
     /// </summary>
     internal static (float R, float G, float B, float A) Sample(
         GsTexture texture,
@@ -24,7 +25,7 @@ internal static class GsTextureSampler
         var tex1 = new GsTex1(context.Tex1);
         var clamp = new GsClamp(context.Clamp);
         var useTextureAlpha = new GsTex0(context.Tex0).Tcc == 1;
-        var bilinear = tex1.Mmag == 1 || tex1.Mmin == 1 || (tex1.Mmin & 4) != 0;
+        var bilinear = tex1.Mmag == 1 || (tex1.Mxl != 0 && (tex1.Mmin == 1 || (tex1.Mmin & 4) != 0));
         if (!bilinear)
         {
             var column = NearestTexel(u, texture.Width, clamp.Wms, clamp.MinU, clamp.MaxU);
