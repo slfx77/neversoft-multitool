@@ -159,6 +159,15 @@ public sealed class NgageStartupSelectionTests(TestPaths paths)
             IncludeLevelObjects = true,
             CancellationToken = TestContext.Current.CancellationToken
         });
+        var boundBankTextures = browserScene.Nodes
+            .Where(node => node.Name.StartsWith("objects_", StringComparison.Ordinal) && node.MeshIndex.HasValue)
+            .SelectMany(node => browserScene.Meshes[node.MeshIndex!.Value].Primitives)
+            .Where(primitive => primitive.MaterialIndex >= 0)
+            .Select(primitive => browserScene.Materials[primitive.MaterialIndex].TextureIndex)
+            .OfType<int>()
+            .Distinct()
+            .Select(index => browserScene.Textures[index])
+            .ToArray();
         Assert.Equal(3, hashes.Length);
         foreach (var hash in hashes)
         {
@@ -168,8 +177,9 @@ public sealed class NgageStartupSelectionTests(TestPaths paths)
             Assert.NotNull(expected);
             var png = ImageWriter.WritePngToMemory(expected.Value.Width, expected.Value.Height, expected.Value.Rgba);
             Assert.Equal(png, selected(hash));
-            Assert.Contains(browserScene.Textures, texture =>
-                texture.NativeChecksum == hash && texture.PngBytes is { } bytes && bytes.AsSpan().SequenceEqual(png));
+            // The material writer converts the raw STP palette markers for each face.
+            // Test the exact source bytes above and the bank primitive's binding here.
+            Assert.Contains(boundBankTextures, texture => texture.NativeChecksum == hash && texture.PngBytes is { Length: > 0 });
         }
     }
 
