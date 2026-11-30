@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: 0BSD
-"""Retain editable retail PS3 water inputs without changing the connected surface."""
+"""Pack editable Proving Ground PS3 sampler inputs alongside the connected surface."""
 import os
 import tempfile
 
@@ -9,7 +9,7 @@ import bpy
 def _packed_image(data, name):
     # The source PNG already contains decoded channel bytes. Packing that PNG directly
     # avoids Blender's display transform, generated-image encoding and alpha synthesis.
-    fd, path = tempfile.mkstemp(prefix="nmt-water-", suffix=".png")
+    fd, path = tempfile.mkstemp(prefix="nmt-ps3-image-", suffix=".png")
     try:
         with os.fdopen(fd, "wb") as stream:
             stream.write(data)
@@ -34,13 +34,23 @@ def retain_water_inputs(material, source, read_bytes):
         name: values[0] if len(values) == 1 else values
         for name, values in source["Parameters"].items()
     }
+    _sampler_frame(material, source, read_bytes, "WaterCubeRefraction", "2858C985",
+                   "WaterCubeRefraction | PS3 source images (mip 0)")
+
+
+def retain_skin_layers(material, source, read_bytes):
+    _sampler_frame(material, source, read_bytes, "SkinShader_VertexColor_Pass1_Pass2_Pass3", "E577E1E5",
+                   "PS3 diffuse layers | source channels (mip 0)")
+
+
+def _sampler_frame(material, source, read_bytes, template, shader, label):
     nodes = material.node_tree.nodes
     active = nodes.active
     frame = nodes.new("NodeFrame")
-    frame.label = "WaterCubeRefraction | PS3 source images (mip 0)"
-    frame.name = "WaterCubeRefraction inputs"
+    frame.label = label
+    frame.name = template + " inputs"
     frame["material_checksum"] = source["MaterialChecksum"]
-    frame["shader_checksum"] = "2858C985"
+    frame["shader_checksum"] = shader
     frame.location = (min((n.location.x for n in nodes if n != frame), default=0.0), -900.0)
     frame.select = False
     loaded = {}
@@ -59,6 +69,10 @@ def retain_water_inputs(material, source, read_bytes):
         node["texture_checksum"] = checksum
         if face:
             node["cube_face"] = face
+        if "UvInput" in sampler:
+            uv_input = sampler["UvInput"]
+            node["uv_input"] = uv_input
+            node.label = f"{role} | unit {unit} | UVIn {uv_input}"
         path = sampler.get("PngPath")
         if path:
             if path not in loaded:
