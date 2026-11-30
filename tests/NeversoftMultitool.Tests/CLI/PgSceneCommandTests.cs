@@ -200,8 +200,9 @@ public sealed class PgSceneCommandTests(TestPaths paths)
             JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "MobilePgSceneSources.json")));
         var row = golden.RootElement.GetProperty("variants").EnumerateArray().Single(item =>
             item.GetProperty("package").GetString()!.StartsWith(prefix, StringComparison.Ordinal));
-        var original = MobileCorpus.Package(paths.SampleBuildsDir, row.GetProperty("package").GetString()!,
-            row.GetProperty("outputPath").GetString()!);
+        var package = row.GetProperty("package").GetString()!;
+        var original = MobileCorpus.Package(paths.SampleBuildsDir, package,
+            row.TryGetProperty("outputPath", out var legacyDirectory) ? legacyDirectory.GetString() : null);
         var temporary =
             Path.GetFullPath(Path.Combine(Path.GetTempPath(), "pg-command-" + Guid.NewGuid().ToString("N")));
         Directory.CreateDirectory(temporary);
@@ -210,7 +211,7 @@ public sealed class PgSceneCommandTests(TestPaths paths)
             var input = Path.Combine(temporary, "original.jar");
             File.Copy(original, input);
             action(input, Path.Combine(temporary, "export"));
-            Assert.Equal(row.GetProperty("package").GetString(), Hash(File.ReadAllBytes(original)));
+            Assert.Equal(package, Hash(File.ReadAllBytes(original)));
         }
         finally
         {

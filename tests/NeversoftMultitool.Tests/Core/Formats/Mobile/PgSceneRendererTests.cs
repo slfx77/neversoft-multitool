@@ -115,9 +115,11 @@ public sealed class PgSceneRendererTests(TestPaths paths)
 
     private PgSceneSource Read(JsonElement row)
     {
-        var source = PgSceneSource.Read(MobileCorpus.Package(paths.SampleBuildsDir, row.GetProperty("package").GetString()!,
-            row.GetProperty("outputPath").GetString()!));
-        Assert.Equal(row.GetProperty("package").GetString(), source.PackageSha256);
+        var package = row.GetProperty("package").GetString()!;
+        var original = MobileCorpus.Package(paths.SampleBuildsDir, package,
+            row.TryGetProperty("outputPath", out var legacyDirectory) ? legacyDirectory.GetString() : null);
+        var source = PgSceneSource.Read(original);
+        Assert.Equal(package, source.PackageSha256);
         Assert.True(source.IsKnownOriginalPackage);
         return source;
     }
