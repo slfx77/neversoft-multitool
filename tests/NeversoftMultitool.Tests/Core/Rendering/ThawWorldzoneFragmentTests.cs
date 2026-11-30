@@ -102,6 +102,12 @@ public sealed class ThawWorldzoneFragmentTests
         Assert.Equal(expected, colour);
         draw.Shade(0.52f, 0, 0, 0, ref colour, ref z, minifying: true, textureQ: 1f / 1024);
         Assert.Equal(expected, colour);
+
+        // The dump's GS coordinates already have four fractional texel bits.
+        var replay = GsTextureSampler.Sample(texture,
+            new GsDrawingContext { Tex0 = DecalRgba, Tex1 = tex1, Clamp = 5 }, 0.5f, 0);
+        var expectedChannel = (float)(expected & 0xFF);
+        Assert.Equal((expectedChannel, expectedChannel, expectedChannel, expectedChannel), replay);
     }
 
     [Fact]
