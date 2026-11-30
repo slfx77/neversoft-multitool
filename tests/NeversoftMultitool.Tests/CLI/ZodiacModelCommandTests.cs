@@ -55,7 +55,7 @@ public sealed class ZodiacModelCommandTests(TestPaths paths)
             Assert.Equal("weights",
                 animation.GetProperty("channels")[0].GetProperty("target").GetProperty("path").GetString());
             var model = GbaThps4RiderModel.TryParsePayload(payload)!;
-            var document = ZodiacModelCommand.BuildDocument(model, 0, 30);
+            var document = ZodiacModelDocument.Build(model, 0, 30);
             var channel = Assert.Single(document.Animations).MorphChannel;
             Assert.NotNull(channel);
             Assert.Equal(new[] { 0, 1f / 30 }, channel.Times);

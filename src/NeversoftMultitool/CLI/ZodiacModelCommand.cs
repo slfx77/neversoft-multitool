@@ -1,5 +1,4 @@
 using System.CommandLine;
-using System.Numerics;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.BinaryIO;
@@ -147,7 +146,7 @@ public static class ZodiacModelCommand
                 token.ThrowIfCancellationRequested();
                 var name = $"model_{entry.Index:D2}";
                 var stem = clipIndex.HasValue ? name + $"_anim_{clipIndex.Value:D3}" : name;
-                var document = BuildDocument(entry.Model, clipIndex, ticksPerSecond,
+                var document = ZodiacModelDocument.Build(entry.Model, clipIndex, ticksPerSecond,
                     entry.Index == 0 ? riderPage : null, token: token, outfitIndex: outfitIndex ?? 0, boardIndex: boardIndex ?? 0);
                 var (bytes, _) = ModelExportService.BuildGlbBytes(document);
                 if (bytes == null || bytes.Length == 0)
@@ -202,40 +201,6 @@ public static class ZodiacModelCommand
             AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
-    }
-
-    internal static ModelDocument BuildDocument(
-        GbaThps4RiderModel.ModelInfo model,
-        int? clip,
-        float ticksPerSecond = 60,
-        GbaRiderPage? page = null,
-        int outfitIndex = 0,
-        int boardIndex = 0,
-        CancellationToken token = default)
-    {
-        var document = new ModelDocument { Name = $"zodiac_model_{model.Index:D2}" };
-        var appearance = model.Index == 0 ? ZodiacRiderAppearance.TryCreate(model.Data, outfitIndex, boardIndex) : null;
-        var selectedFaces = appearance?.ReadSelectedFaces(model).Select(row => row.Face).ToArray();
-        var sourcePose = ZodiacModelPose.TryCreate(model.Data, token)
-            ?.WithAlternatePart(appearance?.SelectedOutfit.AlternatePart);
-        Func<int, Vector3[]>? poseReader = sourcePose == null
-            ? null
-            : frame => sourcePose.ReadGlbFrame(frame, token);
-        if (clip.HasValue)
-        {
-            if (!GbaThps4RiderAnimatedWriter.TryPopulate(document, model, clip.Value, page, ticksPerSecond, poseReader,
-                    selectedFaces))
-            {
-                throw new InvalidDataException($"Cannot export model {model.Index}, clip {clip.Value}");
-            }
-        }
-        else
-        {
-            GbaThps4RiderGeometryWriter.Populate(document, model, page, poseReader: poseReader,
-                selectedFaces: selectedFaces);
-        }
-
-        return document;
     }
 
     private static byte[] DecodeResource(byte[] source, CancellationToken token)

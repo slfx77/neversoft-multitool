@@ -161,6 +161,11 @@ The manifest lists every clip's source tick range and the rendering limitations.
 model zero; both default to record 0. The corrected Hawk default draws 212
 source-selected faces instead of all 239 ordinary variant faces together.
 
+In Models, open `THSL.dat` or its install folder and select **Tony Hawk**.
+The preview and ordinary model export read the same original model and texture
+banks. They use outfit 0, board 0, and the source's first stored pose. Use
+`zodiac-model` for other outfits, boards, or explicit animation timing.
+
 ## Texture bank and remaining scene work
 
 Decoded `textures.lvc` starts with word 48, agreeing with the filename-field

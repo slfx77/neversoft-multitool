@@ -16,6 +16,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
+using NeversoftMultitool.Core.Formats.Mobile;
 using NeversoftMultitool.Core.Formats.Texture.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Trg;
 
@@ -65,6 +66,7 @@ public sealed class MeshModelParser : IModelParser
             ModelSourceKind.NdsModel => ParseNdsModel(request),
             ModelSourceKind.NdsLevel => ParseNdsLevel(request),
             ModelSourceKind.NdsCollision => ParseNdsCollision(request),
+            ModelSourceKind.ZodiacRider => ZodiacRiderNativeSource.Read(request.Source, request.CancellationToken),
             _ => throw new NotSupportedException($"Unsupported mesh source kind: {request.SourceKind}")
         };
         request.CancellationToken.ThrowIfCancellationRequested();

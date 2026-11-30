@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Text.Json.Nodes;
+using NeversoftMultitool.Core.Formats.Mobile;
 using Slfx77.Multitool.Core.Models;
 using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
@@ -144,7 +145,8 @@ internal static class GbaMorphSceneAdapter
         var (images, samplers) = NeutralSceneCopy.ImagesAndSamplers(document, includeSamplers: true,
             token: cancellationToken);
         var node = document.Nodes[0];
-        var candidate = new SharedModelDocument("GBA", document.Name,
+        var format = document.SourceKind == ModelSourceKind.ZodiacRider ? "Zodiac" : "GBA";
+        var candidate = new SharedModelDocument(format, document.Name,
             [new SceneDefinition(document.Scenes[0].Name, document.Scenes[0].RootNodeIndices)],
             [new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex)],
             [new SceneMesh(sourceMesh.Name, primitives)], materials, images, samplers,
@@ -161,11 +163,13 @@ internal static class GbaMorphSceneAdapter
     /// <returns>An explicit compatibility reason, or null for the supported document shape.</returns>
     private static string? UnsupportedDocumentReason(ModelDocument document, bool restOnly = false)
     {
-        if (document.SourceKind != ModelSourceKind.GbaModel ||
-            document.NativeSource is not (GbaThps3RiderNativeSource or GbaModelNativeSource or GbaDhjRiderNativeSource or
-                GbaThps4RiderNativeSource { Pro: not null } or GbaS3DNativeSource { Pro: not null }))
+        var gbaRider = document.SourceKind == ModelSourceKind.GbaModel &&
+                       document.NativeSource is (GbaThps3RiderNativeSource or GbaModelNativeSource or GbaDhjRiderNativeSource or
+                           GbaThps4RiderNativeSource { Pro: not null } or GbaS3DNativeSource { Pro: not null });
+        var zodiacRider = restOnly && document is { SourceKind: ModelSourceKind.ZodiacRider, NativeSource: ZodiacRiderNativeSource };
+        if (!gbaRider && !zodiacRider)
         {
-            return "Native GBA preview requires a supported original character record.";
+            return "Native handheld preview requires a supported original character record.";
         }
         if (document.Scenes.Count != 1 || document.Nodes.Count != 1 || document.Meshes.Count != 1 ||
             document.Scenes[0].RootNodeIndices.Count != 1 || document.Scenes[0].RootNodeIndices[0] != 0 ||
@@ -207,7 +211,8 @@ internal static class GbaMorphSceneAdapter
     private static string? UnsupportedMaterialReason(ModelDocument document, CancellationToken token)
     {
         var downhill = document.NativeSource is GbaDhjRiderNativeSource;
-        var usesRiderPage = downhill || document.NativeSource is GbaThps3RiderNativeSource or GbaThps4RiderNativeSource or GbaS3DNativeSource;
+        var usesRiderPage = downhill || document.NativeSource is GbaThps3RiderNativeSource or GbaThps4RiderNativeSource or
+            GbaS3DNativeSource or ZodiacRiderNativeSource;
         if (usesRiderPage && (document.Textures.Count != 1 ||
             document.Textures[0].PngBytes is not { Length: > 0 } ||
             document.Textures[0].NativePspMipLevels is not null ||
@@ -315,6 +320,15 @@ internal static class GbaMorphSceneAdapter
     private static string RestSourceExtras(ModelNativeSource native, bool inspectionLight)
     {
         if (ProSourceExtras(native, clipIndex: null) is { } extras) return extras;
+        if (native is ZodiacRiderNativeSource)
+        {
+            return SceneJson.Serialize(new JsonObject
+            {
+                ["neversoftZodiacModelIndex"] = 0,
+                ["neversoftZodiacOutfitIndex"] = 0,
+                ["neversoftZodiacBoardIndex"] = 0
+            });
+        }
         if (native is GbaModelNativeSource skater)
         {
             return SceneJson.Serialize(new JsonObject

@@ -16,7 +16,7 @@ public sealed class ZodiacModelPoseExportTests(TestPaths paths)
         {
             var pose = ZodiacModelPose.TryCreate(entry.Model.Data)!;
             var vertices = pose.ReadGlbFrame(0).ToHashSet();
-            var actual = ZodiacModelCommand.BuildDocument(entry.Model, null);
+            var actual = ZodiacModelDocument.Build(entry.Model, null);
             var ordinary = new ModelDocument { Name = "ordinary" };
             var appearance = entry.Index == 0 ? ZodiacRiderAppearance.TryCreate(entry.Model.Data) : null;
             GbaThps4RiderGeometryWriter.Populate(ordinary, entry.Model,
@@ -57,7 +57,7 @@ public sealed class ZodiacModelPoseExportTests(TestPaths paths)
     {
         var model = ZodiacModelBank.Parse(ZodiacCorpus.ReadMember(paths, "modldata.lvc"))[0].Model;
         var pose = ZodiacModelPose.TryCreate(model.Data)!;
-        var document = ZodiacModelCommand.BuildDocument(model, 0, 37);
+        var document = ZodiacModelDocument.Build(model, 0, 37);
         var mesh = Assert.Single(document.Meshes);
         var channel = Assert.Single(document.Animations).MorphChannel!;
         Assert.Equal(1f / 37, channel.Times[1]);

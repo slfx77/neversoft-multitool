@@ -58,7 +58,9 @@ public sealed class ZodiacLevel2DSourceTests(TestPaths paths)
         await using var session = new BrowserSession();
         await session.ReplaceAsync(new FolderAssetSource(Path.GetDirectoryName(dat)!), token);
         await using var folder = new ExploreSourceLifetime(session.Current!);
-        var rows = ZodiacLevelCatalog.ReadFolderArchive(dat, folder, token).ToArray();
+        var folderArchive = ZodiacLevelCatalog.OpenFolderArchive(dat, folder, token);
+        Assert.NotNull(folderArchive);
+        var rows = ZodiacLevelCatalog.ReadArchive(folderArchive, token).ToArray();
         string[] parks = ["alcatraz", "cal_coll", "cellblock", "kona", "london", "shipyard", "zone", "zoo"];
         Assert.Equal(parks.Select(p => p + ".lvc"), rows.Select(r => r.EntryName).Order(StringComparer.Ordinal));
         var references = rows.Select(folder.GetReference).ToArray();

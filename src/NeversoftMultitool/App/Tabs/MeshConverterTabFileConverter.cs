@@ -343,6 +343,11 @@ internal static class MeshConverterTabFileConverter
             return ModelSourceKind.GbaModel;
         }
 
+        if (entry.IsZodiacRider)
+        {
+            return ModelSourceKind.ZodiacRider;
+        }
+
         if (entry.IsNdsCollision)
         {
             return ModelSourceKind.NdsCollision;
