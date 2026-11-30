@@ -12,7 +12,8 @@ internal sealed class ProvingGroundPs3ParkSource : IDisposable
     private static readonly Ps3ParkPackage.Profile[] Regions =
     [
         new("Bedroom", "z_bedroom", 0x2C3B5ADC, 0xAB0B6E29, 0x99D22D81, 0x3F57C28A, 0xEA151F1C, ".scn.ps3"),
-        new("BW Bridge", "z_bw_bridge", 0x2C3B5ADC, 0x73D2F188, 0x2D8C8FCF, 0x3F57C28A, 0xEA151F1C, ".scn.ps3")
+        new("BW Bridge", "z_bw_bridge", 0x2C3B5ADC, 0x73D2F188, 0x2D8C8FCF, 0x3F57C28A, 0xEA151F1C, ".scn.ps3"),
+        new("Your Skate Lounge", "z_crib", 0x2C3B5ADC, 0x3F19314A, 0, 0x3F57C28A, 0xEA151F1C, ".scn.ps3")
     ];
     private readonly Ps3ParkPackage _resources;
 

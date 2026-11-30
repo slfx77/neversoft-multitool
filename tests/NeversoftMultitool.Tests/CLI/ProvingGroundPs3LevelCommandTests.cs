@@ -8,7 +8,7 @@ namespace NeversoftMultitool.Tests.CLI;
 public sealed class ProvingGroundPs3LevelCommandTests(TestPaths paths)
 {
     [CorpusFact]
-    public async Task RetailInstallListsBothRegionsAndAnExplicitPackageSelectsOnlyItsRegion()
+    public async Task RetailInstallListsNamedRegionsAndAnExplicitPackageSelectsOnlyItsRegion()
     {
         var root = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Proving Ground (2007-8-31, PS3 - Final)");
         var bedroom = Path.Combine(root, "PS3_GAME", "USRDIR", "DATA", "ZONES", "Z_BEDROOM.PAK.PS3");
@@ -16,7 +16,8 @@ public sealed class ProvingGroundPs3LevelCommandTests(TestPaths paths)
         var regions = await Run(root);
         Assert.Equal(0, regions.Code);
         var rows = regions.Output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
-        Assert.Equal(2, rows.Length);
+        Assert.Equal(3, rows.Length);
+        Assert.Contains(rows, row => row.StartsWith("Your Skate Lounge\tz_crib\t", StringComparison.Ordinal));
         Assert.Contains(rows, row => row.Contains("\tz_bw_bridge\t", StringComparison.OrdinalIgnoreCase));
         var bedroomRow = Assert.Single(rows, row => row.Contains("\tz_bedroom\t", StringComparison.OrdinalIgnoreCase));
 

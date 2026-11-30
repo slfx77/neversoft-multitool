@@ -67,6 +67,20 @@ alpha references. The effective comparison and sampler state remain open.
 
 The direct Blender export retains the original `WaterCubeRefraction` material inputs in a labeled Shader Editor frame. It includes the blend map, the two normal sampler bindings, all six reflection cube faces, and the authored material controls. The active surface still uses the existing base material. The original live ripple passes and effective depth and blend state remain open.
 
+## Your Skate Lounge on Proving Ground PS3
+
+The retail level script names the base `z_crib` scene **Your Skate Lounge**.
+The named park route resolves its original geometry and VRAM packages.
+`mesh-render "<PS3 game folder>" --level "Your Skate Lounge" -o "<directory>"`
+rendered the base scene on Windows. It uses 1,315 triangles and 18 of the 21
+base images declared by the scene's materials. The separately packaged lounge
+themes and the desktop check remain open.
+
+PB Bridge remains outside the named route. The retail PS3 and Xbox 360 scenes
+store the same half-float `FFFF` in the diffuse U coordinate at one corner of
+the same visible triangle. The console's sampling behavior for that draw
+remains unverified.
+
 ## American Wasteland PS2 Santa Monica pier
 
 The native WorldZone preview renders the pier deck selected by the original career startup flags. It now uses the PS2 single-sided triangle rule for supported static geometry in both perspective and fitted views. This fixes the dotted band across the solid wall at the pier. The WorldZone PNG command uses the CPU rasterizer on Windows and Linux. Its result is independent of the Direct3D feature level. The direct Blender export includes the deck and uses Blender materials.
