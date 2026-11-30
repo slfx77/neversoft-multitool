@@ -88,6 +88,23 @@ public sealed class ThawWorldzoneRasterizerTests
         Assert.Equal(0, rgba[(16 * 15 + 8) * 4 + 3]);
     }
 
+    [Fact]
+    public void PerspectiveTruncatesSubpixelCoordinatesBeforeTestingCoverage()
+    {
+        var frame = new ThawWorldzoneFrame(16, 16);
+        var camera = new ThawWorldzonePerspective(Vector3.Zero, -Vector3.UnitZ, 90, 16, 16);
+        var shader = new ThawWorldzoneFragment(0, 0, 0, 0, 0, 0, false, true, null);
+        var a = new ThawWorldzonePerspective.ClipVertex(new Vector3(0.06875f, 1, 1), default, new Vector4(128));
+        var b = a with { Position = new Vector3(1, 1, 1) };
+        var c = a with { Position = new Vector3(a.Position.X, -1, 1) };
+        camera.DrawTriangle(frame, a, b, c, shader, null, true, 0, TestContext.Current.CancellationToken);
+
+        // The left edge at 8.55 lands on the 8.5 sample after truncating to 1/16 pixel.
+        var rgba = frame.ReadDisplay();
+        Assert.Equal(0, rgba[(16 + 7) * 4 + 3]);
+        Assert.Equal(255, rgba[(16 + 8) * 4 + 3]);
+    }
+
     [Theory]
     [InlineData(240.1f, 0, 50)]
     [InlineData(240.1f, 1, 180)]
