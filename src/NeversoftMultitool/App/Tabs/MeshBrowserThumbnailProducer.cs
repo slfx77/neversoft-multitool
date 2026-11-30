@@ -178,7 +178,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
             var staticPsxCandidate = entry.IsPsx && !entry.IsLevelContent && !entry.IsAnimatableCharacter;
             var gbaCandidate = entry.IsGbaLevel || entry.IsGbaModel && !entry.IsLevelContent;
             var isDffModel = entry.IsRwDff || entry.IsThps3Skater;
-            if (!entry.IsShopSkater && !isDffModel && !staticPsxCandidate && !PsxSkaterPreview.IsCandidate(entry) && !gbaCandidate && !entry.IsNdsLevel &&
+            if (!entry.IsShopSkater && entry.NdsSkater is null && !isDffModel && !staticPsxCandidate && !PsxSkaterPreview.IsCandidate(entry) && !gbaCandidate && !entry.IsNdsLevel &&
                 (entry.Format is not ("DDM" or "DDM (placed)") || entry.IsAnimatableCharacter))
             {
                 return Diagnostic(DocumentText.Resource("Models.Thumbnail.UnsupportedFormat"));
@@ -295,6 +295,11 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                         };
                         framePortrait = head.TryFrame;
                     }
+                    if (nativeSource is NdsSkaterNativeSource { Portrait: { } dsPortrait })
+                    {
+                        recipe = "nmt-sk8land-ds-selection-66;frame0;portrait;nearest";
+                        framePortrait = dsPortrait.TryFrame;
+                    }
                     var schedule = prepared.NativeWorldCandidate ? Rendering.DdmNativeSceneProgram.CreateSchedule(scene) : null;
                     var textures = prepared.NativeWorldCandidate ? Rendering.DdmNativeSceneProgram.CreateTextures(scene) : null;
                     if (prepared.NativeWorldCandidate)
@@ -311,7 +316,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     }
                     // Windows outfits read multiple loose files outside the observed source.
                     // Reuse the gallery tile for this scan; its roster file alone cannot identify a saved thumbnail.
-                    else key = prepared.HasShopIdle ? null : observed.Complete(reference, recipe, pixels);
+                    else key = prepared.HasShopIdle || entry.NdsSkater is not null ? null : observed.Complete(reference, recipe, pixels);
                     var colorDomain = prepared.NativeWorldCandidate ? NativeSceneColorDomain.DisplaySrgbOpaque : prepared.ColorDomain;
                     var front = prepared.FacesPositiveZ || isThps3Rest ? Vector3.UnitZ : -Vector3.UnitZ;
                     var request = CreateRequest(pixels, front, clipTime, framePortrait, isGbaMap,

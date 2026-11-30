@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats.Animation;
+using NeversoftMultitool.Core.Formats.Mesh.Nds;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
@@ -225,6 +226,8 @@ public sealed class MeshImportRequest
     ///     overloaded meanings across platforms.
     /// </summary>
     public IReadOnlyList<int>? NdsAnimationIndices { get; init; }
+
+    internal NdsSkaterCatalog.Entry? NdsSkater { get; init; }
 
     /// <summary>Bake every applicable clip the model's library holds.</summary>
     public bool IncludeAllNdsAnimations { get; init; }

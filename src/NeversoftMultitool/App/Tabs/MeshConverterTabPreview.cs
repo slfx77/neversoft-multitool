@@ -171,7 +171,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         source = null;
         if (!TryGetNativePngState(expectedEntry, out var result, out var state)) return false;
-        if (skaterOnly && !expectedEntry.IsThps3Skater && !result.HasRosterPose && result.GbaPortrait is null)
+        if (skaterOnly && !expectedEntry.IsThps3Skater && !result.HasRosterPose && result.GbaPortrait is null && result.NdsPortrait is null)
             return false;
         var document = result.SharedScene!;
         source = new MeshNativePngCaptureSource(document, state, name, expectedEntry.SourceLifetime!.AcquireLease,
@@ -179,7 +179,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             preparedPreview: result)
         {
             LightFromCamera = result.HasRosterPose || DffPs2SkinSceneAdapter.UsesNativeRoute(document),
-            GbaPortrait = result.GbaPortrait
+            GbaPortrait = result.GbaPortrait,
+            NdsPortrait = result.NdsPortrait
         };
         return true;
     }
@@ -208,7 +209,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         var surfaceClock = PsxNativeColourPulse.HasPresentationClock(document);
         var dffAnimation = (expectedEntry.IsRwDff || expectedEntry.IsThps3Skater) && result.SourceDocument?.NativeSource is
             RenderWareDffNativeSource { SkaAnimations.Count: > 0 };
-        var animatedModel = dffAnimation || result.HasRosterPose;
+        var animatedModel = dffAnimation || result.HasRosterPose || result.HasNdsSelectionAnimation;
         if (document.Animations.Count != 0 && !surfaceClock && !animatedModel)
         {
             return false;
@@ -415,7 +416,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                 visibilityOverrides: visibility, includeLevelObjects: includeLevelObjects,
                 xbxSkeletonSelection: xbxSkeletonSelection, includeCollisionOverlay: includeCollisionOverlay,
                 cancellationToken: token, preferNative: preferNative && _native is not null,
-                preferNativeWorld: preferNative && _world is not null),
+                preferNativeWorld: preferNative && _world is not null, animateNdsSelection: preferNative && entry.NdsSkater is not null),
             isLevel, MeshLevelPolicy.ResolveWalkEyeHeight(entry.LevelFacts, isLevel), preserveCamera);
     }
 
@@ -834,7 +835,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                             request.NativeShown = true;
                             _nativeHost.View.SetWireframe(_wireframe);
                             _native.SetPresentationActive(_active);
-                            StartNativeAnimation(_nativeHost.View, scene);
+                            if (!result.HasNdsSelectionAnimation) StartNativeAnimation(_nativeHost.View, scene);
                         }
                         catch (Exception error) when (error is not OperationCanceledException && IsCurrent(request))
                         {

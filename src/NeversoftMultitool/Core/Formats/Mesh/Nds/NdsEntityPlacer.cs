@@ -113,7 +113,7 @@ internal static class NdsEntityPlacer
         return placed;
     }
 
-    private static NdsLevelLights? ReadLights(IArchiveFileSystem container, string setName, CancellationToken token)
+    internal static NdsLevelLights? ReadLights(IArchiveFileSystem container, string setName, CancellationToken token)
     {
         var name = setName + ".lights";
         var crc = GobNames.Hash(@".\" + name);

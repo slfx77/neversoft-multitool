@@ -47,7 +47,7 @@ internal static class NdsAnimatedModelWriter
         ReadOnlySpan<byte> data,
         NdsGeometryFile file,
         IReadOnlyList<(string Name, NdsAnimationFile Clip)> clips,
-        NdsTextureSource? textures)
+        NdsTextureSource? textures, string partPrefix = "", CancellationToken token = default, int? sampleCount = null)
     {
         var applicable = clips.Where(c => NdsPoseScatter.CanApply(file, c.Clip)).ToList();
         if (applicable.Count == 0)
@@ -55,7 +55,9 @@ internal static class NdsAnimatedModelWriter
             return 0;
         }
 
-        var bind = NdsGxInterpreter.RunInterpreter(data, file);
+        var bind = document.NativeSource is NdsSkaterNativeSource
+            ? NdsGxInterpreter.RunBindWithNormals(data, file)
+            : NdsGxInterpreter.RunInterpreter(data, file);
         if (bind.UsedMatrices.Count == 0)
         {
             return 0;
@@ -78,7 +80,7 @@ internal static class NdsAnimatedModelWriter
             !TryInvertBind(Convert(bind.UsedMatrices[p]), out _));
         var skeleton = new ModelSkeleton
         {
-            Name = "skeleton",
+            Name = partPrefix + "skeleton",
             BindMode = useLocalPositions
                 ? ModelSkeletonBindMode.FlatJointLocalIdentityInverseBind
                 : ModelSkeletonBindMode.Standard
@@ -101,7 +103,7 @@ internal static class NdsAnimatedModelWriter
 
             skeleton.Bones.Add(new ModelBone
             {
-                Name = $"joint_{skeleton.Bones.Count:D3}",
+                Name = $"{partPrefix}joint_{skeleton.Bones.Count:D3}",
                 LocalTransform = global,
                 InverseBindMatrix = inverse
             });
@@ -119,7 +121,8 @@ internal static class NdsAnimatedModelWriter
         {
             var clipTriangles = useLocalPositions ? CreateTriangleSelection(bind.Groups) : null;
             var animation = BakeClip(name, data, file, clip, provenances, skeletonIndex,
-                useLocalPositions ? bind : null, clipTriangles);
+                useLocalPositions ? bind : null, clipTriangles, token, sampleCount ?? clip.Frames,
+                document.NativeSource is NdsSkaterNativeSource);
             if (animation != null)
             {
                 animations.Add(animation);
@@ -152,7 +155,7 @@ internal static class NdsAnimatedModelWriter
                     ? null
                     : bind.Groups.Select((group, i) => (group, selection: drawableTriangles[i]))
                         .ToDictionary(pair => pair.group, pair => pair.selection)
-            });
+            }, partPrefix, partPrefix);
         document.Animations.AddRange(animations);
         return animations.Count;
     }
@@ -164,10 +167,10 @@ internal static class NdsAnimatedModelWriter
     private static ModelAnimation? BakeClip(
         string name, ReadOnlySpan<byte> data, NdsGeometryFile file,
         NdsAnimationFile clip, int[] provenances, int skeletonIndex,
-        NdsGxInterpreter? localBind, bool[][]? drawableTriangles)
+        NdsGxInterpreter? localBind, bool[][]? drawableTriangles, CancellationToken token, int frames, bool retainSelection)
     {
-        var frames = clip.Frames;
         var times = new float[frames];
+        var original = retainSelection ? provenances.Select(_ => new Matrix4x4[frames]).ToArray() : null;
         var translations = new float[provenances.Length][];
         var rotations = new float[provenances.Length][];
         var scales = new float[provenances.Length][];
@@ -181,6 +184,7 @@ internal static class NdsAnimatedModelWriter
         var previous = new Quaternion[provenances.Length];
         for (var f = 0; f < frames; f++)
         {
+            token.ThrowIfCancellationRequested();
             times[f] = f / FramesPerSecond;
             var patched = NdsPoseScatter.Apply(data, file, clip, f);
             var posed = NdsGxInterpreter.RunInterpreter(patched, file);
@@ -203,6 +207,7 @@ internal static class NdsAnimatedModelWriter
                 }
 
                 var global = Convert(native);
+                if (original is not null) original[b][f] = global;
                 var decomposed = localBind != null
                     ? ModelTransformDecomposition.TryDecomposeFiniteAffine(global, out var s, out var r, out var t)
                     : Matrix4x4.Decompose(global, out s, out r, out t);
@@ -243,6 +248,8 @@ internal static class NdsAnimatedModelWriter
         }
 
         var animation = new ModelAnimation { Name = name };
+        if (original is not null)
+            animation.NdsSelectionSamples.Add(new ModelJointMatrixSamples(skeletonIndex, times, original));
         for (var b = 0; b < provenances.Length; b++)
         {
             animation.Channels.Add(new ModelAnimationChannel
@@ -374,7 +381,7 @@ internal static class NdsAnimatedModelWriter
     }
 
     /// <summary>Conjugates a native (Z-up) transform into glTF's Y-up space.</summary>
-    private static Matrix4x4 Convert(Matrix4x4 native)
+    internal static Matrix4x4 Convert(Matrix4x4 native)
     {
         return BasisInverse * native * Basis;
     }

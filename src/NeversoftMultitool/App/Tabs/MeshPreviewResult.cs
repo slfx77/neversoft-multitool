@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Nds;
 using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 
@@ -28,9 +29,10 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
 
     internal bool HasShopIdle => SharedScene is { } scene && XbxShopSkaterSceneAdapter.UsesNativeRoute(scene);
     internal bool HasRosterPose => HasPsxCharacterSelectPose || HasShopIdle;
+    internal bool HasNdsSelectionAnimation => SourceDocument?.NativeSource is NdsSkaterNativeSource { SelectionClip: not null };
 
     internal bool CanCaptureRosterPose(Slfx77.Multitool.Core.Models.ModelDocument scene, SceneCaptureState state) =>
-        HasRosterPose && ReferenceEquals(SharedScene, scene) && state.ClipIndex == 0 &&
+        (HasRosterPose || HasNdsSelectionAnimation) && ReferenceEquals(SharedScene, scene) && state.ClipIndex == 0 &&
         state.AnimationLayers is not { Count: > 0 } && scene.Animations.Count == 1 &&
         scene.Animations[0].DurationSeconds is { } duration && state.ClipTimeSeconds >= 0 && state.ClipTimeSeconds <= duration;
 
@@ -51,6 +53,7 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     public ModelDocument? SourceDocument { get; init; }
 
     internal GbaSkaterPortrait? GbaPortrait => GbaSkaterPortrait.FromSource(SourceDocument?.NativeSource);
+    internal NdsSkaterPortrait? NdsPortrait => (SourceDocument?.NativeSource as NdsSkaterNativeSource)?.Portrait;
 
     /// <summary>These skater and PS1 model adapters present their front along positive Z.</summary>
     public bool FacesPositiveZ => HasShopIdle || SourceDocument?.NativeSource is GbaModelNativeSource or PsxNativeSource { File.Version: 4 } ||

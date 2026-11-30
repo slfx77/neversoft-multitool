@@ -295,6 +295,26 @@ public sealed class MeshRenderCommandTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DsRosterCaptureAcceptsTheSelectionPoseFromTheCartridgeOrItsFolder(bool useFolder)
+    {
+        using var fixture = new Fixture();
+        var cartridge = Path.Combine(fixture.Root, "sk8land.nds");
+        File.WriteAllBytes(cartridge, []);
+        var selected = fixture.Options with { Input = useFolder ? fixture.Root : cartridge, SkaterId = "mullen" };
+        MeshRenderCommand.Validate(selected);
+        MeshRenderCommand.Validate(selected with { AnimationTimeSeconds = 0 });
+        var moving = selected with { AnimationTimeSeconds = 0.25f };
+        MeshRenderCommand.Validate(moving);
+        Assert.Equal(0.25f, moving.ResolveRosterPoseTime(1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => moving.ResolveRosterPoseTime(0.1));
+        Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(selected with { EntryPath = "skater_profile.qb" }));
+        Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(selected with { AnimationPath = fixture.Input }));
+        Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(selected with { TexturePath = fixture.Input }));
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("../hawk")]
     [InlineData("CON")]

@@ -30,12 +30,13 @@ internal static class MeshGuiRenderPolicy
     /// <param name="objectReview">Whether to reuse the existing five object-review views.</param>
     /// <param name="skater">The original skater's evaluated pose, when available.</param>
     /// <param name="gbaPortrait">The cartridge's face landmarks when rendering a GBA skater.</param>
+    /// <param name="posedFacing">Optional facing measured on the static DS selection pose.</param>
     /// <returns>The existing preset collection or one unnamed view, preserving current filename policy.</returns>
     internal static IReadOnlyList<RenderView> ResolvePngViews(bool objectReview, float? azimuth, float elevation,
-        ScenePoseWorkspace? skater = null, GbaSkaterPortrait? gbaPortrait = null)
+        ScenePoseWorkspace? skater = null, GbaSkaterPortrait? gbaPortrait = null, float? posedFacing = null)
     {
         if (!objectReview && azimuth is { } explicitAngle) return [new RenderView("", explicitAngle, elevation)];
-        var facing = skater is null ? null : gbaPortrait?.FacingAzimuth(skater) ?? SkaterFacingAzimuth(skater);
+        var facing = posedFacing ?? (skater is null ? null : gbaPortrait?.FacingAzimuth(skater) ?? SkaterFacingAzimuth(skater));
         if (!objectReview) return [new RenderView("", facing ?? -90f, elevation)];
         var views = GlbRenderPresets.ObjectReview;
         if (facing is not { } front)

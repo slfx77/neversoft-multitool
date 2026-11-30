@@ -5,6 +5,7 @@ using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
+using NeversoftMultitool.Core.Formats.Mesh.Nds;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
@@ -23,23 +24,26 @@ internal static class ActorThumbnailExport
     {
         // A selected disc or package is the sole roster source, even if a loose copy is beside it.
         var selectedFile = File.Exists(install);
+        var selectedDs = selectedFile && Path.GetExtension(install).Equals(".nds", StringComparison.OrdinalIgnoreCase);
         var wasteland = ThawXenSkaterCatalog.Find(install, token);
         var project8 = P8SkaterCatalog.Find(install, token);
         var underground = Thug2XbxSkaterCatalog.Read(install, token);
         var ps2Shop = Thps4Ps2ShopCatalog.FindSourcePath(install);
         var remixData = PspRemixSkaterPortraits.FindData(install);
         var remixDisc = PspRemixParkPaths.FindDisc(install);
-        var selectedProfile = selectedFile
-            ? project8?.ProfilePath ?? wasteland?.ProfilePath ?? underground?.PhysicalSource ?? ps2Shop ?? Thps3SkaterInstall.FindRosterPath(install)
-                ?? remixDisc ?? (remixData is null ? null : install)
-            : null;
+        string? selectedProfile = null;
+        if (selectedDs)
+            selectedProfile = Path.GetFullPath(install);
+        else if (selectedFile)
+            selectedProfile = project8?.ProfilePath ?? wasteland?.ProfilePath ?? underground?.PhysicalSource
+                ?? ps2Shop ?? Thps3SkaterInstall.FindRosterPath(install) ?? remixDisc ?? (remixData is null ? null : install);
         if (selectedFile && selectedProfile is null)
         {
             error.WriteLine(CliHelp.Format("CLI.ActorThumbnails.Empty", install));
             return 1;
         }
         var folderPath = selectedProfile is null ? install : Path.GetDirectoryName(selectedProfile)!;
-        if (selectedFile && ps2Shop is not null &&
+        if (selectedFile && !selectedDs && ps2Shop is not null &&
             Thps3SkaterRows.Classify(ps2Shop, Path.GetFileName(ps2Shop)) is { Layout: not Thps3SkaterRows.Layout.Disc } ps2Candidate)
         {
             folderPath = ps2Candidate.Installation;
@@ -50,7 +54,11 @@ internal static class ActorThumbnailExport
         await using var owner = new ExploreSourceLifetime(session.Current!);
         owner.ValidateScanSource(folderPath, directory: true);
         List<MeshFileEntry> rows;
-        if ((remixData is not null || remixDisc is not null) &&
+        if (selectedDs)
+        {
+            rows = ReadDsSkaters(selectedProfile!, folderPath, owner, token).ToList();
+        }
+        else if ((remixData is not null || remixDisc is not null) &&
             RemixPortraits(remixData, remixDisc, owner, token) is { Count: > 0 } portraits)
         {
             rows = portraits;
@@ -124,7 +132,7 @@ internal static class ActorThumbnailExport
             return portrait.Id;
         }
         var fileName = row.PsxSkater?.GameplayFile ?? PsxSkaterSelectPose.GetGameplayFileName(row.FileName) ?? row.FileName;
-        return row.NamedSkaterId ?? MeshTypeDetector.GetStem(fileName);
+        return row.NdsSkater?.Id ?? row.NamedSkaterId ?? MeshTypeDetector.GetStem(fileName);
     }
 
     private static List<MeshFileEntry> RemixPortraits(string? data, string? disc,
@@ -155,6 +163,11 @@ internal static class ActorThumbnailExport
         {
             var path = Path.Combine(install, file.Reference.Path);
             var name = Path.GetFileName(path);
+            if (name.EndsWith(".nds", StringComparison.OrdinalIgnoreCase))
+            {
+                rows.AddRange(ReadDsSkaters(path, install, owner, token));
+                continue;
+            }
             if (name.Equals("qb.pak.xen", StringComparison.OrdinalIgnoreCase))
             {
                 wastelandSources.Add(path);
@@ -232,5 +245,18 @@ internal static class ActorThumbnailExport
             ThpsPsxSkaterRows.AddFolder(install, laterPsxExecutables, new ThpsPsxInstallDiscs(owner, token), rows, token);
         rows.Sort((left, right) => StringComparer.Ordinal.Compare(left.FilePath, right.FilePath));
         return rows;
+    }
+
+    private static IEnumerable<MeshFileEntry> ReadDsSkaters(string path, string folder, ExploreSourceLifetime owner,
+        CancellationToken token)
+    {
+        if (owner.OpenFolderArchive(path, token, ".nds", ArchiveAssetType.Nds) is not { } cart)
+            yield break;
+        foreach (var actor in NdsSkaterCatalog.ReadCartridge(cart, owner, token))
+        {
+            token.ThrowIfCancellationRequested();
+            if (NdsSkaterRows.Create(actor, folder) is { } row)
+                yield return row;
+        }
     }
 }
