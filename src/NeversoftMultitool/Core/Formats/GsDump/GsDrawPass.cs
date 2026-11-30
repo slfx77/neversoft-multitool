@@ -33,6 +33,9 @@ internal sealed class GsDrawPass(
     /// <summary>The primitive label a pixel probe reports: "POINT" or "TRIANGLE".</summary>
     public string ProbeLabel { get; } = probeLabel;
 
+    /// <summary>PRIM.IIP: true to interpolate vertex colour.</summary>
+    public bool GouraudShading { get; init; }
+
     /// <summary>PRIM.TME.</summary>
     public bool TextureEnabled { get; } = textureEnabled;
 

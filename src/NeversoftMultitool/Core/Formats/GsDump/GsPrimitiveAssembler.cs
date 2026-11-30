@@ -154,7 +154,7 @@ internal sealed class GsPrimitiveAssembler
     /// <summary>
     ///     Adds a vertex to the primitive being assembled and draws what it completes. Points draw at once; lines,
     ///     line strips and the invalid type are dropped and counted as unsupported; triangle lists draw every third
-    ///     vertex; strips and fans keep growing until the next PRIM or PRMODE write; sprites draw every second
+    ///     vertex; strips and fans keep growing until the next PRIM write; sprites draw every second
     ///     vertex. A vertex with the no-kick flag suppresses the primitive it would complete.
     /// </summary>
     private void QueueVertex(int primitiveType, in GsVertex vertex)

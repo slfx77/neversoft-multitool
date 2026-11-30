@@ -227,6 +227,7 @@ internal sealed class GsRegisters
     /// <summary>The primitive type, 0 to 7.</summary>
     public int PrimitiveType => (int)(Prim & 7);
 
+    public bool GouraudShading => GsBits.Flag(Prim, 3);
     public bool TextureEnabled => GsBits.Flag(Prim, 4);
     public bool FogEnabled => GsBits.Flag(Prim, 5);
     public bool BlendEnabled => GsBits.Flag(Prim, 6);
