@@ -214,7 +214,7 @@ internal static class MeshConverterTabFileScanner
         {
             results.Add(row);
         }
-        foreach (var row in PspRemixSkaterRows.Scan(buckets.Thug2Profiles, ct))
+        foreach (var row in PspRemixSkaterRows.Scan(buckets.Thug2Profiles.Concat(buckets.PspProject8ActorSources), ct))
         {
             results.Add(row);
         }
@@ -910,6 +910,11 @@ internal static class MeshConverterTabFileScanner
             {
                 buckets.Thug2Profiles.Add(file);
                 continue;
+            }
+            if (fileName.Equals("qb.pak.psp", StringComparison.OrdinalIgnoreCase) ||
+                fileName.Equals("levels.qb.psp", StringComparison.OrdinalIgnoreCase))
+            {
+                buckets.PspProject8ActorSources.Add(file);
             }
             if (ThugPs2LevelRows.IsDiscPath(file))
             {
@@ -1717,6 +1722,7 @@ internal static class MeshConverterTabFileScanner
         public List<string> PsxExecutables { get; } = [];
         public List<string> ThugPs2Wads { get; } = [];
         public List<string> Thug2Profiles { get; } = [];
+        public List<string> PspProject8ActorSources { get; } = [];
         public List<string> Thug2ScriptPackages { get; } = [];
         public List<string> ThawXenProfiles { get; } = [];
         public List<string> P8Profiles { get; } = [];

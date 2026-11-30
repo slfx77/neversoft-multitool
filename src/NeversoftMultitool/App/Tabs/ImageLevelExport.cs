@@ -13,9 +13,9 @@ internal static class ImageLevelExport
         {
             return handset.ExportPng(target, layer, token);
         }
-        if (entry.GbcLevelSource is { } gbc)
+        if (source is GbcLevel2DSource gbc)
         {
-            GbcLevelTabOperations.ExportPng(entry, layer, target, token);
+            GbcLevelTabOperations.ExportPng(entry, gbc, layer, target, token);
             return (gbc.Width, gbc.Height);
         }
 

@@ -1051,6 +1051,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     {
         var twoD = ShowingTwoDimensional;
         MapViewer.Visibility = twoD ? Visibility.Visible : Visibility.Collapsed;
+        MapStateSelector.Visibility = twoD && MapStateSelector.Items.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         UpdatePreviewSurfaces();
 
         if (twoD)
@@ -1141,6 +1142,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private void ConfigureTwoDimensionalMode(MeshFileEntry? entry)
     {
         _applyingViewMode = true;
+        GbcLevelTabOperations.ConfigureMapStateSelector(MapStateSelector, _level2D as GbcLevel2DSource);
         if (_level2D != null && !_level2D.Layers.Contains(_level2DLayer))
         {
             _level2DLayer = _level2D.Layers[0];
@@ -1215,6 +1217,21 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         UpdateRenderButtons();
     }
 
+    private void MapStateSelector_SelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        var generation = _mapGeneration;
+        if (_applyingViewMode || !IsMapCurrent(generation) ||
+            MapStateSelector.SelectedItem is not ComboBoxItem { Tag: GbcLevel2DSource state } ||
+            ReferenceEquals(_level2D, state))
+        {
+            return;
+        }
+
+        RememberMapView();
+        _level2D = state;
+        StartBrowserTask(RenderTwoDimensionalAsync, () => IsMapCurrent(generation));
+    }
+
     /// <summary>Prepares one native-resolution raster off the UI thread and rejects obsolete layer or source work.</summary>
     /// <returns>Completion after bounded preparation and current-only shared map publication.</returns>
     private async Task RenderTwoDimensionalAsync()
@@ -1250,7 +1267,12 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                 lock (_mapRenderGate)
                 {
                     token.ThrowIfCancellationRequested();
-                    render = source is HandsetLevel2DSource handset ? handset.Render(layer, token) : source.Render(layer);
+                    render = source switch
+                    {
+                        HandsetLevel2DSource handset => handset.Render(layer, token),
+                        GbcLevel2DSource gbc => gbc.Render(layer, token),
+                        _ => source.Render(layer)
+                    };
                 }
                 token.ThrowIfCancellationRequested();
                 return Level2DMapAdapter.CreateDocument(domain, occurrence, source.Layers, layer, render);
@@ -1381,6 +1403,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             {
                 MapViewer.Clear();
                 _level2D = null;
+                MapStateSelector.Items.Clear();
+                MapStateSelector.Visibility = Visibility.Collapsed;
                 _mapEntry = null;
                 _mapSnapshot = null;
                 _mapDomain = null;
@@ -1921,9 +1945,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
         if (selectedEntry is MeshFileEntry { IsImageOnlyLevel: true } imageEntry)
         {
-            await using var lease = imageEntry.HandsetLevel is null ? null : imageEntry.SourceLifetime?.AcquireLease();
+            await using var lease = imageEntry.SourceLifetime?.AcquireLease();
             var layer = selectedLayer;
-            var stemName = imageEntry.GbcLevelSource is { } gbc
+            var stemName = source is GbcLevel2DSource gbc
                 ? gbc.EntryName[..^GbcLevel2DSource.EntrySuffix.Length]
                 : source.DisplayName;
             var imageStem = stemName + Level2DViewPolicy.LayerStemSuffix(layer);

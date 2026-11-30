@@ -8,6 +8,7 @@ public sealed partial class GbcThps3MapCopyCatalog
 {
     public const string SupportedSha256 = GbcThps3LevelCatalog.SupportedSha256;
     public const int DescriptorCount = 20;
+    internal const int ContextCount = DescriptorCount + 1;
     public const int GeneratedDescriptorCount = 53;
     public const int WramBytes = 32768;
     public const string CopyPolicy =
@@ -134,6 +135,7 @@ public sealed partial class GbcThps3MapCopyCatalog
     public GeneratedProgramSource GeneratedProgram { get; }
     public IReadOnlyList<Evidence> SourceEvidence { get; }
     public IReadOnlyList<Source> Sources { get; }
+    internal GbcThps3LevelCatalog LevelCatalog => _levels;
 
     public static GbcThps3MapCopyCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
     {

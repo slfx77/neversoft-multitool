@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: 0BSD
+using System.CommandLine;
+using NeversoftMultitool.CLI;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
+
+namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psp;
+
+public sealed class Project8PspSkaterPortraitTests(TestPaths paths)
+{
+    private const string Final = "Tony Hawk's Project 8 (2006-10-15, PSP - Final)";
+    private const string Revision = "Tony Hawk's Project 8 (2007-2-17, PSP - Rev1)";
+    private static readonly string[] Names =
+    [
+        "Tony Hawk", "Lyn-z Adams Hawkins", "Bob Burnquist", "Dustin Dollin", "Nyjah Huston", "Bam Margera",
+        "Rodney Mullen", "Paul Rodriguez", "Ryan Sheckler", "Daewon Song", "Mike Vallely", "Stevie Williams",
+        "Travis Barker", "Christian Hosoi", "Kevin Staab", "Zombie", "Jason Lee"
+    ];
+
+    [CorpusTheory]
+    [InlineData(Final, false)]
+    [InlineData(Final, true)]
+    [InlineData(Revision, false)]
+    [InlineData(Revision, true)]
+    public void OriginalNamesAndIconsFromOneInstallOrDisc(string build, bool packed)
+    {
+        var install = Install(build);
+        var usrdir = Path.Combine(install, "PSP_GAME", "USRDIR");
+        var input = packed ? Path.Combine(usrdir, "datap.wad") : install;
+        var token = TestContext.Current.CancellationToken;
+        var actors = PspProject8SkaterPortraits.ReadInstall(input, token);
+        Assert.Equal(Names, actors.Select(actor => actor.Name));
+        Assert.All(actors, actor => Assert.True(actor.IsProject8 && actor.Model is null));
+        var hawk = actors[0];
+        Assert.Equal("hawk", hawk.Id);
+        Assert.Contains("0xF8D64938", hawk.Artwork.DisplayName, StringComparison.Ordinal);
+        Assert.Contains("0x8E353D74", actors[6].Artwork.DisplayName, StringComparison.Ordinal);
+        var decoded = PspProject8SkaterPortraits.ReadImage(hawk.Artwork, token);
+        Assert.Equal((128, 64), (decoded.Width, decoded.Height));
+        // This entry is an unswizzled RGBA image. Compare its complete pixel payload from the retail zone.
+        var zone = Path.Combine(usrdir, "datap", "worlds", "worldzones", "z_mainmenu", "z_mainmenu.pak.psp");
+        using var source = File.OpenRead(zone);
+        source.Position = 0x151950 + 32;
+        var pixels = new byte[128 * 64 * 4];
+        source.ReadExactly(pixels);
+        Assert.Equal(pixels, decoded.Pixels.ToArray());
+    }
+
+    [CorpusFact]
+    public async Task PublicThumbnailCommandKeepsOriginalMenuArt()
+    {
+        var source = Path.Combine(Install(Revision), "PSP_GAME", "USRDIR", "datap.wad");
+        var temp = Directory.CreateTempSubdirectory("nmt-p8-psp-cards-");
+        try
+        {
+            var command = ActorThumbnailsCommand.Create().Parse([source, "-o", temp.FullName, "--size", "128"]);
+            Assert.Empty(command.Errors);
+            var result = await command.InvokeAsync(new InvocationConfiguration
+            {
+                Output = TextWriter.Null, Error = TextWriter.Null, EnableDefaultExceptionHandler = false
+            }, TestContext.Current.CancellationToken);
+            Assert.Equal(0, result);
+            Assert.Equal(Names.Length, Directory.GetFiles(temp.FullName, "*.png").Length);
+            using var image = Image.Load<Rgba32>(Path.Combine(temp.FullName, "hawk.png"));
+            Assert.Equal((128, 64), (image.Width, image.Height));
+            Assert.Equal(new Rgba32(204, 176, 147, 255), image[95, 1]);
+        }
+        finally
+        {
+            temp.Delete(true);
+        }
+    }
+
+    private string Install(string name)
+    {
+        Assert.SkipWhen(paths.SampleBuildsDir is null, "Project 8 PSP corpus unavailable.");
+        var install = Path.Combine(paths.SampleBuildsDir!, paths.ResolveBuildName(name));
+        Assert.SkipUnless(Directory.Exists(install), "Original Project 8 PSP build unavailable.");
+        return install;
+    }
+}
