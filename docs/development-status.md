@@ -276,6 +276,8 @@ Single-player Foundry opens with fog disabled. Its load script sets a black back
 
 The retail PS2 executable (`SLUS_200.13`) maps those clip planes to about 65,528 and 6.55 in a reversed 16-bit depth buffer. Depth between them varies with the reciprocal of camera-space Z (`0x22CD50–0x22CDC0`). The world VU emits X and Y in sixteenths of a pixel and truncates vertex depth to an integer through packed XYZF2 (`0x305390–0x305408`). World draws accept equal or greater depth (`0x17B718–0x17B748`, `0x24C498–0x24C4D0`). Material flag `0x10` suppresses depth writes independently of the sector draw queue (`0x25BA08–0x25BA54`).
 
+The original Foundry BSP contains 1,231 nonempty BinMesh commands. Its material flags hide 88, leaving 1,143 draws across all sectors. Of those, 284 use source-over, fixed subtract, or fixed add. In the same order, 96, 3, and 88 of those batches also write depth, for 187 in total. The WORLD hook keeps the old depth when the source alpha test fails. A native renderer needs to preserve that rule for blended draws as well as for opaque draws.
+
 ## THPS3 PlayStation 2 playable profiles
 
 `mesh skater "<install>"` lists the named skaters in game order. You can also open `SKATE3.WAD` directly with its matching `SKATE3.HED` alongside it. To inspect Tony Hawk's outfit, board and texture selections on the disc, run `cas profiles "<install>/SKATE3.WAD" --skater hawk`.
