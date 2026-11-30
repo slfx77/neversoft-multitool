@@ -21,13 +21,11 @@ internal static class ZodiacLevelCatalog
 
     internal static string GetDisplayName(string name) => Parks[name];
 
-    internal static IEnumerable<ArchiveAssetSource> ReadFolderArchive(string datPath, ExploreSourceLifetime owner,
+    internal static ArchiveAssetBackend? OpenFolderArchive(string datPath, ExploreSourceLifetime owner,
         CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        return IsLevelArchiveName(datPath) &&
-               owner.OpenFolderArchive(datPath, token, ".dat", ArchiveAssetType.Zodiac) is { } archive
-            ? ReadArchive(archive, token) : [];
+        return IsLevelArchiveName(datPath) ? owner.OpenFolderArchive(datPath, token, ".dat", ArchiveAssetType.Zodiac) : null;
     }
 
     internal static IEnumerable<ArchiveAssetSource> ReadArchive(ArchiveAssetBackend archive, CancellationToken token)

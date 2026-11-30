@@ -17,7 +17,7 @@ public sealed class ZodiacRiderAppearanceCommandTests(TestPaths paths)
             var pose = ZodiacModelPose.TryCreate(model.Data)!.WithAlternatePart(appearance.SelectedOutfit
                 .AlternatePart);
             var positions = pose.ReadGlbFrame(0).ToHashSet();
-            var document = ZodiacModelCommand.BuildDocument(model, null, outfitIndex: outfit);
+            var document = ZodiacModelDocument.Build(model, null, outfitIndex: outfit);
             Assert.Equal(appearance.ReadSelectedFaces(model).Length, document.TriangleCount);
             foreach (var primitive in Assert.Single(document.Meshes).Primitives)
             {
@@ -32,7 +32,7 @@ public sealed class ZodiacRiderAppearanceCommandTests(TestPaths paths)
                 continue;
             }
 
-            var animated = ZodiacModelCommand.BuildDocument(model, 101, outfitIndex: outfit);
+            var animated = ZodiacModelDocument.Build(model, 101, outfitIndex: outfit);
             Assert.NotEmpty(animated.Animations);
             foreach (var primitive in Assert.Single(animated.Meshes).Primitives)
             {

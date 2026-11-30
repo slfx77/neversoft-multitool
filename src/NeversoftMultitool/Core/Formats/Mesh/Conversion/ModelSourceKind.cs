@@ -51,5 +51,8 @@ public enum ModelSourceKind
     ///     A Vicarious Visions DS collision world: the triangle surface a level is
     ///     skated on, plus the gameplay volumes tagged into it.
     /// </summary>
-    NdsCollision
+    NdsCollision,
+
+    /// <summary>The original retail Zodiac THPS4 rider and its selected texture page.</summary>
+    ZodiacRider
 }

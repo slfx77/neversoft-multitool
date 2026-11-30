@@ -64,7 +64,8 @@ public class MeshFileEntry : BaseFileEntry
     /// <summary>The original Remix menu record naming this main scene; mesh counts are deferred until opening.</summary>
     internal PspRemixParkCatalog.Park? PspRemixPark { get; set; }
     internal bool IsPspRemixParkComponent { get; init; }
-    private bool HasDeferredMeshCounts => PspRemixPark is not null || IsPspRemixParkComponent || SelectArtworkId is not null || NdsSkater is not null;
+    private bool HasDeferredMeshCounts => PspRemixPark is not null || IsPspRemixParkComponent ||
+                                          SelectArtworkId is not null || NdsSkater is not null || IsZodiacRider;
 
     /// <summary>An original 2D frontend select image, independent of skinned model and rig admission.</summary>
     internal PspRemixSkaterPortraits.Actor? PspRemixPortrait { get; init; }
@@ -257,6 +258,7 @@ public class MeshFileEntry : BaseFileEntry
     internal bool IsDownhillJamCourse { get; init; }
     internal string? BrowserName { get => ThpsPsxLevel?.Name ?? Thps3Ps2Park?.Name ?? Thps4PcPark?.Name ?? ThugPs2Park?.Name ?? Thug2XbxPark?.Name ?? PspRemixPark?.Name ?? field; init; }
     internal bool IsZodiacLevel => Format == ZodiacLevelRows.Format;
+    internal bool IsZodiacRider => Format == ZodiacRiderRows.Format;
     internal bool IsImageOnlyLevel => IsGbcLevel || IsZodiacLevel || HandsetLevel is not null;
     internal HandsetLevel2DSource? HandsetLevel { get; init; }
     internal bool IsGbcLevel => GbcLevelSource != null;

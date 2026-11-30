@@ -230,9 +230,13 @@ internal static class MeshConverterTabFileScanner
 
         foreach (var path in buckets.ZodiacArchives)
         {
-            foreach (var member in ZodiacLevelCatalog.ReadFolderArchive(path, sourceOwner, ct))
+            if (ZodiacLevelCatalog.OpenFolderArchive(path, sourceOwner, ct) is { } archive)
             {
-                results.Add(ZodiacLevelRows.Create(member, inputDir));
+                AddIfNotNull(results, ZodiacRiderRows.Create(archive, inputDir));
+                foreach (var member in ZodiacLevelCatalog.ReadArchive(archive, ct))
+                {
+                    results.Add(ZodiacLevelRows.Create(member, inputDir));
+                }
             }
             Report();
         }
@@ -670,7 +674,7 @@ internal static class MeshConverterTabFileScanner
     /// </summary>
     /// <param name="root">The original borrowed root backend.</param>
     /// <param name="sourceOwner">Retains every opened child through subsequent preview and export reads.</param>
-    /// <param name="parkRows">Receives the image-based park rows from recognized Zodiac archives.</param>
+    /// <param name="parkRows">Receives rows already identified by an archive's own catalog.</param>
     /// <param name="children">Retains the exact already-opened child occurrences for named park binding.</param>
     /// <param name="ct">Cancels further traversal after preserving ownership of opened children.</param>
     /// <returns>Ordered scan candidates and the complete set of precompiled-skin companion stems.</returns>
@@ -711,6 +715,10 @@ internal static class MeshConverterTabFileScanner
             }
             if (backend.Type == ArchiveAssetType.Zodiac)
             {
+                if (ZodiacRiderRows.Create(backend, folder: null) is { } rider)
+                {
+                    parkRows.Add(rider);
+                }
                 parkRows.AddRange(ZodiacLevelCatalog.ReadArchive(backend, ct)
                     .Select(member => ZodiacLevelRows.Create(member, "")));
             }

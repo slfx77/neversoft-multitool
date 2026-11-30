@@ -133,7 +133,7 @@ internal static class MeshNativePreviewPreparation
                 };
             }
         }
-        if ((entry.IsNdsLevel || entry.IsGbaLevel || entry.IsGbaModel && !entry.IsLevelContent) &&
+        if ((entry.IsNdsLevel || entry.IsGbaLevel || entry.IsZodiacRider || entry.IsGbaModel && !entry.IsLevelContent) &&
             MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } handheldIdentity)
         {
             SharedDocument? handheldScene;
