@@ -279,6 +279,13 @@ Opening a retail DS install folder exposes the same named levels as opening its 
 
 The native Windows renderer draws Alcatraz's terrain, sky and placed objects from the retail *American Sk8land* cartridge. Use `mesh-render "<game>.nds" --level Alcatraz -o "<directory>"`. Add `--no-level-objects` for terrain and sky alone, or clear **Include level objects** in Levels. Static NPCs and pickups use the game's ground query, rotation and level lights. The gallery and opening camera frame the park's solid collision surfaces. Overlapping translucent surfaces can blend twice where the DS would suppress a second blend with the same polygon ID.
 
+## Nintendo DS cartridge videos
+
+Open the Proving Ground DS install folder or cartridge in Video to find its 16
+interviews. Folder rows resolve to the original cartridge members for posters,
+playback and conversion. An accepted conversion keeps its input if you switch
+to another source.
+
 ## J2ME levels
 
 The THPS4 handset release has two 176×208 scenes. Open its JAR or extracted install folder in **Levels** to view the original rider at the reset position and export the composite as a PNG. The rows use the source names `alc` and `cal`.

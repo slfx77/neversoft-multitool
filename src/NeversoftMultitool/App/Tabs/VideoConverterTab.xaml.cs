@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Video;
 using NeversoftMultitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Controls;
@@ -31,6 +32,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     private readonly VideoConverterTabPreviewController _previewController;
     private readonly VideoBrowserPresentation _browser;
     private BrowserSnapshot? _conversionSnapshot;
+    private ExploreSourceLifetime? _folderCartridges;
     private ScopedWindowWorkflowServices? _status;
     private ScopedWindowWorkflowServices? _paneStatus;
     private IExploreSourceActions? _sourceActions;
@@ -231,6 +233,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
             VideoPlayer.VolumeChanged -= OnPlaybackVolumeChanged;
         }
         await Task.WhenAll(_archiveScans.ToArray());
+        RetireFolderCartridges();
         var failures = new List<Exception>();
         try { _panGesture.Dispose(); }
         catch (Exception exception) { failures.Add(exception); }
@@ -284,6 +287,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     /// <returns>Completion after presentation clears; independently leased conversions continue with their original results.</returns>
     private async Task ClearPresentationAsync()
     {
+        RetireFolderCartridges();
         var probeDrain = DrainBackgroundProbeAsync(shutdown: false);
         var failures = new List<Exception>();
         try { _panGesture.End(); }
@@ -304,6 +308,15 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         if (failures.Count != 0)
         {
             throw new AggregateException("Video presentation cleanup failed.", failures);
+        }
+    }
+
+    private void RetireFolderCartridges()
+    {
+        if (_folderCartridges is { } owner)
+        {
+            _previewController.RetainSourceRetirement(owner);
+            _folderCartridges = null;
         }
     }
 
@@ -366,31 +379,53 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         // The recursive scan sniffs headers per file — keep it off the UI thread.
         var token = snapshot?.CancellationToken ?? CancellationToken.None;
         token.ThrowIfCancellationRequested();
-        var inputDir = _inputDir;
-        var entries = await Task.Run(() =>
-            VideoConverterTabOperations.FindVideoFiles(inputDir, token)
-                .Select(filePath =>
-                {
-                    token.ThrowIfCancellationRequested();
-                    var entry = VideoConverterTabOperations.CreateEntry(filePath, inputDir);
-                    token.ThrowIfCancellationRequested();
-                    return entry;
-                })
-                .ToList(), token);
-
-        if (_disposed) return;
-        token.ThrowIfCancellationRequested();
-
-        foreach (var entry in entries)
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _archiveScans.Add(completion.Task);
+        ExploreSourceLifetime? preparing = null;
+        try
         {
-            _items.Add(entry);
-        }
+            preparing = snapshot is null ? null : new ExploreSourceLifetime(snapshot);
+            var entries = await Task.Run(() => VideoConverterTabOperations.ReadFolderEntries(path, preparing, token), token);
+            if (_disposed)
+            {
+                return;
+            }
+            token.ThrowIfCancellationRequested();
+            preparing?.CompleteScan();
+            RetireFolderCartridges();
+            _folderCartridges = preparing;
+            preparing = null;
+            foreach (var entry in entries)
+            {
+                _items.Add(entry);
+            }
 
-        _conversionSnapshot = snapshot;
-        _sourceReady = true;
-        await _browser.ReplaceItemsAsync(_items, snapshot);
-        UpdateUiState();
-        StartBackgroundProbe();
+            _conversionSnapshot = snapshot;
+            _sourceReady = true;
+            await _browser.ReplaceItemsAsync(_items, snapshot);
+            UpdateUiState();
+            StartBackgroundProbe();
+        }
+        finally
+        {
+            try
+            {
+                if (preparing is not null)
+                {
+                    try { await preparing.DisposeAsync(); }
+                    catch
+                    {
+                        _previewController.RetainSourceRetirement(preparing);
+                        throw;
+                    }
+                }
+            }
+            finally
+            {
+                _archiveScans.Remove(completion.Task);
+                completion.TrySetResult();
+            }
+        }
     }
 
     /// <summary>Opens a source through the window's shared Explore session.</summary>
@@ -485,7 +520,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
                             continue;
                         }
 
-                        found.Add(VideoConverterTabOperations.CreateEntryForArchiveEntry(backend, archiveEntry));
+                        found.Add(VideoConverterTabOperations.CreateEntryForArchiveEntry(entrySource));
                     }
 
                     return found;

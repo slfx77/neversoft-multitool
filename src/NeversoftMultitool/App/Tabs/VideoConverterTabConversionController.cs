@@ -3,11 +3,9 @@ using System.Runtime.ExceptionServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Video;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Operations;
-using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.WinUI.Operations;
@@ -175,9 +173,9 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
             presentation.Status.Localization, static result => result.Success);
         Task? actionTask = null;
         ScopedWindowWorkflowServices? actionStatus = null;
-        return _workflow.RunTrackedAsync(() => MediaInputLease.Own(snapshot?.AcquireLease()),
+        return _workflow.RunTrackedAsync(() => VideoSourceRetention.Acquire(items, snapshot),
             () => RunAsync(actionTask!, items, outputDir, (presentation.Dispatcher, actionStatus!),
-                convertButton, cancelButton, conversion, snapshot, _workflow.CaptureInputFailure()), task =>
+                convertButton, cancelButton, conversion, _workflow.CaptureInputFailure()), task =>
             {
                 actionTask = task;
                 _actionTask = task;
@@ -209,13 +207,12 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
     /// <param name="convertButton">The workflow's conversion control.</param>
     /// <param name="cancelButton">The workflow's cancellation control.</param>
     /// <param name="conversion">The retained native batch progress and live-localized inline status controls.</param>
-    /// <param name="snapshot">The captured source identity used to validate archived occurrences; its token is not linked.</param>
     /// <param name="captureInputFailure">The action-local Shared receiver for original marked errors before normalization.</param>
     /// <returns>Completion after the worker and native terminal reconciliation; Shared then retires its retained source.</returns>
     private async Task RunAsync(Task actionTask, SfdFileEntry[] items, string outputDir,
         (DispatcherQueue Dispatcher, ScopedWindowWorkflowServices Status) presentation,
         Button convertButton, Button cancelButton,
-        (ProgressBar Progress, TextBlock Status) conversion, BrowserSnapshot? snapshot,
+        (ProgressBar Progress, TextBlock Status) conversion,
         Action<Exception> captureInputFailure)
     {
         var dispatcher = presentation.Dispatcher;
@@ -227,14 +224,6 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
         List<Exception> failures = [];
         try
         {
-            foreach (var item in items)
-            {
-                if (item.Source is ArchiveAssetSource archiveEntry
-                    && (snapshot?.Source is not ExploreArchiveSource owner || !owner.Owns(archiveEntry)))
-                {
-                    throw new InvalidOperationException("An archive conversion must retain the source that owns its entry.");
-                }
-            }
             foreach (var entry in items)
             {
                 entry.Status = ExtractionStatus.Pending;

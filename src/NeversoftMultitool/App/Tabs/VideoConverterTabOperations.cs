@@ -1,6 +1,7 @@
 using System.Runtime.ExceptionServices;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Video;
 using NeversoftMultitool.Core.Formats.Vid1;
 using Slfx77.Multitool.Media.Processes;
@@ -52,6 +53,33 @@ internal static class VideoConverterTabOperations
     public static IEnumerable<string> FindVideoFiles(string inputDir, CancellationToken cancellationToken)
         => LooseVideoDiscovery.FindVideoFiles(inputDir, cancellationToken);
 
+    internal static List<SfdFileEntry> ReadFolderEntries(string root, ExploreSourceLifetime? owner, CancellationToken token)
+    {
+        IEnumerable<string> loose;
+        IReadOnlyList<ArchiveAssetSource> archived = [];
+        if (owner is null)
+        {
+            loose = FindVideoFiles(root, token);
+        }
+        else
+        {
+            (loose, archived) = VideoCartridgeMovies.ReadFolder(root, owner, token);
+        }
+
+        var entries = loose.Select(path =>
+        {
+            token.ThrowIfCancellationRequested();
+            return CreateEntry(path, root);
+        }).ToList();
+        if (archived.Count > 0)
+        {
+            entries.AddRange(archived.Select(movie => CreateEntryForArchiveEntry(movie, owner)));
+            entries.Sort(static (left, right) => StringComparer.OrdinalIgnoreCase.Compare(left.RelativePath, right.RelativePath));
+        }
+
+        return entries;
+    }
+
     /// <summary>
     ///     Creates an entry without probing: recursive scans can hit hundreds of
     ///     files, and ffprobe spawns a process per file. Duration/resolution are
@@ -76,10 +104,10 @@ internal static class VideoConverterTabOperations
     ///     scan to avoid spawning a process per archive entry; duration/resolution
     ///     remain empty and get populated the first time the user previews.
     /// </summary>
-    public static SfdFileEntry CreateEntryForArchiveEntry(
-        ArchiveAssetBackend backend, Core.Formats.Archives.ArchiveEntry archiveEntry)
+    internal static SfdFileEntry CreateEntryForArchiveEntry(ArchiveAssetSource source,
+        ExploreSourceLifetime? cartridgeOwner = null)
     {
-        var source = new ArchiveAssetSource(backend, archiveEntry);
+        var archiveEntry = source.Entry;
         return new SfdFileEntry
         {
             FileName = archiveEntry.Name,
@@ -88,10 +116,12 @@ internal static class VideoConverterTabOperations
             ResolutionDisplay = "",
             SizeDisplay = FormatFileSize(archiveEntry.Size),
             Source = source,
+            CartridgeOwner = cartridgeOwner,
             // The full in-archive path is the stable identity used when two
             // entries share a leaf/output stem. Do not hash the archive's
             // absolute filesystem location into otherwise identical results.
-            RelativePath = archiveEntry.FullName
+            RelativePath = cartridgeOwner is null ? archiveEntry.FullName
+                : VideoCartridgeMovies.RelativePath(cartridgeOwner.Snapshot.Source, source)
         };
     }
 

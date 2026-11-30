@@ -149,7 +149,7 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
                 {
                     snapshot.CancellationToken.ThrowIfCancellationRequested();
                     if (SupportsPoster(entry.FileName) &&
-                        VideoPosterReference.TryCreate(source, entry.Source, entry.RelativePath) is { } reference)
+                        VideoPosterReference.TryCreate(source, entry.Source, entry.RelativePath, entry.CartridgeOwner) is { } reference)
                     {
                         references.TryAdd(entry, reference);
                     }

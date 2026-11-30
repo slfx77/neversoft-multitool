@@ -100,7 +100,7 @@ internal sealed class VideoBrowserThumbnailProducer : IAsyncDisposable
             _reportedFailure = null;
             Exception? actionFailure = null;
             ThumbnailContent? result = null;
-            await _inputs.RunAsync(() => MediaInputLease.Own(_snapshot.AcquireLease()), async () =>
+            await _inputs.RunAsync(() => VideoSourceRetention.Acquire([entry], _snapshot), async () =>
             {
                 try { result = await ReadPreparedAsync(entry, reference, pixels, token).ConfigureAwait(false); }
                 catch (Exception error) { actionFailure = error; throw; }
