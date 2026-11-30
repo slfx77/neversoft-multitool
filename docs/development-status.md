@@ -352,6 +352,14 @@ NeversoftMultitool generate-actor-thumbnails "C:\Games\THPS3" -o "C:\Portraits\T
 
 The default size is 96 × 96 pixels. Use `--size 256` for larger portraits. The command prints the paths it writes. If an actor cannot be rendered, it reports the actor and reason, continues with the roster, and returns exit code 1.
 
+## THPS2 Nintendo 64 skaters
+
+`mesh skater "Tony Hawk's Pro Skater 2 (USA).z64"` lists 33 outfits for 15 named
+skaters in retail roster order. The command also accepts the folder containing
+that cartridge. Select an original outfit ID, for example `hawk2b`, and use
+`--format glb` or `--format blend` to export the textured model. The roster's model
+name and geometry bank identify each outfit. These exports use the static model.
+
 ## Inspecting Xbox DDM and PlayStation PSX models
 
 `mesh info <file.ddm>` reads the original object bank and looks beside it for a same-stem DDX texture archive.

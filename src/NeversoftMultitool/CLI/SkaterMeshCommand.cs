@@ -103,6 +103,10 @@ internal static class SkaterMeshCommand
             {
                 return 0;
             }
+            else if (N64SkaterExportCommand.TryRun(profile, id, invocation.Output, Write, token))
+            {
+                return 0;
+            }
             else if (P8SkaterCatalog.Find(profile, token) is { } project8)
             {
                 if (id is null)
