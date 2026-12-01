@@ -40,7 +40,20 @@ internal static class P8XenParkSource
     }
 
     /// <summary>Finds the original occurrence even when display paths collide with other records.</summary>
-    internal static ArchiveAssetSource? FindMain(ArchiveAssetBackend backend, CancellationToken token)
+    internal static ArchiveAssetSource? FindMain(ArchiveAssetBackend backend, CancellationToken token) =>
+        FindEntries(backend, token) is { } entries ? new ArchiveAssetSource(backend, entries.Scene) : null;
+
+    internal static ArchiveAssetSource? FindTextureBank(AssetSource source, CancellationToken token)
+    {
+        if (source is ArchiveAssetSource archive && FindEntries(archive.Backend, token) is { } entries &&
+            ReferenceEquals(entries.Scene, archive.Entry))
+        {
+            return new ArchiveAssetSource(archive.Backend, entries.Texture);
+        }
+        return null;
+    }
+
+    private static (ArchiveEntry Scene, ArchiveEntry Texture)? FindEntries(ArchiveAssetBackend backend, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (backend.Type != ArchiveAssetType.Pak || !IsPackage(backend.ArchivePath))
@@ -72,7 +85,7 @@ internal static class P8XenParkSource
             }
         }
 
-        return scene is not null && texture is not null ? new ArchiveAssetSource(backend, scene) : null;
+        return scene is not null && texture is not null ? (scene, texture) : null;
     }
 
     internal static bool IsMain(AssetSource source, CancellationToken token) =>
