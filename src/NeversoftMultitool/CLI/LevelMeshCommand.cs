@@ -159,9 +159,7 @@ internal static class LevelMeshCommand
         ArchiveAssetBackend? archive = null;
         try
         {
-            var includeNetwork = name?.EndsWith("_net", StringComparison.OrdinalIgnoreCase) == true ||
-                path.EndsWith("_net" + PspLevelFile.Suffix, StringComparison.OrdinalIgnoreCase) && File.Exists(path);
-            var parks = FindPspParks(path, token, out archive, includeNetwork);
+            var parks = FindPspParks(path, token, out archive, name);
             if (parks.Length == 0)
             {
                 return false;
@@ -183,9 +181,11 @@ internal static class LevelMeshCommand
 
     /// <summary>Returns the common export/render menu. The caller owns the original WAD, including on failed discovery.</summary>
     internal static Park[] FindPspParks(string path, CancellationToken token, out ArchiveAssetBackend? archive,
-        bool includeNetwork = false)
+        string? selector = null)
     {
         archive = null;
+        var includeNetwork = selector?.EndsWith("_net", StringComparison.OrdinalIgnoreCase) == true ||
+            path.EndsWith("_net" + PspLevelFile.Suffix, StringComparison.OrdinalIgnoreCase) && File.Exists(path);
         var loose = PspRemixParkCatalog.ReadLoose(path, includeNetwork, token);
         if (loose.Count > 0 && File.Exists(path) && path.EndsWith(PspLevelFile.Suffix, StringComparison.OrdinalIgnoreCase))
         {

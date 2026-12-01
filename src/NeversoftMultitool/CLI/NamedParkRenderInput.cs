@@ -135,7 +135,7 @@ internal static class NamedParkRenderInput
         ArchiveAssetBackend? backend = null;
         try
         {
-            var parks = LevelMeshCommand.FindPspParks(path, token, out backend);
+            var parks = LevelMeshCommand.FindPspParks(path, token, out backend, name);
             var park = Select(path, name, parks).Psp!;
             var main = PspRemixParkCatalog.ResolveMain(park, token);
             if (main is ArchiveAssetSource member)

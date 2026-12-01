@@ -54,7 +54,8 @@ public sealed class PspRemixLevelCommandTests(TestPaths paths)
         Assert.NotNull(owner);
         using var lease = owner.FileSystem;
         var token = TestContext.Current.CancellationToken;
-        var training = Assert.Single(PspRemixParkCatalog.ReadArchive(owner, token), park => park.Name == "TRAINING");
+        var training = Assert.Single(PspRemixParkCatalog.ReadArchive(owner, includeNetworkComponents: true, token),
+            park => park.Name == "TRAINING");
         var main = Assert.IsType<ArchiveAssetSource>(PspRemixParkCatalog.ResolveMain(training, token));
         var sky = Assert.IsType<ArchiveAssetSource>(training.Sky);
         Assert.Same(owner, main.Backend);
@@ -65,6 +66,17 @@ public sealed class PspRemixLevelCommandTests(TestPaths paths)
         Assert.Equal(2, training.SkyOccurrences.Count);
         Assert.Same(training.MainOccurrences[0], main.Entry);
         Assert.Same(training.SkyOccurrences[0], sky.Entry);
+
+        var variants = PspRemixParkCatalog.WithNetworkVariants([training]).ToArray();
+        var network = Assert.Single(variants, park => park.IsNetworkVariant);
+        var networkMain = Assert.IsType<ArchiveAssetSource>(network.Main);
+        Assert.Equal("levels/tr/tr_net.psp_level", networkMain.Entry.FullName.Replace('\\', '/'), ignoreCase: true);
+        var rows = PspRemixParkCatalog.MapArchiveRows(owner, variants, token);
+        Assert.Same(training, rows[main.Entry]);
+        Assert.Same(network, rows[networkMain.Entry]);
+        Assert.Equal(2, rows.Values.Count(park => park is not null));
+        Assert.All(training.MainOccurrences.Skip(1).Concat(network.MainOccurrences.Skip(1))
+            .Concat(training.SkyOccurrences), entry => Assert.Null(rows[entry]));
 
         var sign = training.Artwork;
         Assert.NotNull(sign);

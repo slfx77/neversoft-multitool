@@ -24,7 +24,7 @@ public sealed class PspNetworkLevelCommandTests(TestPaths paths)
         var path = Path.Combine(paths.SampleBuildsDir!, paths.ResolveBuildName(game), "PSP_GAME", "USRDIR", input);
         Assert.SkipUnless(File.Exists(path), $"The original {input} is unavailable.");
         var token = TestContext.Current.CancellationToken;
-        var rows = LevelMeshCommand.FindPspParks(path, token, out var archive, includeNetwork: true);
+        var rows = LevelMeshCommand.FindPspParks(path, token, out var archive, stem);
         using (archive?.FileSystem)
         {
             var selected = LevelMeshCommand.SelectPark(rows, stem);

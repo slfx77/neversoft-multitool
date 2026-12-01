@@ -16,7 +16,9 @@ public sealed class PspRemixParkRenderCommandTests(TestPaths paths)
     [CorpusTheory]
     [InlineData(Remix, "datap.wad", "Training", "levels/tr/tr.psp_level", true)]
     [InlineData(Remix, "datap", "TR", "levels/tr/tr.psp_level", false)]
+    [InlineData(Remix, "datap.wad", "TR_net", "levels/tr/tr_net.psp_level", true)]
     [InlineData(Project8, "datap.wad", "Phoenix", "worlds/worldzones/z_dj/z_dj.psp_level", true)]
+    [InlineData(Project8, "datap", "Z_CH_net", "worlds/worldzones/z_ch/z_ch_net.psp_level", false)]
     public async Task NamedSelectionComposesTheSkyAndRespectsTheObjectSwitch(
         string game, string relative, string selector, string mainPath, bool includeObjects)
     {
@@ -33,6 +35,9 @@ public sealed class PspRemixParkRenderCommandTests(TestPaths paths)
             Assert.NotNull(park);
             var source = selected.Scene;
             Assert.Equal(includeObjects, options.IncludeLevelObjects);
+            var network = selector.EndsWith("_net", StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(network, park.IsNetworkVariant);
+            Assert.Equal(Path.GetFileName(mainPath), source.EntryName, ignoreCase: true);
             if (File.Exists(path))
             {
                 var archived = Assert.IsType<ArchiveAssetSource>(source);
@@ -58,17 +63,31 @@ public sealed class PspRemixParkRenderCommandTests(TestPaths paths)
                 out var reason, token), reason);
             Assert.NotNull(scene);
             Assert.Contains(scene.Nodes, n => n.Presentation?.IsSky == true);
+            var layers = Assert.Single(sourceModel.NativeMetadata.OfType<PspLevelCompositionMetadata>());
+            Assert.Equal(network, layers.IsNetworkVariant);
+            Assert.False(PspRemixParkSceneAdapter.TryAdapt(sourceModel, source.DisplayName,
+                park with { IsNetworkVariant = !network }, out _, out _, token));
             if (game == Remix)
             {
                 Assert.Equal("THUG2 Remix PSP park", scene.SourceFormat);
                 Assert.Equal(includeObjects, scene.Nodes.Any(n => n.Name.EndsWith("LO_YardGates02", StringComparison.Ordinal)));
-                Assert.Equal(includeObjects, scene.Nodes.Any(n => n.Name.EndsWith("LO_forlease03", StringComparison.Ordinal)));
+                Assert.Equal(includeObjects && !network, scene.Nodes.Any(n => n.Name.EndsWith("LO_forlease03", StringComparison.Ordinal)));
             }
             else
             {
                 Assert.Equal("Project 8 PSP park", scene.SourceFormat);
-                var layers = Assert.Single(sourceModel.NativeMetadata.OfType<PspLevelCompositionMetadata>());
-                Assert.Equal("testlevel_sky.psp_level", layers.SkySceneName, ignoreCase: true);
+                Assert.Equal(park.Sky?.EntryName, layers.SkySceneName, ignoreCase: true);
+                if (network)
+                {
+                    var focus = PspProject8ParkFocus.Measure(park, sourceModel, token);
+                    Assert.NotNull(focus);
+                    Assert.True(focus.Bounds.Radius > 0);
+                    Assert.Null(focus.RestartFacing);
+                }
+                else
+                {
+                    Assert.Equal("testlevel_sky.psp_level", layers.SkySceneName, ignoreCase: true);
+                }
                 Assert.Contains(scene.Nodes, n => n.Name.StartsWith("level__", StringComparison.Ordinal));
                 Assert.False(PspRemixLevelObjectsSource.IsCandidate(source));
                 Assert.False(PspRemixParkSceneAdapter.TryAdapt(sourceModel, source.DisplayName,

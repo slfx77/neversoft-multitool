@@ -23,15 +23,17 @@ internal sealed record PspProject8ParkFocus(Bounds3 Bounds, CameraPose? RestartF
         }
         try
         {
-            var sources = park.Main switch
+            // The network main and its own zone package share a directory with the ordinary park.
+            var packageName = Path.ChangeExtension(park.Main.EntryName, ".pak.psp");
+            AssetSource? package = park.Main switch
             {
-                ArchiveAssetSource member => new PspRemixParkSources(member.Backend),
-                FileSystemAssetSource file when PspRemixParkPaths.DataForLevel(file.FileSystemPath) is { } root =>
-                    new PspRemixParkSources(root),
+                ArchiveAssetSource member when member.OpenSameDirectoryCompanionSource(packageName) is
+                    { Entry: { IsCompressed: false, Size: > 0 } } packed => packed,
+                FileSystemAssetSource file when file.FindRelativeCompanionPath(packageName) is { } path =>
+                    new FileSystemAssetSource(path),
                 _ => null
             };
-            var packagePath = $"worlds/worldzones/{park.LevelStem}/{park.LevelStem}.pak.psp";
-            if (sources?.FindFile(packagePath) is not { } package)
+            if (package is null)
             {
                 return null;
             }
@@ -42,7 +44,7 @@ internal sealed record PspProject8ParkFocus(Bounds3 Bounds, CameraPose? RestartF
                 return null;
             }
             // Chicago's skate course is entirely inside the warehouse. Other parks keep the course overview.
-            var restart = park.LevelStem.Equals("z_ch", StringComparison.OrdinalIgnoreCase)
+            var restart = !park.IsNetworkVariant && park.LevelStem.Equals("z_ch", StringComparison.OrdinalIgnoreCase)
                 ? ReadChicagoRestart(data, package.EntryName, bounds, token) : null;
             return new PspProject8ParkFocus(bounds, restart);
         }
