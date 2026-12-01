@@ -2728,6 +2728,14 @@ public sealed class MeshModelParser : IModelParser
             }
         };
 
+        if (request.IncludeLevelObjects &&
+            (nextGenRoute is { IsProvingGroundXenPark: true } or
+                { ProvingGroundPs3ParkName: ProvingGroundXenParkSource.Name }) &&
+            ProvingGroundWarehousePlacements.TryRead(request.Source, request.CancellationToken) is { } warehouse)
+        {
+            document.NativeMetadata.Add(warehouse);
+        }
+
         AppendXbxMaterials(document, scene);
 
         var isLaterXenSkin = nextGenRoute?.IsExactLaterXenSkin == true;

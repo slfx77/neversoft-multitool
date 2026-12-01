@@ -102,6 +102,14 @@ models. Four props use the shared environment dictionary for at least one
 base texture. Camera Stand uses it for both draws. Windows preview and Linux
 export checks are pending. Warehouse placement and layered effects remain open.
 
+The PS3 and Xbox 360 Lounge imports retain all 43 default Warehouse placements
+in model metadata when level objects are included. The retail script archives
+agree on source order, model selections, positions and three-component
+orientations. The scene still needs the game's orientation conversion before
+placing the objects. The Xbox 360 Warehouse shell reader now resolves the
+base sampler for each of its 34 ordinary draws, including the 136-triangle
+decal that uses the shared environment dictionary.
+
 ## Proving Ground PS3 PB Bridge
 
 Open the retail install or `Z_PB_BRIDGE.PAK.PS3` in Levels. The named CLI route
