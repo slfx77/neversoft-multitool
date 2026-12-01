@@ -55,6 +55,7 @@ internal static class N64StaticSceneAdapter
             }
             var primitives = new List<ScenePrimitive>(mesh.Primitives.Count);
             MeshDrawOrderMetadata? drawOrder = null;
+            var hasUnorderedPrimitives = false;
             foreach (var primitive in mesh.Primitives)
             {
                 token.ThrowIfCancellationRequested();
@@ -70,6 +71,7 @@ internal static class N64StaticSceneAdapter
                 }
                 if (primitive.NativeMetadata.Count == 0)
                 {
+                    hasUnorderedPrimitives = true;
                     continue;
                 }
                 if (primitive.NativeMetadata is not [MeshDrawOrderMetadata { DrawIndex: >= 0 } order] ||
@@ -83,6 +85,11 @@ internal static class N64StaticSceneAdapter
             }
             if (drawOrder is not null)
             {
+                if (hasUnorderedPrimitives)
+                {
+                    reason = "This Nintendo 64 mesh combines ordered decals and ordinary geometry.";
+                    return false;
+                }
                 separation[meshes.Count] = new Vector3(drawOrder.BlendOffsetX, drawOrder.BlendOffsetY, drawOrder.BlendOffsetZ);
             }
             foreach (var primitive in mesh.Primitives)

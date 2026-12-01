@@ -178,6 +178,22 @@ internal static class MeshConverterTabFileScanner
             Report();
         });
 
+        foreach (var path in buckets.N64Cartridges)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!N64SkaterRows.IsSupported(path) ||
+                sourceOwner.OpenFolderArchive(path, ct, ".z64", ArchiveAssetType.N64) is not { } cartridge)
+            {
+                continue;
+            }
+
+            foreach (var row in N64SkaterRows.Read(cartridge, inputDir, ct).Values)
+            {
+                results.Add(row);
+                Report();
+            }
+        }
+
         Parallel.ForEach(buckets.GbaLevelFiles, parallelOptions, file =>
         {
             AddIfNotNull(results, GbaMeshRows.TryCreate(new FileSystemAssetSource(file), MeshFileKind.GbaLevel,
@@ -488,6 +504,13 @@ internal static class MeshConverterTabFileScanner
         var parkRows = new List<MeshFileEntry>();
         var children = new Dictionary<(ArchiveAssetBackend Parent, ArchiveEntry Entry), ArchiveAssetBackend?>();
         var (workItems, iskinStems, skaterIdle, skaterProfile) = CollectArchiveWorkItems(backend, sourceOwner, parkRows, children, ct);
+        if (backend.Type == ArchiveAssetType.N64 && N64SkaterRows.IsSupported(archivePath))
+        {
+            var namedRows = N64SkaterRows.Read(backend, folder: null, ct);
+            workItems.RemoveAll(item => ReferenceEquals(item.Backend, backend) && namedRows.ContainsKey(item.Entry));
+            parkRows.AddRange(namedRows.Values);
+        }
+
         var remixRows = PspRemixLevelRows.FromArchive(backend, ct);
         if (remixRows.Count > 0)
         {
@@ -992,6 +1015,12 @@ internal static class MeshConverterTabFileScanner
                 continue;
             }
 
+            if (EndsWith(fileName, ".z64"))
+            {
+                buckets.N64Cartridges.Add(file);
+                continue;
+            }
+
             if (MeshTypeDetector.IsWorldzoneCandidate(fileName))
             {
                 buckets.PakWorldzoneFiles.Add(file);
@@ -1221,7 +1250,8 @@ internal static class MeshConverterTabFileScanner
             : null;
     }
 
-    private static MeshFileEntry? ScanN64ModelFile(AssetSource source, string displayPath, string rootDir)
+    internal static MeshFileEntry? ScanN64ModelFile(AssetSource source, string displayPath, string rootDir,
+        string? browserName = null, string? relativePath = null)
     {
         try
         {
@@ -1240,8 +1270,9 @@ internal static class MeshConverterTabFileScanner
             {
                 FileName = source.EntryName,
                 FilePath = displayPath,
-                RelativePath = MakeRelativePath(displayPath, rootDir),
+                RelativePath = relativePath ?? MakeRelativePath(displayPath, rootDir),
                 Format = "N64",
+                BrowserName = browserName,
                 ObjectCount = shell.Objects.Count,
                 MeshCount = meshes.Count,
                 PsxIsSuperModel = shell.IsSuperModel,
@@ -1748,6 +1779,7 @@ internal static class MeshConverterTabFileScanner
         public List<string> Ps2GeomFiles { get; } = [];
         public List<string> Ps2SceneFiles { get; } = [];
         public List<string> N64ModelFiles { get; } = [];
+        public List<string> N64Cartridges { get; } = [];
         public List<string> GbaLevelFiles { get; } = [];
         public List<string> ZodiacArchives { get; } = [];
         public List<string> NgageArchives { get; } = [];

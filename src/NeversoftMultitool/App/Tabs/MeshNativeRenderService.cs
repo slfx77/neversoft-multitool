@@ -199,9 +199,14 @@ internal static class MeshNativeRenderService
         var skinCandidate = kind == MeshFileKind.XbxScene && (NextGenSceneFile.IsLaterPs3SkinFileName(source.EntryName)
             || NextGenSceneFile.IsThawXenSkinFileName(source.EntryName));
         if (options.SkaterId is null && !parkCandidate && !skinCandidate
-            && kind is not (MeshFileKind.Ddm or MeshFileKind.RenderWareDff or MeshFileKind.Psx or MeshFileKind.GbaModel or MeshFileKind.GbaLevel))
+            && kind is not (MeshFileKind.Ddm or MeshFileKind.RenderWareDff or MeshFileKind.Psx or MeshFileKind.N64Model
+                or MeshFileKind.GbaModel or MeshFileKind.GbaLevel))
         {
-            throw new NotSupportedException("Native PNG rendering supports selected DDM, DFF, PlayStation PSX and Game Boy Advance models and levels.");
+            throw new NotSupportedException("Native PNG rendering does not support this mesh format.");
+        }
+        if (kind == MeshFileKind.N64Model && options.AnimationPath is not null)
+        {
+            throw new NotSupportedException("Native Nintendo 64 PNG capture supports rigid models only.");
         }
         if (options.TexturePath is not null && kind != MeshFileKind.RenderWareDff)
         {
