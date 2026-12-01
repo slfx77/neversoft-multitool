@@ -115,6 +115,26 @@ public sealed class RwBspNativeSceneTests(TestPaths paths)
         Assert.Equal(new Rgba32(53, 53, 53, 65), mip[8, 8]);
         var depthMasked = result.Materials.Where(p => p.Queue!.MasksDepthWrites).ToArray();
         Assert.Equal(29, depthMasked.Length);
+        Assert.All(result.Materials, program =>
+        {
+            var state = result.Scene.Materials[program.MaterialIndex].RenderState;
+            Assert.NotNull(state);
+            Assert.NotNull(state.AlphaTest);
+            Assert.Equal(SceneCompareFunction.Greater, state.AlphaTest.Compare);
+            Assert.Equal(0ul, state.AlphaTest.RawReference);
+            Assert.False(state.AlphaTest.Evaluate(0));
+            Assert.True(state.AlphaTest.Evaluate(1.0 / 255));
+            Assert.NotNull(state.Depth);
+            Assert.True(state.Depth.Test);
+            Assert.Equal(SceneCompareFunction.GreaterEqual, state.Depth.Compare);
+            Assert.Equal(!program.Queue!.MasksDepthWrites, state.Depth.Write);
+            Assert.NotNull(state.DrawOrder);
+            Assert.Equal(0, state.DrawOrder.Priority);
+            Assert.Equal(SceneDrawSort.Authored, state.DrawOrder.Sort);
+        });
+        Assert.Equal(187, result.Batches.Count(batch =>
+            result.Materials[batch.Source.MaterialIndex].Rgb is not RwBspColorEquation.SourceColor &&
+            result.Scene.Materials[batch.Source.MaterialIndex].RenderState!.Depth!.Write));
         Assert.All(result.Materials.Where(p => p.Rgb == RwBspColorEquation.SourceColor),
             p => Assert.Equal(SceneAlphaMode.Mask, result.Scene.Materials[p.MaterialIndex].AlphaMode));
     }

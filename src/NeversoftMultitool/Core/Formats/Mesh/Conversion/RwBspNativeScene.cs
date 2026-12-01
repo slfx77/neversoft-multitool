@@ -9,6 +9,9 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>Original Foundry WORLD draws, with the complete GS material program retained alongside each scene material.</summary>
 internal sealed class RwBspNativeScene
 {
+    private static readonly SceneAlphaTest WorldAlphaTest = new(SceneCompareFunction.Greater, 0, rawReference: 0);
+    private static readonly SceneDrawOrder WorldDrawOrder = new(0, SceneDrawSort.Authored);
+
     private RwBspNativeScene(SharedDocument scene, List<RwBspDrawBatch> batches,
         IReadOnlyList<RwBspMaterialProgram> materials)
     {
@@ -20,7 +23,7 @@ internal sealed class RwBspNativeScene
     internal SharedDocument Scene { get; }
     /// <summary>One sector/BinMesh command per primitive in the sole scene mesh, in original source submission order.</summary>
     internal IReadOnlyList<RwBspDrawBatch> Batches { get; }
-    /// <summary>Exact AF01 state in material index order. Rendering must admit every program it executes.</summary>
+    /// <summary>Exact AF01 state in material index order, with every program qualified for the WORLD pipeline.</summary>
     internal IReadOnlyList<RwBspMaterialProgram> Materials { get; }
 
     internal static bool TryPrepare(ModelDocument document, string sourceIdentity,
@@ -84,8 +87,12 @@ internal sealed class RwBspNativeScene
 
     private static SceneMaterial MakeMaterial(RwBspMaterialProgram program, RwBspSceneTextures textures, CancellationToken token)
     {
+        if (program.UnsupportedReason is not null || program.Queue is not { } queue)
+        {
+            throw new InvalidDataException(program.UnsupportedReason ?? $"Missing WORLD draw state at material {program.MaterialIndex}.");
+        }
         var original = program.Material;
-        // The portable alpha classification leaves FIX, subtraction, ZMSK and the independent alpha test in Materials.
+        // The portable alpha classification cannot represent the original integer GS blend equation.
         var alpha = program.Rgb switch
         {
             RwBspColorEquation.SourceColor => SceneAlphaMode.Mask,
@@ -102,6 +109,13 @@ internal sealed class RwBspNativeScene
         }
         return new SceneMaterial(original.TextureName ?? $"material_{program.MaterialIndex}",
             new Vector4(original.R, original.G, original.B, original.A) / 255f, binding,
-            alpha, alphaCutoff: 0.5f / 255f, unlit: true);
+            alpha, alphaCutoff: 0.5f / 255f, unlit: true)
+        {
+            RenderState = new SceneRenderState(
+                alphaTest: WorldAlphaTest,
+                depth: new SceneDepthState(test: true, write: !queue.MasksDepthWrites,
+                    compare: SceneCompareFunction.GreaterEqual),
+                drawOrder: WorldDrawOrder)
+        };
     }
 }
