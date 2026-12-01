@@ -1050,7 +1050,10 @@ reproducible coverage audit are in `TestOutput/media-conversion-robustness-17886
 - **Wii DSP PCM:** `WiiDspCorpusTests` compares every byte of independently decoded one-pass
   PCM through shared Handheld conversion: **11,284 streams / 471,720,648 samples**. DHJ contributes
   6,578 HED-owned loose files / 124,295,712 encoded bytes; PG contributes 4,706 distinct ranges /
-  146,342,208 encoded bytes from its explicitly selected five language HEDs. Full index hashes,
+  146,342,208 encoded bytes from its explicitly selected five language HEDs. Of those distinct
+  Proving Ground ranges, 20 have the DSP loop flag enabled. All 6,578 Downhill Jam streams
+  have it disabled. Loop points, restart state and playback fidelity still need verification.
+  Full index hashes,
   source identities and decoded-PCM manifests are pinned; five fixed default fixtures include
   authored silence. All streams are mono 22,050 Hz, have zero initial histories and whole final
   frames; synthetic tests cover the absent nonzero-history/partial-frame cases. Four zero-table
