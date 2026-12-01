@@ -19,27 +19,21 @@ internal static class N64SkaterExportCommand
         var archive = ArchiveAssetBackend.TryOpen(cartridge);
         try
         {
-            if (archive is not { Type: ArchiveAssetType.N64 })
+            if (archive is null)
             {
                 throw new InvalidDataException(CliHelp.Get("CLI.MeshSkater.MissingN64Roster"));
             }
 
-            var entries = Thps2N64SkaterCatalog.Read(archive, token);
-            if (entries.Count == 0)
-            {
-                throw new InvalidDataException(CliHelp.Get("CLI.MeshSkater.MissingN64Roster"));
-            }
             if (id is null)
             {
-                foreach (var entry in entries)
+                foreach (var entry in ReadRoster(archive, token))
                 {
                     output.WriteLine($"{entry.Id}\t{entry.Name}");
                 }
                 return true;
             }
 
-            var skater = entries.FirstOrDefault(entry => entry.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
-                         ?? throw new InvalidDataException(CliHelp.Format("CLI.Console.MeshRender.UnknownSkaterId", id));
+            var skater = Select(archive, id, token);
             write(new MeshImportRequest
             {
                 Source = skater.Source,
@@ -62,7 +56,18 @@ internal static class N64SkaterExportCommand
         }
     }
 
-    private static string? FindCartridge(string path, CancellationToken token)
+    internal static Thps2N64SkaterCatalog.Entry Select(ArchiveAssetBackend archive, string id, CancellationToken token) =>
+        ReadRoster(archive, token).FirstOrDefault(entry => entry.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
+        ?? throw new InvalidDataException(CliHelp.Format("CLI.Console.MeshRender.UnknownSkaterId", id));
+
+    private static IReadOnlyList<Thps2N64SkaterCatalog.Entry> ReadRoster(ArchiveAssetBackend archive,
+        CancellationToken token)
+    {
+        var entries = Thps2N64SkaterCatalog.Read(archive, token);
+        return entries.Count != 0 ? entries : throw new InvalidDataException(CliHelp.Get("CLI.MeshSkater.MissingN64Roster"));
+    }
+
+    internal static string? FindCartridge(string path, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (!Directory.Exists(path))

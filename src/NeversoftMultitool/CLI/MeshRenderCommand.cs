@@ -323,11 +323,15 @@ public static class MeshRenderCommand
             if (hasInstallRoster && (options.EntryPath is not null || options.AnimationPath is not null))
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.PsxSkaterOwnsPose"), nameof(options));
             hasInstallRoster |= options.EntryPath is null && Thps3SkaterInstall.FindRosterPath(options.Input) is not null;
-            if (!hasInstallRoster && (isNds || Directory.Exists(options.Input) &&
-                NdsLevelExportCommand.FindCartridges(options.Input, cancellationToken).Length != 0))
+            if (!hasInstallRoster && IsNdsRosterInput(options.Input, cancellationToken))
             {
                 if (options.EntryPath is not null || options.AnimationPath is not null)
                     throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.PsxSkaterOwnsPose"), nameof(options));
+                hasInstallRoster = true;
+            }
+            if (!hasInstallRoster && N64SkaterExportCommand.FindCartridge(options.Input, cancellationToken) is not null)
+            {
+                ValidateN64SkaterOptions(options);
                 hasInstallRoster = true;
             }
             if (!hasInstallRoster && !Path.GetFileName(member).Equals("skater_profile.qb", StringComparison.OrdinalIgnoreCase))
@@ -376,6 +380,18 @@ public static class MeshRenderCommand
 
     internal static bool IsLevelCartridge(string path) =>
         path.EndsWith(".nds", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".gba", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsNdsRosterInput(string path, CancellationToken token) =>
+        Path.GetExtension(path).Equals(".nds", StringComparison.OrdinalIgnoreCase) ||
+        (Directory.Exists(path) && NdsLevelExportCommand.FindCartridges(path, token).Length != 0);
+
+    internal static void ValidateN64SkaterOptions(MeshRenderOptions options)
+    {
+        if (options.EntryPath is not null || options.AnimationPath is not null || options.AnimationTimeSeconds is not null)
+        {
+            throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.N64SkaterStaticPose"), nameof(options));
+        }
+    }
 
     internal static bool IsValidSkaterId(string? id) =>
         id is not null && VideoOutputStemPlanner.IsSafeOutputStem(id) &&

@@ -2,6 +2,7 @@
 using System.CommandLine;
 using System.Globalization;
 using System.Numerics;
+using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.N64;
@@ -49,6 +50,34 @@ public sealed class N64SkaterExportCommandTests(TestPaths paths)
         finally
         {
             destination.Delete(recursive: true);
+        }
+    }
+
+    [CorpusFact]
+    public void NativeRosterCaptureAcceptsCartridgeAndFolderAndRejectsPoseOverrides()
+    {
+        var cartridge = paths.FindSampleFile("Tony Hawk's Pro Skater 2 (2001-8-21, N64 - Final)",
+            "Tony Hawk's Pro Skater 2 (USA).z64");
+        Assert.SkipWhen(cartridge is null, "Retail THPS2 Nintendo 64 cartridge unavailable.");
+        var token = TestContext.Current.CancellationToken;
+        foreach (var path in new[] { cartridge, Path.GetDirectoryName(cartridge)! })
+        {
+            var options = new MeshRenderOptions(path, null, 256, null, 10, null, null, null, null)
+            {
+                SkaterId = "hawk2b"
+            };
+            MeshRenderCommand.Validate(options, token);
+
+            foreach (var conflicting in new[]
+                     {
+                         options with { EntryPath = "models/021/021_hawk2.psx.n64" },
+                         options with { AnimationPath = "clip.ska" },
+                         options with { AnimationTimeSeconds = 0 }
+                     })
+            {
+                var error = Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(conflicting, token));
+                Assert.Contains(CliHelp.Get("CLI.Console.MeshRender.N64SkaterStaticPose"), error.Message, StringComparison.Ordinal);
+            }
         }
     }
 
