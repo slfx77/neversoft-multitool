@@ -2,6 +2,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 internal sealed class BlendMaterialManifest
 {
+    public BlendP8XenVertexColor? P8XenVertexColor { get; set; }
     public BlendProvingGroundWater? ProvingGroundWater { get; set; }
     public BlendProvingGroundSkinLayers? ProvingGroundSkinLayers { get; set; }
     public required string Name { get; init; }

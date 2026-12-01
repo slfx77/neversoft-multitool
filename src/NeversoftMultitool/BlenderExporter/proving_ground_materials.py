@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: 0BSD
-"""Pack editable Proving Ground PS3 sampler inputs alongside the connected surface."""
+"""Pack editable console shader inputs alongside the connected surface."""
 import os
 import tempfile
 
@@ -9,7 +9,7 @@ import bpy
 def _packed_image(data, name):
     # The source PNG already contains decoded channel bytes. Packing that PNG directly
     # avoids Blender's display transform, generated-image encoding and alpha synthesis.
-    fd, path = tempfile.mkstemp(prefix="nmt-ps3-image-", suffix=".png")
+    fd, path = tempfile.mkstemp(prefix="nmt-source-image-", suffix=".png")
     try:
         with os.fdopen(fd, "wb") as stream:
             stream.write(data)
@@ -41,6 +41,55 @@ def retain_water_inputs(material, source, read_bytes):
 def retain_skin_layers(material, source, read_bytes):
     _sampler_frame(material, source, read_bytes, "SkinShader_VertexColor_Pass1_Pass2_Pass3", "E577E1E5",
                    "PS3 diffuse layers | source channels (mip 0)")
+
+
+def retain_p8_xen_vertex_color(material, source, read_bytes, image_cache, color_layer):
+    tree = material.node_tree
+    active = tree.nodes.active
+    frame = tree.nodes.new("NodeFrame")
+    frame.name = "VertexColorOnly inputs"
+    frame.label = "Project 8 Xbox 360 | VertexColorOnly | source channels (mip 0)"
+    frame["material_checksum"] = source["MaterialChecksum"]
+    frame["shader_checksum"] = "A61354DB"
+    frame.location = (0, -900)
+    frame.select = False
+
+    def add(kind, name, x, y):
+        node = tree.nodes.new(kind)
+        node.parent = frame
+        node.name = node.label = name
+        node.location = (x, y)
+        node.select = False
+        return node
+
+    uv = add("ShaderNodeUVMap", "UV0", 0, 0)
+    uv.uv_map = "UVMap"
+    texture = add("ShaderNodeTexImage", "m_sampPass0Diffuse (s0)", 200, 0)
+    path = source["PngPath"]
+    if path not in image_cache:
+        image_cache[path] = _packed_image(read_bytes(path), "Xbox 360 " + source["TextureChecksum"])
+    texture.image = image_cache[path]
+    tree.links.new(uv.outputs["UV"], texture.inputs["Vector"])
+    vertex = add("ShaderNodeVertexColor", "Vertex color", 200, -320)
+    vertex.layer_name = color_layer
+    multiplier = source["Pass0Color"]
+    rgb = add("ShaderNodeCombineXYZ", "m_psPass0Color RGB", 440, -480)
+    for i in range(3):
+        rgb.inputs[i].default_value = multiplier[i]
+    alpha = add("ShaderNodeValue", "m_psPass0Color A", 440, -660)
+    alpha.outputs[0].default_value = multiplier[3]
+
+    for kind, output, factor, y in (("ShaderNodeVectorMath", "Color", rgb, 0),
+                                    ("ShaderNodeMath", "Alpha", alpha, -250)):
+        modulate = add(kind, "Diffuse × vertex " + output, 440, y)
+        modulate.operation = "MULTIPLY"
+        tree.links.new(texture.outputs[output], modulate.inputs[0])
+        tree.links.new(vertex.outputs[output], modulate.inputs[1])
+        result = add(kind, "Pass 0 " + output, 680, y)
+        result.operation = "MULTIPLY"
+        tree.links.new(modulate.outputs[0], result.inputs[0])
+        tree.links.new(factor.outputs[0], result.inputs[1])
+    tree.nodes.active = active
 
 
 def _sampler_frame(material, source, read_bytes, template, shader, label):

@@ -53,8 +53,13 @@ internal static class BlendPackageWriter
                 skeletons,
                 animations,
                 colourPulseChannels);
+        var p8XenImages = new HashSet<uint>();
         for (var i = 0; i < document.Materials.Count; i++)
         {
+            if (document.Materials[i].P8XenVertexColor is { } vertexColor)
+            {
+                manifest.Materials[i].P8XenVertexColor = BlendP8XenVertexColor.Write(archive, vertexColor, p8XenImages);
+            }
             if (document.Materials[i].ProvingGroundWater is { } source)
             {
                 manifest.Materials[i].ProvingGroundWater = BlendProvingGroundWater.Write(archive, i, source);

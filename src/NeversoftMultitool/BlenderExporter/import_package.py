@@ -1421,6 +1421,7 @@ def _make_materials(manifest, package, package_dir):
     is_dhj_course = any(item.get("kind") == "dhj_level_composition" for item in manifest.get("NativeMetadata", []))
     synthesize_texture_alpha = not is_xbx_scene
     materials = []
+    p8_xen_images = {}
     for index, entry in enumerate(manifest.get("Materials", [])):
         material_name = entry.get("Name") or f"material_{index:04d}"
         material = bpy.data.materials.new(material_name)
@@ -1590,7 +1591,8 @@ def _make_materials(manifest, package, package_dir):
 
         water = entry.get("ProvingGroundWater")
         skin_layers = entry.get("ProvingGroundSkinLayers")
-        if water is not None or skin_layers is not None:
+        p8_xen = entry.get("P8XenVertexColor")
+        if water is not None or skin_layers is not None or p8_xen is not None:
             helper = runpy.run_path(os.path.join(os.path.dirname(__file__), "proving_ground_materials.py"))
             def read_source_image(path):
                 return _read_package_bytes(package, package_dir, path)
@@ -1598,6 +1600,9 @@ def _make_materials(manifest, package, package_dir):
                 helper["retain_water_inputs"](material, water, read_source_image)
             if skin_layers is not None:
                 helper["retain_skin_layers"](material, skin_layers, read_source_image)
+            if p8_xen is not None:
+                helper["retain_p8_xen_vertex_color"](material, p8_xen, read_source_image,
+                                                     p8_xen_images, _VERTEX_COLOR_LAYER)
         materials.append(material)
     return materials
 

@@ -2718,6 +2718,8 @@ public sealed class MeshModelParser : IModelParser
             nextGenRoute is { IsProvingGroundXenPark: true } or
                 { ProvingGroundPs3ParkName: ProvingGroundXenParkSource.Name }
             ? ProvingGroundWarehousePlacements.TryRead(request.Source, request.CancellationToken) : null;
+        var p8XenBank = nextGenRoute?.IsP8XenRigid == true
+            ? P8XenParkSource.FindTextureBank(request.Source, request.CancellationToken) : null;
         var document = new ModelDocument
         {
             Name = request.OutputStem,
@@ -2728,8 +2730,7 @@ public sealed class MeshModelParser : IModelParser
             {
                 IsThawXenPark = nextGenRoute?.ThawXenParkTextureBank is not null,
                 IsP8XenRigid = nextGenRoute?.IsP8XenRigid == true,
-                IsP8XenPark = nextGenRoute?.IsP8XenRigid == true &&
-                    P8XenParkSource.IsMain(request.Source, request.CancellationToken),
+                IsP8XenPark = p8XenBank is not null,
                 IsProvingGroundPs3Park = nextGenRoute?.IsProvingGroundPs3Park == true,
                 IsProvingGroundPs3Prop = nextGenRoute?.IsProvingGroundPs3Prop == true,
                 IsProvingGroundXenPark = nextGenRoute?.IsProvingGroundXenPark == true,
@@ -2740,6 +2741,10 @@ public sealed class MeshModelParser : IModelParser
         };
 
         AppendXbxMaterials(document, scene);
+        if (p8XenBank is not null)
+        {
+            P8XenParkVertexColorInputs.Attach(document, scene, p8XenBank, request.CancellationToken);
+        }
 
         var isLaterXenSkin = nextGenRoute?.IsExactLaterXenSkin == true;
         var isLaterPs3Skin = nextGenRoute?.IsExactLaterPs3Skin == true;

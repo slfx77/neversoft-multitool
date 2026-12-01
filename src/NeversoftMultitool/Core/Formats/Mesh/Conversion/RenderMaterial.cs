@@ -4,6 +4,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 public sealed class RenderMaterial
 {
+    internal P8XenParkVertexColorInputs? P8XenVertexColor { get; set; }
     internal ProvingGroundPs3WaterSource? ProvingGroundWater { get; set; }
     internal ProvingGroundPs3SkinLayers? ProvingGroundSkinLayers { get; set; }
     public required string Name { get; init; }
