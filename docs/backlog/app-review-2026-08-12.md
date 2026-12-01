@@ -135,7 +135,8 @@ through the group’s existing binary alpha mask and omit the legacy blend lift.
 The raw flags and corners are retained. This uses the same approximation of
 filtered RDP coverage as the existing N64 cutouts. The deferred runtime fade
 still uses two-cycle blend mode `01504A50` and fog alpha at `0x800C694C`.
-The three Windows portrait renders await the next grouped build.
+NMT `55d824ab` passed the three per-outfit geometry checks and rendered all
+33 retail portraits through the Windows command.
 
 ---
 

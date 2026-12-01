@@ -55,6 +55,12 @@ A temporary edit of +0.25 to the local X translation key of `bone_15` moved
 its fully weighted hand vertex by 0.25750 inches. The original file was
 preserved. [Source corner sampler](../tools/validation/mesh/sample_thps3_skater_pose.ps1)
 
+The December 1 run reproduced these measurements through `mesh skater` on
+NMT `55d824ab` and Shared `3964042e`. Both exports retained 29 joints and
+16 images. Khronos reported zero GLB errors and six warnings for embedded PNG
+color metadata (`gAMA`, `cHRM`, and `iCCP`). The saved files are ready for the
+owner's row 13 review.
+
 ## Implemented
 
 - THPS3 export composition is isolated in `SkaAnimationWriter`; the shared
