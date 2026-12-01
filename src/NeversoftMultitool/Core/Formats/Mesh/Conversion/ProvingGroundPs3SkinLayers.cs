@@ -12,8 +12,13 @@ internal sealed record ProvingGroundPs3SkinLayers(uint MaterialChecksum, Proving
 
     internal static ProvingGroundPs3SkinLayers? From(XbxMaterial material, MeshChecksumTextureResolver? textures)
     {
-        if (material.NextGenPs3 is not { ShaderChecksum: 0xE577E1E5, DiffuseTextureIndex: 1,
-            ProvingGroundAlphaReference: not null, TextureChecksums: { Count: 6 } keys })
+        if (material.NextGenPs3 is not
+            {
+                ShaderChecksum: ProvingGroundSkinMaterials.LayeredSkinShader,
+                DiffuseTextureIndex: 1,
+                ProvingGroundAlphaReference: not null,
+                TextureChecksums: { Count: 6 } keys
+            })
         {
             return null;
         }

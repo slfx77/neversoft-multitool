@@ -105,12 +105,13 @@ internal static class NextGenVertexDecoder
     ///     +0x1E/+0x1F and the block pointer is a raw byte offset into the sibling
     ///     <c>.skiv.ps3</c>; offset zero is valid and must not be treated as null.
     /// </summary>
-    internal static void ApplyExactPs3SkinAttributes(
+    internal static ProvingGroundPs3SkinAttributes? ApplyExactPs3SkinAttributes(
         byte[] data,
         int record,
         XbxVertex[] vertices,
         byte[] vram,
-        bool rgba = false)
+        bool rgba,
+        bool retainProvingGroundAttributes)
     {
         ArgumentNullException.ThrowIfNull(vram);
 
@@ -122,7 +123,7 @@ internal static class NextGenVertexDecoder
         if (pointer == uint.MaxValue && size == 0 && stride == 0 &&
             uvDeclaration == 0 && colorDeclaration == 0)
         {
-            return;
+            return null;
         }
 
         if (pointer == uint.MaxValue || size == 0 || size == BadFood)
@@ -161,6 +162,10 @@ internal static class NextGenVertexDecoder
                 ApplyColor(vram, entry, ref vertices[i], rgba);
             }
         }
+
+        return retainProvingGroundAttributes && ProvingGroundPs3SkinAttributes.Matches(stride, data.AsSpan(record + 0x18, 8))
+            ? ProvingGroundPs3SkinAttributes.TryRead(vram.AsSpan((int)pointer, (int)size), vertices.Length)
+            : null;
     }
 
     private static XbxVertex[] ReadInline(byte[] data, int scene, int record, int vertexCount)

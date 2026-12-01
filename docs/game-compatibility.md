@@ -18,7 +18,7 @@
 ### Current work
 
 1. **American Sk8land, DS — Actors.** The US cartridge yields portraits for all 12 playable skaters. Tony’s full-body render includes his board and character-select pose. The direct Blender export reproduced his 88 selection poses. All 1,452 body and board corner normals stayed within 0.26° of the DS directions on every frame, including after reopening the file. His rig remains editable. The separate GLB carries the body and board animation. Live Models-tab playback still needs checking. [DS levels and actor placement](development-status.md#nintendo-ds-levels-from-install-folders)
-2. **Proving Ground, PS3 — Meshes and Levels.** Tony’s retail PS3 skin renders in the Windows viewer’s offscreen path. The Linux GLB export has 6,297 triangles and resolves all 13 base-color bindings from the local and global texture banks. Tony’s direct `.blend` export was reopened with all three original upper-body diffuse layers packed and their sampler bindings available on editable nodes. The game’s layered composite and combined hair alpha testing and blending in the viewer remain open. The retail material records give Tony’s hair cutoffs of 1/255 and 25/255. The RSX alpha-function command is still needed to establish how the game treats equality. BW Bridge renders with geometry and base textures. Its direct Blender export packs both normal inputs, the blend map and all six reflection cube faces. Live ripples and the authored blend and depth state remain open. Bedroom opens and renders from the retail park data, including the triangles with eight nonfinite source UV components. [Console format coverage](corpus-robustness.md#platform-and-engine-matrix)
+2. **Proving Ground, PS3 — Meshes and Levels.** Tony’s retail PS3 skin renders in the Windows viewer’s offscreen path. The Linux GLB export has 6,297 triangles and resolves all 13 base-color bindings from the local and global texture banks. Tony’s direct `.blend` export was reopened with all three original upper-body diffuse layers packed and their sampler bindings available on editable nodes. NMT's internal model retains all five packed vertex attribute pairs from Tony's torso in triangle-corner order. The original RSX vertex program packs five UV inputs into three interpolators. The runtime binding of four physical pairs, the layered composite, and combined hair alpha testing and blending in the viewer remain open. [Torso shader findings](#proving-ground-ps3-torso-shader). The retail material records give Tony’s hair cutoffs of 1/255 and 25/255. The RSX alpha-function command is still needed to establish how the game treats equality. BW Bridge renders with geometry and base textures. Its direct Blender export packs both normal inputs, the blend map and all six reflection cube faces. Live ripples and the authored blend and depth state remain open. Bedroom opens and renders from the retail park data, including the triangles with eight nonfinite source UV components. [Console format coverage](corpus-robustness.md#platform-and-engine-matrix)
 3. **American Wasteland, PS2 — Levels.** The CPU preview applies the corrected draw order for the reported grass, mud, street markings and facade, and the authored depth for the concrete shadow. Comparing the remaining appearance differences requires a matching retail multiplayer frame. The interactive Levels view still uses GLB materials. It needs an ordered framebuffer path to reproduce draws that read destination alpha. [WorldZone rendering](formats/thaw-worldzone-mdl.md) · [Santa Monica](development-status.md#american-wasteland-ps2-santa-monica-pier)
 4. **Handheld and mobile — Actors, Animation and Levels.** Bring verified source exports into the relevant galleries and exercise browse, playback and export. The DS roster, PSP menu art and J2ME sprite rigs need different handling. [Mobile feature evidence](formats/mobile-parity.md) · [GBA capability matrix](formats/gba-tony-hawk-support.md#capability-matrix)
 
@@ -401,3 +401,25 @@ Media is pending for the April 17, 2000 Dreamcast Pro Skater disc and the four D
 - Vicarious Visions built *Spider-Man 2: Enter Electro* on Neversoft’s Big Guns engine and modified it for the sequel. [Vicarious Visions interview](https://www.gamespot.com/articles/spider-man-2-enter-electro-qanda/1100-2783804/)
 - *Disney’s Extreme Skate Adventure* uses *Tony Hawk’s Pro Skater 4* technology. Activision lists the PlayStation 2, Xbox, GameCube and Game Boy Advance releases. Each platform needs its own asset checks. [Activision’s release announcement](https://investor.activisionblizzard.com/node/15541)
 - Standalone *Shaun Palmer’s Pro Snowboarder* and *Kelly Slater’s Pro Surfer* remain outside NMT’s scope. The bundled *THPS4* demo remains under *Pro Skater 4*.
+
+### Proving Ground PS3 torso shader
+
+Tony's retail torso uses material `15AA8666` and shader `E577E1E5`. NMT
+retains the five raw half-float pairs at offsets `04/08/0C/10/14` of its
+24-byte vertex record. The mesh declaration identifies `04` as UV0.
+
+In `MATERIALLIBRARY.BIN.PS3`, Default P0 vertex instructions
+(`0x20D438–0x20D648`) pack logical UV0 and UV1 into TEXCOORD0,
+UV2 and UV3 into TEXCOORD1, and UV4 into TEXCOORD2.xy. Fragment
+instructions (`0x201158–0x201CC8`) tint the base sample with the
+material color, blend in passes 1 and 2 using their own alpha, then
+multiply the RGB by `(pass3.rgb + 0.5)²` before lighting. The base
+samples logical UV1, pass 1 samples UV3, pass 2 samples UV4, and
+pass 3 samples scaled UV0. Output alpha uses tinted base alpha and
+vertex alpha. [RSX vertex instruction fields](https://github.com/RPCS3/rpcs3/blob/5e3a745c470ca58f9f83e79adaaea6a322d2dc77/rpcs3/Emu/RSX/Program/RSXVertexProgram.h#L64-L196) · [RSX fragment instruction fields](https://github.com/RPCS3/rpcs3/blob/5e3a745c470ca58f9f83e79adaaea6a322d2dc77/rpcs3/Emu/RSX/Program/RSXFragmentProgram.h)
+
+The MATL property record at `0x57754` maps `m_psPass3Tiling` to
+pixel vector 12. The torso material stores `15` there. The compiled
+fragment default is `35`. A retail draw still needs to establish the
+active variant, original vertex-array bindings, and sampler and
+lighting state.
