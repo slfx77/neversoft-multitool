@@ -94,12 +94,11 @@ internal static class MeshConverterTabFileScanner
             buckets.PsxFiles);
 
         var results = new ConcurrentBag<MeshFileEntry>();
-        var p8Levels = new P8J2MeLevelCatalog();
+        var p8Levels = new P8J2MeFolderLevels();
         foreach (var canvas in buckets.HandsetCanvasFiles)
         {
             AddIfNotNull(results, J2meRiderRows.TryCreateProject8(new FileSystemAssetSource(canvas), ct));
-            foreach (var level in p8Levels.ReadFolder(Path.GetDirectoryName(canvas)!, ct))
-                results.Add(J2MeLevelRow(level, inputDir));
+            p8Levels.AddExtracted(canvas, ct);
         }
         var pgLevels = new PgJ2MeLevelCatalog();
         var thawLevels = new ThawJ2MeLevelCatalog();
@@ -107,8 +106,18 @@ internal static class MeshConverterTabFileScanner
         {
             foreach (var row in ReadHandsetJarRows(pgLevels, new FileSystemAssetSource(package), inputDir, ct))
                 results.Add(row);
-            if (!ThawJ2MeLevelCatalog.ContainsScenes(package, ct) ||
+            var hasThawLevels = ThawJ2MeLevelCatalog.ContainsScenes(package, ct);
+            if (!(hasThawLevels || P8J2MeFolderLevels.HasSceneInputs(package, ct)) ||
                 sourceOwner.OpenFolderArchive(package, ct, ".jar", ArchiveAssetType.Jar) is not { } jar)
+            {
+                continue;
+            }
+
+            foreach (var level in p8Levels.ReadPacked(jar, ct))
+            {
+                results.Add(J2MeLevelRow(level, inputDir));
+            }
+            if (!hasThawLevels)
             {
                 continue;
             }
@@ -123,6 +132,10 @@ internal static class MeshConverterTabFileScanner
                 foreach (var level in thawLevels.ReadArchive(jar, primary, nested.FileSystem, ct))
                     results.Add(J2MeLevelRow(level, null));
             }
+        }
+        foreach (var level in p8Levels.UnmatchedExtracted)
+        {
+            results.Add(J2MeLevelRow(level, inputDir));
         }
         foreach (var game in buckets.JamdatFiles)
         {

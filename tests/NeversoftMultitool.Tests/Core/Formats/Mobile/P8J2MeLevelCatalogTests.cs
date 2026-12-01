@@ -48,6 +48,48 @@ public sealed class P8J2MeLevelCatalogTests(TestPaths paths)
     }
 
     [Fact]
+    public void MixedInstallRetainsEachJarAndOnlyHidesByteIdenticalLooseLevels()
+    {
+        var directory = Directory.CreateTempSubdirectory("nmt-p8-folder-levels-");
+        var token = TestContext.Current.CancellationToken;
+        try
+        {
+            var first = Path.Combine(directory.FullName, "first.jar");
+            var second = Path.Combine(directory.FullName, "second.jar");
+            var resources = P8SceneFileTests.Fixture();
+            P8SceneFileTests.WriteJar(first, resources);
+            resources[94][0]++;
+            P8SceneFileTests.WriteJar(second, resources);
+            var contents = Path.Combine(directory.FullName, "Contents");
+            ZipFile.ExtractToDirectory(first, contents);
+
+            var levels = new P8J2MeFolderLevels();
+            levels.AddExtracted(Path.Combine(contents, "a.class"), token);
+            Assert.Equal(5, levels.UnmatchedExtracted.Count());
+            using var secondJar = ArchiveFileSystem.TryOpen(second);
+            Assert.NotNull(secondJar);
+            var secondBackend = ArchiveAssetBackend.TryBorrowLegacy(secondJar);
+            Assert.NotNull(secondBackend);
+            Assert.Equal(5, levels.ReadPacked(secondBackend, token).Count);
+            Assert.Equal(5, levels.UnmatchedExtracted.Count());
+
+            using var firstJar = ArchiveFileSystem.TryOpen(first);
+            Assert.NotNull(firstJar);
+            var firstBackend = ArchiveAssetBackend.TryBorrowLegacy(firstJar);
+            Assert.NotNull(firstBackend);
+            Assert.True(P8J2MeFolderLevels.HasSceneInputs(first, token));
+            var originalRows = levels.ReadPacked(firstBackend, token);
+            Assert.Equal(5, originalRows.Count);
+            Assert.All(originalRows, row => Assert.Same(firstBackend, Assert.IsType<ArchiveAssetSource>(row.Member).Backend));
+            Assert.Empty(levels.UnmatchedExtracted);
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
     public void DiscoveryDefersImageDecodingAndDoesNotBorrowTheNextFoldersScene()
     {
         var directory = Directory.CreateTempSubdirectory("nmt-p8-level-index-");
