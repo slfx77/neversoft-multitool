@@ -454,10 +454,10 @@ NeversoftMultitool generate-actor-thumbnails "C:\Games\THPS3" -o "C:\Portraits\T
 The default size is 96 × 96 pixels. Use `--size 256` for larger portraits. The command prints the paths it writes. If an actor cannot be rendered, it reports the actor and reason, continues with the roster, and returns exit code 1.
 
 The Windows command wrote all 16 THPS3 portraits from the original GBA
-cartridge. It wrote 30 of 33 US retail THPS2 N64 outfit portraits using their
+cartridge. It wrote all 33 US retail THPS2 N64 outfit portraits using their
 original outfit IDs as filenames. The three alternate Spider-Man outfits
-`secret3b`, `secret3c` and `secret3d` contain material flags whose original
-Nintendo 64 rendering behavior still needs verification.
+`secret3b`, `secret3c` and `secret3d` use the original draw group's texture
+coverage in the static portrait. [Retail draw details](backlog/app-review-2026-08-12.md#b5-thps2-alternate-spider-man-outfits--draw-dispatch-traced-december-1-2026)
 
 ## THPS2 Nintendo 64 skaters
 
