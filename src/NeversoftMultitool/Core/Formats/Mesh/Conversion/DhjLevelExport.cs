@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: 0BSD
-using Slfx77.Multitool.Media.IO;
+using NeversoftMultitool.Core.BinaryIO;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -12,13 +12,17 @@ internal static class DhjLevelExport
         var trackStem = request.OutputStem ?? scene.Scene.Name;
         var skyStem = trackStem + "_sky";
         var token = request.CancellationToken;
-        var protectedSources = SourceSafeOutputFile.PrepareSources(inputs, token);
+        var protectedSources = TransactionalOutputFile.PrepareSources(inputs, token);
         foreach (var stem in new[] { trackStem, skyStem })
         {
             if (request.Format is MeshOutputFormat.Glb or MeshOutputFormat.Both)
+            {
                 protectedSources.RejectAliases(Path.Combine(request.OutputDirectory, stem + ".glb"));
+            }
             if (request.Format is MeshOutputFormat.Blend or MeshOutputFormat.Both)
+            {
                 protectedSources.RejectAliases(Path.Combine(request.OutputDirectory, stem + ".blend"));
+            }
         }
 
         var track = Export(scene.Scene, trackStem);

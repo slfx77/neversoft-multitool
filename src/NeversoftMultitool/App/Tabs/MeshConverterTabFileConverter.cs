@@ -150,7 +150,10 @@ internal static class MeshConverterTabFileConverter
     /// <exception cref="ArgumentException">An archive row does not belong to its retained owner.</exception>
     internal static string? GetNativeSourceIdentity(MeshFileEntry entry)
     {
-        if (entry.DhjLevel is { } handsetTrack) return handsetTrack.Identity;
+        if (entry.DhjLevel is { } handsetTrack)
+        {
+            return handsetTrack.Identity;
+        }
         if (entry.ScannedSkaterIdentity is { } skaterIdentity) return skaterIdentity;
         var suffix = (entry.NamedSkaterId ?? entry.NdsSkater?.Id) is { } id ? "::skater/" + id : string.Empty;
         if (entry.Source is ArchiveAssetSource archive && entry.SourceLifetime is { } owner)
