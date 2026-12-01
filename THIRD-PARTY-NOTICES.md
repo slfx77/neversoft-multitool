@@ -146,12 +146,15 @@ files in prose, without code. Authors who never opened the old files wrote the n
 descriptions, from Sony's GS User's Manual v6.0 and from the existing tests; one reviewer per part and an
 integrator read the result, also without the old files. One exposure is recorded: the session that wrote the
 shared declarations saw one line of the old interpreter, the one that formats the label of an unnamed
-register, and the new code uses a different label. The descriptions, the contract between the parts and
-this record are kept with the change.
+register, and the new code uses a different label. The working descriptions and interface contract were
+retained locally. This notice and commit `0a71c71f` retain the method, exposure and source boundary in the
+repository. That revision built without errors. Its focused GS dump and PS2 texture tests recorded
+295 passed, 0 failed, and 33 skipped.
 
 The replacement files are covered by the project's 0BSD grant like the rest of the source. The earlier
 files remain in the repository's history up to commit `84c4fd4d`; the earlier notice applies to those
-revisions and to any binary built from them.
+revisions and to any binary built from them. The local stable tag `v1.3.4` points to `d5e6ddae`,
+which predates the replacement.
 
 NMT still reads PCSX2's `.gs` dump format to replay captures in its validation tools. Reading that file
 format includes no PCSX2 code.
