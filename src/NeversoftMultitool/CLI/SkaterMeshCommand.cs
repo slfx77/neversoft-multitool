@@ -56,13 +56,27 @@ internal static class SkaterMeshCommand
             : CliHelp.Format("CLI.Console.MeshRender.UnknownSkaterId", id));
     }
 
-    internal static PspRemixSkaterPortraits.Actor SelectRemixSkater(IReadOnlyList<PspRemixSkaterPortraits.Actor> roster,
+    internal static IReadOnlyList<PspRemixSkaterPortraits.Actor>? ReadPspRoster(string input, CancellationToken token)
+    {
+        if (PspRemixSkaterPortraits.FindOwner(input) is { } remix)
+        {
+            return PspRemixSkaterPortraits.ReadOwner(remix, token);
+        }
+
+        var project8 = PspProject8SkaterPortraits.ReadInstall(input, token, includePosedPortrait: true);
+        return project8.Count > 0 ? project8 : null;
+    }
+
+    internal static PspRemixSkaterPortraits.Actor SelectPspSkater(IReadOnlyList<PspRemixSkaterPortraits.Actor> roster,
         string id)
     {
         var actor = roster.FirstOrDefault(row => row.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidDataException(CliHelp.Format("CLI.Console.MeshRender.UnknownSkaterId", id));
-        if (actor.Model is null)
-            throw new InvalidDataException(CliHelp.Format("CLI.MeshSkater.UnavailableRemixOutfit", actor.Name));
+        if (actor.ModelOwner is null)
+        {
+            var message = actor.IsProject8 ? "CLI.MeshSkater.UnavailableProject8PspOutfit" : "CLI.MeshSkater.UnavailableRemixOutfit";
+            throw new InvalidDataException(CliHelp.Format(message, actor.Name));
+        }
         return actor;
     }
 
@@ -173,19 +187,24 @@ internal static class SkaterMeshCommand
                     Thps4PcSkater = skater, CancellationToken = token
                 });
             }
-            else if (PspRemixSkaterPortraits.FindOwner(profile) is { } remix)
+            else if (ReadPspRoster(profile, token) is { } pspRoster)
             {
-                var roster = PspRemixSkaterPortraits.ReadOwner(remix, token);
                 if (id is null)
                 {
-                    var outfits = roster.Where(entry => entry.Model is not null).ToArray();
+                    var outfits = pspRoster.Where(entry => entry.ModelOwner is not null).ToArray();
                     if (outfits.Length == 0)
-                        throw new InvalidDataException(CliHelp.Get("CLI.MeshSkater.MissingRemixOutfits"));
+                    {
+                        var message = pspRoster.Any(actor => actor.IsProject8)
+                            ? "CLI.MeshSkater.MissingProject8PspOutfits" : "CLI.MeshSkater.MissingRemixOutfits";
+                        throw new InvalidDataException(CliHelp.Get(message));
+                    }
                     foreach (var entry in outfits)
+                    {
                         invocation.Output.WriteLine($"{entry.Id}\t{entry.Name}");
+                    }
                     return 0;
                 }
-                var actor = SelectRemixSkater(roster, id);
+                var actor = SelectPspSkater(pspRoster, id);
                 Write(new MeshImportRequest
                 {
                     Source = actor.Artwork, FileName = actor.Artwork.EntryName, OutputStem = actor.Id,

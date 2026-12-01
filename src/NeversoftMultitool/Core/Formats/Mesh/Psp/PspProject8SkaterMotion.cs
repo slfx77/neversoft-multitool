@@ -93,7 +93,7 @@ internal static class PspProject8SkaterMotion
                 !Names(i + 4, "profile", profileKey) ||
                 !Names(i + 7, "animLoadScript", Key.HashLower("animload_THPS7_Human")) ||
                 !Names(i + 10, "SkeletonName", RigKey) || !Names(i + 13, "defaultAnim", IdleKey) ||
-                !IsLineEnd(tokens[i + 16]))
+                !EndsModelRow(i + 16))
             {
                 return false;
             }
@@ -102,6 +102,10 @@ internal static class PspProject8SkaterMotion
         }
 
         return found;
+
+        // The Barker and Jason rows repeat the same skeleton name after the idle.
+        bool EndsModelRow(int index) => IsLineEnd(tokens[index]) ||
+            (index + 3 < function.EndTokenIndex && Names(index, "SkeletonName", RigKey) && IsLineEnd(tokens[index + 3]));
 
         bool Names(int fieldIndex, string field, uint value) =>
             Thps3ProQb.Named(tokens[fieldIndex], field) && tokens[fieldIndex + 1].Type == QbTokenType.Equals &&

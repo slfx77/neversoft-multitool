@@ -33,7 +33,7 @@ internal static class PspProject8SkaterPortraitModel
     private static ModelDocument Compose(PspRemixParkSources sources, PspRemixSkaterPortraits.Actor actor,
         PspProject8SkaterSelection selected, CancellationToken token)
     {
-        if (PspProject8SkaterSelection.TryRead(sources, selected.Owner, actor.Id, token) != selected)
+        if (PspProject8SkaterSelection.TryRead(sources, selected.Owner, selected.ActorKey, token) != selected)
         {
             throw new InvalidDataException("The selected Project 8 PSP appearance changed before capture.");
         }

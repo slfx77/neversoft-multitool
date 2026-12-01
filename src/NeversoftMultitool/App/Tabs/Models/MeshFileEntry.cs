@@ -95,7 +95,8 @@ public class MeshFileEntry : BaseFileEntry
     internal bool IsShopSkater => Thps4PcSkater is not null || Thps4Ps2Skater is not null ||
         Thug2Skater is not null || ThawXenSkater is not null || P8Skater is not null || PspRemixPortrait?.ModelOwner is not null;
     internal string? NamedSkaterId => Thps3SkaterId ?? Thps4PcSkater?.Id ?? Thps4Ps2Skater?.Entry.Id ??
-        Thug2Skater?.Profile.Id ?? ThawXenSkater?.Id ?? P8Skater?.Id ?? PspRemixPortrait?.Model?.Profile.Id;
+        Thug2Skater?.Profile.Id ?? ThawXenSkater?.Id ?? P8Skater?.Id ?? PspRemixPortrait?.Model?.Profile.Id ??
+        (PspRemixPortrait is { Project8PortraitModel: not null } psp ? psp.Id : null);
     internal bool IsThps3Skater => Thps3SkaterId is not null;
 
     /// <summary>The completed Explore catalog retaining original source and nested archive identities.</summary>
