@@ -124,16 +124,16 @@ internal static partial class AudioConverterTabOperations
     /// <param name="cancellationToken">Cancels discovery and compound-audio inspection.</param>
     /// <returns>The original ordered supported candidates.</returns>
     public static List<string> FindAudioFiles(string inputDir, CancellationToken cancellationToken = default)
-        => FindAudioFiles(inputDir, null, cancellationToken);
+        => FindAudioFiles(inputDir, null, cancellationToken).LooseFiles;
 
     /// <summary>Finds loose audio and optionally retains each admitted compound audio file's exact metadata.</summary>
     /// <param name="inputDir">The original directory searched recursively.</param>
     /// <param name="latePlatformMetadata">Receives one completed probe per supported PS3 or Xbox 360 file.</param>
     /// <param name="cancellationToken">Cancels discovery and compound-audio metadata inspection.</param>
-    /// <returns>The original ordered audio candidates, including supported extensionless sources.</returns>
+    /// <returns>Loose audio candidates, including supported extensionless sources, and DS cartridges to open separately.</returns>
     /// <remarks>Malformed or ordinarily unreadable compound files remain excluded. Failed input retirement
     /// propagates with its existing owner marker rather than becoming an ordinary unsupported-file result.</remarks>
-    internal static List<string> FindAudioFiles(string inputDir,
+    internal static (List<string> LooseFiles, List<string> DsCartridges) FindAudioFiles(string inputDir,
         IDictionary<string, LatePlatformAudioProbeResult?>? latePlatformMetadata,
         CancellationToken cancellationToken)
     {
@@ -141,10 +141,15 @@ internal static partial class AudioConverterTabOperations
         var allFiles = Directory.GetFiles(inputDir, "*", SearchOption.AllDirectories);
         cancellationToken.ThrowIfCancellationRequested();
         List<string> audioFiles = [];
+        List<string> cartridges = [];
         foreach (var file in allFiles)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (LatePlatformAudio.HasSupportedFileName(file))
+            if (Path.GetExtension(file).Equals(".nds", StringComparison.OrdinalIgnoreCase))
+            {
+                cartridges.Add(file);
+            }
+            else if (LatePlatformAudio.HasSupportedFileName(file))
             {
                 if (ProbeLatePlatformFile(file, cancellationToken) is not { } metadata)
                 {
@@ -163,7 +168,7 @@ internal static partial class AudioConverterTabOperations
             .Where(static file => string.IsNullOrEmpty(Path.GetExtension(file)))
             .Where(file => IsSupportedHeaderlessAudioFile(file, cancellationToken)));
 
-        return audioFiles;
+        return (audioFiles, cartridges);
     }
 
     /// <summary>Inspects one original loose compound-audio source while preserving its admission failure policy.</summary>

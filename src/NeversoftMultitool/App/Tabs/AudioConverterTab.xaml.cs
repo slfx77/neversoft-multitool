@@ -623,7 +623,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private static AudioScanResult ScanFolder(string path, ExploreSourceLifetime source, CancellationToken token)
     {
         Dictionary<string, LatePlatformAudioProbeResult?> latePlatformMetadata = new(StringComparer.Ordinal);
-        var files = AudioConverterTabOperations.FindAudioFiles(path, latePlatformMetadata, token);
+        var (files, cartridges) = AudioConverterTabOperations.FindAudioFiles(path, latePlatformMetadata, token);
         List<ScanSummaryDialog.UnsupportedFile> unsupported = [];
         List<string> supported = [];
         Dictionary<string, StandardAudioFormatSupport.ProbeResult?> standardMetadata = new(StringComparer.Ordinal);
@@ -668,7 +668,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             }
             supported.Add(file);
         }
-        return BuildAudioScan(supported.Select(file =>
+        var loose = BuildAudioScan(supported.Select(file =>
         {
             var relative = MakeRelativePath(file, path);
             var prepared = standardMetadata.TryGetValue(file, out var metadata);
@@ -680,14 +680,50 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 LatePlatformMetadata = lateMetadata
             };
         }), source, token) with { Unsupported = unsupported };
+        if (cartridges.Count == 0)
+        {
+            return loose;
+        }
+
+        // Pair each source's cue sheets with its own banks before combining the folder's rows.
+        List<AudioScanResult> scans = [loose];
+        foreach (var cartridgePath in cartridges)
+        {
+            token.ThrowIfCancellationRequested();
+            var relative = Path.GetRelativePath(path, cartridgePath);
+            try
+            {
+                if (source.OpenFolderArchive(cartridgePath, token, ".nds", ArchiveAssetType.Nds) is { } cartridge)
+                {
+                    var scan = ScanArchive(cartridgePath, source, token, cartridge, Path.GetDirectoryName(relative));
+                    scans.Add(scan);
+                    unsupported.AddRange(scan.Unsupported);
+                }
+            }
+            catch (Exception error) when ((error is IOException or InvalidDataException or UnauthorizedAccessException or OverflowException)
+                                          && AudioSourceInput.GetRetirement(error) is null)
+            {
+                token.ThrowIfCancellationRequested();
+                unsupported.Add(new ScanSummaryDialog.UnsupportedFile(relative, error.Message));
+            }
+        }
+        return new AudioScanResult(scans.SelectMany(static scan => scan.Entries)
+                .OrderBy(static entry => entry.RelativePath, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(static entry => entry.RelativePath, StringComparer.Ordinal).ToList(),
+            scans.Sum(static scan => scan.ExactStemCueSheets),
+            scans.Sum(static scan => scan.AliasCueSheets),
+            scans.Sum(static scan => scan.OmittedCueSheets)) { Unsupported = unsupported };
     }
 
     /// <summary>Walks original archive occurrences without opening a second root; ROMs keep their complete context.</summary>
     /// <param name="path">The original physical container.</param>
     /// <param name="sourceOwner">The lifetime receiving nested archives and decoder sessions.</param>
     /// <param name="token">Cancels discovery while retaining already opened resources for cleanup.</param>
+    /// <param name="folderCartridge">The cartridge already retained by a folder scan.</param>
+    /// <param name="folderParent">The cartridge's parent directory relative to that folder.</param>
     /// <returns>The format-aware catalog.</returns>
-    private static AudioScanResult ScanArchive(string path, ExploreSourceLifetime sourceOwner, CancellationToken token)
+    private static AudioScanResult ScanArchive(string path, ExploreSourceLifetime sourceOwner, CancellationToken token,
+        ArchiveAssetBackend? folderCartridge = null, string? folderParent = null)
     {
         if (AudioConverterTabOperations.IsN64RomCandidate(path))
         {
@@ -695,7 +731,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             return BuildAudioScan([new AudioScanAsset(name, name, name, new FileInfo(path).Length,
                 new FileSystemAssetSource(path))], sourceOwner, token);
         }
-        var backend = sourceOwner.BorrowArchive() ?? throw new NotSupportedException("Unsupported audio archive.");
+        var backend = folderCartridge ?? sourceOwner.BorrowArchive() ?? throw new NotSupportedException("Unsupported audio archive.");
         var assets = new List<AudioScanAsset>();
 
         // Breadth-first over nested archives, like the Texture tab: a DS cart's
@@ -820,10 +856,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 if (isNamedAudio || isHeaderlessAudio)
                 {
                     var entryPath = archiveEntry.FullName;
+                    var relativePath = $"{current.DisplayPath}::{entryPath}";
                     assets.Add(new AudioScanAsset(
                         entryPath,
                         EntryLeaf(entryPath),
-                        $"{current.DisplayPath}::{entryPath}",
+                        string.IsNullOrEmpty(folderParent) ? relativePath : Path.Combine(folderParent, relativePath),
                         archiveEntry.Size,
                         source)
                     {
