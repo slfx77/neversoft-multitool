@@ -340,7 +340,32 @@ At the B13 network concrete-shadow camera, the last shadow is leaf 1566 of
 `0031D570.mdl`, texture `4A7F5C17`, with GS ALPHA `0x44`. Omitting its
 authored depth allowed a pavement layer to show through along horizontal
 lines. With the perspective depth correction the shadow covers all three
-scanlines at x=879, y=1086–1088 with RGB (37, 38, 37).
+scanlines at x=879, y=1086–1088. The trace shows RGB (42, 38, 36) at the center sample.
+
+From the retail WorldZone directory, trace that sample with the same camera.
+
+```powershell
+NeversoftMultitool mesh-render z_sm_net.pak.ps2 --camera-eye=-10121.3,-164.574,16950.64 --camera-target=-10390.09557,-626.32261,16105.33700 --camera-fov=45 --camera-size=1237x1105 --worldzone-pixel=879,1087
+```
+
+Coordinates start at the top left of the viewport. The trace prints the draw identity,
+the recorded GS registers, the VU depth tag, vertex and sampled RGBA, and framebuffer
+color and depth before and after each covered sample. A dash means the source value
+is unavailable. It retains the first 128 samples and reports the final
+pixel after all draws. The trace uses the full viewport projection and
+writes to the console. To compare with `gsdump --probe-x --probe-y`, use
+a retail frame with matching WorldZone variant, camera, time and state.
+
+In the career planter capture, base draw 6814 corresponds to leaf 1230 of
+`003A11E0.mdl`. The unsigned, unmasked `V3_8` command at MDL offset
+`0x111D2C` supplies four copies of RGB `7B 79 67`. The ordinary and fogged
+branches of retail VU1 dispatch `0x3C` (instructions 358–423) update ST
+and XYZ2 and leave the intervening RGBAQ slot as uploaded. The recorded
+draw emits alpha zero. Sony documents the fourth lane of a three-component
+UNPACK as indeterminate. The base draw uses GS ALPHA `0x0A`, which passes
+source RGB through independently of alpha. The retained May 7 capture
+is from the career park. The multiplayer asphalt, mud and facade need
+a frame from `z_sm_net` for direct comparison.
 
 #### Single-sided triangle strips
 

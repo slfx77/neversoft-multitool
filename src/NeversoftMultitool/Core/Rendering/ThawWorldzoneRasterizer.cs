@@ -12,10 +12,28 @@ internal static class ThawWorldzoneRasterizer
 {
     internal static ThawWorldzoneFrame Render(Ps2WorldzonePreparedScene scene, int size, float azimuth,
         float elevation, CancellationToken token, ThawWorldzonePerspective? camera = null, bool skyBackground = false,
-        uint gameTimeMilliseconds = 0)
+        uint gameTimeMilliseconds = 0) =>
+        RenderScene(scene, size, azimuth, elevation, camera, skyBackground, gameTimeMilliseconds, trace: null, token);
+
+    internal static ThawWorldzonePixelTrace TracePixel(Ps2WorldzonePreparedScene scene, int size, float azimuth,
+        float elevation, int x, int y, CancellationToken token, ThawWorldzonePerspective? camera = null,
+        bool skyBackground = false, uint gameTimeMilliseconds = 0)
+    {
+        var trace = new ThawWorldzonePixelTrace(x, y);
+        _ = RenderScene(scene, size, azimuth, elevation, camera, skyBackground, gameTimeMilliseconds, trace, token);
+        return trace;
+    }
+
+    private static ThawWorldzoneFrame RenderScene(Ps2WorldzonePreparedScene scene, int size, float azimuth,
+        float elevation, ThawWorldzonePerspective? camera, bool skyBackground,
+        uint gameTimeMilliseconds, ThawWorldzonePixelTrace? trace, CancellationToken token)
     {
         var view = camera?.CreateView(scene.CoordinateScale) ?? ThawWorldzoneView.Fit(scene, size, azimuth, elevation, token);
-        var frame = new ThawWorldzoneFrame(view.Width, view.Height);
+        if (trace is not null && ((uint)trace.X >= (uint)view.Width || (uint)trace.Y >= (uint)view.Height))
+        {
+            throw new ArgumentOutOfRangeException(nameof(trace), "The pixel is outside the WorldZone viewport.");
+        }
+        var frame = new ThawWorldzoneFrame(view.Width, view.Height, trace);
         if (skyBackground)
         {
             if (camera is null || scene.Sky is not { } sky)
@@ -28,6 +46,7 @@ internal static class ThawWorldzoneRasterizer
             frame.ClearDepth();
         }
         Draw(frame, scene.Draws, view, camera, null, scene.Fog, gameTimeMilliseconds, token);
+        frame.CompleteTrace();
         return frame;
     }
 
@@ -58,6 +77,7 @@ internal static class ThawWorldzoneRasterizer
                     frame.MissingTextureDraws++;
                     continue;
                 }
+                frame.BeginDraw(draw, skyColour.HasValue);
                 var texture = textured ? draw.Texture : null;
                 var blended = attributes is { } attrib ? (attrib & 64) != 0 : state.Alpha.HasValue;
                 var gouraud = attributes is not { } modeBits || (modeBits & 8) != 0;
@@ -120,11 +140,11 @@ internal static class ThawWorldzoneRasterizer
 }
 
 /// <summary>Scan-converts on a 1/16-pixel grid. The top-left rule assigns a shared edge to exactly one primitive.</summary>
-internal sealed class ThawWorldzoneFrame(int width, int height)
+internal sealed class ThawWorldzoneFrame(int width, int height, ThawWorldzonePixelTrace? trace = null)
 {
-    private readonly uint[] _color = new uint[checked(width * height)];
-    private readonly uint[] _depth = new uint[checked(width * height)];
-    private readonly bool[] _covered = new bool[checked(width * height)];
+    private readonly uint[] _color = new uint[trace is null ? checked(width * height) : 1];
+    private readonly uint[] _depth = new uint[trace is null ? checked(width * height) : 1];
+    private readonly bool[] _covered = new bool[trace is null ? checked(width * height) : 1];
 
     internal int Width => width;
     internal int Height => height;
@@ -132,8 +152,17 @@ internal sealed class ThawWorldzoneFrame(int width, int height)
 
     internal void ClearDepth() => Array.Clear(_depth);
 
+    internal void BeginDraw(Ps2WorldzonePreparedDraw draw, bool isSky) => trace?.BeginDraw(draw, isSky);
+
+    internal void CompleteTrace() => trace?.Complete(_color[0], _depth[0], MissingTextureDraws);
+
     internal byte[] ReadDisplay()
     {
+        if (trace is not null)
+        {
+            throw new InvalidOperationException("A one-pixel trace has no display buffer.");
+        }
+
         var rgba = new byte[checked(_color.Length * 4)];
         for (var i = 0; i < _color.Length; i++)
         {
@@ -165,6 +194,14 @@ internal sealed class ThawWorldzoneFrame(int width, int height)
         var y0 = Math.Max(0, (Math.Min(a.Y, Math.Min(b.Y, c.Y)) + 7) >> 4);
         var x1 = Math.Min(width - 1, (Math.Max(a.X, Math.Max(b.X, c.X)) - 8) >> 4);
         var y1 = Math.Min(height - 1, (Math.Max(a.Y, Math.Max(b.Y, c.Y)) - 8) >> 4);
+        if (trace is { } pixel)
+        {
+            x0 = Math.Max(x0, pixel.X);
+            y0 = Math.Max(y0, pixel.Y);
+            x1 = Math.Min(x1, pixel.X);
+            y1 = Math.Min(y1, pixel.Y);
+        }
+
         if (x1 < x0 || y1 < y0)
         {
             return;
@@ -208,7 +245,8 @@ internal sealed class ThawWorldzoneFrame(int width, int height)
             }
             var edgeB = rowB;
             var edgeC = rowC;
-            for (var x = x0; x <= x1; x++, edgeB += ca.Dx, edgeC += ab.Dx)
+            var index = trace is null ? y * width + x0 : 0;
+            for (var x = x0; x <= x1; x++, edgeB += ca.Dx, edgeC += ab.Dx, index++)
             {
                 if (edgeB < ca.Minimum || edgeC < ab.Minimum || area - edgeB - edgeC < bc.Minimum)
                 {
@@ -232,15 +270,29 @@ internal sealed class ThawWorldzoneFrame(int width, int height)
                 }
                 var color = gouraud ? Pack(a.Color + colorB * (float)wb + colorC * (float)wc) : flat;
                 var depth = (uint)Math.Round(a.Z + wb * (b.Z - a.Z) + wc * (c.Z - a.Z));
-                var index = y * width + x;
                 var fog = (float)(a.Fog + fogB * wb + fogC * wc);
-                var writes = shader.Shade(uv.X, uv.Y, color, depth, ref _color[index], ref _depth[index], minifying, q, fog);
+                var writes = trace is null
+                    ? shader.Shade(uv.X, uv.Y, color, depth, ref _color[index], ref _depth[index], minifying, q, fog)
+                    : TraceShade(trace, shader, uv, color, depth, minifying, q, fog);
                 if ((writes & WorldzoneWrites.Rgb) != 0)
                 {
                     _covered[index] = true;
                 }
             }
         }
+    }
+
+    private WorldzoneWrites TraceShade(ThawWorldzonePixelTrace pixel, ThawWorldzoneFragment shader, Vector2 uv,
+        uint color, uint depth, bool minifying, float q, float fog)
+    {
+        var previousColor = _color[0];
+        var previousDepth = _depth[0];
+        var source = pixel.CanRetainSample
+            ? shader.TraceSourceRgba(uv.X, uv.Y, color, depth, previousColor, previousDepth, minifying, q, fog)
+            : null;
+        var writes = shader.Shade(uv.X, uv.Y, color, depth, ref _color[0], ref _depth[0], minifying, q, fog);
+        pixel.Record(uv, q, fog, color, source, depth, previousColor, previousDepth, _color[0], _depth[0], writes);
+        return writes;
     }
 
     private static uint Pack(Vector4 c)

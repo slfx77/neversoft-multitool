@@ -73,7 +73,7 @@ internal static class PspRemixSkaterPortraits
         var sources = new PspRemixParkSources(backend);
         var data = Path.ChangeExtension(backend.ArchivePath, null);
         var remix = Read(sources, data, backend.ArchivePath, token);
-        return remix.Count > 0 ? remix : PspProject8SkaterPortraits.Read(sources, data, token);
+        return remix.Count > 0 ? remix : PspProject8SkaterPortraits.Read(sources, data, token, modelOwner: backend.ArchivePath);
     }
 
     private static List<Actor> Read(PspRemixParkSources sources, string root, string owner, CancellationToken token)

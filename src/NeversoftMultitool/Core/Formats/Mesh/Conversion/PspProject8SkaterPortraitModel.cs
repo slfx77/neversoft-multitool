@@ -37,7 +37,7 @@ internal static class PspProject8SkaterPortraitModel
         {
             throw new InvalidDataException("The selected Project 8 PSP appearance changed before capture.");
         }
-        var (rig, idle) = PspProject8SkaterMotion.Read(sources, token);
+        var (rig, idle) = PspProject8SkaterMotion.Read(sources, selected, token);
         var body = sources.FindFile(selected.BodyPath) ?? throw new InvalidDataException(
             $"Missing Project 8 PSP skin '{selected.BodyPath}'.");
         var mesh = PspGeMeshFile.Parse(PspRemixParkSources.ReadSmall(body, token));

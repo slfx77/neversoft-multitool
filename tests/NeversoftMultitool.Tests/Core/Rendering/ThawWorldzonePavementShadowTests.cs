@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: 0BSD
+using System.Buffers.Binary;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -27,6 +28,14 @@ public sealed class ThawWorldzonePavementShadowTests(TestPaths paths)
         // used to uncover one whole scanline in each, roughly doubling its red and green.
         CheckShadow(772, 1022);
         CheckShadow(879, 1087);
+
+        var trace = ThawWorldzoneRasterizer.TracePixel(scene, camera.Width, 0, 0, 879, 1087, token, camera);
+        var displayPixel = BinaryPrimitives.ReadUInt32LittleEndian(rgba.AsSpan(4 * (1087 * frame.Width + 879)));
+        var tracedRgb = trace.FinalRgba & 0x00FF_FFFFu;
+        Assert.Equal(displayPixel & 0x00FF_FFFFu, tracedRgb);
+        Assert.Equal(0x0024_262Au, tracedRgb);
+        Assert.Contains(trace.Samples, sample => sample.DrawId.LeafIndex == 1566 &&
+            sample.State.TextureChecksum == 0x4A7F5C17u && (sample.Writes & WorldzoneWrites.Rgb) != 0);
 
         void CheckShadow(int x, int y)
         {
