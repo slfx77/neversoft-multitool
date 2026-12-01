@@ -23,7 +23,7 @@ internal static class LevelMeshCommand
         public PspRemixParkCatalog.Park? Psp { get; }
 
         public Park(PspRemixParkCatalog.Park park)
-            : this(park.Name, park.LevelStem, park.Main.EntryName, false) => Psp = park;
+            : this(park.Name, park.LevelStem, park.Main.EntryName, park.IsNetworkVariant) => Psp = park;
 
         public Park(string name, string stem, AssetSource scene, bool network = false)
             : this(name, stem, scene.EntryName, network) => Scene = scene;
@@ -159,7 +159,9 @@ internal static class LevelMeshCommand
         ArchiveAssetBackend? archive = null;
         try
         {
-            var parks = FindPspParks(path, token, out archive);
+            var includeNetwork = name?.EndsWith("_net", StringComparison.OrdinalIgnoreCase) == true ||
+                path.EndsWith("_net" + PspLevelFile.Suffix, StringComparison.OrdinalIgnoreCase) && File.Exists(path);
+            var parks = FindPspParks(path, token, out archive, includeNetwork);
             if (parks.Length == 0)
             {
                 return false;
@@ -180,15 +182,17 @@ internal static class LevelMeshCommand
     }
 
     /// <summary>Returns the common export/render menu. The caller owns the original WAD, including on failed discovery.</summary>
-    internal static Park[] FindPspParks(string path, CancellationToken token, out ArchiveAssetBackend? archive)
+    internal static Park[] FindPspParks(string path, CancellationToken token, out ArchiveAssetBackend? archive,
+        bool includeNetwork = false)
     {
         archive = null;
-        var loose = PspRemixParkCatalog.ReadLoose(path, token);
+        var loose = PspRemixParkCatalog.ReadLoose(path, includeNetwork, token);
         if (loose.Count > 0 && File.Exists(path) && path.EndsWith(PspLevelFile.Suffix, StringComparison.OrdinalIgnoreCase))
         {
             var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
             var selected = Path.GetFullPath(path);
-            var matches = loose.Where(row => selected.Equals(row.Main.FileSystemPath, comparison)).ToArray();
+            var matches = PspRemixParkCatalog.WithNetworkVariants(loose)
+                .Where(row => selected.Equals(row.Main.FileSystemPath, comparison)).ToArray();
             if (matches.Length == 0)
             {
                 throw new InvalidDataException(CliHelp.Get("CLI.MeshLevel.SceneRequiresMain"));
@@ -203,7 +207,7 @@ internal static class LevelMeshCommand
                 archive = MeshExportCliOptions.ExecuteWithInputRetirement(() => ArchiveAssetBackend.TryOpen(disc));
                 if (archive is { } selected)
                 {
-                    packed = MeshExportCliOptions.ExecuteWithInputRetirement(() => PspRemixParkCatalog.ReadArchive(selected, token));
+                    packed = MeshExportCliOptions.ExecuteWithInputRetirement(() => PspRemixParkCatalog.ReadArchive(selected, includeNetwork, token));
                 }
             }
             catch (Exception error) when (loose.Count > 0 && !MeshExportCliOptions.HasPendingRetirement(error) &&
@@ -212,7 +216,7 @@ internal static class LevelMeshCommand
                 token.ThrowIfCancellationRequested();
             }
         }
-        return loose.Concat(packed).GroupBy(row => row.Game)
+        return PspRemixParkCatalog.WithNetworkVariants(loose.Concat(packed)).GroupBy(row => row.Game)
             .SelectMany(game => game.DistinctBy(row => row.LevelStem, StringComparer.OrdinalIgnoreCase))
             .OrderBy(row => row.MenuIndex).Select(row => new Park(row)).ToArray();
     }
