@@ -8,7 +8,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>Copies a prepared DHJ handset course and its separate camera-following sky into the native scene contract.</summary>
 /// <remarks>
-/// The writer's action-zero/frame-zero placements, corner order, normals and palette-keyed PNGs remain authoritative.
+/// The writer's action-zero/frame-zero placements, vertex streams and palette-keyed PNGs remain authoritative.
+/// MBAC clockwise fronts are converted to Shared counter-clockwise triangle indices.
 /// No input is reopened or retained here. Callers retain the original result and its source lease for provenance.
 /// Half-alpha materials require the native host's ordinary encoded-display blending over an opaque backing.
 /// Native lighting, specular and additive/subtractive materials remain refused rather than using their export approximation.
@@ -92,8 +93,18 @@ internal static class DhjLevelSceneAdapter
                     // The writer retains empty prepared draws for provenance; they have no raster contribution.
                     if (primitive.Indices.Length != 0)
                     {
+                        var indices = (int[])primitive.Indices.Clone();
+                        for (var index = 0; index < indices.Length; index += 3)
+                        {
+                            if ((index & 1023) == 0)
+                            {
+                                token.ThrowIfCancellationRequested();
+                            }
+                            (indices[index + 1], indices[index + 2]) = (indices[index + 2], indices[index + 1]);
+                        }
+                        var normalMode = primitive.HasGeneratedFaceNormals ? SceneNormalMode.Flat : SceneNormalMode.Vertex;
                         primitives.Add(new ScenePrimitive(primitive.Name, NeutralSceneCopy.Vertices(primitive, 0, null, token),
-                            primitive.Indices, checked(primitive.MaterialIndex + materialOffset)));
+                            indices, checked(primitive.MaterialIndex + materialOffset), normalMode: normalMode));
                     }
                 }
                 meshes.Add(new SceneMesh(mesh.Name, primitives));

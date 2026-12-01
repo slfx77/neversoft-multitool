@@ -131,6 +131,7 @@ public static class MascotCapsuleGeometryWriter
                 Name = mesh.Name,
                 Vertices = vertices.ToArray(),
                 Indices = indices.ToArray(),
+                HasGeneratedFaceNormals = normals.Length == 0,
                 MaterialIndex = materialIndex
             });
             ModelDocumentGeometryAdapter.AddMeshNode(document, mesh.Name, mesh);
