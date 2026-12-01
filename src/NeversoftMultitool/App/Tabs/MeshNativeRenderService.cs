@@ -68,10 +68,18 @@ internal static class MeshNativeRenderService
             retainedInstallation = installation;
         }
         else if (options.SkaterId is { } dsId && options.EntryPath is null &&
-                 (Directory.Exists(path) || Path.GetExtension(path).Equals(".nds", StringComparison.OrdinalIgnoreCase)))
+                 MeshRenderCommand.IsNdsRosterInput(path, cancellationToken))
         {
             (selected, inputs) = OpenNdsSkater(path, dsId, cancellationToken);
             source = selected.Source;
+        }
+        else if (options.SkaterId is { } n64Id && options.EntryPath is null &&
+                 N64SkaterExportCommand.FindCartridge(path, cancellationToken) is { } cartridge)
+        {
+            MeshRenderCommand.ValidateN64SkaterOptions(options);
+            (selected, inputs, var canonicalId) = N64SkaterRenderInput.Open(cartridge, n64Id, cancellationToken);
+            source = selected.Source;
+            options = options with { SkaterId = canonicalId };
         }
         else if (options.EntryPath is { } entryPath)
         {
@@ -338,6 +346,10 @@ internal static class MeshNativeRenderService
             hasDffPose || hasRosterClip ? 0 : null, clipTime, 0);
         cancellationToken.ThrowIfCancellationRequested();
         var captureName = entry.NdsSkater?.Id ?? entry.NamedSkaterId ?? (entry.IsNdsLevel ? entry.FileName : entry.Source.EntryName);
+        if (entry.IsN64Model && options.SkaterId is { } n64Id)
+        {
+            captureName = n64Id;
+        }
         return new MeshNativePngCaptureSource(scene, state, captureName, acquireSourceLease,
             sourceCoordinates ? () => new Rendering.DdmNativeSceneRoute(scene) :
                 options.ObjectReview ? result.InspectionDrawRoute() : result.DrawRouteFactory, sourceCoordinates,

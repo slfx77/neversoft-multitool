@@ -371,6 +371,9 @@ Models can preview rigid Nintendo 64 objects directly in the shared renderer
 when their materials use the ordinary opaque, masked or source-over modes.
 The preview retains the prepared corner normals, colors and texture bindings.
 
+On Windows, `mesh-render "<cartridge or folder>" --skater hawk2b -o previews`
+selects the same outfit and writes a static model PNG.
+
 ## Inspecting Xbox DDM and PlayStation PSX models
 
 `mesh info <file.ddm>` reads the original object bank and looks beside it for a same-stem DDX texture archive.
