@@ -8,7 +8,7 @@ using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Composes the two original Remix GE skins on the Human rig and the selected shop action.</summary>
+/// <summary>Composes the original Remix GE outfit on the Human rig and the selected shop action.</summary>
 internal static class PspRemixSkaterModel
 {
     internal static ModelDocument Build(PspRemixSkaterPortraits.Actor actor, CancellationToken token)
@@ -73,8 +73,14 @@ internal static class PspRemixSkaterModel
             }
             var firstTexture = document.Textures.Count;
             var firstMaterial = document.Materials.Count;
+            var prefix = part.Slot switch
+            {
+                "board" => Thug2XbxSkaterModel.BoardPrefix,
+                "body" or "ped_body" => Thug2XbxSkaterModel.BodyPrefix,
+                _ => Thug2XbxSkaterModel.BodyPrefix + part.Slot + "__"
+            };
             XbxGeometryWriter.AppendExplicitSkinPart(document, mesh.Scene, mesh.ResolveTexture,
-                board ? Thug2XbxSkaterModel.BoardPrefix : Thug2XbxSkaterModel.BodyPrefix, 0, rig, binds, token);
+                prefix, 0, rig, binds, token);
             RecordAuthoredNormals(document, mesh, firstMaterial, token);
             PspGeMipChainExport.Attach(document, mesh, firstTexture);
         }

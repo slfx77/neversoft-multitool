@@ -23,6 +23,8 @@ internal sealed record Thug2XbxSkaterRecipe(
     private static readonly string[] AppearanceScripts = [.. SkaterScripts, "scripts/profile_ped.qb"];
     private static readonly string[] AppearanceFields =
         ["body", "ped_body", "board", "deck_graphic", "griptape", "body_shape", "scale", "voice_prefix"];
+    private static readonly string[] RemixPedSlots = ["ped_m_head", "ped_m_torso", "ped_m_legs"];
+    private static readonly string[] RemixAppearanceFields = [.. AppearanceFields, .. RemixPedSlots, "board_bone_group"];
     private static readonly string[] PartFields = ["desc_id", "frontend_desc", "mesh", "hidden", "no_random", "multicolor"];
     private static readonly string[] GraphicFields = ["desc_id", "frontend_desc", "with", "is_a_deck"];
     private static readonly string[] ReplacementFields = ["replace", "in"];
@@ -32,7 +34,7 @@ internal sealed record Thug2XbxSkaterRecipe(
         CancellationToken token) => Reader(read, token)(profile);
 
     internal static Func<Thug2XbxSkaterRoster.Profile, Thug2XbxSkaterRecipe> Reader(
-        Func<string, byte[]?> read, CancellationToken token)
+        Func<string, byte[]?> read, CancellationToken token, bool remixPsp = false)
     {
         var scripts = new Dictionary<string, Thps3ProQb?>(StringComparer.Ordinal);
         Thps3ProQb? Script(string path)
@@ -47,11 +49,11 @@ internal sealed record Thug2XbxSkaterRecipe(
             return script;
         }
 
-        return profile => ReadProfile(profile, read, Script, token);
+        return profile => ReadProfile(profile, read, Script, token, remixPsp);
     }
 
     private static Thug2XbxSkaterRecipe ReadProfile(Thug2XbxSkaterRoster.Profile profile, Func<string, byte[]?> read,
-        Func<string, Thps3ProQb?> script, CancellationToken token)
+        Func<string, Thps3ProQb?> script, CancellationToken token, bool remixPsp)
     {
         var profiles = script("scripts/game/skater/skater_profile.qb")
             ?? throw new InvalidDataException("The selected THUG2 profile script is unavailable.");
@@ -91,19 +93,38 @@ internal sealed record Thug2XbxSkaterRecipe(
             declaration = candidate;
         }
         var appearance = declaration ?? throw profiles.Bad("The selected default appearance is unavailable.");
-        RequireFields(appearance, AppearanceFields, token);
+        RequireFields(appearance, remixPsp ? RemixAppearanceFields : AppearanceFields, token);
         var body = appearance.Field("body");
         var pedBody = appearance.Field("ped_body");
-        if (body.HasValue == pedBody.HasValue || appearance.Field("board") is not { } board)
+        if (appearance.Field("board") is not { } board)
         {
-            throw appearance.Source.Bad("A stock actor requires exactly one body and one board selection.");
+            throw appearance.Source.Bad("A stock actor requires a board selection.");
         }
-        var bodySlot = body.HasValue ? "body" : "ped_body";
-        var bodyPart = ReadPart(bodySlot, body ?? pedBody!.Value, script, token);
-        var boardPart = ReadPart("board", board, script, token);
+        var selectedParts = new Dictionary<uint, Part>();
+        AddPart("board", board);
+        var hasPedParts = remixPsp && RemixPedSlots.Any(slot => appearance.Field(slot).HasValue);
+        if (hasPedParts)
+        {
+            if (body.HasValue || pedBody.HasValue)
+            {
+                throw appearance.Source.Bad("A Remix pedestrian cannot mix a whole body with separate parts.");
+            }
+            foreach (var slot in RemixPedSlots)
+            {
+                AddPart(slot, appearance.Require(slot));
+            }
+        }
+        else if (body.HasValue != pedBody.HasValue)
+        {
+            AddPart(body.HasValue ? "body" : "ped_body", body ?? pedBody!.Value);
+        }
+        else
+        {
+            throw appearance.Source.Bad("A stock actor requires exactly one body selection.");
+        }
         var order = script("scripts/game/cas_parts.qb")?.RequireGlobal("master_editable_list")
             ?? throw profiles.Bad("The appearance part order is unavailable.");
-        var parts = new List<Part>(2);
+        var parts = new List<Part>(selectedParts.Count);
         foreach (var row in order.Elements())
         {
             token.ThrowIfCancellationRequested();
@@ -111,16 +132,12 @@ internal sealed record Thug2XbxSkaterRecipe(
             {
                 continue;
             }
-            if (part.Key == QbChecksum.HashLower(bodySlot))
+            if (selectedParts.TryGetValue(part.Key, out var selectedPart))
             {
-                parts.Add(bodyPart);
-            }
-            if (part.Key == QbChecksum.HashLower("board"))
-            {
-                parts.Add(boardPart);
+                parts.Add(selectedPart);
             }
         }
-        if (parts.Count != 2 || parts.Distinct().Count() != 2)
+        if (parts.Count != selectedParts.Count || parts.Distinct().Count() != selectedParts.Count)
         {
             throw order.Source.Bad("The selected part order is incomplete or ambiguous.");
         }
@@ -130,13 +147,16 @@ internal sealed record Thug2XbxSkaterRecipe(
         return new Thug2XbxSkaterRecipe(parts.AsReadOnly(),
             ReadArtwork(appearance, "deck_graphic", decks, token), ReadArtwork(appearance, "griptape", decks, token),
             Thug2XbxSkaterScale.Read(read, appearance, token));
+
+        void AddPart(string slot, Value selection) =>
+            selectedParts.Add(QbChecksum.HashLower(slot), ReadPart(slot, selection, script, token));
     }
 
     private static Part ReadPart(string slot, Value selection, Func<string, Thps3ProQb?> read, CancellationToken token)
     {
         var id = SelectionId(selection, token);
         Value? option = null;
-        foreach (var path in slot == "ped_body" ? PedScripts : SkaterScripts)
+        foreach (var path in slot == "ped_body" || RemixPedSlots.Contains(slot) ? PedScripts : SkaterScripts)
         {
             if (read(path) is not { } source)
             {
