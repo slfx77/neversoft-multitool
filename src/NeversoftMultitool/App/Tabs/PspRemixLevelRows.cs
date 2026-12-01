@@ -62,8 +62,8 @@ internal static class PspRemixLevelRows
         }
         var named = local.Where(row => row.PspRemixPark?.Game == parks[0].Game)
             .ToDictionary(row => row.PspRemixPark!.LevelStem, Paths);
-        var archived = new Dictionary<ArchiveEntry, MeshFileEntry>();
-        foreach (var park in parks)
+        var archived = new List<Park>();
+        foreach (var park in PspRemixParkCatalog.WithNetworkVariants(parks))
         {
             token.ThrowIfCancellationRequested();
             if (named.TryGetValue(park.LevelStem, out var main))
@@ -75,62 +75,31 @@ internal static class PspRemixLevelRows
             }
             else
             {
-                AddArchiveOccurrences(archived, park, backend, folder);
+                archived.Add(park);
             }
         }
-        rows.AddRange(archived.Values);
+        rows.AddRange(CreateArchiveRows(backend, archived, folder, token).Values);
         return true;
     }
 
     internal static Dictionary<ArchiveEntry, MeshFileEntry> FromArchive(ArchiveAssetBackend backend, CancellationToken token)
     {
-        var rows = new Dictionary<ArchiveEntry, MeshFileEntry>();
-        foreach (var park in PspRemixParkCatalog.ReadArchive(backend, includeNetworkComponents: true, token))
-        {
-            token.ThrowIfCancellationRequested();
-            AddArchiveOccurrences(rows, park, backend, null);
-        }
-        return rows;
+        var parks = PspRemixParkCatalog.ReadArchive(backend, includeNetworkComponents: true, token);
+        return CreateArchiveRows(backend, PspRemixParkCatalog.WithNetworkVariants(parks), null, token);
     }
 
-    private static void AddArchiveOccurrences(Dictionary<ArchiveEntry, MeshFileEntry> rows, Park park,
-        ArchiveAssetBackend backend, string? folder)
+    private static Dictionary<ArchiveEntry, MeshFileEntry> CreateArchiveRows(ArchiveAssetBackend backend,
+        IEnumerable<Park> selections, string? folder, CancellationToken token)
     {
-        if (park.Main is not ArchiveAssetSource main || !ReferenceEquals(main.Backend, backend))
+        var rows = new Dictionary<ArchiveEntry, MeshFileEntry>();
+        foreach (var (entry, park) in PspRemixParkCatalog.MapArchiveRows(backend, selections, token))
         {
-            return;
-        }
-        Add(main.Entry, park);
-        foreach (var entry in park.MainOccurrences)
-        {
-            if (!ReferenceEquals(entry, main.Entry))
-            {
-                Add(entry, null);
-            }
-        }
-        foreach (var entry in park.SkyOccurrences)
-        {
-            Add(entry, null);
-        }
-        foreach (var entry in park.OuterShellOccurrences)
-        {
-            Add(entry, null);
-        }
-        foreach (var entry in park.NetworkMainOccurrences)
-        {
-            Add(entry, null);
-        }
-
-        void Add(ArchiveEntry entry, Park? menuPark)
-        {
-            if (rows.ContainsKey(entry))
-            {
-                return;
-            }
-            var source = ReferenceEquals(entry, main.Entry) ? main : new ArchiveAssetSource(backend, entry);
+            token.ThrowIfCancellationRequested();
+            var source = park?.Main ?? new ArchiveAssetSource(backend, entry);
             var relative = folder is null ? entry.FullName : $"{Path.GetRelativePath(folder, backend.ArchivePath)}::{entry.FullName}";
-            rows.Add(entry, Create(source, menuPark, relative));
+            rows.Add(entry, Create(source, park, relative));
         }
+        return rows;
     }
 
     private static Dictionary<string, Park?> FindLoose(IEnumerable<string> files, CancellationToken token)
@@ -146,7 +115,8 @@ internal static class PspRemixLevelRows
                 continue;
             }
             var scanned = group.Select(Path.GetFullPath).ToHashSet(Paths);
-            foreach (var park in PspRemixParkCatalog.ReadLoose(data, includeNetworkComponents: true, token))
+            var parks = PspRemixParkCatalog.ReadLoose(data, includeNetworkComponents: true, token);
+            foreach (var park in PspRemixParkCatalog.WithNetworkVariants(parks))
             {
                 token.ThrowIfCancellationRequested();
                 if (park.Main.FileSystemPath is not { } main || !scanned.Contains(main))
@@ -156,7 +126,6 @@ internal static class PspRemixLevelRows
                 found[main] = park;
                 AddComponent(park.Sky);
                 AddComponent(park.OuterShell);
-                AddComponent(park.NetworkMain);
             }
 
             void AddComponent(AssetSource? source)

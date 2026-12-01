@@ -20,7 +20,8 @@ internal static class PspRemixParkSceneAdapter
             _ => (null, null)
         };
         if (document.SourceKind != ModelSourceKind.XbxScene || document.NativeSource is not XbxSceneNativeSource ||
-            format is null || composition is not [{ IsNetworkVariant: false } layers] || layers.Game != game ||
+            format is null || composition is not [var layers] || layers.IsNetworkVariant != park.IsNetworkVariant ||
+            layers.Game != game ||
             !Same(layers.StructureName, park.StructureName) || !Same(layers.LevelSceneName, park.Main.EntryName) ||
             !Same(layers.SkySceneName, park.Sky?.EntryName) || !Same(layers.OuterShellSceneName, park.OuterShell?.EntryName))
         {

@@ -44,6 +44,27 @@ internal static class PspRemixParkCatalog
         }
     }
 
+    /// <summary>Maps named selections and their raw component rows to occurrences in one original WAD.</summary>
+    internal static Dictionary<ArchiveEntry, Park?> MapArchiveRows(ArchiveAssetBackend backend,
+        IEnumerable<Park> selections, CancellationToken token)
+    {
+        var rows = new Dictionary<ArchiveEntry, Park?>();
+        foreach (var park in selections)
+        {
+            token.ThrowIfCancellationRequested();
+            if (park.Main is not ArchiveAssetSource main || !ReferenceEquals(main.Backend, backend))
+            {
+                continue;
+            }
+            rows[main.Entry] = park;
+            foreach (var entry in park.MainOccurrences.Concat(park.SkyOccurrences).Concat(park.OuterShellOccurrences))
+            {
+                rows.TryAdd(entry, null);
+            }
+        }
+        return rows;
+    }
+
     internal static string? FindLooseSource(string input) => PspRemixParkPaths.FindLooseSource(input);
     internal static string? FindDisc(string input) => PspRemixParkPaths.FindDisc(input);
 
