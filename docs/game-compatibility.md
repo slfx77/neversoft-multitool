@@ -2,7 +2,7 @@
 
 <!-- game-compatibility:begin -->
 
-**The target is Supported for every applicable game build and media type, alongside the six framework milestones.** Ratings cover NMT’s normal product workflows. The initial inventory contains 199 available builds across 60 game/platform combinations and two additional catalogued builds awaiting media. Each handset package, demo, prototype and revision has its own row.
+**The target is Supported for every applicable game build and media type, alongside the six framework milestones.** Ratings cover NMT’s normal product workflows. The inventory covers Tony Hawk titles and other games developed by Neversoft. It lists 197 builds, with media available for 196 across 58 game/platform combinations. Each handset package, demo, prototype and revision has its own row.
 
 | Rating | Meaning |
 |---|---|
@@ -24,7 +24,7 @@
 
 ### Build ratings
 
-The two rows marked “media missing” remain in the work queue. Disney’s Extreme Skate Adventure is also in the documented project scope and awaits a build inventory. [Mobile scope](formats/mobile-corpus-scope.md)
+The remaining build awaiting media is the April 17, 2000 Dreamcast Pro Skater disc. The PS2 Pro Skater 4 demo is counted under its own title. The August 8, 2002 date identifies the Kelly Slater host disc. Its `THPS4` directory contains the demo executable `SLUS_205.04` and the recognized movie `MOVIES/NSLOGO.PSS`. [Mobile scope](formats/mobile-corpus-scope.md)
 
 <details>
 <summary>Apocalypse (1 build)</summary>
@@ -32,24 +32,6 @@ The two rows marked “media missing” remain in the work queue. Disney’s Ext
 | Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | PS1 | 1998-10-13, Final | P | P | P | P | P | ? | P | P | P | P |
-
-</details>
-
-<details>
-<summary>Kelly Slater's Pro Surfer (1 build)</summary>
-
-| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| PS2 | 2002-8-8, Final | ? | ? | ? | P | ? | ? | ? | ? | ? | ? |
-
-</details>
-
-<details>
-<summary>Shaun Palmer's Pro Snowboarder (1 build)</summary>
-
-| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| PS2 | 2001-10-2, Final · media missing | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? |
 
 </details>
 
@@ -66,17 +48,6 @@ The two rows marked “media missing” remain in the work queue. Disney’s Ext
 | PS1 | 2000-4-29, Prototype | ? | ? | ? | P | P | ? | ? | P | P | P |
 | PS1 | 2000-6-12, Prototype | ? | ? | ? | P | P | ? | ? | P | P | P |
 | PS1 | 2000-9-1, Final | P | P | P | P | P | ? | P | P | P | P |
-
-</details>
-
-<details>
-<summary>Spider-Man 2 - Enter Electro (3 builds)</summary>
-
-| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| PS1 | 2001-8-13, Prototype | ? | ? | ? | P | P | ? | ? | P | P | P |
-| PS1 | 2001-8-15, Final | P | P | P | P | P | ? | P | P | P | P |
-| PS1 | 2001-9-28, Rev1 | ? | ? | ? | P | P | ? | ? | P | P | P |
 
 </details>
 
@@ -181,13 +152,14 @@ The two rows marked “media missing” remain in the work queue. Disney’s Ext
 </details>
 
 <details>
-<summary>Tony Hawk's Pro Skater 4 (6 builds)</summary>
+<summary>Tony Hawk's Pro Skater 4 (7 builds)</summary>
 
 | Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | GBA | 2002-10-23, Final | P | P | P | ? | P | P | P | P | P | ? |
 | J2ME | 2006-4-1, Final; 1.0.0 | P | P | N/A | N/A | N/A | P | P | S | ? | ? |
 | Windows | 2003-7-18, Final | P | P | P | P | P | P | P | P | P | P |
+| PS2 | 2002-8-8, Demo (host disc date) | ? | ? | ? | P | ? | ? | ? | ? | ? | ? |
 | PS2 | 2002-9-30, Final | P | P | P | P | P | P | P | P | S | P |
 | PS1 | 2002-9-28, Final | P | P | P | P | P | P | P | P | P | P |
 | Zodiac | 2005-4-5, Final | P | P | P | N/A | CLI | CLI | CLI | P | CLI | ? |
@@ -385,7 +357,7 @@ The two rows marked “media missing” remain in the work queue. Disney’s Ext
 - **THPS4 J2ME sprites and animation.** The retail JAR contains 14 sprite sets and 80 sequences. NMT’s command-line exporter reproduces all 287 visible sprites and all 750 aligned sequence frames, including transparent frames where the handset requested an empty clip. The Images gallery’s source reader exposes the 287 visible sprites. Runtime sequence selection and playback timing remain open. [Original draw routine and exported frames](formats/mobile-thps4-j2me.md#integrity-and-verification)
 - **Mobile archives.** The ordinary `archive` command extracted all 7,737 files from all 136 catalogued JARs, including the Underground 2 demo. Every filename and its bytes matched the original ZIP member. The same command extracted all 428 files from the N-Gage DTRZ and all 33 from the Zodiac DAT. NMT also opened the nested `game.0` archive in all seven American Wasteland JARs. Every member matched the original joined data across both the 41- and 42-member layouts. Live GUI browsing and extraction still need verification. [Archive workflows and known gaps](formats/mobile-support.md)
 
-- **Trigger scripts.** NMT’s script parser read a loose TRG from each of 19 listed PS1, Dreamcast and Windows builds. Every node in those samples had a recognized type, from 29 nodes in Spider-Man’s demo triggers to 1,322 in THPS3’s Airport. Script browsing and export still need per-build checks. [Script parser](../src/NeversoftMultitool/Core/Formats/Script/ScriptAssetParser.cs) · [Retail trigger tests](../tests/NeversoftMultitool.Tests/Core/Formats/Trg/TrgFileTests.cs)
+- **Trigger scripts.** NMT’s script parser read a loose TRG from each of 19 PS1, Dreamcast and Windows builds in the original script corpus. Every node in those samples had a recognized type, from 29 nodes in Spider-Man’s demo triggers to 1,322 in THPS3’s Airport. Script browsing and export still need per-build checks. [Script parser](../src/NeversoftMultitool/Core/Formats/Script/ScriptAssetParser.cs) · [Retail trigger tests](../tests/NeversoftMultitool.Tests/Core/Formats/Trg/TrgFileTests.cs)
 - **Game Boy Color actors.** `generate-actor-thumbnails` exports all 10 named THPS1 portraits and all 13 named THPS2 select cards from a cartridge ROM, media ZIP or extracted build folder. The Windows CLI also exported THPS3’s 13 named cards in menu order, and independent pixel checks passed. The THPS3 cards still need a desktop check in Models. All three games support frame export by numeric artwork context. THPS2 also exposes three clothing choices. [Sprite frame export](formats/gbc-support.md#sprite-frame-export)
 - **THPS3 Game Boy Color level states.** Twenty individual map copies and one 53-step sequence reproduce the original cartridge’s changes to artwork and collision. The Windows Levels tab has a map picker for those states. The portable level source and PNG output match the original-derived fixtures. Live event scheduling and the new picker’s desktop check remain open. [Map updates and export](formats/gbc-support.md#initial-level-export)
 - **Project 8 PSP actors.** Both retail revisions contain dedicated 128 × 64 artwork for 12 pros and five secret skaters. The portable thumbnail command exports those 17 original menu images from the game install or its DATAP.WAD. The live Models gallery and posed models still need verification.
@@ -397,3 +369,7 @@ The two rows marked “media missing” remain in the work queue. Disney’s Ext
 - **J2ME, N-Gage and Zodiac.** The current catalogue holds 135 native J2ME packages plus the separately carved Underground 2 demo. The curated 52 Project 8 and 63 Proving Ground JAR identities match their build-specific scene and pose fixtures. Earlier comparisons counted additional copies and variants. The demo has no inherited Level Pack ratings. The audited J2ME families, N-Gage and Zodiac have no prerecorded movies. The THPS4 handset package also has no authored audio or 3D mesh and uses painted backgrounds and sprites. [Mobile scope and workflows](formats/mobile-support.md) · [Media applicability](formats/mobile-media-inventory.md) · [Package-level comparisons](formats/mobile-parity.md)
 
 <!-- game-compatibility:end -->
+
+### Title scope
+
+The Spider-Man rows cover Neversoft’s original game and its ports. Activision credits Vicarious Visions with the separate PlayStation sequel *Spider-Man 2: Enter Electro*, which falls outside this inventory. [Activision’s developer credits](https://investor.activision.com/news-releases/news-release-details/activision-acquires-game-developer-vicarious-visions)

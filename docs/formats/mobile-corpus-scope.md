@@ -3,10 +3,9 @@
 > Moved here on 2026-09-21 from `tools/corpus/SampleGenerator/MOBILE.md` when that importer was
 > retired. Corpus generation belongs to the sibling CorpusTool repository, which since the same
 > day makes one build per unmodified package instead of the importer's `(… - Variants)` trees.
-> Redistributor relabels, re-zips and mods are not corpus media. The scope decisions and identity
-> evidence below still stand.
+> Redistributor relabels, re-zips and mods are not corpus media.
 
-This corpus covers Tony Hawk title families through **Tony Hawk's Proving Ground**, including adaptations developed for other platforms. The cutoff follows the title, rather than the release date of each port. N-Gage and Zodiac builds are in scope. **Disney's Extreme Skate Adventure is also in the project's scope**, but is deferred during this mobile implementation pass. Importing and organizing a package establishes a research sample; it does not establish support for decoding its game assets.
+NMT covers the Tony Hawk series and other games developed by Neversoft. This mobile corpus covers Tony Hawk title families through **Tony Hawk's Proving Ground**, including later ports of those titles and the N-Gage and Zodiac builds. The compatibility matrix records which assets NMT can open, preview and export. [Game compatibility](../game-compatibility.md)
 
 ## Title and platform categories
 
@@ -23,7 +22,7 @@ This corpus covers Tony Hawk title families through **Tony Hawk's Proving Ground
 | Tony Hawk, Tony Hawk 2, and Tony Hawk 3 MeBoy JARs | Excluded / unofficial emulator wrappers | Inspection identified wrappers containing Game Boy ROMs. These repackaged JARs are outside scope and need not be retained. |
 | Pro Skater ZIP containing N-Gage files | Pro Skater / N-Gage | Classify by the files inside the ZIP, preserving the supplied version label. |
 | Pro Skater 4 Zodiac ZIP | Pro Skater 4 / Zodiac | A distinct platform build, separate from J2ME packages. |
-| Disney's Extreme Skate Adventure ISO material | Project scope / deferred | Retain as a candidate for a later pass; this mobile import does not establish Disney asset compatibility. |
+| Disney's Extreme Skate Adventure | Outside project scope | Activision credits Toys for Bob for the console versions and Vicarious Visions for Game Boy Advance. [Activision’s developer credits](https://investor.activisionblizzard.com/static-files/287ac0f5-16d1-467d-9eca-13f635805341#page=1) |
 
 **Tony Hawk: VERT is excluded**, as requested: it is a separate 2009 title beyond Proving Ground. It should not be confused with the older Pro Skater mobile Vert edition. Tony Jaa packages are unrelated and excluded. The unofficial MeBoy wrappers are also excluded; their presence does not establish native J2ME adaptations of Pro Skater 1–3.
 
@@ -42,8 +41,6 @@ No Underground 2 package was identified in the supplied collection. This describ
 For accepted samples, retain original package names, source locations, manifest metadata, and content hashes. Each distinct unmodified package is its own build, even when titles and version strings match: handset resources, language and runtime requirements can differ, and so can a behaviour-affecting manifest attribute (entry class, MIDP/CLDC profile, data size, version, icon). Redistributor relabels (manifest text edited over identical game files), re-zips and mods are not corpus media; a relabelled copy is kept only when it is the only surviving copy of its game files.
 
 Flag unreadable packages for review rather than treating failed extraction as an empty game. ZIP/JAR expansion exposes files for investigation; it does not decode proprietary resources or demonstrate that a package runs. Native J2ME resources, N-Gage files, and Zodiac databases require separate format investigation before asset decoder support is claimed.
-
-Existing Pro Skater 4 readers may be useful when Disney is investigated. The repository currently documents [PRE/PRX archives, textures, meshes, collision, and scripts](../../README.md) for Tony Hawk builds, but this pass found no Disney-specific support documentation or tests. Partial compatibility remains unverified until Disney samples are checked against the relevant readers.
 
 ## Rehearsing the historical mobile tests on Linux
 
