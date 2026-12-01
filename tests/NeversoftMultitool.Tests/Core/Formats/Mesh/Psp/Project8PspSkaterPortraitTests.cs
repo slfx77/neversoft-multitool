@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: 0BSD
 using System.CommandLine;
+using System.Numerics;
 using NeversoftMultitool.CLI;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Core.Models;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psp;
 
@@ -31,7 +34,7 @@ public sealed class Project8PspSkaterPortraitTests(TestPaths paths)
         var token = TestContext.Current.CancellationToken;
         var actors = PspProject8SkaterPortraits.ReadInstall(input, token);
         Assert.Equal(Names, actors.Select(actor => actor.Name));
-        Assert.All(actors, actor => Assert.True(actor.IsProject8 && actor.Model is null));
+        Assert.All(actors, actor => Assert.True(actor.IsProject8 && actor.ModelOwner is null));
         var hawk = actors[0];
         Assert.Equal("hawk", hawk.Id);
         Assert.Contains("0xF8D64938", hawk.Artwork.DisplayName, StringComparison.Ordinal);
@@ -45,6 +48,52 @@ public sealed class Project8PspSkaterPortraitTests(TestPaths paths)
         var pixels = new byte[128 * 64 * 4];
         source.ReadExactly(pixels);
         Assert.Equal(pixels, decoded.Pixels.ToArray());
+    }
+
+    [CorpusTheory]
+    [InlineData(Final, false)]
+    [InlineData(Final, true)]
+    [InlineData(Revision, false)]
+    [InlineData(Revision, true)]
+    public void PosedHawkUsesTheOriginalPspHeadRigAndClipsToThePortrait(string build, bool packed)
+    {
+        var install = Install(build);
+        var usrdir = Path.Combine(install, "PSP_GAME", "USRDIR");
+        var source = packed ? Path.Combine(usrdir, "datap.wad") : install;
+        var token = TestContext.Current.CancellationToken;
+        var actors = PspProject8SkaterPortraits.ReadInstall(source, token, includePosedPortrait: true);
+        Assert.Equal(Names, actors.Select(actor => actor.Name));
+        var hawk = Assert.Single(actors, actor => actor.Project8PortraitModel is not null);
+        Assert.Equal("hawk", hawk.Id);
+        Assert.NotNull(hawk.Project8PortraitModel);
+        Assert.Equal(packed ? source : Path.Combine(usrdir, "datap"), hawk.ModelOwner);
+        Assert.Equal("models/skater_pro/shaba_tonyhawk.skin.psp", hawk.Project8PortraitModel.BodyPath,
+            ignoreCase: true);
+
+        var document = PspProject8SkaterPortraitModel.Build(hawk, token);
+        var rig = Assert.Single(document.Skeletons);
+        Assert.Equal(52, rig.Bones.Count);
+        Assert.Equal(0xDDEC28AFu, rig.Bones[30].NativeChecksum);
+        Assert.Contains(document.Textures, texture => texture.PngBytes is { Length: > 0 });
+        Assert.True(XbxShopSkaterSceneAdapter.TryAdapt(document, source, out var scene, out var reason, token), reason);
+        Assert.Equal(XbxShopSkaterSceneAdapter.P8PspFormat, scene.SourceFormat);
+        Assert.Equal("Ped_M_Idle1", Assert.Single(scene.Animations).Name);
+        var evaluator = XbxShopSkaterSceneAdapter.KeepsAuthoredBackFaceNormals(scene)
+            ? ScenePoseEvaluator.CreateRetainingSourceMaterials(scene, token)
+            : new ScenePoseEvaluator(scene, token);
+        var pose = evaluator.CreateWorkspace(0, token);
+        var head = Assert.Single(scene.Skins).JointNodeIndices[30];
+        evaluator.EvaluateClip(pose, 0, 0, token);
+        var initial = pose.WorldMatrices.Span[head];
+        evaluator.EvaluateClip(pose, 0, .5f, token);
+        Assert.NotEqual(initial, pose.WorldMatrices.Span[head]);
+        var bounds = ScenePoseBounds.Measure(pose, token);
+        Assert.NotNull(bounds);
+        Assert.True(XbxShopSkaterPortrait.TryFrame(pose, bounds, 1, out var frame, token));
+        Assert.InRange(frame.Lens.VerticalExtent, .1f, (bounds.Maximum.Y - bounds.Minimum.Y) * .6f);
+        var headSkin = pose.GetSkinMatrices(0).Span[30];
+        var front = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitZ, headSkin));
+        Assert.True(Vector3.Dot(-frame.Pose.Forward, front) > .85f);
     }
 
     [CorpusFact]

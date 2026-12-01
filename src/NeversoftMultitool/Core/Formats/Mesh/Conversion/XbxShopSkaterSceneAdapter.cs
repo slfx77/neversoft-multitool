@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using Slfx77.Multitool.Core.Models;
 using SharedDocument = Slfx77.Multitool.Core.Models.ModelDocument;
@@ -17,15 +18,17 @@ internal static class XbxShopSkaterSceneAdapter
     internal const string ThawXenFormat = "THAW Xbox 360 skater";
     internal const string P8Ps3Format = "Project 8 PS3 skater";
     internal const string P8XenFormat = "Project 8 Xbox 360 skater";
+    internal const string P8PspFormat = "Project 8 PSP portrait";
     internal const int JointCount = 50;
     internal const int Thug2HeadJoint = 28;
     internal const int Thps4HeadJoint = 5;
 
     internal static bool UsesNativeRoute(SharedDocument scene) =>
-        scene.SourceFormat is Thps4Format or Thps4Ps2Format or Thug2Format or RemixFormat or ThawXenFormat or P8Ps3Format or P8XenFormat;
+        scene.SourceFormat is Thps4Format or Thps4Ps2Format or Thug2Format or RemixFormat or ThawXenFormat or
+            P8Ps3Format or P8XenFormat or P8PspFormat;
 
     internal static bool KeepsAuthoredBackFaceNormals(SharedDocument scene) =>
-        scene.SourceFormat == RemixFormat && scene.Materials.Any(static material =>
+        scene.SourceFormat is (RemixFormat or P8PspFormat) && scene.Materials.Any(static material =>
             material.RenderState?.BackFaceLighting == SceneBackFaceLighting.AuthoredNormal);
 
     /// <summary>Snapshots the assembled model directly, retaining its draw order, textures and shared joint palette.</summary>
@@ -41,23 +44,28 @@ internal static class XbxShopSkaterSceneAdapter
         var underground = document.NativeMetadata.OfType<Thug2XbxSkaterMetadata>().SingleOrDefault();
         var wasteland = document.NativeMetadata.OfType<ThawXenSkaterMetadata>().SingleOrDefault();
         var project8 = document.NativeMetadata.OfType<P8SkaterMetadata>().SingleOrDefault();
-        var idleName = project8?.IdleName ?? wasteland?.IdleName ?? underground?.IdleName ?? shop?.IdleName ?? ps2?.IdleName;
-        var duration = project8?.IdleDurationSeconds ?? wasteland?.IdleDurationSeconds ?? underground?.IdleDurationSeconds ??
+        var pspPortrait = document.NativeMetadata.OfType<PspProject8SkaterPortraitMetadata>().SingleOrDefault();
+        var idleName = pspPortrait is not null ? PspProject8SkaterMotion.IdleName :
+            project8?.IdleName ?? wasteland?.IdleName ?? underground?.IdleName ?? shop?.IdleName ?? ps2?.IdleName;
+        var duration = pspPortrait?.IdleDurationSeconds ?? project8?.IdleDurationSeconds ??
+                       wasteland?.IdleDurationSeconds ?? underground?.IdleDurationSeconds ??
                        shop?.IdleDurationSeconds ?? ps2?.IdleDurationSeconds ?? 0f;
-        var validRigs = (shop, underground, ps2, wasteland, project8) switch
+        var validRigs = (shop, underground, ps2, wasteland, project8, pspPortrait) switch
         {
-            (null, null, null, null, not null) => document.Skeletons is [var human] && P8SkaterModel.IsHumanHeadRig(human) &&
+            (null, null, null, null, null, not null) => document.Skeletons is [var pspHuman] &&
+                PspProject8SkaterPortraitModel.IsHumanHeadRig(pspHuman),
+            (null, null, null, null, not null, null) => document.Skeletons is [var human] && P8SkaterModel.IsHumanHeadRig(human) &&
                 document.NativeSource is XbxSceneNativeSource
                 {
                     Scene.NativeSkinProfile: XbxNativeSkinProfile.LaterPs3 or XbxNativeSkinProfile.LaterXen
                 } source && source.Scene.NativeSkinProfile == project8.Profile,
-            (null, null, null, not null, null) => document.Skeletons is [{ Bones.Count: 52 } xen] &&
+            (null, null, null, not null, null, null) => document.Skeletons is [{ Bones.Count: 52 } xen] &&
                 xen.Bones[ThawXenSkaterModel.HeadJoint].NativeChecksum == 0xDDEC28AF,
-            (not null, null, null, null, null) => document.Skeletons is ([{ Bones.Count: JointCount }] or
+            (not null, null, null, null, null, null) => document.Skeletons is ([{ Bones.Count: JointCount }] or
                 [{ Bones.Count: JointCount }, { Bones.Count: 2 }]),
-            (null, not null, null, null, null) => document.Skeletons is [{ Bones.Count: >= JointCount } human] &&
+            (null, not null, null, null, null, null) => document.Skeletons is [{ Bones.Count: >= JointCount } human] &&
                 human.Bones[Thug2HeadJoint].NativeChecksum == 0xDDEC28AF,
-            (null, null, not null, null, null) => document.Skeletons is ([{ Bones.Count: JointCount }] or
+            (null, null, not null, null, null, null) => document.Skeletons is ([{ Bones.Count: JointCount }] or
                 [{ Bones.Count: JointCount }, { Bones.Count: 2 }]) &&
                 document.Skeletons[0].Bones[Thps4HeadJoint].NativeChecksum == 0x580C0963,
             _ => false
@@ -133,17 +141,27 @@ internal static class XbxShopSkaterSceneAdapter
             SceneTextureBinding? texture = material.TextureIndex is { } index ? new SceneTextureBinding(index, index) : null;
             // The gallery lights the original textures and vertex normals from the camera side.
             // Prepared texture layers and alpha are shared with the other model-document consumers.
-            var psp = underground?.IsRemixPsp == true && material.NativeMetadata is [PspGeMaterialRenderMetadata ge]
-                ? ge : null;
-            var authoredBackFaces = material.DoubleSided && psp is { HasAuthoredNormals: true, State.CullEnable: 0 };
+            SceneRenderState? renderState = null;
+            float? blendAlphaCutoff = null;
+            if ((pspPortrait is not null || underground is { IsRemixPsp: true }) &&
+                material.NativeMetadata is [PspGeMaterialRenderMetadata ge])
+            {
+                if (material.DoubleSided && ge.HasAuthoredNormals && ge.State.CullEnable == 0)
+                {
+                    renderState = new SceneRenderState(backFaceLighting: SceneBackFaceLighting.AuthoredNormal);
+                }
+                if (material.AlphaMode == ModelAlphaMode.Blend && texture.HasValue)
+                {
+                    blendAlphaCutoff = ge.BoundBlendAlphaCutoff;
+                }
+            }
             materials.Add(project8 is not null
                 ? P8SkinSceneAdapter.CreateMaterial(material, texture)
                 : new SceneMaterial(material.Name, material.BaseColor, texture, NeutralSceneCopy.Alpha(material.AlphaMode),
                     material.AlphaCutoff, material.DoubleSided, unlit: false)
                 {
-                    RenderState = authoredBackFaces ? new SceneRenderState(backFaceLighting: SceneBackFaceLighting.AuthoredNormal) : null,
-                    BlendAlphaCutoff = material.AlphaMode == ModelAlphaMode.Blend && texture.HasValue
-                        ? psp?.BoundBlendAlphaCutoff : null
+                    RenderState = renderState,
+                    BlendAlphaCutoff = blendAlphaCutoff
                 });
         }
 
@@ -172,12 +190,13 @@ internal static class XbxShopSkaterSceneAdapter
         }
         var firstJoints = skins.Select(rig => rig.JointNodeIndices[0]).ToArray();
         var action = NeutralSceneCopy.BoneAnimation(idle, firstJoints, duration, token);
-        var sourceFormat = (underground, ps2, wasteland, project8) switch
+        var sourceFormat = (underground, ps2, wasteland, project8, pspPortrait) switch
         {
-            (not null, _, _, _) => underground.IsRemixPsp ? RemixFormat : Thug2Format,
-            (_, not null, _, _) => Thps4Ps2Format,
-            (_, _, not null, _) => ThawXenFormat,
-            (_, _, _, not null) => project8.Profile == XbxNativeSkinProfile.LaterXen ? P8XenFormat : P8Ps3Format,
+            (not null, _, _, _, _) => underground.IsRemixPsp ? RemixFormat : Thug2Format,
+            (_, not null, _, _, _) => Thps4Ps2Format,
+            (_, _, not null, _, _) => ThawXenFormat,
+            (_, _, _, not null, _) => project8.Profile == XbxNativeSkinProfile.LaterXen ? P8XenFormat : P8Ps3Format,
+            (_, _, _, _, not null) => P8PspFormat,
             _ => Thps4Format
         };
         var result = new SharedDocument(sourceFormat, document.Name, scenes, nodes, meshes, materials, images, samplers,

@@ -8,7 +8,7 @@ public static class ActorThumbnailsCommand
     public static Command Create()
     {
 #if WINDOWS_GUI
-        return Create(GbcActorThumbnailExport.RunAsync, ActorThumbnailExport.RunPosedRemixAsync);
+        return Create(GbcActorThumbnailExport.RunAsync, ActorThumbnailExport.RunPosedPspAsync);
 #else
         return Create(GbcActorThumbnailExport.RunAsync);
 #endif

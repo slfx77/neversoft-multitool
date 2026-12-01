@@ -52,6 +52,8 @@ public sealed class MeshModelParser : IModelParser
                 ThawXenSkaterModel.Build(wasteland, request.CancellationToken),
             ModelSourceKind.XbxScene when request.P8Skater is { } project8Skater =>
                 P8SkaterModel.Build(project8Skater, request.CancellationToken),
+            ModelSourceKind.XbxScene when request.PspRemixSkater is { Project8PortraitModel: not null } portrait =>
+                PspProject8SkaterPortraitModel.Build(portrait, request.CancellationToken),
             ModelSourceKind.XbxScene when request.PspRemixSkater is { } remix =>
                 PspRemixSkaterModel.Build(remix, request.CancellationToken),
             ModelSourceKind.XbxScene when request.Thug2Skater is { } underground =>

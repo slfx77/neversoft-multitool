@@ -76,7 +76,7 @@ public class MeshFileEntry : BaseFileEntry
     internal bool IsJ2meRider => IsP8J2meRider || PgRiderPackageHash is not null;
     internal string? SelectArtworkId => GbcSelectCard?.Id ?? PspRemixPortrait?.Id ??
         (IsJ2meRider ? "rider" : null);
-    internal bool IsArtworkOnlySkater => GbcSelectCard is not null || PspRemixPortrait is { Model: null } ||
+    internal bool IsArtworkOnlySkater => GbcSelectCard is not null || PspRemixPortrait is { ModelOwner: null } ||
         IsJ2meRider;
 
     /// <summary>The playable profile referencing this exact DS cartridge geometry member.</summary>
@@ -94,7 +94,7 @@ public class MeshFileEntry : BaseFileEntry
     internal Thps4Ps2ShopSelection? Thps4Ps2Skater { get; init; }
     internal Thug2XbxSkaterSelection? Thug2Skater { get; init; }
     internal bool IsShopSkater => Thps4PcSkater is not null || Thps4Ps2Skater is not null ||
-        Thug2Skater is not null || ThawXenSkater is not null || P8Skater is not null || PspRemixPortrait?.Model is not null;
+        Thug2Skater is not null || ThawXenSkater is not null || P8Skater is not null || PspRemixPortrait?.ModelOwner is not null;
     internal string? NamedSkaterId => Thps3SkaterId ?? Thps4PcSkater?.Id ?? Thps4Ps2Skater?.Entry.Id ??
         Thug2Skater?.Profile.Id ?? ThawXenSkater?.Id ?? P8Skater?.Id ?? PspRemixPortrait?.Model?.Profile.Id;
     internal bool IsThps3Skater => Thps3SkaterId is not null;

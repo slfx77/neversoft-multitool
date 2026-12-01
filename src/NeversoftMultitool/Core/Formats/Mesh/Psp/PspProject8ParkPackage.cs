@@ -167,9 +167,11 @@ internal static class PspProject8ParkPackage
         return matches.Length == 0 || matches.Length == 1 && (File.GetAttributes(matches[0]) & FileAttributes.ReparsePoint) == 0;
     }
 
-    private static QbFile? ReadMember(IArchiveFileSystem package, string path, CancellationToken token)
+    internal static QbFile? ReadMember(IArchiveFileSystem package, string path, CancellationToken token,
+        string type = ".qb", uint? assetKey = null)
     {
-        var key = Key.HashLower(path.Replace('/', '\\'));
+        var key = assetKey ?? Key.HashLower(path.Replace('/', '\\'));
+        var typeKey = Key.HashLower(type);
         ArchiveEntry? found = null;
         foreach (var entry in package.Entries)
         {
@@ -180,7 +182,7 @@ internal static class PspProject8ParkPackage
                 continue;
             }
             if (found != null || !samePath || entry.PakAssetChecksum != key ||
-                entry.PakTypeHash != Key.HashLower(".qb") || entry.Size is < 28 or > MaximumScriptBytes)
+                entry.PakTypeHash != typeKey || entry.Size is < 28 or > MaximumScriptBytes)
             {
                 return null;
             }
