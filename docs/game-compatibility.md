@@ -144,7 +144,7 @@ The remaining build awaiting media is the April 17, 2000 Dreamcast Pro Skater di
 | Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | GBA | 2002-1-12, Final | P | P | P | ? | P | P | P | P | P | ? |
-| GBC | 2001-11, Final | P | P | P | ? | ? | ? | P | P | P | ? |
+| GBC | 2001-11, Final | P | P | P | ? | ? | CLI | P | P | P | ? |
 | N64 | 2002-8-20, Final | P | P | P | ? | P | ? | P | P | P | ? |
 | PS2 | 2001-10-25, Final | P | P | P | P | P | P | P | P | P | P |
 | PS1 | 2001-10-3, Final | P | P | P | P | P | P | P | P | P | P |
