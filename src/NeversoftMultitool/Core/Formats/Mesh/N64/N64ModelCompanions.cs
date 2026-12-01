@@ -122,6 +122,8 @@ public static class N64ModelCompanions
                         graduated)
                     {
                         ForcesBlend = forcesBlend,
+                        UsesCi4TextureCoverage = texture is
+                            { Format: "CI4", RenderClass: N64TexFile.N64TextureRenderClass.TextureCoverage },
                         WrapU = ToModelWrap(texture.WrapS),
                         WrapV = ToModelWrap(texture.WrapT)
                     };
@@ -372,6 +374,8 @@ public static class N64ModelCompanions
         ///     framebuffer even when its decoded alpha is only binary or solid.
         /// </summary>
         public bool ForcesBlend { get; init; }
+
+        internal bool UsesCi4TextureCoverage { get; init; }
 
         /// <summary>
         ///     Authored RDP clamp/mirror state, carried through to the glTF

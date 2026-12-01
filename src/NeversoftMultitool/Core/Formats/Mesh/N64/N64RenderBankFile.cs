@@ -310,7 +310,7 @@ public static class N64RenderBankFile
             var flags = ReadFaceFlags(data, blobB.Start, blobB.End);
             ExpandDisplayList(
                 data.AsSpan(group[1].Start, group[1].End - group[1].Start),
-                cache, cacheS, cacheT, cacheMatrix, ref cursor, vertices, flags, textureSlot, triangles);
+                cache, cacheS, cacheT, cacheMatrix, ref cursor, vertices, flags, textureSlot, kind, triangles);
         }
 
         return triangles;
@@ -326,6 +326,7 @@ public static class N64RenderBankFile
         IReadOnlyList<N64Vertex> vertices,
         List<uint> faceFlags,
         int textureSlot,
+        ushort groupKind,
         List<N64Triangle> triangles)
     {
         var matrixIndex = 0;
@@ -367,7 +368,7 @@ public static class N64RenderBankFile
                         new N64Corner(v0, cacheS[s0], cacheT[s0], cacheMatrix[s0]),
                         new N64Corner(v1, cacheS[s1], cacheT[s1], cacheMatrix[s1]),
                         new N64Corner(v2, cacheS[s2], cacheT[s2], cacheMatrix[s2]),
-                        flags, cacheMatrix[s0], textureSlot));
+                        flags, cacheMatrix[s0], textureSlot) { GroupKind = groupKind });
                 }
 
                 faceIndex++;
@@ -571,6 +572,12 @@ public static class N64RenderBankFile
     {
         /// <summary>The PS1 face flag word carried in the low half of blob B's entry.</summary>
         public ushort FaceFlags => (ushort)Flags;
+
+        internal ushort GroupKind { get; init; }
+        internal bool UsesTextureCoverage { get; init; }
+        internal ushort DrawFlags => UsesTextureCoverage
+            ? (ushort)(FaceFlags & ~(Psx.PsxFaceFlags.SemiTransparent | Psx.PsxFaceFlags.BlendRateMask))
+            : FaceFlags;
 
         /// <summary>
         ///     The raw N64 collision/trigger classification carried in the

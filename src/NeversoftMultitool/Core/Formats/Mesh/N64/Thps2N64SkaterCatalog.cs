@@ -25,10 +25,13 @@ internal static class Thps2N64SkaterCatalog
         }
 
         stream.ReadExactly(header);
-        return BinaryPrimitives.ReadUInt32BigEndian(header) == 0x80371240 &&
-               BinaryPrimitives.ReadUInt64BigEndian(header[0x10..]) == 0x99150E181266E6A5 &&
-               header.Slice(0x3B, 4).SequenceEqual("NTQE"u8) && header[0x3F] == 0;
+        return IsSupportedHeader(header);
     }
+
+    internal static bool IsSupportedHeader(ReadOnlySpan<byte> header) =>
+        header.Length >= 64 && BinaryPrimitives.ReadUInt32BigEndian(header) == 0x80371240 &&
+        BinaryPrimitives.ReadUInt64BigEndian(header[0x10..]) == 0x99150E181266E6A5 &&
+        header.Slice(0x3B, 4).SequenceEqual("NTQE"u8) && header[0x3F] == 0;
 
     internal static IReadOnlyList<Entry> Read(ArchiveAssetBackend archive, CancellationToken token)
     {

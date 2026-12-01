@@ -427,7 +427,10 @@ public static class ArchiveFileSystem
         }
 
         return new CarvedArchiveFileSystem(
-            Path.GetFileName(path), path, ArchiveAssetType.N64, entries, data);
+            Path.GetFileName(path), path, ArchiveAssetType.N64, entries, data)
+        {
+            CartridgeHeader = rom.AsSpan(0, Math.Min(64, rom.Length)).ToArray()
+        };
     }
 
     /// <summary>

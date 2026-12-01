@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Animation;
+using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Collision;
 using NeversoftMultitool.Core.Formats.Gba;
@@ -307,7 +308,12 @@ public sealed class MeshModelParser : IModelParser
             // Bound here rather than in the writer so the GUI and the CLI share
             // one path — the writer has no asset source of its own. Deferred so
             // a static export never runs the scan.
-            slots => N64TrickTableLocator.ForBundle(request.Source, slots));
+            slots => N64TrickTableLocator.ForBundle(request.Source, slots))
+        {
+            UsesRetailThps2DrawState = request.Source is ArchiveAssetSource
+                { Backend.FileSystem: CarvedArchiveFileSystem cartridge } &&
+                Thps2N64SkaterCatalog.IsSupportedHeader(cartridge.CartridgeHeader.Span)
+        };
 
         var document = ModelDocument.CreateNative(request.OutputStem, ModelSourceKind.N64Model, native);
         N64ModelWriter.Populate(
