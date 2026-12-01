@@ -3,7 +3,7 @@ using System.Numerics;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
-using QbKey = NeversoftMultitool.Core.QbKey.QbKey;
+using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -112,7 +112,7 @@ internal sealed record ProvingGroundWarehousePlacements(IReadOnlyList<ProvingGro
             }
             var model = catalog[index].Require("model").Text;
             var stem = model[(Math.Max(model.LastIndexOf('\\'), model.LastIndexOf('/')) + 1)..];
-            var name = QbKey.HashLower(stem);
+            var name = QbChecksum.HashLower(stem);
             var prop = ProvingGroundPropCatalog.WarehouseDefaults.SingleOrDefault(item => item.NameKey == name)
                 ?? throw placementScript.Bad($"Unsupported Warehouse model {model}.");
             var position = value.Require("pos").Vector;
@@ -132,7 +132,7 @@ internal sealed record ProvingGroundWarehousePlacements(IReadOnlyList<ProvingGro
 
     private static bool HasReference(Thps3ProQb.Value construction, string name)
     {
-        var key = QbKey.HashLower(name);
+        var key = QbChecksum.HashLower(name);
         return construction.Fields().Count(field => field.Data is null && field.Key.Key == key) == 1;
     }
 
