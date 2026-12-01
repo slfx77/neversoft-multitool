@@ -99,8 +99,8 @@ public sealed class PspRemixSkaterModelTests(TestPaths paths)
             var transform = pose.GetSkinMatrices(0).Span[XbxShopSkaterSceneAdapter.Thug2HeadJoint];
             var front = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitZ, transform));
             Assert.True(Vector3.Dot(-frame.Pose.Forward, front) > .85f);
-            var head = Vector3.Transform(TonyHeadVertex, transform);
-            var projected = Vector4.Transform(new Vector4(head, 1), frame.ViewProjection);
+            var landmark = Vector3.Transform(TonyHeadVertex, transform);
+            var projected = Vector4.Transform(new Vector4(landmark, 1), frame.ViewProjection);
             Assert.InRange(projected.X / projected.W, -1f, 1f);
             Assert.InRange(projected.Y / projected.W, -1f, 1f);
         }
