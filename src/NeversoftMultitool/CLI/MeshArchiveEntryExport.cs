@@ -75,7 +75,7 @@ internal static class MeshArchiveEntryExport
     {
         if (!ps3)
         {
-            return ProvingGroundXenPropSource.Resolve(source, token) is null ? null : ProvingGroundXenPropSource.Name;
+            return ProvingGroundXenPropSource.Resolve(source, token)?.Name;
         }
         using var prop = ProvingGroundPs3PropSource.TryOpen(source, token);
         return prop?.Name;

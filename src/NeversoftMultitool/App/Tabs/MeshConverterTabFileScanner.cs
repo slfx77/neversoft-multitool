@@ -345,11 +345,16 @@ internal static class MeshConverterTabFileScanner
         {
             try
             {
-                if (sourceOwner.OpenFolderArchive(package, ct, ".xen", ArchiveAssetType.Pak) is { } archive &&
-                    ProvingGroundXenPropSource.FindModel(archive, ct) is { } model &&
-                    ScanFile(model, ct) is { IsProvingGroundXenProp: true } row)
+                if (sourceOwner.OpenFolderArchive(package, ct, ".xen", ArchiveAssetType.Pak) is not { } archive)
                 {
-                    list.Add(row);
+                    continue;
+                }
+                foreach (var model in ProvingGroundXenPropSource.FindModels(archive, ct))
+                {
+                    if (ScanFile(model, ct) is { IsProvingGroundXenProp: true } row)
+                    {
+                        list.Add(row);
+                    }
                 }
             }
             catch (Exception failure) when (ArchiveFileSystem.IsUnmarkedInputFailure(failure) &&

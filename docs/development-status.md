@@ -88,6 +88,20 @@ the shared environment bank. Camera Stand has an empty local dictionary and
 uses the shared bank. Windows preview and Linux export checks of the current
 batch are pending. Warehouse placement and layered effects remain open.
 
+## Proving Ground Xbox 360 Warehouse props
+
+Open the retail install or its original `DATA/COMPRESSED/PAK` archives in
+Models. `CRIB_OBJECTS.PAK.XEN` supplies six props and `RIGGER_PIECES.PAK.XEN`
+supplies Small Kicker and Camera Stand. For export, use
+`mesh "<original PAK>" --entry "<full member path>" --format blend -o "<directory>"`.
+Choose `--format glb` for GLB. Keep the original material library and
+`GLOBAL_ENV_TEX.PAK.XEN` in the install.
+
+The retail files contain 17 draws and 1,240 triangles across the eight
+models. Four props use the shared environment dictionary for at least one
+base texture. Camera Stand uses it for both draws. Windows preview and Linux
+export checks are pending. Warehouse placement and layered effects remain open.
+
 ## Proving Ground PS3 PB Bridge
 
 Open the retail install or `Z_PB_BRIDGE.PAK.PS3` in Levels. The named CLI route
