@@ -43,9 +43,10 @@ internal sealed record PspProject8ParkFocus(Bounds3 Bounds, CameraPose? RestartF
             {
                 return null;
             }
-            // Chicago's skate course is entirely inside the warehouse. Other parks keep the course overview.
-            var restart = !park.IsNetworkVariant && park.LevelStem.Equals("z_ch", StringComparison.OrdinalIgnoreCase)
-                ? ReadChicagoRestart(data, package.EntryName, bounds, token) : null;
+            // Both Chicago packages have a restart inside the warehouse. Read the role for the selected variant.
+            var isChicago = park.LevelStem.Equals("z_ch", StringComparison.OrdinalIgnoreCase) ||
+                park.LevelStem.Equals("z_ch_net", StringComparison.OrdinalIgnoreCase);
+            var restart = isChicago ? ReadChicagoRestart(data, package.EntryName, bounds, park.IsNetworkVariant, token) : null;
             return new PspProject8ParkFocus(bounds, restart);
         }
         catch (Exception failure) when (PspRemixParkSources.OptionalFailure(failure))
@@ -69,7 +70,8 @@ internal sealed record PspProject8ParkFocus(Bounds3 Bounds, CameraPose? RestartF
             (float)(radius * 40)), aspect);
     }
 
-    private static CameraPose? ReadChicagoRestart(byte[] data, string packageName, Bounds3 bounds, CancellationToken token)
+    private static CameraPose? ReadChicagoRestart(byte[] data, string packageName, Bounds3 bounds, bool network,
+        CancellationToken token)
     {
         const string member = "worlds/worldzones/z_ch/z_ch.qb.psp";
         try
@@ -88,12 +90,20 @@ internal sealed record PspProject8ParkFocus(Bounds3 Bounds, CameraPose? RestartF
                 return null;
             }
             var scripts = new Thps3ProQb(QbFile.Parse(stream, member, token), token);
+            var role = Key.HashLower(network ? "Generic" : "Player1");
+            var multiplayer = Key.HashLower("Multiplayer");
             CameraPose? facing = null;
             foreach (var node in scripts.RequireGlobal("z_ch_NodeArray").Elements())
             {
                 token.ThrowIfCancellationRequested();
                 if (node.Field("Class")?.Key != Key.HashLower("Restart") ||
-                    node.Field("Type")?.Key != Key.HashLower("Player1") || !node.Flag("CreatedAtStart"))
+                    node.Field("Type")?.Key != role || !node.Flag("CreatedAtStart"))
+                {
+                    continue;
+                }
+                if (network && (node.Flag("AbsentInNetGames") ||
+                    node.Field("restart_types") is not { Kind: QbTokenType.StartArray } modes ||
+                    !modes.Elements().Any(mode => mode.Kind == QbTokenType.Name && mode.Key == multiplayer)))
                 {
                     continue;
                 }

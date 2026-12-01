@@ -31,10 +31,10 @@ internal sealed record Thug2XbxSkaterRecipe(
     private static readonly string[] SelectionFields = ["desc_id"];
 
     internal static Thug2XbxSkaterRecipe Read(Func<string, byte[]?> read, Thug2XbxSkaterRoster.Profile profile,
-        CancellationToken token) => Reader(read, token)(profile);
+        CancellationToken token) => Reader(read, remixPsp: false, token)(profile);
 
     internal static Func<Thug2XbxSkaterRoster.Profile, Thug2XbxSkaterRecipe> Reader(
-        Func<string, byte[]?> read, CancellationToken token, bool remixPsp = false)
+        Func<string, byte[]?> read, bool remixPsp, CancellationToken token)
     {
         var scripts = new Dictionary<string, Thps3ProQb?>(StringComparer.Ordinal);
         Thps3ProQb? Script(string path)
@@ -49,11 +49,11 @@ internal sealed record Thug2XbxSkaterRecipe(
             return script;
         }
 
-        return profile => ReadProfile(profile, read, Script, token, remixPsp);
+        return profile => ReadProfile(profile, read, Script, remixPsp, token);
     }
 
     private static Thug2XbxSkaterRecipe ReadProfile(Thug2XbxSkaterRoster.Profile profile, Func<string, byte[]?> read,
-        Func<string, Thps3ProQb?> script, CancellationToken token, bool remixPsp)
+        Func<string, Thps3ProQb?> script, bool remixPsp, CancellationToken token)
     {
         var profiles = script("scripts/game/skater/skater_profile.qb")
             ?? throw new InvalidDataException("The selected THUG2 profile script is unavailable.");

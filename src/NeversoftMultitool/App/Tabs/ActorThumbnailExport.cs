@@ -41,7 +41,7 @@ internal static class ActorThumbnailExport
                 ?? ps2Shop ?? Thps3SkaterInstall.FindRosterPath(install) ?? remixDisc ?? (remixData is null ? null : install);
         if (selectedFile && selectedProfile is null)
         {
-            error.WriteLine(CliHelp.Format("CLI.ActorThumbnails.Empty", install));
+            await error.WriteLineAsync(CliHelp.Format("CLI.ActorThumbnails.Empty", install)).ConfigureAwait(false);
             return 1;
         }
         var folderPath = selectedProfile is null ? install : Path.GetDirectoryName(selectedProfile)!;
@@ -104,7 +104,7 @@ internal static class ActorThumbnailExport
         owner.CompleteScan();
         if (rows.Count == 0)
         {
-            error.WriteLine(CliHelp.Format("CLI.ActorThumbnails.Empty", install));
+            await error.WriteLineAsync(CliHelp.Format("CLI.ActorThumbnails.Empty", install)).ConfigureAwait(false);
             return 1;
         }
         return await WriteRowsAsync(rows, folderPath, owner, outputDirectory, pixels, output, error, false, token)
@@ -138,7 +138,18 @@ internal static class ActorThumbnailExport
 
         var folderPath = Directory.Exists(source) ? source : Path.GetDirectoryName(source)!;
         await using var session = new BrowserSession();
-        await session.ReplaceAsync(new FolderAssetSource(folderPath), token).ConfigureAwait(false);
+        var folder = new FolderAssetSource(folderPath);
+        try
+        {
+            await session.ReplaceAsync(folder, token).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (!ReferenceEquals(session.Current?.Source, folder))
+            {
+                await folder.DisposeAsync().ConfigureAwait(false);
+            }
+        }
         await using var owner = new ExploreSourceLifetime(session.Current!);
         owner.ValidateScanSource(folderPath, directory: true);
         owner.CompleteScan();
@@ -173,15 +184,15 @@ internal static class ActorThumbnailExport
                 var reason = result.Diagnostics is [var first, ..]
                     ? first.Resolve(CliHelp.Catalog)
                     : CliHelp.Get("Models.Thumbnail.UnsupportedFormat");
-                error.WriteLine($"{row.FileName}: {reason}");
+                await error.WriteLineAsync($"{row.FileName}: {reason}").ConfigureAwait(false);
                 continue;
             }
             var path = paths[index];
             await PngExporter.SavePngAsync(image, path, overwrite: !posedRemix, cancellationToken: token).ConfigureAwait(false);
-            output.WriteLine(path);
+            await output.WriteLineAsync(path).ConfigureAwait(false);
             written++;
         }
-        output.WriteLine(CliHelp.Format("CLI.ActorThumbnails.Summary", written, rows.Count));
+        await output.WriteLineAsync(CliHelp.Format("CLI.ActorThumbnails.Summary", written, rows.Count)).ConfigureAwait(false);
         return written == rows.Count ? 0 : 1;
     }
 

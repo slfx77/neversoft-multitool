@@ -58,8 +58,9 @@ counter-clockwise indices. The tutorial and `r_02` spawn positions each sit
 90 units above their starting ramp in positive Y. The authored normals checked
 in `r_02` face opposite the cross product of the stored index order, and both
 sky meshes use that same order from inside. The native renderer derives flat
-normals after conversion when a model does not supply normals. Windows visual
-verification of the winding correction is pending.
+normals after conversion when a model does not supply normals. Windows
+offscreen renders of `tut` and `r_02` show the course surface and its authored sky
+after the winding correction.
 
 ## Portable materials and source preservation
 

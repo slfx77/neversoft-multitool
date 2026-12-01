@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using System.CommandLine;
 using System.Globalization;
+using System.Numerics;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -66,7 +67,9 @@ public sealed class PspRemixParkRenderCommandTests(TestPaths paths)
             var layers = Assert.Single(sourceModel.NativeMetadata.OfType<PspLevelCompositionMetadata>());
             Assert.Equal(network, layers.IsNetworkVariant);
             Assert.False(PspRemixParkSceneAdapter.TryAdapt(sourceModel, source.DisplayName,
-                park with { IsNetworkVariant = !network }, out _, out _, token));
+                park with { IsNetworkVariant = !network }, out var mismatchedScene, out var mismatchReason, token));
+            Assert.Null(mismatchedScene);
+            Assert.NotNull(mismatchReason);
             if (game == Remix)
             {
                 Assert.Equal("THUG2 Remix PSP park", scene.SourceFormat);
@@ -82,7 +85,10 @@ public sealed class PspRemixParkRenderCommandTests(TestPaths paths)
                     var focus = PspProject8ParkFocus.Measure(park, sourceModel, token);
                     Assert.NotNull(focus);
                     Assert.True(focus.Bounds.Radius > 0);
-                    Assert.Null(focus.RestartFacing);
+                    Assert.NotNull(focus.RestartFacing);
+                    Assert.Equal(new Vector3(-7.406015873f, 602.672790527f, 1675.150634766f),
+                        focus.RestartFacing.Position);
+                    Assert.True(focus.RestartFacing.Forward.Z < -.999f);
                 }
                 else
                 {

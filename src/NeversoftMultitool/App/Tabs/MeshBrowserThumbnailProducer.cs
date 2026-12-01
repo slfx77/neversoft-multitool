@@ -72,15 +72,15 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     /// <returns>Real captured pixels, or explicit unsupported-content diagnostics without artwork.</returns>
     /// <remarks>Do not call from the UI thread. Source acquisition, capture and cleanup require no UI dispatch.</remarks>
     public ThumbnailContent Produce(MeshFileEntry entry, int pixels, CancellationToken token) =>
-        Produce(entry, pixels, token, posedRemix: false);
+        Produce(entry, pixels, posedRemix: false, token);
 
     /// <summary>Captures the posed Remix skater's head and shoulders from its original shop animation.</summary>
     internal ThumbnailContent ProducePosedRemixPortrait(MeshFileEntry entry, int pixels, CancellationToken token) =>
-        Produce(entry, pixels, token, posedRemix: true);
+        Produce(entry, pixels, posedRemix: true, token);
 
-    private ThumbnailContent Produce(MeshFileEntry entry, int pixels, CancellationToken token, bool posedRemix)
+    private ThumbnailContent Produce(MeshFileEntry entry, int pixels, bool posedRemix, CancellationToken token)
     {
-        try { return ProduceAsync(entry, pixels, token, posedRemix).ConfigureAwait(false).GetAwaiter().GetResult(); }
+        try { return ProduceAsync(entry, pixels, posedRemix, token).ConfigureAwait(false).GetAwaiter().GetResult(); }
         catch (OperationCanceledException) { throw; }
         catch (Exception error)
         {
@@ -115,10 +115,10 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     /// <summary>Serializes source preparation and binds exact read fingerprints to one native capture recipe.</summary>
     /// <param name="entry">Immutable scan facts and original source ownership.</param>
     /// <param name="pixels">Bounded output extent.</param>
-    /// <param name="cancellationToken">Cancels queued and active work without interrupting retirement.</param>
     /// <param name="posedRemix">Requests a native Remix shop portrait instead of its select artwork.</param>
+    /// <param name="cancellationToken">Cancels queued and active work without interrupting retirement.</param>
     /// <returns>Fully owned pixels and retained diagnostics for this exact row.</returns>
-    private async Task<ThumbnailContent> ProduceAsync(MeshFileEntry entry, int pixels, CancellationToken cancellationToken, bool posedRemix)
+    private async Task<ThumbnailContent> ProduceAsync(MeshFileEntry entry, int pixels, bool posedRemix, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pixels);
@@ -585,7 +585,8 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     }
                 }
                 return bounds;
-            } : null,
+            }
+            : null,
             FrameCamera = (bounds, aspect) =>
             {
                 if (bounds is null)
