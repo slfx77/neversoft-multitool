@@ -21,7 +21,7 @@ internal static class N64SkaterRenderInput
             inputs.Add(new ExploreArchiveOwner(archive.FileSystem));
             var actor = N64SkaterExportCommand.Select(archive, id, token);
             var shell = actor.Source;
-            var row = MeshConverterTabFileScanner.ScanN64ModelFile(shell, shell.DisplayName, rootDir: "")
+            var row = N64SkaterRows.Create(actor)
                       ?? throw new InvalidDataException(CliHelp.Format("CLI.MeshSkater.MissingModel", actor.Id));
             // Adopt owns the cartridge on success, cancellation and rejected occurrence.
             inputs.Clear();

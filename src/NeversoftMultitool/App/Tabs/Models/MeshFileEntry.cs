@@ -82,6 +82,9 @@ public class MeshFileEntry : BaseFileEntry
     /// <summary>The playable profile referencing this exact DS cartridge geometry member.</summary>
     internal NdsSkaterCatalog.Entry? NdsSkater { get; init; }
 
+    /// <summary>The original Nintendo 64 outfit identifier on its model row.</summary>
+    internal string? N64SkaterId { get; init; }
+
     /// <summary>The source occurrence retained by an export even if another scan replaces this row during a picker.</summary>
     internal string? ScannedSkaterIdentity { get; set; }
 

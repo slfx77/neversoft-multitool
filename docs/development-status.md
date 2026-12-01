@@ -426,6 +426,8 @@ NeversoftMultitool generate-actor-thumbnails "C:\Games\THPS3" -o "C:\Portraits\T
 
 The default size is 96 × 96 pixels. Use `--size 256` for larger portraits. The command prints the paths it writes. If an actor cannot be rendered, it reports the actor and reason, continues with the roster, and returns exit code 1.
 
+The Windows command also accepts an individual Game Boy Advance cartridge. For the US retail THPS2 Nintendo 64 cartridge or its containing folder, it uses the original outfit IDs as PNG filenames and frames the heads in the static models.
+
 ## THPS2 Nintendo 64 skaters
 
 `mesh skater "Tony Hawk's Pro Skater 2 (USA).z64"` lists 33 outfits for 15 named
