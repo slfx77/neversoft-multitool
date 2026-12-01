@@ -141,7 +141,9 @@ internal sealed class DhjLevelCatalog : IDisposable
 
     private static DhjLevelCatalog? TryOpenJar(string path, CancellationToken token)
     {
+#pragma warning disable CA2000 // The returned catalog owns the archive. The finally block retires it on every other path.
         var archive = ZipFile.OpenRead(path);
+#pragma warning restore CA2000
         DhjLevelCatalog? catalog = null;
         try
         {
