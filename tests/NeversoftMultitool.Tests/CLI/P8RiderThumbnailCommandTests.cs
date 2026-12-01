@@ -88,7 +88,7 @@ public sealed class P8RiderThumbnailCommandTests(TestPaths paths)
             var canvas = Path.Combine(contents, "a.class");
             var source = new FileSystemAssetSource(canvas);
             Assert.True(P8RiderPoseSource.IsOriginal(source, token));
-            IJ2meRiderPoseSource rider = P8RiderPoseSource.Open(source, token);
+            var rider = P8RiderPoseSource.Open(source, token);
             Assert.Equal(originalPose.Poses.ClipReferences.Select(reference => reference.Id), rider.ClipIds);
             Assert.Equal(3, rider.DefaultClipId);
             Assert.Equal(0, rider.DefaultPhase);
