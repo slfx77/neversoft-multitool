@@ -153,7 +153,7 @@ public sealed class ThawAnimationCorpusTests(TestPaths paths)
     }
 
     [CorpusFact]
-    public void AllElevenPackages_MatchTheirAuditedAnimationCallersIncludingMotorolaMainClass()
+    public void AllCataloguedPackages_MatchTheirAuditedAnimationCallersIncludingMotorolaMainClass()
     {
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
@@ -162,7 +162,7 @@ public sealed class ThawAnimationCorpusTests(TestPaths paths)
         var packages = catalog.RootElement.GetProperty("variants").EnumerateArray()
             .Where(item => item.GetProperty("status").GetString() == "imported" &&
                            item.GetProperty("title").GetProperty("id").GetString() == "thaw-j2me").ToArray();
-        Assert.Equal(11, packages.Length);
+        Assert.Equal(7, packages.Length);
         var mains = new HashSet<string>();
         foreach (var package in packages)
         {

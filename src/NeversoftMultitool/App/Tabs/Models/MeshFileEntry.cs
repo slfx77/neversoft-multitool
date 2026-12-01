@@ -71,9 +71,8 @@ public class MeshFileEntry : BaseFileEntry
     internal PspRemixSkaterPortraits.Actor? PspRemixPortrait { get; init; }
 
     internal GbcSkaterCards.Actor? GbcSelectCard { get; init; }
-    internal string? PgRiderPackageHash { get; init; }
-    internal bool IsP8J2meRider { get; init; }
-    internal bool IsJ2meRider => IsP8J2meRider || PgRiderPackageHash is not null;
+    internal J2meRiderRows.Selection? J2meRider { get; init; }
+    internal bool IsJ2meRider => J2meRider is not null;
     internal string? SelectArtworkId => GbcSelectCard?.Id ?? PspRemixPortrait?.Id ??
         (IsJ2meRider ? "rider" : null);
     internal bool IsArtworkOnlySkater => GbcSelectCard is not null || PspRemixPortrait is { ModelOwner: null } ||

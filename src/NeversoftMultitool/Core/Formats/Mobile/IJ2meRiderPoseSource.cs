@@ -8,6 +8,7 @@ internal interface IJ2meRiderPoseSource
     IReadOnlyList<int> ClipIds { get; }
     int DefaultClipId { get; }
     int DefaultPhase { get; }
+    bool UsesMilliseconds => false;
     J2meRiderClipTiming? GetClipTiming(int clipId);
     int? GetInitialPhase(int clipId);
     IEnumerable<(int Index, int Phase)> GetKeys(int clipId);
