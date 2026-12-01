@@ -113,6 +113,26 @@ This fits the naming mechanism's known failure mode. `N64BundleNameResolver` map
 
 The current Spider-Man ROM was then carved through the same `N64AssetCarver` path that supplies archive and GUI rows. Slot 168 now stays numeric as `models/168/168.psx.n64` rather than the false `168_L1A2_O`; slot 169 is correctly `169_l1a2a_g.psx.n64`; slot 170 also stays numeric because it is geometry; and no `L1A2a_L` path is emitted. Both slots 014 and 168 share the same ambiguous `jameson|jjviewer` content key and therefore truthfully remain numeric, while the observed 40 names ending in terminal `_L` all own recognized authored-empty 24-byte shells. `SpiderMan_L1A2ShiftedRunFailsClosedAndEveryNamedLibraryIsAuthoredEmpty` permanently pins the reported slot outcomes and the terminal-`_L` invariant as a focused single-ROM corpus regression. The GUI performs no later name transformation, so this end-to-end carve is also the authoritative UI-label verification.
 
+### B5. THPS2 alternate Spider-Man outfits — draw dispatch traced December 1, 2026
+
+Retail US render banks 65–67 contain two `0x09CF` faces in the texture-slot
+1239 draw group. The descriptor is `000004D7 00007001 00016B00`. The base
+outfit in bank 64 uses the same texture and byte `+9 = 1`, with group kind
+`0001`. NMT currently uses the low face flags as a PlayStation blend rate.
+
+In the retail THPS2 boot image, `0x800C5BD0` selects the deferred queue for
+the descriptor byte `+9`. `0x800C5C2C` clamps that byte to the instance alpha.
+`0x800C623C` requests two-cycle rendering. `0x800C694C` supplies the queued
+alpha to `F8000000` (fog color), followed by render mode `01504A50` at
+`0x800C697C`. The mode enables depth comparison with writes disabled and uses
+fog alpha in its second blender cycle. `0x800C6A1C` calls the group display
+list. The packed-list decoder at `0x800C8BC0` reads geometry tokens in blob A
+and emits no per-face render mode changes.
+
+The remaining evidence is the effective texture and RDP state at that draw
+in the retail character selector. Keep the three alternate portraits gated
+until their group can be drawn with the original coverage and blending.
+
 ---
 
 ## C. GUI / UX
