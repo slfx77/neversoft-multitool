@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: 0BSD
+using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -47,7 +48,7 @@ internal static class PspProject8SkaterPortraitModel
             SourceKind = ModelSourceKind.XbxScene,
             PreserveVertexNormals = true
         };
-        var modelRig = Ps2SceneGeometryWriter.BuildPs2Skeleton(rig);
+        var modelRig = Ps2SceneGeometryWriter.BuildPs2Skeleton(rig, Matrix4x4.CreateScale(selected.ObjectScale));
         if (!IsHumanHeadRig(modelRig))
         {
             throw new InvalidDataException("The Project 8 PSP portrait requires the original human head joint.");
