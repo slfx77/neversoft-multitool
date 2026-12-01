@@ -7,10 +7,15 @@ public static class ActorThumbnailsCommand
 {
     public static Command Create()
     {
+#if WINDOWS_GUI
+        return Create(GbcActorThumbnailExport.RunAsync, ActorThumbnailExport.RunPosedRemixAsync);
+#else
         return Create(GbcActorThumbnailExport.RunAsync);
+#endif
     }
 
-    internal static Command Create(Func<string, string, int, TextWriter, TextWriter, CancellationToken, Task<int>>? export)
+    internal static Command Create(Func<string, string, int, TextWriter, TextWriter, CancellationToken, Task<int>>? export,
+        Func<string, string, int, TextWriter, TextWriter, CancellationToken, Task<int>>? render = null)
     {
         var catalog = CliHelp.Catalog;
         var install = new Argument<string>("install") { Description = CliHelp.Get("CLI.ActorThumbnails.Install") };
@@ -24,18 +29,26 @@ public static class ActorThumbnailsCommand
             DefaultValueFactory = _ => 96,
             Description = CliHelp.Get("CLI.ActorThumbnails.Size")
         };
+        var renderedPortraits = new Option<bool>("--rendered-portraits")
+        {
+            Description = CliHelp.Get("CLI.ActorThumbnails.RenderedPortraits")
+        };
         var command = new Command("generate-actor-thumbnails", CliHelp.Get("CLI.ActorThumbnails.Description"));
         command.Arguments.Add(install);
         command.Options.Add(destination);
         command.Options.Add(size);
+        command.Options.Add(renderedPortraits);
         command.SetAction(async (parsed, token) =>
         {
             using var localization = CliHelp.Use(catalog);
             token.ThrowIfCancellationRequested();
             var error = parsed.InvocationConfiguration.Error;
-            if (export is null)
+            var posed = parsed.GetValue(renderedPortraits);
+            var write = posed ? render : export;
+            if (write is null)
             {
-                await error.WriteLineAsync(CliHelp.Get("CLI.ActorThumbnails.Unsupported")).ConfigureAwait(false);
+                await error.WriteLineAsync(CliHelp.Get(posed
+                    ? "CLI.ActorThumbnails.RenderedPortraitsUnsupported" : "CLI.ActorThumbnails.Unsupported")).ConfigureAwait(false);
                 return 2;
             }
 
@@ -59,7 +72,7 @@ public static class ActorThumbnailsCommand
             }
             try
             {
-                return await export(Path.GetFullPath(source), Path.GetFullPath(target), pixels,
+                return await write(Path.GetFullPath(source), Path.GetFullPath(target), pixels,
                     parsed.InvocationConfiguration.Output, error, token).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
