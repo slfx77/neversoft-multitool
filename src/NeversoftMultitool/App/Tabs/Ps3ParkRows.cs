@@ -11,7 +11,8 @@ internal static class Ps3ParkRows
 {
     internal static bool IsPrimary(string name) =>
         Path.GetFileName(name).Equals(P8Ps3ParkSource.PrimaryName, StringComparison.OrdinalIgnoreCase) ||
-        ProvingGroundPs3ParkSource.TryGetRegion(Path.GetFileName(name), out _, out _);
+        ProvingGroundPs3ParkSource.TryGetRegion(Path.GetFileName(name), out _, out _) ||
+        ProvingGroundPs3PropSource.IsPackage(name);
 
     // The Windows file picker can filter only the final extension.
     internal static bool IsOtherPs3File(string path) =>
@@ -62,7 +63,11 @@ internal static class Ps3ParkRows
             }
             try
             {
-                if (ProvingGroundPs3ParkSource.TryGetRegion(Path.GetFileName(package), out _, out _))
+                if (ProvingGroundPs3PropSource.IsPackage(package))
+                {
+                    AddProps(rows, package, owner, token);
+                }
+                else if (ProvingGroundPs3ParkSource.TryGetRegion(Path.GetFileName(package), out _, out _))
                 {
                     using var park = ProvingGroundPs3ParkSource.ReadFolderPackage(package, owner, token);
                     if (park?.Main is ArchiveAssetSource source)
@@ -108,6 +113,22 @@ internal static class Ps3ParkRows
                     ObjectCount = scene.Sectors.Length,
                     MeshCount = scene.Sectors.Sum(static sector => sector.Meshes.Length)
                 });
+            }
+        }
+    }
+
+    private static void AddProps(List<MeshFileEntry> rows, string package, ExploreSourceLifetime owner,
+        CancellationToken token)
+    {
+        if (owner.OpenFolderArchive(package, token, ".ps3", ArchiveAssetType.Pak) is not { } backend)
+        {
+            return;
+        }
+        foreach (var source in ProvingGroundPs3PropSource.FindModels(backend, token))
+        {
+            if (MeshConverterTabFileScanner.ScanFile(source, token) is { IsProvingGroundPs3Prop: true } row)
+            {
+                rows.Add(row);
             }
         }
     }

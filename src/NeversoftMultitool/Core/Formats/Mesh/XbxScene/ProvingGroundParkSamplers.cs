@@ -24,6 +24,9 @@ internal static class ProvingGroundParkSamplers
         0x10AD1A74 or 0x99E76240 => new(0, 1, 2, 1),
         0x6D5FCB35 or 0x9DDE0964 or 0x9DF83EDE => new(3, 1, 5, 4),
         0x0EA5F65E => new(0, 3, null, 0),
+        // D_N_S_Prop_ChkBox_Pass1 packs mesh UV0 into TEXCOORD0.xy. Its TEX0 instruction
+        // samples that pair after m_psPass0Tiling.x, then applies m_psPass0MaterialColor.
+        0xC73EA4C2 => new(0, 0, 2, 1),
         // WaterCubeRefraction has no base diffuse. Its original texture/register lists remain in NextGenPs3.
         _ => null
     };

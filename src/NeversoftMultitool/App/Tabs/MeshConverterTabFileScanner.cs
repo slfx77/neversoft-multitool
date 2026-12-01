@@ -1612,6 +1612,7 @@ internal static class MeshConverterTabFileScanner
             var isP8Ps3Park = nextGenRoute?.IsP8Ps3Park == true;
             var isP8XenPark = nextGenRoute?.IsP8XenRigid == true && P8XenParkSource.IsMain(source, cancellationToken);
             var isProvingGroundPs3Park = nextGenRoute?.IsProvingGroundPs3Park == true;
+            var isProvingGroundPs3Prop = nextGenRoute?.IsProvingGroundPs3Prop == true;
             var isProvingGroundXenPark = nextGenRoute?.IsProvingGroundXenPark == true;
             var isProvingGroundXenProp = nextGenRoute?.IsProvingGroundXenProp == true;
             var isThawXenPark = nextGenRoute?.ThawXenParkTextureBank is not null;
@@ -1706,7 +1707,7 @@ internal static class MeshConverterTabFileScanner
                 MeshCount = pspLevel?.Summary.PrimitiveCount
                             ?? pspMesh?.Summary.PrimitiveCount
                             ?? (isThps4PcDat || isThawXenSkin || isThawXenPark || isP8Ps3Park || isP8XenPark ||
-                                isProvingGroundPs3Park || isProvingGroundXenPark || isProvingGroundXenProp ||
+                                isProvingGroundPs3Park || isProvingGroundPs3Prop || isProvingGroundXenPark || isProvingGroundXenProp ||
                                 isLaterXenSkin || isLaterPs3Skin
                                 ? scene.Sectors.Sum(static sector => sector.Meshes.Length)
                                 : scene.Materials.Length),
@@ -1719,11 +1720,12 @@ internal static class MeshConverterTabFileScanner
                 IsP8Ps3Park = isP8Ps3Park,
                 IsP8XenPark = isP8XenPark,
                 IsProvingGroundPs3Park = isProvingGroundPs3Park,
+                IsProvingGroundPs3Prop = isProvingGroundPs3Prop,
                 IsProvingGroundXenPark = isProvingGroundXenPark,
                 IsProvingGroundXenProp = isProvingGroundXenProp,
                 BrowserName = isProvingGroundXenPark ? ProvingGroundXenParkSource.Name :
                     isP8Ps3Park || isP8XenPark ? P8Ps3ParkSource.Name :
-                    nextGenRoute?.ProvingGroundPs3ParkName ?? nextGenRoute?.ProvingGroundXenPropName,
+                    nextGenRoute?.ProvingGroundPs3ParkName ?? nextGenRoute?.ProvingGroundPs3PropName ?? nextGenRoute?.ProvingGroundXenPropName,
                 IsLaterXenSkin = isLaterXenSkin,
                 IsLaterPs3Skin = isLaterPs3Skin,
                 XbxSkeletonSelection = pspSkeletonSelection

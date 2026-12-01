@@ -2663,7 +2663,7 @@ public sealed class MeshModelParser : IModelParser
                     request.CancellationToken),
                 { IsExactThawXenSkin: true } => MeshCompanionResolver.BuildThawXenSkinTextureProvider(
                     request.Source, request.FileName),
-                { IsProvingGroundPs3Park: true } => nextGenRoute.ProvingGroundPs3ParkTextures,
+                { IsProvingGroundPs3Park: true } or { IsProvingGroundPs3Prop: true } => nextGenRoute.ProvingGroundPs3BaseTextures,
                 { IsProvingGroundXenPark: true } or { IsProvingGroundXenProp: true } => nextGenRoute.ProvingGroundXenBaseTextures,
                 { IsP8Ps3Park: true } => nextGenRoute.P8Ps3ParkTextures,
                 { IsP8XenRigid: true } => null,
@@ -2712,7 +2712,7 @@ public sealed class MeshModelParser : IModelParser
         {
             Name = request.OutputStem,
             SourceKind = ModelSourceKind.XbxScene,
-            PreserveVertexNormals = nextGenRoute is { IsP8Ps3Park: true } or { IsProvingGroundPs3Park: true }
+            PreserveVertexNormals = nextGenRoute is { IsP8Ps3Park: true } or { IsProvingGroundPs3Park: true } or { IsProvingGroundPs3Prop: true }
                 or { IsProvingGroundXenPark: true } or { IsProvingGroundXenProp: true } or { IsP8XenRigid: true },
             NativeSource = new XbxSceneNativeSource(scene, textureProvider)
             {
@@ -2721,6 +2721,7 @@ public sealed class MeshModelParser : IModelParser
                 IsP8XenPark = nextGenRoute?.IsP8XenRigid == true &&
                     P8XenParkSource.IsMain(request.Source, request.CancellationToken),
                 IsProvingGroundPs3Park = nextGenRoute?.IsProvingGroundPs3Park == true,
+                IsProvingGroundPs3Prop = nextGenRoute?.IsProvingGroundPs3Prop == true,
                 IsProvingGroundXenPark = nextGenRoute?.IsProvingGroundXenPark == true,
                 IsProvingGroundXenProp = nextGenRoute?.IsProvingGroundXenProp == true,
                 IsP8Ps3Park = nextGenRoute?.IsP8Ps3Park == true

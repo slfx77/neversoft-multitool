@@ -6,14 +6,17 @@ using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Retains The PS3 park's original PS3 scene and its exact paired VRAM and texture resources.</summary>
+/// <summary>Retains an original PS3 scene or model and its paired geometry and texture resources.</summary>
 internal sealed class Ps3ParkPackage : IDisposable
 {
+    internal sealed record PropIdentity(uint ModelNameKey, uint TextureKey, uint GeometryVramKey, uint TextureVramKey);
+
     internal sealed record Profile(string Name, string Zone, uint SceneType, uint? MainKey,
         uint TextureParent, uint GeometryVramType, uint TextureVramType, string SceneExtension)
     {
         internal string PrimaryName { get; } = Zone + ".pak.ps3";
         internal uint ZoneKey { get; } = QbChecksum.HashLower(Zone);
+        internal PropIdentity? Prop { get; init; }
     }
 
     private const string OtherMainMarker = "Ps3ParkPackage.OtherMain";
@@ -173,10 +176,17 @@ internal sealed class Ps3ParkPackage : IDisposable
                 throw new InvalidDataException("The PS3 park texture dictionary has an unexpected owner.");
             }
             var vram = OpenPackage(vramPath, owners, token, folder);
-            var geometryEntry = FindResource(profile, vram.Entries, profile.GeometryVramType, null, mainEntry.PakFullNameChecksum, token)
+            var geometryEntry = FindResource(profile, vram.Entries, profile.GeometryVramType, profile.Prop?.GeometryVramKey, mainEntry.PakFullNameChecksum, token)
                 ?? throw new InvalidDataException("The PS3 park's original geometry VRAM is missing or ambiguous.");
-            var textureVramEntry = FindResource(profile, vram.Entries, profile.TextureVramType, null, textureEntry.PakFullNameChecksum, token)
-                ?? throw new InvalidDataException("The PS3 park's original texture VRAM is missing or ambiguous.");
+            var textureVramEntry = FindResource(profile, vram.Entries, profile.TextureVramType,
+                profile.Prop?.TextureVramKey, textureEntry.PakFullNameChecksum, token)
+                ?? throw new InvalidDataException("The PS3 scene's original texture VRAM is missing or ambiguous.");
+            if (profile.Prop is not null)
+            {
+                // The primary PAK declares the extents. The sibling owns the payloads.
+                CheckVramDeclaration(profile, primary.Entries, geometryEntry, token);
+                CheckVramDeclaration(profile, primary.Entries, textureVramEntry, token);
+            }
 
             var geometry = Source(vram, geometryEntry, selected is not null, owners, token);
             var textures = Source(primary, textureEntry, selected is not null, owners, token);
@@ -212,22 +222,36 @@ internal sealed class Ps3ParkPackage : IDisposable
     }
 
     private static ArchiveEntry? FindMain(Profile profile, IReadOnlyList<ArchiveEntry> entries, CancellationToken token)
-        => FindResource(profile, entries, profile.SceneType, profile.MainKey, null, token);
+        => FindResource(profile, entries, profile.SceneType, profile.MainKey, profile.Prop?.TextureKey, token);
+
+    private static void CheckVramDeclaration(Profile profile, IReadOnlyList<ArchiveEntry> primary,
+        ArchiveEntry payload, CancellationToken token)
+    {
+        var declaration = FindResource(profile, primary, payload.PakTypeHash, payload.PakFullNameChecksum,
+            payload.PakParentChecksum, token);
+        if (declaration?.Size != payload.Size)
+        {
+            throw new InvalidDataException($"The PS3 prop's primary PAK does not declare its sibling VRAM resource {payload.PakFullNameChecksum:X8} at the same size.");
+        }
+    }
 
     private static ArchiveEntry? FindResource(Profile profile, IReadOnlyList<ArchiveEntry> entries, uint type, uint? key,
         uint? parent, CancellationToken token)
     {
         ArchiveEntry? found = null;
+        var assetKey = profile.Prop is null ? profile.ZoneKey : 0u;
+        var allowedFlags = profile.Prop is null ? 0x20u : 0u;
         foreach (var entry in entries)
         {
             token.ThrowIfCancellationRequested();
-            if (entry.PakTypeHash != type || entry.PakAssetChecksum != profile.ZoneKey ||
+            if (entry.PakTypeHash != type || entry.PakAssetChecksum != assetKey ||
+                profile.Prop is { } prop && entry.PakNameChecksum != prop.ModelNameKey ||
                 key.HasValue && entry.PakFullNameChecksum != key.Value ||
                 parent.HasValue && entry.PakParentChecksum != parent.Value)
             {
                 continue;
             }
-            if ((entry.PakFlags & ~0x20u) != 0)
+            if ((entry.PakFlags & ~allowedFlags) != 0)
             {
                 if (key.HasValue || parent.HasValue)
                 {
