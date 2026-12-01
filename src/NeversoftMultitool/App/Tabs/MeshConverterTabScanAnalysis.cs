@@ -45,6 +45,8 @@ internal static class MeshConverterTabScanAnalysis
                                              || ZodiacLevelCatalog.IsLevelArchiveName(Path.GetFileName(file))
                                              || Path.GetFileName(file).Equals(P8Ps3ParkSource.PrimaryName, StringComparison.OrdinalIgnoreCase)
                                              || P8XenParkSource.IsPackage(file)
+                                             || ProvingGroundXenParkSource.IsPackage(file)
+                                             || ProvingGroundXenPropSource.IsInstallPackage(file)
                                              || file.EndsWith(".gbc", StringComparison.OrdinalIgnoreCase)
                                              || file.EndsWith(".gba", StringComparison.OrdinalIgnoreCase)
                                              || file.EndsWith(".nds", StringComparison.OrdinalIgnoreCase));

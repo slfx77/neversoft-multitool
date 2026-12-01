@@ -112,7 +112,9 @@ internal static class PreparedXbxParkSceneAdapter
             ((XbxSceneNativeSource { IsThawXenPark: true }, ThawXenParkSceneAdapter.SourceFormat) or
              (XbxSceneNativeSource { IsP8XenPark: true }, P8XenParkSceneAdapter.SourceFormat) or
              (XbxSceneNativeSource { IsP8Ps3Park: true }, P8Ps3ParkSceneAdapter.SourceFormat) or
-             (XbxSceneNativeSource { IsProvingGroundPs3Park: true }, ProvingGroundPs3ParkSceneAdapter.SourceFormat)))
+             (XbxSceneNativeSource { IsProvingGroundPs3Park: true }, ProvingGroundPs3ParkSceneAdapter.SourceFormat) or
+             (XbxSceneNativeSource { IsProvingGroundXenPark: true }, ProvingGroundXenParkSceneAdapter.SourceFormat) or
+             (XbxSceneNativeSource { IsProvingGroundXenProp: true }, ProvingGroundXenParkSceneAdapter.PropSourceFormat)))
         {
             return "An original main park scene is required.";
         }
@@ -275,6 +277,8 @@ internal static class PreparedXbxParkSceneAdapter
                 XbxSceneNativeSource { IsP8Ps3Park: true } => P8Ps3ParkSceneAdapter.CheckBaseMaterial(document, primitive.MaterialIndex),
                 XbxSceneNativeSource { IsProvingGroundPs3Park: true } =>
                     ProvingGroundPs3ParkSceneAdapter.CheckBaseMaterial(document, primitive.MaterialIndex),
+                XbxSceneNativeSource { IsProvingGroundXenPark: true } or XbxSceneNativeSource { IsProvingGroundXenProp: true } =>
+                    ProvingGroundXenParkSceneAdapter.CheckBaseMaterial(document, primitive.MaterialIndex),
                 _ => ThawXenParkSceneAdapter.CheckBaseMaterial(document, primitive.MaterialIndex)
             };
         }

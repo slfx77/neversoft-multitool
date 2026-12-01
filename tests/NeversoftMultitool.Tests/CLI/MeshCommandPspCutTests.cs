@@ -111,6 +111,19 @@ public sealed class MeshCommandPspCutTests(ITestOutputHelper testOutput)
     }
 
     [Fact]
+    public void ExplicitArchiveEntryDoesNotStartAnUnrequestedPspBatch()
+    {
+        using var temp = new TempDirectory();
+        var cut = WriteAuthoredCut(temp.Path, ".cut.psp");
+        var output = Path.Combine(temp.Path, "output");
+
+        var command = MeshCommand.Create().Parse([cut, "--entry", "10203040.skin.psp", "-o", output]);
+        Assert.Empty(command.Errors);
+        Assert.Equal(1, command.Invoke());
+        Assert.False(Directory.Exists(output));
+    }
+
+    [Fact]
     public void Execute_OwnerlessSkinDoesNotGuessTheOnlyLocalSkeleton()
     {
         using var temp = new TempDirectory();

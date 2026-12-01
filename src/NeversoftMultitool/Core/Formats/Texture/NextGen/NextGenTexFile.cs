@@ -153,6 +153,29 @@ public static class NextGenTexFile
         return Parse(data, vramPayload);
     }
 
+    /// <summary>Decodes only the requested embedded Xbox 360 images from a validated dictionary.</summary>
+    internal static List<Ps2Texture> ReadXenonSelection(byte[] data, IReadOnlySet<uint> requested, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!TryReadDictionary(data, out var body, out var header, out var error) || header.Platform != 1)
+        {
+            throw new InvalidDataException($"Expected an Xbox 360 texture dictionary. {error}");
+        }
+        var textures = new List<Ps2Texture>();
+        var found = new HashSet<uint>();
+        for (var index = 0; index < header.Count; index++)
+        {
+            token.ThrowIfCancellationRequested();
+            var key = ReadRecord(body, header, index).Checksum;
+            if (!requested.Contains(key)) continue;
+            if (!found.Add(key)) throw new InvalidDataException($"Duplicate Xbox 360 texture {key:X8}.");
+            var texture = ReadTexture(body, header, index, null);
+            if (texture.Pixels is null) throw new InvalidDataException($"Incomplete Xbox 360 texture {key:X8}.");
+            textures.Add(texture);
+        }
+        return textures;
+    }
+
     /// <summary>
     ///     The VRAM-twin file name a PS3 dictionary's pixels live in:
     ///     <c>cutscene.tex.ps3</c> → <c>cutscene.tvx.ps3</c>.

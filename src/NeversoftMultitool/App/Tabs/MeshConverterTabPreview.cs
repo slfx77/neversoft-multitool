@@ -956,7 +956,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             source is GbaLevelNativeSource or GbaDhjCourseNativeSource or NdsLevelNativeSource ||
             result.SharedScene?.SourceFormat is Thug2XbxParkSceneAdapter.SourceFormat or Thps4PcParkSceneAdapter.SourceFormat or
                 ThawXenParkSceneAdapter.SourceFormat or P8Ps3ParkSceneAdapter.SourceFormat or
-                P8XenParkSceneAdapter.SourceFormat ? Vector3.One :
+                P8XenParkSceneAdapter.SourceFormat or ProvingGroundXenParkSceneAdapter.SourceFormat ? Vector3.One :
             result.FacesPositiveZ ? new Vector3(-0.45f, 0.28f, 0.85f) : new Vector3(0.45f, 0.28f, -0.85f);
         var frame = CameraFraming.Perspective(focus, eye, Vector3.UnitY,
             MathF.PI / 3, aspect, minimumRadius: 0.01);

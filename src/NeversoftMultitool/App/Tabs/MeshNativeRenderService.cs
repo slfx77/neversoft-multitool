@@ -200,13 +200,15 @@ internal static class MeshNativeRenderService
             throw new ArgumentException("A retained archive input requires its original archive source.", nameof(archiveInput));
         }
         var kind = MeshTypeDetector.DetectByName(source.EntryName).Kind;
-        var parkCandidate = kind == MeshFileKind.XbxScene &&
+        var rigidSceneCandidate = kind == MeshFileKind.XbxScene &&
             (source.EntryName.EndsWith(".scn.xbx", StringComparison.OrdinalIgnoreCase) || NamedParkRenderInput.IsThps4Scene(source.EntryName) ||
              ThawXenRigidSceneFile.IsSceneName(source.EntryName) || source.EntryName.EndsWith(".mdl.ps3", StringComparison.OrdinalIgnoreCase) ||
-             source.EntryName.EndsWith(".scn.ps3", StringComparison.OrdinalIgnoreCase) || P8XenParkSource.IsMain(source, cancellationToken));
+             source.EntryName.EndsWith(".scn.ps3", StringComparison.OrdinalIgnoreCase) || P8XenParkSource.IsMain(source, cancellationToken) ||
+             ProvingGroundXenParkSource.Resolve(source, cancellationToken) is not null ||
+             ProvingGroundXenPropSource.Resolve(source, cancellationToken) is not null);
         var skinCandidate = kind == MeshFileKind.XbxScene && (NextGenSceneFile.IsLaterPs3SkinFileName(source.EntryName)
             || NextGenSceneFile.IsThawXenSkinFileName(source.EntryName));
-        if (options.SkaterId is null && !parkCandidate && !skinCandidate
+        if (options.SkaterId is null && !rigidSceneCandidate && !skinCandidate
             && kind is not (MeshFileKind.Ddm or MeshFileKind.RenderWareDff or MeshFileKind.Psx or MeshFileKind.N64Model
                 or MeshFileKind.GbaModel or MeshFileKind.GbaLevel))
         {
@@ -228,8 +230,8 @@ internal static class MeshNativeRenderService
             ? SelectSkater(source, id, cancellationToken)
             : MeshConverterTabFileScanner.ScanFile(source, cancellationToken) ??
                 throw new NotSupportedException("The original file or its required companions could not be admitted by the mesh scanner.");
-        if (parkCandidate && entry.Thug2XbxPark is null && entry.Thps4PcPark is null && !entry.IsThawXenPark &&
-            !entry.IsP8Ps3Park && !entry.IsP8XenPark && !entry.IsProvingGroundPs3Park)
+        if (rigidSceneCandidate && entry.Thug2XbxPark is null && entry.Thps4PcPark is null &&
+            !entry.IsNativeXboxOrPs3Park && !entry.IsProvingGroundXenProp)
         {
             throw new NotSupportedException(CliHelp.Get("CLI.Console.MeshRender.ParkRequiresMain"));
         }
@@ -283,7 +285,7 @@ internal static class MeshNativeRenderService
     {
         cancellationToken.ThrowIfCancellationRequested();
         var placedDdm = entry.HasPlacedPsxCompanion && MeshTypeDetector.DetectByName(entry.Source.EntryName).Kind == MeshFileKind.Ddm;
-        if (!entry.IsNdsLevel && !entry.IsThawXenPark && !entry.IsP8Ps3Park && !entry.IsP8XenPark && !entry.IsProvingGroundPs3Park &&
+        if (!entry.IsNdsLevel && !entry.IsNativeXboxOrPs3Park &&
             entry.PspRemixPark is null && entry.Thug2XbxPark is null && entry.Thps4PcPark is null &&
             ((entry.IsLevelContent && !placedDdm && !entry.IsGbaLevel) || MeshGuiRenderPolicy.RequiresNativeCaptureRebuild(placedDdm, entry.IsPakWorldzone,
                 entry.HasSupportedLevelObjectCompanion, entry.SupportsExplicitXbxSkeleton && !entry.IsLaterPs3Skin && !entry.IsLaterXenSkin,

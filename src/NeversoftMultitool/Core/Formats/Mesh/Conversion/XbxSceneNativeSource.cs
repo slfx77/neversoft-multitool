@@ -6,6 +6,8 @@ public sealed record XbxSceneNativeSource(
     : ModelNativeSource(ModelSourceKind.XbxScene)
 {
     internal bool IsProvingGroundPs3Park { get; init; }
+    internal bool IsProvingGroundXenPark { get; init; }
+    internal bool IsProvingGroundXenProp { get; init; }
     internal bool IsP8Ps3Park { get; init; }
     internal bool IsP8XenRigid { get; init; }
     internal bool IsP8XenPark { get; init; }

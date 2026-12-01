@@ -9,7 +9,12 @@ internal static class ProvingGroundSkinMaterials
     private const int List = 0x20;
     private const int FixedSize = 0x100;
 
-    internal static Dictionary<uint, XbxMaterial>? ReadOptional(byte[] data, bool park = false, CancellationToken token = default)
+    internal static Dictionary<uint, XbxMaterial>? ReadOptional(byte[] data, bool park = false, CancellationToken token = default) =>
+        ReadRecords(data, park ? ProvingGroundParkSamplers.Get : SkinBinding, park, xbox: false, token);
+
+    // The two platforms share this big-endian v4 list layout. Each owns its shader declarations.
+    internal static Dictionary<uint, XbxMaterial>? ReadRecords(byte[] data, Func<uint, ProvingGroundDiffuseBinding?> resolve,
+        bool park, bool xbox, CancellationToken token)
     {
         if (data.Length < List + 16 || data[List] != 4 || data[List + 1] != 0x10 ||
             ReadUInt32(data, List + 8) != 16)
@@ -43,11 +48,10 @@ internal static class ProvingGroundSkinMaterials
 
             var checksum = ReadUInt32(data, record);
             var shader = ReadUInt32(data, record + 0xA0);
-            var binding = park ? ProvingGroundParkSamplers.Get(shader)
-                : HasBaseDiffuse(shader) ? new ProvingGroundParkSamplers.Binding(1, 0, null, 1) : null;
+            var binding = resolve(shader);
             if (park || binding.HasValue)
             {
-                var material = ReadDiffuse(data, record, (int)size, checksum, shader, binding, park);
+                var material = ReadDiffuse(data, record, (int)size, checksum, shader, binding, park, xbox);
                 if (material == null || !materials.TryAdd(checksum, material))
                 {
                     return null;
@@ -61,11 +65,12 @@ internal static class ProvingGroundSkinMaterials
 
     // Each template names its sampler in retail MATERIALLIBRARY.BIN.PS3. The HairShader
     // m_sampDiffuse and SkinShader m_sampPass0Diffuse both use texture register 1.
-    private static bool HasBaseDiffuse(uint shader) => shader is
-        0x6F3F03F3 or 0x852105C8 or 0xACD09A98 or 0xF650E1A3 or 0x0D02CB67 or 0xE577E1E5 or 0x96A8D9B5;
+    private static ProvingGroundDiffuseBinding? SkinBinding(uint shader) => shader is
+        0x6F3F03F3 or 0x852105C8 or 0xACD09A98 or 0xF650E1A3 or 0x0D02CB67 or 0xE577E1E5 or 0x96A8D9B5
+        ? new(1, 0, null, 1) : null;
 
     private static XbxMaterial? ReadDiffuse(byte[] data, int record, int size, uint checksum, uint shader,
-        ProvingGroundParkSamplers.Binding? binding, bool park)
+        ProvingGroundDiffuseBinding? binding, bool park, bool xbox)
     {
         if (!TryRange(data, record, size, 0xA8, 16, out var vertexStart, out var vertexCount) ||
             !TryRange(data, record, size, 0xB0, 16, out var pixelStart, out var pixelCount) ||
@@ -107,11 +112,15 @@ internal static class ProvingGroundSkinMaterials
             Passes = [new XbxPass
             {
                 TextureChecksum = binding is { } diffuse ? textures[diffuse.Sampler] : 0, Color = new Vector3(color.X, color.Y, color.Z),
-                ColorW = color.W, HasColor = true
+                ColorW = color.W, HasColor = !xbox || binding.HasValue
             }],
             ProvingGroundDiffuseUv = park ? binding?.UvSet : null,
             ProvingGroundDiffuseTiling = tiling,
-            NextGenPs3 = new NextGenPs3MaterialInfo(shader, textures, vertex, pixel, state, binding?.Sampler)
+            NextGenXen = xbox ? new NextGenXenMaterialInfo(shader, textures, vertex, pixel, state, binding?.Sampler)
+            {
+                ProvingGroundAlphaReference = data[record + 0xE8]
+            } : null,
+            NextGenPs3 = xbox ? null : new NextGenPs3MaterialInfo(shader, textures, vertex, pixel, state, binding?.Sampler)
             {
                 ProvingGroundAlphaReference = data[record + 0xE8]
             }

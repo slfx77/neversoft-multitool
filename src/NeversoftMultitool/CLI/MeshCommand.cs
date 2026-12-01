@@ -18,6 +18,10 @@ public static class MeshCommand
         {
             Description = CliHelp.Get("CLI.Help.MeshCommand.Create.inputArgument.Help")
         };
+        var entryOption = new Option<string?>("--entry")
+        {
+            Description = CliHelp.Get("CLI.Help.MeshCommand.Create.entryOption.Help")
+        };
         var outputOption = new Option<string>("-o", "--output")
         {
             Description = CliHelp.Get("CLI.Help.MeshCommand.Create.outputOption.Help"),
@@ -119,6 +123,7 @@ public static class MeshCommand
         command.Subcommands.Add(SkaterMeshCommand.Create());
         command.Subcommands.Add(LevelMeshCommand.Create());
         command.Arguments.Add(inputArgument);
+        command.Options.Add(entryOption);
         command.Options.Add(outputOption);
         command.Options.Add(texPathOption);
         command.Options.Add(skeletonOption);
@@ -215,7 +220,7 @@ public static class MeshCommand
                 animationOptions,
                 cancellationToken,
                 parseResult.GetValue(worldzoneDebugDirOption),
-                parseResult.GetValue(collisionOverlayOption), catalog));
+                parseResult.GetValue(collisionOverlayOption), catalog, parseResult.GetValue(entryOption)));
         });
 
         return command;
@@ -239,11 +244,12 @@ public static class MeshCommand
         CancellationToken cancellationToken,
         string? worldzoneDebugDirectory = null,
         bool includeCollisionOverlay = false,
-        IStringCatalog? catalog = null)
+        IStringCatalog? catalog = null,
+        string? entry = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         catalog ??= CliHelp.Catalog;
-        if (PspArchiveMeshExport.IsPhysicalArchive(input))
+        if (entry is null && PspArchiveMeshExport.IsPhysicalArchive(input))
         {
             return PspArchiveMeshExport.Execute(
                 input,
@@ -265,6 +271,12 @@ public static class MeshCommand
         {
             CliHelp.WriteMarkup(catalog, "CLI.Mesh.PspCutInputRequired");
             return 1;
+        }
+
+        if (entry is not null)
+        {
+            return MeshArchiveEntryExport.Execute(input, entry, output, format, blenderHelperPath, coordinateScale,
+                includeCollisionOverlay, texturePath, skeletonPath, catalog, cancellationToken);
         }
 
         var isSingleFile = File.Exists(input);

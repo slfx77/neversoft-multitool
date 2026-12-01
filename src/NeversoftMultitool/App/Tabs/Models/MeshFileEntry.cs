@@ -175,6 +175,9 @@ public class MeshFileEntry : BaseFileEntry
     internal bool IsP8Ps3Park { get; init; }
     internal bool IsP8XenPark { get; init; }
     internal bool IsProvingGroundPs3Park { get; init; }
+    internal bool IsProvingGroundXenPark { get; init; }
+    internal bool IsProvingGroundXenProp { get; init; }
+    internal bool IsNativeXboxOrPs3Park => IsThawXenPark || IsP8Ps3Park || IsP8XenPark || IsProvingGroundPs3Park || IsProvingGroundXenPark;
 
     /// <summary>
     ///     Immutable scan-time proof for the descriptor-bearing Project 8 /
@@ -246,7 +249,8 @@ public class MeshFileEntry : BaseFileEntry
         IsThawXenPark = IsThawXenPark,
         IsP8Ps3Park = IsP8Ps3Park,
         IsP8XenPark = IsP8XenPark,
-        IsProvingGroundPs3Park = IsProvingGroundPs3Park
+        IsProvingGroundPs3Park = IsProvingGroundPs3Park,
+        IsProvingGroundXenPark = IsProvingGroundXenPark
     };
 
     /// <summary>True when this row is level-scale content (see <see cref="MeshLevelPolicy" />).</summary>
