@@ -31,11 +31,12 @@ internal sealed class Thug2XbxSkaterScale
             if (name.Key == QbChecksum.HashLower("board_bone_group"))
             {
                 // The engine multiplies the board joint scales by each authored percent divided by 100.
-                if (slot is not { Kind: QbTokenType.StartStruct } group || group.InlineScripts().Any() || group.Fields().Count() != 4 ||
-                    group.Field("x") is not { Kind: QbTokenType.Integer, Integer: 100 } ||
-                    group.Field("y") is not { Kind: QbTokenType.Integer, Integer: 100 } ||
-                    group.Field("z") is not { Kind: QbTokenType.Integer, Integer: 100 } ||
-                    group.Field("use_default_scale") is not { Kind: QbTokenType.Integer, Integer: 0 })
+                if (slot is not { Kind: QbTokenType.StartStruct } boardScale ||
+                    boardScale.InlineScripts().Any() || boardScale.Fields().Count() != 4 ||
+                    boardScale.Field("x") is not { Kind: QbTokenType.Integer, Integer: 100 } ||
+                    boardScale.Field("y") is not { Kind: QbTokenType.Integer, Integer: 100 } ||
+                    boardScale.Field("z") is not { Kind: QbTokenType.Integer, Integer: 100 } ||
+                    boardScale.Field("use_default_scale") is not { Kind: QbTokenType.Integer, Integer: 0 })
                 {
                     throw appearance.Source.Bad("The selected outfit requires a non-neutral board joint scale.");
                 }
