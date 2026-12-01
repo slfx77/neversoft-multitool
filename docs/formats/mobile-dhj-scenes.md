@@ -12,6 +12,12 @@ For ordinary model export, `mesh level "<install or JAR>"` lists the track stems
 course and its camera-centered sky as separate editable Blender scenes. Use
 `--format glb` or `both` for the corresponding GLBs.
 
+The Windows Levels browser uses the same track list and export paths for an
+original JAR or an extracted install. In the October 14, 2007 retail build,
+`tut`, `r_02`, `r_03`, `sf_02`, and `sf_03` pass the static preview's material
+checks. The remaining five courses need original additive blending or
+lighting behavior before native preview.
+
 ## Source bindings and coordinates
 
 The original reference package SHA-256 is
@@ -46,6 +52,14 @@ without an action table, and suppresses affine translation during drawing.
 It therefore uses its static stored-bone pose even if a same-stem MTRA exists.
 The separate sky GLB carries the common `neversoftSky` camera-centered tag and
 its original texture binding. No world position is invented for it.
+
+The native preview converts MBAC's clockwise fronts to the renderer's
+counter-clockwise indices. The tutorial and `r_02` spawn positions each sit
+90 units above their starting ramp in positive Y. The authored normals checked
+in `r_02` face opposite the cross product of the stored index order, and both
+sky meshes use that same order from inside. The native renderer derives flat
+normals after conversion when a model does not supply normals. Windows visual
+verification of the winding correction is pending.
 
 ## Portable materials and source preservation
 
