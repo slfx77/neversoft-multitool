@@ -13,6 +13,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh;
@@ -89,6 +90,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private Exception? _mapDisposalFailure;
     private PgSceneCamera? _mapCamera;
     private long _mapCameraFlyoutGeneration;
+    private readonly LevelMapPlayback _mapPlayback = new();
+    private long _mapAnimationFlyoutGeneration;
+    private int? _mapAnimationMilliseconds;
+    private byte[]? _mapAnimationPixels;
+    private bool _mapLoadInFlight;
 
     private Level2DLayer _level2DLayer = Level2DLayer.Art;
     private bool _disposed;
@@ -117,6 +123,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     {
         InitializeComponent();
         MapViewer.VisibilityChanged += MapVisibilityChanged;
+        MapViewer.AddHandler(PointerPressedEvent, new PointerEventHandler(MapPreview_PointerPressed), true);
+        Loaded += (_, _) => UpdateMapAnimationPlayButton();
+        Unloaded += (_, _) => StopMapAnimation();
         _previewVisibilityToken = RegisterPropertyChangedCallback(VisibilityProperty,
             static (owner, _) => ((LevelsTab)owner).UpdatePreviewActivity());
         _browser = new MeshBrowserPresentation(LevelsGallery, LevelsSearchToolbar, LevelsCacheActions,
@@ -268,6 +277,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         var active = !_disposed && Visibility == Visibility.Visible;
         _preview?.SetPresentationActive(active && !ShowingTwoDimensional);
         MapViewer?.SetPresentationActive(active && ShowingTwoDimensional);
+        if (!active || !ShowingTwoDimensional)
+        {
+            StopMapAnimation();
+        }
     }
 
     /// <summary>Refreshes native visibility and export readiness after adoption or deferred fallback.</summary>
@@ -1059,6 +1072,12 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         MapCameraButton.Visibility = twoD && _level2D is HandsetLevel2DSource { SupportsNativeCamera: true }
             ? Visibility.Visible
             : Visibility.Collapsed;
+        var animationVisible = twoD && _level2D is HandsetLevel2DSource { SupportsNativeAnimation: true }
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        MapAnimationPlayButton.Visibility = animationVisible;
+        MapAnimationTimeButton.Visibility = animationVisible;
+        UpdateMapAnimationPlayButton();
         UpdatePreviewSurfaces();
 
         if (twoD)
@@ -1272,12 +1291,92 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         }
     }
 
-    private Task RenderTwoDimensionalAsync() => RenderTwoDimensionalAsync(_mapCamera);
+    private void MapPreview_PointerPressed(object sender, PointerRoutedEventArgs args) => StopMapAnimation();
+
+    private void MapAnimationPlay_Click(object sender, RoutedEventArgs args)
+    {
+        if (_mapPlayback.IsPlaying)
+        {
+            StopMapAnimation();
+            return;
+        }
+
+        var generation = _mapGeneration;
+        if (!IsMapAnimationCurrent(generation) || _mapLoadInFlight || MapViewer.Document is null)
+        {
+            return;
+        }
+
+        StartBrowserTask(() => _mapPlayback.RunAsync(_mapAnimationMilliseconds.GetValueOrDefault(),
+            (time, token) => RenderTwoDimensionalAsync(null, time, token),
+            () => IsMapAnimationCurrent(generation), UpdateMapAnimationPlayButton),
+            () => IsMapAnimationCurrent(generation));
+    }
+
+    private bool IsMapAnimationCurrent(long generation) =>
+        IsLoaded && IsMapCurrent(generation) && ShowingTwoDimensional && Visibility == Visibility.Visible &&
+        _level2D is HandsetLevel2DSource { SupportsNativeAnimation: true };
+
+    private void StopMapAnimation()
+    {
+        if (_mapPlayback.IsPlaying)
+        {
+            _mapPlayback.Stop();
+            UpdateMapAnimationPlayButton();
+        }
+    }
+
+    private void UpdateMapAnimationPlayButton()
+    {
+        var playing = _mapPlayback.IsPlaying;
+        var resource = playing ? "Playback.Pause" : "Playback.Play";
+        LiveText.SetKeys(MapAnimationPlayButton, $"Content={resource};AutomationProperties.Name={resource}");
+        MapAnimationPlayButton.IsEnabled = playing || (!_mapLoadInFlight && MapViewer.Document is not null &&
+            IsMapAnimationCurrent(_mapGeneration));
+    }
+
+    private void MapAnimationTime_Opening(object sender, object args)
+    {
+        _mapAnimationFlyoutGeneration = _mapGeneration;
+        MapAnimationMilliseconds.Text = _mapAnimationMilliseconds.GetValueOrDefault().ToString(CultureInfo.CurrentCulture);
+        MapAnimationTimeError.Visibility = Visibility.Collapsed;
+    }
+
+    private void ApplyMapAnimationTime_Click(object sender, RoutedEventArgs args)
+    {
+        if (!int.TryParse(MapAnimationMilliseconds.Text, NumberStyles.Integer, CultureInfo.CurrentCulture,
+                out var milliseconds) || milliseconds < 0)
+        {
+            MapAnimationTimeError.Visibility = Visibility.Visible;
+            return;
+        }
+
+        SetMapAnimationTime(milliseconds);
+    }
+
+    private void ResetMapAnimationTime_Click(object sender, RoutedEventArgs args) => SetMapAnimationTime(null);
+
+    private void SetMapAnimationTime(int? milliseconds)
+    {
+        var generation = _mapAnimationFlyoutGeneration;
+        MapAnimationTimeFlyout.Hide();
+        if (IsMapAnimationCurrent(generation))
+        {
+            StopMapAnimation();
+            StartBrowserTask(() => RenderTwoDimensionalAsync(null, milliseconds),
+                () => IsMapAnimationCurrent(generation));
+        }
+    }
+
+    private Task RenderTwoDimensionalAsync() => RenderTwoDimensionalAsync(_mapCamera, _mapAnimationMilliseconds);
 
     /// <summary>Prepares one native-resolution raster off the UI thread and rejects obsolete layer or source work.</summary>
-    /// <param name="camera">The requested handset camera, or null for the source's default view.</param>
+    /// <param name="camera">The requested handset camera, or null for its default.</param>
+    /// <param name="milliseconds">The requested animation time, or null for the authored reset image.</param>
+    /// <param name="playbackToken">Cancels a pending live frame when playback stops.</param>
     /// <returns>Completion after bounded preparation and current-only shared map publication.</returns>
-    private async Task RenderTwoDimensionalAsync(PgSceneCamera? camera)
+    private async Task RenderTwoDimensionalAsync(PgSceneCamera? camera, int? milliseconds = null,
+        CancellationToken playbackToken = default)
     {
         if (_mapClearTask is { IsCompleted: false } ||
             _level2D is not { } source || _mapDomain is not { } domain ||
@@ -1296,7 +1395,18 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             : null;
         var status = Status.WithStatusAuthority(() => IsMapCurrent(generation) &&
             request == _mapRenderGeneration, CancellationToken.None);
-        MapViewer.SetLoading(true);
+        var playback = playbackToken.CanBeCanceled;
+        var previousAnimationPixels = _mapAnimationPixels;
+        using var frameCancellation = playback
+            ? CancellationTokenSource.CreateLinkedTokenSource(snapshot.CancellationToken, playbackToken)
+            : null;
+        if (!playback)
+        {
+            _mapLoadInFlight = true;
+            MapViewer.SetLoading(true);
+            UpdateMapAnimationPlayButton();
+        }
+
         try
         {
             await _mapPreparation.RunAsync(token =>
@@ -1304,8 +1414,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                 token.ThrowIfCancellationRequested();
                 if (tiles is not null)
                 {
-                    return Level2DMapAdapter.CreateTiledDocument(domain, occurrence, source.Layers, layer,
-                        tiles, tileWidth, tileHeight, overlay);
+                    return (Document: (MapDocument?)Level2DMapAdapter.CreateTiledDocument(
+                        domain, occurrence, source.Layers, layer, tiles, tileWidth, tileHeight, overlay),
+                        AnimationPixels: (byte[]?)null);
                 }
                 Level2DRender? render;
                 lock (_mapRenderGate)
@@ -1313,36 +1424,54 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                     token.ThrowIfCancellationRequested();
                     render = source switch
                     {
+                        HandsetLevel2DSource handset when milliseconds is { } time => handset.RenderAtTime(layer, time, token),
                         HandsetLevel2DSource handset => handset.Render(layer, camera, token),
                         GbcLevel2DSource gbc => gbc.Render(layer, token),
                         _ => source.Render(layer)
                     };
                 }
                 token.ThrowIfCancellationRequested();
-                return Level2DMapAdapter.CreateDocument(domain, occurrence, source.Layers, layer, render, overlay);
-            }, document =>
+                var pixels = milliseconds.HasValue ? render?.Rgba : null;
+                var document = pixels is not null && ReferenceEquals(previousAnimationPixels, pixels)
+                    ? null
+                    : Level2DMapAdapter.CreateDocument(domain, occurrence, source.Layers, layer, render, overlay);
+                return (Document: document, AnimationPixels: pixels);
+            }, result =>
             {
-                if (!IsMapCurrent(generation) || request != _mapRenderGeneration || layer != _level2DLayer)
+                if (!IsMapCurrent(generation) || request != _mapRenderGeneration || layer != _level2DLayer ||
+                    playbackToken.IsCancellationRequested)
                 {
                     return;
                 }
-                RememberMapView();
-                MapViewer.SetDocument(document, preserveView: true, sourceCancellation: snapshot.CancellationToken);
-                _mapCamera = camera;
-                if (_mapViews.TryGetValue(layer, out var view))
+
+                if (result.Document is { } document)
                 {
-                    MapViewer.TrySetView(view.Center, view.Scale);
+                    RememberMapView();
+                    MapViewer.SetDocument(document, preserveView: true, sourceCancellation: snapshot.CancellationToken);
+                    if (_mapViews.TryGetValue(layer, out var view))
+                    {
+                        MapViewer.TrySetView(view.Center, view.Scale);
+                    }
                 }
-                status.SetStatusResource(document.Layers.Any(static candidate => candidate.Rasters.Count > 0 || candidate.TileSource is not null)
-                    ? "Levels.Map.Ready" : "Levels.Map.Empty", source.DisplayName, MapLayerCaption(layer),
-                    document.Bounds.Width, document.Bounds.Height);
-            }, snapshot.CancellationToken);
+
+                _mapCamera = camera;
+                _mapAnimationMilliseconds = milliseconds;
+                _mapAnimationPixels = result.AnimationPixels;
+                if (!playback && MapViewer.Document is { } published)
+                {
+                    status.SetStatusResource(published.Layers.Any(static candidate => candidate.Rasters.Count > 0 || candidate.TileSource is not null)
+                        ? "Levels.Map.Ready" : "Levels.Map.Empty", source.DisplayName, MapLayerCaption(layer),
+                        published.Bounds.Width, published.Bounds.Height);
+                }
+            }, frameCancellation?.Token ?? snapshot.CancellationToken);
         }
         finally
         {
-            if (IsMapCurrent(generation) && request == _mapRenderGeneration)
+            if (!playback && IsMapCurrent(generation) && request == _mapRenderGeneration)
             {
+                _mapLoadInFlight = false;
                 MapViewer.SetLoading(false);
+                UpdateMapAnimationPlayButton();
             }
         }
     }
@@ -1414,6 +1543,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     {
         ++_mapGeneration;
         ++_mapRenderGeneration;
+        StopMapAnimation();
         if (_mapClearTask is { IsCompleted: false } active)
         {
             return active;
@@ -1453,7 +1583,13 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                 MapStateSelector.Visibility = Visibility.Collapsed;
                 MapCameraFlyout.Hide();
                 MapCameraButton.Visibility = Visibility.Collapsed;
+                MapAnimationTimeFlyout.Hide();
+                MapAnimationTimeButton.Visibility = Visibility.Collapsed;
+                MapAnimationPlayButton.Visibility = Visibility.Collapsed;
+                _mapLoadInFlight = false;
                 _mapCamera = null;
+                _mapAnimationMilliseconds = null;
+                _mapAnimationPixels = null;
                 _mapEntry = null;
                 _mapSnapshot = null;
                 _mapDomain = null;
@@ -1984,13 +2120,15 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private async Task ExportTwoDimensionalAsync()
     {
         var status = ExportStatus;
-        if (_level2D is not { } source)
+        if (_level2D is not { } source || !IsMapCurrent(_mapGeneration))
         {
             return;
         }
 
+        StopMapAnimation();
         var selectedLayer = _level2DLayer;
         var selectedCamera = _mapCamera;
+        var selectedMilliseconds = _mapAnimationMilliseconds;
         var selectedEntry = _browser.SelectedEntry;
 
         if (selectedEntry is MeshFileEntry { IsImageOnlyLevel: true } imageEntry)
@@ -2016,7 +2154,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                     lock (_mapRenderGate)
                     {
                         return ImageLevelExport.WritePng(imageEntry, source, layer, imageTarget, selectedCamera,
-                            operation.Token);
+                            selectedMilliseconds, operation.Token);
                     }
                 }, operation.Token);
                 operation.TrySetSuccessStatusResource("Levels.Export.ImageWritten",

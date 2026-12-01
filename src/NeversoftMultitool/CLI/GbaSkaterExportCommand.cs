@@ -40,6 +40,40 @@ internal static class GbaSkaterExportCommand
         }
         return true;
     });
+
+    internal static void RunAnimation(string path, string id, int? clipIndex, TextWriter output,
+        Action<GbaSkaterRoster.Entry, int> write, CancellationToken token) => NdsCartridgeInputs.Run(inputs =>
+    {
+        var roster = GbaSkaterRoster.Open(path, inputs, token)
+            ?? throw new InvalidDataException(CliHelp.Get("CLI.MeshSkater.GbaAnimationRequiresCartridge"));
+        var rider = roster.Select(id);
+        var rom = rider.Source.TryReadCompanion(GbaLevelCarver.RomEntryName);
+        var clips = rom is null ? null : GbaRiderClips.TryList(rom, rider.Source.ReadBytes());
+        if (clips is null || !clips.Any(static clip => clip.TickCount > 0))
+        {
+            throw new InvalidDataException(CliHelp.Format("CLI.MeshSkater.GbaAnimationUnavailable", rider.Id));
+        }
+
+        if (clipIndex is { } index)
+        {
+            if (!clips.Any(clip => clip.Index == index && clip.TickCount > 0))
+            {
+                throw new ArgumentException(CliHelp.Format("CLI.MeshSkater.GbaAnimationInvalidIndex", index, rider.Id));
+            }
+
+            write(rider, index);
+        }
+        else
+        {
+            foreach (var clip in clips.Where(static clip => clip.TickCount > 0))
+            {
+                token.ThrowIfCancellationRequested();
+                output.WriteLine(FormattableString.Invariant(
+                    $"{clip.Index}\t{GbaRiderClips.ExportName(clip)}\t{clip.TickCount}"));
+            }
+        }
+        return true;
+    });
 }
 
 /// <summary>Retail GBA skater rows and the original cartridge retained for their companions.</summary>

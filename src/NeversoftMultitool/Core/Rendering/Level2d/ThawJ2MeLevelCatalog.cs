@@ -6,13 +6,16 @@ using NeversoftMultitool.Core.Formats.Mobile;
 
 namespace NeversoftMultitool.Core.Rendering.Level2d;
 
-/// <summary>Connects the original JAMDAT scene members to the static authored view used by the CLI.</summary>
+/// <summary>Connects the original JAMDAT scene members to the CLI's authored backgrounds and timed props.</summary>
 internal sealed class ThawJ2MeLevelCatalog
 {
     private static readonly int[] SceneMembers = [25, 27, 29];
     private readonly Lock _gate = new();
     private IArchiveFileSystem? _activeArchive;
     private ThawGraphBundleFile? _activeBundle;
+    private ThawSceneAnimationFile? _activeAnimation;
+    private ThawSceneClockSample? _lastSample;
+    private Level2DRender _lastFrame;
 
     internal static bool ContainsScenes(string jarPath, CancellationToken token)
     {
@@ -43,7 +46,7 @@ internal sealed class ThawJ2MeLevelCatalog
         try
         {
             var bytes = jar.ReadEntryBytes(loader);
-            return Rows(new ArchiveAssetSource(jar, primary), bundle, bytes, [jar.ArchivePath]);
+            return Rows(new ArchiveAssetSource(jar, primary), bundle, bytes, [jar.ArchivePath], token);
         }
         catch (Exception error) when (IsInvalidSource(error))
         {
@@ -74,7 +77,7 @@ internal sealed class ThawJ2MeLevelCatalog
             using var first = primary.OpenRead(token);
             var inputs = JamdatArchive.GetChunkPaths(first, path).Append(loaderPath).ToArray();
             token.ThrowIfCancellationRequested();
-            return Rows(primary, bundle, bytes, inputs);
+            return Rows(primary, bundle, bytes, inputs, token);
         }
         catch (Exception error) when (IsInvalidSource(error))
         {
@@ -83,20 +86,62 @@ internal sealed class ThawJ2MeLevelCatalog
     }
 
     private HandsetLevel2DSource[] Rows(AssetSource source, IArchiveFileSystem bundle, byte[] loader,
-        IReadOnlyList<string> protectedPaths)
+        IReadOnlyList<string> protectedPaths, CancellationToken token)
     {
-        if (ThawGraphBundleFile.IdentifyLoader(loader).MemberCount != bundle.Entries.Count)
+        var profile = ThawGraphBundleFile.IdentifyLoader(loader);
+        if (profile.MemberCount != bundle.Entries.Count)
         {
             return [];
         }
 
+        var animationInputs = ReadAnimationInputs(source, bundle, profile.Profile, protectedPaths, token);
         return SceneMembers.Select((member, index) => new HandsetLevel2DSource("American Wasteland J2ME Level",
-            FormattableString.Invariant($"Level {index + 1}"), source, protectedPaths,
-            token => Render(bundle, loader, member, token),
-            memberSelection: FormattableString.Invariant($"member_{member:D3}"))).ToArray();
+            FormattableString.Invariant($"Level {index + 1}"), source, animationInputs ?? protectedPaths,
+            renderToken => Render(bundle, loader, member, null, renderToken),
+            memberSelection: FormattableString.Invariant($"member_{member:D3}"),
+            renderAtTime: animationInputs is null ? null :
+                (milliseconds, renderToken) => Render(bundle, loader, member, milliseconds, renderToken))).ToArray();
     }
 
-    private Level2DRender Render(IArchiveFileSystem archive, byte[] loader, int member, CancellationToken token)
+    private static IReadOnlyList<string>? ReadAnimationInputs(AssetSource source, IArchiveFileSystem bundle,
+        string profile, IReadOnlyList<string> protectedPaths, CancellationToken token)
+    {
+        // The 1.0.83 scene graphs have no authored clocks.
+        if (profile != "1.2.67")
+        {
+            return null;
+        }
+
+        try
+        {
+            if (source is ArchiveAssetSource packed &&
+                packed.Backend.FindAllByName(packed.EntryName).Count(entry => entry.FullName == packed.Entry.FullName) == 1)
+            {
+                ThawAnimationCallerProfile.ReadAudited(profile,
+                    name => ThawAnimationCallerProfile.ReadArchiveClass(packed, name, token), token);
+                return protectedPaths;
+            }
+
+            if (source is FileSystemAssetSource loose &&
+                string.Equals(Path.GetFullPath(loose.FileSystemPath), Path.GetFullPath(bundle.ContainerPath),
+                    OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            {
+                var directory = Path.GetDirectoryName(loose.FileSystemPath)!;
+                var callers = ThawAnimationCallerProfile.ReadAudited(profile,
+                    name => ThawAnimationCallerProfile.ReadLooseClass(directory, name), token);
+                return [.. protectedPaths, .. callers.Keys.Select(name => Path.Combine(directory, name))];
+            }
+
+            return null;
+        }
+        catch (Exception error) when (IsInvalidSource(error))
+        {
+            return null;
+        }
+    }
+
+    private Level2DRender Render(IArchiveFileSystem archive, byte[] loader, int member, int? milliseconds,
+        CancellationToken token)
     {
         lock (_gate)
         {
@@ -105,11 +150,51 @@ internal sealed class ThawJ2MeLevelCatalog
             {
                 _activeBundle = ThawGraphBundleFile.Parse(archive, loader, token);
                 _activeArchive = archive;
+                _activeAnimation = null;
+                _lastSample = null;
+                _lastFrame = default;
             }
 
-            var view = ThawSceneRenderer.Render(_activeBundle, member, token);
-            return new Level2DRender(view.Viewport.Width, view.Viewport.Height, view.Pixels);
+            if (milliseconds is null)
+            {
+                return ToLevelRender(ThawSceneRenderer.Render(_activeBundle, member, token));
+            }
+
+            var animation = _activeAnimation ??= ThawSceneAnimationFile.Parse(_activeBundle, token);
+            var sample = animation.Sample(member, milliseconds.Value, token);
+            if (_lastSample is { } previous && HasSameFrames(previous, sample))
+            {
+                return _lastFrame;
+            }
+
+            _lastFrame = ToLevelRender(animation.RenderSample(sample, token));
+            _lastSample = sample;
+            return _lastFrame;
         }
+    }
+
+    private static Level2DRender ToLevelRender(ThawSceneView view) =>
+        new(view.Viewport.Width, view.Viewport.Height, view.Pixels);
+
+    private static bool HasSameFrames(ThawSceneClockSample first, ThawSceneClockSample second)
+    {
+        if (first.MemberIndex != second.MemberIndex || first.Actions.Count != second.Actions.Count)
+        {
+            return false;
+        }
+
+        // Compare the whole ordered action state, including actions later replaced on the same target.
+        for (var index = 0; index < first.Actions.Count; index++)
+        {
+            var left = first.Actions[index];
+            var right = second.Actions[index];
+            if (left.Target != right.Target || left.Frame.Index != right.Frame.Index)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static ArchiveEntry? FindLoader(IArchiveFileSystem jar, ArchiveEntry primary)

@@ -51,8 +51,20 @@ NeversoftMultitool mesh-render game.gba --skater 11_elissa_steamer -o previews
 
 The examples select Elissa from THPS3. The named route uses that cartridge's
 default exported pose and the selected character's original outfit. The PNG
-command is available on Windows. For a specific GBA animation, use the carved
-model entry and the animation options below.
+command is available on Windows.
+
+List and export a named rider's original clip directly from the cartridge:
+
+```text
+NeversoftMultitool mesh skater game.gba 11_elissa_steamer --list-gba-animations
+NeversoftMultitool mesh skater game.gba 11_elissa_steamer --gba-animation 226 --format glb -o skaters
+NeversoftMultitool mesh skater game.gba 11_elissa_steamer --gba-animation 226 --format blend -o skaters
+```
+
+The listing gives the slot, clip name and number of source samples. Empty slots
+are omitted. The example writes `11_elissa_steamer__anim_226` with the extension
+for the chosen writer. Both writers take the selected outfit and clip from the
+original cartridge.
 
 Render the authored 2D level surfaces directly from a THPS2-through-Sk8land
 ROM:

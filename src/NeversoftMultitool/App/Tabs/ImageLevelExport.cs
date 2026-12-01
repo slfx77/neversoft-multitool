@@ -8,11 +8,13 @@ namespace NeversoftMultitool;
 internal static class ImageLevelExport
 {
     internal static (int Width, int Height) WritePng(MeshFileEntry entry, ILevel2DSource source,
-        Level2DLayer layer, string target, PgSceneCamera? camera, CancellationToken token)
+        Level2DLayer layer, string target, PgSceneCamera? camera, int? milliseconds, CancellationToken token)
     {
         if (source is HandsetLevel2DSource handset && ReferenceEquals(entry.HandsetLevel, handset))
         {
-            return handset.ExportPng(target, layer, camera, token);
+            return milliseconds is { } time
+                ? handset.ExportPngAtTime(target, layer, time, token)
+                : handset.ExportPng(target, layer, camera, token);
         }
         if (source is GbcLevel2DSource gbc)
         {

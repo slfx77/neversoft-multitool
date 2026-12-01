@@ -7,6 +7,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Script;
+using Slfx77.Multitool.Media.Models;
 
 namespace NeversoftMultitool.CLI;
 
@@ -22,6 +23,14 @@ internal static class SkaterMeshCommand
         };
         var format = MeshExportCliOptions.CreateFormatOption();
         var blender = MeshExportCliOptions.CreateBlenderHelperOption();
+        var gbaAnimation = new Option<int?>("--gba-animation")
+        {
+            Description = CliHelp.Get("CLI.MeshSkater.GbaAnimation")
+        };
+        var listGbaAnimations = new Option<bool>("--list-gba-animations")
+        {
+            Description = CliHelp.Get("CLI.MeshSkater.ListGbaAnimations")
+        };
         var destination = new Option<string>("-o", "--output")
         {
             Description = CliHelp.Get("CLI.Help.MeshCommand.Create.outputOption.Help"),
@@ -33,11 +42,15 @@ internal static class SkaterMeshCommand
         command.Options.Add(destination);
         command.Options.Add(format);
         command.Options.Add(blender);
+        command.Options.Add(gbaAnimation);
+        command.Options.Add(listGbaAnimations);
         command.SetAction((parsed, token) =>
         {
             using var localization = CliHelp.Use(catalog);
-            return Task.FromResult(Export(parsed.GetValue(profile)!, parsed.GetValue(id), parsed.GetValue(destination)!,
-                parsed.GetValue(format), parsed.GetValue(blender), parsed.InvocationConfiguration, token));
+            var options = new ExportOptions(parsed.GetValue(destination)!, parsed.GetValue(format),
+                parsed.GetValue(blender), parsed.GetValue(gbaAnimation), parsed.GetValue(listGbaAnimations));
+            return Task.FromResult(Export(parsed.GetValue(profile)!, parsed.GetValue(id), options,
+                parsed.InvocationConfiguration, token));
         });
         return command;
     }
@@ -80,9 +93,13 @@ internal static class SkaterMeshCommand
         return actor;
     }
 
-    private static int Export(string profile, string? id, string destination, string? format, string? blender,
+    private sealed record ExportOptions(string Destination, string? Format, string? Blender,
+        int? GbaAnimation, bool ListGbaAnimations);
+
+    private static int Export(string profile, string? id, ExportOptions options,
         InvocationConfiguration invocation, CancellationToken token)
     {
+        var (destination, format, blender, gbaAnimation, listGbaAnimations) = options;
         if (id is not null && !MeshRenderCommand.IsValidSkaterId(id))
         {
             invocation.Error.WriteLine(CliHelp.Get("CLI.Console.MeshRender.InvalidSkaterId"));
@@ -96,6 +113,20 @@ internal static class SkaterMeshCommand
         try
         {
             token.ThrowIfCancellationRequested();
+            if (gbaAnimation.HasValue || listGbaAnimations)
+            {
+                if (id is null)
+                {
+                    throw new ArgumentException(CliHelp.Get("CLI.MeshSkater.GbaAnimationRequiresId"));
+                }
+                if (gbaAnimation.HasValue && listGbaAnimations)
+                {
+                    throw new ArgumentException(CliHelp.Get("CLI.MeshSkater.GbaAnimationSelectionConflict"));
+                }
+                GbaSkaterExportCommand.RunAnimation(profile, id, gbaAnimation, invocation.Output, WriteGbaClip, token);
+                return 0;
+            }
+
             if (FindPlayStationRoster(profile) is { } executable)
             {
                 var roster = ThpsPsxInstall.ReadRoster(executable, token);
@@ -260,17 +291,32 @@ internal static class SkaterMeshCommand
                 ?? request.NdsSkater?.Id ?? request.PspRemixSkater?.Id
                 ?? (request.SourceKind == ModelSourceKind.GbaModel ? request.OutputStem : null);
             MeshExportCliOptions.ExportRequest(request, destination, selected, blender, token, exportStem: stem,
-                onPublished: result =>
-                {
-                    foreach (var path in result.OutputPaths)
-                    {
-                        invocation.Output.WriteLine(path);
-                    }
-                    foreach (var warning in result.Warnings)
-                    {
-                        invocation.Error.WriteLine(warning);
-                    }
-                });
+                onPublished: ReportPublished);
+        }
+
+        void WriteGbaClip(GbaSkaterRoster.Entry rider, int clip)
+        {
+            var request = new GbaClipExportRequest(rider.Source, rider.Source.EntryName, rider.Id, clip,
+                destination, rider.Id, selected, GltfExportIntent.Interchange, blender,
+                ProtectedSourcePath: rider.Source.Backend.ArchivePath);
+            var result = MeshExportCliOptions.ExecuteWithInputRetirement(() =>
+                GbaClipExportOperations.Execute(request, ReportPublished, token));
+            if (result.SkipReason is { } diagnostic)
+            {
+                throw new InvalidDataException(diagnostic);
+            }
+        }
+
+        void ReportPublished(MeshExportResult result)
+        {
+            foreach (var path in result.OutputPaths)
+            {
+                invocation.Output.WriteLine(path);
+            }
+            foreach (var warning in result.Warnings)
+            {
+                invocation.Error.WriteLine(warning);
+            }
         }
     }
 
