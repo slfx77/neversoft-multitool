@@ -40,8 +40,13 @@ internal static class PspRemixSkaterRows
         RelativePath = actor.Name,
         Source = actor.Artwork,
         PspRemixPortrait = actor,
-        Format = actor.Model is null ? "PSP Skater Portrait" : XbxShopSkaterSceneAdapter.RemixFormat,
-        ScannedSkaterIdentity = actor.Model is { } selection ? $"{selection.Owner}::skater/{actor.Id}" : null,
+        Format = (actor.ModelOwner, actor.IsProject8) switch
+        {
+            (null, _) => "PSP Skater Portrait",
+            (_, true) => XbxShopSkaterSceneAdapter.P8PspFormat,
+            _ => XbxShopSkaterSceneAdapter.RemixFormat
+        },
+        ScannedSkaterIdentity = actor.ModelOwner is { } selection ? $"{selection}::skater/{actor.Id}" : null,
         ObjectCount = 0,
         MeshCount = 0,
         IsChecked = false

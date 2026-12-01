@@ -67,22 +67,13 @@ internal static class PspRemixSkaterModel
             sidecars.Add(CasPolyRemovalFile.Parse(Read(casPath), CasPolyRemovalPlatform.Ps2));
             var board = part.Slot == "board";
             var mesh = board ? PspRemixSkaterBoardArt.Read(source, outfit, Read, token) : PspGeMeshFile.Parse(source);
-            if (!PspCutSkinRigResolver.HasCompleteCompatibleJointRange(mesh, rig.Bones.Length))
-            {
-                throw new InvalidDataException($"'{skinPath}' has a GE bone palette outside the declared shop rig.");
-            }
-            var firstTexture = document.Textures.Count;
-            var firstMaterial = document.Materials.Count;
             var prefix = part.Slot switch
             {
                 "board" => Thug2XbxSkaterModel.BoardPrefix,
                 "body" or "ped_body" => Thug2XbxSkaterModel.BodyPrefix,
                 _ => Thug2XbxSkaterModel.BodyPrefix + part.Slot + "__"
             };
-            XbxGeometryWriter.AppendExplicitSkinPart(document, mesh.Scene, mesh.ResolveTexture,
-                prefix, 0, rig, binds, token);
-            RecordAuthoredNormals(document, mesh, firstMaterial, token);
-            PspGeMipChainExport.Attach(document, mesh, firstTexture);
+            PspGeSkinPart.Append(document, mesh, skinPath, prefix, rig, binds, token);
         }
         var removal = sidecars.Aggregate(0u, (mask, cas) => mask | cas.RemovalMask);
         if (sidecars.Any(cas => cas.Entries.Any(entry => (entry.Mask & removal) != 0)))
@@ -100,26 +91,4 @@ internal static class PspRemixSkaterModel
 
         byte[] Read(string path) => PspRemixSkaterSelection.ReadAsset(sources, path, token);
     }
-
-    private static void RecordAuthoredNormals(ModelDocument document, PspGeMeshFile mesh, int firstMaterial,
-        CancellationToken token)
-    {
-        var authored = mesh.Scene.Sectors.SelectMany(sector => sector.Meshes)
-            .GroupBy(draw => draw.MaterialChecksum)
-            .Where(group => group.All(draw => draw.Vertices.All(HasAuthoredNormal)))
-            .Select(group => group.Key)
-            .ToHashSet();
-        for (var index = firstMaterial; index < document.Materials.Count; index++)
-        {
-            token.ThrowIfCancellationRequested();
-            var metadata = document.Materials[index].NativeMetadata;
-            if (metadata is [PspGeMaterialRenderMetadata state] && authored.Contains(state.Checksum))
-            {
-                metadata[0] = state with { HasAuthoredNormals = true };
-            }
-        }
-    }
-
-    private static bool HasAuthoredNormal(XbxVertex vertex) =>
-        vertex.HasNormal && vertex.Normal.LengthSquared() is > .000001f and < float.PositiveInfinity;
 }

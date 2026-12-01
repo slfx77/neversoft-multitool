@@ -111,32 +111,30 @@ internal static class ActorThumbnailExport
             .ConfigureAwait(false);
     }
 
-    /// <summary>Exports the proved Remix model cohort from one original loose or packed owner.</summary>
-    internal static async Task<int> RunPosedRemixAsync(string install, string outputDirectory, int pixels,
+    /// <summary>Exports supported posed PSP portraits from one original loose or packed owner.</summary>
+    internal static async Task<int> RunPosedPspAsync(string install, string outputDirectory, int pixels,
         TextWriter output, TextWriter error, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (PspRemixSkaterPortraits.FindOwner(install) is not { } source)
+        var actors = PspRemixSkaterPortraits.FindOwner(install) is { } remixOwner
+            ? PspRemixSkaterPortraits.ReadOwner(remixOwner, token).Where(static actor => !actor.IsProject8).ToArray()
+            : PspProject8SkaterPortraits.ReadInstall(install, token, includePosedPortrait: true);
+        var posed = actors.Where(static actor => actor.ModelOwner is not null).ToArray();
+        if (posed is not [var first, ..])
         {
-            await error.WriteLineAsync(CliHelp.Format("CLI.ActorThumbnails.MissingRemixModels", install)).ConfigureAwait(false);
+            await error.WriteLineAsync(CliHelp.Format("CLI.ActorThumbnails.MissingPspModels", install)).ConfigureAwait(false);
             return 1;
         }
-
-        var actors = PspRemixSkaterPortraits.ReadOwner(source, token).Where(static actor => !actor.IsProject8).ToArray();
-        var rows = actors.Where(static actor => actor.Model is not null).Select(PspRemixSkaterRows.Create).ToArray();
-        if (rows.Length == 0)
-        {
-            await error.WriteLineAsync(CliHelp.Format("CLI.ActorThumbnails.MissingRemixModels", install)).ConfigureAwait(false);
-            return 1;
-        }
-        var artOnly = actors.Where(static actor => actor.Model is null).Select(static actor => actor.Name).ToArray();
+        var artOnly = actors.Where(static actor => actor.ModelOwner is null).Select(static actor => actor.Name).ToArray();
         if (artOnly.Length > 0)
         {
-            await error.WriteLineAsync(CliHelp.Format("CLI.ActorThumbnails.RemixArtworkOnly", string.Join(", ", artOnly)))
+            await error.WriteLineAsync(CliHelp.Format("CLI.ActorThumbnails.PspArtworkOnly", string.Join(", ", artOnly)))
                 .ConfigureAwait(false);
         }
 
+        var source = first.ModelOwner!;
         var folderPath = Directory.Exists(source) ? source : Path.GetDirectoryName(source)!;
+        var rows = posed.Select(PspRemixSkaterRows.Create).ToArray();
         await using var session = new BrowserSession();
 #pragma warning disable CA2000 // BrowserSession owns the published source; finally disposes an untransferred source.
         var folder = new FolderAssetSource(folderPath);
@@ -161,14 +159,14 @@ internal static class ActorThumbnailExport
 
     private static async Task<int> WriteRowsAsync(IReadOnlyList<MeshFileEntry> rows, string folderPath,
         ExploreSourceLifetime owner, string outputDirectory, int pixels, TextWriter output, TextWriter error,
-        bool posedRemix, CancellationToken token)
+        bool posedPsp, CancellationToken token)
     {
         var names = rows.ToDictionary(row => row.FilePath,
-            row => posedRemix ? PreferredStem(row) + "-portrait" : PreferredStem(row), StringComparer.Ordinal);
+            row => posedPsp ? PreferredStem(row) + "-portrait" : PreferredStem(row), StringComparer.Ordinal);
         var destinations = MeshOutputPathPlanner.Plan(rows.Select(row => row.FilePath).ToArray(), file => names[file], folderPath);
         var paths = destinations.Select(destination =>
             Path.Combine(outputDirectory, destination.Subdirectory, destination.Stem + ".png")).ToArray();
-        if (posedRemix && paths.FirstOrDefault(path => File.Exists(path) || Directory.Exists(path)) is { } existing)
+        if (posedPsp && paths.FirstOrDefault(path => File.Exists(path) || Directory.Exists(path)) is { } existing)
         {
             await error.WriteLineAsync(CliHelp.Format("CLI.ActorThumbnails.ExistingRenderedPortrait", existing)).ConfigureAwait(false);
             return 1;
@@ -180,7 +178,7 @@ internal static class ActorThumbnailExport
             token.ThrowIfCancellationRequested();
             var row = rows[index];
             row.SourceLifetime = owner;
-            var result = posedRemix ? gallery.ProducePosedRemixPortrait(row, pixels, token) : gallery.Produce(row, pixels, token);
+            var result = posedPsp ? gallery.ProducePosedPspPortrait(row, pixels, token) : gallery.Produce(row, pixels, token);
             if (result.Image is not { } image)
             {
                 var reason = result.Diagnostics is [var first, ..]
@@ -190,7 +188,7 @@ internal static class ActorThumbnailExport
                 continue;
             }
             var path = paths[index];
-            await PngExporter.SavePngAsync(image, path, overwrite: !posedRemix, cancellationToken: token).ConfigureAwait(false);
+            await PngExporter.SavePngAsync(image, path, overwrite: !posedPsp, cancellationToken: token).ConfigureAwait(false);
             await output.WriteLineAsync(path).ConfigureAwait(false);
             written++;
         }

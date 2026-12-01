@@ -15,6 +15,8 @@ internal static class PspRemixSkaterPortraits
     internal sealed record Actor(string Id, string Name, AssetSource Artwork, string DataDirectory)
     {
         internal PspRemixSkaterSelection? Model { get; init; }
+        internal PspProject8SkaterSelection? Project8PortraitModel { get; init; }
+        internal string? ModelOwner => Model?.Owner ?? Project8PortraitModel?.Owner;
         internal bool IsProject8 { get; init; }
     }
 
