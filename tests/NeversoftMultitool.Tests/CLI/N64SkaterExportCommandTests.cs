@@ -181,7 +181,7 @@ public sealed class N64SkaterExportCommandTests(TestPaths paths)
             CancellationToken = token
         });
         Assert.True(N64StaticSceneAdapter.TryAdapt(document, actor.Source.DisplayName, out var scene, out var reason, token), reason);
-        var evaluator = new ScenePoseEvaluator(scene, token);
+        var evaluator = ScenePoseEvaluator.CreateRetainingSourceMaterials(scene, token);
         var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, token);
         evaluator.EvaluateRest(pose, token);
         var bounds = ScenePoseBounds.Measure(pose, token);

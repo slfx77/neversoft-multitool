@@ -64,7 +64,7 @@ public sealed class ProvingGroundXenParkIntegrationTests(TestPaths paths)
         Assert.Equal(0xE4F0D254u, first.Prop.ModelKey);
         Assert.Equal(0, first.PieceIndex);
         Assert.Equal(@"Props\RK_Small_Kicker\RK_Small_Kicker", first.ModelPath);
-        Assert.Equal(new Vector3(393.98764f, -0.078196f, -512.47803f), first.Position);
+        Assert.Equal(new Vector3(393.98764f, -0.078196004f, -512.478f), first.Position);
         Assert.Equal(new Vector3(0, -0.707088f, 0), first.OrientationVector);
         var last = warehouse.Items[^1];
         Assert.Equal(0xF30E2F0Fu, last.Prop.ModelKey);

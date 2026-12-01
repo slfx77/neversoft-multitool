@@ -14,7 +14,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Nds;
 /// </summary>
 public sealed class NdsAudioTests(TestPaths paths)
 {
-    private const string Sk8landBuild = "Tony Hawk's American Sk8land (2005-11-15, DS - Final)";
+    private const string Sk8landBuild = "Tony Hawk's American Sk8land (2005-10-1, DS - Final)";
     private const string Sk8landRom = "Tony Hawk's American Sk8land (USA).nds";
     private const string SdatPath = "vvobj/generated/sound/sound_stream.sdat";
 
