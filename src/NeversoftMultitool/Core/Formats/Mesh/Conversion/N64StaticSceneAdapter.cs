@@ -43,6 +43,8 @@ internal static class N64StaticSceneAdapter
         }
 
         var meshes = new List<SceneMesh>(document.Meshes.Count);
+        var separation = new Vector3[document.Meshes.Count];
+        var orderedMaterials = new Dictionary<(int Material, int DrawIndex), int>();
         foreach (var mesh in document.Meshes)
         {
             token.ThrowIfCancellationRequested();
@@ -52,12 +54,13 @@ internal static class N64StaticSceneAdapter
                 return false;
             }
             var primitives = new List<ScenePrimitive>(mesh.Primitives.Count);
+            MeshDrawOrderMetadata? drawOrder = null;
             foreach (var primitive in mesh.Primitives)
             {
                 token.ThrowIfCancellationRequested();
                 if (primitive.Topology != ModelPrimitiveTopology.Triangles || primitive.Indices.Length == 0 ||
                     primitive.Skin is not null || primitive.MorphTargets is { Count: > 0 } ||
-                    primitive.NativeMetadata.Count > 0 || primitive.SecondaryTexCoords is not null ||
+                    primitive.SecondaryTexCoords is not null ||
                     primitive.Vertices.Any(vertex => vertex.PsxPacketColor is not null ||
                         vertex.PsxPrimitiveFlags != Vector3.Zero || vertex.TextureWibble is not null ||
                         vertex.ColourPulseChannel != 0))
@@ -65,8 +68,38 @@ internal static class N64StaticSceneAdapter
                     reason = "This Nintendo 64 model has draw state or deformation outside the native preview path.";
                     return false;
                 }
+                if (primitive.NativeMetadata.Count == 0)
+                {
+                    continue;
+                }
+                if (primitive.NativeMetadata is not [MeshDrawOrderMetadata { DrawIndex: >= 0 } order] ||
+                    drawOrder is not null && drawOrder != order || !float.IsFinite(order.BlendOffsetX) ||
+                    !float.IsFinite(order.BlendOffsetY) || !float.IsFinite(order.BlendOffsetZ))
+                {
+                    reason = "This Nintendo 64 mesh cannot be drawn with a single decal placement and rank.";
+                    return false;
+                }
+                drawOrder = order;
+            }
+            if (drawOrder is not null)
+            {
+                separation[meshes.Count] = new Vector3(drawOrder.BlendOffsetX, drawOrder.BlendOffsetY, drawOrder.BlendOffsetZ);
+            }
+            foreach (var primitive in mesh.Primitives)
+            {
+                int? materialIndex = primitive.MaterialIndex < 0 ? null : primitive.MaterialIndex;
+                if (drawOrder is not null)
+                {
+                    if (materialIndex is not { } original || (uint)original >= (uint)document.Materials.Count ||
+                        materials[original].AlphaMode == SceneAlphaMode.Blend)
+                    {
+                        reason = "Native Nintendo 64 decal ordering requires an opaque or masked material.";
+                        return false;
+                    }
+                    materialIndex = GetOrderedMaterial(materials, orderedMaterials, original, drawOrder.DrawIndex);
+                }
                 primitives.Add(new ScenePrimitive(primitive.Name, NeutralSceneCopy.Vertices(primitive, 0, null, token),
-                    primitive.Indices, primitive.MaterialIndex < 0 ? null : primitive.MaterialIndex));
+                    primitive.Indices, materialIndex));
             }
             meshes.Add(new SceneMesh(mesh.Name, primitives));
         }
@@ -78,9 +111,11 @@ internal static class N64StaticSceneAdapter
             return false;
         }
 
-        // The model writer retains the original shell hierarchy even for static exports. Rigid draws
-        // have already consumed it and the boot lighting rig in their positions and vertex colors.
-        var nodes = document.Nodes.Select(node => new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex));
+        // Keep source corners in place. The prepared decal separation is local to the mesh,
+        // and applies before its node transform, just as it does in the portable preview.
+        var nodes = document.Nodes.Select(node => new SceneNode(node.Name,
+            node.MeshIndex is { } index ? Matrix4x4.CreateTranslation(separation[index]) * node.Transform : node.Transform,
+            node.ChildNodeIndices, node.MeshIndex));
         var (images, samplers) = NeutralSceneCopy.ImagesAndSamplers(document, includeSamplers: true, token);
         var candidate = new SharedDocument("Nintendo 64", document.Name, NeutralSceneCopy.Scenes(document), nodes,
             meshes, materials, images, samplers, sourceIdentity: sourceIdentity,
@@ -90,6 +125,26 @@ internal static class N64StaticSceneAdapter
         scene = candidate;
         reason = null;
         return true;
+    }
+
+    private static int GetOrderedMaterial(List<SceneMaterial> materials,
+        Dictionary<(int Material, int DrawIndex), int> orderedMaterials, int original, int drawIndex)
+    {
+        var key = (original, drawIndex);
+        if (orderedMaterials.TryGetValue(key, out var index))
+        {
+            return index;
+        }
+
+        var source = materials[original];
+        index = materials.Count;
+        materials.Add(new SceneMaterial(source.Name, source.BaseColor, source.Texture, source.AlphaMode,
+            source.AlphaCutoff, source.DoubleSided, source.Unlit)
+        {
+            RenderState = new SceneRenderState(drawOrder: new SceneDrawOrder(drawIndex))
+        });
+        orderedMaterials.Add(key, index);
+        return index;
     }
 
     private static bool HasLegacyBlendEquation(string materialName)

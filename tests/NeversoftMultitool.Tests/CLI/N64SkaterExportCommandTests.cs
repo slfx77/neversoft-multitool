@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using System.CommandLine;
 using System.Globalization;
+using System.Numerics;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.N64;
@@ -77,16 +78,39 @@ public sealed class N64SkaterExportCommandTests(TestPaths paths)
         Assert.Equal(573, document.TriangleCount);
         Assert.Equal(23, adapted.Meshes.Count);
         Assert.Equal(document.Meshes.Count, adapted.Meshes.Count);
+        var decalCount = 0;
         foreach (var (sourceMesh, mesh) in document.Meshes.Zip(adapted.Meshes))
         {
             Assert.Equal(sourceMesh.Primitives.Count, mesh.Primitives.Count);
             foreach (var (source, primitive) in sourceMesh.Primitives.Zip(mesh.Primitives))
             {
                 Assert.Equal(source.Indices, primitive.Indices.ToArray());
-                Assert.Equal(source.MaterialIndex, primitive.MaterialIndex);
+                if (source.NativeMetadata.OfType<MeshDrawOrderMetadata>().SingleOrDefault() is { } layer)
+                {
+                    decalCount++;
+                    var material = adapted.Materials[primitive.MaterialIndex!.Value];
+                    Assert.Equal(document.Materials[source.MaterialIndex].TextureIndex, material.Texture?.ImageIndex);
+                    Assert.Equal(layer.DrawIndex, material.RenderState?.DrawOrder?.Priority);
+                }
+                else
+                {
+                    Assert.Equal(source.MaterialIndex, primitive.MaterialIndex);
+                }
                 Assert.Equal(source.Vertices.Select(vertex => new SceneVertex(vertex.Position, vertex.Normal,
                     vertex.Color, vertex.TexCoord)), primitive.Vertices);
             }
+        }
+        Assert.Equal(4, decalCount);
+        Assert.Equal(document.Nodes.Count, adapted.Nodes.Count);
+        foreach (var (original, node) in document.Nodes.Zip(adapted.Nodes))
+        {
+            var layer = original.MeshIndex is { } mesh
+                ? document.Meshes[mesh].Primitives.SelectMany(primitive => primitive.NativeMetadata)
+                    .OfType<MeshDrawOrderMetadata>().FirstOrDefault()
+                : null;
+            var expected = layer is null ? original.Transform :
+                Matrix4x4.CreateTranslation(layer.BlendOffsetX, layer.BlendOffsetY, layer.BlendOffsetZ) * original.Transform;
+            Assert.Equal(expected, node.LocalTransform);
         }
         Assert.Equal(11, adapted.Images.Count);
         Assert.Equal(document.Textures.Count, adapted.Images.Count);
@@ -94,7 +118,7 @@ public sealed class N64SkaterExportCommandTests(TestPaths paths)
         {
             Assert.Equal(texture.PngBytes, image.CopyContent());
         }
-        Assert.Equal(document.Materials.Count, adapted.Materials.Count);
+        Assert.Equal(document.Materials.Count + 1, adapted.Materials.Count);
         foreach (var (material, sceneMaterial) in document.Materials.Zip(adapted.Materials))
         {
             Assert.True(sceneMaterial.Unlit);
