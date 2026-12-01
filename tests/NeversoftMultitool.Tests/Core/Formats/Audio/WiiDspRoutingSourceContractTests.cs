@@ -274,6 +274,14 @@ public sealed class WiiDspRoutingSourceContractTests
         AssertBefore(archive, "sourceOwner.BorrowArchive()", "pending.Enqueue(backend)");
         AssertBefore(archive, "sourceOwner.OpenNested(current, archiveEntry, token)", "pending.Enqueue(nested)");
         Assert.DoesNotContain("ArchiveAssetBackend.TryOpen", archive);
+        var folder = Method(source, "private static AudioScanResult ScanFolder(");
+        AssertBefore(folder, "source.OpenFolderArchive(cartridgePath, token, \".nds\", ArchiveAssetType.Nds)",
+            "ScanArchive(cartridgePath, source, token, cartridge,");
+        Assert.Contains("var backend = folderCartridge ?? sourceOwner.BorrowArchive()", archive);
+        var selection = Method(ReadSource("App/Tabs/AudioBrowserPresentation.cs"),
+            "private static AssetReference GetReference(");
+        AssertBefore(selection, "source.GetReference(archive)", "new AssetReference(folder.Id,");
+        Assert.Contains("Path.Combine(cartridgePath, occurrence.Path), occurrence.OccurrenceId", selection);
         var publication = Method(source, "private async Task RunAudioScanAsync(");
         AssertBefore(publication, "source.CompleteScan()", "_parentFiles.Add(entry)");
         // The owning snapshot outlives every preview, metadata probe, conversion and child enumeration.

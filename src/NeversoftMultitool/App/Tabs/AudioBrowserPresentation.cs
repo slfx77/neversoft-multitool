@@ -356,7 +356,14 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
     {
         if (entry.Source is ArchiveAssetSource archive)
         {
-            return source.GetReference(archive);
+            var occurrence = source.GetReference(archive);
+            if (source.Snapshot.Source is FolderAssetSource folder)
+            {
+                // Selection belongs to the folder; retain the cartridge path and complete nested slot chain.
+                var cartridgePath = Path.GetRelativePath(new Uri(folder.Id).LocalPath, archive.Backend.ArchivePath);
+                return new AssetReference(folder.Id, Path.Combine(cartridgePath, occurrence.Path), occurrence.OccurrenceId);
+            }
+            return occurrence;
         }
         if (entry.Source.FileSystemPath is not { } path)
         {

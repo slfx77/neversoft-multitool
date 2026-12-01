@@ -334,6 +334,14 @@ Opening a retail DS install folder exposes the same named levels as opening its 
 
 The native Windows renderer draws Alcatraz's terrain, sky and placed objects from the retail *American Sk8land* cartridge. Use `mesh-render "<game>.nds" --level Alcatraz -o "<directory>"`. Add `--no-level-objects` for terrain and sky alone, or clear **Include level objects** in Levels. Static NPCs and pickups use the game's ground query, rotation and level lights. The gallery and opening camera frame the park's solid collision surfaces. Overlapping translucent surfaces can blend twice where the DS would suppress a second blend with the same polygon ID.
 
+## Nintendo DS cartridge audio
+
+Audio discovery in the Windows app now scans a Nintendo DS cartridge selected
+directly or found in an install folder. The same archive reader opens effects
+in `main.gob` and streamed tracks in `sound_stream.sdat`. Each row keeps its
+source cartridge for preview and export. This folder route awaits a Windows
+build check.
+
 ## Nintendo DS cartridge videos
 
 Open the Proving Ground DS install folder or cartridge in Video to find its 16
