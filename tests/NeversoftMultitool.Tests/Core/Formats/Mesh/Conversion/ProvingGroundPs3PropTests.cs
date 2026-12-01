@@ -9,6 +9,9 @@ public sealed class ProvingGroundPs3PropTests(TestPaths paths)
 {
     [CorpusTheory]
     [InlineData("RIGGER_PIECES", 0xE4F0D254u, "Small Kicker", 174, 2, 0x2C953A41u)]
+    [InlineData("RIGGER_PIECES", 0x9080B154u, "Large Kicker", 526, 2, 0x2C953A41u)]
+    [InlineData("RIGGER_PIECES", 0xDA3BE755u, "Boost Kicker", 182, 3, 0xDA6C8FE1u)]
+    [InlineData("RIGGER_PIECES", 0x91559429u, "Funbox", 36, 2, 0x3FF52063u)]
     [InlineData("CRIB_OBJECTS", 0x4F126612u, "Bridge Barrier", 20, 3, 0x98A70145u)]
     [InlineData("CRIB_OBJECTS", 0xEB363566u, "Water Wood", 464, 1, 0x1A872ECAu)]
     [InlineData("CRIB_OBJECTS", 0xF98D6482u, "Girder", 42, 1, 0x6920045Au)]
@@ -28,7 +31,7 @@ public sealed class ProvingGroundPs3PropTests(TestPaths paths)
         using var owner = backend.FileSystem;
         var entry = Assert.Single(backend.Entries, member => member.PakFullNameChecksum == modelKey);
         var sources = ProvingGroundPs3PropSource.FindModels(backend, token).ToArray();
-        Assert.Equal(packageName == "CRIB_OBJECTS" ? 6 : 2, sources.Length);
+        Assert.Equal(packageName == "CRIB_OBJECTS" ? 6 : 5, sources.Length);
         var source = Assert.Single(sources, candidate => ReferenceEquals(candidate.Entry, entry));
 
         var route = NextGenSceneAssetRouter.TryParse(source.EntryName, source.ReadBytes(), source, cancellationToken: token);

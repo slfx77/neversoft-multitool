@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: 0BSD
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>The eight original models used by the retail Warehouse restore script.</summary>
-internal sealed record ProvingGroundWarehouseProp(string Name, string PackageStem, uint ModelKey, uint NameKey,
-    uint TextureKey, uint TextureParentKey, ProvingGroundWarehouseProp.Ps3Vram Vram)
+/// <summary>Original packaged models available in the Proving Ground construction catalogs.</summary>
+internal static class ProvingGroundPropCatalog
 {
     internal const uint ModelType = 0x9BCC234D;
     internal const uint TextureType = 0x8BFA5E8E;
 
+    internal sealed record Entry(string Name, string PackageStem, uint ModelKey, uint NameKey,
+        uint TextureKey, uint TextureParentKey, Ps3Vram Vram);
+
     internal sealed record Ps3Vram(uint GeometryKey, uint TextureKey, bool EmptyLocalTextures = false);
 
-    internal static IReadOnlyList<ProvingGroundWarehouseProp> All { get; } = Array.AsReadOnly<ProvingGroundWarehouseProp>(
+    internal static IReadOnlyList<Entry> WarehouseDefaults { get; } = Array.AsReadOnly<Entry>(
     [
         new("Small Kicker", "rigger_pieces", 0xE4F0D254, 0x485761B1, 0xF4C6AF97, 0xE01D52F1,
             new(0x19922B2E, 0x9529EE05)),
@@ -28,5 +30,17 @@ internal sealed record ProvingGroundWarehouseProp(string Name, string PackageSte
             new(0xD6F4FFEF, 0x5A4F3AC4)),
         new("Camera Stand", "rigger_pieces", 0xD5E27019, 0x0B65F9BB, 0xC5D40DDA, 0xE01D52F1,
             new(0x28808963, 0xA43B4C48, EmptyLocalTextures: true))
+    ]);
+
+    // CAP_Ramp_Objects includes Small Kicker in the default layout and these three additional selectable ramps.
+    internal static IReadOnlyList<Entry> All { get; } = Array.AsReadOnly<Entry>(
+    [
+        .. WarehouseDefaults,
+        new("Large Kicker", "rigger_pieces", 0x9080B154, 0x6D423EE6, 0x80B6CC97, 0xE01D52F1,
+            new(0x6DE2482E, 0xE1598D05)),
+        new("Boost Kicker", "rigger_pieces", 0xDA3BE755, 0x4568EE6E, 0xCA0D9A96, 0xE01D52F1,
+            new(0x27591E2F, 0xABE2DB04)),
+        new("Funbox", "rigger_pieces", 0x91559429, 0x77EB60C7, 0x8163E9EA, 0xE01D52F1,
+            new(0x6C376D53, 0xE08CA878))
     ]);
 }

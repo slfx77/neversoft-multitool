@@ -10,8 +10,8 @@ internal sealed class ProvingGroundPs3PropSource : IDisposable
     private const uint ModelVramType = 0x66AEDA37;
     private const uint TextureVramType = 0xEA151F1C;
 
-    private static readonly Ps3ParkPackage.Profile[] Props = ProvingGroundWarehouseProp.All.Select(static prop =>
-        new Ps3ParkPackage.Profile(prop.Name, prop.PackageStem, ProvingGroundWarehouseProp.ModelType, prop.ModelKey,
+    private static readonly Ps3ParkPackage.Profile[] Props = ProvingGroundPropCatalog.All.Select(static prop =>
+        new Ps3ParkPackage.Profile(prop.Name, prop.PackageStem, ProvingGroundPropCatalog.ModelType, prop.ModelKey,
             prop.TextureParentKey, ModelVramType, TextureVramType, ".mdl.ps3")
         {
             Prop = new(prop.NameKey, prop.TextureKey, prop.Vram.GeometryKey, prop.Vram.TextureKey, prop.Vram.EmptyLocalTextures)
@@ -63,7 +63,7 @@ internal sealed class ProvingGroundPs3PropSource : IDisposable
     private static Ps3ParkPackage.Profile? GetProfile(ArchiveAssetBackend backend, ArchiveEntry entry)
     {
         if (backend.Type != ArchiveAssetType.Pak || backend.FileSystem.Parent is not null ||
-            entry.PakTypeHash != ProvingGroundWarehouseProp.ModelType || entry.PakAssetChecksum != 0 || entry.PakFlags != 0)
+            entry.PakTypeHash != ProvingGroundPropCatalog.ModelType || entry.PakAssetChecksum != 0 || entry.PakFlags != 0)
         {
             return null;
         }

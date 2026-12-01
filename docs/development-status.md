@@ -91,8 +91,8 @@ batch are pending. Warehouse placement and layered effects remain open.
 ## Proving Ground Xbox 360 Warehouse props
 
 Open the retail install or its original `DATA/COMPRESSED/PAK` archives in
-Models. `CRIB_OBJECTS.PAK.XEN` supplies six props and `RIGGER_PIECES.PAK.XEN`
-supplies Small Kicker and Camera Stand. For export, use
+Models. For the default Warehouse layout, `CRIB_OBJECTS.PAK.XEN` supplies six
+props and `RIGGER_PIECES.PAK.XEN` supplies Small Kicker and Camera Stand. For export, use
 `mesh "<original PAK>" --entry "<full member path>" --format blend -o "<directory>"`.
 Choose `--format glb` for GLB. Keep the original material library and
 `GLOBAL_ENV_TEX.PAK.XEN` in the install.
@@ -101,6 +101,12 @@ The retail files contain 17 draws and 1,240 triangles across the eight
 models. Four props use the shared environment dictionary for at least one
 base texture. Camera Stand uses it for both draws. Windows preview and Linux
 export checks are pending. Warehouse placement and layered effects remain open.
+
+The original ramp catalog offers Small Kicker, Large Kicker, Boost Kicker and
+Funbox. The three additional ramps open individually from `RIGGER_PIECES` on
+PS3 and Xbox 360. Retail source inspection found seven draws, 744 triangles
+and matching base texture bindings on both consoles. Build, preview and export
+checks of these additional ramps are pending.
 
 The PS3 and Xbox 360 Lounge imports retain all 43 default Warehouse placements
 in the model document's native source when level objects are included. The

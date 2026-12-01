@@ -94,13 +94,13 @@ public sealed class ProvingGroundXenParkMaterialTests(TestPaths paths)
 
     [CorpusTheory]
     [InlineData("crib_objects", 6)]
-    [InlineData("rigger_pieces", 2)]
-    public void WarehousePropsRetainTypedOwnersAndTexturesInNativePreparation(string packageName, int count)
+    [InlineData("rigger_pieces", 5)]
+    public void ConstructionPropsRetainTypedOwnersAndTexturesInNativePreparation(string packageName, int count)
     {
         var data = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Proving Ground (2007-8-30, X360 - Final)", "DATA");
         var package = Path.Combine(data, "COMPRESSED", "PAK", packageName + ".pak.xen");
         Assert.SkipWhen(!File.Exists(package) || !ProvingGroundXenPropSource.IsInstallPackage(package),
-            "Retail Xbox 360 Warehouse props and material library required.");
+            "Retail Xbox 360 construction props and material library required.");
         var archive = ArchiveAssetBackend.TryOpen(package);
         Assert.NotNull(archive);
         using var owner = archive.FileSystem;
@@ -109,6 +109,9 @@ public sealed class ProvingGroundXenParkMaterialTests(TestPaths paths)
         var shapes = new Dictionary<uint, (string Name, int Triangles, int Draws)>
         {
             [0xE4F0D254] = ("Small Kicker", 174, 2),
+            [0x9080B154] = ("Large Kicker", 526, 2),
+            [0xDA3BE755] = ("Boost Kicker", 182, 3),
+            [0x91559429] = ("Funbox", 36, 2),
             [0x4F126612] = ("Bridge Barrier", 20, 3),
             [0xEB363566] = ("Water Wood", 464, 1),
             [0xF98D6482] = ("Girder", 42, 1),
@@ -145,10 +148,17 @@ public sealed class ProvingGroundXenParkMaterialTests(TestPaths paths)
             var draws = scene.Meshes.SelectMany(static mesh => mesh.Primitives).ToArray();
             Assert.Equal(expected.Draws, draws.Length);
             Assert.All(draws, draw => Assert.NotNull(scene.Materials[draw.MaterialIndex!.Value].Texture));
-            if (expected.Name == "PB Natas")
+            uint?[]? expectedImages = model.Entry.PakFullNameChecksum switch
             {
-                Assert.Equal(new uint?[] { 0x9B78A861u, 0xD83A846Cu },
-                    document.Textures.Select(static texture => texture.NativeChecksum).Order());
+                0xF30E2F0F => [0x9B78A861u, 0xD83A846Cu],
+                0x9080B154 => [0x2C953A41u, 0x6F1BA2D5u],
+                0xDA3BE755 => [0x2C953A41u, 0x6F1BA2D5u, 0xDA6C8FE1u],
+                0x91559429 => [0x3FF52063u, 0xDA6C8FE1u],
+                _ => null
+            };
+            if (expectedImages is not null)
+            {
+                Assert.Equal(expectedImages, document.Textures.Select(static texture => texture.NativeChecksum).Order());
             }
         }
     }

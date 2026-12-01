@@ -164,7 +164,8 @@ internal sealed class ProvingGroundXenMaterialLibrary
     {
         // These two programs place their base diffuse after earlier normal and lighting inputs.
         0x6D5FCB35 or 0x9DDE0964 => 3,
-        0x0543D52D or 0x1611ED79 or 0x1F7A935A or 0x2269508B or 0x253CD303 or 0x295D9C09 or 0x48F6BA65 or
+        0x0543D52D or 0x1611ED79 or 0x1F7A935A or 0x2269508B or 0x253CD303 or 0x295D9C09 or
+        0x300A6423 or 0x3B589F65 or 0x42AE8545 or 0x48F6BA65 or
         0x67AA2AE2 or 0x7244E5BB or 0x92AF2FE3 or 0x976C6B62 or 0x97ACA7E4 or 0xA251CEDF or
         0xA45C7090 or 0xACA0E469 or 0xB52F4CFE or 0xB9DF8FEC or PbNatasLayeredShader or 0xE0AB9772 or 0xF4E6DB51 => 0,
         _ => null

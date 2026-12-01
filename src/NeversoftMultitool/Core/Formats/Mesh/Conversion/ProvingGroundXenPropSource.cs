@@ -4,7 +4,7 @@ using NativeScene = NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Resolves an Xbox 360 Warehouse prop from its original model and texture records.</summary>
+/// <summary>Resolves an Xbox 360 construction prop from its original model and texture records.</summary>
 internal sealed record ProvingGroundXenPropSource(string Name, ArchiveAssetSource TextureBank,
     string MaterialLibrary, string? EnvironmentPackage)
 {
@@ -18,7 +18,7 @@ internal sealed record ProvingGroundXenPropSource(string Name, ArchiveAssetSourc
             return false;
         }
         var stem = name[..^PackageSuffix.Length];
-        return ProvingGroundWarehouseProp.All.Any(prop => stem.Equals(prop.PackageStem, StringComparison.OrdinalIgnoreCase));
+        return ProvingGroundPropCatalog.All.Any(prop => stem.Equals(prop.PackageStem, StringComparison.OrdinalIgnoreCase));
     }
 
     internal static bool IsInstallPackage(string path) =>
@@ -31,11 +31,11 @@ internal sealed record ProvingGroundXenPropSource(string Name, ArchiveAssetSourc
         {
             yield break;
         }
-        foreach (var prop in ProvingGroundWarehouseProp.All)
+        foreach (var prop in ProvingGroundPropCatalog.All)
         {
             token.ThrowIfCancellationRequested();
             if (IsPropPackage(backend.ArchivePath, prop) &&
-                ProvingGroundXenParkSource.FindEntry(backend.Entries, prop.ModelKey, ProvingGroundWarehouseProp.ModelType) is { } model)
+                ProvingGroundXenParkSource.FindEntry(backend.Entries, prop.ModelKey, ProvingGroundPropCatalog.ModelType) is { } model)
             {
                 var source = new ArchiveAssetSource(backend, model);
                 if (Resolve(source, token) is not null)
@@ -51,17 +51,17 @@ internal sealed record ProvingGroundXenPropSource(string Name, ArchiveAssetSourc
         token.ThrowIfCancellationRequested();
         if (source is not ArchiveAssetSource { Backend: { Type: ArchiveAssetType.Pak } backend } archive ||
             backend.FileSystem.Parent is not null ||
-            archive.Entry is not { PakTypeHash: ProvingGroundWarehouseProp.ModelType,
+            archive.Entry is not { PakTypeHash: ProvingGroundPropCatalog.ModelType,
                 PakAssetChecksum: 0, PakFlags: 0, Size: > 0, InCompanion: false })
         {
             return null;
         }
-        var prop = ProvingGroundWarehouseProp.All.FirstOrDefault(candidate =>
+        var prop = ProvingGroundPropCatalog.All.FirstOrDefault(candidate =>
             candidate.ModelKey == archive.Entry.PakFullNameChecksum && candidate.NameKey == archive.Entry.PakNameChecksum &&
             candidate.TextureKey == archive.Entry.PakParentChecksum && IsPropPackage(backend.ArchivePath, candidate));
         if (prop is null || !ReferenceEquals(ProvingGroundXenParkSource.FindEntry(backend.Entries, prop.ModelKey,
-                ProvingGroundWarehouseProp.ModelType), archive.Entry) ||
-            ProvingGroundXenParkSource.FindEntry(backend.Entries, prop.TextureKey, ProvingGroundWarehouseProp.TextureType)
+                ProvingGroundPropCatalog.ModelType), archive.Entry) ||
+            ProvingGroundXenParkSource.FindEntry(backend.Entries, prop.TextureKey, ProvingGroundPropCatalog.TextureType)
                 is not { PakAssetChecksum: 0, PakFlags: 0 } texture ||
             texture.PakNameChecksum != prop.NameKey || texture.PakParentChecksum != prop.TextureParentKey ||
             FindMaterialLibrary(backend.ArchivePath) is not { } library)
@@ -107,7 +107,7 @@ internal sealed record ProvingGroundXenPropSource(string Name, ArchiveAssetSourc
         return (scene, ProvingGroundXenParkSource.LoadBaseTextures(Name, TextureBank, EnvironmentPackage, required, token));
     }
 
-    private static bool IsPropPackage(string path, ProvingGroundWarehouseProp prop) =>
+    private static bool IsPropPackage(string path, ProvingGroundPropCatalog.Entry prop) =>
         Path.GetFileName(path).Equals(prop.PackageStem + PackageSuffix, StringComparison.OrdinalIgnoreCase);
 
     private static string? FindMaterialLibrary(string path)
