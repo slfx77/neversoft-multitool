@@ -81,8 +81,18 @@ internal static class NextGenSceneAssetRouter
             return new NextGenSceneAssetRoute(scene, "PS3 (Proving Ground level)", false, false, false)
             {
                 ProvingGroundPs3ParkName = region.Name,
-                ProvingGroundPs3ParkTextures = loadParkTextures ? ProvingGroundPs3GlobalTextures.WithGlobals(source,
+                ProvingGroundPs3BaseTextures = loadParkTextures ? ProvingGroundPs3GlobalTextures.WithGlobals(source,
                     scene, region.LoadTextures(scene, cancellationToken), true, cancellationToken) : null
+            };
+        }
+        using var prop = ProvingGroundPs3PropSource.TryOpen(source, cancellationToken);
+        if (prop is not null)
+        {
+            var scene = prop.Parse(data, cancellationToken);
+            return new NextGenSceneAssetRoute(scene, "PS3 (Proving Ground prop)", false, false, false)
+            {
+                ProvingGroundPs3PropName = prop.Name,
+                ProvingGroundPs3BaseTextures = loadParkTextures ? prop.LoadTextures(scene, cancellationToken) : null
             };
         }
         return Parse(

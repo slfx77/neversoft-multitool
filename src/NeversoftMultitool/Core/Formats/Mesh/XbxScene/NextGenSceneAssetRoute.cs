@@ -9,7 +9,9 @@ internal sealed record NextGenSceneAssetRoute(
 {
     internal string? ProvingGroundPs3ParkName { get; init; }
     internal bool IsProvingGroundPs3Park => ProvingGroundPs3ParkName is not null;
-    internal MeshChecksumTextureResolver? ProvingGroundPs3ParkTextures { get; init; }
+    internal string? ProvingGroundPs3PropName { get; init; }
+    internal bool IsProvingGroundPs3Prop => ProvingGroundPs3PropName is not null;
+    internal MeshChecksumTextureResolver? ProvingGroundPs3BaseTextures { get; init; }
     internal bool IsProvingGroundXenPark { get; init; }
     internal string? ProvingGroundXenPropName { get; init; }
     internal bool IsProvingGroundXenProp => ProvingGroundXenPropName is not null;

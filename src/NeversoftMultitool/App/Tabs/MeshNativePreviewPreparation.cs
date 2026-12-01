@@ -50,15 +50,20 @@ internal static class MeshNativePreviewPreparation
                 SharedScene = skinScene
             };
         }
-        if (!skaterPngOnly && entry.IsProvingGroundXenProp &&
-            MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } propIdentity &&
-            ProvingGroundXenParkSceneAdapter.TryAdaptProp(document, propIdentity, out var propScene, out unsupportedReason, cancellationToken))
+        if (!skaterPngOnly && entry.IsProvingGroundProp &&
+            MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } propIdentity)
         {
-            return new MeshPreviewResult(null, document.TriangleCount, groups, null, propScene.SourceFormat)
+            var admitted = entry.IsProvingGroundXenProp
+                ? ProvingGroundXenParkSceneAdapter.TryAdaptProp(document, propIdentity, out var propScene, out unsupportedReason, cancellationToken)
+                : ProvingGroundPs3ParkSceneAdapter.TryAdaptProp(document, propIdentity, out propScene, out unsupportedReason, cancellationToken);
+            if (admitted && propScene is not null)
             {
-                SourceDocument = document,
-                SharedScene = propScene
-            };
+                return new MeshPreviewResult(null, document.TriangleCount, groups, null, propScene.SourceFormat)
+                {
+                    SourceDocument = document,
+                    SharedScene = propScene
+                };
+            }
         }
         if ((entry.Thug2XbxPark is not null || entry.Thps4PcPark is not null || entry.PspRemixPark is not null ||
              entry.IsNativeXboxOrPs3Park) &&

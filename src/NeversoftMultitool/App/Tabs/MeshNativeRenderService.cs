@@ -231,7 +231,7 @@ internal static class MeshNativeRenderService
             : MeshConverterTabFileScanner.ScanFile(source, cancellationToken) ??
                 throw new NotSupportedException("The original file or its required companions could not be admitted by the mesh scanner.");
         if (rigidSceneCandidate && entry.Thug2XbxPark is null && entry.Thps4PcPark is null &&
-            !entry.IsNativeXboxOrPs3Park && !entry.IsProvingGroundXenProp)
+            !entry.IsNativeXboxOrPs3Park && !entry.IsProvingGroundProp)
         {
             throw new NotSupportedException(CliHelp.Get("CLI.Console.MeshRender.ParkRequiresMain"));
         }
