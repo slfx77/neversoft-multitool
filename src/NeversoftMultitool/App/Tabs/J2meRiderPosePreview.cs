@@ -106,6 +106,12 @@ internal sealed class J2meRiderPosePreview
         _populating = true;
         try
         {
+            var timeLabel = rider.UsesMilliseconds ? "Models.ThawRider.Milliseconds" : "Models.PgRider.Phase";
+            var facingLabel = rider.UsesMilliseconds ? "Models.ThawRider.AlternateFacing" : "Models.PgRider.Mirror";
+            LiveText.SetKeys(_phase, $"Header={timeLabel};AutomationProperties.Name={timeLabel}");
+            LiveText.SetKeys(_mirror, $"Content={facingLabel}");
+            _phase.Minimum = rider.UsesMilliseconds ? int.MinValue : 0;
+            _phase.Maximum = rider.UsesMilliseconds ? int.MaxValue : ushort.MaxValue;
             ComboBoxItem? initialClip = null;
             foreach (var id in rider.ClipIds)
             {
@@ -137,13 +143,17 @@ internal sealed class J2meRiderPosePreview
 
     internal async Task SaveDisplayedAsync(MeshFileEntry entry, ScopedWindowWorkflowServices status)
     {
-        if (!CanExport(entry) || _displayed is not { } displayed)
+        if (!CanExport(entry) || _displayed is not { } displayed || entry.J2meRider is not { } rider)
+        {
             return;
+        }
 
-        var stem = J2meRiderRows.GetOwnerName(entry.Source);
         var state = displayed.State;
-        var suffix = state.Mirror ? "_mirror" : "";
-        var name = FormattableString.Invariant($"{stem}_rider_clip_{state.ClipId:D3}_phase_{state.Phase:D5}{suffix}");
+        var milliseconds = displayed.Selection.Rider.UsesMilliseconds;
+        var unit = milliseconds ? "ms" : "phase";
+        var alternateSuffix = milliseconds ? "_alt" : "_mirror";
+        var name = FormattableString.Invariant(
+            $"{rider.OwnerName}_rider_clip_{state.ClipId:D3}_{unit}_{state.Phase:D5}{(state.Mirror ? alternateSuffix : "")}");
         var token = displayed.Selection.Token;
         var path = await status.PickSaveFileAsync(name, "PNG image", [".png"], token);
         if (path is null || !ReferenceEquals(_selection, displayed.Selection) || token.IsCancellationRequested)
@@ -221,11 +231,12 @@ internal sealed class J2meRiderPosePreview
 
         ResetPlayback();
         CancelRender();
-        LiveText.Bind(_unavailable, TextBlock.TextProperty, "Models.PgRider.Unavailable");
+        LiveText.Bind(_unavailable, TextBlock.TextProperty,
+            selection.Rider.UsesMilliseconds ? "Models.ThawRider.Unavailable" : "Models.PgRider.Unavailable");
         _displayed = null;
         _updateExport();
         var phase = _phase.Value;
-        if (_clip.SelectedItem is not ComboBoxItem { Tag: int clip } || phase is not (>= 0 and <= 65535) ||
+        if (_clip.SelectedItem is not ComboBoxItem { Tag: int clip } || phase < _phase.Minimum || phase > _phase.Maximum ||
             phase != Math.Truncate(phase) || !selection.Rider.SupportsPhase(clip, (int)phase))
         {
             _preview.Clear();

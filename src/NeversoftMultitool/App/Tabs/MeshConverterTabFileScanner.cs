@@ -119,8 +119,11 @@ internal static class MeshConverterTabFileScanner
                 }
                 continue;
             }
-            foreach (var row in ReadHandsetJarRows(pgLevels, new FileSystemAssetSource(package), inputDir, ct))
+            var jarSource = new FileSystemAssetSource(package);
+            foreach (var row in ReadHandsetJarRows(pgLevels, jarSource, inputDir, ct))
+            {
                 results.Add(row);
+            }
             var hasThawLevels = ThawJ2MeLevelCatalog.ContainsScenes(package, ct);
             if (!(hasThawLevels || P8J2MeFolderLevels.HasSceneInputs(package, ct)) ||
                 sourceOwner.OpenFolderArchive(package, ct, ".jar", ArchiveAssetType.Jar) is not { } jar)
@@ -145,7 +148,11 @@ internal static class MeshConverterTabFileScanner
                 }
 
                 foreach (var level in thawLevels.ReadArchive(jar, primary, nested.FileSystem, ct))
+                {
                     results.Add(J2MeLevelRow(level, null));
+                }
+                AddIfNotNull(results, J2meRiderRows.TryCreateThaw(new ArchiveAssetSource(jar, primary), nested.FileSystem,
+                    jarSource, ct));
             }
         }
         foreach (var level in p8Levels.UnmatchedExtracted)
@@ -157,7 +164,10 @@ internal static class MeshConverterTabFileScanner
             if (sourceOwner.OpenFolderArchive(game, ct, ".0", ArchiveAssetType.Jamdat) is { } archive)
             {
                 foreach (var level in thawLevels.ReadLoose(game, archive.FileSystem, ct))
+                {
                     results.Add(J2MeLevelRow(level, inputDir));
+                }
+                AddIfNotNull(results, J2meRiderRows.TryCreateThaw(new FileSystemAssetSource(game), archive.FileSystem, null, ct));
             }
         }
         foreach (var level in Thps4J2MeLevel2DSource.ReadFolder(inputDir, ct)
@@ -765,6 +775,10 @@ internal static class MeshConverterTabFileScanner
         {
             parkRows.AddRange(thawLevels.ReadLoose(root.ArchivePath, root.FileSystem, ct)
                 .Select(level => J2MeLevelRow(level, null)));
+            if (J2meRiderRows.TryCreateThaw(new FileSystemAssetSource(root.ArchivePath), root.FileSystem, null, ct) is { } looseRider)
+            {
+                parkRows.Add(looseRider);
+            }
         }
         var pending = new Queue<(ArchiveAssetBackend Backend, AssetSource? Package)>();
         pending.Enqueue((root, root.Type == ArchiveAssetType.Jar && root.FileSystem.Parent is null
@@ -849,6 +863,11 @@ internal static class MeshConverterTabFileScanner
                     {
                         parkRows.AddRange(thawLevels.ReadArchive(backend, archiveEntry, nested.FileSystem, ct)
                             .Select(level => J2MeLevelRow(level, null)));
+                        if (package is not null && J2meRiderRows.TryCreateThaw(new ArchiveAssetSource(backend, archiveEntry),
+                                nested.FileSystem, package, ct) is { } thawRider)
+                        {
+                            parkRows.Add(thawRider);
+                        }
                     }
                     if (ReferenceEquals(backend, root))
                     {
