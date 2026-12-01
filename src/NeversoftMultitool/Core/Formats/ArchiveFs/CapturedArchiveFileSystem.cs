@@ -99,7 +99,7 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
     /// <param name="parent">The borrowed original filesystem, retained through admission by its caller.</param>
     /// <param name="entry">The exact primary occurrence; its name retains original platform interpretation.</param>
     /// <param name="cancellationToken">Cancels complete captures and admission, not subsequent child reads.</param>
-    /// <returns>The independently captured child, or null to retain the existing unsupported-input fallback.</returns>
+    /// <returns>The independently captured child, or null if no raw or wrapped table is recognized.</returns>
     /// <remarks>Original bytes are captured and their cursor retired before probing. Wrapped coordinates use
     /// bounded private files; encoded captures retire once those decoded coordinates are admitted. No wrapped
     /// input is published unless the unchanged PAK table probe succeeds. The descriptor-size companion gate,
@@ -129,14 +129,14 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
             bool isRaw;
             using (var probe = new PakArchiveData(primary))
             {
-                isRaw = PakArchive.IsPakTable(probe);
+                isRaw = PakArchive.IsPakTable(probe, entry.Name);
             }
             cancellationToken.ThrowIfCancellationRequested();
             var wrapped = !isRaw;
             var codec = PakArchive.PakWrapperCodec.None;
             if (wrapped)
             {
-                var decoded = TryPreparePakWrapper(primary, cancellationToken);
+                var decoded = TryPreparePakWrapper(primary, entry.Name, cancellationToken);
                 if (decoded.Snapshot is null)
                 {
                     RetirePakInput(owner);
@@ -188,35 +188,37 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
 
     /// <summary>Applies the original Deflate-before-LZSS table admission without container-sized arrays.</summary>
     /// <param name="encoded">The separately retained seekable encoded primary.</param>
+    /// <param name="originalName">The exact primary member name supplying platform-specific entry flags.</param>
     /// <param name="cancellationToken">Cancels decoding, table validation and final admission.</param>
     /// <returns>The accepted owning snapshot and codec, or no snapshot when neither decoded table is recognized.</returns>
     /// <exception cref="IOException">Encoded input, private storage or rejected-stage retirement fails.</exception>
     /// <exception cref="OperationCanceledException">The original admission token is canceled.</exception>
     private static (SeekableInputSnapshot? Snapshot, PakArchive.PakWrapperCodec Codec) TryPreparePakWrapper(
-        Stream encoded, CancellationToken cancellationToken)
+        Stream encoded, string originalName, CancellationToken cancellationToken)
     {
         encoded.Position = 0;
         var decoded = PakDeflateSnapshot.TryCreate(encoded, cancellationToken);
         if (decoded is not null)
         {
-            decoded = ValidatePakSnapshot(decoded, cancellationToken);
+            decoded = ValidatePakSnapshot(decoded, originalName, cancellationToken);
             if (decoded is not null)
             {
                 return (decoded, PakArchive.PakWrapperCodec.Deflate);
             }
         }
         encoded.Position = 0;
-        decoded = ValidatePakSnapshot(PakLzssSnapshot.Create(encoded, cancellationToken), cancellationToken);
+        decoded = ValidatePakSnapshot(PakLzssSnapshot.Create(encoded, cancellationToken), originalName, cancellationToken);
         return (decoded, decoded is null ? PakArchive.PakWrapperCodec.None : PakArchive.PakWrapperCodec.Lzss);
     }
 
     /// <summary>Transfers a decoded snapshot only after its unchanged PAK table probe succeeds.</summary>
     /// <param name="snapshot">The snapshot whose ownership transfers to this validation boundary.</param>
+    /// <param name="originalName">The exact primary member name supplying platform-specific entry flags.</param>
     /// <param name="cancellationToken">Cancels final validation before ownership can leave this boundary.</param>
     /// <returns>The same owning snapshot, or null after complete rejected-stage retirement.</returns>
     /// <exception cref="Exception">Validation or retirement fails, preserving retryable owner markers.</exception>
     private static SeekableInputSnapshot? ValidatePakSnapshot(SeekableInputSnapshot snapshot,
-        CancellationToken cancellationToken)
+        string originalName, CancellationToken cancellationToken)
     {
         var owner = new MediaInputOwner(new ExploreArchiveOwner(snapshot));
         try
@@ -224,7 +226,7 @@ internal sealed class CapturedArchiveFileSystem : ArchiveFileSystemBase
             bool recognized;
             using (var probe = new PakArchiveData(snapshot.Stream))
             {
-                recognized = PakArchive.IsPakTable(probe);
+                recognized = PakArchive.IsPakTable(probe, originalName);
             }
             cancellationToken.ThrowIfCancellationRequested();
             if (recognized)

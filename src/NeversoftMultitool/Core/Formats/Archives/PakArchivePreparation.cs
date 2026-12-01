@@ -98,7 +98,7 @@ internal sealed class PakArchivePreparation : IDisposable, IAsyncDisposable
         {
             _source.Position = 0;
             _data ??= new PakArchiveData(_source);
-            if (PakArchive.IsPakTable(_data))
+            if (PakArchive.IsPakTable(_data, OriginalPath))
             {
                 _isArchive = true;
             }
@@ -111,7 +111,7 @@ internal sealed class PakArchivePreparation : IDisposable, IAsyncDisposable
                 if (_snapshot is not null)
                 {
                     _data = new PakArchiveData(_snapshot.Stream);
-                    if (PakArchive.IsPakTable(_data))
+                    if (PakArchive.IsPakTable(_data, OriginalPath))
                     {
                         _codec = PakArchive.PakWrapperCodec.Deflate;
                         _isArchive = true;
@@ -126,7 +126,7 @@ internal sealed class PakArchivePreparation : IDisposable, IAsyncDisposable
                     _source.Position = 0;
                     _snapshot = PakLzssSnapshot.Create(_source, cancellationToken);
                     _data = new PakArchiveData(_snapshot.Stream);
-                    if (PakArchive.IsPakTable(_data))
+                    if (PakArchive.IsPakTable(_data, OriginalPath))
                     {
                         _codec = PakArchive.PakWrapperCodec.Lzss;
                         _isArchive = true;
