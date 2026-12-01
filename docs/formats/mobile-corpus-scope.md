@@ -5,7 +5,7 @@
 > day makes one build per unmodified package instead of the importer's `(… - Variants)` trees.
 > Redistributor relabels, re-zips and mods are not corpus media.
 
-NMT covers the Tony Hawk series and other games developed by Neversoft. This mobile corpus covers Tony Hawk title families through **Tony Hawk's Proving Ground**, including later ports of those titles and the N-Gage and Zodiac builds. The compatibility matrix records which assets NMT can open, preview and export. [Game compatibility](../game-compatibility.md)
+NMT covers the Tony Hawk series, games Neversoft developed, and games that use a Neversoft-developed engine. This mobile corpus covers Tony Hawk title families through **Tony Hawk's Proving Ground**, including later ports of those titles and the N-Gage and Zodiac builds. The compatibility matrix records which assets NMT can open, preview and export. [Game compatibility](../game-compatibility.md)
 
 ## Title and platform categories
 
@@ -22,7 +22,7 @@ NMT covers the Tony Hawk series and other games developed by Neversoft. This mob
 | Tony Hawk, Tony Hawk 2, and Tony Hawk 3 MeBoy JARs | Excluded / unofficial emulator wrappers | Inspection identified wrappers containing Game Boy ROMs. These repackaged JARs are outside scope and need not be retained. |
 | Pro Skater ZIP containing N-Gage files | Pro Skater / N-Gage | Classify by the files inside the ZIP, preserving the supplied version label. |
 | Pro Skater 4 Zodiac ZIP | Pro Skater 4 / Zodiac | A distinct platform build, separate from J2ME packages. |
-| Disney's Extreme Skate Adventure | Outside project scope | Activision credits Toys for Bob for the console versions and Vicarious Visions for Game Boy Advance. [Activision’s developer credits](https://investor.activisionblizzard.com/static-files/287ac0f5-16d1-467d-9eca-13f635805341#page=1) |
+| Disney's Extreme Skate Adventure | In scope · media pending | Activision identifies *Tony Hawk’s Pro Skater 4* engine technology and credits Toys for Bob for the console versions and Vicarious Visions for Game Boy Advance. [Publisher’s engine and developer credits](https://investor.activisionblizzard.com/static-files/287ac0f5-16d1-467d-9eca-13f635805341#page=1) |
 
 **Tony Hawk: VERT is excluded**, as requested: it is a separate 2009 title beyond Proving Ground. It should not be confused with the older Pro Skater mobile Vert edition. Tony Jaa packages are unrelated and excluded. The unofficial MeBoy wrappers are also excluded; their presence does not establish native J2ME adaptations of Pro Skater 1–3.
 
