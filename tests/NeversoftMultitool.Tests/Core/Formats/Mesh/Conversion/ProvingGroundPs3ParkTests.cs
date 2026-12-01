@@ -71,7 +71,15 @@ public sealed class ProvingGroundPs3ParkTests(TestPaths paths)
             Assert.Equal(0xCBCAF9D1u, main.Entry.PakParentChecksum);
             Assert.Equal(0x7F6765D5u, geometry.Entry.PakFullNameChecksum);
             Assert.Equal(51890, doc.TriangleCount);
-            Assert.Equal(141, shown.Images.Count);
+            Assert.Equal(144, shown.Images.Count);
+            var secondUvMaterial = Assert.Single(native.Scene.Materials, item => item.Checksum == 0x5F6B9F28u);
+            Assert.Equal(1, secondUvMaterial.ProvingGroundDiffuseUv);
+            Assert.Equal(1f, secondUvMaterial.ProvingGroundDiffuseTiling);
+            Assert.Equal(0x0145B3EAu, Assert.Single(secondUvMaterial.Passes).TextureChecksum);
+            var tiledMaterial = Assert.Single(native.Scene.Materials, item => item.Checksum == 0x9C479C0Cu);
+            Assert.Equal(0, tiledMaterial.ProvingGroundDiffuseUv);
+            Assert.Equal(0.75f, tiledMaterial.ProvingGroundDiffuseTiling);
+            Assert.Equal(0x98A70145u, Assert.Single(tiledMaterial.Passes).TextureChecksum);
             var draw = native.Scene.Sectors.SelectMany(s => s.Meshes).ElementAt(115);
             Assert.Equal(0xA4C762B1u, draw.MaterialChecksum);
             Assert.Equal((ushort)0xFFFF, BitConverter.HalfToUInt16Bits((Half)draw.Vertices[6].TexCoord.X));

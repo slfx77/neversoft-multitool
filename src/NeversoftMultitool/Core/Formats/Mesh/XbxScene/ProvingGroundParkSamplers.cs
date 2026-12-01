@@ -24,6 +24,10 @@ internal static class ProvingGroundParkSamplers
         0x10AD1A74 or 0x99E76240 => new(0, 1, 2, 1),
         0x6D5FCB35 or 0x9DDE0964 or 0x9DF83EDE => new(3, 1, 5, 4),
         0x0EA5F65E => new(0, 3, null, 0),
+        // PB Bridge's Default/P0 techniques bind the base diffuse to sampler 0,
+        // with the explicitly declared UV input, tiling vector 2 and color vector 1.
+        0x3FF18AF3 or 0x42AE8545 or 0x8D27DFBA or 0x8FDEBE0D or 0x9F837779 or 0xA699384E => new(0, 0, 2, 1),
+        0xE06B5BF4 => new(0, 1, 2, 1),
         // Env_D_N_S_Decal_3ChkBox_Pass1_Pass2 declares its base independently of the decal layers.
         0x2269508B => new(0, 0, 2, 1),
         // D_S_3ChkBox_Pass0_Pass2 declares the base independently of its second layer.
