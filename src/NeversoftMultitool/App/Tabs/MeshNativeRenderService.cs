@@ -37,6 +37,12 @@ internal static class MeshNativeRenderService
             (selected, inputs) = await CartridgeLevelRenderInput.OpenAsync(path, levelName, cancellationToken).ConfigureAwait(false);
             source = selected.Source;
         }
+        else if (options.LevelName is { } trackName && DhjLevelRows.Select(path, trackName, cancellationToken) is { } track)
+        {
+            selected = track;
+            source = track.Source;
+            inputs = new MediaInputOwner(new ExploreArchiveOwner(source.OpenRead(cancellationToken)));
+        }
         else if (options.LevelName is not null || (options.EntryPath is null && options.SkaterId is null
             && NamedParkRenderInput.IsScenePackage(path)))
         {
@@ -303,7 +309,7 @@ internal static class MeshNativeRenderService
     {
         cancellationToken.ThrowIfCancellationRequested();
         var placedDdm = entry.HasPlacedPsxCompanion && MeshTypeDetector.DetectByName(entry.Source.EntryName).Kind == MeshFileKind.Ddm;
-        if (!entry.IsNdsLevel && !entry.IsNativeXboxOrPs3Park &&
+        if (!entry.IsNdsLevel && entry.DhjLevel is null && !entry.IsNativeXboxOrPs3Park &&
             entry.PspRemixPark is null && entry.Thug2XbxPark is null && entry.Thps4PcPark is null &&
             ((entry.IsLevelContent && !placedDdm && !entry.IsGbaLevel) || MeshGuiRenderPolicy.RequiresNativeCaptureRebuild(placedDdm, entry.IsPakWorldzone,
                 entry.HasSupportedLevelObjectCompanion, entry.SupportsExplicitXbxSkeleton && !entry.IsLaterPs3Skin && !entry.IsLaterXenSkin,
@@ -365,7 +371,8 @@ internal static class MeshNativeRenderService
             appearance.Ambient, appearance.LightIntensity, false,
             hasDffPose || hasRosterClip ? 0 : null, clipTime, 0);
         cancellationToken.ThrowIfCancellationRequested();
-        var captureName = entry.NdsSkater?.Id ?? entry.NamedSkaterId ?? (entry.IsNdsLevel ? entry.FileName : entry.Source.EntryName);
+        var captureName = entry.NdsSkater?.Id ?? entry.NamedSkaterId ??
+            (entry.IsNdsLevel || entry.DhjLevel is not null ? entry.FileName : entry.Source.EntryName);
         if (entry.IsN64Model && options.SkaterId is { } n64Id)
         {
             captureName = n64Id;

@@ -11,19 +11,6 @@ namespace NeversoftMultitool.CLI;
 
 public static class DhjSceneCommand
 {
-    private static readonly IReadOnlyDictionary<string, string> SourceProfile =
-        new Dictionary<string, string>(StringComparer.Ordinal)
-        {
-            ["bi.class"] = "0f37158b605c700276b24fc14acc64ef958b853d74a4f49887770f0e2b059d03",
-            ["bu.class"] = "122cb4071cf21b5953c3ce155b559f89f0566cff4e40102e2348f14748583420",
-            ["ct.class"] = "bdd966fcfeefe6e8ec754b87d89343c66d25d17146dfd1d0eef4a532b68a4074",
-            ["am.class"] = "31ebbe5ab9c070ea3d106c4ebb76439a474b5994b66908590a5e248c708af628",
-            ["f.class"] = "dd32b22713cc1fd593e873f9e78411fa9c754ae956926e01d947cf9b8e42fadf",
-            ["bk.class"] = "f719d3ddf02f148c7e7272e94e508763aadb1bb9599eeae4c03c710a00c615cd",
-            ["af.class"] = "6802336e6c22da8c2c03ae4bda54add8a4377838d07e63f0a2639d5cc0aaa8b5",
-            ["da.class"] = "d72f985a07147f879fbc0366c3ae5241055942fbfcd14ee537e14f41061ad628"
-        };
-
     public static Command Create()
     {
         var strings = CliHelp.Catalog;
@@ -67,7 +54,7 @@ public static class DhjSceneCommand
                 throw new InvalidDataException("DHJ source inventory exceeds 16,384 files or 256 MiB");
             }
 
-            var sourceClasses = ValidateSourceProfile(Read);
+            var sourceClasses = DhjLevelCatalog.ValidateSourceProfile(Read);
 
             var tracks = selectedTrack == null
                 ? inventory.Where(path => Path.GetExtension(path).Equals(".track", StringComparison.OrdinalIgnoreCase))
@@ -191,22 +178,6 @@ public static class DhjSceneCommand
         }
 
         return (bytes, new DhjSceneOutputManifest(name, Hash(bytes), bytes.Length, submitted, saved));
-    }
-
-    internal static Dictionary<string, string> ValidateSourceProfile(Func<string, byte[]?> read)
-    {
-        var classes = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var profile in SourceProfile)
-        {
-            var bytes = read(profile.Key) ?? throw new FileNotFoundException("Missing source-profile class", profile.Key);
-            var hash = Hash(bytes);
-            if (hash != profile.Value)
-            {
-                throw new InvalidDataException($"Unsupported DHJ source revision: {profile.Key}");
-            }
-            classes.Add(profile.Key, hash);
-        }
-        return classes;
     }
 
     private static string Hash(byte[] bytes)

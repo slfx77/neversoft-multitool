@@ -3,12 +3,51 @@ using System.CommandLine;
 using System.Globalization;
 using System.IO.Compression;
 using NeversoftMultitool.CLI;
+using NeversoftMultitool.Core.Formats.Mobile;
 using SharpGLTF.Schema2;
 
 namespace NeversoftMultitool.Tests.CLI;
 
 public sealed class DhjLevelExportCommandTests(TestPaths paths)
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RejectedJarReleasesItsSource(bool hasClassMarker)
+    {
+        var temporary = Directory.CreateTempSubdirectory("nmt-dhj-admission-");
+        try
+        {
+            var input = Path.Combine(temporary.FullName, "candidate.jar");
+            using (var archive = ZipFile.Open(input, ZipArchiveMode.Create))
+            {
+                archive.CreateEntry("data/3d/cn_01.track");
+                if (hasClassMarker)
+                {
+                    archive.CreateEntry("bi.class");
+                }
+            }
+
+            var token = TestContext.Current.CancellationToken;
+            if (hasClassMarker)
+            {
+                var error = Assert.Throws<InvalidDataException>(() => DhjLevelCatalog.TryOpen(input, token));
+                Assert.Contains("Unsupported DHJ source revision", error.Message);
+            }
+            else
+            {
+                Assert.Null(DhjLevelCatalog.TryOpen(input, token));
+            }
+
+            using var reopened = File.Open(input, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            Assert.True(reopened.Length > 0);
+        }
+        finally
+        {
+            temporary.Delete(recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

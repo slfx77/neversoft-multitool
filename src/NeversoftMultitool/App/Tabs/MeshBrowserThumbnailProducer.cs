@@ -181,7 +181,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
             var isDffModel = entry.IsRwDff || entry.IsThps3Skater;
             var n64Skater = entry.N64SkaterId is not null;
             if (!entry.IsShopSkater && entry.NdsSkater is null && !n64Skater && !isDffModel && !staticPsxCandidate &&
-                !PsxSkaterPreview.IsCandidate(entry) && !gbaCandidate && !entry.IsNdsLevel &&
+                !PsxSkaterPreview.IsCandidate(entry) && !gbaCandidate && !entry.IsNdsLevel && entry.DhjLevel is null &&
                 (entry.Format is not ("DDM" or "DDM (placed)") || entry.IsAnimatableCharacter))
             {
                 return Diagnostic(DocumentText.Resource("Models.Thumbnail.UnsupportedFormat"));
@@ -197,7 +197,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
             var nativePending = false;
             try
             {
-                var reference = GetReference(entry, owner);
+                var reference = entry.DhjLevel is null ? GetReference(entry, owner) : null;
                 using var observed = new MeshThumbnailIdentitySource(entry.Source, token);
                 var idleSource = entry.IsRwDff
                     ? Thps3SkaterIdleSource.Resolve(entry.Source, entry.Thps3IdleSource, token)
@@ -316,7 +316,12 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     }
                     recipe += ";" + PortraitFraming.RecipeVersion;
                     ThumbnailCacheKey? key;
-                    if (entry.IsNdsLevel)
+                    if (reference is null)
+                    {
+                        // Track companions are read from the qualified package instead of the thumbnail cache observer.
+                        key = null;
+                    }
+                    else if (entry.IsNdsLevel)
                     {
                         key = _cache?.TryOpen(token) is null ? null :
                             await MeshThumbnailContentKey.ForNdsLevelAsync(entry.Source, reference, recipe, pixels, token)
@@ -327,7 +332,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                         ? null : observed.Complete(reference, recipe, pixels);
                     var colorDomain = prepared.NativeWorldCandidate ? NativeSceneColorDomain.DisplaySrgbOpaque : prepared.ColorDomain;
                     var front = prepared.FacesPositiveZ || isThps3Rest || n64Skater ? Vector3.UnitZ : -Vector3.UnitZ;
-                    var request = CreateRequest(pixels, front, clipTime, framePortrait, isGbaMap,
+                    var request = CreateRequest(pixels, front, clipTime, framePortrait, isGbaMap || entry.DhjLevel is not null,
                         (nativeSource as GbaDhjCourseNativeSource)?.GalleryFrame, nativeSource as NdsLevelNativeSource,
                         colorDomain, prepared.NativeWorldCandidate, schedule?.Digest, textures?.Digest, prepared.DisplayBlends?.Digest,
                         prepared.NativeWorldCandidate ? DdmNativeSceneAdapter.Background(scene) : null);
@@ -515,7 +520,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     /// <param name="front">The admitted source family's normalized front; other static routes retain negative Z.</param>
     /// <param name="clipTime">Time in the selected original clip, or null for rest geometry.</param>
     /// <param name="framePortrait">Optional camera fitted to the selected character's source geometry.</param>
-    /// <param name="isGbaMap">Frames a GBA level overview from above at an isometric angle.</param>
+    /// <param name="levelOverview">Frames a level overview from above at an isometric angle.</param>
     /// <param name="courseOpening">Perspective thumbnail of the original polygon course's opening stretch.</param>
     /// <param name="ndsLevel">DS level whose solid collision surfaces can frame the park.</param>
     /// <param name="colorDomain">Target required by the prepared scene's draw route.</param>
@@ -526,7 +531,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     /// <param name="background">Retained authored linear framebuffer clear, or the existing artwork background.</param>
     /// <returns>A square model-artwork request framed at the sampled pose.</returns>
     private static NativeSceneCaptureRequest CreateRequest(int pixels, Vector3 front, double? clipTime,
-        TryFramePortrait? framePortrait, bool isGbaMap, GbaDhjCourseGalleryFrame? courseOpening,
+        TryFramePortrait? framePortrait, bool levelOverview, GbaDhjCourseGalleryFrame? courseOpening,
         NdsLevelNativeSource? ndsLevel, NativeSceneColorDomain colorDomain, bool sourceDdm,
         string? scheduleDigest, string? textureDigest, string? displayBlendsDigest, Vector3? background)
     {
@@ -565,7 +570,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     throw new InvalidDataException("The model has no frameable geometry.");
                 }
                 if (courseOpening is not null) return courseOpening.Create(bounds, aspect);
-                if (isGbaMap || ndsLevel is not null)
+                if (levelOverview || ndsLevel is not null)
                 {
                     return CameraFraming.Orthographic(bounds, Vector3.One, Vector3.UnitY, aspect, .01);
                 }

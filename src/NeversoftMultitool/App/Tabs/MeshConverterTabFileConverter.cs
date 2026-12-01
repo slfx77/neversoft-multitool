@@ -95,6 +95,11 @@ internal static class MeshConverterTabFileConverter
         CancellationToken cancellationToken = default, Action<string, byte[]>? thps3SourceRead = null,
         bool skaterPngOnly = false, bool animateNdsSelection = false)
     {
+        if (entry.DhjLevel is { } handsetTrack)
+        {
+            return handsetTrack.Prepare(cancellationToken);
+        }
+
         var document = entry.NdsSkater is { } skater ? NdsSkaterModel.BuildSelectionPose(skater, cancellationToken, animateNdsSelection) :
             Parser.Parse(CreateImportRequest(entry, worldzoneTimeOfDay,
             MeshGuiCoordinateScalePolicy.Resolve(entry.IsPakWorldzone, worldzoneScale),
@@ -145,6 +150,7 @@ internal static class MeshConverterTabFileConverter
     /// <exception cref="ArgumentException">An archive row does not belong to its retained owner.</exception>
     internal static string? GetNativeSourceIdentity(MeshFileEntry entry)
     {
+        if (entry.DhjLevel is { } handsetTrack) return handsetTrack.Identity;
         if (entry.ScannedSkaterIdentity is { } skaterIdentity) return skaterIdentity;
         var suffix = (entry.NamedSkaterId ?? entry.NdsSkater?.Id) is { } id ? "::skater/" + id : string.Empty;
         if (entry.Source is ArchiveAssetSource archive && entry.SourceLifetime is { } owner)
@@ -191,6 +197,18 @@ internal static class MeshConverterTabFileConverter
         Action<MeshExportResult>? onPublished = null,
         CancellationToken cancellationToken = default)
     {
+        if (entry.DhjLevel is { } handsetTrack)
+        {
+            return handsetTrack.Export(new MeshExportRequest
+            {
+                OutputDirectory = outputDir,
+                OutputStem = outputStem,
+                Format = outputFormat,
+                BlenderHelperPath = blenderHelperPath,
+                CancellationToken = cancellationToken
+            }, onPublished);
+        }
+
         var effectiveWorldzoneScale = MeshGuiCoordinateScalePolicy.Resolve(
             entry.IsPakWorldzone, worldzoneScale);
         var document = entry.NdsSkater is { } skater ? NdsSkaterModel.Build(skater, cancellationToken) : Parser.Parse(CreateImportRequest(

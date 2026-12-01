@@ -994,7 +994,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             await _viewer.ClearAsync();
             RequireCurrent(request, token);
             _viewer.SetInfo("No geometry in this file");
-            _viewer.SetError(request.Result?.Error);
+            _viewer.SetError(request.Result?.Error ?? request.NativeFailure?.Message);
             return;
         }
         await _viewer.InitializeAsync();
