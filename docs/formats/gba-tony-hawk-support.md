@@ -34,6 +34,26 @@ as an empty scene.
 
 ## Practical routes
 
+List the characters from a supported retail Game Boy Advance cartridge or its
+install folder with `mesh skater`. The lists contain 15 THPS2 skaters, 16 THPS3
+skaters, 18 THPS4 skaters, 17 Underground skaters, 10 Underground 2 skaters,
+8 American Sk8land skaters, and 24 indexed Downhill Jam riders. Downhill Jam
+labels its resources by rider index, with separate pro and custom entries.
+Use the ID printed in the first column. If an install folder contains more
+than one supported GBA roster, select the cartridge file directly.
+
+```text
+NeversoftMultitool mesh skater game.gba
+NeversoftMultitool mesh skater game.gba 11_elissa_steamer --format glb -o skaters
+NeversoftMultitool mesh skater game.gba 11_elissa_steamer --format blend -o skaters
+NeversoftMultitool mesh-render game.gba --skater 11_elissa_steamer -o previews
+```
+
+The examples select Elissa from THPS3. The named route uses that cartridge's
+default exported pose and the selected character's original outfit. The PNG
+command is available on Windows. For a specific GBA animation, use the carved
+model entry and the animation options below.
+
 Render the authored 2D level surfaces directly from a THPS2-through-Sk8land
 ROM:
 

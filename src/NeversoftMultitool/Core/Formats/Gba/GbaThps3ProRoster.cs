@@ -17,7 +17,7 @@ public static class GbaThps3ProRoster
     public sealed record Pro(int Index, string Name, int RecordOffset, int PartListAddress, int DeckRow,
         int DeckChoice, byte MaterialGroupMask)
     {
-        public string EntryName => $"models/{Index:D2}_{GbaLevelCarver.Slug(Name)}.chr.gba";
+        public string EntryName => GbaLevelCarver.SkaterEntryPath(Index, Name);
 
         // 08020148 selects bit (face byte +11 minus one), for both the body and board.
         public bool DrawsFace(GbaThps3RiderModel.Face face) =>

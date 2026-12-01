@@ -295,7 +295,7 @@ public static class GbaLevelCarver
 
                 foreach (var pro in GbaThps4ProRoster.Read(rom))
                 {
-                    result.Add(($"models/{pro.Index:D2}_{Slug(pro.Name)}.chr.gba",
+                    result.Add((SkaterEntryPath(pro.Index, pro.Name),
                         rom.AsSpan(pro.RecordOffset, GbaThps4ProRoster.RecordSize).ToArray()));
                 }
 
@@ -320,7 +320,7 @@ public static class GbaLevelCarver
                 {
                     if (s3D.Any(model => model.Offset == pro.ModelOffset && model.Parts.Count > 1))
                     {
-                        result.Add(($"models/{pro.Index:D2}_{Slug(pro.Name)}.chr.gba",
+                        result.Add((SkaterEntryPath(pro.Index, pro.Name),
                             rom.AsSpan(pro.RecordOffset, GbaS3DProRoster.RecordSize).ToArray()));
                     }
                 }
@@ -360,7 +360,7 @@ public static class GbaLevelCarver
                     continue;
                 }
 
-                result.Add(($"models/{i:D2}_{Slug(name)}.chr.gba",
+                result.Add((SkaterEntryPath(i, name),
                     rom.AsSpan(record, GbaSkaterModel.CharacterRecordSize).ToArray()));
             }
 
@@ -446,6 +446,8 @@ public static class GbaLevelCarver
 
         return end > start ? Encoding.ASCII.GetString(rom[start..end]) : null;
     }
+
+    internal static string SkaterEntryPath(int index, string name) => $"models/{index:D2}_{Slug(name)}.chr.gba";
 
     internal static string Slug(string name)
     {

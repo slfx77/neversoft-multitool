@@ -68,9 +68,20 @@ internal static class MeshNativeRenderService
             retainedInstallation = installation;
         }
         else if (options.SkaterId is { } dsId && options.EntryPath is null &&
-                 MeshRenderCommand.IsNdsRosterInput(path, cancellationToken))
+                 MeshRenderCommand.IsNdsRosterInput(path, cancellationToken) &&
+                 TryOpenNdsSkater(path, dsId, cancellationToken) is { } dsSkater)
         {
-            (selected, inputs) = OpenNdsSkater(path, dsId, cancellationToken);
+            (selected, inputs) = dsSkater;
+            source = selected.Source;
+        }
+        else if (options.SkaterId is { } gbaId && options.EntryPath is null &&
+                 GbaSkaterRoster.HasCandidate(path, cancellationToken))
+        {
+            if (options.AnimationTimeSeconds is not null)
+            {
+                throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.GbaSkaterStaticPose"), nameof(options));
+            }
+            (selected, inputs) = GbaSkaterRenderInput.Open(path, gbaId, cancellationToken);
             source = selected.Source;
         }
         else if (options.SkaterId is { } n64Id && options.EntryPath is null &&
@@ -80,6 +91,11 @@ internal static class MeshNativeRenderService
             (selected, inputs, var canonicalId) = N64SkaterRenderInput.Open(cartridge, n64Id, cancellationToken);
             source = selected.Source;
             options = options with { SkaterId = canonicalId };
+        }
+        else if (options.SkaterId is not null && options.EntryPath is null &&
+                 (Directory.Exists(path) || path.EndsWith(".nds", StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidDataException(CliHelp.Get("CLI.MeshSkater.MissingNdsRoster"));
         }
         else if (options.EntryPath is { } entryPath)
         {
@@ -162,13 +178,15 @@ internal static class MeshNativeRenderService
         }
     }
 
-    private static (MeshFileEntry Row, MediaInputOwner Inputs) OpenNdsSkater(string path, string id,
+    private static (MeshFileEntry Row, MediaInputOwner Inputs)? TryOpenNdsSkater(string path, string id,
         CancellationToken token)
     {
-        return NdsCartridgeInputs.Run(inputs =>
+        return NdsCartridgeInputs.Run<(MeshFileEntry, MediaInputOwner)?>(inputs =>
         {
-            var roster = NdsSkaterRoster.Open(path, inputs, token)
-                ?? throw new InvalidDataException(CliHelp.Get("CLI.MeshSkater.MissingNdsRoster"));
+            if (NdsSkaterRoster.Open(path, inputs, token) is not { } roster)
+            {
+                return null;
+            }
             var actor = roster.Select(id);
             var row = NdsSkaterRows.Create(actor, Directory.Exists(path) ? path : null)
                 ?? throw new InvalidDataException(CliHelp.Format("CLI.Console.MeshRender.NdsMissingSelectionPose", actor.Id));
