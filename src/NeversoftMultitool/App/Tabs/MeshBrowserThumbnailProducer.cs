@@ -179,7 +179,9 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
             var staticPsxCandidate = entry.IsPsx && !entry.IsLevelContent && !entry.IsAnimatableCharacter;
             var gbaCandidate = entry.IsGbaLevel || entry.IsGbaModel && !entry.IsLevelContent;
             var isDffModel = entry.IsRwDff || entry.IsThps3Skater;
-            if (!entry.IsShopSkater && entry.NdsSkater is null && !isDffModel && !staticPsxCandidate && !PsxSkaterPreview.IsCandidate(entry) && !gbaCandidate && !entry.IsNdsLevel &&
+            var n64Skater = entry.N64SkaterId is not null;
+            if (!entry.IsShopSkater && entry.NdsSkater is null && !n64Skater && !isDffModel && !staticPsxCandidate &&
+                !PsxSkaterPreview.IsCandidate(entry) && !gbaCandidate && !entry.IsNdsLevel &&
                 (entry.Format is not ("DDM" or "DDM (placed)") || entry.IsAnimatableCharacter))
             {
                 return Diagnostic(DocumentText.Resource("Models.Thumbnail.UnsupportedFormat"));
@@ -204,7 +206,8 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     [(Thps3SkaterIdleSource.ClipName, SkaFile.Parse(observed.ReadAnimation(idleSource)))];
                 var prepared = MeshConverterTabFileConverter.PreparePreview(entry,
                     includeLevelObjects: false, includeCollisionOverlay: false, preferNative: true,
-                    preparationSource: entry.IsNdsLevel ? entry.Source : observed, encodeCompatibility: false, preferNativeWorld: true,
+                    preparationSource: entry.IsNdsLevel || n64Skater ? entry.Source : observed,
+                    encodeCompatibility: false, preferNativeWorld: true,
                     skaAnimations: idle, gbaInspectionLight: MeshPreviewLighting.SkaterKey, cancellationToken: token,
                     thps3SourceRead: entry.IsThps3Skater ? observed.ObserveOutfitInput : null);
                 var scene = prepared.SharedScene;
@@ -301,6 +304,10 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                         recipe = "nmt-sk8land-ds-selection-66;frame0;portrait;nearest";
                         framePortrait = dsPortrait.TryFrame;
                     }
+                    if (entry.N64SkaterId is { } outfitId)
+                    {
+                        framePortrait = new N64SkaterPortrait(outfitId).TryFrame;
+                    }
                     var schedule = prepared.NativeWorldCandidate ? Rendering.DdmNativeSceneProgram.CreateSchedule(scene) : null;
                     var textures = prepared.NativeWorldCandidate ? Rendering.DdmNativeSceneProgram.CreateTextures(scene) : null;
                     if (prepared.NativeWorldCandidate)
@@ -315,11 +322,11 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                             await MeshThumbnailContentKey.ForNdsLevelAsync(entry.Source, reference, recipe, pixels, token)
                                 .ConfigureAwait(false);
                     }
-                    // Windows outfits read multiple loose files outside the observed source.
-                    // Reuse the gallery tile for this scan; its roster file alone cannot identify a saved thumbnail.
-                    else key = prepared.HasShopIdle || entry.NdsSkater is not null ? null : observed.Complete(reference, recipe, pixels);
+                    // These outfits use companions outside the observed source. Reuse the gallery tile for this scan.
+                    else key = prepared.HasShopIdle || entry.NdsSkater is not null || n64Skater
+                        ? null : observed.Complete(reference, recipe, pixels);
                     var colorDomain = prepared.NativeWorldCandidate ? NativeSceneColorDomain.DisplaySrgbOpaque : prepared.ColorDomain;
-                    var front = prepared.FacesPositiveZ || isThps3Rest ? Vector3.UnitZ : -Vector3.UnitZ;
+                    var front = prepared.FacesPositiveZ || isThps3Rest || n64Skater ? Vector3.UnitZ : -Vector3.UnitZ;
                     var request = CreateRequest(pixels, front, clipTime, framePortrait, isGbaMap,
                         (nativeSource as GbaDhjCourseNativeSource)?.GalleryFrame, nativeSource as NdsLevelNativeSource,
                         colorDomain, prepared.NativeWorldCandidate, schedule?.Digest, textures?.Digest, prepared.DisplayBlends?.Digest,

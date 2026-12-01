@@ -25,6 +25,8 @@ internal static class ActorThumbnailExport
         // A selected disc or package is the sole roster source, even if a loose copy is beside it.
         var selectedFile = File.Exists(install);
         var selectedDs = selectedFile && Path.GetExtension(install).Equals(".nds", StringComparison.OrdinalIgnoreCase);
+        var selectedGba = selectedFile && Path.GetExtension(install).Equals(".gba", StringComparison.OrdinalIgnoreCase);
+        var selectedN64 = selectedFile && Path.GetExtension(install).Equals(".z64", StringComparison.OrdinalIgnoreCase);
         var wasteland = ThawXenSkaterCatalog.Find(install, token);
         var project8 = P8SkaterCatalog.Find(install, token);
         var underground = Thug2XbxSkaterCatalog.Read(install, token);
@@ -32,7 +34,7 @@ internal static class ActorThumbnailExport
         var remixData = PspRemixSkaterPortraits.FindData(install);
         var remixDisc = PspRemixParkPaths.FindDisc(install);
         string? selectedProfile = null;
-        if (selectedDs)
+        if (selectedDs || selectedGba || selectedN64)
             selectedProfile = Path.GetFullPath(install);
         else if (selectedFile)
             selectedProfile = project8?.ProfilePath ?? wasteland?.ProfilePath ?? underground?.PhysicalSource
@@ -43,7 +45,7 @@ internal static class ActorThumbnailExport
             return 1;
         }
         var folderPath = selectedProfile is null ? install : Path.GetDirectoryName(selectedProfile)!;
-        if (selectedFile && !selectedDs && ps2Shop is not null &&
+        if (selectedFile && !selectedDs && !selectedGba && !selectedN64 && ps2Shop is not null &&
             Thps3SkaterRows.Classify(ps2Shop, Path.GetFileName(ps2Shop)) is { Layout: not Thps3SkaterRows.Layout.Disc } ps2Candidate)
         {
             folderPath = ps2Candidate.Installation;
@@ -57,6 +59,15 @@ internal static class ActorThumbnailExport
         if (selectedDs)
         {
             rows = ReadDsSkaters(selectedProfile!, folderPath, owner, token).ToList();
+        }
+        else if (selectedGba)
+        {
+            rows = GbaMeshRows.ScanFolderCartridges([selectedProfile!], folderPath, owner, static () => { }, token,
+                namedSkatersOnly: true).ToList();
+        }
+        else if (selectedN64)
+        {
+            rows = N64SkaterRows.ReadCartridge(selectedProfile!, folderPath, owner, token).ToList();
         }
         else if ((remixData is not null || remixDisc is not null) &&
             RemixPortraits(remixData, remixDisc, owner, token) is { Count: > 0 } portraits)
@@ -132,7 +143,7 @@ internal static class ActorThumbnailExport
             return artworkId;
         }
         var fileName = row.PsxSkater?.GameplayFile ?? PsxSkaterSelectPose.GetGameplayFileName(row.FileName) ?? row.FileName;
-        return row.NdsSkater?.Id ?? row.NamedSkaterId ?? MeshTypeDetector.GetStem(fileName);
+        return row.NdsSkater?.Id ?? row.N64SkaterId ?? row.NamedSkaterId ?? MeshTypeDetector.GetStem(fileName);
     }
 
     private static List<MeshFileEntry> RemixPortraits(string? data, string? disc,
@@ -171,6 +182,11 @@ internal static class ActorThumbnailExport
             if (name.EndsWith(".nds", StringComparison.OrdinalIgnoreCase))
             {
                 rows.AddRange(ReadDsSkaters(path, install, owner, token));
+                continue;
+            }
+            if (name.EndsWith(".z64", StringComparison.OrdinalIgnoreCase))
+            {
+                rows.AddRange(N64SkaterRows.ReadCartridge(path, install, owner, token));
                 continue;
             }
             if (name.Equals("qb.pak.xen", StringComparison.OrdinalIgnoreCase))

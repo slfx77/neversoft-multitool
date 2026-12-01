@@ -181,14 +181,7 @@ internal static class MeshConverterTabFileScanner
 
         foreach (var path in buckets.N64Cartridges)
         {
-            ct.ThrowIfCancellationRequested();
-            if (!N64SkaterRows.IsSupported(path) ||
-                sourceOwner.OpenFolderArchive(path, ct, ".z64", ArchiveAssetType.N64) is not { } cartridge)
-            {
-                continue;
-            }
-
-            foreach (var row in N64SkaterRows.Read(cartridge, inputDir, ct).Values)
+            foreach (var row in N64SkaterRows.ReadCartridge(path, inputDir, sourceOwner, ct))
             {
                 results.Add(row);
                 Report();
@@ -1280,7 +1273,7 @@ internal static class MeshConverterTabFileScanner
     }
 
     internal static MeshFileEntry? ScanN64ModelFile(AssetSource source, string displayPath, string rootDir,
-        string? browserName = null, string? relativePath = null)
+        string? browserName = null, string? relativePath = null, string? skaterId = null)
     {
         try
         {
@@ -1302,6 +1295,7 @@ internal static class MeshConverterTabFileScanner
                 RelativePath = relativePath ?? MakeRelativePath(displayPath, rootDir),
                 Format = "N64",
                 BrowserName = browserName,
+                N64SkaterId = skaterId,
                 ObjectCount = shell.Objects.Count,
                 MeshCount = meshes.Count,
                 PsxIsSuperModel = shell.IsSuperModel,

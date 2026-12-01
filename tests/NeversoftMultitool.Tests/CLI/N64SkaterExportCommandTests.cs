@@ -159,6 +159,47 @@ public sealed class N64SkaterExportCommandTests(TestPaths paths)
         Assert.Empty(adapted.Animations);
     }
 
+    [CorpusTheory]
+    [InlineData("hawk2", "n64_0000_part015")]
+    [InlineData("cab", "n64_0000_part012")]
+    public void RetailPortraitKeepsTheSourceCrownInFrameAndFacesTheCamera(string outfitId, string headMesh)
+    {
+        var cartridge = paths.FindSampleFile("Tony Hawk's Pro Skater 2 (2001-8-21, N64 - Final)",
+            "Tony Hawk's Pro Skater 2 (USA).z64");
+        Assert.SkipWhen(cartridge is null, "Retail THPS2 Nintendo 64 cartridge unavailable.");
+        var token = TestContext.Current.CancellationToken;
+        var archive = ArchiveAssetBackend.TryOpen(cartridge);
+        Assert.NotNull(archive);
+        using var fileSystem = archive.FileSystem;
+        var actor = Assert.Single(Thps2N64SkaterCatalog.Read(archive, token), entry => entry.Id == outfitId);
+        var document = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = actor.Source,
+            FileName = actor.Source.EntryName,
+            OutputStem = actor.Id,
+            SourceKind = ModelSourceKind.N64Model,
+            CancellationToken = token
+        });
+        Assert.True(N64StaticSceneAdapter.TryAdapt(document, actor.Source.DisplayName, out var scene, out var reason, token), reason);
+        var evaluator = new ScenePoseEvaluator(scene, token);
+        var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, token);
+        evaluator.EvaluateRest(pose, token);
+        var bounds = ScenePoseBounds.Measure(pose, token);
+        Assert.NotNull(bounds);
+        Assert.True(new N64SkaterPortrait(outfitId).TryFrame(pose, bounds, 1f, out var frame, token));
+        Assert.True(Vector3.Dot(-frame.Pose.Forward, Vector3.UnitZ) > .9f);
+
+        var crown = float.NegativeInfinity;
+        for (var index = 0; index < pose.Instances.Count; index++)
+        {
+            if (scene.Meshes[pose.Instances[index].MeshIndex].Name != headMesh)
+                continue;
+            foreach (var point in pose.GetWorldPositions(index).Span)
+                crown = MathF.Max(crown, SkaterPortraitCamera.Project(frame.Pose, point).Y);
+        }
+        Assert.InRange(crown / frame.Lens.VerticalExtent, .39f, .44f);
+    }
+
     private static async Task<(int Code, string Output, string Error)> Run(params string[] args)
     {
         var parsed = Program.BuildRootCommand().Parse(["mesh", "skater", .. args]);
