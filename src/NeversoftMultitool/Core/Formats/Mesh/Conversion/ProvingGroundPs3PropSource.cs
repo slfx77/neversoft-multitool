@@ -7,45 +7,15 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>Resolves an individual retail PS3 prop selected in its original primary PAK.</summary>
 internal sealed class ProvingGroundPs3PropSource : IDisposable
 {
-    private const uint ModelType = 0x9BCC234D;
     private const uint ModelVramType = 0x66AEDA37;
     private const uint TextureVramType = 0xEA151F1C;
 
-    private static readonly Ps3ParkPackage.Profile[] Props =
-    [
-        new("Small Kicker", "rigger_pieces", ModelType, 0xE4F0D254, 0xE01D52F1, ModelVramType, TextureVramType, ".mdl.ps3")
+    private static readonly Ps3ParkPackage.Profile[] Props = ProvingGroundWarehouseProp.All.Select(static prop =>
+        new Ps3ParkPackage.Profile(prop.Name, prop.PackageStem, ProvingGroundWarehouseProp.ModelType, prop.ModelKey,
+            prop.TextureParentKey, ModelVramType, TextureVramType, ".mdl.ps3")
         {
-            Prop = new(0x485761B1, 0xF4C6AF97, 0x19922B2E, 0x9529EE05)
-        },
-        new("Bridge Barrier", "crib_objects", ModelType, 0x4F126612, 0, ModelVramType, TextureVramType, ".mdl.ps3")
-        {
-            Prop = new(0x67D31144, 0x5F241BD1, 0xB2709F68, 0x3ECB5A43)
-        },
-        new("Water Wood", "crib_objects", ModelType, 0xEB363566, 0, ModelVramType, TextureVramType, ".mdl.ps3")
-        {
-            Prop = new(0x62D14043, 0xFB0048A5, 0x1654CC1C, 0x9AEF0937)
-        },
-        new("Girder", "crib_objects", ModelType, 0xF98D6482, 0, ModelVramType, TextureVramType, ".mdl.ps3")
-        {
-            Prop = new(0xB1DB4C2F, 0xE9BB1941, 0x04EF9DF8, 0x885458D3)
-        },
-        new("QP Barrier", "crib_objects", ModelType, 0xA79FC35F, 0, ModelVramType, TextureVramType, ".mdl.ps3")
-        {
-            Prop = new(0xDA6EE3A9, 0xB7A9BE9C, 0x5AFD3A25, 0xD646FF0E)
-        },
-        new("PB Natas", "crib_objects", ModelType, 0xF30E2F0F, 0, ModelVramType, TextureVramType, ".mdl.ps3")
-        {
-            Prop = new(0x5EDE99A7, 0xE33852CC, 0x0E6CD675, 0x82D7135E)
-        },
-        new("Slums Dumpster", "crib_objects", ModelType, 0x2B960695, 0, ModelVramType, TextureVramType, ".mdl.ps3")
-        {
-            Prop = new(0x5C411F66, 0x3BA07B56, 0xD6F4FFEF, 0x5A4F3AC4)
-        },
-        new("Camera Stand", "rigger_pieces", ModelType, 0xD5E27019, 0xE01D52F1, ModelVramType, TextureVramType, ".mdl.ps3")
-        {
-            Prop = new(0x0B65F9BB, 0xC5D40DDA, 0x28808963, 0xA43B4C48, EmptyLocalTextures: true)
-        }
-    ];
+            Prop = new(prop.NameKey, prop.TextureKey, prop.Vram.GeometryKey, prop.Vram.TextureKey, prop.Vram.EmptyLocalTextures)
+        }).ToArray();
 
     private readonly Ps3ParkPackage _resources;
 
@@ -93,7 +63,7 @@ internal sealed class ProvingGroundPs3PropSource : IDisposable
     private static Ps3ParkPackage.Profile? GetProfile(ArchiveAssetBackend backend, ArchiveEntry entry)
     {
         if (backend.Type != ArchiveAssetType.Pak || backend.FileSystem.Parent is not null ||
-            entry.PakTypeHash != ModelType || entry.PakAssetChecksum != 0 || entry.PakFlags != 0)
+            entry.PakTypeHash != ProvingGroundWarehouseProp.ModelType || entry.PakAssetChecksum != 0 || entry.PakFlags != 0)
         {
             return null;
         }

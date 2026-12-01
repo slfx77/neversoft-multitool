@@ -89,21 +89,27 @@ internal static class ProvingGroundXenParkSource
             var usedMaterials = scene.Sectors.SelectMany(sector => sector.Meshes).Select(mesh => mesh.MaterialChecksum).ToHashSet();
             var required = scene.Materials.Where(material => usedMaterials.Contains(material.Checksum))
                 .SelectMany(material => material.Passes).Select(pass => pass.TextureChecksum).Where(key => key != 0).ToHashSet();
-            var textures = NextGenTexFile.ReadXenonSelection(ZoneTextures.ReadBytes(), required, token);
-            required.ExceptWith(textures.Select(texture => texture.Checksum));
-            if (required.Count != 0)
-            {
-                var environmentTextures = NextGenTexFile.ReadXenonSelection(ReadEnvironmentBank(EnvironmentPackage, token), required, token);
-                textures.AddRange(environmentTextures);
-                required.ExceptWith(environmentTextures.Select(texture => texture.Checksum));
-            }
-            if (required.Count != 0)
-            {
-                throw new InvalidDataException($"The original Skate Lounge banks lack diffuse texture {required.First():X8}.");
-            }
-            return NextGenSkinTextures.FromDecoded(new Ps2TexResult(textures))
-                ?? throw new InvalidDataException("The Skate Lounge diffuse texture bindings are incomplete.");
+            return LoadBaseTextures(Name, ZoneTextures, EnvironmentPackage, required, token);
         }
+    }
+
+    internal static MeshChecksumTextureResolver LoadBaseTextures(string name, ArchiveAssetSource localBank,
+        string? environmentPackage, HashSet<uint> required, CancellationToken token)
+    {
+        var textures = NextGenTexFile.ReadXenonSelection(localBank.ReadBytes(), required, token);
+        required.ExceptWith(textures.Select(static texture => texture.Checksum));
+        if (required.Count != 0 && environmentPackage is not null)
+        {
+            var environmentTextures = NextGenTexFile.ReadXenonSelection(ReadEnvironmentBank(environmentPackage, token), required, token);
+            textures.AddRange(environmentTextures);
+            required.ExceptWith(environmentTextures.Select(static texture => texture.Checksum));
+        }
+        if (required.Count != 0)
+        {
+            throw new InvalidDataException($"The original Xbox 360 texture banks for {name} lack diffuse texture {required.First():X8}.");
+        }
+        return NextGenSkinTextures.FromDecoded(new Ps2TexResult(textures))
+            ?? throw new InvalidDataException($"The Xbox 360 diffuse texture bindings for {name} are incomplete.");
     }
 
     private static byte[] ReadEnvironmentBank(string path, CancellationToken token)

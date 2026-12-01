@@ -60,7 +60,7 @@ internal static class NextGenSceneAssetRouter
             var (scene, textures) = xenProp.Read(data, loadParkTextures, cancellationToken);
             return new NextGenSceneAssetRoute(scene, "Xbox 360 (Proving Ground prop)", false, false, false)
             {
-                ProvingGroundXenPropName = ProvingGroundXenPropSource.Name,
+                ProvingGroundXenPropName = xenProp.Name,
                 ProvingGroundXenBaseTextures = textures
             };
         }

@@ -92,11 +92,13 @@ public sealed class ProvingGroundXenParkMaterialTests(TestPaths paths)
         Assert.Equal(0x9B78A861u, Assert.Single(natas.Passes).TextureChecksum);
     }
 
-    [CorpusFact]
-    public void PbNatasRetainsTheTypedOwnerAndBothTexturesInNativePreparation()
+    [CorpusTheory]
+    [InlineData("crib_objects", 6)]
+    [InlineData("rigger_pieces", 2)]
+    public void WarehousePropsRetainTypedOwnersAndTexturesInNativePreparation(string packageName, int count)
     {
         var data = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Proving Ground (2007-8-30, X360 - Final)", "DATA");
-        var package = Path.Combine(data, "COMPRESSED", "PAK", "crib_objects.pak.xen");
+        var package = Path.Combine(data, "COMPRESSED", "PAK", packageName + ".pak.xen");
         Assert.SkipWhen(!File.Exists(package) || !ProvingGroundXenPropSource.IsInstallPackage(package),
             "Retail Xbox 360 Warehouse props and material library required.");
         var archive = ArchiveAssetBackend.TryOpen(package);
@@ -104,30 +106,50 @@ public sealed class ProvingGroundXenParkMaterialTests(TestPaths paths)
         using var owner = archive.FileSystem;
         var token = TestContext.Current.CancellationToken;
 
-        var model = ProvingGroundXenPropSource.FindModel(archive, token);
-        Assert.NotNull(model);
-        Assert.Equal(0xF30E2F0Fu, model.Entry.PakFullNameChecksum);
-        var prop = ProvingGroundXenPropSource.Resolve(model, token);
-        Assert.NotNull(prop);
-        Assert.Equal(0xE33852CCu, prop.TextureBank.Entry.PakFullNameChecksum);
-        Assert.Same(model.Backend.FileSystem, prop.TextureBank.Backend.FileSystem);
-        Assert.Null(ProvingGroundXenPropSource.Resolve(prop.TextureBank, token));
-
-        var document = new MeshModelParser().Parse(new MeshImportRequest
+        var shapes = new Dictionary<uint, (string Name, int Triangles, int Draws)>
         {
-            Source = model,
-            FileName = model.EntryName,
-            OutputStem = "pb_natas",
-            SourceKind = ModelSourceKind.XbxScene,
-            CancellationToken = token
-        });
-        Assert.True(Assert.IsType<XbxSceneNativeSource>(document.NativeSource).IsProvingGroundXenProp);
-        Assert.Equal(92, document.TriangleCount);
-        Assert.Equal(new uint?[] { 0x9B78A861u, 0xD83A846Cu },
-            document.Textures.Select(static texture => texture.NativeChecksum).Order());
-        Assert.True(ProvingGroundXenParkSceneAdapter.TryAdaptProp(document, model.DisplayName, out var scene,
-            out var reason, token), reason);
-        Assert.NotNull(scene);
-        Assert.Equal(2, scene.Images.Count);
+            [0xE4F0D254] = ("Small Kicker", 174, 2),
+            [0x4F126612] = ("Bridge Barrier", 20, 3),
+            [0xEB363566] = ("Water Wood", 464, 1),
+            [0xF98D6482] = ("Girder", 42, 1),
+            [0xA79FC35F] = ("QP Barrier", 38, 1),
+            [0xF30E2F0F] = ("PB Natas", 92, 2),
+            [0x2B960695] = ("Slums Dumpster", 125, 5),
+            [0xD5E27019] = ("Camera Stand", 285, 2)
+        };
+        var models = ProvingGroundXenPropSource.FindModels(archive, token).ToArray();
+        Assert.Equal(count, models.Length);
+        foreach (var model in models)
+        {
+            var expected = shapes[model.Entry.PakFullNameChecksum];
+            var prop = ProvingGroundXenPropSource.Resolve(model, token);
+            Assert.NotNull(prop);
+            Assert.Equal(expected.Name, prop.Name);
+            Assert.Equal(model.Entry.PakParentChecksum, prop.TextureBank.Entry.PakFullNameChecksum);
+            Assert.Same(model.Backend.FileSystem, prop.TextureBank.Backend.FileSystem);
+            Assert.Null(ProvingGroundXenPropSource.Resolve(prop.TextureBank, token));
+
+            var document = new MeshModelParser().Parse(new MeshImportRequest
+            {
+                Source = model,
+                FileName = model.EntryName,
+                OutputStem = expected.Name,
+                SourceKind = ModelSourceKind.XbxScene,
+                CancellationToken = token
+            });
+            Assert.True(Assert.IsType<XbxSceneNativeSource>(document.NativeSource).IsProvingGroundXenProp);
+            Assert.Equal(expected.Triangles, document.TriangleCount);
+            Assert.True(ProvingGroundXenParkSceneAdapter.TryAdaptProp(document, model.DisplayName, out var scene,
+                out var reason, token), reason);
+            Assert.NotNull(scene);
+            var draws = scene.Meshes.SelectMany(static mesh => mesh.Primitives).ToArray();
+            Assert.Equal(expected.Draws, draws.Length);
+            Assert.All(draws, draw => Assert.NotNull(scene.Materials[draw.MaterialIndex!.Value].Texture));
+            if (expected.Name == "PB Natas")
+            {
+                Assert.Equal(new uint?[] { 0x9B78A861u, 0xD83A846Cu },
+                    document.Textures.Select(static texture => texture.NativeChecksum).Order());
+            }
+        }
     }
 }
