@@ -2,7 +2,7 @@
 
 <!-- game-compatibility:begin -->
 
-**The target is Supported for every applicable game build and media type, alongside the six framework milestones.** Ratings cover NMT’s normal product workflows. The inventory covers Tony Hawk titles and other games developed by Neversoft. It lists 197 builds, with media available for 196 across 58 game/platform combinations. Each handset package, demo, prototype and revision has its own row.
+**The target is Supported for every applicable game build and media type, alongside the six framework milestones.** Ratings cover NMT’s normal product workflows. The inventory covers Tony Hawk titles, games Neversoft developed, and games that use a Neversoft-developed engine. Media is available for 199 builds across 59 game/platform combinations. Each catalogued handset package, demo, prototype and revision has its own row.
 
 | Rating | Meaning |
 |---|---|
@@ -24,7 +24,7 @@
 
 ### Build ratings
 
-The remaining build awaiting media is the April 17, 2000 Dreamcast Pro Skater disc. The PS2 Pro Skater 4 demo is counted under its own title. The August 8, 2002 date identifies the Kelly Slater host disc. Its `THPS4` directory contains the demo executable `SLUS_205.04` and the recognized movie `MOVIES/NSLOGO.PSS`. [Mobile scope](formats/mobile-corpus-scope.md)
+Media is pending for the April 17, 2000 Dreamcast Pro Skater disc and the four Disney’s Extreme Skate Adventure platform releases. The PS2 Pro Skater 4 demo is counted under its own title. The August 8, 2002 date identifies the Kelly Slater host disc. Its `THPS4` directory contains the demo executable `SLUS_205.04` and the recognized movie `MOVIES/NSLOGO.PSS`. [Mobile scope](formats/mobile-corpus-scope.md)
 
 <details>
 <summary>Apocalypse (1 build)</summary>
@@ -32,6 +32,18 @@ The remaining build awaiting media is the April 17, 2000 Dreamcast Pro Skater di
 | Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | PS1 | 1998-10-13, Final | P | P | P | P | P | ? | P | P | P | P |
+
+</details>
+
+<details>
+<summary>Disney's Extreme Skate Adventure (4 builds)</summary>
+
+| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| GBA | Retail · media missing | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? |
+| GameCube | Retail · media missing | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? |
+| PS2 | Retail · media missing | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? |
+| Xbox | Retail · media missing | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? |
 
 </details>
 
@@ -48,6 +60,17 @@ The remaining build awaiting media is the April 17, 2000 Dreamcast Pro Skater di
 | PS1 | 2000-4-29, Prototype | ? | ? | ? | P | P | ? | ? | P | P | P |
 | PS1 | 2000-6-12, Prototype | ? | ? | ? | P | P | ? | ? | P | P | P |
 | PS1 | 2000-9-1, Final | P | P | P | P | P | ? | P | P | P | P |
+
+</details>
+
+<details>
+<summary>Spider-Man 2 - Enter Electro (3 builds)</summary>
+
+| Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| PS1 | 2001-8-13, Prototype | ? | ? | ? | P | P | ? | ? | P | P | P |
+| PS1 | 2001-8-15, Final | P | P | P | P | P | ? | P | P | P | P |
+| PS1 | 2001-9-28, Rev1 | ? | ? | ? | P | P | ? | ? | P | P | P |
 
 </details>
 
@@ -372,4 +395,6 @@ The remaining build awaiting media is the April 17, 2000 Dreamcast Pro Skater di
 
 ### Title scope
 
-The Spider-Man rows cover Neversoft’s original game and its ports. Activision credits Vicarious Visions with the separate PlayStation sequel *Spider-Man 2: Enter Electro*, which falls outside this inventory. [Activision’s developer credits](https://investor.activision.com/news-releases/news-release-details/activision-acquires-game-developer-vicarious-visions)
+- Vicarious Visions built *Spider-Man 2: Enter Electro* on Neversoft’s Big Guns engine and modified it for the sequel. [Vicarious Visions interview](https://www.gamespot.com/articles/spider-man-2-enter-electro-qanda/1100-2783804/)
+- *Disney’s Extreme Skate Adventure* uses *Tony Hawk’s Pro Skater 4* technology. Activision lists the PlayStation 2, Xbox, GameCube and Game Boy Advance releases. Each platform needs its own asset checks. [Activision’s release announcement](https://investor.activisionblizzard.com/node/15541)
+- Standalone *Shaun Palmer’s Pro Snowboarder* and *Kelly Slater’s Pro Surfer* remain outside NMT’s scope. The bundled *THPS4* demo remains under *Pro Skater 4*.
