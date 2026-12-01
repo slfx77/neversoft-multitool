@@ -52,6 +52,13 @@ internal static class XbxSceneMaterials
                 NextGenSkinAlphaMetadata.Apply(document, renderMaterial, material);
             }
 
+            if (document.NativeSource is XbxSceneNativeSource { IsProvingGroundPs3Park: true } &&
+                renderMaterial.AlphaMode == ModelAlphaMode.Opaque && renderMaterial.BaseColor.W is < 0f or > 1f)
+            {
+                // The portable opaque surface writes alpha one. The native pass keeps its authored factor.
+                renderMaterial.BaseColor = renderMaterial.BaseColor with { W = 1f };
+            }
+
             return;
         }
 

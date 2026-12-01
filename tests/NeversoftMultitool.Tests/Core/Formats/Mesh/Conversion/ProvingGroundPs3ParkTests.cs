@@ -11,6 +11,7 @@ public sealed class ProvingGroundPs3ParkTests(TestPaths paths)
     [CorpusTheory]
     [InlineData("Bedroom", "z_bedroom", 20, 72, 2779)]
     [InlineData("BW Bridge", "z_bw_bridge", 363, 698, 50388)]
+    [InlineData("PB Bridge", "z_pb_bridge", 428, 1056, 52006)]
     [InlineData("Your Skate Lounge", "z_crib", 36, 63, 1315)]
     public void OriginalPackagesSupplyNamedTerrainAndBaseImages(
         string name, string zone, int sectors, int draws, int sourceTriangles)
@@ -63,6 +64,43 @@ public sealed class ProvingGroundPs3ParkTests(TestPaths paths)
         {
             CheckWaterReflection(package, native.Scene.Materials);
             ProvingGroundPs3WaterTests.VerifyDirectBlenderPackage(doc);
+        }
+        if (zone == "z_pb_bridge")
+        {
+            Assert.Equal(0x6C0BFD83u, main.Entry.PakFullNameChecksum);
+            Assert.Equal(0xCBCAF9D1u, main.Entry.PakParentChecksum);
+            Assert.Equal(0x7F6765D5u, geometry.Entry.PakFullNameChecksum);
+            Assert.Equal(51890, doc.TriangleCount);
+            Assert.Equal(141, shown.Images.Count);
+            var draw = native.Scene.Sectors.SelectMany(s => s.Meshes).ElementAt(115);
+            Assert.Equal(0xA4C762B1u, draw.MaterialChecksum);
+            Assert.Equal((ushort)0xFFFF, BitConverter.HalfToUInt16Bits((Half)draw.Vertices[6].TexCoord.X));
+            var material = Assert.Single(native.Scene.Materials, item => item.Checksum == draw.MaterialChecksum);
+            var diffuse = Assert.IsType<System.Numerics.Vector2[]>(P8Ps3ParkUvs.Select(draw, material).Diffuse);
+            Assert.All(diffuse, uv => Assert.Equal(new System.Numerics.Vector2(0f, material.ProvingGroundDiffuseTiling), uv));
+            var duplicate = draw.ExtraTexCoords[1];
+            var original = duplicate[0];
+            try
+            {
+                duplicate[0] = System.Numerics.Vector2.Zero;
+                Assert.Throws<InvalidDataException>(() => P8Ps3ParkUvs.Select(draw, material));
+            }
+            finally
+            {
+                duplicate[0] = original;
+            }
+
+            // The source factors stay available for console pass rendering. Portable opaque materials write alpha one.
+            (uint Checksum, float Factor)[] opaqueFactors =
+                [(0x9B11B326, 1.5f), (0x8A4E0BFF, 1.4f), (0x9D8FAC31, 1.4f)];
+            foreach (var (checksum, factor) in opaqueFactors)
+            {
+                var index = Array.FindIndex(native.Scene.Materials, item => item.Checksum == checksum);
+                Assert.True(index >= 0);
+                Assert.Equal(factor, native.Scene.Materials[index].Passes[0].ColorW);
+                Assert.Equal(ModelAlphaMode.Opaque, doc.Materials[index].AlphaMode);
+                Assert.Equal(1f, doc.Materials[index].BaseColor.W);
+            }
         }
         if (zone == "z_bedroom")
         {
