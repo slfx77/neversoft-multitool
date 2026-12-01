@@ -55,8 +55,11 @@ the original normals, vertex colors, and UV channels.
 The named park is available to `mesh level` and the Levels browser. On Windows,
 `mesh-render --level "Skate Park"` rendered 30,143 triangles with the shared 3D
 renderer using the original vertex colors. The direct Blender export manifest
-requests framing from the park bounds. The Windows desktop check and opening
-the Xbox 360 `.blend` in Blender are pending.
+requests framing from the park bounds. Blender 5.3 reopened the saved export
+and found 13 editable Shader Editor frames with packed source images, UV0,
+vertex colors, and the authored color multiplier. Their outputs are available
+for editing, and the base surface remains connected. The Windows Levels
+browser check remains pending.
 
 For the 13 `VertexColorOnly` materials in the main scene, the Xbox shader
 samples the original diffuse image using UV0 and multiplies it by vertex
