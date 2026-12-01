@@ -42,7 +42,7 @@ public sealed class ThawWorldzonePixelTraceTests
         var mask = Opaque with { Frame = MaskRgb, Zbuf = 1UL << 32 };
         var draws = new[]
         {
-            Draw(0, 32, 0), Draw(1, 64, 32, blend, texture), Draw(2, 0, 192, mask) with { DepthTag = 2f },
+            Draw(0, 32, 0), Draw(1, 96, 32, blend, texture), Draw(2, 0, 192, mask) with { DepthTag = 2f },
             Draw(3, 64, 32, blend, texture)
         };
         var scene = Scene(draws);
@@ -84,6 +84,11 @@ public sealed class ThawWorldzonePixelTraceTests
         Assert.Equal(consumer.ResultRgba, trace.FinalRgba);
         Assert.Equal(consumer.Depth, trace.FinalDepth);
         Assert.Equal(consumer.ResultDepth, trace.FinalDepth);
+
+        // Moving the alpha-only draw ahead of both blends changes which source survives DATE.
+        var reordered = Scene([draws[0], draws[2], draws[1], draws[3]]);
+        var opaqueFirst = ThawWorldzoneRasterizer.TracePixel(reordered, Size, 0, 0, X, Y, token, camera);
+        Assert.Equal(0x1080_8080u, opaqueFirst.FinalRgba);
 
         var display = ThawWorldzoneRasterizer.Render(scene, Size, 0, 0, token, camera).ReadDisplay();
         Assert.Equal(0xFF50_5050u, BinaryPrimitives.ReadUInt32LittleEndian(display.AsSpan(4 * (Y * Size + X))));
