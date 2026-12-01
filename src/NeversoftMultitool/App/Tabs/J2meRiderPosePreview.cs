@@ -27,6 +27,7 @@ internal sealed class J2meRiderPosePreview
     private CancellationTokenSource? _loadCancellation;
     private CancellationTokenSource? _renderCancellation;
     private Playback? _playback;
+    private TaskCompletionSource? _previewMount;
     private long _resumeMilliseconds;
     private int _previewUnloadCount;
     private bool _populating;
@@ -51,11 +52,19 @@ internal sealed class J2meRiderPosePreview
         mirror.Checked += (_, _) => QueueRender();
         mirror.Unchecked += (_, _) => QueueRender();
         playPause.Click += (_, _) => TogglePlayback();
-        preview.Loaded += (_, _) => RefreshPlaybackButton();
+        preview.Loaded += (_, _) =>
+        {
+            var mount = _previewMount;
+            _previewMount = null;
+            mount?.TrySetResult();
+            RefreshPlaybackButton();
+            _updateExport();
+        };
         preview.Unloaded += (_, _) =>
         {
             _previewUnloadCount++;
             PausePlayback();
+            _updateExport();
         };
     }
 
@@ -123,7 +132,7 @@ internal sealed class J2meRiderPosePreview
         return true;
     }
 
-    internal bool CanExport(MeshFileEntry? entry) => _playback is null && _displayed is { } displayed &&
+    internal bool CanExport(MeshFileEntry? entry) => _preview.IsLoaded && _playback is null && _displayed is { } displayed &&
         ReferenceEquals(displayed.Selection.Entry, entry) && !displayed.Selection.Token.IsCancellationRequested;
 
     internal async Task SaveDisplayedAsync(MeshFileEntry entry, ScopedWindowWorkflowServices status)
@@ -366,11 +375,11 @@ internal sealed class J2meRiderPosePreview
 
         var unloadCount = _previewUnloadCount;
         _preview.SetSource(image, preserveViewport: true);
-        await _preview.ChannelUpdate.WaitAsync(token);
+        var frameReady = await WaitForFrameAsync(duringPlayback ? unloadCount : null, token);
         if (!ReferenceEquals(_selection, selection) || token.IsCancellationRequested)
             return false;
 
-        if (duringPlayback && unloadCount != _previewUnloadCount)
+        if (!frameReady || duringPlayback && unloadCount != _previewUnloadCount)
         {
             await RestoreDisplayedAsync(token);
             return false;
@@ -388,11 +397,10 @@ internal sealed class J2meRiderPosePreview
 
     private async Task RestoreDisplayedAsync(CancellationToken token)
     {
-        // Unloading can supersede a channel request even if the control has already remounted.
         if (_displayed is { } previous)
         {
             _preview.SetSource(previous.Image, preserveViewport: true);
-            await _preview.ChannelUpdate.WaitAsync(token);
+            await WaitForFrameAsync(null, token);
             if (!token.IsCancellationRequested && _preview.ChannelError is not null)
                 _displayed = null;
         }
@@ -400,6 +408,27 @@ internal sealed class J2meRiderPosePreview
         {
             _preview.Clear();
         }
+    }
+
+    private async Task<bool> WaitForFrameAsync(int? playbackMount, CancellationToken token)
+    {
+        // A suspended worker can finish before the mounted control presents its replacement bitmap.
+        while (playbackMount is null || playbackMount == _previewUnloadCount)
+        {
+            if (!_preview.IsLoaded)
+            {
+                _previewMount ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                await _previewMount.Task.WaitAsync(token);
+                continue;
+            }
+
+            var unloadCount = _previewUnloadCount;
+            var update = _preview.ChannelUpdate;
+            await update.WaitAsync(token);
+            if (_preview.IsLoaded && unloadCount == _previewUnloadCount && ReferenceEquals(update, _preview.ChannelUpdate))
+                return true;
+        }
+        return false;
     }
 
     private void RefreshPlaybackButton()
