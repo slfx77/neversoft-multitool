@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: 0BSD
+using System.Globalization;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -75,6 +76,29 @@ internal static class ThawWorldzoneCaptureCommand
             width, height, upHint: up, projectionAspect: options.CameraAspect);
     }
 
+    private static (int X, int Y)? GetPixel(MeshRenderOptions options, ThawWorldzonePerspective? camera)
+    {
+        if (options.WorldzonePixel is not { } coordinates)
+        {
+            return null;
+        }
+        if (options.ObjectReview || options.Output is not null)
+        {
+            throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.WorldzonePixelSingleView"));
+        }
+        if (coordinates.Split(',', StringSplitOptions.TrimEntries) is not [var sx, var sy] ||
+            !int.TryParse(sx, NumberStyles.None, CultureInfo.InvariantCulture, out var x) ||
+            !int.TryParse(sy, NumberStyles.None, CultureInfo.InvariantCulture, out var y))
+        {
+            throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.WorldzonePixelCoordinates"));
+        }
+        if (x >= (camera?.Width ?? options.Size) || y >= (camera?.Height ?? options.Size))
+        {
+            throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.WorldzonePixelBounds"));
+        }
+        return (x, y);
+    }
+
     /// <summary>Captures the original PAK or one exact nested occurrence with its owner-relative texture dictionaries.</summary>
     internal static async Task RenderAsync(MeshRenderOptions options, Action<string> publish, TextWriter output,
         CancellationToken token)
@@ -89,6 +113,7 @@ internal static class ThawWorldzoneCaptureCommand
             throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.WorldzoneTime"));
         }
         var camera = GetCamera(options);
+        var pixel = GetPixel(options, camera);
         var states = ParseStoryStates(options.WorldzoneStates);
         var milliseconds = Math.Round((options.AnimationTimeSeconds ?? 0) * 1000d, MidpointRounding.AwayFromZero);
         if (milliseconds > uint.MaxValue)
@@ -151,6 +176,22 @@ internal static class ThawWorldzoneCaptureCommand
                 throw;
             }
         }
+        if (pixel is { } selected)
+        {
+            ThawWorldzonePixelTrace trace;
+            try
+            {
+                trace = ThawWorldzoneRasterizer.TracePixel(scene, options.Size, options.Azimuth ?? -90, options.Elevation,
+                    selected.X, selected.Y, token, camera, options.SkyBackground, (uint)milliseconds);
+            }
+            catch (ArgumentOutOfRangeException error) when (error.ParamName == nameof(trace))
+            {
+                // An orthographic fit can be shorter than --size along either axis.
+                throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.WorldzonePixelBounds"), error);
+            }
+            WriteTrace(output, trace, token);
+            return;
+        }
         var directory = options.Output is { } destination ? Path.GetFullPath(destination) : Path.GetDirectoryName(input)!;
         var missing = ThawWorldzonePngCapture.Write(scene, directory, options.GetOutputStem(scene.SourceName),
             [input, source is FileSystemAssetSource ? scene.Sky?.SourceName : null],
@@ -158,5 +199,33 @@ internal static class ThawWorldzoneCaptureCommand
             (uint)milliseconds);
         await output.WriteLineAsync(CliHelp.Format(CliHelp.Catalog, "CLI.Console.MeshRender.WorldzoneDraws",
             scene.Draws.Count, missing)).ConfigureAwait(false);
+    }
+
+    private static void WriteTrace(TextWriter output, ThawWorldzonePixelTrace trace, CancellationToken token)
+    {
+        var culture = CultureInfo.InvariantCulture;
+        output.WriteLine(string.Create(culture, $"worldzone-pixel x={trace.X} y={trace.Y} samples={trace.SampleCount} " +
+            $"stored={trace.Samples.Count} missing_texture_draws={trace.MissingTextureDraws} " +
+            $"final_rgba={trace.FinalRgba:X8} final_depth={trace.FinalDepth:X8}"));
+        output.WriteLine("draw\tmdl\tleaf\tspace\tplacement\tsky\ttexture\ttex0\ttex1\tclamp\talpha\ttest\tframe\tzbuf\t" +
+            "prim\tprmodecont\tprmode\tdepth_tag\tu\tv\tq\tfog\tvertex_rgba\t" +
+            "source_rgba\tdepth\tprevious_rgba\tprevious_depth\tresult_rgba\tresult_depth\twrites");
+        foreach (var sample in trace.Samples)
+        {
+            token.ThrowIfCancellationRequested();
+            var id = sample.DrawId;
+            var state = sample.State;
+            var depthTag = sample.DepthTag?.ToString("R", culture) ?? "-";
+            output.WriteLine(string.Create(culture, $"{sample.DrawOrdinal}\t{id.MdlName}\t{id.LeafIndex}\t{id.Space}\t" +
+                $"{id.PlacementIndex}\t{(sample.IsSky ? 1 : 0)}\t{Hex(state.TextureChecksum, "X8")}\t{Hex(state.Tex0, "X16")}\t" +
+                $"{Hex(state.Tex1, "X16")}\t{Hex(state.Clamp, "X16")}\t{Hex(state.Alpha, "X16")}\t" +
+                $"{Hex(state.Test, "X16")}\t{Hex(state.Frame, "X16")}\t{Hex(state.Zbuf, "X16")}\t" +
+                $"{Hex(state.Prim, "X16")}\t{Hex(state.Prmodecont, "X16")}\t{Hex(state.Prmode, "X16")}\t{depthTag}\t" +
+                $"{sample.Uv.X:R}\t{sample.Uv.Y:R}\t{sample.TextureQ:R}\t" +
+                $"{sample.Fog:R}\t{sample.VertexRgba:X8}\t{Hex(sample.SourceRgba, "X8")}\t{sample.Depth:X8}\t" +
+                $"{sample.PreviousRgba:X8}\t{sample.PreviousDepth:X8}\t{sample.ResultRgba:X8}\t{sample.ResultDepth:X8}\t{sample.Writes}"));
+        }
+
+        static string Hex(ulong? value, string format) => value?.ToString(format, CultureInfo.InvariantCulture) ?? "-";
     }
 }

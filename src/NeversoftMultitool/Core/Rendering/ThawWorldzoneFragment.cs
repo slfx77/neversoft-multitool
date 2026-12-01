@@ -44,23 +44,12 @@ internal sealed class ThawWorldzoneFragment
         ref uint destinationZ, bool minifying = false, float textureQ = 1f, float fog = 255f)
     {
         var psm = _frame.Psm;
-        if (psm is not (Ps2GsVram.PSMCT32 or Ps2GsVram.PSMCT24 or Ps2GsVram.PSMCT16 or Ps2GsVram.PSMCT16S))
+        if (!AcceptsTarget(psm, z, destinationRgba, destinationZ))
         {
             return WorldzoneWrites.None;
         }
 
-        if ((_test.Date && psm != Ps2GsVram.PSMCT24 && destinationRgba >> 31 != _test.Datm)
-            || (_test.Zte && RejectDepth(z, destinationZ)))
-        {
-            return WorldzoneWrites.None;
-        }
-
-        var source = SourceColour(u, v, rgba, minifying, textureQ);
-        if (_fogColour is { } fogColour)
-        {
-            var mixed = GsPixelPipeline.ApplyFog((source.R, source.G, source.B, source.A), fog, fogColour);
-            source = ((byte)mixed.R, (byte)mixed.G, (byte)mixed.B, source.A);
-        }
+        var source = SourceColourWithFog(u, v, rgba, minifying, textureQ, fog);
         var outcome = GsAlphaTest.Outcome(_test, source.A, psm);
         var writes = WorldzoneWrites.None;
         if (_depthWrite && outcome is GsAlphaOutcome.Pass or GsAlphaOutcome.FailZBufferOnly)
@@ -126,6 +115,36 @@ internal sealed class ThawWorldzoneFragment
         }
 
         return writes;
+    }
+
+    internal uint? TraceSourceRgba(float u, float v, uint rgba, uint z, uint destinationRgba, uint destinationZ,
+        bool minifying, float textureQ, float fog)
+    {
+        if (!AcceptsTarget(_frame.Psm, z, destinationRgba, destinationZ))
+        {
+            return null;
+        }
+
+        var source = SourceColourWithFog(u, v, rgba, minifying, textureQ, fog);
+        return Pack(source.R, source.G, source.B, source.A);
+    }
+
+    private bool AcceptsTarget(uint psm, uint z, uint destinationRgba, uint destinationZ) =>
+        psm is (Ps2GsVram.PSMCT32 or Ps2GsVram.PSMCT24 or Ps2GsVram.PSMCT16 or Ps2GsVram.PSMCT16S) &&
+        (!_test.Date || psm == Ps2GsVram.PSMCT24 || destinationRgba >> 31 == _test.Datm) &&
+        (!_test.Zte || !RejectDepth(z, destinationZ));
+
+    private (byte R, byte G, byte B, byte A) SourceColourWithFog(float u, float v, uint rgba,
+        bool minifying, float textureQ, float fog)
+    {
+        var source = SourceColour(u, v, rgba, minifying, textureQ);
+        if (_fogColour is { } fogColour)
+        {
+            var mixed = GsPixelPipeline.ApplyFog((source.R, source.G, source.B, source.A), fog, fogColour);
+            source = ((byte)mixed.R, (byte)mixed.G, (byte)mixed.B, source.A);
+        }
+
+        return source;
     }
 
     private bool RejectDepth(uint z, uint destination)

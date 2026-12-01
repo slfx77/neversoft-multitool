@@ -8,7 +8,7 @@ using Key = NeversoftMultitool.Core.QbKey.QbKey;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Psp;
 
-/// <summary>Reads Hawk's authored model-select idle and its original Project 8 PSP human rig.</summary>
+/// <summary>Reads the authored model-select idle and its original Project 8 PSP human rig.</summary>
 internal static class PspProject8SkaterMotion
 {
     internal const string IdleName = "Ped_M_Idle1";
@@ -19,16 +19,17 @@ internal static class PspProject8SkaterMotion
     private static readonly uint RigKey = Key.HashLower(RigName);
     private static readonly uint IdleKey = Key.HashLower(IdleName);
 
-    internal static (Ps2Skeleton Rig, SkaAnimation Idle) Read(PspRemixParkSources sources, CancellationToken token)
+    internal static (Ps2Skeleton Rig, SkaAnimation Idle) Read(PspRemixParkSources sources, PspProject8SkaterSelection selection,
+        CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (sources.FindFile("pak/qb.pak.psp") is null ||
             PspProject8ParkPackage.ReadScripts(sources, token,
                 "scripts/game/skeleton.qb.psp", "scripts/game/menu/models.qb.psp") is not { } scripts ||
             new Thps3ProQb(scripts.Manifest, token).RequireGlobal("skater_asset_info").Require("skater_skeleton").Key != RigKey ||
-            !HasHawkIdle(scripts.Menu, token))
+            !HasModelIdle(scripts.Menu, selection.ModelName, Key.HashLower(selection.ModelProfile), token))
         {
-            throw new InvalidDataException("The Project 8 PSP scripts do not declare Hawk's human rig and model-select idle.");
+            throw new InvalidDataException($"The Project 8 PSP scripts do not declare the human rig and model-select idle for '{selection.ModelName}'.");
         }
 
         var rigBytes = ReadMember(sources, "worlds/global/global.pak.psp", ".ske", RigKey, 5376, token);
@@ -66,7 +67,7 @@ internal static class PspProject8SkaterMotion
         return (rig, idle);
     }
 
-    private static bool HasHawkIdle(QbFile models, CancellationToken token)
+    private static bool HasModelIdle(QbFile models, string modelName, uint profileKey, CancellationToken token)
     {
         var functionKey = Key.HashLower("create_pro_model_set");
         var items = models.Items.Where(item => item.Kind == QbItemKind.Script && item.NameChecksum == functionKey)
@@ -83,13 +84,13 @@ internal static class PspProject8SkaterMotion
             token.ThrowIfCancellationRequested();
             if (!IsLineEnd(tokens[i - 1]) || !Thps3ProQb.Named(tokens[i], "make_select_view_model_line") ||
                 !Thps3ProQb.Named(tokens[i + 1], "text") || tokens[i + 2].Type != QbTokenType.Equals ||
-                tokens[i + 3].Type != QbTokenType.String || tokens[i + 3].StringValue != "Pro_Hawk")
+                tokens[i + 3].Type != QbTokenType.String || tokens[i + 3].StringValue != modelName)
             {
                 continue;
             }
 
             if (found || i + 16 >= function.EndTokenIndex ||
-                !Names(i + 4, "profile", Key.HashLower("mv_Shaba_Pro_Hawk")) ||
+                !Names(i + 4, "profile", profileKey) ||
                 !Names(i + 7, "animLoadScript", Key.HashLower("animload_THPS7_Human")) ||
                 !Names(i + 10, "SkeletonName", RigKey) || !Names(i + 13, "defaultAnim", IdleKey) ||
                 !IsLineEnd(tokens[i + 16]))

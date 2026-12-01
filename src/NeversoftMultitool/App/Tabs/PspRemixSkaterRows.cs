@@ -25,7 +25,7 @@ internal static class PspRemixSkaterRows
 
             var actors = remix is not null
                 ? PspRemixSkaterPortraits.ReadFolder(data, token)
-                : PspProject8SkaterPortraits.Read(new PspRemixParkSources(data), data, token);
+                : PspProject8SkaterPortraits.Read(new PspRemixParkSources(data), data, token, modelOwner: data);
             foreach (var actor in actors)
             {
                 yield return Create(actor);

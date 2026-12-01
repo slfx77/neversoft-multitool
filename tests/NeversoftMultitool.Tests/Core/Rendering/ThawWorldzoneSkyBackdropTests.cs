@@ -127,6 +127,18 @@ public sealed class ThawWorldzoneSkyBackdropTests
         Assert.Equal(new byte[] { 146, 100, 40, 255 }, Center(frame));
         Assert.Equal(new byte[] { 200, 100, 80, 96 }, pixels);
         Assert.Equal(0, frame.MissingTextureDraws);
+
+        var trace = ThawWorldzoneRasterizer.TracePixel(composed, Size, 0, 0, Size / 2, Size / 2,
+            TestContext.Current.CancellationToken, Camera(Vector3.Zero), skyBackground: true);
+        Assert.Equal(2, trace.SampleCount);
+        var skySample = trace.Samples[0];
+        var worldSample = trace.Samples[1];
+        Assert.True(skySample.IsSky);
+        Assert.False(worldSample.IsSky);
+        Assert.NotEqual(0u, skySample.ResultDepth);
+        Assert.Equal(0u, worldSample.PreviousDepth);
+        Assert.Equal(0x6028_6432u, worldSample.PreviousRgba);
+        Assert.Equal(0x0028_6492u, trace.FinalRgba);
     }
 
     [Fact]

@@ -127,6 +127,10 @@ public static class MeshRenderCommand
             Arity = ArgumentArity.OneOrMore,
             AllowMultipleArgumentsPerToken = false
         };
+        var worldzonePixel = new Option<string?>("--worldzone-pixel")
+        {
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.worldzonePixel.Help")
+        };
         var skyBackground = new Option<bool>("--sky-background")
         {
             Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.skyBackground.Help")
@@ -156,6 +160,7 @@ public static class MeshRenderCommand
         command.Options.Add(time);
         command.Options.Add(worldzoneTime);
         command.Options.Add(worldzoneState);
+        command.Options.Add(worldzonePixel);
         command.Options.Add(skyBackground);
         command.SetAction(async (parsed, token) =>
         {
@@ -172,6 +177,7 @@ public static class MeshRenderCommand
                 AnimationPath = parsed.GetValue(animation),
                 WorldzoneTime = parsed.GetValue(worldzoneTime),
                 WorldzoneStates = parsed.GetValue(worldzoneState) ?? [],
+                WorldzonePixel = parsed.GetValue(worldzonePixel),
                 SkyBackground = parsed.GetValue(skyBackground),
                 CameraEye = parsed.GetValue(eye),
                 CameraTarget = parsed.GetValue(target),
@@ -193,6 +199,11 @@ public static class MeshRenderCommand
     {
         cancellationToken.ThrowIfCancellationRequested();
         var isWorldzone = options.IsWorldzone;
+        if (options.WorldzonePixel is not null && !isWorldzone)
+        {
+            await output.WriteLineAsync(CliHelp.Get("CLI.Console.MeshRender.WorldzonePixelOnly")).ConfigureAwait(false);
+            return 1;
+        }
         if (options.WorldzoneStates.Length > 0 && !isWorldzone)
         {
             await output.WriteLineAsync(CliHelp.Get("CLI.Console.MeshRender.WorldzoneStateOnly")).ConfigureAwait(false);
@@ -216,6 +227,10 @@ public static class MeshRenderCommand
             if (isWorldzone)
             {
                 await ThawWorldzoneCaptureCommand.RenderAsync(options, Published, output, cancellationToken).ConfigureAwait(false);
+                if (options.WorldzonePixel is not null)
+                {
+                    return 0;
+                }
             }
             else
             {
@@ -258,11 +273,10 @@ public static class MeshRenderCommand
             {
                 throw;
             }
-            await output.WriteLineAsync(CliHelp.Format(CliHelp.Catalog,
-                "CLI.Console.MeshRender.NativeMeshRenderFailedAfterCompleted",
-                published,
-                failure.Message))
-                .ConfigureAwait(false);
+            var message = options.WorldzonePixel is not null
+                ? CliHelp.Format("CLI.Console.MeshRender.WorldzonePixelFailed", failure.Message)
+                : CliHelp.Format("CLI.Console.MeshRender.NativeMeshRenderFailedAfterCompleted", published, failure.Message);
+            await output.WriteLineAsync(message).ConfigureAwait(false);
             return 1;
         }
 
@@ -425,6 +439,7 @@ internal sealed record MeshRenderOptions(string Input, string? Output, int Size,
     internal float? AnimationTimeSeconds { get; init; }
     internal string? WorldzoneTime { get; init; }
     internal string[] WorldzoneStates { get; init; } = [];
+    internal string? WorldzonePixel { get; init; }
     internal bool SkyBackground { get; init; }
     internal string? CameraEye { get; init; }
     internal string? CameraTarget { get; init; }

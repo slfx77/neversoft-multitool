@@ -2,6 +2,7 @@
 using System.CommandLine;
 using System.Numerics;
 using NeversoftMultitool.CLI;
+using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using SixLabors.ImageSharp;
@@ -55,22 +56,45 @@ public sealed class Project8PspSkaterPortraitTests(TestPaths paths)
     [InlineData(Final, true)]
     [InlineData(Revision, false)]
     [InlineData(Revision, true)]
-    public void PosedHawkUsesTheOriginalPspHeadRigAndClipsToThePortrait(string build, bool packed)
+    public void PosedStockSkatersUseTheOriginalPspHeadRigAndClipToThePortrait(string build, bool packed)
     {
         var install = Install(build);
         var usrdir = Path.Combine(install, "PSP_GAME", "USRDIR");
         var source = packed ? Path.Combine(usrdir, "datap.wad") : install;
         var token = TestContext.Current.CancellationToken;
         var actors = PspProject8SkaterPortraits.ReadInstall(source, token, includePosedPortrait: true);
+        if (packed)
+        {
+            var archive = ArchiveAssetBackend.TryOpen(source);
+            Assert.NotNull(archive);
+            using (archive.FileSystem)
+            {
+                var scanned = PspRemixSkaterPortraits.ReadArchive(archive, token);
+                Assert.Equal(actors.Select(actor => actor.Project8PortraitModel), scanned.Select(actor => actor.Project8PortraitModel));
+            }
+        }
         Assert.Equal(Names, actors.Select(actor => actor.Name));
-        var hawk = Assert.Single(actors, actor => actor.Project8PortraitModel is not null);
-        Assert.Equal("hawk", hawk.Id);
-        Assert.NotNull(hawk.Project8PortraitModel);
-        Assert.Equal(packed ? source : Path.Combine(usrdir, "datap"), hawk.ModelOwner);
-        Assert.Equal("models/skater_pro/shaba_tonyhawk.skin.psp", hawk.Project8PortraitModel.BodyPath,
-            ignoreCase: true);
+        var posed = actors.Where(actor => actor.Project8PortraitModel is not null).ToArray();
+        Assert.Collection(posed,
+            hawk => CheckPortrait(hawk, "hawk", "shaba_tonyhawk", "Pro_Hawk", "mv_Shaba_Pro_Hawk"),
+            dustin => CheckPortrait(dustin, "dollin", "shaba_dollin", "Pro_Dollin", "mv_Shaba_Pro_Dollin"),
+            bam => CheckPortrait(bam, "margera", "shaba_bam", "Pro_Margera", "mv_Shaba_Pro_Bam"));
 
-        var document = PspProject8SkaterPortraitModel.Build(hawk, token);
+        void CheckPortrait(PspRemixSkaterPortraits.Actor actor, string id, string skin, string modelName, string modelProfile)
+        {
+            Assert.Equal(id, actor.Id);
+            var selection = Assert.IsType<PspProject8SkaterSelection>(actor.Project8PortraitModel);
+            Assert.Equal(packed ? source : Path.Combine(usrdir, "datap"), actor.ModelOwner);
+            Assert.Equal($"models/skater_pro/{skin}.skin.psp", selection.BodyPath, ignoreCase: true);
+            Assert.Equal(modelName, selection.ModelName);
+            Assert.Equal(modelProfile, selection.ModelProfile);
+            CheckHeadPose(actor, source, token);
+        }
+    }
+
+    private static void CheckHeadPose(PspRemixSkaterPortraits.Actor actor, string source, CancellationToken token)
+    {
+        var document = PspProject8SkaterPortraitModel.Build(actor, token);
         var rig = Assert.Single(document.Skeletons);
         Assert.Equal(52, rig.Bones.Count);
         Assert.Equal(0xDDEC28AFu, rig.Bones[30].NativeChecksum);
@@ -107,11 +131,14 @@ public sealed class Project8PspSkaterPortraitTests(TestPaths paths)
             Assert.Empty(command.Errors);
             var result = await command.InvokeAsync(new InvocationConfiguration
             {
-                Output = TextWriter.Null, Error = TextWriter.Null, EnableDefaultExceptionHandler = false
+                Output = TextWriter.Null,
+                Error = TextWriter.Null,
+                EnableDefaultExceptionHandler = false
             }, TestContext.Current.CancellationToken);
             Assert.Equal(0, result);
             Assert.Equal(Names.Length, Directory.GetFiles(temp.FullName, "*.png").Length);
-            using var image = Image.Load<Rgba32>(Path.Combine(temp.FullName, "hawk.png"));
+            using var image = await Image.LoadAsync<Rgba32>(Path.Combine(temp.FullName, "hawk.png"),
+                TestContext.Current.CancellationToken);
             Assert.Equal((128, 64), (image.Width, image.Height));
             Assert.Equal(new Rgba32(204, 176, 147, 255), image[95, 1]);
         }
