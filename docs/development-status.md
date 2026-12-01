@@ -76,10 +76,27 @@ rendered the base scene on Windows. It uses 1,315 triangles and 18 of the 21
 base images declared by the scene's materials. The separately packaged lounge
 themes and the desktop check remain open.
 
-PB Bridge remains outside the named route. The retail PS3 and Xbox 360 scenes
-store the same half-float `FFFF` in the diffuse U coordinate at one corner of
-the same visible triangle. The console's sampling behavior for that draw
-remains unverified.
+## Proving Ground PS3 PB Bridge
+
+Open the retail install or `Z_PB_BRIDGE.PAK.PS3` in Levels. The named CLI route
+is `mesh level "<install>" "PB Bridge" --format glb -o "<directory>"`. Use
+`--format blend` for a direct Blender export. Keep the matched VRAM package
+beside the original archive.
+
+The retail scene has 428 sectors, 1,056 draws, and 52,006 source triangles.
+Earlier source preparation produced 51,890 nondegenerate triangles. Both
+retail consoles store the same nonfinite half-float U at one corner. The PS3
+route reads the separately authored UV2 for that corner after checking that
+the other 23 components agree with UV0. The native input retains the original
+value. Console sampling of that value still needs verification.
+
+The retail material library identifies diffuse sampler, UV, tiling, and color
+inputs for 34 more draws across seven shader families. The original local
+dictionary and global environment bank supply all the referenced base images.
+The source now identifies 144 base images. Three portable opaque materials use
+alpha one. The native materials retain the authored 1.4 and 1.5 factors.
+The Windows rendering and export checks, Linux export, layered effects, and
+runtime blend and depth behavior remain open.
 
 ## American Wasteland PS2 Santa Monica pier
 
