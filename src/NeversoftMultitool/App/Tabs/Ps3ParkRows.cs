@@ -53,6 +53,7 @@ internal static class Ps3ParkRows
             }
         }
         rows.RemoveAll(redundant.Contains);
+        var seenPropModels = new Dictionary<string, HashSet<uint>>(StringComparer.OrdinalIgnoreCase);
         foreach (var package in packages.OrderBy(p => !StringComparer.OrdinalIgnoreCase.Equals(p, PackageIdentity(p))))
         {
             token.ThrowIfCancellationRequested();
@@ -63,11 +64,17 @@ internal static class Ps3ParkRows
             }
             try
             {
-                if (ProvingGroundPs3PropSource.IsPackage(package))
+                var expectedProps = ProvingGroundPs3PropSource.ExpectedModelCount(package);
+                if (expectedProps > 0)
                 {
-                    if (AddProps(rows, package, owner, token))
+                    if (!seenPropModels.TryGetValue(identity, out var seen))
                     {
-                        represented.Add(identity);
+                        seen = [];
+                        seenPropModels.Add(identity, seen);
+                    }
+                    if (seen.Count < expectedProps)
+                    {
+                        AddProps(rows, package, owner, seen, token);
                     }
                 }
                 else if (ProvingGroundPs3ParkSource.TryGetRegion(Path.GetFileName(package), out _, out _))
@@ -120,23 +127,22 @@ internal static class Ps3ParkRows
         }
     }
 
-    private static bool AddProps(List<MeshFileEntry> rows, string package, ExploreSourceLifetime owner,
+    private static void AddProps(List<MeshFileEntry> rows, string package, ExploreSourceLifetime owner, HashSet<uint> seen,
         CancellationToken token)
     {
         if (owner.OpenFolderArchive(package, token, ".ps3", ArchiveAssetType.Pak) is not { } backend)
         {
-            return false;
+            return;
         }
-        var discovered = new List<MeshFileEntry>();
         foreach (var source in ProvingGroundPs3PropSource.FindModels(backend, token))
         {
-            if (MeshConverterTabFileScanner.ScanFile(source, token) is { IsProvingGroundPs3Prop: true } row)
+            var key = source.Entry.PakFullNameChecksum;
+            if (!seen.Contains(key) && MeshConverterTabFileScanner.ScanFile(source, token) is { IsProvingGroundPs3Prop: true } row)
             {
-                discovered.Add(row);
+                rows.Add(row);
+                seen.Add(key);
             }
         }
-        rows.AddRange(discovered);
-        return discovered.Count != 0;
     }
 
     // The retail install duplicates the admitted zones and prop packages under DATA/COMPRESSED/PS3.
