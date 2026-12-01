@@ -1,4 +1,5 @@
 using System.Numerics;
+using Slfx77.Multitool.Core.Models;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -10,6 +11,8 @@ public sealed class ModelPrimitive
     public required ModelVertex[] Vertices { get; init; }
     /// <summary>Authored second UV set, in the same vertex order as the primary UVs.</summary>
     public Vector2[]? SecondaryTexCoords { get; init; }
+    /// <summary>Physical source vertex attributes whose placement is not represented by a standard model field.</summary>
+    internal IReadOnlyList<SceneAttributeStream> NativeVertexAttributes { get; set; } = [];
     public required int[] Indices { get; init; }
     /// <summary>Normals were derived from the primitive's source winding.</summary>
     internal bool HasGeneratedFaceNormals { get; init; }

@@ -23,6 +23,9 @@ public sealed class XbxMesh
     /// <summary>Authored texture coordinates after UV0, in the same compact vertex order.</summary>
     public Vector2[][] ExtraTexCoords { get; init; } = [];
 
+    /// <summary>Raw physical attribute pairs retained for the verified Proving Ground PS3 skin layout.</summary>
+    internal ProvingGroundPs3SkinAttributes? ProvingGroundPs3SkinAttributes { get; init; }
+
     /// <summary>Original rigid vertex declarations: two bits per UV slot, including holes.</summary>
     public ushort? P8Ps3UvDeclarations { get; init; }
     public ushort? ProvingGroundPs3UvDeclarations { get; init; }

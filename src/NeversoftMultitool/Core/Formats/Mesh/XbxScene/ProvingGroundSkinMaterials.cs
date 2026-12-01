@@ -6,6 +6,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 /// <summary>Base diffuse inputs from the self-sized v4 skin material records in Proving Ground.</summary>
 internal static class ProvingGroundSkinMaterials
 {
+    internal const uint LayeredSkinShader = 0xE577E1E5;
     private const int List = 0x20;
     private const int FixedSize = 0x100;
 
@@ -64,9 +65,9 @@ internal static class ProvingGroundSkinMaterials
     }
 
     // Each template names its sampler in retail MATERIALLIBRARY.BIN.PS3. The HairShader
-    // m_sampDiffuse and SkinShader m_sampPass0Diffuse both use texture register 1.
+    // m_sampDiffuse and SkinShader m_sampPass0Diffuse both use material texture slot 1.
     private static ProvingGroundDiffuseBinding? SkinBinding(uint shader) => shader is
-        0x6F3F03F3 or 0x852105C8 or 0xACD09A98 or 0xF650E1A3 or 0x0D02CB67 or 0xE577E1E5 or 0x96A8D9B5
+        0x6F3F03F3 or 0x852105C8 or 0xACD09A98 or 0xF650E1A3 or 0x0D02CB67 or LayeredSkinShader or 0x96A8D9B5
         ? new(1, 0, null, 1) : null;
 
     private static XbxMaterial? ReadDiffuse(byte[] data, int record, int size, uint checksum, uint shader,

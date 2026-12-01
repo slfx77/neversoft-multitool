@@ -86,7 +86,8 @@ internal static class NextGenLaterRevision
         for (var i = 0; i < meshCount; i++)
         {
             var record = checked(table + SMeshRecordSize * i);
-            meshes[i] = ReadExactSkinMesh(data, scene, descriptors, record, vram, profile == XbxNativeSkinProfile.ProvingGroundPs3);
+            meshes[i] = ReadExactSkinMesh(data, scene, descriptors, record, vram,
+                profile == XbxNativeSkinProfile.ProvingGroundPs3, sourceMaterials);
             if (!materials.ContainsKey(meshes[i].MaterialChecksum))
             {
                 materials[meshes[i].MaterialChecksum] = ResolveMaterial(sourceMaterials, meshes[i].MaterialChecksum);
@@ -238,7 +239,8 @@ internal static class NextGenLaterRevision
         HashSet<int> descriptors,
         int record,
         byte[]? vram,
-        bool pgSlots)
+        bool pgSlots,
+        Dictionary<uint, XbxMaterial>? sourceMaterials)
     {
         if (record < 0 || record > data.Length - SMeshRecordSize)
         {
@@ -294,21 +296,28 @@ internal static class NextGenLaterRevision
             throw new InvalidDataException("Later native skin mesh fails its authored bounding sphere");
         }
 
+        var materialChecksum = ReadUInt32(data, record + 0x14);
+        ProvingGroundPs3SkinAttributes? skinAttributes = null;
         if (vram is null)
         {
             NextGenVertexDecoder.ApplyExactXenSkinAttributes(data, scene, record, vertices);
         }
         else
         {
-            NextGenVertexDecoder.ApplyExactPs3SkinAttributes(data, record, vertices, vram, pgSlots);
+            var material = sourceMaterials?.GetValueOrDefault(materialChecksum);
+            var retainAttributes = pgSlots &&
+                                   material?.NextGenPs3?.ShaderChecksum == ProvingGroundSkinMaterials.LayeredSkinShader;
+            skinAttributes = NextGenVertexDecoder.ApplyExactPs3SkinAttributes(
+                data, record, vertices, vram, pgSlots, retainAttributes);
         }
 
         return new XbxMesh
         {
             BsphereCenter = centre,
             BsphereRadius = radius,
-            MaterialChecksum = ReadUInt32(data, record + 0x14),
+            MaterialChecksum = materialChecksum,
             Vertices = vertices,
+            ProvingGroundPs3SkinAttributes = skinAttributes,
             FaceIndices = indices,
             SourceVertexBatchCount = batchCount,
             IsPreTriangulated = true
