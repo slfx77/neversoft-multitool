@@ -26,8 +26,21 @@ internal sealed class Thug2XbxSkaterScale
     {
         ArgumentNullException.ThrowIfNull(readScript);
         token.ThrowIfCancellationRequested();
-        foreach (var (_, slot) in appearance.Fields())
+        foreach (var (name, slot) in appearance.Fields())
         {
+            if (name.Key == QbChecksum.HashLower("board_bone_group"))
+            {
+                // The engine multiplies the board joint scales by each authored percent divided by 100.
+                if (slot.Kind != QbTokenType.StartStruct || slot.InlineScripts().Any() || slot.Fields().Count() != 4 ||
+                    slot.Field("x") is not { Kind: QbTokenType.Integer, Integer: 100 } ||
+                    slot.Field("y") is not { Kind: QbTokenType.Integer, Integer: 100 } ||
+                    slot.Field("z") is not { Kind: QbTokenType.Integer, Integer: 100 } ||
+                    slot.Field("use_default_scale") is not { Kind: QbTokenType.Integer, Integer: 0 })
+                {
+                    throw appearance.Source.Bad("The selected outfit requires a non-neutral board joint scale.");
+                }
+                continue;
+            }
             if (slot is { Kind: QbTokenType.StartStruct } selection &&
                 selection.Field("use_default_scale") is { Boolean: false })
             {

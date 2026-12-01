@@ -11,11 +11,14 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psp;
 public sealed class PspRemixSkaterModelTests(TestPaths paths)
 {
     private const string Game = "Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)";
-    private static readonly string[] ArtOnlyActors = ["Surfer Dude", "DJ Skater", "Voltraman"];
+    private static readonly Vector3 TonyHeadVertex = new Vector3(42, 1023, -7) / 16f;
 
     [CorpusTheory]
     [InlineData(false, "hawk")]
     [InlineData(true, "benfranklin")]
+    [InlineData(false, "surfer_dude")]
+    [InlineData(true, "dj_skater")]
+    [InlineData(true, "voltraman")]
     public void SelectedProAndSecretOutfitsUseTheirOriginalSkinsAndMovingHead(bool packed, string id)
     {
         Assert.SkipWhen(paths.SampleBuildsDir is null, "Original Remix PSP samples unavailable.");
@@ -26,17 +29,29 @@ public sealed class PspRemixSkaterModelTests(TestPaths paths)
         var owner = PspRemixSkaterPortraits.FindOwner(packed ? wad : install);
         Assert.NotNull(owner);
         var actors = PspRemixSkaterPortraits.ReadOwner(owner, token);
-        Assert.Equal(ArtOnlyActors, actors.Where(actor => actor.Model is null)
-            .Select(actor => actor.Name));
-        Assert.Equal(18, actors.Count(actor => actor.Model is not null));
-        var selected = Assert.Single(actors, actor => actor.Id == id);
-        Assert.Equal(owner, selected.Model?.Owner);
+        Assert.Equal(21, actors.Count);
+        Assert.All(actors, actor => Assert.NotNull(actor.Model));
+        var selected = Assert.Single(actors, actor => actor.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+        Assert.NotNull(selected.Model);
+        Assert.Equal(owner, selected.Model.Owner);
+        if (id == "dj_skater")
+        {
+            Assert.Equal(new[] { "ped_m_head", "ped_m_torso", "ped_m_legs", "board" },
+                selected.Model.Outfit.Parts.Select(part => part.Slot));
+        }
         var document = PspRemixSkaterModel.Build(selected, token);
         Assert.Equal(selected.Name, document.Name);
         Assert.Equal(50, Assert.Single(document.Skeletons).Bones.Count);
         Assert.True(document.PreserveVertexNormals);
         Assert.Contains(document.Meshes, mesh => mesh.Name.StartsWith("board__", StringComparison.Ordinal));
         Assert.Contains(document.Meshes, mesh => mesh.Name.StartsWith("body__", StringComparison.Ordinal));
+        if (id == "dj_skater")
+        {
+            foreach (var slot in new[] { "ped_m_head", "ped_m_torso", "ped_m_legs" })
+            {
+                Assert.Contains(document.Meshes, mesh => mesh.Name.StartsWith($"body__{slot}__", StringComparison.Ordinal));
+            }
+        }
         Assert.Contains(document.Materials.SelectMany(material => material.NativeMetadata),
             metadata => metadata is PspGeMaterialRenderMetadata { BaseTextureBound: true });
         Assert.Contains(document.Textures, texture => texture.NativePspMipLevels is { Count: > 1 });
@@ -79,15 +94,24 @@ public sealed class PspRemixSkaterModelTests(TestPaths paths)
         Assert.NotNull(bounds);
         Assert.True(XbxShopSkaterPortrait.TryFrame(pose, bounds, 1, out var frame, token));
         Assert.InRange(frame.Lens.VerticalExtent, 0.1f, (bounds.Maximum.Y - bounds.Minimum.Y) * 0.6f);
+        if (id == "hawk")
+        {
+            var transform = pose.GetSkinMatrices(0).Span[XbxShopSkaterSceneAdapter.Thug2HeadJoint];
+            var front = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitZ, transform));
+            Assert.True(Vector3.Dot(-frame.Pose.Forward, front) > .85f);
+            var head = Vector3.Transform(TonyHeadVertex, transform);
+            var projected = Vector4.Transform(new Vector4(head, 1), frame.ViewProjection);
+            Assert.InRange(projected.X / projected.W, -1f, 1f);
+            Assert.InRange(projected.Y / projected.W, -1f, 1f);
+        }
     }
 
     private static void AssertTonyHeadTexel(NeversoftMultitool.Core.Formats.Mesh.Conversion.ModelDocument document)
     {
         // Head joint 28, original signed position (42, 7, 1023) in skater_hawk.skin.psp.
         // GE words (32850, 32822) with scale 128 and offset -128 land at this texel center.
-        var position = new Vector3(42, 1023, -7) / 16f;
         var (material, uv) = Assert.Single(document.Meshes.SelectMany(mesh => mesh.Primitives)
-            .SelectMany(primitive => primitive.Vertices.Where(vertex => vertex.Position == position)
+            .SelectMany(primitive => primitive.Vertices.Where(vertex => vertex.Position == TonyHeadVertex)
                 .Select(vertex => (primitive.MaterialIndex, vertex.TexCoord))).Distinct());
         Assert.Equal(new Vector2(20.5f, 13.5f) / 64f, uv);
         var imageIndex = Assert.IsType<int>(document.Materials[material].TextureIndex);

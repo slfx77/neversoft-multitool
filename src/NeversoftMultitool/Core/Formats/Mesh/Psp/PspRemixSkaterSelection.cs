@@ -33,7 +33,7 @@ internal sealed record PspRemixSkaterSelection(string Owner, Thug2XbxSkaterRoste
             return _ => null;
         }
 
-        var readOutfit = Thug2XbxSkaterRecipe.Reader(ReadScript, token);
+        var readOutfit = Thug2XbxSkaterRecipe.Reader(ReadScript, token, remixPsp: true);
         return profile =>
         {
             try
