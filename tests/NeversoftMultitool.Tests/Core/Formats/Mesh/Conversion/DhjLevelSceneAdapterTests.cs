@@ -253,6 +253,7 @@ public sealed class DhjLevelSceneAdapterTests(TestPaths paths)
         {
             var definition = new ModelScene { Name = "invalid root" };
             definition.RootNodeIndices.Add(source.Scene.Nodes.Count);
+            source.Scene.Scenes.Clear();
             source.Scene.Scenes.Add(definition);
         }
         Assert.Throws<InvalidDataException>(() => DhjLevelSceneAdapter.TryAdapt(source, "fixture", out _, out _,
