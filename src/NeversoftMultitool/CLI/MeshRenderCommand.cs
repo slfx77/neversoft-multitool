@@ -329,6 +329,14 @@ public static class MeshRenderCommand
                     throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.PsxSkaterOwnsPose"), nameof(options));
                 hasInstallRoster = true;
             }
+            if (!hasInstallRoster && GbaSkaterRoster.HasCandidate(options.Input, cancellationToken))
+            {
+                if (options.EntryPath is not null || options.AnimationPath is not null || options.AnimationTimeSeconds is not null)
+                {
+                    throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.GbaSkaterStaticPose"), nameof(options));
+                }
+                hasInstallRoster = true;
+            }
             if (!hasInstallRoster && N64SkaterExportCommand.FindCartridge(options.Input, cancellationToken) is not null)
             {
                 ValidateN64SkaterOptions(options);

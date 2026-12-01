@@ -315,6 +315,23 @@ public sealed class MeshRenderCommandTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Thps3GbaRosterCaptureSelectsTheRestPoseFromTheCartridgeOrItsFolder(bool useFolder)
+    {
+        using var fixture = new Fixture();
+        var cartridge = Path.Combine(fixture.Root, "thps3.gba");
+        var header = new byte[0xB0];
+        "AT3E"u8.CopyTo(header.AsSpan(0xAC));
+        File.WriteAllBytes(cartridge, header);
+        var selected = fixture.Options with { Input = useFolder ? fixture.Root : cartridge, SkaterId = "11_elissa_steamer" };
+
+        MeshRenderCommand.Validate(selected);
+        Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(selected with { AnimationTimeSeconds = 0 }));
+        Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(selected with { EntryPath = "models/other.chr.gba" }));
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("../hawk")]
     [InlineData("CON")]
