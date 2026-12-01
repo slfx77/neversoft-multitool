@@ -2,6 +2,7 @@
 using System.Numerics;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.XbxScene;
@@ -9,7 +10,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.XbxScene;
 public sealed class ProvingGroundXenParkSceneFileTests(TestPaths paths)
 {
     [CorpusFact]
-    public void RetailWarehousePreservesTheEffectMeshInputs()
+    public void RetailWarehousePreservesTheBaseMaterialsAndEffectMeshInputs()
     {
         var dataRoot = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Proving Ground (2007-8-30, X360 - Final)", "DATA");
         var package = Path.Combine(dataRoot, "COMPRESSED", "ZONES", "z_crib_Default.pak.xen");
@@ -31,6 +32,19 @@ public sealed class ProvingGroundXenParkSceneFileTests(TestPaths paths)
         Assert.Equal(6099, warehouse.TotalTriangles);
         var draws = warehouse.Sectors.SelectMany(sector => sector.Meshes).ToArray();
         Assert.Equal(59, draws.Length);
+        Assert.Equal(34, draws.Count(draw => materials[draw.MaterialChecksum].NextGenXen?.DiffuseTextureIndex is not null));
+
+        var decal = Assert.Single(draws, draw => draw.MaterialChecksum == 0xA6FE10BDu);
+        Assert.Equal(136, decal.TriangleCount);
+        var decalMaterial = materials[decal.MaterialChecksum];
+        var decalShader = Assert.IsType<NextGenXenMaterialInfo>(decalMaterial.NextGenXen);
+        Assert.Equal(0x2269508Bu, decalShader.ShaderChecksum);
+        Assert.Equal(0, decalShader.DiffuseTextureIndex);
+        Assert.Equal(0, decalMaterial.ProvingGroundDiffuseUv);
+        Assert.Equal(1f, decalMaterial.ProvingGroundDiffuseTiling);
+        Assert.Equal(0x07DAA5F7u, Assert.Single(decalMaterial.Passes).TextureChecksum);
+        var (diffuseUvs, _) = ProvingGroundXenParkUvs.Select(decal, decalMaterial);
+        Assert.Equal(decal.Vertices.Select(static vertex => vertex.TexCoord), diffuseUvs);
 
         var softEdge = Assert.Single(draws, draw => draw.MaterialChecksum == 0xA9B46BC4u);
         Assert.Equal(64, softEdge.Vertices.Length);

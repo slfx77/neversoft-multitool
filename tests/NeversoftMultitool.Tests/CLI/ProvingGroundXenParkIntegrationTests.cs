@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using System.CommandLine;
 using System.Globalization;
+using System.Numerics;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -48,6 +49,27 @@ public sealed class ProvingGroundXenParkIntegrationTests(TestPaths paths)
             SourceKind = ModelSourceKind.XbxScene,
             CancellationToken = token
         });
+        var warehouse = Assert.Single(document.NativeMetadata.OfType<ProvingGroundWarehousePlacements>());
+        Assert.Equal(43, warehouse.Items.Count);
+        (string Name, int Count)[] expected =
+        [
+            ("Bridge Barrier", 2), ("Camera Stand", 1), ("Girder", 2), ("PB Natas", 3),
+            ("QP Barrier", 11), ("Slums Dumpster", 4), ("Small Kicker", 19), ("Water Wood", 1)
+        ];
+        Assert.Equal(expected, warehouse.Items
+            .GroupBy(placement => placement.Prop.Name).OrderBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group => (group.Key, group.Count())));
+        var first = warehouse.Items[0];
+        Assert.Equal(0xE4F0D254u, first.Prop.ModelKey);
+        Assert.Equal(0, first.PieceIndex);
+        Assert.Equal(@"Props\RK_Small_Kicker\RK_Small_Kicker", first.ModelPath);
+        Assert.Equal(new Vector3(393.98764f, -0.078196f, -512.47803f), first.Position);
+        Assert.Equal(new Vector3(0, -0.707088f, 0), first.OrientationVector);
+        var last = warehouse.Items[^1];
+        Assert.Equal(0xF30E2F0Fu, last.Prop.ModelKey);
+        Assert.Equal(55, last.PieceIndex);
+        Assert.Equal(new Vector3(407.85126f, -0.053196f, -525.06525f), last.Position);
+        Assert.Equal(new Vector3(0, 0.709459f, 0), last.OrientationVector);
         Assert.True(BlendPackageManifest.FromDocument(document, "lounge.blend").FrameParkOnOpen);
         Assert.True(ProvingGroundXenParkSceneAdapter.TryAdapt(document, main.DisplayName, out var native, out var reason, token), reason);
         Assert.NotNull(native);

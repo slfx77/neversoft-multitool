@@ -49,6 +49,10 @@ public sealed class ProvingGroundPs3ParkTests(TestPaths paths)
         Assert.NotEmpty(doc.Materials.Where(m => m.TextureIndex.HasValue));
         if (zone == "z_crib")
         {
+            var warehouse = Assert.Single(doc.NativeMetadata.OfType<ProvingGroundWarehousePlacements>());
+            Assert.Equal(43, warehouse.Items.Count);
+            Assert.Equal(0xE4F0D254u, warehouse.Items[0].Prop.ModelKey);
+            Assert.Equal(0xF30E2F0Fu, warehouse.Items[^1].Prop.ModelKey);
             Assert.Equal(0x3F19314Au, main.Entry.PakFullNameChecksum);
             Assert.Equal(0x98D83518u, main.Entry.PakParentChecksum);
             var dictionary = Assert.Single(main.Backend.Entries, entry => entry.PakFullNameChecksum == 0x98D83518u);
