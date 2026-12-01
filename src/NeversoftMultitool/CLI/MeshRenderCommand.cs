@@ -336,6 +336,7 @@ public static class MeshRenderCommand
                 ThawXenSkaterCatalog.FindProfilePath(options.Input) is not null ||
                 P8SkaterCatalog.FindProfilePath(options.Input) is not null ||
                 PspRemixSkaterPortraits.FindOwner(options.Input) is not null ||
+                PspProject8SkaterPortraits.ReadInstall(options.Input, cancellationToken).Count > 0 ||
                 Thug2XbxSkaterCatalog.Read(options.Input) is not null;
             if (hasInstallRoster && (options.EntryPath is not null || options.AnimationPath is not null))
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.PsxSkaterOwnsPose"), nameof(options));

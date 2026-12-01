@@ -124,7 +124,7 @@ internal static class PspProject8SkaterPortraits
 
                     var art = new BufferedAssetSource($"{zone.DisplayName}::{image.FullName} [0x{icon.Key:X8}]",
                         image.Name, bytes);
-                    var model = modelOwner is null ? null : PspProject8SkaterSelection.TryRead(sources, modelOwner, id, token);
+                    var model = modelOwner is null ? null : PspProject8SkaterSelection.TryRead(sources, modelOwner, identity.Key, token);
                     rows.Add(new Actor(id, name, art, data) { IsProject8 = true, Project8PortraitModel = model });
                 }
 

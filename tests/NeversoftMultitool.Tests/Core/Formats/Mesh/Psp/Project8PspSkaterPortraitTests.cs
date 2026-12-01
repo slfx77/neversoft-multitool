@@ -76,16 +76,20 @@ public sealed class Project8PspSkaterPortraitTests(TestPaths paths)
         Assert.Equal(Names, actors.Select(actor => actor.Name));
         var posed = actors.Where(actor => actor.Project8PortraitModel is not null).ToArray();
         Assert.Collection(posed,
-            hawk => CheckPortrait(hawk, "hawk", "shaba_tonyhawk", "Pro_Hawk", "mv_Shaba_Pro_Hawk"),
-            dustin => CheckPortrait(dustin, "dollin", "shaba_dollin", "Pro_Dollin", "mv_Shaba_Pro_Dollin"),
-            bam => CheckPortrait(bam, "margera", "shaba_bam", "Pro_Margera", "mv_Shaba_Pro_Bam"));
+            hawk => CheckPortrait(hawk, "hawk", "skater_pro/shaba_tonyhawk", "Pro_Hawk", "mv_Shaba_Pro_Hawk"),
+            bob => CheckPortrait(bob, "burnquist", "skater_pro/shaba_burnquist", "Pro_Burnquist", "mv_Shaba_Pro_Burnquist"),
+            dustin => CheckPortrait(dustin, "dollin", "skater_pro/shaba_dollin", "Pro_Dollin", "mv_Shaba_Pro_Dollin"),
+            bam => CheckPortrait(bam, "margera", "skater_pro/shaba_bam", "Pro_Margera", "mv_Shaba_Pro_Bam"),
+            travis => CheckPortrait(travis, "0x8c666dd4", "skater_pro/sec_barker", "Travis Barker", "mv_Shaba_Barker"),
+            jason => CheckPortrait(jason, "0x64211e9c", "peds/goal_peds/gped_jasonlee/gped_jasonlee",
+                "Jason Lee", "mv_Ped_GoalPed_Jasonlee"));
 
         void CheckPortrait(PspRemixSkaterPortraits.Actor actor, string id, string skin, string modelName, string modelProfile)
         {
             Assert.Equal(id, actor.Id);
             var selection = Assert.IsType<PspProject8SkaterSelection>(actor.Project8PortraitModel);
             Assert.Equal(packed ? source : Path.Combine(usrdir, "datap"), actor.ModelOwner);
-            Assert.Equal($"models/skater_pro/{skin}.skin.psp", selection.BodyPath, ignoreCase: true);
+            Assert.Equal($"models/{skin}.skin.psp", selection.BodyPath, ignoreCase: true);
             Assert.Equal(modelName, selection.ModelName);
             Assert.Equal(modelProfile, selection.ModelProfile);
             CheckHeadPose(actor, source, token);

@@ -7,17 +7,24 @@ using Value = NeversoftMultitool.Core.Formats.Mesh.RenderWare.Thps3ProQb.Value;
 namespace NeversoftMultitool.Core.Formats.Mesh.Psp;
 
 /// <summary>One source-owned body for the Project 8 PSP portrait.</summary>
-internal sealed record PspProject8SkaterSelection(string Owner, string BodyPath, string ModelName, string ModelProfile)
+internal sealed record PspProject8SkaterSelection(string Owner, string BodyPath, string ModelName, string ModelProfile,
+    uint ActorKey)
 {
     private const uint CasScriptAsset = 0xED0B99F4;
-    private static readonly Dictionary<string, StockPortrait> StockPortraits = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<uint, StockPortrait> StockPortraits = new()
     {
-        ["hawk"] = new("Pro_Hawk", "mv_Shaba_Pro_Hawk",
-            "models/skater_pro/shaba_tonyhawk.skin.psp", 0x8BA13468, 0x92AADAB8),
-        ["dollin"] = new("Pro_Dollin", "mv_Shaba_Pro_Dollin",
-            "models/skater_pro/shaba_dollin.skin.psp", 0xD800BA0B, 0x1E8AA960),
-        ["margera"] = new("Pro_Margera", "mv_Shaba_Pro_Bam",
-            "models/skater_pro/shaba_bam.skin.psp", 0xE591A684, 0x88A15F0B)
+        [Key.HashLower("hawk")] = new("Pro_Hawk", "mv_Shaba_Pro_Hawk",
+            "models/skater_pro/shaba_tonyhawk.skin.psp", 0x8BA13468, 0x92AADAB8, "goofy"),
+        [Key.HashLower("burnquist")] = new("Pro_Burnquist", "mv_Shaba_Pro_Burnquist",
+            "models/skater_pro/shaba_burnquist.skin.psp", 0x35C3D898, 0x1DC3D733, "regular"),
+        [Key.HashLower("dollin")] = new("Pro_Dollin", "mv_Shaba_Pro_Dollin",
+            "models/skater_pro/shaba_dollin.skin.psp", 0xD800BA0B, 0x1E8AA960, "goofy"),
+        [Key.HashLower("margera")] = new("Pro_Margera", "mv_Shaba_Pro_Bam",
+            "models/skater_pro/shaba_bam.skin.psp", 0xE591A684, 0x88A15F0B, "goofy"),
+        [0x8C666DD4u] = new("Travis Barker", "mv_Shaba_Barker",
+            "models/skater_pro/sec_barker.skin.psp", 0xBC54C21D, 0x7ADED176, "regular"),
+        [0x64211E9Cu] = new("Jason Lee", "mv_Ped_GoalPed_Jasonlee",
+            "models/peds/goal_peds/gped_jasonlee/gped_jasonlee.skin.psp", 0x8F509EA1, 0xE8883F37, "goofy")
     };
     private static readonly uint DoNotPreload = Key.HashLower("do_not_preload");
     private static readonly uint[] AppearanceSlots = [
@@ -25,14 +32,15 @@ internal sealed record PspProject8SkaterSelection(string Owner, string BodyPath,
     private static readonly uint[] BodyFields = [
         Key.HashLower("desc_id"), Key.HashLower("frontend_desc"), Key.HashLower("mesh"), Key.HashLower("hidden"), DoNotPreload];
 
-    private sealed record StockPortrait(string ModelName, string ModelProfile, string BodyPath, uint Appearance, uint BodyOption);
+    private sealed record StockPortrait(string ModelName, string ModelProfile, string BodyPath, uint Appearance, uint BodyOption,
+        string Stance);
 
     /// <summary>Checks a literal stock body selection against the same original owner.</summary>
     internal static PspProject8SkaterSelection? TryRead(PspRemixParkSources sources, string owner,
-        string actorId, CancellationToken token)
+        uint actorKey, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (!StockPortraits.TryGetValue(actorId, out var portrait))
+        if (!StockPortraits.TryGetValue(actorKey, out var portrait))
         {
             return null;
         }
@@ -40,10 +48,10 @@ internal sealed record PspProject8SkaterSelection(string Owner, string BodyPath,
         {
             var profile = ReadScript(sources, owner, "pak/qb.pak.psp", "scripts/game/skater/skater_profile.qb.psp",
                 ".qb", token);
-            if (profile is null || FindRow(profile, "master_skater_list", "name", Key.HashLower(actorId), token) is not { } row ||
+            if (profile is null || FindRow(profile, "master_skater_list", "name", actorKey, token) is not { } row ||
                 !row.Flag("is_pro") || row.Flag("not_in_frontend") ||
                 row.Require("default_appearance").Key != portrait.Appearance ||
-                row.Require("stance").Key != Key.HashLower("goofy"))
+                row.Require("stance").Key != Key.HashLower(portrait.Stance))
             {
                 return null;
             }
@@ -73,7 +81,7 @@ internal sealed record PspProject8SkaterSelection(string Owner, string BodyPath,
             {
                 return null;
             }
-            return new PspProject8SkaterSelection(owner, portrait.BodyPath, portrait.ModelName, portrait.ModelProfile);
+            return new PspProject8SkaterSelection(owner, portrait.BodyPath, portrait.ModelName, portrait.ModelProfile, actorKey);
         }
         catch (Exception failure) when (PspRemixParkSources.OptionalFailure(failure))
         {
