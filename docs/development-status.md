@@ -317,7 +317,7 @@ GLB keeps each prop on one named node. Blender splits a prop by material, with e
 
 This covers ordinary Remix props that the level script creates at startup. Scripted movement and later spawns remain open.
 
-The Remix **Models** gallery reads the fixed skaters’ original player-select icons. They are white, full-body silhouettes on transparent backgrounds. Select one to inspect or export the artwork. On Windows, `generate-actor-thumbnails "<install or datap.wad>" -o "<directory>" --size 96` exported all 21 icons from the retail install at their original 32×64 resolution. Head-and-shoulders portraits rendered from the playable models are still open.
+The Remix **Models** gallery reads the fixed skaters’ original player-select icons. They are white, full-body silhouettes on transparent backgrounds. Select one to inspect or export the artwork. On Windows, `generate-actor-thumbnails "<install or datap.wad>" -o "<directory>" --size 96` exported all 21 icons from the retail install at their original 32×64 resolution. The Windows CLI can request posed head-and-shoulders portraits with `generate-actor-thumbnails "<install or datap.wad>" --rendered-portraits --size 192 -o "<directory>"`. The renderer samples the original `Ped_M_Idle1` at 0.5 seconds and writes `<id>-portrait.png`. The existing `<id>.png` files still hold the original player-select art. Three retail skaters currently have only the artwork route. The Windows build and visual check for the new mode are pending.
 
 ## Project 8 PSP parks
 
