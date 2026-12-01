@@ -357,6 +357,12 @@ to another source.
 
 ## J2ME levels
 
+Project 8's five original levels can be discovered from the JAR, its containing
+folder, or the extracted game files. A folder can list several original JARs
+independently. An extracted copy shares the JAR's rows when its level inputs
+match the original files byte for byte. The updated folder route awaits a
+Windows build check.
+
 The THPS4 handset release has two 176×208 scenes. Open its JAR or extracted install folder in **Levels** to view the original rider at the reset position and export the composite as a PNG. The rows use the source names `alc` and `cal`.
 
 Downhill Jam uses textured 3D models. Run `mesh level "<install or JAR>"` to list its ten tracks, then `mesh level "<install or JAR>" cn_01 --format blend -o "<directory>"` to export the selected course. The companion `cn_01_sky.blend` contains the sky that follows the game camera. Both Blender and GLB exports read the model documents directly.
