@@ -52,6 +52,18 @@ internal sealed class PgRiderPoseSource : IJ2meRiderPoseSource
     }
 
     internal PgBodyClip GetClip(int clipId) => _clips[clipId];
+    public J2meRiderClipTiming? GetClipTiming(int clipId)
+    {
+        if ((uint)clipId >= (uint)_clips.Length || _clips[clipId].DurationUnits50Ms is < 1 or > sbyte.MaxValue)
+        {
+            return null;
+        }
+
+        // At speed stat 1 the original runtime's speed coefficient contributes zero.
+        var clip = _clips[clipId];
+        return J2meRiderClipTiming.FromDurationUnits(clip.DurationUnits50Ms, clip.Mode);
+    }
+
     public int? GetInitialPhase(int clipId) => _firstPhases[clipId];
     public IEnumerable<(int Index, int Phase)> GetKeys(int clipId) =>
         GetClip(clipId).Keys.Select(key => (key.Index, key.Phase));
@@ -61,9 +73,15 @@ internal sealed class PgRiderPoseSource : IJ2meRiderPoseSource
     public DecodedImage RenderDefault(CancellationToken token = default) =>
         Render(DefaultClipId, DefaultPhase, false, token);
 
-    public DecodedImage Render(int clipId, int phase, bool mirror, CancellationToken token = default)
+    public DecodedImage Render(int clipId, int phase, bool mirror, CancellationToken token = default) =>
+        RenderFrame(clipId, phase, mirror, nativeViewport: false, token);
+
+    public DecodedImage RenderPlaybackFrame(int clipId, int phase, bool mirror, CancellationToken token = default) =>
+        RenderFrame(clipId, phase, mirror, nativeViewport: true, token);
+
+    private DecodedImage RenderFrame(int clipId, int phase, bool mirror, bool nativeViewport, CancellationToken token)
     {
-        var plan = PgPoseRenderer.Plan(_data, _profile, new PgPoseState(clipId, phase, mirror), token: token);
+        var plan = PgPoseRenderer.Plan(_data, _profile, new PgPoseState(clipId, phase, mirror), nativeViewport, token);
         return new DecodedImage(plan.View.Width, plan.View.Height, PgPoseRenderer.Render(plan, token));
     }
 

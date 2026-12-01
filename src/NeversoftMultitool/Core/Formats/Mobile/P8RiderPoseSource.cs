@@ -32,6 +32,11 @@ internal sealed class P8RiderPoseSource : IJ2meRiderPoseSource
     public int DefaultClipId => 3;
     public int DefaultPhase => 0;
 
+    public J2meRiderClipTiming? GetClipTiming(int clipId) =>
+        _clips.TryGetValue(clipId, out var clip) && clip.DefaultDurationMilliseconds == clip.DurationUnits50Ms * 50
+            ? J2meRiderClipTiming.FromDurationUnits(clip.DurationUnits50Ms, clip.Mode)
+            : null;
+
     public int? GetInitialPhase(int clipId)
     {
         if (!_clips.TryGetValue(clipId, out var clip) || clip.Mode is not (0 or 2))
@@ -67,9 +72,15 @@ internal sealed class P8RiderPoseSource : IJ2meRiderPoseSource
     public DecodedImage RenderDefault(CancellationToken token = default) =>
         Render(DefaultClipId, DefaultPhase, false, token);
 
-    public DecodedImage Render(int clipId, int phase, bool mirror, CancellationToken token = default)
+    public DecodedImage Render(int clipId, int phase, bool mirror, CancellationToken token = default) =>
+        RenderFrame(clipId, phase, mirror, viewport: false, token);
+
+    public DecodedImage RenderPlaybackFrame(int clipId, int phase, bool mirror, CancellationToken token = default) =>
+        RenderFrame(clipId, phase, mirror, viewport: true, token);
+
+    private DecodedImage RenderFrame(int clipId, int phase, bool mirror, bool viewport, CancellationToken token)
     {
-        var plan = P8PoseAssemblyRenderer.Plan(_file, new P8PoseRenderRequest(clipId, phase, mirror), token);
+        var plan = P8PoseAssemblyRenderer.Plan(_file, new P8PoseRenderRequest(clipId, phase, mirror, viewport), token);
         return new DecodedImage(plan.View.Width, plan.View.Height, P8PoseAssemblyRenderer.Render(plan, token));
     }
 

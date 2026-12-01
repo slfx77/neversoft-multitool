@@ -379,6 +379,12 @@ The pose source rendered a visible opening pose for all 63 catalogued retail
 packages. Two nested JARs produced the same selected pixels as their standalone
 copies and the existing CLI. The Models desktop check is pending. [Proving Ground animation](formats/mobile-pg-animation.md)
 
+The current source adds Play and Pause to the Project 8 and Proving Ground
+rider previews. Playback uses the selected clip's original base duration and
+phase calculation. It keeps the handset canvas fixed as the rider moves. Pause
+to export the frame on screen as a PNG. The grouped build and desktop checks
+are pending.
+
 ## Tony Hawk's Pro Skater on N-Gage
 
 The Levels folder scan now looks for the original `game_data.dz` and lists the geometry regions registered by the supplied game’s trigger scripts. Preview and export use the original archive entries. For Roswell’s two-player geometry, the ordinary object-bank preview can now resolve textures from `SkRos_L.psx`, the library that the original startup script loads.

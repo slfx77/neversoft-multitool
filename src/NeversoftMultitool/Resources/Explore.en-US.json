@@ -678,6 +678,7 @@
   "Models.PgRider.Phase": "Phase",
   "Models.PgRider.Mirror": "Mirror",
   "Models.PgRider.Unavailable": "No pose is available at this phase.",
+  "Models.PgRider.PlaybackUnavailable": "Playback stopped because the next pose could not be displayed.",
   "Models.PgRider.Inspector": "Select a clip in the rider preview.",
   "Models.Animation.PlayGameplayIdle": "Play idle",
   "Models.Animation.GameplayIdleUnavailable": "Idle unavailable in this preview.",

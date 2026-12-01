@@ -109,13 +109,11 @@ public sealed record P8AnimationTimeline(
 
     private static P8AnimationSample Sample(P8PosePathSegment segment, int mode, int elapsed, int order)
     {
-        // Preserve Java int32 overflow and its two separate eight-bit phase shifts.
-        // Division has a strictly positive denominator, so C# and Java truncation agree.
         unchecked
         {
-            var unwrappedPhase = ((elapsed << 8) * segment.Repetitions / segment.DurationMilliseconds) << 8;
+            var unwrappedPhase = J2meRiderClipTiming.PhaseAt(elapsed, segment.DurationMilliseconds, segment.Repetitions);
             var requestedPhase = segment.Repetitions == 1 ? unwrappedPhase : unwrappedPhase & 65535;
-            var normalizedPhase = mode == 0 ? requestedPhase & 65535 : Math.Clamp(requestedPhase, 0, 65535);
+            var normalizedPhase = J2meRiderClipTiming.NormalizePhase(requestedPhase, mode);
             var x = segment.StartX + (segment.EndX - segment.StartX) * elapsed / segment.DurationMilliseconds;
             var y = segment.StartY + (segment.EndY - segment.StartY) * elapsed / segment.DurationMilliseconds;
             return new P8AnimationSample(order, elapsed, segment.StartMilliseconds + elapsed, unwrappedPhase,

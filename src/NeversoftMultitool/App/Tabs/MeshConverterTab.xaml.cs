@@ -96,7 +96,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         _browser.PreviewRequested += Browser_PreviewRequested;
         _browser.ChecksChanged += Browser_ChecksChanged;
         _j2meRiderPreview = new J2meRiderPosePreview(PgRiderControls, PgRiderClip, PgRiderKey, PgRiderPhase, PgRiderMirror,
-            PgRiderUnavailable, SkaterSelectPortrait, StartBrowserTask, UpdateRenderButtons);
+            PgRiderPlayPause, PgRiderUnavailable, SkaterSelectPortrait, StartBrowserTask, UpdateRenderButtons);
 
         _animPanel = new MeshConverterTabAnimationPanel(
             AnimDiscoveryStatusText,
@@ -299,7 +299,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         var active = !_disposed && Visibility == Visibility.Visible;
         try
         {
-            if (!active) { ConversionDiagnosticsButton.Flyout?.Hide(); }
+            if (!active)
+            {
+                _j2meRiderPreview?.PausePlayback();
+                ConversionDiagnosticsButton.Flyout?.Hide();
+            }
         }
         finally
         {

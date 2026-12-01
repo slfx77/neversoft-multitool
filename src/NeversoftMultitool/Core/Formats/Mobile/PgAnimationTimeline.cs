@@ -192,9 +192,8 @@ public sealed record PgAnimationTimeline(
                 end = checked(end + clips[ordinal].Duration);
             }
 
-            var phase = unchecked(unchecked(elapsed - start) << 8) / (end - start);
-            phase = unchecked(phase << 8);
-            var normalized = clips[ordinal].Mode == 0 ? phase & 65535 : Math.Clamp(phase, 0, 65535);
+            var phase = J2meRiderClipTiming.PhaseAt(unchecked(elapsed - start), end - start);
+            var normalized = J2meRiderClipTiming.NormalizePhase(phase, clips[ordinal].Mode);
             var motionPhase = 0;
             var x = 0;
             var y = 0;

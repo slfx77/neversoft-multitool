@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: 0BSD
+using System.Diagnostics;
 using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -16,6 +17,7 @@ internal sealed class J2meRiderPosePreview
     private readonly ComboBox _key;
     private readonly NumberBox _phase;
     private readonly CheckBox _mirror;
+    private readonly Button _playPause;
     private readonly TextBlock _unavailable;
     private readonly ImagePreviewControl _preview;
     private readonly Action<Func<Task>, Func<bool>> _observe;
@@ -24,16 +26,21 @@ internal sealed class J2meRiderPosePreview
     private DisplayedPose? _displayed;
     private CancellationTokenSource? _loadCancellation;
     private CancellationTokenSource? _renderCancellation;
+    private Playback? _playback;
+    private long _resumeMilliseconds;
+    private int _previewUnloadCount;
     private bool _populating;
 
     internal J2meRiderPosePreview(FrameworkElement controls, ComboBox clip, ComboBox key, NumberBox phase, CheckBox mirror,
-        TextBlock unavailable, ImagePreviewControl preview, Action<Func<Task>, Func<bool>> observe, Action updateExport)
+        Button playPause, TextBlock unavailable, ImagePreviewControl preview,
+        Action<Func<Task>, Func<bool>> observe, Action updateExport)
     {
         _controls = controls;
         _clip = clip;
         _key = key;
         _phase = phase;
         _mirror = mirror;
+        _playPause = playPause;
         _unavailable = unavailable;
         _preview = preview;
         _observe = observe;
@@ -43,6 +50,13 @@ internal sealed class J2meRiderPosePreview
         phase.ValueChanged += (_, _) => PhaseChanged();
         mirror.Checked += (_, _) => QueueRender();
         mirror.Unchecked += (_, _) => QueueRender();
+        playPause.Click += (_, _) => TogglePlayback();
+        preview.Loaded += (_, _) => RefreshPlaybackButton();
+        preview.Unloaded += (_, _) =>
+        {
+            _previewUnloadCount++;
+            PausePlayback();
+        };
     }
 
     internal void Clear()
@@ -52,11 +66,13 @@ internal sealed class J2meRiderPosePreview
         var load = _loadCancellation;
         _loadCancellation = null;
         load?.Cancel();
+        ResetPlayback();
         CancelRender();
         _controls.Visibility = Visibility.Collapsed;
         _clip.Items.Clear();
         _key.Items.Clear();
         _unavailable.Visibility = Visibility.Collapsed;
+        RefreshPlaybackButton();
     }
 
     internal async Task<bool> LoadAsync(MeshFileEntry entry, Func<bool> isCurrent, CancellationToken token)
@@ -107,7 +123,7 @@ internal sealed class J2meRiderPosePreview
         return true;
     }
 
-    internal bool CanExport(MeshFileEntry? entry) => _displayed is { } displayed &&
+    internal bool CanExport(MeshFileEntry? entry) => _playback is null && _displayed is { } displayed &&
         ReferenceEquals(displayed.Selection.Entry, entry) && !displayed.Selection.Token.IsCancellationRequested;
 
     internal async Task SaveDisplayedAsync(MeshFileEntry entry, ScopedWindowWorkflowServices status)
@@ -176,12 +192,17 @@ internal sealed class J2meRiderPosePreview
         if (_populating || _selection is null)
             return;
 
+        SelectMatchingKey();
+        QueueRender();
+    }
+
+    private void SelectMatchingKey()
+    {
         if (_key.SelectedItem is not ComboBoxItem { Tag: int selected } || selected != _phase.Value)
         {
             _key.SelectedItem = _key.Items.OfType<ComboBoxItem>()
                 .FirstOrDefault(item => item.Tag is int keyPhase && keyPhase == _phase.Value && item.IsEnabled);
         }
-        QueueRender();
     }
 
     private void QueueRender()
@@ -189,7 +210,9 @@ internal sealed class J2meRiderPosePreview
         if (_populating || _selection is not { } selection || selection.Token.IsCancellationRequested)
             return;
 
+        ResetPlayback();
         CancelRender();
+        LiveText.Bind(_unavailable, TextBlock.TextProperty, "Models.PgRider.Unavailable");
         _displayed = null;
         _updateExport();
         var phase = _phase.Value;
@@ -198,6 +221,7 @@ internal sealed class J2meRiderPosePreview
         {
             _preview.Clear();
             _unavailable.Visibility = Visibility.Visible;
+            RefreshPlaybackButton();
             return;
         }
 
@@ -205,6 +229,7 @@ internal sealed class J2meRiderPosePreview
         var state = new PoseState(clip, (int)phase, _mirror.IsChecked == true);
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(selection.Token);
         _renderCancellation = cancellation;
+        RefreshPlaybackButton();
         _observe(() => RenderAsync(selection, state, cancellation),
             () => ReferenceEquals(_selection, selection) && !cancellation.IsCancellationRequested);
     }
@@ -217,17 +242,7 @@ internal sealed class J2meRiderPosePreview
             try
             {
                 var image = await Task.Run(() => selection.Rider.Render(state.ClipId, state.Phase, state.Mirror, token), token);
-                if (!ReferenceEquals(_selection, selection) || token.IsCancellationRequested)
-                    return;
-
-                _preview.SetSource(image, preserveViewport: true);
-                await _preview.ChannelUpdate.WaitAsync(token);
-                if (!ReferenceEquals(_selection, selection) || token.IsCancellationRequested)
-                    return;
-                if (_preview.ChannelError is { } failure)
-                    throw new InvalidDataException("The rider pose could not be displayed.", failure);
-                _displayed = new DisplayedPose(selection, state, image);
-                _updateExport();
+                await DisplayAsync(selection, state, image, token);
             }
             catch (InvalidDataException) when (ReferenceEquals(_selection, selection) && !token.IsCancellationRequested)
             {
@@ -238,9 +253,171 @@ internal sealed class J2meRiderPosePreview
             finally
             {
                 if (ReferenceEquals(_renderCancellation, cancellation))
+                {
                     _renderCancellation = null;
+                    RefreshPlaybackButton();
+                }
             }
         }
+    }
+
+    /// <summary>Stops advancing time while allowing a pending display update to settle.</summary>
+    internal void PausePlayback()
+    {
+        if (_playback is { } playback)
+        {
+            playback.PauseRequested = true;
+            RefreshPlaybackButton();
+        }
+    }
+
+    private void TogglePlayback()
+    {
+        if (_playback is not null)
+        {
+            PausePlayback();
+            return;
+        }
+        if (_selection is not { } selection || selection.Token.IsCancellationRequested ||
+            _renderCancellation is not null || !_preview.IsLoaded ||
+            _clip.SelectedItem is not ComboBoxItem { Tag: int clip } || selection.Rider.GetClipTiming(clip) is not { } timing)
+        {
+            return;
+        }
+
+        var cancellation = CancellationTokenSource.CreateLinkedTokenSource(selection.Token);
+        var token = cancellation.Token;
+        var playback = new Playback(selection, timing, clip, _mirror.IsChecked == true, cancellation);
+        _playback = playback;
+        _unavailable.Visibility = Visibility.Collapsed;
+        RefreshPlaybackButton();
+        _updateExport();
+        _observe(() => PlayAsync(playback),
+            () => ReferenceEquals(_selection, selection) && !token.IsCancellationRequested);
+    }
+
+    private async Task PlayAsync(Playback playback)
+    {
+        using var cancellation = playback.Cancellation;
+        var token = cancellation.Token;
+        var startMilliseconds = _resumeMilliseconds;
+        var clock = Stopwatch.StartNew();
+        int? previousPhase = null;
+        try
+        {
+            while (!playback.PauseRequested && !token.IsCancellationRequested && _preview.IsLoaded)
+            {
+                var elapsed = startMilliseconds + clock.ElapsedMilliseconds;
+                var (phase, complete) = playback.Timing.Sample(elapsed);
+                if (phase != previousPhase)
+                {
+                    var state = new PoseState(playback.Clip, phase, playback.Mirror);
+                    var image = await Task.Run(() => playback.Selection.Rider.RenderPlaybackFrame(
+                        state.ClipId, state.Phase, state.Mirror, token), token);
+                    if (playback.PauseRequested || token.IsCancellationRequested || !_preview.IsLoaded ||
+                        !await DisplayAsync(playback.Selection, state, image, token, duringPlayback: true) ||
+                        token.IsCancellationRequested)
+                    {
+                        break;
+                    }
+                    previousPhase = phase;
+                    _resumeMilliseconds = complete ? 0 : elapsed;
+                    _populating = true;
+                    try
+                    {
+                        _phase.Value = phase;
+                        SelectMatchingKey();
+                    }
+                    finally
+                    {
+                        _populating = false;
+                    }
+                }
+                if (complete)
+                {
+                    break;
+                }
+                // Sample elapsed time after rendering instead of queuing intermediate frames.
+                await Task.Delay(33, token);
+            }
+        }
+        catch (InvalidDataException) when (ReferenceEquals(_playback, playback) && !token.IsCancellationRequested)
+        {
+            LiveText.Bind(_unavailable, TextBlock.TextProperty, "Models.PgRider.PlaybackUnavailable");
+            _unavailable.Visibility = Visibility.Visible;
+            throw;
+        }
+        finally
+        {
+            if (ReferenceEquals(_playback, playback))
+            {
+                _playback = null;
+                RefreshPlaybackButton();
+                _updateExport();
+            }
+        }
+    }
+
+    private async Task<bool> DisplayAsync(Selection selection, PoseState state, DecodedImage image, CancellationToken token,
+        bool duringPlayback = false)
+    {
+        if (!ReferenceEquals(_selection, selection) || token.IsCancellationRequested)
+            return false;
+
+        var unloadCount = _previewUnloadCount;
+        _preview.SetSource(image, preserveViewport: true);
+        await _preview.ChannelUpdate.WaitAsync(token);
+        if (!ReferenceEquals(_selection, selection) || token.IsCancellationRequested)
+            return false;
+
+        if (duringPlayback && unloadCount != _previewUnloadCount)
+        {
+            await RestoreDisplayedAsync(token);
+            return false;
+        }
+        if (_preview.ChannelError is { } failure)
+        {
+            _displayed = null;
+            throw new InvalidDataException("The rider pose could not be displayed.", failure);
+        }
+        _displayed = new DisplayedPose(selection, state, image);
+        if (!duringPlayback)
+            _updateExport();
+        return true;
+    }
+
+    private async Task RestoreDisplayedAsync(CancellationToken token)
+    {
+        // Unloading can supersede a channel request even if the control has already remounted.
+        if (_displayed is { } previous)
+        {
+            _preview.SetSource(previous.Image, preserveViewport: true);
+            await _preview.ChannelUpdate.WaitAsync(token);
+            if (!token.IsCancellationRequested && _preview.ChannelError is not null)
+                _displayed = null;
+        }
+        else
+        {
+            _preview.Clear();
+        }
+    }
+
+    private void RefreshPlaybackButton()
+    {
+        var playing = _playback is { PauseRequested: false };
+        var resource = playing ? "Playback.Pause" : "Playback.Play";
+        LiveText.SetKeys(_playPause, $"Content={resource};AutomationProperties.Name={resource}");
+        _playPause.IsEnabled = playing || _playback is null && _renderCancellation is null && _preview.IsLoaded &&
+            _selection is { Token.IsCancellationRequested: false } selection &&
+            _clip.SelectedItem is ComboBoxItem { Tag: int clip } && selection.Rider.GetClipTiming(clip) is not null;
+    }
+
+    private void ResetPlayback()
+    {
+        var playback = _playback;
+        _playback = null;
+        _resumeMilliseconds = 0;
+        playback?.Cancellation.Cancel();
     }
 
     private void CancelRender()
@@ -255,4 +432,10 @@ internal sealed class J2meRiderPosePreview
     private sealed record Selection(MeshFileEntry Entry, IJ2meRiderPoseSource Rider, CancellationToken Token);
 
     private sealed record DisplayedPose(Selection Selection, PoseState State, DecodedImage Image);
+
+    private sealed record Playback(Selection Selection, J2meRiderClipTiming Timing, int Clip, bool Mirror,
+        CancellationTokenSource Cancellation)
+    {
+        internal bool PauseRequested { get; set; }
+    }
 }
