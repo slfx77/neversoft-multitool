@@ -52,6 +52,7 @@ internal static class MeshConverterTabFileScanner
         if (entry is not null)
         {
             ThpsPsxSkaterRows.ApplySingle(entry, cancellationToken);
+            PsxSpiderManCharacterRows.ApplySingle(entry, cancellationToken);
             ThpsPsxLevelRows.ApplySingle(entry, cancellationToken);
             Thps4PcLevelRows.Apply([entry], cancellationToken);
             if (source is ArchiveAssetSource selected)
@@ -402,6 +403,7 @@ internal static class MeshConverterTabFileScanner
         var discs = new ThpsPsxInstallDiscs(sourceOwner, ct);
         ThpsPsxLevelRows.AddFolder(inputDir, buckets.PsxExecutables, discs, list, ct);
         ThpsPsxSkaterRows.AddFolder(inputDir, buckets.PsxExecutables, discs, list, ct);
+        PsxSpiderManCharacterRows.ApplyFolder(inputDir, buckets.PsxExecutables, discs, list, ct);
         list.Sort(RelativePathComparer);
         return list;
     }
@@ -636,6 +638,7 @@ internal static class MeshConverterTabFileScanner
         ThugPs2LevelRows.ApplyArchive(backend, list, ct);
         ThpsPsxLevelRows.ApplyDisc(backend, list, ct);
         ThpsPsxSkaterRows.ApplyDisc(backend, list, ct);
+        PsxSpiderManCharacterRows.ApplyDisc(backend, list, ct);
         list.AddRange(parkRows);
         if (backend.Type == ArchiveAssetType.Jar)
         {
@@ -1060,7 +1063,7 @@ internal static class MeshConverterTabFileScanner
                 buckets.ThugPs2Wads.Add(file);
                 continue;
             }
-            if (ThpsPsxRoster.IsExecutable(fileName) ||
+            if (ThpsPsxRoster.IsExecutable(fileName) || PsxSpiderManCharacterModels.IsRetailBoot(fileName) ||
                 fileName.StartsWith("SLUS_", StringComparison.OrdinalIgnoreCase) &&
                 ThpsPsxLevelCatalog.ExecutableNames.Contains(fileName, StringComparer.OrdinalIgnoreCase))
             {

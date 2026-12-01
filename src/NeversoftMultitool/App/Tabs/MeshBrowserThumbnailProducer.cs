@@ -243,7 +243,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                         : DocumentText.Resource("Models.Thumbnail.CompatibilityRequired"));
                 }
                 else if (posedPsp && (scene.SourceFormat is not (XbxShopSkaterSceneAdapter.RemixFormat or XbxShopSkaterSceneAdapter.P8PspFormat) ||
-                    scene.Animations is not [{ Name: "Ped_M_Idle1", DurationSeconds: >= PspPortraitSeconds }]))
+                    scene.Animations is not [{ DurationSeconds: >= PspPortraitSeconds }]))
                 {
                     result = Diagnostic(DocumentText.Resource("Models.Thumbnail.PspPoseUnavailable"));
                 }

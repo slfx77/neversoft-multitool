@@ -3,7 +3,6 @@ using System.CommandLine;
 using System.Globalization;
 using System.Numerics;
 using NeversoftMultitool.CLI;
-using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using SharpGLTF.Schema2;
 
 namespace NeversoftMultitool.Tests.CLI;
@@ -27,7 +26,9 @@ public sealed class Project8PspSkaterCommandTests(TestPaths paths)
         string[] expected = [
             "hawk\tTony Hawk", "adams\tLyn-z Adams Hawkins", "burnquist\tBob Burnquist", "dollin\tDustin Dollin",
             "huston\tNyjah Huston", "margera\tBam Margera", "mullen\tRodney Mullen", "rodriguez\tPaul Rodriguez",
-            "sheckler\tRyan Sheckler", "song\tDaewon Song", "williams\tStevie Williams", "0x8c666dd4\tTravis Barker", "0x64211e9c\tJason Lee"];
+            "sheckler\tRyan Sheckler", "song\tDaewon Song", "vallely\tMike Vallely", "williams\tStevie Williams",
+            "0x8c666dd4\tTravis Barker", "0x7366aba6\tChristian Hosoi", "0xf5bd5eb3\tKevin Staab", "zombie\tZombie",
+            "0x64211e9c\tJason Lee"];
         Assert.Equal(expected, loose.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd('\r')));
 
         var token = TestContext.Current.CancellationToken;
@@ -46,36 +47,35 @@ public sealed class Project8PspSkaterCommandTests(TestPaths paths)
     }
 
     [CorpusFact]
-    public async Task NamedWadExportKeepsTheOriginalRigAndClipAndRejectsArtworkOnlyRows()
+    public async Task NamedWadExportKeepsTheOriginalRigScaleAndSelectionClip()
     {
         var (_, wad) = Sources(Revision);
         var destination = Directory.CreateTempSubdirectory("nmt-project8-psp-skater-");
         try
         {
-            var result = await Run(wad, "HUSTON", "--format", "glb", "-o", destination.FullName);
-            Assert.True(result.Code == 0, result.Error);
-            var file = Assert.Single(destination.GetFiles("*.glb"));
-            Assert.Equal("huston.glb", file.Name);
-            var model = ModelRoot.Load(file.FullName);
-            Assert.Contains(model.LogicalSkins, skin => skin.JointsCount == 52);
-            Assert.Equal("Ped_M_Idle1", Assert.Single(model.LogicalAnimations).Name);
-            Assert.NotEmpty(model.LogicalTextures);
-            var expectedScale = Matrix4x4.CreateScale(.77f);
-            Assert.Contains(model.LogicalNodes, node => node.LocalMatrix == expectedScale);
-
-            var actor = Assert.Single(PspProject8SkaterPortraits.ReadInstall(wad, TestContext.Current.CancellationToken),
-                actor => actor.Name == "Mike Vallely");
-            var artworkOnly = await Run(wad, actor.Id, "--format", "glb", "-o", destination.FullName);
-            Assert.Equal(1, artworkOnly.Code);
-            Assert.Contains("selection artwork for 'Mike Vallely'", artworkOnly.Error, StringComparison.Ordinal);
+            await CheckExport("HUSTON", "huston.glb", .77f);
+            await CheckExport("VALLELY", "vallely.glb", .98f);
             var unknown = await Run(wad, "unknown_skater", "--format", "glb", "-o", destination.FullName);
             Assert.Equal(1, unknown.Code);
             Assert.Contains("unknown_skater", unknown.Error, StringComparison.Ordinal);
-            Assert.Single(destination.GetFiles());
+            Assert.Equal(2, destination.GetFiles().Length);
         }
         finally
         {
             destination.Delete(recursive: true);
+        }
+
+        async Task CheckExport(string id, string fileName, float scale)
+        {
+            var result = await Run(wad, id, "--format", "glb", "-o", destination.FullName);
+            Assert.True(result.Code == 0, result.Error);
+            var file = Assert.Single(destination.GetFiles(fileName));
+            var model = ModelRoot.Load(file.FullName);
+            Assert.Contains(model.LogicalSkins, skin => skin.JointsCount == 52);
+            Assert.Equal("Pro_Idle04a", Assert.Single(model.LogicalAnimations).Name);
+            Assert.NotEmpty(model.LogicalTextures);
+            var expectedScale = Matrix4x4.CreateScale(scale);
+            Assert.Contains(model.LogicalNodes, node => node.LocalMatrix == expectedScale);
         }
     }
 

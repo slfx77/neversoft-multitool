@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Gbc;
+using NeversoftMultitool.Core.Rendering.Level2d;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
@@ -111,6 +112,42 @@ public sealed class GbcLevelsCommandTests(TestPaths paths)
         });
     }
 
+    [Theory]
+    [InlineData("Tony Hawk's Pro Skater (2000-3, GBC - Final)")]
+    [InlineData("Tony Hawk's Pro Skater 3 (2001-11, GBC - Final)")]
+    public void CollisionDiagnosticSelectionExportsOnlyTheRequestedLayer(string sample)
+    {
+        WithSource((root, input, original) =>
+        {
+            var output = Path.Combine(root, "diagnostic");
+            var command = GbcLevelsCommand.Create();
+            Assert.Equal(0, command.Parse([input, "-o", output, "--level", "0", "--collision-diagnostic"]).Invoke());
+            var file = Assert.Single(Directory.GetFileSystemEntries(output));
+            Assert.Equal("level_00_collision-diagnostic.png", Path.GetFileName(file));
+            var token = TestContext.Current.CancellationToken;
+            var expected = GbcLevel2DSource.LoadLevels(original, token)[0].Render(Level2DLayer.CollisionDiagnostic, token);
+            Assert.NotNull(expected);
+            using var image = Image.Load<Rgba32>(file);
+            Assert.Equal((expected.Value.Width, expected.Value.Height), (image.Width, image.Height));
+            var rgba = new byte[expected.Value.Rgba.Length];
+            image.CopyPixelDataTo(rgba);
+            Assert.Equal(expected.Value.Rgba, rgba);
+            Assert.Equal(original, File.ReadAllBytes(input));
+        }, sample);
+    }
+
+    [Fact]
+    public void MissingDiagnosticLayerDoesNotCreateOutput()
+    {
+        WithSource((root, input, _) =>
+        {
+            var output = Path.Combine(root, "diagnostic");
+            var command = GbcLevelsCommand.Create();
+            Assert.Equal(1, command.Parse([input, "-o", output, "--level", "0", "--collision-diagnostic"]).Invoke());
+            Assert.False(Directory.Exists(output));
+        }, "Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)");
+    }
+
     [Fact]
     public void IncompleteOrOutOfRangeSelectionWritesNothingAndAdjacentSourcesAreProtected()
     {
@@ -120,6 +157,9 @@ public sealed class GbcLevelsCommandTests(TestPaths paths)
             var command = GbcLevelsCommand.Create();
             Assert.Equal(1, command.Parse([input, "-o", output, "--level", "2"]).Invoke());
             Assert.Equal(1, command.Parse([input, "-o", output, "--tile-state", "1"]).Invoke());
+            Assert.Equal(1, command.Parse([input, "-o", output, "--collision-diagnostic"]).Invoke());
+            Assert.Equal(1, command.Parse([input, "-o", output, "--level", "2", "--tile-state", "1",
+                "--collision-diagnostic"]).Invoke());
             Assert.Equal(1, command.Parse([input, "-o", output, "--level", "2", "--tile-state", "999"]).Invoke());
             Assert.False(Directory.Exists(output));
 

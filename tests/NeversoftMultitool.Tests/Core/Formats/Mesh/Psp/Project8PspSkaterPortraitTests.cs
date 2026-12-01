@@ -74,32 +74,31 @@ public sealed class Project8PspSkaterPortraitTests(TestPaths paths)
             }
         }
         Assert.Equal(Names, actors.Select(actor => actor.Name));
-        var posed = actors.Where(actor => actor.Project8PortraitModel is not null).ToArray();
-        Assert.Collection(posed,
-            hawk => CheckPortrait(hawk, "hawk", "skater_pro/shaba_tonyhawk", "Pro_Hawk", "mv_Shaba_Pro_Hawk"),
-            lyn => CheckPortrait(lyn, "adams", "skater_pro/shaba_adams", "Pro_Adams", "mv_Shaba_Pro_Adams", .90f),
-            bob => CheckPortrait(bob, "burnquist", "skater_pro/shaba_burnquist", "Pro_Burnquist", "mv_Shaba_Pro_Burnquist"),
-            dustin => CheckPortrait(dustin, "dollin", "skater_pro/shaba_dollin", "Pro_Dollin", "mv_Shaba_Pro_Dollin"),
-            nyjah => CheckPortrait(nyjah, "huston", "skater_pro/shaba_nyjah", "Pro_Huston", "mv_Shaba_Pro_Nyjah", .77f),
-            bam => CheckPortrait(bam, "margera", "skater_pro/shaba_bam", "Pro_Margera", "mv_Shaba_Pro_Bam"),
-            rodney => CheckPortrait(rodney, "mullen", "skater_pro/shaba_mullen", "Pro_Mullen", "mv_Shaba_Pro_Mullen", .97f),
-            paul => CheckPortrait(paul, "rodriguez", "skater_pro/shaba_rodriguez", "Pro_Rodriguez", "mv_Shaba_Pro_rodriguez", .93f),
-            ryan => CheckPortrait(ryan, "sheckler", "skater_pro/shaba_sheckler", "Pro_Sheckler", "mv_Shaba_Pro_Sheckler", .90f),
-            daewon => CheckPortrait(daewon, "song", "skater_pro/shaba_song", "Pro_Daewon", "mv_Shaba_Pro_Song", .95f),
-            stevie => CheckPortrait(stevie, "williams", "skater_pro/shaba_williams", "Pro_Williams", "mv_Shaba_Pro_Williams", .97f),
-            travis => CheckPortrait(travis, "0x8c666dd4", "skater_pro/sec_barker", "Travis Barker", "mv_Shaba_Barker"),
-            jason => CheckPortrait(jason, "0x64211e9c", "peds/goal_peds/gped_jasonlee/gped_jasonlee",
-                "Jason Lee", "mv_Ped_GoalPed_Jasonlee"));
+        Assert.Collection(actors,
+            hawk => CheckPortrait(hawk, "hawk", "skater_pro/shaba_tonyhawk"),
+            lyn => CheckPortrait(lyn, "adams", "skater_pro/shaba_adams", .90f),
+            bob => CheckPortrait(bob, "burnquist", "skater_pro/shaba_burnquist"),
+            dustin => CheckPortrait(dustin, "dollin", "skater_pro/shaba_dollin"),
+            nyjah => CheckPortrait(nyjah, "huston", "skater_pro/shaba_nyjah", .77f),
+            bam => CheckPortrait(bam, "margera", "skater_pro/shaba_bam"),
+            rodney => CheckPortrait(rodney, "mullen", "skater_pro/shaba_mullen", .97f),
+            paul => CheckPortrait(paul, "rodriguez", "skater_pro/shaba_rodriguez", .93f),
+            ryan => CheckPortrait(ryan, "sheckler", "skater_pro/shaba_sheckler", .90f),
+            daewon => CheckPortrait(daewon, "song", "skater_pro/shaba_song", .95f),
+            mike => CheckPortrait(mike, "vallely", "skater_pro/shaba_mikev", .98f),
+            stevie => CheckPortrait(stevie, "williams", "skater_pro/shaba_williams", .97f),
+            travis => CheckPortrait(travis, "0x8c666dd4", "skater_pro/sec_barker"),
+            christian => CheckPortrait(christian, "0x7366aba6", "skater_pro/shaba_hosoi"),
+            kevin => CheckPortrait(kevin, "0xf5bd5eb3", "skater_pro/sec_Pro_Staab"),
+            zombie => CheckPortrait(zombie, "zombie", "skater_pro/sec_zombie"),
+            jason => CheckPortrait(jason, "0x64211e9c", "peds/goal_peds/gped_jasonlee/gped_jasonlee"));
 
-        void CheckPortrait(PspRemixSkaterPortraits.Actor actor, string id, string skin, string modelName, string modelProfile,
-            float scale = 1f)
+        void CheckPortrait(PspRemixSkaterPortraits.Actor actor, string id, string skin, float scale = 1f)
         {
             Assert.Equal(id, actor.Id);
             var selection = Assert.IsType<PspProject8SkaterSelection>(actor.Project8PortraitModel);
             Assert.Equal(packed ? source : Path.Combine(usrdir, "datap"), actor.ModelOwner);
             Assert.Equal($"models/{skin}.skin.psp", selection.BodyPath, ignoreCase: true);
-            Assert.Equal(modelName, selection.ModelName);
-            Assert.Equal(modelProfile, selection.ModelProfile);
             Assert.Equal(scale, selection.ObjectScale);
             CheckHeadPose(actor, source, scale, token);
         }
@@ -115,7 +114,9 @@ public sealed class Project8PspSkaterPortraitTests(TestPaths paths)
         Assert.Contains(document.Textures, texture => texture.PngBytes is { Length: > 0 });
         Assert.True(XbxShopSkaterSceneAdapter.TryAdapt(document, source, out var scene, out var reason, token), reason);
         Assert.Equal(XbxShopSkaterSceneAdapter.P8PspFormat, scene.SourceFormat);
-        Assert.Equal("Ped_M_Idle1", Assert.Single(scene.Animations).Name);
+        var idle = Assert.Single(scene.Animations);
+        Assert.Equal("Pro_Idle04a", idle.Name);
+        Assert.InRange(idle.DurationSeconds.GetValueOrDefault(), 3.1666f, 3.1667f);
         var evaluator = XbxShopSkaterSceneAdapter.KeepsAuthoredBackFaceNormals(scene)
             ? ScenePoseEvaluator.CreateRetainingSourceMaterials(scene, token)
             : new ScenePoseEvaluator(scene, token);

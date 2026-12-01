@@ -28,7 +28,10 @@ Hawkins (0.90), Nyjah Huston (0.77), Rodney Mullen (0.97), Paul Rodriguez
 scale above the rig in its model document so the authored bone channels
 and inverse binds keep their original values.
 
-The current named export uses the model viewer's `Ped_M_Idle1`. The retail
-skater selection runs `SkateshopBehavior1`, which loops `Pro_Idle04a` with
-occasional `Pro_Idle04b`. The two selection clips are in `z_mainmenu.pak.psp`
-under the THPS7 human rig, with asset keys `2952F64A` and `B049A6A4`.
+The retail selector runs `SkateshopBehavior1`. Both branches start
+`Pro_Idle04a` and one later plays `Pro_Idle04b`. The main menu starts
+`animload_THPS7_FrontEnd` from `scripts/allanims.qb.psp`, which registers both
+clips for the THPS7 human rig. The clips are in `z_mainmenu.pak.psp` at keys
+`2952F64A` and `B049A6A4`. NMT uses the starting clip for named models and
+posed portraits. This also covers the gameplay outfits of Mike Vallely
+(0.98), Christian Hosoi, Kevin Staab, and Zombie.

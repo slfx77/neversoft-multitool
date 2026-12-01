@@ -5,6 +5,7 @@ using System.Text.Json;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gbc;
+using NeversoftMultitool.Core.Rendering.Level2d;
 using Slfx77.Multitool.Media.Images;
 using Spectre.Console;
 
@@ -20,11 +21,17 @@ public static class GbcLevelsCommand
         var output = new Option<string?>("-o", "--output") { Description = CliHelp.Get("CLI.Help.GbcLevelsCommand.Create.output.Help") };
         var level = new Option<int?>("--level")
         {
-            Description = CliHelp.Get("CLI.Help.GbcLevelsCommand.Create.level.Help"), Arity = ArgumentArity.ExactlyOne
+            Description = CliHelp.Get("CLI.Help.GbcLevelsCommand.Create.level.Help"),
+            Arity = ArgumentArity.ExactlyOne
         };
         var tileState = new Option<int?>("--tile-state")
         {
-            Description = CliHelp.Get("CLI.Help.GbcLevelsCommand.Create.tileState.Help"), Arity = ArgumentArity.ExactlyOne
+            Description = CliHelp.Get("CLI.Help.GbcLevelsCommand.Create.tileState.Help"),
+            Arity = ArgumentArity.ExactlyOne
+        };
+        var collisionDiagnostic = new Option<bool>("--collision-diagnostic")
+        {
+            Description = CliHelp.Get("CLI.Help.GbcLevelsCommand.Create.collisionDiagnostic.Help")
         };
         var command = new Command("gbc-levels",
             CliHelp.Get("CLI.Help.GbcLevelsCommand.Create.command.Help"));
@@ -32,26 +39,32 @@ public static class GbcLevelsCommand
         command.Options.Add(output);
         command.Options.Add(level);
         command.Options.Add(tileState);
+        command.Options.Add(collisionDiagnostic);
         command.SetAction((result, token) =>
         {
             using var catalogScope = CliHelp.Use(strings);
             return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output),
-                result.GetValue(level), result.GetValue(tileState), token));
+                result.GetValue(level), result.GetValue(tileState), result.GetValue(collisionDiagnostic), token));
         });
         return command;
     }
 
     internal static int Execute(string input, string? outputDirectory, CancellationToken token = default)
-        => Execute(input, outputDirectory, null, null, token);
+        => Execute(input, outputDirectory, null, null, false, token);
 
-    private static int Execute(string input, string? outputDirectory, int? levelIndex, int? stateIndex, CancellationToken token)
+    private static int Execute(string input, string? outputDirectory, int? levelIndex, int? stateIndex,
+        bool collisionDiagnostic, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         try
         {
-            if (levelIndex.HasValue != stateIndex.HasValue)
+            if (collisionDiagnostic
+                    ? !levelIndex.HasValue || stateIndex.HasValue
+                    : levelIndex.HasValue != stateIndex.HasValue)
             {
-                throw new ArgumentException("--level and --tile-state must be supplied together.");
+                throw new ArgumentException(CliHelp.Get(collisionDiagnostic
+                    ? "CLI.Mobile.GbcLevels.CollisionSelection"
+                    : "CLI.Mobile.GbcLevels.TileStateSelection"));
             }
             using var source = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (source.Length is not (1048576 or 2097152))
@@ -62,6 +75,11 @@ public static class GbcLevelsCommand
             var rom = new byte[(int)source.Length];
             source.ReadExactly(rom);
             var header = GbcCartridgeHeader.Read(rom);
+            if (collisionDiagnostic && levelIndex is { } diagnosticLevel)
+            {
+                return WriteCollisionDiagnostic(input, outputDirectory, rom, diagnosticLevel, token);
+            }
+
             if (!levelIndex.HasValue && GbcThps1LevelCatalog.IsSupported(rom))
             {
                 return GbcThps12LevelsExport.ExecuteThps1(input, outputDirectory, rom, token);
@@ -221,6 +239,30 @@ public static class GbcLevelsCommand
             AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.Error", Markup.Escape(ex.Message)));
             return 1;
         }
+    }
+
+    private static int WriteCollisionDiagnostic(string input, string? outputDirectory, byte[] rom, int index,
+        CancellationToken token)
+    {
+        var levels = GbcLevel2DSource.LoadLevels(rom, token);
+        if ((uint)index >= (uint)levels.Count || levels[index].LevelIndex != index)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index), index, CliHelp.Get("CLI.Mobile.GbcLevels.InvalidLevel"));
+        }
+
+        var level = levels[index];
+        if (!level.Layers.Contains(Level2DLayer.CollisionDiagnostic))
+        {
+            throw new InvalidDataException(CliHelp.Get("CLI.Mobile.GbcLevels.CollisionUnavailable"));
+        }
+
+        var root = Path.GetFullPath(outputDirectory ?? Path.Combine("TestOutput", "gbc-levels"));
+        var name = FormattableString.Invariant($"level_{index:D2}_collision-diagnostic.png");
+        var path = ArchiveExtractionPath.GetContainedPath(root, name, "GBC levels");
+        level.WritePng(Level2DLayer.CollisionDiagnostic, path, AdjacentSources(input, token), token);
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbcLevels.CollisionCompleted",
+            index, Markup.Escape(path)));
+        return 0;
     }
 
     private static byte[] LittleEndian(ushort[] values)
