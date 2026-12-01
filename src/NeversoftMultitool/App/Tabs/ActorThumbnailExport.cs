@@ -107,9 +107,59 @@ internal static class ActorThumbnailExport
             error.WriteLine(CliHelp.Format("CLI.ActorThumbnails.Empty", install));
             return 1;
         }
+        return await WriteRowsAsync(rows, folderPath, owner, outputDirectory, pixels, output, error, false, token)
+            .ConfigureAwait(false);
+    }
 
-        var names = rows.ToDictionary(row => row.FilePath, PreferredStem, StringComparer.Ordinal);
+    /// <summary>Exports the proved Remix model cohort from one original loose or packed owner.</summary>
+    internal static async Task<int> RunPosedRemixAsync(string install, string outputDirectory, int pixels,
+        TextWriter output, TextWriter error, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (PspRemixSkaterPortraits.FindOwner(install) is not { } source)
+        {
+            await error.WriteLineAsync(CliHelp.Format("CLI.ActorThumbnails.MissingRemixModels", install)).ConfigureAwait(false);
+            return 1;
+        }
+
+        var actors = PspRemixSkaterPortraits.ReadOwner(source, token).Where(static actor => !actor.IsProject8).ToArray();
+        var rows = actors.Where(static actor => actor.Model is not null).Select(PspRemixSkaterRows.Create).ToArray();
+        if (rows.Length == 0)
+        {
+            await error.WriteLineAsync(CliHelp.Format("CLI.ActorThumbnails.MissingRemixModels", install)).ConfigureAwait(false);
+            return 1;
+        }
+        var artOnly = actors.Where(static actor => actor.Model is null).Select(static actor => actor.Name).ToArray();
+        if (artOnly.Length > 0)
+        {
+            await error.WriteLineAsync(CliHelp.Format("CLI.ActorThumbnails.RemixArtworkOnly", string.Join(", ", artOnly)))
+                .ConfigureAwait(false);
+        }
+
+        var folderPath = Directory.Exists(source) ? source : Path.GetDirectoryName(source)!;
+        await using var session = new BrowserSession();
+        await session.ReplaceAsync(new FolderAssetSource(folderPath), token).ConfigureAwait(false);
+        await using var owner = new ExploreSourceLifetime(session.Current!);
+        owner.ValidateScanSource(folderPath, directory: true);
+        owner.CompleteScan();
+        return await WriteRowsAsync(rows, folderPath, owner, outputDirectory, pixels, output, error, true, token)
+            .ConfigureAwait(false);
+    }
+
+    private static async Task<int> WriteRowsAsync(IReadOnlyList<MeshFileEntry> rows, string folderPath,
+        ExploreSourceLifetime owner, string outputDirectory, int pixels, TextWriter output, TextWriter error,
+        bool posedRemix, CancellationToken token)
+    {
+        var names = rows.ToDictionary(row => row.FilePath,
+            row => posedRemix ? PreferredStem(row) + "-portrait" : PreferredStem(row), StringComparer.Ordinal);
         var destinations = MeshOutputPathPlanner.Plan(rows.Select(row => row.FilePath).ToArray(), file => names[file], folderPath);
+        var paths = destinations.Select(destination =>
+            Path.Combine(outputDirectory, destination.Subdirectory, destination.Stem + ".png")).ToArray();
+        if (posedRemix && paths.FirstOrDefault(path => File.Exists(path) || Directory.Exists(path)) is { } existing)
+        {
+            await error.WriteLineAsync(CliHelp.Format("CLI.ActorThumbnails.ExistingRenderedPortrait", existing)).ConfigureAwait(false);
+            return 1;
+        }
         await using var gallery = new MeshBrowserThumbnailProducer(null);
         var written = 0;
         for (var index = 0; index < rows.Count; index++)
@@ -117,7 +167,7 @@ internal static class ActorThumbnailExport
             token.ThrowIfCancellationRequested();
             var row = rows[index];
             row.SourceLifetime = owner;
-            var result = gallery.Produce(row, pixels, token);
+            var result = posedRemix ? gallery.ProducePosedRemixPortrait(row, pixels, token) : gallery.Produce(row, pixels, token);
             if (result.Image is not { } image)
             {
                 var reason = result.Diagnostics is [var first, ..]
@@ -126,9 +176,8 @@ internal static class ActorThumbnailExport
                 error.WriteLine($"{row.FileName}: {reason}");
                 continue;
             }
-            var destination = destinations[index];
-            var path = Path.Combine(outputDirectory, destination.Subdirectory, destination.Stem + ".png");
-            await PngExporter.SavePngAsync(image, path, cancellationToken: token).ConfigureAwait(false);
+            var path = paths[index];
+            await PngExporter.SavePngAsync(image, path, overwrite: !posedRemix, cancellationToken: token).ConfigureAwait(false);
             output.WriteLine(path);
             written++;
         }

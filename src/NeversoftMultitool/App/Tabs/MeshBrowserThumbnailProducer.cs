@@ -31,6 +31,7 @@ namespace NeversoftMultitool;
 internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
 {
     private const int MaximumPixels = 1024;
+    private const float RemixPortraitSeconds = 0.5f;
     private const long Mebibyte = 1024L * 1024;
     private const string Recipe = "nmt-ddm-native-preview-smoothing-materials-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private const string PlacedRecipe = "nmt-ddm-source-display-detail-authored-mips-sphere-queue-d24-background-trg-bank-v4;front:-Z;up:+Y;lower-left;opaque";
@@ -70,9 +71,16 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     /// <param name="token">The worker token, linked here to the original source generation.</param>
     /// <returns>Real captured pixels, or explicit unsupported-content diagnostics without artwork.</returns>
     /// <remarks>Do not call from the UI thread. Source acquisition, capture and cleanup require no UI dispatch.</remarks>
-    public ThumbnailContent Produce(MeshFileEntry entry, int pixels, CancellationToken token)
+    public ThumbnailContent Produce(MeshFileEntry entry, int pixels, CancellationToken token) =>
+        Produce(entry, pixels, token, posedRemix: false);
+
+    /// <summary>Captures the posed Remix skater's head and shoulders from its original shop animation.</summary>
+    internal ThumbnailContent ProducePosedRemixPortrait(MeshFileEntry entry, int pixels, CancellationToken token) =>
+        Produce(entry, pixels, token, posedRemix: true);
+
+    private ThumbnailContent Produce(MeshFileEntry entry, int pixels, CancellationToken token, bool posedRemix)
     {
-        try { return ProduceAsync(entry, pixels, token).ConfigureAwait(false).GetAwaiter().GetResult(); }
+        try { return ProduceAsync(entry, pixels, token, posedRemix).ConfigureAwait(false).GetAwaiter().GetResult(); }
         catch (OperationCanceledException) { throw; }
         catch (Exception error)
         {
@@ -108,8 +116,9 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     /// <param name="entry">Immutable scan facts and original source ownership.</param>
     /// <param name="pixels">Bounded output extent.</param>
     /// <param name="cancellationToken">Cancels queued and active work without interrupting retirement.</param>
+    /// <param name="posedRemix">Requests a native Remix shop portrait instead of its select artwork.</param>
     /// <returns>Fully owned pixels and retained diagnostics for this exact row.</returns>
-    private async Task<ThumbnailContent> ProduceAsync(MeshFileEntry entry, int pixels, CancellationToken cancellationToken)
+    private async Task<ThumbnailContent> ProduceAsync(MeshFileEntry entry, int pixels, CancellationToken cancellationToken, bool posedRemix)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pixels);
@@ -124,7 +133,11 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
         {
             ObjectDisposedException.ThrowIf(_stopping, this);
             token.ThrowIfCancellationRequested();
-            if (entry.SelectArtworkId is not null)
+            if (posedRemix && entry.PspRemixPortrait is not { IsProject8: false, Model: not null })
+            {
+                return Diagnostic(DocumentText.Resource("Models.Thumbnail.RemixPoseUnavailable"));
+            }
+            if (!posedRemix && entry.SelectArtworkId is not null)
             {
                 if (entry.SourceLifetime is not { } portraitOwner)
                 {
@@ -197,19 +210,19 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
             var nativePending = false;
             try
             {
-                var reference = entry.DhjLevel is null ? GetReference(entry, owner) : null;
-                using var observed = new MeshThumbnailIdentitySource(entry.Source, token);
+                var reference = entry.DhjLevel is null && !posedRemix ? GetReference(entry, owner) : null;
+                using var observed = posedRemix ? null : new MeshThumbnailIdentitySource(entry.Source, token);
                 var idleSource = entry.IsRwDff
                     ? Thps3SkaterIdleSource.Resolve(entry.Source, entry.Thps3IdleSource, token)
                     : null;
-                IReadOnlyList<(string Name, SkaAnimation Animation)>? idle = idleSource is null ? null :
+                IReadOnlyList<(string Name, SkaAnimation Animation)>? idle = idleSource is null || observed is null ? null :
                     [(Thps3SkaterIdleSource.ClipName, SkaFile.Parse(observed.ReadAnimation(idleSource)))];
                 var prepared = MeshConverterTabFileConverter.PreparePreview(entry,
                     includeLevelObjects: false, includeCollisionOverlay: false, preferNative: true,
                     preparationSource: entry.IsNdsLevel || n64Skater ? entry.Source : observed,
                     encodeCompatibility: false, preferNativeWorld: true,
                     skaAnimations: idle, gbaInspectionLight: MeshPreviewLighting.SkaterKey, cancellationToken: token,
-                    thps3SourceRead: entry.IsThps3Skater ? observed.ObserveOutfitInput : null);
+                    thps3SourceRead: entry.IsThps3Skater && observed is not null ? observed.ObserveOutfitInput : null);
                 var scene = prepared.SharedScene;
                 var unsupportedReason = prepared.UnsupportedReason;
                 if (prepared.NativeWorldCandidate)
@@ -228,6 +241,11 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     result = Diagnostic(unsupportedReason is { } reason
                         ? DocumentText.Raw(reason)
                         : DocumentText.Resource("Models.Thumbnail.CompatibilityRequired"));
+                }
+                else if (posedRemix && (!prepared.HasShopIdle || scene.SourceFormat != XbxShopSkaterSceneAdapter.RemixFormat ||
+                    scene.Animations is not [{ Name: "Ped_M_Idle1", DurationSeconds: >= RemixPortraitSeconds }]))
+                {
+                    result = Diagnostic(DocumentText.Resource("Models.Thumbnail.RemixPoseUnavailable"));
                 }
                 else
                 {
@@ -262,7 +280,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     if (prepared.HasShopIdle)
                     {
                         framePortrait = XbxShopSkaterPortrait.TryFrame;
-                        clipTime = 0;
+                        clipTime = posedRemix ? RemixPortraitSeconds : 0;
                     }
                     if (prepared.HasPsxCharacterSelectPose)
                     {
@@ -316,9 +334,9 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     }
                     recipe += ";" + PortraitFraming.RecipeVersion;
                     ThumbnailCacheKey? key;
-                    if (reference is null)
+                    if (reference is null || observed is null)
                     {
-                        // Track companions are read from the qualified package instead of the thumbnail cache observer.
+                        // These companions are read from the qualified source outside the cache observer.
                         key = null;
                     }
                     else if (entry.IsNdsLevel)
@@ -335,7 +353,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     var request = CreateRequest(pixels, front, clipTime, framePortrait, isGbaMap || entry.DhjLevel is not null,
                         (nativeSource as GbaDhjCourseNativeSource)?.GalleryFrame, nativeSource as NdsLevelNativeSource,
                         colorDomain, prepared.NativeWorldCandidate, schedule?.Digest, textures?.Digest, prepared.DisplayBlends?.Digest,
-                        prepared.NativeWorldCandidate ? DdmNativeSceneAdapter.Background(scene) : null);
+                        prepared.NativeWorldCandidate ? DdmNativeSceneAdapter.Background(scene) : null, posedRemix);
                     nativePending = true;
                     DecodedImage image;
                     try
@@ -529,11 +547,12 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     /// <param name="textureDigest">The exact selected base/detail binding identity.</param>
     /// <param name="displayBlendsDigest">Identity of the materials using display-space blending.</param>
     /// <param name="background">Retained authored linear framebuffer clear, or the existing artwork background.</param>
+    /// <param name="requireHeadFrame">Requires a camera fitted to the sampled skater head.</param>
     /// <returns>A square model-artwork request framed at the sampled pose.</returns>
     private static NativeSceneCaptureRequest CreateRequest(int pixels, Vector3 front, double? clipTime,
         TryFramePortrait? framePortrait, bool levelOverview, GbaDhjCourseGalleryFrame? courseOpening,
         NdsLevelNativeSource? ndsLevel, NativeSceneColorDomain colorDomain, bool sourceDdm,
-        string? scheduleDigest, string? textureDigest, string? displayBlendsDigest, Vector3? background)
+        string? scheduleDigest, string? textureDigest, string? displayBlendsDigest, Vector3? background, bool requireHeadFrame)
     {
         CameraFrame? skaterFrame = null;
         var portrait = framePortrait is not null;
@@ -559,7 +578,11 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                 var bounds = ScenePoseBounds.Measure(pose, cancellationToken: token);
                 if (bounds is not null)
                 {
-                    framePortrait(pose, bounds, 1f, out skaterFrame, token);
+                    var framed = framePortrait(pose, bounds, 1f, out skaterFrame, token);
+                    if (requireHeadFrame && !framed)
+                    {
+                        throw new InvalidDataException("The posed Remix skater has no frameable head surface.");
+                    }
                 }
                 return bounds;
             } : null,

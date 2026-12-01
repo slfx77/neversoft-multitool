@@ -79,4 +79,44 @@ public sealed class ActorThumbnailsCommandTests
         }, TestContext.Current.CancellationToken));
         Assert.Contains("Windows build and Direct3D 12", error.ToString(), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task RenderedPortraitsUseTheirOwnExporter()
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        var command = ActorThumbnailsCommand.Create(
+            (_, _, _, _, _, _) => throw new InvalidOperationException("Default artwork exporter was called."),
+            (install, folder, size, stdout, _, token) =>
+            {
+                Assert.Equal(Path.GetFullPath("."), install);
+                Assert.Equal(Path.GetFullPath("portraits"), folder);
+                Assert.Equal(128, size);
+                Assert.Same(output, stdout);
+                Assert.True(token.CanBeCanceled);
+                return Task.FromResult(3);
+            });
+        var parsed = command.Parse([".", "-o", "portraits", "--rendered-portraits", "--size", "128"]);
+        Assert.Empty(parsed.Errors);
+        Assert.Equal(3, await parsed.InvokeAsync(new InvocationConfiguration
+        {
+            Output = output,
+            EnableDefaultExceptionHandler = false
+        }, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task PortableRenderedPortraitsRefuseBeforeOpeningSourceOrSelectingArtwork()
+    {
+        using var error = new StringWriter(CultureInfo.InvariantCulture);
+        var command = ActorThumbnailsCommand.Create(
+            (_, _, _, _, _, _) => throw new InvalidOperationException("Default artwork exporter was called."));
+        var parsed = command.Parse(["missing-nmt-game-install-folder", "--rendered-portraits", "-o", "portraits"]);
+        Assert.Empty(parsed.Errors);
+        Assert.Equal(2, await parsed.InvokeAsync(new InvocationConfiguration
+        {
+            Error = error,
+            EnableDefaultExceptionHandler = false
+        }, TestContext.Current.CancellationToken));
+        Assert.Contains("Rendered PSP portraits require", error.ToString(), StringComparison.Ordinal);
+    }
 }
