@@ -33,6 +33,8 @@ public sealed record N64ModelNativeSource(
     Func<int, IReadOnlyDictionary<int, string>>? TrickNamesForBank = null)
     : ModelNativeSource(ModelSourceKind.N64Model)
 {
+    internal bool UsesRetailThps2DrawState { get; init; }
+
     /// <summary>
     ///     The exact geometry binding and object placements selected by the
     ///     writer for this conversion. Optional debug layers consume this

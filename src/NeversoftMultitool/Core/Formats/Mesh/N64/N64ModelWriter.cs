@@ -120,6 +120,10 @@ public static class N64ModelWriter
         var binding = document.Animations.Count > 0
             ? animationPlan!.Geometry
             : staticBinding;
+        if (!binding.IsSkinned)
+        {
+            meshes = N64Thps2StaticCoverage.Apply(source, meshes);
+        }
 
         var materials = new N64MaterialCache(document, source.TextureProvider);
         var scale = WorldScale(shell, binding);
@@ -313,7 +317,7 @@ public static class N64ModelWriter
                             CornerOffset(shell, objectIndex, triangle.C2, binding))
                     ],
                     triangle.TextureSlot,
-                    triangle.FaceFlags));
+                    triangle.DrawFlags));
             }
         }
 
@@ -524,7 +528,7 @@ public static class N64ModelWriter
         int objectIndex,
         EmitContext context)
     {
-        if (context.Lift == null || (triangle.FaceFlags & PsxFaceFlags.SemiTransparent) == 0)
+        if (context.Lift == null || (triangle.DrawFlags & PsxFaceFlags.SemiTransparent) == 0)
         {
             return default;
         }

@@ -13,6 +13,8 @@ public sealed class CarvedArchiveFileSystem : ArchiveFileSystemBase
 {
     private readonly IReadOnlyList<byte[]> _assetData;
 
+    internal ReadOnlyMemory<byte> CartridgeHeader { get; init; }
+
     /// <summary>Retains the original carved asset arrays and table occurrences without copying them.</summary>
     /// <param name="displayPath">The existing archive display label.</param>
     /// <param name="containerPath">The source ROM path used by existing adapters.</param>

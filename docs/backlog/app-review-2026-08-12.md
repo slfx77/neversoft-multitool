@@ -118,20 +118,24 @@ The current Spider-Man ROM was then carved through the same `N64AssetCarver` pat
 Retail US render banks 65–67 contain two `0x09CF` faces in the texture-slot
 1239 draw group. The descriptor is `000004D7 00007001 00016B00`. The base
 outfit in bank 64 uses the same texture and byte `+9 = 1`, with group kind
-`0001`. NMT currently uses the low face flags as a PlayStation blend rate.
+`0001`. NMT previously interpreted those face flags as a PlayStation blend rate.
 
-In the retail THPS2 boot image, `0x800C5BD0` selects the deferred queue for
-the descriptor byte `+9`. `0x800C5C2C` clamps that byte to the instance alpha.
-`0x800C623C` requests two-cycle rendering. `0x800C694C` supplies the queued
-alpha to `F8000000` (fog color), followed by render mode `01504A50` at
-`0x800C697C`. The mode enables depth comparison with writes disabled and uses
-fog alpha in its second blender cycle. `0x800C6A1C` calls the group display
-list. The packed-list decoder at `0x800C8BC0` reads geometry tokens in blob A
-and emits no per-face render mode changes.
+The retail THPS2 loader writes `FF` to descriptor byte `+9` at `0x800C7B98`
+before copying the descriptor. The original `01` in the file therefore cannot
+establish its playback opacity. At `0x800C5BC8` the game checks the resolved
+texture class, then a runtime group byte of `FF` selects the ordinary draw
+queue for class 1. `0x800C5F28` retains only the lighting bit from the
+descriptor word in an ordinary draw entry. The packed-list decoder at
+`0x800C8BC0` reads geometry tokens in blob A and emits no per-face render mode
+changes. At `0x800CC14C`, the class-one texture selects `00103078` when
+depth is enabled, with texture alpha used for coverage and depth writes on.
 
-The remaining evidence is the effective texture and RDP state at that draw
-in the retail character selector. Keep the three alternate portraits gated
-until their group can be drawn with the original coverage and blending.
+Static export and preview from the US retail cartridge now pass the two faces
+through the group’s existing binary alpha mask and omit the legacy blend lift.
+The raw flags and corners are retained. This uses the same approximation of
+filtered RDP coverage as the existing N64 cutouts. The deferred runtime fade
+still uses two-cycle blend mode `01504A50` and fog alpha at `0x800C694C`.
+The three Windows portrait renders await the next grouped build.
 
 ---
 

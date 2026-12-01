@@ -31,7 +31,7 @@ internal sealed class N64MaterialCache(
         N64RenderBankFile.N64Triangle triangle,
         bool translucentVertices)
     {
-        var flags = triangle.FaceFlags;
+        var flags = triangle.DrawFlags;
         var semi = (flags & PsxFaceFlags.SemiTransparent) != 0;
         var doubleSided = (flags & PsxFaceFlags.DoubleSided) != 0;
         var rate = semi ? (flags & PsxFaceFlags.BlendRateMask) >> 7 : 0;

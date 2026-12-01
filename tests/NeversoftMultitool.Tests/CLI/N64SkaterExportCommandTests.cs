@@ -160,6 +160,47 @@ public sealed class N64SkaterExportCommandTests(TestPaths paths)
     }
 
     [CorpusTheory]
+    [InlineData("secret3b")]
+    [InlineData("secret3c")]
+    [InlineData("secret3d")]
+    public void RetailSpiderManAlternateRetainsBothFacesWithTheGroupCoverageMaterial(string outfitId)
+    {
+        var cartridge = paths.FindSampleFile("Tony Hawk's Pro Skater 2 (2001-8-21, N64 - Final)",
+            "Tony Hawk's Pro Skater 2 (USA).z64");
+        Assert.SkipWhen(cartridge is null, "Retail THPS2 Nintendo 64 cartridge unavailable.");
+        var token = TestContext.Current.CancellationToken;
+        var archive = ArchiveAssetBackend.TryOpen(cartridge);
+        Assert.NotNull(archive);
+        using var fileSystem = archive.FileSystem;
+        var actor = Assert.Single(Thps2N64SkaterCatalog.Read(archive, token), entry => entry.Id == outfitId);
+        var document = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = actor.Source,
+            FileName = actor.Source.EntryName,
+            OutputStem = actor.Id,
+            SourceKind = ModelSourceKind.N64Model,
+            CancellationToken = token
+        });
+
+        var native = Assert.IsType<N64ModelNativeSource>(document.NativeSource);
+        Assert.NotNull(native.ActiveGeometry);
+        var authored = native.ActiveGeometry.Placements.SelectMany(placement => placement.Mesh.Triangles)
+            .Where(triangle => triangle.GroupKind == 0x7001 && triangle.TextureSlot == 1239).ToArray();
+        Assert.Equal(10, authored.Length);
+        Assert.Equal(2, authored.Count(triangle => triangle.FaceFlags == 0x09CF));
+        Assert.All(authored, triangle => Assert.Equal(0x080F, (int)triangle.DrawFlags));
+
+        var texture = Assert.Single(document.Textures, entry => entry.NativeChecksum == 1239u);
+        var textureIndex = document.Textures.IndexOf(texture);
+        var coverageDraws = document.Meshes.SelectMany(mesh => mesh.Primitives)
+            .Where(draw => document.Materials[draw.MaterialIndex].TextureIndex == textureIndex).ToArray();
+        Assert.Equal(authored.Length, coverageDraws.Sum(draw => draw.Indices.Length / 3));
+        Assert.All(coverageDraws, draw =>
+            Assert.Equal(ModelAlphaMode.Mask, document.Materials[draw.MaterialIndex].AlphaMode));
+        Assert.True(N64StaticSceneAdapter.TryAdapt(document, actor.Source.DisplayName, out _, out var reason, token), reason);
+    }
+
+    [CorpusTheory]
     [InlineData("hawk2", "n64_0000_part015")]
     [InlineData("cab", "n64_0000_part012")]
     public void RetailPortraitKeepsTheSourceCrownInFrameAndFacesTheCamera(string outfitId, string headMesh)
