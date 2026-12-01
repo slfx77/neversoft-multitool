@@ -11,6 +11,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>Transfers a prepared rigid Nintendo 64 model to the shared renderer.</summary>
 internal static class N64StaticSceneAdapter
 {
+    internal const string SourceFormat = "Nintendo 64";
+
     internal static bool TryAdapt(ModelDocument document, string sourceIdentity,
         [NotNullWhen(true)] out SharedDocument? scene, out string? reason, CancellationToken token)
     {
@@ -124,10 +126,17 @@ internal static class N64StaticSceneAdapter
             node.MeshIndex is { } index ? Matrix4x4.CreateTranslation(separation[index]) * node.Transform : node.Transform,
             node.ChildNodeIndices, node.MeshIndex));
         var (images, samplers) = NeutralSceneCopy.ImagesAndSamplers(document, includeSamplers: true, token);
-        var candidate = new SharedDocument("Nintendo 64", document.Name, NeutralSceneCopy.Scenes(document), nodes,
+        var candidate = new SharedDocument(SourceFormat, document.Name, NeutralSceneCopy.Scenes(document), nodes,
             meshes, materials, images, samplers, sourceIdentity: sourceIdentity,
             extrasJson: SceneJson.Serialize(new JsonObject { ["neversoftN64RenderBank"] = bank }));
-        SceneValidation.Validate(candidate, token);
+        if (orderedMaterials.Count > 0)
+        {
+            _ = ScenePoseEvaluator.CreateRetainingSourceMaterials(candidate, token);
+        }
+        else
+        {
+            SceneValidation.Validate(candidate, token);
+        }
         token.ThrowIfCancellationRequested();
         scene = candidate;
         reason = null;

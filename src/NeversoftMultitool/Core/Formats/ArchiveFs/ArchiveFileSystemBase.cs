@@ -175,11 +175,7 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
         {
             try
             {
-                var captured = CapturedArchiveFileSystem.TryOpenNestedPak(this, entry, cancellationToken);
-                if (captured is not null)
-                {
-                    return captured;
-                }
+                return CapturedArchiveFileSystem.TryOpenNestedPak(this, entry, cancellationToken);
             }
             catch (Exception failure) when (failure is InvalidDataException or IOException or ArgumentException
                                                or OverflowException
@@ -201,38 +197,9 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
             return null;
         }
 
-        // Nested PAKs may ship their companion data as a sibling entry in the
-        // SAME parent (THAW DATAP.WAD holds anims.pak.ps2 + anims.pab.ps2).
-        byte[]? companion = null;
-        Func<byte[]>? reloadCompanion = null;
-        var companionName = ext switch
-        {
-            ".pak" or ".apk" => Path.GetFileName(PakArchive.GetPabPath(entry.Name)),
-            _ => null
-        };
-
-        if (companionName != null)
-        {
-            var companionEntry = FindByPath(
-                string.IsNullOrEmpty(entry.Directory) ? companionName : $"{entry.Directory}/{companionName}");
-            if (companionEntry is { Size: > 32 })
-            {
-                try
-                {
-                    companion = ReadEntry(companionEntry);
-                    reloadCompanion = () => ReadEntry(companionEntry);
-                }
-                catch (Exception ex) when (ex is InvalidDataException or IOException or EndOfStreamException
-                                               or ArgumentException or OverflowException)
-                {
-                    companion = null;
-                }
-            }
-        }
-
         return ArchiveFileSystem.TryOpenNested(
             data, entry.Name, $"{DisplayPath}::{entry.FullName}", ContainerPath, NestingDepth + 1,
-            this, () => ReadEntry(entry), companion, reloadCompanion);
+            this, () => ReadEntry(entry), null, null);
     }
 
     /// <summary>Serializes resource cleanup and permits a later explicit retry when an attempt throws.</summary>
