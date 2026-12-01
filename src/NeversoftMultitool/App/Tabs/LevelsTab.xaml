@@ -219,6 +219,34 @@
                         SelectionChanged="MapStateSelector_SelectionChanged"
                         AutomationProperties.AutomationId="Levels.Map.State"
                         loc:LiveText.Keys="AutomationProperties.Name=Levels.MapState.Label" />
+              <Button x:Name="MapCameraButton"
+                      Visibility="Collapsed"
+                      AutomationProperties.AutomationId="Levels.Map.Camera"
+                      loc:LiveText.Keys="Content=Levels.Map.Camera;AutomationProperties.Name=Levels.Map.Camera">
+                <Button.Flyout>
+                  <Flyout x:Name="MapCameraFlyout" Placement="Bottom" Opening="MapCameraFlyout_Opening">
+                    <StackPanel Width="260" Spacing="8">
+                      <TextBox x:Name="MapCameraX"
+                               AutomationProperties.AutomationId="Levels.Map.Camera.X"
+                               loc:LiveText.Keys="Header=Levels.Map.Camera.X;AutomationProperties.Name=Levels.Map.Camera.X" />
+                      <TextBox x:Name="MapCameraY"
+                               AutomationProperties.AutomationId="Levels.Map.Camera.Y"
+                               loc:LiveText.Keys="Header=Levels.Map.Camera.Y;AutomationProperties.Name=Levels.Map.Camera.Y" />
+                      <TextBlock x:Name="MapCameraError" TextWrapping="Wrap" Visibility="Collapsed"
+                                 AutomationProperties.LiveSetting="Polite"
+                                 loc:LiveText.Keys="Text=Levels.Map.Camera.Invalid" />
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Click="ApplyMapCamera_Click"
+                                AutomationProperties.AutomationId="Levels.Map.Camera.Apply"
+                                loc:LiveText.Keys="Content=Levels.Map.Camera.Apply;AutomationProperties.Name=Levels.Map.Camera.Apply" />
+                        <Button Click="ResetMapCamera_Click"
+                                AutomationProperties.AutomationId="Levels.Map.Camera.Reset"
+                                loc:LiveText.Keys="Content=Levels.Map.Camera.Reset;AutomationProperties.Name=Levels.Map.Camera.Reset" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
             </StackPanel>
 
           </Grid>

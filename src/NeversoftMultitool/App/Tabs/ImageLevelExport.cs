@@ -1,5 +1,6 @@
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Mobile;
 using NeversoftMultitool.Core.Rendering.Level2d;
 
 namespace NeversoftMultitool;
@@ -7,16 +8,15 @@ namespace NeversoftMultitool;
 internal static class ImageLevelExport
 {
     internal static (int Width, int Height) WritePng(MeshFileEntry entry, ILevel2DSource source,
-        Level2DLayer layer, string target, CancellationToken token)
+        Level2DLayer layer, string target, PgSceneCamera? camera, CancellationToken token)
     {
         if (source is HandsetLevel2DSource handset && ReferenceEquals(entry.HandsetLevel, handset))
         {
-            return handset.ExportPng(target, layer, token);
+            return handset.ExportPng(target, layer, camera, token);
         }
         if (source is GbcLevel2DSource gbc)
         {
-            GbcLevelTabOperations.ExportPng(entry, gbc, layer, target, token);
-            return (gbc.Width, gbc.Height);
+            return GbcLevelTabOperations.ExportPng(entry, gbc, layer, target, token);
         }
 
         if (source is not ZodiacLevel2DSource park || entry.Source is not ArchiveAssetSource member)

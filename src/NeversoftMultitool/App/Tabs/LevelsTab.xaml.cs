@@ -18,6 +18,7 @@ using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
+using NeversoftMultitool.Core.Formats.Mobile;
 using NeversoftMultitool.Core.Rendering;
 using NeversoftMultitool.Core.Rendering.Level2d;
 
@@ -73,7 +74,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private readonly Lock _mapRenderGate = new();
     private readonly RetainedAsyncDisposal _retiringMapLeases = new();
     private readonly List<IAsyncDisposable> _pendingMapLeaseAttempts = [];
-    private readonly Dictionary<Level2DLayer, RegionalMapRasterTileSource> _mapTileSources = [];
+    private readonly Dictionary<(ILevel2DRegionSource Source, Level2DLayer Layer), RegionalMapRasterTileSource> _mapTileSources = [];
     private readonly RetainedAsyncDisposal _retiringMapTileSources = new();
     private readonly List<IAsyncDisposable> _pendingMapTileAttempts = [];
     private Task? _mapClearTask;
@@ -86,6 +87,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private long _mapGeneration;
     private long _mapRenderGeneration;
     private Exception? _mapDisposalFailure;
+    private PgSceneCamera? _mapCamera;
+    private long _mapCameraFlyoutGeneration;
 
     private Level2DLayer _level2DLayer = Level2DLayer.Art;
     private bool _disposed;
@@ -1053,6 +1056,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         var twoD = ShowingTwoDimensional;
         MapViewer.Visibility = twoD ? Visibility.Visible : Visibility.Collapsed;
         MapStateSelector.Visibility = twoD && MapStateSelector.Items.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        MapCameraButton.Visibility = twoD && _level2D is HandsetLevel2DSource { SupportsNativeCamera: true }
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         UpdatePreviewSurfaces();
 
         if (twoD)
@@ -1233,9 +1239,45 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         StartBrowserTask(RenderTwoDimensionalAsync, () => IsMapCurrent(generation));
     }
 
+    private void MapCameraFlyout_Opening(object sender, object args)
+    {
+        _mapCameraFlyoutGeneration = _mapGeneration;
+        MapCameraX.Text = (_mapCamera?.X ?? 0).ToString(CultureInfo.CurrentCulture);
+        MapCameraY.Text = (_mapCamera?.Y ?? 0).ToString(CultureInfo.CurrentCulture);
+        MapCameraError.Visibility = Visibility.Collapsed;
+    }
+
+    private void ApplyMapCamera_Click(object sender, RoutedEventArgs args)
+    {
+        const int limit = PgSceneCamera.CoordinateLimit;
+        if (!int.TryParse(MapCameraX.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out var x) ||
+            !int.TryParse(MapCameraY.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out var y) ||
+            x is < -limit or > limit || y is < -limit or > limit)
+        {
+            MapCameraError.Visibility = Visibility.Visible;
+            return;
+        }
+        SetMapCamera(new PgSceneCamera(x, y));
+    }
+
+    private void ResetMapCamera_Click(object sender, RoutedEventArgs args) => SetMapCamera(null);
+
+    private void SetMapCamera(PgSceneCamera? camera)
+    {
+        var generation = _mapCameraFlyoutGeneration;
+        MapCameraFlyout.Hide();
+        if (IsMapCurrent(generation) && _level2D is HandsetLevel2DSource { SupportsNativeCamera: true })
+        {
+            StartBrowserTask(() => RenderTwoDimensionalAsync(camera), () => IsMapCurrent(generation));
+        }
+    }
+
+    private Task RenderTwoDimensionalAsync() => RenderTwoDimensionalAsync(_mapCamera);
+
     /// <summary>Prepares one native-resolution raster off the UI thread and rejects obsolete layer or source work.</summary>
+    /// <param name="camera">The requested handset camera, or null for the source's default view.</param>
     /// <returns>Completion after bounded preparation and current-only shared map publication.</returns>
-    private async Task RenderTwoDimensionalAsync()
+    private async Task RenderTwoDimensionalAsync(PgSceneCamera? camera)
     {
         if (_mapClearTask is { IsCompleted: false } ||
             _level2D is not { } source || _mapDomain is not { } domain ||
@@ -1271,7 +1313,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                     token.ThrowIfCancellationRequested();
                     render = source switch
                     {
-                        HandsetLevel2DSource handset => handset.Render(layer, token),
+                        HandsetLevel2DSource handset => handset.Render(layer, camera, token),
                         GbcLevel2DSource gbc => gbc.Render(layer, token),
                         _ => source.Render(layer)
                     };
@@ -1286,6 +1328,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                 }
                 RememberMapView();
                 MapViewer.SetDocument(document, preserveView: true, sourceCancellation: snapshot.CancellationToken);
+                _mapCamera = camera;
                 if (_mapViews.TryGetValue(layer, out var view))
                 {
                     MapViewer.TrySetView(view.Center, view.Scale);
@@ -1319,7 +1362,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         {
             return null;
         }
-        if (_mapTileSources.TryGetValue(layer, out var retained))
+        var key = (source, layer);
+        if (_mapTileSources.TryGetValue(key, out var retained))
         {
             return retained;
         }
@@ -1327,7 +1371,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             (left, top, regionWidth, regionHeight, destination, token) =>
                 source.RenderRegion(layer, left, top, regionWidth, regionHeight, destination, token),
             () => lifetime.AcquireLease(), snapshot.CancellationToken);
-        _mapTileSources.Add(layer, tiles);
+        _mapTileSources.Add(key, tiles);
         return tiles;
     }
 
@@ -1407,6 +1451,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                 _level2D = null;
                 MapStateSelector.Items.Clear();
                 MapStateSelector.Visibility = Visibility.Collapsed;
+                MapCameraFlyout.Hide();
+                MapCameraButton.Visibility = Visibility.Collapsed;
+                _mapCamera = null;
                 _mapEntry = null;
                 _mapSnapshot = null;
                 _mapDomain = null;
@@ -1943,6 +1990,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         }
 
         var selectedLayer = _level2DLayer;
+        var selectedCamera = _mapCamera;
         var selectedEntry = _browser.SelectedEntry;
 
         if (selectedEntry is MeshFileEntry { IsImageOnlyLevel: true } imageEntry)
@@ -1967,7 +2015,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                 {
                     lock (_mapRenderGate)
                     {
-                        return ImageLevelExport.WritePng(imageEntry, source, layer, imageTarget, operation.Token);
+                        return ImageLevelExport.WritePng(imageEntry, source, layer, imageTarget, selectedCamera,
+                            operation.Token);
                     }
                 }, operation.Token);
                 operation.TrySetSuccessStatusResource("Levels.Export.ImageWritten",
