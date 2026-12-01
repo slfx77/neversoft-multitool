@@ -1,0 +1,34 @@
+# Project 8 PSP stock skater scale
+
+The retail frontend calls `load_pro_skater` from the skater menu in
+`scripts/game/menu/skateshop.qb.psp`. In `scripts/skater_helpers.qb.psp`,
+`refresh_skater_model` calls `RefreshSkaterModel`, `RefreshSkaterScale`, and
+`RefreshSkaterVisibility` for the same skater and selected profile. The
+debug model menu uses its own appearance, which can omit the gameplay scale.
+
+In the US Final `BOOT.BIN`, the `RefreshSkaterScale` registration points to
+`0x1CB20C`. It passes the selected profile to the model component with script
+key `AEE1AF7D`. In `scripts/game/casutils.qb.psp`, that key identifies
+`scale_model_from_appearance`, which calls `model_apply_scale`. The script
+resets scale, applies body shape, invokes `ModelApplyObjectScale`, and then
+processes editable joint scales.
+
+The model builder dispatches the `ModelApplyObjectScale` key `50F1285B`
+at `0x5BE3C`. With no command-level `body_shape` override, it calls the
+method at `0x5B284`, which reads the appearance's top-level `scale` key
+`13B9DA7B`. The reader at `0x501D0` accepts either a scalar or a vector.
+The call at `0x5B308` writes the result to the model-wide scale setter at
+`0x6AC94`. In Rev1 the corresponding refresh, dispatch, and setter addresses
+are `0x1CAE78`, `0x5BAFC`, and `0x6A954`.
+
+Both retail revisions declare the same uniform scales for Lyn-z Adams
+Hawkins (0.90), Nyjah Huston (0.77), Rodney Mullen (0.97), Paul Rodriguez
+(0.93), Ryan Sheckler (0.90), Daewon Song (0.95), and Stevie Williams
+(0.97). Their stock body and model-viewer body paths agree. NMT stores the
+scale above the rig in its model document so the authored bone channels
+and inverse binds keep their original values.
+
+The current named export uses the model viewer's `Ped_M_Idle1`. The retail
+skater selection runs `SkateshopBehavior1`, which loops `Pro_Idle04a` with
+occasional `Pro_Idle04b`. The two selection clips are in `z_mainmenu.pak.psp`
+under the THPS7 human rig, with asset keys `2952F64A` and `B049A6A4`.
