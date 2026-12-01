@@ -104,9 +104,9 @@ export checks are pending. Warehouse placement and layered effects remain open.
 
 The original ramp catalog offers Small Kicker, Large Kicker, Boost Kicker and
 Funbox. The three additional ramps open individually from `RIGGER_PIECES` on
-PS3 and Xbox 360. Retail source inspection found seven draws, 744 triangles
-and matching base texture bindings on both consoles. Build, preview and export
-checks of these additional ramps are pending.
+PS3 and Xbox 360. Focused tests verified seven draws, 744 triangles and base
+texture bindings on both consoles. The Windows CLI rendered Large Kicker
+from each original package.
 
 The PS3 and Xbox 360 Lounge imports retain all 43 default Warehouse placements
 in the model document's native source when level objects are included. The
@@ -345,8 +345,8 @@ The native Windows renderer draws Alcatraz's terrain, sky and placed objects fro
 Audio discovery in the Windows app now scans a Nintendo DS cartridge selected
 directly or found in an install folder. The same archive reader opens effects
 in `main.gob` and streamed tracks in `sound_stream.sdat`. Each row keeps its
-source cartridge for preview and export. This folder route awaits a Windows
-build check.
+source cartridge for preview and export. Windows tests decoded all 335 Sk8land
+effects and 30 streamed tracks. Live Audio folder browsing awaits a GUI check.
 
 ## Nintendo DS cartridge videos
 
@@ -360,8 +360,9 @@ to another source.
 Project 8's five original levels can be discovered from the JAR, its containing
 folder, or the extracted game files. A folder can list several original JARs
 independently. An extracted copy shares the JAR's rows when its level inputs
-match the original files byte for byte. The updated folder route awaits a
-Windows build check.
+match the original files byte for byte. Windows tests retained a second JAR
+with different level inputs and compared overview pixels across original and
+extracted files. Live Levels folder browsing awaits a GUI check.
 
 The THPS4 handset release has two 176×208 scenes. Open its JAR or extracted install folder in **Levels** to view the original rider at the reset position and export the composite as a PNG. The rows use the source names `alc` and `cal`.
 
@@ -446,7 +447,11 @@ NeversoftMultitool generate-actor-thumbnails "C:\Games\THPS3" -o "C:\Portraits\T
 
 The default size is 96 × 96 pixels. Use `--size 256` for larger portraits. The command prints the paths it writes. If an actor cannot be rendered, it reports the actor and reason, continues with the roster, and returns exit code 1.
 
-The Windows command also accepts an individual Game Boy Advance cartridge. For the US retail THPS2 Nintendo 64 cartridge or its containing folder, it uses the original outfit IDs as PNG filenames and frames the heads in the static models.
+The Windows command wrote all 16 THPS3 portraits from the original GBA
+cartridge. It wrote 30 of 33 US retail THPS2 N64 outfit portraits using their
+original outfit IDs as filenames. The three alternate Spider-Man outfits
+`secret3b`, `secret3c` and `secret3d` contain material flags whose original
+Nintendo 64 rendering behavior still needs verification.
 
 ## THPS2 Nintendo 64 skaters
 
