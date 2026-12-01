@@ -38,7 +38,8 @@ public static class PgSceneRenderer
         token.ThrowIfCancellationRequested();
         if (areaIndex < 0 || areaIndex >= data.Areas.Count || profile.Width is < 1 or > 1024 ||
             profile.Height is < 1 or > 1024 || profile.Projection is not (4363 or 6400 or 8727 or 12000 or 20000) ||
-            Math.Abs((long)camera.X) > 1_000_000 || Math.Abs((long)camera.Y) > 1_000_000)
+            Math.Abs((long)camera.X) > PgSceneCamera.CoordinateLimit ||
+            Math.Abs((long)camera.Y) > PgSceneCamera.CoordinateLimit)
         {
             throw Invalid("Area, native canvas, projection or camera exceeds the supported bounds.");
         }

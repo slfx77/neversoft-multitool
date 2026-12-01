@@ -7,6 +7,8 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Mobile;
 using NeversoftMultitool.Core.Rendering.Level2d;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
@@ -54,13 +56,39 @@ public sealed class PgJ2MeLevelCatalogTests(TestPaths paths)
             var source = PgSceneSource.Read(original, token);
             var nativeView = PgSceneRenderer.Prepare(source, 0, new PgSceneCamera(0, 0), token);
             var expected = PgSceneRenderer.Render(nativeView, token).Composite;
+            var camera = new PgSceneCamera(areaCount == 9 ? 4030 : 125250, -500);
+            var movedView = PgSceneRenderer.Prepare(source, 0, camera, token);
+            var movedPixels = PgSceneRenderer.Render(movedView, token).Composite;
+            Assert.False(expected.AsSpan().SequenceEqual(movedPixels));
+            // Both positions come from the existing original-renderer oracle. This sample avoids direct triangle edges.
+            byte[] expectedSample = areaCount == 9 ? [89, 131, 131, 255] : [230, 220, 237, 255];
+            var sampleOffset = (100 * movedView.Profile.Width + 62) * 4;
+            Assert.Equal(expectedSample, movedPixels[sampleOffset..(sampleOffset + 4)]);
             foreach (var row in new[] { rows[0], nestedRows[0] })
             {
+                Assert.True(row.SupportsNativeCamera);
                 var image = row.Render(Level2DLayer.Art, token);
                 Assert.NotNull(image);
                 Assert.Equal((nativeView.Profile.Width, nativeView.Profile.Height), (image.Value.Width, image.Value.Height));
                 Assert.Equal(expected, image.Value.Rgba);
+                var moved = row.Render(Level2DLayer.Art, camera, token);
+                Assert.NotNull(moved);
+                Assert.Equal((image.Value.Width, image.Value.Height), (moved.Value.Width, moved.Value.Height));
+                Assert.Equal(movedPixels, moved.Value.Rgba);
             }
+
+            var sceneOutput = Path.Combine(folder.FullName, "scene.png");
+            var exported = nestedRows[0].ExportPng(sceneOutput, Level2DLayer.Art, camera, token);
+            using (var image = await Image.LoadAsync<Rgba32>(sceneOutput, token))
+            {
+                Assert.Equal((movedView.Profile.Width, movedView.Profile.Height), exported);
+                Assert.Equal(exported, (image.Width, image.Height));
+                var pixels = new byte[movedPixels.Length];
+                image.CopyPixelDataTo(pixels);
+                Assert.Equal(movedPixels, pixels);
+            }
+            Assert.Throws<InvalidDataException>(() =>
+                nestedRows[0].ExportPng(outerPath, Level2DLayer.Art, camera, token));
 
             var body = PgBodyFile.Read(original, token);
             var looseRider = PgRiderPoseSource.Open(loose, looseIdentity!, token);

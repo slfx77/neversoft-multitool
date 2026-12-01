@@ -8,6 +8,11 @@ selects one area; `--camera-x` and `--camera-y` select native world coordinates.
 images and original resource bytes without rendering. Original package and
 complete source-class hashes determine handset projection and renderer rules.
 
+In NMT's Levels tab, open a Proving Ground JAR and select an area. Use
+**Camera** to enter native X and Y coordinates and **Apply** to render that
+view. **Reset** returns to the starting position. **Export image as PNG**
+saves the area at the displayed camera position and native resolution.
+
 The compiled renderer passes all 3,600 independent views: 189,297 ordered calls
 and 193,932,960 pixels. All 984 cached-terrain views are pixel-exact; 12,276
 direct-triangle differences lie within the declared one-pixel edge policy.

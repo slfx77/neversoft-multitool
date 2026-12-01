@@ -221,7 +221,11 @@ public sealed class GbcLevel2DSource : ILevel2DRegionSource
     /// <exception cref="OperationCanceledException">Cancellation occurs before publication.</exception>
     /// <exception cref="IOException">Encoding, writing or replacing the destination fails.</exception>
     public void WritePng(Level2DLayer layer, string target, IEnumerable<string?> protectedSources,
-        CancellationToken token = default)
+        CancellationToken token = default) => WritePngWithDimensions(layer, target, protectedSources, token);
+
+    /// <summary>Returns the dimensions of the encoded layer, which may differ from the background art.</summary>
+    internal (int Width, int Height) WritePngWithDimensions(Level2DLayer layer, string target,
+        IEnumerable<string?> protectedSources, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var sources = TransactionalOutputFile.PrepareSources(protectedSources, token);
@@ -240,6 +244,7 @@ public sealed class GbcLevel2DSource : ILevel2DRegionSource
                 throw new InvalidDataException("GBC level PNG exceeds its output bound");
             }
         }, token);
+        return (image.Width, image.Height);
     }
 
     private DecodedImage? RenderImage(Level2DLayer layer, CancellationToken token)

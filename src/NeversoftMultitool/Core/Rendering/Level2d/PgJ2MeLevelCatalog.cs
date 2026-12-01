@@ -8,6 +8,7 @@ namespace NeversoftMultitool.Core.Rendering.Level2d;
 /// <summary>Browses audited original Proving Ground handset areas and decodes only the active package.</summary>
 internal sealed class PgJ2MeLevelCatalog
 {
+    private static readonly PgSceneCamera Origin = new(0, 0);
     private readonly Lock _renderGate = new();
     private AssetSource? _activePackage;
     private PgSceneSource? _activeScene;
@@ -32,7 +33,10 @@ internal sealed class PgJ2MeLevelCatalog
                 var name = FormattableString.Invariant($"Area {area + 1}");
                 var key = FormattableString.Invariant($"area_{area:D2}");
                 levels[area] = new HandsetLevel2DSource("Proving Ground J2ME Level", name, package, [protectedPath],
-                    renderToken => Render(package, index.PackageHash, selectedArea, renderToken), memberSelection: key);
+                    renderToken => Render(package, index.PackageHash, selectedArea, Origin, renderToken),
+                    memberSelection: key,
+                    renderAtCamera: (camera, renderToken) =>
+                        Render(package, index.PackageHash, selectedArea, camera, renderToken));
             }
 
             originalPackageHash = index.PackageHash;
@@ -45,7 +49,8 @@ internal sealed class PgJ2MeLevelCatalog
         }
     }
 
-    private Level2DRender Render(AssetSource package, string packageHash, int area, CancellationToken token)
+    private Level2DRender Render(AssetSource package, string packageHash, int area, PgSceneCamera camera,
+        CancellationToken token)
     {
         lock (_renderGate)
         {
@@ -62,7 +67,7 @@ internal sealed class PgJ2MeLevelCatalog
                 _activeScene = scene;
             }
 
-            var plan = PgSceneRenderer.Prepare(_activeScene, area, new PgSceneCamera(0, 0), token);
+            var plan = PgSceneRenderer.Prepare(_activeScene, area, camera, token);
             return new Level2DRender(plan.Profile.Width, plan.Profile.Height, PgSceneRenderer.Render(plan, token).Composite);
         }
     }

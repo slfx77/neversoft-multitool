@@ -38,7 +38,7 @@ internal static class GbcLevelTabOperations
         selector.SelectedItem = initial;
     }
 
-    public static void ExportPng(MeshFileEntry entry, GbcLevel2DSource level, Level2DLayer layer, string target,
+    public static (int Width, int Height) ExportPng(MeshFileEntry entry, GbcLevel2DSource level, Level2DLayer layer, string target,
         CancellationToken token = default)
     {
         if (entry.GbcLevelSource is not { } initial ||
@@ -73,7 +73,7 @@ internal static class GbcLevelTabOperations
             }
         }
 
-        level.WritePng(layer, target, sources, token);
+        return level.WritePngWithDimensions(layer, target, sources, token);
     }
 
     public static List<MeshFileEntry> Scan(AssetSource source, string displayPath, string rootDir,

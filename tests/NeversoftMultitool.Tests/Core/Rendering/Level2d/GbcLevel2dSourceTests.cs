@@ -106,6 +106,30 @@ public sealed class GbcLevel2DSourceTests(TestPaths paths)
         }
     }
 
+    [Fact]
+    public void Thps1DiagnosticExportReturnsThePngSizeInsteadOfTheBackgroundSize()
+    {
+        var input = paths.FindGbcRom("Tony Hawk's Pro Skater (2000-3, GBC - Final)");
+        Assert.SkipWhen(input is null, "THPS1 GBC cartridge not available.");
+        var token = TestContext.Current.CancellationToken;
+        var level = GbcLevel2DSource.LoadLevels(File.ReadAllBytes(input!), token)[0];
+        var parent = Path.GetFullPath(Path.Combine(paths.SampleBuildsDir!, "..", "..", "TestOutput"));
+        var root = Path.Combine(parent, "gbc-level2d-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var target = Path.Combine(root, "terrain.png");
+            var dimensions = level.WritePngWithDimensions(Level2DLayer.CollisionDiagnostic, target, [input], token);
+            using var image = Image.Load<Rgba32>(target);
+            Assert.Equal((level.Width / 8, level.Height / 8), dimensions);
+            Assert.Equal((image.Width, image.Height), dimensions);
+        }
+        finally
+        {
+            TestDirectoryCleanup.Delete(root, parent, "gbc-level2d-test-");
+        }
+    }
+
     private static void CheckPixels(JsonElement expected, Level2DLayer layer, Level2DRender render)
     {
         Assert.Equal(expected.GetProperty("pixelWidth").GetInt32(), render.Width);
