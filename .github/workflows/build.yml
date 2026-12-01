@@ -8,7 +8,6 @@ on:
     branches: [main]
 
 env:
-  DOTNET_VERSION: '10.0.x'
   PROJECT_PATH: src/NeversoftMultitool/NeversoftMultitool.csproj
 
 jobs:
@@ -23,8 +22,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
-          dotnet-quality: 'preview'
+          global-json-file: global.json
 
       - name: Restore locked dependencies
         run: dotnet restore ${{ env.PROJECT_PATH }} --locked-mode --configfile NuGet.Config -p:Configuration=Release
@@ -50,8 +48,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
-          dotnet-quality: 'preview'
+          global-json-file: global.json
 
       - name: Restore locked dependencies
         run: dotnet restore ${{ env.PROJECT_PATH }} --locked-mode --configfile NuGet.Config -p:Configuration=Release
@@ -77,8 +74,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
-          dotnet-quality: 'preview'
+          global-json-file: global.json
 
       - name: Restore locked dependencies
         run: dotnet restore ${{ env.PROJECT_PATH }} --locked-mode --configfile NuGet.Config -p:EnableWindowsTargeting=true -p:Configuration=Release
