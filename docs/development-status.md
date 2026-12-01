@@ -307,7 +307,7 @@ These cartridges animate skaters with vertex poses. Exports keep the selected cl
 
 ## Underground 2 Remix PSP parks
 
-Open the game folder or its `PSP_GAME/USRDIR/datap.wad` in Levels to browse the 19 parks in game menu order, with the original level-select signs. In the CLI, `mesh level "<game folder>"` lists their names and scene stems. For example, `mesh level "<datap.wad>" TRAINING --format glb -o "<output>"` exports the selected park with its authored layers and supported startup objects. Use `--no-level-objects` to omit the startup objects. A network scene can also be opened directly by its `_net.psp_level` filename.
+Open the game folder or its `PSP_GAME/USRDIR/datap.wad` in Levels to browse the 19 parks in game menu order, with the original level-select signs. In the CLI, `mesh level "<game folder>"` lists their names and scene stems. For example, `mesh level "<datap.wad>" TRAINING --format glb -o "<output>"` exports the selected park with its authored layers and supported startup objects. Use `--no-level-objects` to omit the startup objects. Use `TR_net` to export multiplayer Training from the WAD. An exact loose `_net.psp_level` path also works.
 
 On Windows, run `mesh-render "<install or datap.wad>" --level TRAINING -o "<directory>"` for a PNG of the park. Add `--no-level-objects` to omit the startup props.
 
@@ -323,7 +323,7 @@ The Remix **Models** gallery reads the fixed skaters’ original player-select i
 
 Open the game folder or `PSP_GAME/USRDIR/datap.wad` in **Levels** to browse the eight career parks and seven classic parks from the retail level selector. The gallery uses the game's level-select poster when present and the park's own loading picture when its poster is unavailable. Both PSP retail revisions use these menus.
 
-`mesh level "<game folder>"` lists the parks in menu order. Use `mesh level "<datap.wad>" Chicago --format glb -o "<output>"` to export Chicago with its sky, or `mesh-render "<datap.wad>" --level Chicago -o "<output>"` for a Windows PNG. Chicago's default inspection view looks across the warehouse from the original player-one restart at NMT's walk eye height. An explicit azimuth selects an orbit view. Training has no authored sky. The game marks Marseilles as a developer-only menu entry. Its scene file remains available directly.
+`mesh level "<game folder>"` lists the parks in menu order. Use `mesh level "<datap.wad>" Chicago --format glb -o "<output>"` to export Chicago with its sky, or `mesh-render "<datap.wad>" --level Chicago -o "<output>"` for a Windows PNG. Chicago's default inspection view looks across the warehouse from the original player-one restart at NMT's walk eye height. An explicit azimuth selects an orbit view. Use `Z_CH_net` with `mesh level` to export multiplayer Chicago with its original sky. Training has no authored sky. The game marks Marseilles as a developer-only menu entry. Its scene file remains available directly.
 
 In **Levels**, open Marseilles (`z_ms.psp_level`) and toggle **Include Level Objects** to show or hide its original startup object. The park's node script places the object at its initial position. Its 106 triangles use two materials from the park. The network variant (`z_ms_net.psp_level`) uses the same starting placement. The terrain and sky come from the original `datap.wad` or its extracted files. The later rotation triggered during play remains open.
 
