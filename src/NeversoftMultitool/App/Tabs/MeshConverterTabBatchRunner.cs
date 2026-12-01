@@ -83,7 +83,7 @@ internal sealed class MeshConverterTabBatchRunner(
             var acceptingProgress = 1;
             var token = operation.Token;
             var outputPlan = entries.Count > 1
-                ? PlanBatchOutputs(entries, MeshBatchOutputNaming.ConversionStem)
+                ? PlanBatchOutputs(entries, MeshBatchOutputNaming.ConversionStem, includeHandsetSky: true)
                 : null;
             handler = new MeshConversionBatchOperation(entries.Count, (entryIndex, cancellationToken, onPublished) =>
             {
@@ -450,10 +450,11 @@ internal sealed class MeshConverterTabBatchRunner(
         }
         else
         {
-            var requiresNative = entry.NamedSkaterId is not null || entry.IsDownhillJamCourse;
+            var nativeCourse = entry.IsDownhillJamCourse || entry.DhjLevel is not null;
+            var requiresNative = entry.NamedSkaterId is not null || nativeCourse;
             var result = MeshConverterTabFileConverter.PreparePreview(entry, timeOfDay, worldScale, visibility,
                 includeLevelObjects, skeleton, includeCollision, encodeCompatibility: !requiresNative,
-                gbaInspectionLight: MeshPreviewLighting.SkaterKey, cancellationToken: token, skaterPngOnly: !entry.IsDownhillJamCourse);
+                gbaInspectionLight: MeshPreviewLighting.SkaterKey, cancellationToken: token, skaterPngOnly: !nativeCourse);
             if (result.SharedScene is null && !requiresNative)
             {
                 if (result.GlbBytes is not { Length: > 0 } bytes) return false;
@@ -918,10 +919,14 @@ internal sealed class MeshConverterTabBatchRunner(
 
     private static IReadOnlyList<MeshOutputPathPlanner.PlannedOutput> PlanBatchOutputs(
         IReadOnlyList<MeshFileEntry> entries,
-        Func<string, string> stemOf)
+        Func<string, string> stemOf,
+        bool includeHandsetSky = false)
     {
         var files = entries.Select(static entry => entry.FilePath).ToArray();
-        return MeshOutputPathPlanner.Plan(files, stemOf, inputRoot: null);
+        HashSet<string> tracks = includeHandsetSky ? entries.Where(entry => entry.DhjLevel is not null)
+            .Select(entry => entry.FilePath).ToHashSet(StringComparer.Ordinal) : [];
+        return MeshOutputPathPlanner.Plan(files, stemOf,
+            (file, stem) => tracks.Contains(file) ? [stem, stem + "_sky"] : [stem], inputRoot: null);
     }
 
     private static string GetPlannedOutputDirectory(string outputRoot, string subdirectory)

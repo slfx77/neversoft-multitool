@@ -5,6 +5,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
+using NeversoftMultitool.Core.Formats.Mobile;
 using NeversoftMultitool.Core.Formats.Video;
 using NeversoftMultitool.Core.Rendering;
 
@@ -279,7 +280,9 @@ public static class MeshRenderCommand
         var selectsPark = options.LevelName is not null && !IsLevelCartridge(options.Input);
         var existingPark = selectsPark && NamedParkRenderInput.IsCandidate(options.Input);
         var pspPark = selectsPark && !existingPark && NamedParkRenderInput.IsPspCandidate(options.Input);
-        var isNamedPark = existingPark || pspPark;
+        using var handset = selectsPark && !existingPark && !pspPark
+            ? DhjLevelCatalog.TryOpen(options.Input, cancellationToken) : null;
+        var isNamedPark = existingPark || pspPark || handset is not null;
         if (options.LevelName is null && options.EntryPath is null && options.SkaterId is null)
         {
             if (NamedParkRenderInput.IsScenePackage(options.Input) || NamedParkRenderInput.IsThps4Scene(options.Input))

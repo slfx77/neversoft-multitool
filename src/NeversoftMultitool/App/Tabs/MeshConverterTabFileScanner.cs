@@ -102,8 +102,19 @@ internal static class MeshConverterTabFileScanner
         }
         var pgLevels = new PgJ2MeLevelCatalog();
         var thawLevels = new ThawJ2MeLevelCatalog();
+        foreach (var root in buckets.DhjHandsetRoots)
+        {
+            foreach (var row in DhjLevelRows.Read(root, inputDir, ct))
+                results.Add(row);
+        }
         foreach (var package in buckets.HandsetJarFiles)
         {
+            if (DhjLevelRows.Read(package, inputDir, ct) is { Count: > 0 } downhillJam)
+            {
+                foreach (var row in downhillJam)
+                    results.Add(row);
+                continue;
+            }
             foreach (var row in ReadHandsetJarRows(pgLevels, new FileSystemAssetSource(package), inputDir, ct))
                 results.Add(row);
             var hasThawLevels = ThawJ2MeLevelCatalog.ContainsScenes(package, ct);
@@ -612,6 +623,10 @@ internal static class MeshConverterTabFileScanner
         ThpsPsxLevelRows.ApplyDisc(backend, list, ct);
         ThpsPsxSkaterRows.ApplyDisc(backend, list, ct);
         list.AddRange(parkRows);
+        if (backend.Type == ArchiveAssetType.Jar)
+        {
+            list.AddRange(DhjLevelRows.Read(archivePath, null, ct));
+        }
         list.AddRange(PspRemixSkaterPortraits.ReadArchive(backend, ct).Select(PspRemixSkaterRows.Create));
         if (P8SkaterRows.IsProfilePackage(Path.GetFileName(archivePath)) &&
             P8SkaterCatalog.ReadArchive(backend, ct) is { ProfileSource: { } profileSource } project8)
@@ -960,6 +975,11 @@ internal static class MeshConverterTabFileScanner
                 continue;
             }
             if (EndsWith(fileName, ".jar"))
+            if (fileName == "bi.class" && Path.GetDirectoryName(file) is { } handsetRoot)
+            {
+                buckets.DhjHandsetRoots.Add(handsetRoot);
+                continue;
+            }
             {
                 buckets.HandsetJarFiles.Add(file);
                 continue;
@@ -1832,6 +1852,7 @@ internal static class MeshConverterTabFileScanner
         public List<string> HandsetCanvasFiles { get; } = [];
         public List<string> HandsetJarFiles { get; } = [];
         public List<string> JamdatFiles { get; } = [];
+        public List<string> DhjHandsetRoots { get; } = [];
         public List<string> Ps3ParkPackages { get; } = [];
         public List<string> Xbox360ParkPackages { get; } = [];
         public List<string> ProvingGroundXenPropPackages { get; } = [];

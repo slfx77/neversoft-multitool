@@ -225,7 +225,7 @@ internal static class MeshNativePreviewPreparation
     /// <param name="park">The validated park scene.</param>
     /// <param name="token">Cancels traversal.</param>
     /// <returns>The blended material ordinals, or null for an opaque park.</returns>
-    private static NativeSceneDisplayBlends? GetParkBlends(SharedDocument park, CancellationToken token)
+    internal static NativeSceneDisplayBlends? GetParkBlends(SharedDocument park, CancellationToken token)
     {
         var materials = new HashSet<int>();
         var nodes = new Stack<int>(park.Scenes[park.DefaultSceneIndex].RootNodeIndices);

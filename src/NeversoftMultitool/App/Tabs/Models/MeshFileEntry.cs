@@ -65,7 +65,7 @@ public class MeshFileEntry : BaseFileEntry
     internal PspRemixParkCatalog.Park? PspRemixPark { get; set; }
     internal bool IsPspRemixParkComponent { get; init; }
     private bool HasDeferredMeshCounts => PspRemixPark is not null || IsPspRemixParkComponent ||
-                                          SelectArtworkId is not null || NdsSkater is not null || IsZodiacRider;
+                                          SelectArtworkId is not null || NdsSkater is not null || IsZodiacRider || DhjLevel is not null;
 
     /// <summary>An original 2D frontend select image, independent of skinned model and rig admission.</summary>
     internal PspRemixSkaterPortraits.Actor? PspRemixPortrait { get; init; }
@@ -243,7 +243,7 @@ public class MeshFileEntry : BaseFileEntry
         PsxIsKnownItemsBank)
     {
         IsZodiacLevel = IsZodiacLevel,
-        IsHandsetLevel = HandsetLevel is not null,
+        IsHandsetLevel = HandsetLevel is not null || DhjLevel is not null,
         IsDownhillJamCourse = IsDownhillJamCourse,
         IsThpsPsxPark = ThpsPsxLevel is not null,
         IsThps3Ps2ParkComponent = IsThps3Ps2ParkComponent,
@@ -270,6 +270,7 @@ public class MeshFileEntry : BaseFileEntry
     internal bool IsZodiacRider => Format == ZodiacRiderRows.Format;
     internal bool IsImageOnlyLevel => IsGbcLevel || IsZodiacLevel || HandsetLevel is not null;
     internal HandsetLevel2DSource? HandsetLevel { get; init; }
+    internal DhjLevelRows.Selection? DhjLevel { get; init; }
     internal bool IsGbcLevel => GbcLevelSource != null;
     internal GbcLevel2DSource? GbcLevelSource { get; init; }
     internal bool IsGbaModel => Format == "GBA Character";
