@@ -229,6 +229,9 @@
               <CheckBox x:Name="PgRiderMirror" VerticalAlignment="Bottom" MinWidth="0"
                         AutomationProperties.AutomationId="Models.PgRider.Mirror"
                         loc:LiveText.Keys="Content=Models.PgRider.Mirror" />
+              <Button x:Name="PgRiderPlayPause" VerticalAlignment="Bottom" IsEnabled="False"
+                      AutomationProperties.AutomationId="Models.PgRider.PlayPause"
+                      loc:LiveText.Keys="Content=Playback.Play;AutomationProperties.Name=Playback.Play" />
             </controls:WrapPanel>
             <TextBlock x:Name="PgRiderUnavailable" Visibility="Collapsed" TextWrapping="WrapWholeWords"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
