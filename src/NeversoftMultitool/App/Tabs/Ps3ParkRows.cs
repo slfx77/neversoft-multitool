@@ -40,7 +40,7 @@ internal static class Ps3ParkRows
             {
                 foreach (var package in ProvingGroundPs3ParkSource.FindPackages(path))
                 {
-                    var identity = RegionIdentity(package);
+                    var identity = PackageIdentity(package);
                     if (expandedRegions.TryGetValue(identity, out var previous))
                     {
                         var raw = StringComparer.OrdinalIgnoreCase.Equals(package, identity);
@@ -53,10 +53,10 @@ internal static class Ps3ParkRows
             }
         }
         rows.RemoveAll(redundant.Contains);
-        foreach (var package in packages.OrderBy(p => !StringComparer.OrdinalIgnoreCase.Equals(p, RegionIdentity(p))))
+        foreach (var package in packages.OrderBy(p => !StringComparer.OrdinalIgnoreCase.Equals(p, PackageIdentity(p))))
         {
             token.ThrowIfCancellationRequested();
-            var identity = RegionIdentity(package);
+            var identity = PackageIdentity(package);
             if (represented.Contains(identity))
             {
                 continue;
@@ -65,7 +65,10 @@ internal static class Ps3ParkRows
             {
                 if (ProvingGroundPs3PropSource.IsPackage(package))
                 {
-                    AddProps(rows, package, owner, token);
+                    if (AddProps(rows, package, owner, token))
+                    {
+                        represented.Add(identity);
+                    }
                 }
                 else if (ProvingGroundPs3ParkSource.TryGetRegion(Path.GetFileName(package), out _, out _))
                 {
@@ -117,35 +120,42 @@ internal static class Ps3ParkRows
         }
     }
 
-    private static void AddProps(List<MeshFileEntry> rows, string package, ExploreSourceLifetime owner,
+    private static bool AddProps(List<MeshFileEntry> rows, string package, ExploreSourceLifetime owner,
         CancellationToken token)
     {
         if (owner.OpenFolderArchive(package, token, ".ps3", ArchiveAssetType.Pak) is not { } backend)
         {
-            return;
+            return false;
         }
+        var discovered = new List<MeshFileEntry>();
         foreach (var source in ProvingGroundPs3PropSource.FindModels(backend, token))
         {
             if (MeshConverterTabFileScanner.ScanFile(source, token) is { IsProvingGroundPs3Prop: true } row)
             {
-                rows.Add(row);
+                discovered.Add(row);
             }
         }
+        rows.AddRange(discovered);
+        return discovered.Count != 0;
     }
 
-    // The retail install carries a second copy of each zone under DATA/COMPRESSED/PS3/ZONES.
-    // Use the matching install and zone as its identity, including when only the compressed copy opens.
-    private static string RegionIdentity(string package)
+    // The retail install duplicates the admitted zones and prop packages under DATA/COMPRESSED/PS3.
+    // Use the same identity for both copies so the compressed one can serve as a fallback.
+    private static string PackageIdentity(string package)
     {
         var path = Path.GetFullPath(package);
-        var zones = new FileInfo(path).Directory;
-        if (zones?.Name.Equals("ZONES", StringComparison.OrdinalIgnoreCase) == true &&
-            zones.Parent is { Name: var platform, Parent: { Name: var compressed, Parent: { } data } } &&
+        var directory = new FileInfo(path).Directory;
+        var name = Path.GetFileName(path);
+        if (directory is { Parent: { Name: var platform, Parent: { Name: var compressed, Parent: { } data } } } &&
             platform.Equals("PS3", StringComparison.OrdinalIgnoreCase) &&
             compressed.Equals("COMPRESSED", StringComparison.OrdinalIgnoreCase) &&
             data.Name.Equals("DATA", StringComparison.OrdinalIgnoreCase) &&
-            ProvingGroundPs3ParkSource.TryGetRegion(Path.GetFileName(path), out _, out _))
-            return Path.Combine(data.FullName, "ZONES", Path.GetFileName(path));
+            ((directory.Name.Equals("ZONES", StringComparison.OrdinalIgnoreCase) &&
+              ProvingGroundPs3ParkSource.TryGetRegion(name, out _, out _)) ||
+             (directory.Name.Equals("PAK", StringComparison.OrdinalIgnoreCase) && ProvingGroundPs3PropSource.IsPackage(name))))
+        {
+            return Path.Combine(data.FullName, directory.Name, name);
+        }
         return path;
     }
 }
