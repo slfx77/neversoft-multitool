@@ -17,7 +17,7 @@ internal sealed record ProvingGroundWarehousePlacements(IReadOnlyList<ProvingGro
     private const uint SpecialPieceType = 0xB394C01C;
 
     // The three-component quat field is stored unmodified until the retail transform convention is verified.
-    internal sealed record Placement(ProvingGroundWarehouseProp Prop, uint PieceType, int PieceIndex,
+    internal sealed record Placement(ProvingGroundPropCatalog.Entry Prop, uint PieceType, int PieceIndex,
         string ModelPath, Vector3 Position, Vector3 OrientationVector);
 
     internal static ProvingGroundWarehousePlacements? TryRead(AssetSource lounge, CancellationToken token)
@@ -113,7 +113,7 @@ internal sealed record ProvingGroundWarehousePlacements(IReadOnlyList<ProvingGro
             var model = catalog[index].Require("model").Text;
             var stem = model[(Math.Max(model.LastIndexOf('\\'), model.LastIndexOf('/')) + 1)..];
             var name = QbKey.HashLower(stem);
-            var prop = ProvingGroundWarehouseProp.All.SingleOrDefault(item => item.NameKey == name)
+            var prop = ProvingGroundPropCatalog.WarehouseDefaults.SingleOrDefault(item => item.NameKey == name)
                 ?? throw placementScript.Bad($"Unsupported Warehouse model {model}.");
             var position = value.Require("pos").Vector;
             var orientation = value.Require("quat").Vector;
