@@ -11,6 +11,8 @@ public sealed class ModelPrimitive
     /// <summary>Authored second UV set, in the same vertex order as the primary UVs.</summary>
     public Vector2[]? SecondaryTexCoords { get; init; }
     public required int[] Indices { get; init; }
+    /// <summary>Normals were derived from the primitive's source winding.</summary>
+    internal bool HasGeneratedFaceNormals { get; init; }
     /// <summary>Original signed 1.9 GX NORMAL operands, in point order. A missing register is -1.</summary>
     internal int[]? NdsNormalWords { get; set; }
     /// <summary>Skeleton index of the joint active when GX latched each NORMAL, in point order.</summary>

@@ -92,6 +92,7 @@ public static class DhjSceneGeometryWriter
                             Name = primitive.Name,
                             Vertices = transformed,
                             Indices = primitive.Indices,
+                            HasGeneratedFaceNormals = primitive.HasGeneratedFaceNormals,
                             MaterialIndex = Material(binding.Texture, asset.Document, primitive.MaterialIndex)
                         });
                     }

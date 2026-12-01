@@ -50,7 +50,7 @@ public sealed class DhjLevelSceneAdapterTests(TestPaths paths)
 
     /// <summary>World placements retain exact coordinates while only the separately indexed sky follows the camera.</summary>
     [Fact]
-    public void CombinesAllWorldAndSkyDomainsWithoutChangingPreparedGeometry()
+    public void CombinesWorldAndSkyWithClockwiseSourceFronts()
     {
         var source = Fixture();
         Assert.True(DhjLevelSceneAdapter.TryAdapt(source, "archive/occurrence:7", out var scene, out var reason,
@@ -91,7 +91,9 @@ public sealed class DhjLevelSceneAdapterTests(TestPaths paths)
                     var actual = mesh.Primitives[draw];
                     Assert.Equal(expected.Name, actual.Name);
                     Assert.Equal(expected.MaterialIndex + materialOffset, actual.MaterialIndex);
-                    Assert.Equal(expected.Indices, actual.Indices);
+                    Assert.Equal(expected.Indices.Chunk(3).SelectMany(triangle => new[] { triangle[0], triangle[2], triangle[1] }),
+                        actual.Indices);
+                    Assert.Equal(expected.HasGeneratedFaceNormals ? SceneNormalMode.Flat : SceneNormalMode.Vertex, actual.NormalMode);
                     Assert.Equal(expected.Vertices.Select(value => new SceneVertex(value.Position, value.Normal, value.Color, value.TexCoord)),
                         actual.Vertices);
                 }
@@ -141,9 +143,9 @@ public sealed class DhjLevelSceneAdapterTests(TestPaths paths)
         Assert.Equal(4, scene.Nodes.Count);
     }
 
-    /// <summary>Prepared face normals remain exact when the source sky did not provide a normal stream.</summary>
+    /// <summary>Sky without source normals derives its displayed normals from the converted winding.</summary>
     [Fact]
-    public void PreservesPreparedSkyNormalsWithoutRequiringAuthoredNormals()
+    public void DerivesSkyFaceNormalsFromNativeWindingWhenSourceNormalsAreAbsent()
     {
         var resources = DhjSceneFixture.Resources();
         resources["data/3d/sky.mbac"] = MascotModelFixture.Build(normals: false);
@@ -152,8 +154,9 @@ public sealed class DhjLevelSceneAdapterTests(TestPaths paths)
         Assert.False(source.Sky.PreserveVertexNormals);
         Assert.True(DhjLevelSceneAdapter.TryAdapt(source, "fixture", out var scene, out var reason,
             TestContext.Current.CancellationToken), reason);
-        Assert.Equal(source.Sky.Meshes[0].Primitives[0].Vertices.Select(value => value.Normal),
-            scene.Meshes[source.Scene.Meshes.Count].Primitives[0].Vertices.Select(value => value.Normal));
+        var sky = scene.Meshes[source.Scene.Meshes.Count].Primitives[0];
+        Assert.Equal(SceneNormalMode.Flat, sky.NormalMode);
+        Assert.Equal(new[] { 0, 2, 1 }, sky.Indices);
     }
 
     /// <summary>Ordinary half-alpha remains a blend surface rather than becoming opaque or additive.</summary>
