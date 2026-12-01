@@ -24,12 +24,12 @@ internal static class P8Ps3ParkUvs
         {
             throw new InvalidDataException("PS3 diffuse sampler does not have its declared UV input.");
         }
-        var source = primary == 0 ? null : mesh.ExtraTexCoords[primary - 1];
+        var source = primary == 0 ? ReadPbBridgeRepeatedUv(mesh, material) : mesh.ExtraTexCoords[primary - 1];
         if (source is not null && source.Length != mesh.Vertices.Length)
         {
             throw new InvalidDataException("PS3 diffuse UV stream does not cover its vertices.");
         }
-        var diffuse = primary != 0 || scale != 1f ? new Vector2[mesh.Vertices.Length] : null;
+        var diffuse = source is not null || scale != 1f ? new Vector2[mesh.Vertices.Length] : null;
         for (var i = 0; i < mesh.Vertices.Length; i++)
         {
             var uv = source is null ? mesh.Vertices[i].TexCoord : source[i];
@@ -70,6 +70,37 @@ internal static class P8Ps3ParkUvs
             }
         }
         return (diffuse, null);
+    }
+
+    private static Vector2[]? ReadPbBridgeRepeatedUv(XbxMesh mesh, XbxMaterial material)
+    {
+        if (mesh.ProvingGroundPs3UvDeclarations != 0x0111 || material.Checksum != 0xA4C762B1 ||
+            material.NextGenPs3?.ShaderChecksum != 0x35A9B5D3 || material.ProvingGroundDiffuseUv != 0 ||
+            mesh.Vertices.Length != 12 || mesh.ExtraTexCoords is not [_, { Length: 12 } duplicate, _, _])
+        {
+            return null;
+        }
+
+        // Both retail releases store this same draw with a single FFFF/3C00 UV0 pair.
+        // Authored UV2 repeats the other 11 pairs and supplies the missing U for the portable outputs.
+        var hasMissingU = false;
+        for (var i = 0; i < duplicate.Length; i++)
+        {
+            var original = mesh.Vertices[i].TexCoord;
+            if (duplicate[i] != Vector2.UnitY || original.Y != duplicate[i].Y)
+            {
+                return null;
+            }
+            if (original.X != duplicate[i].X)
+            {
+                if (hasMissingU || !float.IsNaN(original.X) || BitConverter.HalfToUInt16Bits((Half)original.X) != 0xFFFF)
+                {
+                    return null;
+                }
+                hasMissingU = true;
+            }
+        }
+        return hasMissingU ? duplicate : null;
     }
 
     private static bool IsFinite(Vector2 uv) => float.IsFinite(uv.X) && float.IsFinite(uv.Y);
