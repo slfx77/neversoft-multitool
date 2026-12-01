@@ -20,6 +20,28 @@ internal static class PspRemixParkCatalog
         internal IReadOnlyList<ArchiveEntry> OuterShellOccurrences { get; init; } = [];
         internal AssetSource? NetworkMain { get; init; }
         internal IReadOnlyList<ArchiveEntry> NetworkMainOccurrences { get; init; } = [];
+        internal bool IsNetworkVariant { get; init; }
+    }
+
+    /// <summary>Includes the separate network scene when this menu location has an original network member.</summary>
+    internal static IEnumerable<Park> WithNetworkVariants(IEnumerable<Park> locations)
+    {
+        foreach (var park in locations)
+        {
+            yield return park;
+            if (park.NetworkMain is { } network)
+            {
+                yield return park with
+                {
+                    LevelStem = park.LevelStem + "_net",
+                    Main = network,
+                    MainOccurrences = park.NetworkMainOccurrences,
+                    NetworkMain = null,
+                    NetworkMainOccurrences = [],
+                    IsNetworkVariant = true
+                };
+            }
+        }
     }
 
     internal static string? FindLooseSource(string input) => PspRemixParkPaths.FindLooseSource(input);
