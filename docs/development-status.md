@@ -388,6 +388,18 @@ The retail PS2 executable (`SLUS_200.13`) maps those clip planes to about 65,528
 
 The original Foundry BSP contains 1,231 nonempty BinMesh commands. Its material flags hide 88, leaving 1,143 draws across all sectors. Of those, 284 use source-over, fixed subtract, or fixed add. In the same order, 96, 3, and 88 of those batches also write depth, for 187 in total. The WORLD hook keeps the old depth when the source alpha test fails. A native renderer needs to preserve that rule for blended draws as well as for opaque draws.
 
+The prepared terrain carries the strict zero-reference alpha comparison,
+reversed depth comparison, depth-write flag, and original submission order.
+Preparation rejects any material whose original WORLD program it cannot
+resolve. The integer GS blend equation stays with each material program.
+
+The current Shared D3D12 route splits opaque and blended draws and cannot
+preserve the WORLD order across those passes. Foundry needs a renderer that
+can apply its integer blend against the previous pixel while honoring the
+independent depth-write flag. The review site's Workbench texture view used
+studio lighting and skipped the exported material graph and baked vertex
+colors.
+
 ## THPS3 PlayStation 2 playable profiles
 
 `mesh skater "<install>"` lists the named skaters in game order. You can also open `SKATE3.WAD` directly with its matching `SKATE3.HED` alongside it. To inspect Tony Hawk's outfit, board and texture selections on the disc, run `cas profiles "<install>/SKATE3.WAD" --skater hawk`.
