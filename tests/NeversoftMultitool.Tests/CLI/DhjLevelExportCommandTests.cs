@@ -21,6 +21,10 @@ public sealed class DhjLevelExportCommandTests(TestPaths paths)
             var input = Path.Combine(temporary.FullName, "candidate.jar");
             using (var archive = ZipFile.Open(input, ZipArchiveMode.Create))
             {
+                using (var manifest = new StreamWriter(archive.CreateEntry("META-INF/MANIFEST.MF").Open()))
+                {
+                    manifest.Write("Manifest-Version: 1.0\r\n\r\n");
+                }
                 archive.CreateEntry("data/3d/cn_01.track");
                 if (hasClassMarker)
                 {

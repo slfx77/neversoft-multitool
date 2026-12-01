@@ -3,7 +3,6 @@ using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mobile;
-using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 
 namespace NeversoftMultitool;
 
@@ -95,8 +94,7 @@ internal static class DhjLevelRows
             return new MeshPreviewResult(null, scene.Scene.TriangleCount, [], null, Format)
             {
                 SharedScene = native,
-                DisplayBlends = MeshNativePreviewPreparation.GetParkBlends(native, token),
-                ColorDomain = NativeSceneColorDomain.DisplaySrgbOpaque
+                DisplayBlends = MeshNativePreviewPreparation.GetParkBlends(native, token)
             };
         }
 
