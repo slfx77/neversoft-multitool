@@ -36,7 +36,7 @@ public sealed class XbxMaterial
     /// <summary>Original m_sampPass0Cube binding of the Proving Ground PS3 WaterCubeRefraction material.</summary>
     internal Ps3Bc1Cubemap? ProvingGroundWaterReflection { get; set; }
 
-    /// <summary>Original Xbox 360 v3 shader inputs and technique state.</summary>
+    /// <summary>Original Xbox 360 shader inputs and state words for the source material version.</summary>
     public NextGenXenMaterialInfo? NextGenXen { get; init; }
 
     /// <summary>Original record, property bytes and technique sampler roles of a qualified Project 8 PS3 park.</summary>

@@ -44,6 +44,26 @@ internal static class NextGenSceneAssetRouter
                 ThawXenParkTextureBank = parkBank
             };
         }
+        if (ProvingGroundXenParkSource.Resolve(source, cancellationToken) is { } lounge)
+        {
+            var library = new FileSystemAssetSource(lounge.MaterialLibrary).ReadBytes();
+            var materials = ProvingGroundXenParkMaterials.Read(data, library, cancellationToken);
+            var scene = ProvingGroundXenParkSceneFile.Parse(data, materials, cancellationToken);
+            return new NextGenSceneAssetRoute(scene, "Xbox 360 (Proving Ground level)", false, false, false)
+            {
+                IsProvingGroundXenPark = true,
+                ProvingGroundXenBaseTextures = loadParkTextures ? lounge.LoadTextures(scene, cancellationToken) : null
+            };
+        }
+        if (ProvingGroundXenPropSource.Resolve(source, cancellationToken) is { } xenProp)
+        {
+            var (scene, textures) = xenProp.Read(data, loadParkTextures, cancellationToken);
+            return new NextGenSceneAssetRoute(scene, "Xbox 360 (Proving Ground prop)", false, false, false)
+            {
+                ProvingGroundXenPropName = ProvingGroundXenPropSource.Name,
+                ProvingGroundXenBaseTextures = textures
+            };
+        }
         using var park = P8Ps3ParkSource.TryOpen(source, cancellationToken);
         if (park is not null)
         {

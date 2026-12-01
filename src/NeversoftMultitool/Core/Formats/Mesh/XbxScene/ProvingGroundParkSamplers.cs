@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: 0BSD
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
+/// <summary>Source texture slot, coordinate input and pixel constant slots in a v4 material.</summary>
+internal readonly record struct ProvingGroundDiffuseBinding(int Sampler, int UvSet, int? TilingRegister, int? ColorRegister);
+
 /// <summary>Named base diffuse samplers, UVIn / UVTiling annotations, and material colors in the PS3
 /// MATERIALLIBRARY.BIN default techniques used by Bedroom and BW Bridge.</summary>
 internal static class ProvingGroundParkSamplers
 {
-    internal readonly record struct Binding(int Sampler, int UvSet, int? TilingRegister, int? ColorRegister);
-
-    internal static Binding? Get(uint shader) => shader switch
+    internal static ProvingGroundDiffuseBinding? Get(uint shader) => shader switch
     {
         // m_sampPass0Diffuse, m_psPass0Tiling.x and m_psPass0MaterialColor.
         0x0543D52D or 0x078B2497 or 0x0E19906E or 0x142E8E00 or 0x1611ED79 or 0x1F7A935A or

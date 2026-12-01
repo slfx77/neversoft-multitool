@@ -85,6 +85,12 @@ internal static class LevelMeshCommand
                     name, options, invocation, token);
                 return 0;
             }
+            if (ProvingGroundXenParkSource.TryOpen(path, token) is { } lounge)
+            {
+                RunOwnedNamed(lounge.Backend.FileSystem, new(ProvingGroundXenParkSource.Name, ProvingGroundXenParkSource.Zone, lounge),
+                    name, options, invocation, token);
+                return 0;
+            }
             if (TryRunPsp(path, name, options, invocation, token))
             {
                 return 0;

@@ -604,10 +604,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             }
             var path = await status.PickFileAsync(
             [
-                ".ps2", ".ps3", ".psp", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".gba", ".gbc", ".dat", ".nds", ".gob", ".dz",
+                ".ps2", ".ps3", ".psp", ".xen", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".gba", ".gbc", ".dat", ".nds", ".gob", ".dz",
                 ".jar"
             ]);
-            return _disposed || path is null || Ps3ParkRows.IsOtherPs3File(path) ? null : new ExploreSourceRequest(path, true);
+            return _disposed || path is null || Ps3ParkRows.IsOtherPs3File(path) || Xbox360ParkRows.IsOtherXenFile(path)
+                ? null : new ExploreSourceRequest(path, true);
         });
     }
 

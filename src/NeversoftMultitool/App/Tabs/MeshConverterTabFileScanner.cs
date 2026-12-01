@@ -3,6 +3,7 @@ using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Rendering.Level2d;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
+using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Collision;
 using NeversoftMultitool.Core.Formats.Mesh;
@@ -339,7 +340,24 @@ internal static class MeshConverterTabFileScanner
         var list = results.ToList();
         list.AddRange(remixRows);
         Ps3ParkRows.AddFolder(list, buckets.Ps3ParkPackages, inputDir, sourceOwner, ct);
-        P8XenParkRows.AddFolder(list, buckets.P8XenParkPackages, sourceOwner, ct);
+        Xbox360ParkRows.AddFolder(list, buckets.Xbox360ParkPackages, sourceOwner, ct);
+        foreach (var package in buckets.ProvingGroundXenPropPackages)
+        {
+            try
+            {
+                if (sourceOwner.OpenFolderArchive(package, ct, ".xen", ArchiveAssetType.Pak) is { } archive &&
+                    ProvingGroundXenPropSource.FindModel(archive, ct) is { } model &&
+                    ScanFile(model, ct) is { IsProvingGroundXenProp: true } row)
+                {
+                    list.Add(row);
+                }
+            }
+            catch (Exception failure) when (ArchiveFileSystem.IsUnmarkedInputFailure(failure) &&
+                                            failure is InvalidDataException or IOException)
+            {
+                ct.ThrowIfCancellationRequested();
+            }
+        }
         Thps3Ps2LevelRows.ApplyFolder(inputDir, list, buckets.Thps3Ps2ParkSources, sourceOwner, ct);
         Thps4PcLevelRows.Apply(list, ct);
         Thug2XbxLevelRows.Apply(list, ct);
@@ -945,9 +963,15 @@ internal static class MeshConverterTabFileScanner
                 buckets.Ps3ParkPackages.Add(file);
                 continue;
             }
-            if (P8XenParkSource.IsPackage(fileName))
+            if (P8XenParkSource.IsPackage(fileName) ||
+                (ProvingGroundXenParkSource.IsPackage(fileName) && ProvingGroundXenParkSource.FindPackage(file) is not null))
             {
-                buckets.P8XenParkPackages.Add(file);
+                buckets.Xbox360ParkPackages.Add(file);
+                continue;
+            }
+            if (ProvingGroundXenPropSource.IsInstallPackage(file))
+            {
+                buckets.ProvingGroundXenPropPackages.Add(file);
                 continue;
             }
             if (fileName.Equals("qb.pak.xen", StringComparison.OrdinalIgnoreCase))
@@ -1588,6 +1612,8 @@ internal static class MeshConverterTabFileScanner
             var isP8Ps3Park = nextGenRoute?.IsP8Ps3Park == true;
             var isP8XenPark = nextGenRoute?.IsP8XenRigid == true && P8XenParkSource.IsMain(source, cancellationToken);
             var isProvingGroundPs3Park = nextGenRoute?.IsProvingGroundPs3Park == true;
+            var isProvingGroundXenPark = nextGenRoute?.IsProvingGroundXenPark == true;
+            var isProvingGroundXenProp = nextGenRoute?.IsProvingGroundXenProp == true;
             var isThawXenPark = nextGenRoute?.ThawXenParkTextureBank is not null;
             var isLaterXenSkin = nextGenRoute?.IsExactLaterXenSkin == true;
             var isLaterPs3Skin = nextGenRoute?.IsExactLaterPs3Skin == true;
@@ -1679,7 +1705,9 @@ internal static class MeshConverterTabFileScanner
                 ObjectCount = scene.Sectors.Length,
                 MeshCount = pspLevel?.Summary.PrimitiveCount
                             ?? pspMesh?.Summary.PrimitiveCount
-                            ?? (isThps4PcDat || isThawXenSkin || isThawXenPark || isP8Ps3Park || isP8XenPark || isProvingGroundPs3Park || isLaterXenSkin || isLaterPs3Skin
+                            ?? (isThps4PcDat || isThawXenSkin || isThawXenPark || isP8Ps3Park || isP8XenPark ||
+                                isProvingGroundPs3Park || isProvingGroundXenPark || isProvingGroundXenProp ||
+                                isLaterXenSkin || isLaterPs3Skin
                                 ? scene.Sectors.Sum(static sector => sector.Meshes.Length)
                                 : scene.Materials.Length),
                 Source = source,
@@ -1691,7 +1719,11 @@ internal static class MeshConverterTabFileScanner
                 IsP8Ps3Park = isP8Ps3Park,
                 IsP8XenPark = isP8XenPark,
                 IsProvingGroundPs3Park = isProvingGroundPs3Park,
-                BrowserName = isP8Ps3Park || isP8XenPark ? P8Ps3ParkSource.Name : nextGenRoute?.ProvingGroundPs3ParkName,
+                IsProvingGroundXenPark = isProvingGroundXenPark,
+                IsProvingGroundXenProp = isProvingGroundXenProp,
+                BrowserName = isProvingGroundXenPark ? ProvingGroundXenParkSource.Name :
+                    isP8Ps3Park || isP8XenPark ? P8Ps3ParkSource.Name :
+                    nextGenRoute?.ProvingGroundPs3ParkName ?? nextGenRoute?.ProvingGroundXenPropName,
                 IsLaterXenSkin = isLaterXenSkin,
                 IsLaterPs3Skin = isLaterPs3Skin,
                 XbxSkeletonSelection = pspSkeletonSelection
@@ -1787,7 +1819,8 @@ internal static class MeshConverterTabFileScanner
         public List<string> HandsetJarFiles { get; } = [];
         public List<string> JamdatFiles { get; } = [];
         public List<string> Ps3ParkPackages { get; } = [];
-        public List<string> P8XenParkPackages { get; } = [];
+        public List<string> Xbox360ParkPackages { get; } = [];
+        public List<string> ProvingGroundXenPropPackages { get; } = [];
         public List<string> GbcFiles { get; } = [];
         public List<string> GbaModelFiles { get; } = [];
         public List<string> GbaCartridges { get; } = [];

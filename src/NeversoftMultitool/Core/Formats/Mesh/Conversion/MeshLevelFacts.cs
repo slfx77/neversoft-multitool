@@ -66,6 +66,9 @@ public readonly record struct MeshLevelFacts(
     /// <summary>A Proving Ground PS3 region identified by its original package and main scene.</summary>
     public bool IsProvingGroundPs3Park { get; init; }
 
+    /// <summary>A Proving Ground Xbox 360 region identified by its original package and main scene.</summary>
+    public bool IsProvingGroundXenPark { get; init; }
+
     /// <summary>A Visual Impact polygon course with its original coordinate scale.</summary>
     public bool IsDownhillJamCourse { get; init; }
 

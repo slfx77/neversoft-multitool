@@ -172,6 +172,12 @@ internal static class XbxGeometryWriter
                 {
                     (diffuseUvs, sourceSecondary) = P8Ps3ParkUvs.Select(xbxMesh, scene.Materials[materialIndex - materialStartIndex]);
                 }
+                else if (document.NativeSource is XbxSceneNativeSource { IsProvingGroundXenPark: true } or
+                         XbxSceneNativeSource { IsProvingGroundXenProp: true })
+                {
+                    (diffuseUvs, sourceSecondary) = ProvingGroundXenParkUvs.Select(xbxMesh,
+                        scene.Materials[materialIndex - materialStartIndex]);
+                }
                 else if (xbxMesh.P8XenUvDeclarations.HasValue)
                 {
                     sourceSecondary = Array.Find(xbxMesh.ExtraTexCoords, lane => lane.Length == xbxMesh.Vertices.Length &&

@@ -28,6 +28,9 @@ public sealed class XbxMesh
     public ushort? ProvingGroundPs3UvDeclarations { get; init; }
     public ushort? P8XenUvDeclarations { get; init; }
 
+    /// <summary>The original second position shared by a Proving Ground Xbox 360 billboard quad.</summary>
+    internal Vector3? ProvingGroundBillboardPivot { get; init; }
+
     /// <summary>Face indices from LOD 0 (degenerate triangle strip or pre-triangulated).</summary>
     public required ushort[] FaceIndices { get; init; }
 
