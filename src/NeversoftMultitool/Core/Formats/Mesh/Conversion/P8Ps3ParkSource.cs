@@ -14,7 +14,8 @@ internal sealed class P8Ps3ParkSource(Ps3ParkPackage resources) : IDisposable
     internal AssetSource Main => resources.Main;
     internal AssetSource GeometryVram => resources.GeometryVram;
     internal AssetSource Textures => resources.Textures;
-    internal AssetSource TextureVram => resources.TextureVram;
+    internal AssetSource TextureVram => resources.TextureVram
+        ?? throw new InvalidDataException("Project 8 PS3 requires the original texture VRAM.");
     internal static string? FindPrimaryPackage(string input) => Ps3ParkPackage.FindPrimaryPackage(Profile, input);
     internal static P8Ps3ParkSource? TryOpen(string input, CancellationToken token = default) =>
         Wrap(Ps3ParkPackage.TryOpen(Profile, input, token));

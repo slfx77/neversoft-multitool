@@ -9,7 +9,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>Retains an original PS3 scene or model and its paired geometry and texture resources.</summary>
 internal sealed class Ps3ParkPackage : IDisposable
 {
-    internal sealed record PropIdentity(uint ModelNameKey, uint TextureKey, uint GeometryVramKey, uint TextureVramKey);
+    internal sealed record PropIdentity(uint ModelNameKey, uint TextureKey, uint GeometryVramKey, uint TextureVramKey,
+        bool EmptyLocalTextures = false);
 
     internal sealed record Profile(string Name, string Zone, uint SceneType, uint? MainKey,
         uint TextureParent, uint GeometryVramType, uint TextureVramType, string SceneExtension)
@@ -24,7 +25,7 @@ internal sealed class Ps3ParkPackage : IDisposable
     private readonly MediaInputOwner _owner;
 
     private Ps3ParkPackage(AssetSource main, AssetSource geometryVram, AssetSource textures,
-        AssetSource textureVram, IAsyncDisposable[] owners)
+        AssetSource? textureVram, IAsyncDisposable[] owners)
     {
         Main = main;
         GeometryVram = geometryVram;
@@ -36,7 +37,7 @@ internal sealed class Ps3ParkPackage : IDisposable
     internal AssetSource Main { get; }
     internal AssetSource GeometryVram { get; }
     internal AssetSource Textures { get; }
-    internal AssetSource TextureVram { get; }
+    internal AssetSource? TextureVram { get; }
 
     /// <summary>Locates the exact primary package without parsing it or searching unrelated installations.</summary>
     internal static string? FindPrimaryPackage(Profile profile, string input)
@@ -179,18 +180,33 @@ internal sealed class Ps3ParkPackage : IDisposable
             var geometryEntry = FindResource(profile, vram.Entries, profile.GeometryVramType, profile.Prop?.GeometryVramKey, mainEntry.PakFullNameChecksum, token)
                 ?? throw new InvalidDataException("The PS3 park's original geometry VRAM is missing or ambiguous.");
             var textureVramEntry = FindResource(profile, vram.Entries, profile.TextureVramType,
-                profile.Prop?.TextureVramKey, textureEntry.PakFullNameChecksum, token)
-                ?? throw new InvalidDataException("The PS3 scene's original texture VRAM is missing or ambiguous.");
+                profile.Prop?.TextureVramKey, textureEntry.PakFullNameChecksum, token);
+            if (profile.Prop is { EmptyLocalTextures: true } empty)
+            {
+                // The original empty TVX entries have zero size and are omitted by the archive listing.
+                if (primary.Entries.Any(entry => entry.PakFullNameChecksum == empty.TextureVramKey) ||
+                    vram.Entries.Any(entry => entry.PakFullNameChecksum == empty.TextureVramKey))
+                {
+                    throw new InvalidDataException("A PS3 prop with an empty local texture bank unexpectedly declares texture pixels.");
+                }
+            }
+            else if (textureVramEntry is null)
+            {
+                throw new InvalidDataException("The PS3 scene's original texture VRAM is missing or ambiguous.");
+            }
             if (profile.Prop is not null)
             {
-                // The primary PAK declares the extents. The sibling owns the payloads.
+                // Prop TOCs also declare both VRAM extents in the primary PAK. Only the sibling owns the payloads.
                 CheckVramDeclaration(profile, primary.Entries, geometryEntry, token);
-                CheckVramDeclaration(profile, primary.Entries, textureVramEntry, token);
+                if (textureVramEntry is not null)
+                {
+                    CheckVramDeclaration(profile, primary.Entries, textureVramEntry, token);
+                }
             }
 
             var geometry = Source(vram, geometryEntry, selected is not null, owners, token);
             var textures = Source(primary, textureEntry, selected is not null, owners, token);
-            var textureVram = Source(vram, textureVramEntry, selected is not null, owners, token);
+            var textureVram = textureVramEntry is null ? null : Source(vram, textureVramEntry, selected is not null, owners, token);
             token.ThrowIfCancellationRequested();
             return new Ps3ParkPackage(main, geometry, textures, textureVram, owners.ToArray());
         }

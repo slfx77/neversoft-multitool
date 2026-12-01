@@ -100,7 +100,7 @@ internal static class NextGenSkinTextures
         ReadPark(park.Textures, park.TextureVram, token).Diffuse;
 
     internal static (MeshChecksumTextureResolver Diffuse, byte[] Dictionary, byte[] Vram) ReadPark(
-        AssetSource textures, AssetSource textureVram, CancellationToken token)
+        AssetSource textures, AssetSource? textureVram, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var header = textures.ReadBytes();
@@ -108,9 +108,13 @@ internal static class NextGenSkinTextures
         {
             throw new InvalidDataException("The park requires its original PS3 texture dictionary.");
         }
-        var vram = textureVram.ReadBytes();
+        var vram = textureVram?.ReadBytes() ?? [];
         var decoded = NextGenTexFile.Parse(header, vram);
         token.ThrowIfCancellationRequested();
+        if (textureVram is null && decoded.Textures.Count != 0)
+        {
+            throw new InvalidDataException("A PS3 dictionary without texture VRAM must be empty.");
+        }
         var diffuse = FromDecoded(decoded) ?? throw new InvalidDataException(decoded.ErrorMessage ?? "The park texture dictionary is incomplete.");
         return (diffuse, header, vram);
     }

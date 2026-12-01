@@ -76,6 +76,18 @@ rendered the base scene on Windows. It uses 1,315 triangles and 18 of the 21
 base images declared by the scene's materials. The separately packaged lounge
 themes and the desktop check remain open.
 
+Models lists all eight Warehouse props from the retail install or the original
+`CRIB_OBJECTS.PAK.PS3` and `RIGGER_PIECES.PAK.PS3` archives. For CLI export, use
+`mesh "<original PAK>" --entry "<full member path>" --format blend -o "<directory>"`.
+Choose `--format glb` for GLB. Keep the paired VRAM archives and shared textures
+in the install.
+
+The retail source check found 17 draws and 1,240 triangles across the eight
+models. Every drawn base texture resolves in its original local dictionary or
+the shared environment bank. Camera Stand has an empty local dictionary and
+uses the shared bank. Windows preview and Linux export checks of the current
+batch are pending. Warehouse placement and layered effects remain open.
+
 ## Proving Ground PS3 PB Bridge
 
 Open the retail install or `Z_PB_BRIDGE.PAK.PS3` in Levels. The named CLI route
