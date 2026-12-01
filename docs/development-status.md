@@ -103,12 +103,16 @@ base texture. Camera Stand uses it for both draws. Windows preview and Linux
 export checks are pending. Warehouse placement and layered effects remain open.
 
 The PS3 and Xbox 360 Lounge imports retain all 43 default Warehouse placements
-in model metadata when level objects are included. The retail script archives
-agree on source order, model selections, positions and three-component
-orientations. The scene still needs the game's orientation conversion before
-placing the objects. The Xbox 360 Warehouse shell reader now resolves the
-base sampler for each of its 34 ordinary draws, including the 136-triangle
-decal that uses the shared environment dictionary.
+in the model document's native source when level objects are included. The
+retail script archives agree on source order, model selections, positions and three-component
+orientations. The retail Wii and PS2 executables both recover the positive
+quaternion scalar and store the same matrix coefficients
+(`skate9cf.elf` `0x800EA964`, `0x8019DE10`; `SLUS_216.16` `0x00202588`,
+`0x002C7F80`). Applying that matrix directly to the Xbox 360 kicker meshes
+makes paired ramps intersect. The Xbox 360 and PS3 effective model transforms
+still need verification before placement. The Xbox 360 Warehouse shell reader
+now resolves the base sampler for each of its 34 ordinary draws, including
+the 136-triangle decal that uses the shared environment dictionary.
 
 ## Proving Ground PS3 PB Bridge
 

@@ -2708,6 +2708,10 @@ public sealed class MeshModelParser : IModelParser
             return pspComposed;
         }
 
+        var warehousePlacements = request.IncludeLevelObjects &&
+            nextGenRoute is { IsProvingGroundXenPark: true } or
+                { ProvingGroundPs3ParkName: ProvingGroundXenParkSource.Name }
+            ? ProvingGroundWarehousePlacements.TryRead(request.Source, request.CancellationToken) : null;
         var document = new ModelDocument
         {
             Name = request.OutputStem,
@@ -2724,17 +2728,10 @@ public sealed class MeshModelParser : IModelParser
                 IsProvingGroundPs3Prop = nextGenRoute?.IsProvingGroundPs3Prop == true,
                 IsProvingGroundXenPark = nextGenRoute?.IsProvingGroundXenPark == true,
                 IsProvingGroundXenProp = nextGenRoute?.IsProvingGroundXenProp == true,
+                WarehousePlacements = warehousePlacements,
                 IsP8Ps3Park = nextGenRoute?.IsP8Ps3Park == true
             }
         };
-
-        if (request.IncludeLevelObjects &&
-            (nextGenRoute is { IsProvingGroundXenPark: true } or
-                { ProvingGroundPs3ParkName: ProvingGroundXenParkSource.Name }) &&
-            ProvingGroundWarehousePlacements.TryRead(request.Source, request.CancellationToken) is { } warehouse)
-        {
-            document.NativeMetadata.Add(warehouse);
-        }
 
         AppendXbxMaterials(document, scene);
 

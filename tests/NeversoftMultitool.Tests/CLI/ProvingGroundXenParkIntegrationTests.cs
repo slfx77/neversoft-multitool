@@ -49,7 +49,8 @@ public sealed class ProvingGroundXenParkIntegrationTests(TestPaths paths)
             SourceKind = ModelSourceKind.XbxScene,
             CancellationToken = token
         });
-        var warehouse = Assert.Single(document.NativeMetadata.OfType<ProvingGroundWarehousePlacements>());
+        var parsedSource = Assert.IsType<XbxSceneNativeSource>(document.NativeSource);
+        var warehouse = Assert.IsType<ProvingGroundWarehousePlacements>(parsedSource.WarehousePlacements);
         Assert.Equal(43, warehouse.Items.Count);
         (string Name, int Count)[] expected =
         [

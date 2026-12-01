@@ -9,7 +9,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>The default Warehouse restore list, with each source selector and transform retained in order.</summary>
 internal sealed record ProvingGroundWarehousePlacements(IReadOnlyList<ProvingGroundWarehousePlacements.Placement> Items)
-    : NativeRenderMetadata("ProvingGroundWarehousePlacements")
 {
     private const string RampCatalog = "CAP_Ramp_Objects";
     private const string BlingCatalog = "CAP_Bling_Objects";
