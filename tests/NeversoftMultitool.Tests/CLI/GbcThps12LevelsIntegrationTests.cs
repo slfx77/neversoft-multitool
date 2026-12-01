@@ -1,7 +1,9 @@
+using System.Buffers.Binary;
 using NeversoftMultitool.Tests.Helpers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
+using NeversoftMultitool.Core.Formats.Gbc;
 using NeversoftMultitool.Core.Rendering.Level2d;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
@@ -32,6 +34,7 @@ public sealed class GbcThps12LevelsIntegrationTests(TestPaths paths)
             Assert.Equal(title == 1 ? "thps-gbc" : "thps2-gbc",
                 manifest.RootElement.GetProperty("titleId").GetString());
             var sources = GbcLevel2DSource.LoadLevels(rom);
+            var thps1 = title == 1 ? GbcThps1LevelCatalog.Load(rom) : null;
             Assert.Equal(count, sources.Count);
             foreach (var raster in rasters.EnumerateArray())
             {
@@ -48,8 +51,16 @@ public sealed class GbcThps12LevelsIntegrationTests(TestPaths paths)
                 Assert.Equal("initialBackground", raster.GetProperty("kind").GetString());
                 var source = sources[index];
                 Assert.Equal($"THPS{title}", source.TitleLabel);
-                Assert.Equal([Level2DLayer.Art], source.Layers);
-                Assert.Null(source.Render(Level2DLayer.CollisionDiagnostic));
+                if (thps1 is null)
+                {
+                    Assert.Equal([Level2DLayer.Art], source.Layers);
+                    Assert.Null(source.Render(Level2DLayer.CollisionDiagnostic));
+                }
+                else
+                {
+                    Assert.Equal([Level2DLayer.Art, Level2DLayer.CollisionDiagnostic], source.Layers);
+                    CheckRawTerrainClasses(rom, thps1, source);
+                }
                 Assert.Equal(expectedHash, Hash(source.Render(Level2DLayer.Art)!.Value.Rgba));
             }
 
@@ -65,6 +76,30 @@ public sealed class GbcThps12LevelsIntegrationTests(TestPaths paths)
 
             Assert.Equal(rom, File.ReadAllBytes(input));
         });
+    }
+
+    private static void CheckRawTerrainClasses(byte[] rom, GbcThps1LevelCatalog catalog, GbcLevel2DSource source)
+    {
+        var diagnostic = source.Render(Level2DLayer.CollisionDiagnostic);
+        Assert.NotNull(diagnostic);
+        var image = diagnostic.Value;
+        Assert.Equal((source.Width / 8, source.Height / 8), (image.Width, image.Height));
+
+        var level = source.LevelIndex;
+        var tiles = catalog.ReadTileIndices(level);
+        var attributes = catalog.ReadAttributes(level);
+        var tableOffset = 0x18000 + BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(0x1D43C + level * 2, 2));
+        var expected = new ushort[tiles.Length];
+        var actual = new ushort[tiles.Length];
+        for (var tile = 0; tile < tiles.Length; tile++)
+        {
+            var classIndex = tiles[tile] + ((attributes[tile] & 8) == 0 ? 0 : 256);
+            expected[tile] = BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(tableOffset + classIndex * 2, 2));
+            var low = ((image.Rgba[tile * 4] - 38) * 87) & 255;
+            var high = ((image.Rgba[tile * 4 + 1] - 42) * 189) & 255;
+            actual[tile] = (ushort)(low | high << 8);
+        }
+        Assert.Equal(expected, actual);
     }
 
     [Theory]

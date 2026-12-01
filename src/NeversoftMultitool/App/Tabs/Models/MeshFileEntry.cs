@@ -39,6 +39,9 @@ public class MeshFileEntry : BaseFileEntry
     /// <summary>The original PlayStation player-select record naming this outfit and animation.</summary>
     internal ThpsPsxRoster.Entry? PsxSkater { get; set; }
 
+    /// <summary>The display name authored in the biography for this original Spider-Man model.</summary>
+    internal PsxSpiderManCharacterBio.Entry? PsxCharacterBio { get; set; }
+
     /// <summary>The matching single-player park in the original THPS PlayStation level menu.</summary>
     internal ThpsPsxLevelCatalog.Entry? ThpsPsxLevel { get; set; }
     internal AssetSource? ThpsPsxMenuArtwork { get; set; }
@@ -265,7 +268,12 @@ public class MeshFileEntry : BaseFileEntry
     internal bool IsN64Model => Format == "N64";
     internal bool IsGbaLevel => Format == "GBA Level";
     internal bool IsDownhillJamCourse { get; init; }
-    internal string? BrowserName { get => ThpsPsxLevel?.Name ?? Thps3Ps2Park?.Name ?? Thps4PcPark?.Name ?? ThugPs2Park?.Name ?? Thug2XbxPark?.Name ?? PspRemixPark?.Name ?? field; init; }
+    internal string? BrowserName
+    {
+        get => PsxCharacterBio?.Name ?? ThpsPsxLevel?.Name ?? Thps3Ps2Park?.Name ?? Thps4PcPark?.Name ??
+            ThugPs2Park?.Name ?? Thug2XbxPark?.Name ?? PspRemixPark?.Name ?? field;
+        init;
+    }
     internal bool IsZodiacLevel => Format == ZodiacLevelRows.Format;
     internal bool IsZodiacRider => Format == ZodiacRiderRows.Format;
     internal bool IsImageOnlyLevel => IsGbcLevel || IsZodiacLevel || HandsetLevel is not null;

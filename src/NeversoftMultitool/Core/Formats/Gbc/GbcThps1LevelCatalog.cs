@@ -232,6 +232,11 @@ public sealed class GbcThps1LevelCatalog
             level.WidthTiles, level.HeightTiles, false);
     }
 
+    internal DecodedImage RenderTerrainDiagnostic(int index, CancellationToken token)
+    {
+        return GbcThps1TerrainDiagnostic.Render(GetLevel(index), _tiles[index], _attributes[index], _rom, token);
+    }
+
     /// <summary>Decodes only hardware cells intersecting a borrowed packed RGBA region, without creating a whole-image raster.</summary>
     /// <param name="levelIndex">The existing immutable catalog level index.</param>
     /// <param name="left">The nonnegative source-space left edge of the requested region.</param>

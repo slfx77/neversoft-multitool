@@ -11,24 +11,27 @@ public sealed class GbcThps1TerrainCatalog
     public const string Policy =
         "Original 3215/32B7 tile classification through bank 7:543C. Raw class words remain distinct from C32C high-byte suppression. World queries require authored map ownership; current-ring queries take explicit mutable ring bytes. Collision response and movement remain external.";
 
+    private const int TablePointersOffset = 0x1D43C;
+    private const int ClassesPerTable = 512;
+    internal const int ClassTableByteCount = ClassesPerTable * sizeof(ushort);
+
     private readonly Dictionary<Source, byte[]> _sources = [];
 
     private GbcThps1TerrainCatalog(byte[] rom, CancellationToken token)
     {
         var maps = GbcThps1LevelCatalog.Load(rom, token);
         Maps = maps.Levels;
-        RootTable = Add(0x1D43C, 10);
+        RootTable = Add(TablePointersOffset, 10);
         RingConsumer = Add(0x3215, 0x32B7 - 0x3215);
         WorldConsumer = Add(0x32B7, 0x33BE - 0x32B7);
         var tables = new List<Table>();
         for (var level = 0; level < 5; level++)
         {
             token.ThrowIfCancellationRequested();
-            var pointer = Add(0x1D43C + level * 2, 2);
-            var address = BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(pointer.RomOffset, 2));
+            var pointer = Add(TablePointerOffset(level), sizeof(ushort));
             var records = new List<ClassRecord>();
-            var table = Add(0x1C000 + address - 0x4000, 1024);
-            for (var index = 0; index < 512; index++)
+            var table = Add(ClassTableOffset(rom, level), ClassTableByteCount);
+            for (var index = 0; index < ClassesPerTable; index++)
             {
                 var source = Add(table.RomOffset + index * 2, 2);
                 records.Add(new ClassRecord(level, index, source, rom[source.RomOffset], rom[source.RomOffset + 1]));
@@ -97,9 +100,16 @@ public sealed class GbcThps1TerrainCatalog
             throw new ArgumentOutOfRangeException(nameof(levelIndex));
         }
 
-        var record = Tables[levelIndex].Records[tile + ((attribute & 8) == 0 ? 0 : 256)];
+        var record = Tables[levelIndex].Records[ClassIndex(tile, attribute)];
         return new Classification(record, record.Low, highByteOverride == 0 ? record.High : (byte)0);
     }
+
+    private static int TablePointerOffset(int levelIndex) => TablePointersOffset + levelIndex * sizeof(ushort);
+
+    internal static int ClassTableOffset(ReadOnlySpan<byte> verifiedRom, int levelIndex) =>
+        0x1C000 + BinaryPrimitives.ReadUInt16LittleEndian(verifiedRom[TablePointerOffset(levelIndex)..]) - 0x4000;
+
+    internal static int ClassIndex(byte tile, byte attribute) => tile + ((attribute & 8) == 0 ? 0 : 256);
 
     public byte[] ReadSource(Source source)
     {

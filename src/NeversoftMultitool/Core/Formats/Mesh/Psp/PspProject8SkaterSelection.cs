@@ -7,38 +7,29 @@ using Value = NeversoftMultitool.Core.Formats.Mesh.RenderWare.Thps3ProQb.Value;
 namespace NeversoftMultitool.Core.Formats.Mesh.Psp;
 
 /// <summary>One source-owned body for the Project 8 PSP portrait.</summary>
-internal sealed record PspProject8SkaterSelection(string Owner, string BodyPath, string ModelName, string ModelProfile,
-    uint ActorKey, float ObjectScale)
+internal sealed record PspProject8SkaterSelection(string Owner, string BodyPath, uint ActorKey,
+    float ObjectScale)
 {
     private const uint CasScriptAsset = 0xED0B99F4;
     private static readonly Dictionary<uint, StockPortrait> StockPortraits = new()
     {
-        [Key.HashLower("hawk")] = new("Pro_Hawk", "mv_Shaba_Pro_Hawk",
-            "models/skater_pro/shaba_tonyhawk.skin.psp", 0x8BA13468, 0x92AADAB8, "goofy"),
-        [Key.HashLower("adams")] = new("Pro_Adams", "mv_Shaba_Pro_Adams",
-            "models/skater_pro/shaba_adams.skin.psp", 0xFED182DF, 0x781B5BE5, "regular"),
-        [Key.HashLower("burnquist")] = new("Pro_Burnquist", "mv_Shaba_Pro_Burnquist",
-            "models/skater_pro/shaba_burnquist.skin.psp", 0x35C3D898, 0x1DC3D733, "regular"),
-        [Key.HashLower("dollin")] = new("Pro_Dollin", "mv_Shaba_Pro_Dollin",
-            "models/skater_pro/shaba_dollin.skin.psp", 0xD800BA0B, 0x1E8AA960, "goofy"),
-        [Key.HashLower("huston")] = new("Pro_Huston", "mv_Shaba_Pro_Nyjah",
-            "models/skater_pro/shaba_nyjah.skin.psp", 0xC987E7D4, 0x72BD2A77, "goofy"),
-        [Key.HashLower("margera")] = new("Pro_Margera", "mv_Shaba_Pro_Bam",
-            "models/skater_pro/shaba_bam.skin.psp", 0xE591A684, 0x88A15F0B, "goofy"),
-        [Key.HashLower("mullen")] = new("Pro_Mullen", "mv_Shaba_Pro_Mullen",
-            "models/skater_pro/shaba_mullen.skin.psp", 0x79EA2BEC, 0xBF603887, "regular"),
-        [Key.HashLower("rodriguez")] = new("Pro_Rodriguez", "mv_Shaba_Pro_rodriguez",
-            "models/skater_pro/shaba_rodriguez.skin.psp", 0x40FE5D8D, 0x68FE5226, "goofy"),
-        [Key.HashLower("sheckler")] = new("Pro_Sheckler", "mv_Shaba_Pro_Sheckler",
-            "models/skater_pro/shaba_sheckler.skin.psp", 0xD1CA08EB, 0xD37D3DD3, "regular"),
-        [Key.HashLower("song")] = new("Pro_Daewon", "mv_Shaba_Pro_Song",
-            "models/skater_pro/shaba_song.skin.psp", 0x94912CCF, 0x8D9AC21F, "goofy"),
-        [Key.HashLower("williams")] = new("Pro_Williams", "mv_Shaba_Pro_Williams",
-            "models/skater_pro/shaba_williams.skin.psp", 0x4BA72AFA, 0x49101FC2, "goofy"),
-        [0x8C666DD4u] = new("Travis Barker", "mv_Shaba_Barker",
-            "models/skater_pro/sec_barker.skin.psp", 0xBC54C21D, 0x7ADED176, "regular"),
-        [0x64211E9Cu] = new("Jason Lee", "mv_Ped_GoalPed_Jasonlee",
-            "models/peds/goal_peds/gped_jasonlee/gped_jasonlee.skin.psp", 0x8F509EA1, 0xE8883F37, "goofy")
+        [Key.HashLower("hawk")] = new("models/skater_pro/shaba_tonyhawk.skin.psp", 0x8BA13468, 0x92AADAB8, "goofy"),
+        [Key.HashLower("adams")] = new("models/skater_pro/shaba_adams.skin.psp", 0xFED182DF, 0x781B5BE5, "regular"),
+        [Key.HashLower("burnquist")] = new("models/skater_pro/shaba_burnquist.skin.psp", 0x35C3D898, 0x1DC3D733, "regular"),
+        [Key.HashLower("dollin")] = new("models/skater_pro/shaba_dollin.skin.psp", 0xD800BA0B, 0x1E8AA960, "goofy"),
+        [Key.HashLower("huston")] = new("models/skater_pro/shaba_nyjah.skin.psp", 0xC987E7D4, 0x72BD2A77, "goofy"),
+        [Key.HashLower("margera")] = new("models/skater_pro/shaba_bam.skin.psp", 0xE591A684, 0x88A15F0B, "goofy"),
+        [Key.HashLower("mullen")] = new("models/skater_pro/shaba_mullen.skin.psp", 0x79EA2BEC, 0xBF603887, "regular"),
+        [Key.HashLower("rodriguez")] = new("models/skater_pro/shaba_rodriguez.skin.psp", 0x40FE5D8D, 0x68FE5226, "goofy"),
+        [Key.HashLower("sheckler")] = new("models/skater_pro/shaba_sheckler.skin.psp", 0xD1CA08EB, 0xD37D3DD3, "regular"),
+        [Key.HashLower("song")] = new("models/skater_pro/shaba_song.skin.psp", 0x94912CCF, 0x8D9AC21F, "goofy"),
+        [Key.HashLower("williams")] = new("models/skater_pro/shaba_williams.skin.psp", 0x4BA72AFA, 0x49101FC2, "goofy"),
+        [0xAD3C2F60u] = new("models/skater_pro/shaba_mikev.skin.psp", 0x4FB467DB, 0x95125518, "regular"),
+        [0x7366ABA6u] = new("models/skater_pro/shaba_hosoi.skin.psp", 0xF4368B49, 0x72FC5273, "regular"),
+        [0xF5BD5EB3u] = new("models/skater_pro/sec_Pro_Staab.skin.psp", 0x72ED7E5C, 0xF427A766, "regular"),
+        [0xF41EE5CEu] = new("models/skater_pro/sec_zombie.skin.psp", 0xC42C4A07, 0x02A6596C, "goofy"),
+        [0x8C666DD4u] = new("models/skater_pro/sec_barker.skin.psp", 0xBC54C21D, 0x7ADED176, "regular"),
+        [0x64211E9Cu] = new("models/peds/goal_peds/gped_jasonlee/gped_jasonlee.skin.psp", 0x8F509EA1, 0xE8883F37, "goofy")
     };
     private static readonly uint DoNotPreload = Key.HashLower("do_not_preload");
     private static readonly uint[] AppearanceSlots = [
@@ -47,8 +38,7 @@ internal sealed record PspProject8SkaterSelection(string Owner, string BodyPath,
     private static readonly uint[] BodyFields = [
         Key.HashLower("desc_id"), Key.HashLower("frontend_desc"), Key.HashLower("mesh"), Key.HashLower("hidden"), DoNotPreload];
 
-    private sealed record StockPortrait(string ModelName, string ModelProfile, string BodyPath, uint Appearance, uint BodyOption,
-        string Stance);
+    private sealed record StockPortrait(string BodyPath, uint Appearance, uint BodyOption, string Stance);
 
     /// <summary>Checks a literal stock body selection against the same original owner.</summary>
     internal static PspProject8SkaterSelection? TryRead(PspRemixParkSources sources, string owner,
@@ -96,7 +86,7 @@ internal sealed record PspProject8SkaterSelection(string Owner, string BodyPath,
             {
                 return null;
             }
-            return new PspProject8SkaterSelection(owner, portrait.BodyPath, portrait.ModelName, portrait.ModelProfile, actorKey, scale);
+            return new PspProject8SkaterSelection(owner, portrait.BodyPath, actorKey, scale);
         }
         catch (Exception failure) when (PspRemixParkSources.OptionalFailure(failure))
         {

@@ -5,7 +5,7 @@ using NeversoftMultitool.Core.Formats.Gbc;
 
 namespace NeversoftMultitool.Core.Rendering.Level2d;
 
-/// <summary>A source-owned GBC level background, with a separate native diagnostic where decoded.</summary>
+/// <summary>A source-owned GBC level background, with a separate terrain diagnostic where decoded.</summary>
 public sealed class GbcLevel2DSource : ILevel2DRegionSource
 {
     public const string EntrySuffix = ".lvl.gbc";
@@ -144,7 +144,8 @@ public sealed class GbcLevel2DSource : ILevel2DRegionSource
             var thps1 = GbcThps1LevelCatalog.Load(rom, token);
             return Array.AsReadOnly(thps1.Levels.Select(level => new GbcLevel2DSource(level.Index, level.Name,
                 level.PixelWidth, level.PixelHeight, "THPS1", thps1.RomSha256,
-                cancellation => thps1.RenderBackground(level.Index, cancellation))
+                cancellation => thps1.RenderBackground(level.Index, cancellation),
+                cancellation => thps1.RenderTerrainDiagnostic(level.Index, cancellation))
             {
                 BackgroundRegion = (left, top, width, height, destination, cancellation) =>
                     thps1.RenderBackgroundRegion(level.Index, left, top, width, height, destination, cancellation)
