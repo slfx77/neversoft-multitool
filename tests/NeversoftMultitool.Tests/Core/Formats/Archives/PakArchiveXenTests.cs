@@ -1,7 +1,9 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
+using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Archives;
+using StreamingParent = NeversoftMultitool.Tests.Core.Formats.ArchiveFs.NestedJarCapturedInputTests.StreamingParent;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Archives;
 
@@ -62,6 +64,64 @@ public class PakArchiveXenTests(TestPaths paths)
 
         var entries = PakArchive.GetFileList(raw, false, "test.pak.xen");
         Assert.Single(entries);
+    }
+
+    [Theory]
+    [InlineData("raw")]
+    [InlineData("deflate")]
+    [InlineData("lzss")]
+    public void TerminalCompactFlagUsesTheOriginalPlatformSuffix(string wrapper)
+    {
+        var data = Wrap(BuildBigEndianPak(DotLastSentinel, 4), wrapper);
+
+        Assert.False(PakArchive.IsPakArchive(data));
+        Assert.Null(ArchiveTypeDetector.DetectNestedAssetType("theme.pak.ngc", data));
+        Assert.Null(ArchiveTypeDetector.DetectNestedAssetType("build.xen/theme.pak.ngc", data));
+        Assert.Null(ArchiveTypeDetector.DetectNestedAssetType("theme.xen.pak.ngc", data));
+        Assert.Equal(ArchiveAssetType.Pak, ArchiveTypeDetector.DetectNestedAssetType("build.ps3/theme.PAK.XEN", data));
+        var entry = Assert.Single(PakArchive.GetFileList(data, false, "theme.pak.xen"));
+        Assert.Equal(4u, entry.PakFlags);
+        Assert.Equal(64, entry.Offset);
+        Assert.Equal(16, entry.Size);
+        Assert.EndsWith(".xen", entry.Name, StringComparison.Ordinal);
+        var ps3Entry = Assert.Single(PakArchive.GetFileList(data, false, "build.xen/theme.pak.ps3"));
+        Assert.EndsWith(".ps3", ps3Entry.Name, StringComparison.Ordinal);
+        var typed = Assert.Single(PakArchive.GetTypedEntries(data, false, "theme.pak.xen"));
+        Assert.Equal(QbExtensionKey, typed.TypeHash);
+        Assert.Equal(entry.PakFlags, typed.Entry.PakFlags);
+        Assert.Equal(entry.Offset, typed.Entry.Offset);
+
+        using var archive = ArchiveFileSystem.TryOpen(data, "build.ps3/theme.PAK.XEN", "fixture");
+        Assert.NotNull(archive);
+        var member = Assert.Single(archive.Entries);
+        Assert.Equal(entry.Name, member.Name);
+        Assert.Equal("XENPAYLOAD123456"u8.ToArray(), archive.ReadEntry(member));
+
+        var primary = new ArchiveEntry { Name = "theme.PAK.XEN", Directory = "build.ps3", Size = data.Length };
+        using var parent = new StreamingParent([primary], _ => new MemoryStream(data, writable: false));
+        using var child = parent.TryOpenNested(primary, TestContext.Current.CancellationToken);
+        Assert.NotNull(child);
+        Assert.Equal("XENPAYLOAD123456"u8.ToArray(), child.ReadEntry(Assert.Single(child.Entries)));
+    }
+
+    [Theory]
+    [InlineData("raw")]
+    [InlineData("deflate")]
+    [InlineData("lzss")]
+    public void TerminalCompactFlagCannotPointIntoItsOwnTable(string wrapper)
+    {
+        var raw = BuildBigEndianPak(DotLastSentinel, 4);
+        BinaryPrimitives.WriteUInt32BigEndian(raw.AsSpan(4), 32);
+        var data = Wrap(raw, wrapper);
+
+        foreach (var name in new[] { "theme.pak.xen", "theme.pak.ps3" })
+        {
+            Assert.Null(ArchiveTypeDetector.DetectNestedAssetType(name, data));
+            var primary = new ArchiveEntry { Name = name, Size = data.Length };
+            using var parent = new StreamingParent([primary], _ => new MemoryStream(data, writable: false));
+            using var child = parent.TryOpenNested(primary, TestContext.Current.CancellationToken);
+            Assert.Null(child);
+        }
     }
 
     [Fact]
@@ -170,6 +230,24 @@ public class PakArchiveXenTests(TestPaths paths)
     }
 
     [CorpusFact]
+    public void PgWarehousePackageOpensWithItsTerminalCompactEntry()
+    {
+        var pak = paths.FindSampleFile(PgBuild, "z_crib_Default.pak.xen");
+        Assert.SkipWhen(pak is null, "Retail Xbox 360 Warehouse package unavailable.");
+
+        using var archive = ArchiveFileSystem.TryOpen(pak);
+        Assert.NotNull(archive);
+        Assert.Equal(ArchiveAssetType.Pak, archive.Type);
+        Assert.Equal(10, archive.Entries.Count);
+        Assert.Contains(archive.Entries, entry => entry.PakFullNameChecksum == 0x8864B978 && entry.PakParentChecksum == 0x2FA5BD2A);
+        var terminal = archive.Entries[^1];
+        Assert.Equal(0x49875607u, terminal.PakTypeHash);
+        Assert.Equal(4u, terminal.PakFlags);
+        Assert.Equal(0x328F00, terminal.Offset);
+        Assert.Equal(0x160, archive.ReadEntry(terminal).Length);
+    }
+
+    [CorpusFact]
     public void ArchiveFileSystem_BrowsesCompressedPakThroughMaterializedBuffers()
     {
         var pakPath = paths.FindSampleFile(P8Build, "dbgq.pak.xen");
@@ -203,6 +281,14 @@ public class PakArchiveXenTests(TestPaths paths)
         "XENPAYLOAD123456"u8.CopyTo(data.AsSpan(64));
         return data;
     }
+
+    private static byte[] Wrap(byte[] raw, string wrapper) => wrapper switch
+    {
+        "raw" => raw,
+        "deflate" => DeflateWrap(raw),
+        "lzss" => LzssLiteralWrap(raw),
+        _ => throw new ArgumentOutOfRangeException(nameof(wrapper), wrapper, "Unknown PAK test wrapper.")
+    };
 
     private static byte[] DeflateWrap(byte[] raw)
     {

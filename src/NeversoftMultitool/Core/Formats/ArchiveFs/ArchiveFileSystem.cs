@@ -324,7 +324,7 @@ public static class ArchiveFileSystem
         string containerPath, int nestingDepth, IArchiveFileSystem? parent, Func<byte[]> reload,
         byte[]? companionData, Func<byte[]>? reloadCompanion)
     {
-        var (coordinates, codec) = PakArchive.DecodeWrapper(data);
+        var (coordinates, codec) = PakArchive.DecodeWrapper(data, entryName);
         using var input = new BorrowedMemoryReadStream(coordinates);
         using var prepared = new PakArchivePreparation(input, entryName);
         prepared.Initialize();
@@ -337,19 +337,20 @@ public static class ArchiveFileSystem
         Func<byte[]>? companionReload = reloadCompanion is null ? null
             : () => DecodeNestedPakCompanion(reloadCompanion(), codec);
         return new BufferArchiveFileSystem(coordinates, displayPath, containerPath,
-            ArchiveAssetType.Pak, nestingDepth, entries, parent, () => ReloadNestedPak(reload, codec),
+            ArchiveAssetType.Pak, nestingDepth, entries, parent, () => ReloadNestedPak(reload, codec, entryName),
             companion, companionReload);
     }
 
     /// <summary>Recreates primary decoded coordinates without changing the captured wrapper interpretation.</summary>
     /// <param name="reload">The original parent-occurrence callback supplying encoded primary bytes.</param>
     /// <param name="codec">The codec captured when the original catalog was admitted.</param>
+    /// <param name="entryName">The original primary member name supplying platform-specific entry flags.</param>
     /// <returns>The unchanged decoder's independently owned coordinate array.</returns>
     /// <exception cref="InvalidDataException">Reloaded bytes no longer use the catalog's wrapper interpretation.</exception>
     /// <remarks>Original callback failures and retirement markers propagate without normalization or cleanup.</remarks>
-    private static byte[] ReloadNestedPak(Func<byte[]> reload, PakArchive.PakWrapperCodec codec)
+    private static byte[] ReloadNestedPak(Func<byte[]> reload, PakArchive.PakWrapperCodec codec, string entryName)
     {
-        var (coordinates, currentCodec) = PakArchive.DecodeWrapper(reload());
+        var (coordinates, currentCodec) = PakArchive.DecodeWrapper(reload(), entryName);
         if (currentCodec != codec)
         {
             throw new InvalidDataException("PAK reload no longer matches its captured wrapper interpretation.");

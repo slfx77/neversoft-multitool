@@ -183,7 +183,7 @@ public static class ArchiveTypeDetector
                 ? ArchiveAssetType.CompressedPre
                 : ArchiveAssetType.Pre,
             ".pkr" => ArchiveAssetType.Pkr,
-            ".pak" or ".apk" => PakArchive.IsPakArchive(data) ? ArchiveAssetType.Pak : null,
+            ".pak" or ".apk" => PakArchive.IsPakArchive(data, entryName) ? ArchiveAssetType.Pak : null,
             // The .gob blob carries no header of its own; whether it is really a GOB
             // is settled against the companion .gfc in ArchiveFileSystem.TryOpenNested.
             ".gob" => ArchiveAssetType.Gob,

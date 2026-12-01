@@ -9,6 +9,54 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.XbxScene;
 public sealed class ProvingGroundXenParkSceneFileTests(TestPaths paths)
 {
     [CorpusFact]
+    public void RetailWarehousePreservesTheEffectMeshInputs()
+    {
+        var dataRoot = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Proving Ground (2007-8-30, X360 - Final)", "DATA");
+        var package = Path.Combine(dataRoot, "COMPRESSED", "ZONES", "z_crib_Default.pak.xen");
+        var library = Path.Combine(dataRoot, "FXFILES", "MaterialLibrary.bin.xen");
+        Assert.SkipWhen(!File.Exists(package) || !File.Exists(library), "Retail Proving Ground Xbox 360 Warehouse is unavailable.");
+        using var archive = ArchiveFileSystem.TryOpen(package);
+        Assert.NotNull(archive);
+        var backend = ArchiveAssetBackend.TryBorrowLegacy(archive);
+        Assert.NotNull(backend);
+        var entry = Assert.Single(backend.Entries, member => member.PakFullNameChecksum == 0x8864B978u);
+        Assert.Equal(0x2C3B5ADCu, entry.PakTypeHash);
+        Assert.Equal(0x2FA5BD2Au, entry.PakParentChecksum);
+
+        var token = TestContext.Current.CancellationToken;
+        var scene = backend.ReadEntryBytes(entry);
+        var materials = ProvingGroundXenParkMaterials.Read(scene, File.ReadAllBytes(library), token);
+        var warehouse = ProvingGroundXenParkSceneFile.Parse(scene, materials, token);
+        Assert.Equal(37, warehouse.Sectors.Length);
+        Assert.Equal(6099, warehouse.TotalTriangles);
+        var draws = warehouse.Sectors.SelectMany(sector => sector.Meshes).ToArray();
+        Assert.Equal(59, draws.Length);
+
+        var softEdge = Assert.Single(draws, draw => draw.MaterialChecksum == 0xA9B46BC4u);
+        Assert.Equal(64, softEdge.Vertices.Length);
+        Assert.Equal(32, softEdge.TriangleCount);
+        Assert.Equal((ushort?)0x002A, softEdge.P8XenUvDeclarations);
+        Assert.Equal(64, softEdge.ExtraTexCoords[0].Length);
+        Assert.Equal(64, softEdge.ExtraTexCoords[1].Length);
+
+        var billboards = draws.Where(draw => draw.MaterialChecksum == 0x8A94610Fu).ToArray();
+        Assert.Equal(24, billboards.Length);
+        Assert.All(billboards, draw =>
+        {
+            Assert.Equal(4, draw.Vertices.Length);
+            Assert.Equal(2, draw.TriangleCount);
+            Assert.All(draw.Vertices, vertex => Assert.False(vertex.HasNormal));
+            var pivot = Assert.IsType<Vector3>(draw.ProvingGroundBillboardPivot);
+            Assert.True(float.IsFinite(pivot.X) && float.IsFinite(pivot.Y) && float.IsFinite(pivot.Z));
+        });
+        var expectedPivot = new Vector3(400.16278f, 9.366833f, -563.31573f);
+        var first = Assert.Single(billboards, draw => draw.ProvingGroundBillboardPivot is { } pivot &&
+            Vector3.Distance(pivot, expectedPivot) < 0.0001f);
+        Assert.Equal(new ushort[] { 0, 1, 2, 1, 3, 2 }, first.FaceIndices);
+        Assert.Equal(new float[] { 0, 0, 1, 1 }, first.Vertices.Select(vertex => vertex.Color.W));
+    }
+
+    [CorpusFact]
     public void LoungePreservesRigidGeometryAndRequiresBothAllocationHeaders()
     {
         var dataRoot = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Proving Ground (2007-8-30, X360 - Final)", "DATA");

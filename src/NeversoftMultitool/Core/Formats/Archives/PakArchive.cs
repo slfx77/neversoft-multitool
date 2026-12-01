@@ -161,12 +161,12 @@ public static class PakArchive
             return null;
         }
 
-        if (pathOrName.Contains(".xen", StringComparison.OrdinalIgnoreCase))
+        if (pathOrName.EndsWith(".xen", StringComparison.OrdinalIgnoreCase))
         {
             return ".xen";
         }
 
-        if (pathOrName.Contains(".ps3", StringComparison.OrdinalIgnoreCase))
+        if (pathOrName.EndsWith(".ps3", StringComparison.OrdinalIgnoreCase))
         {
             return ".ps3";
         }
@@ -182,20 +182,20 @@ public static class PakArchive
     ///     validate as a PAK table — decode-then-validate keeps this fail-closed for
     ///     the raw-data pak families that share the extension.
     /// </summary>
-    internal static (byte[] Data, PakWrapperCodec Codec) DecodeWrapper(byte[] raw)
+    internal static (byte[] Data, PakWrapperCodec Codec) DecodeWrapper(byte[] raw, string? originalName = null)
     {
-        if (IsPakTable(raw))
+        if (IsPakTable(raw, originalName))
         {
             return (raw, PakWrapperCodec.None);
         }
 
-        if (TryInflate(raw, out var inflated) && IsPakTable(inflated))
+        if (TryInflate(raw, out var inflated) && IsPakTable(inflated, originalName))
         {
             return (inflated, PakWrapperCodec.Deflate);
         }
 
         var lzss = LzssDecoder.DecodeToEnd(raw);
-        if (IsPakTable(lzss))
+        if (IsPakTable(lzss, originalName))
         {
             return (lzss, PakWrapperCodec.Lzss);
         }
@@ -205,6 +205,7 @@ public static class PakArchive
 
     /// <summary>Decodes a wrapper from its retained cursor after the caller's unchanged raw-table probe fails.</summary>
     /// <param name="source">Readable, seekable original input, borrowed unchanged and left open.</param>
+    /// <param name="originalName">The original path or member name supplying platform-specific entry flags.</param>
     /// <returns>Decoded coordinates and codec, or the original buffered bytes when neither wrapper produces a table.</returns>
     /// <exception cref="ArgumentNullException">The input stream is null.</exception>
     /// <exception cref="ArgumentException">The input cannot read and seek.</exception>
@@ -213,7 +214,7 @@ public static class PakArchive
     ///     Successful Deflate decoding does not retain a complete encoded-input copy. The existing LZSS fallback
     ///     still requires complete encoded and decoded buffers. Both codecs retain decoded coordinate arrays.
     /// </remarks>
-    internal static (byte[] Data, PakWrapperCodec Codec) DecodeWrapper(Stream source)
+    internal static (byte[] Data, PakWrapperCodec Codec) DecodeWrapper(Stream source, string? originalName = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         if (!source.CanRead || !source.CanSeek)
@@ -221,19 +222,20 @@ public static class PakArchive
             throw new ArgumentException("PAK input must be readable and seekable.", nameof(source));
         }
         source.Position = 0;
-        if (TryInflate(source, out var inflated) && IsPakTable(inflated))
+        if (TryInflate(source, out var inflated) && IsPakTable(inflated, originalName))
         {
             return (inflated, PakWrapperCodec.Deflate);
         }
-        return DecodeLzssOrRaw(source);
+        return DecodeLzssOrRaw(source, originalName);
     }
 
     /// <summary>Runs the existing whole-file LZSS fallback after a caller has already rejected Deflate.</summary>
     /// <param name="source">The borrowed readable, seekable original input, rewound before buffering.</param>
+    /// <param name="originalName">The original path or member name supplying platform-specific entry flags.</param>
     /// <returns>The LZSS coordinates only when they validate as a PAK table; otherwise the original bytes.</returns>
     /// <exception cref="IOException">Reading the complete original input fails.</exception>
     /// <remarks>This helper deliberately performs no second Deflate attempt and retains the existing LZSS array policy.</remarks>
-    internal static (byte[] Data, PakWrapperCodec Codec) DecodeLzssOrRaw(Stream source)
+    internal static (byte[] Data, PakWrapperCodec Codec) DecodeLzssOrRaw(Stream source, string? originalName = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         if (!source.CanRead || !source.CanSeek)
@@ -243,7 +245,7 @@ public static class PakArchive
         source.Position = 0;
         var raw = SourceFileRead.ReadToEndBytes(source, Array.MaxLength, CancellationToken.None);
         var lzss = LzssDecoder.DecodeToEnd(raw);
-        return IsPakTable(lzss) ? (lzss, PakWrapperCodec.Lzss) : (raw, PakWrapperCodec.None);
+        return IsPakTable(lzss, originalName) ? (lzss, PakWrapperCodec.Lzss) : (raw, PakWrapperCodec.None);
     }
 
     /// <summary>Loads wrapped PAK and companion coordinates into independently owned browsing buffers.</summary>
@@ -265,7 +267,7 @@ public static class PakArchive
         using (var source = File.OpenRead(pakPath))
         {
             using var raw = new PakArchiveData(source);
-            if (IsPakTable(raw))
+            if (IsPakTable(raw, pakPath))
             {
                 using var remainder = new BorrowedReadOnlyRangeStream(source, 0, source.Length);
                 remainder.CopyTo(Stream.Null, 64 * 1024);
@@ -273,7 +275,7 @@ public static class PakArchive
                 pabData = null;
                 return false;
             }
-            (decoded, codec) = DecodeWrapper(source);
+            (decoded, codec) = DecodeWrapper(source, pakPath);
         }
         if (codec == PakWrapperCodec.None)
         {
@@ -400,14 +402,16 @@ public static class PakArchive
     ///     tables and X360 compression-wrapped archives (whose table only exists
     ///     after undoing the whole-file wrapper).
     /// </summary>
-    public static bool IsPakArchive(byte[] data)
+    public static bool IsPakArchive(byte[] data) => IsPakArchive(data, null);
+
+    internal static bool IsPakArchive(byte[] data, string? originalName)
     {
-        if (IsPakTable(data))
+        if (IsPakTable(data, originalName))
         {
             return true;
         }
 
-        var (_, codec) = DecodeWrapper(data);
+        var (_, codec) = DecodeWrapper(data, originalName);
         return codec != PakWrapperCodec.None;
     }
 
@@ -421,20 +425,21 @@ public static class PakArchive
     }
 
     /// <summary>Raw (unwrapped) table check shared by detection and wrapper decode.</summary>
-    private static bool IsPakTable(byte[] data)
+    private static bool IsPakTable(byte[] data, string? originalName)
     {
         using var view = new PakArchiveData(data);
-        return IsPakTable(view);
+        return IsPakTable(view, originalName);
     }
 
     /// <summary>Tests raw tables without materializing the borrowed stream.</summary>
-    internal static bool IsPakTable(PakArchiveData data)
+    internal static bool IsPakTable(PakArchiveData data, string? originalName = null)
     {
-        return IsPakTable(data, false) || IsPakTable(data, true);
+        return IsPakTable(data, new PakContext(false, null)) ||
+               IsPakTable(data, new PakContext(true, GetBeSourceSuffix(originalName)));
     }
 
     /// <summary>Preserves the probe's four-byte sentinel check and compact-before-full predecessor admission.</summary>
-    private static bool IsPakTable(PakArchiveData data, bool bigEndian)
+    private static bool IsPakTable(PakArchiveData data, PakContext context)
     {
         if (data.Length < CompactEntrySize)
         {
@@ -443,12 +448,11 @@ public static class PakArchive
 
         for (long i = CompactEntrySize; i <= data.Length - 4; i += 4)
         {
-            if (!IsSentinel(ReadU32(data, i, bigEndian)))
+            if (!IsSentinel(ReadU32(data, i, context.BigEndian)))
             {
                 continue;
             }
 
-            var context = new PakContext(bigEndian, null);
             if (LooksLikeEntryAt(data, i - CompactEntrySize, false, i, context))
             {
                 return true;
@@ -481,7 +485,7 @@ public static class PakArchive
     /// </summary>
     public static List<ArchiveEntry> GetFileList(byte[] data, bool hasPab = false, string? sourceName = null)
     {
-        var (decoded, _) = DecodeWrapper(data);
+        var (decoded, _) = DecodeWrapper(data, sourceName);
         using var view = new PakArchiveData(decoded);
         return GetFileListCore(view, hasPab, GetBeSourceSuffix(sourceName));
     }
@@ -577,7 +581,7 @@ public static class PakArchive
     public static List<(uint TypeHash, ArchiveEntry Entry)> GetTypedEntries(
         byte[] data, bool hasPab = false, string? sourceName = null)
     {
-        var (decoded, _) = DecodeWrapper(data);
+        var (decoded, _) = DecodeWrapper(data, sourceName);
         using var view = new PakArchiveData(decoded);
         return GetTypedEntriesCore(view, hasPab, GetBeSourceSuffix(sourceName));
     }
@@ -1047,7 +1051,7 @@ public static class PakArchive
         return entries;
     }
 
-    /// <summary>Applies the existing conservative flags, name and lenient big-endian offset probe.</summary>
+    /// <summary>Checks the predecessor's flags, name and offset using the source platform.</summary>
     private static bool LooksLikeEntryAt(PakArchiveData data, long pos, bool hasFilename, long nextPos, PakContext context)
     {
         var bigEndian = context.BigEndian;
@@ -1068,14 +1072,9 @@ public static class PakArchive
 
         var offset = ReadU32(data, pos + 0x04, bigEndian);
 
-        // Offsets are relative to the entry header; resolved data must land past
-        // the following table region (data always follows the sentinel). GC
-        // companion-resident entries store raw .mpk.ngc positions (0 is valid).
-        // Detection deliberately uses the lenient GC reading for BE entries: a
-        // Xenon entry (flags 0, header-relative offset) also passes it, and the
-        // strict Xenon offset semantics are applied at parse time via PakContext.
-        if (!IsCompanionResident(ReadU32(data, pos + 0x1C, bigEndian), new PakContext(bigEndian, null)) &&
-            pos + offset <= nextPos)
+        // Header-relative payloads follow the table. GameCube companion entries
+        // use raw .mpk.ngc offsets where zero is valid.
+        if (!IsCompanionResident(candidateFlags, context) && pos + offset <= nextPos)
         {
             return false;
         }
