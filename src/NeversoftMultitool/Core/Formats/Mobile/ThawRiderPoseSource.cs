@@ -38,7 +38,8 @@ internal sealed class ThawRiderPoseSource : IJ2meRiderPoseSource
                 ReferenceEquals(bundle.Parent, member.Backend.FileSystem) && bundle.DisplayPath == member.DisplayName &&
                 member.Backend.FindAllByName(member.EntryName).Count(entry => entry.FullName == member.Entry.FullName) == 1)
             {
-                return Bind(bundle, name => ReadArchiveClass(member, name, token), _ => [member.Backend.ArchivePath], token);
+                return Bind(bundle, name => ThawAnimationCallerProfile.ReadArchiveClass(member, name, token),
+                    _ => [member.Backend.ArchivePath], token);
             }
 
             if (primary is not FileSystemAssetSource file || bundle.Parent is not null ||
@@ -49,7 +50,7 @@ internal sealed class ThawRiderPoseSource : IJ2meRiderPoseSource
             }
 
             var directory = Path.GetDirectoryName(Path.GetFullPath(file.FileSystemPath))!;
-            return Bind(bundle, name => ReadLooseClass(directory, name), SourcePaths, token);
+            return Bind(bundle, name => ThawAnimationCallerProfile.ReadLooseClass(directory, name), SourcePaths, token);
 
             IReadOnlyList<string> SourcePaths(IEnumerable<string> callerNames)
             {
@@ -79,25 +80,6 @@ internal sealed class ThawRiderPoseSource : IJ2meRiderPoseSource
         var paths = getSourcePaths(callers.Keys);
         return readToken => new ThawRiderPoseSource(
             ThawAnimationFile.Parse(ThawGraphBundleFile.Parse(bundle, loader, readToken), readToken), paths);
-    }
-
-    private static byte[] ReadLooseClass(string directory, string name)
-    {
-        using var stream = File.OpenRead(Path.Combine(directory, name));
-        return ThawAnimationCallerProfile.ReadClass(stream);
-    }
-
-    private static byte[] ReadArchiveClass(ArchiveAssetSource primary, string name, CancellationToken token)
-    {
-        var matches = primary.Backend.FindAllByName(name)
-            .Where(entry => entry.Directory == primary.Entry.Directory).Take(2).ToArray();
-        if (matches is not [{ Size: > 0 and <= 1024 * 1024 } selected])
-        {
-            throw new InvalidDataException($"THAW animation requires the original {name} beside {primary.EntryName}.");
-        }
-
-        using var stream = primary.Backend.FileSystem.OpenRead(selected, token);
-        return ThawAnimationCallerProfile.ReadClass(stream);
     }
 
     public IReadOnlyList<int> ClipIds { get; }

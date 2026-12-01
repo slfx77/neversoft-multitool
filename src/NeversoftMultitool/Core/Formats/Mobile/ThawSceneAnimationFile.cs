@@ -232,7 +232,13 @@ public sealed class ThawSceneAnimationFile
     public ThawTimedSceneView Render(int memberIndex, int milliseconds, CancellationToken token = default)
     {
         var sample = Sample(memberIndex, milliseconds, token);
-        var clock = Clocks.First(item => item.MemberIndex == memberIndex);
+        return new ThawTimedSceneView(sample, RenderSample(sample, token));
+    }
+
+    internal ThawSceneView RenderSample(ThawSceneClockSample sample, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var clock = Clocks.First(item => item.MemberIndex == sample.MemberIndex);
         var frames = new Dictionary<ThawGraphNodeBinding, int>();
         // Native k.a walks its ordered child vector. Later actions on the same
         // target replace earlier frame values; every sample remains explicit.
@@ -241,8 +247,7 @@ public sealed class ThawSceneAnimationFile
             frames[action.Target] = action.Frame.Index;
         }
 
-        var view = ThawSceneRenderer.Render(_graphs, clock.Root, token: token, frameOverrides: frames);
-        return new ThawTimedSceneView(sample, view);
+        return ThawSceneRenderer.Render(_graphs, clock.Root, token: token, frameOverrides: frames);
     }
 
     private static InvalidDataException Invalid(string message)

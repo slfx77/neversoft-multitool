@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: 0BSD
 using System.CommandLine;
+using System.Diagnostics;
 using System.Globalization;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Tests.Helpers;
 using SharpGLTF.Schema2;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Tests.CLI;
 
@@ -75,6 +78,151 @@ public sealed class GbaSkaterExportCommandTests(TestPaths paths)
         {
             directory.Delete(recursive: true);
         }
+    }
+
+    [CorpusFact]
+    public async Task NamedRiderListsOriginalSlotsAndRefusesEmptyOrMissingClips()
+    {
+        var rom = Cartridge();
+        const string rider = "11_elissa_steamer";
+        var listed = await Run(rom, rider, "--list-gba-animations");
+        Assert.True(listed.Code == 0, listed.Error);
+        var rows = listed.Output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(232, rows.Length); // The retail table contains 239 slots and seven authored-empty entries.
+        Assert.Contains("226\tanim_226\t39", rows);
+        Assert.DoesNotContain(rows, row => row.StartsWith("62\t", StringComparison.Ordinal));
+        Assert.Equal(listed.Output, (await Run(Path.GetDirectoryName(rom)!, rider, "--list-gba-animations")).Output);
+
+        const string prefix = "nmt-gba-clip-refusals-";
+        var directory = Directory.CreateTempSubdirectory(prefix);
+        try
+        {
+            foreach (var index in new[] { "62", "239" })
+            {
+                var refused = await Run(rom, rider, "--gba-animation", index, "-o", directory.FullName);
+                Assert.Equal(1, refused.Code);
+                Assert.Contains($"slot {index} is empty or unavailable", refused.Error, StringComparison.Ordinal);
+                Assert.Contains("--list-gba-animations", refused.Error, StringComparison.Ordinal);
+            }
+            Assert.Empty(directory.EnumerateFileSystemInfos());
+        }
+        finally
+        {
+            TestDirectoryCleanup.Delete(directory.FullName, Path.GetTempPath(), prefix);
+        }
+    }
+
+    [Fact]
+    public async Task AnimationOptionsRefuseNonGbaSourcesMissingIdsAndConflictingSelection()
+    {
+        var source = Path.Combine(Path.GetTempPath(), "non-gba.nds");
+        var nonGba = await Run(source, "hawk", "--gba-animation", "226");
+        Assert.Equal(1, nonGba.Code);
+        Assert.Contains("require a supported Game Boy Advance cartridge", nonGba.Error, StringComparison.Ordinal);
+        var missingId = await Run(source, "--list-gba-animations");
+        Assert.Equal(1, missingId.Code);
+        Assert.Contains("Select a GBA skater ID", missingId.Error, StringComparison.Ordinal);
+        var conflict = await Run(source, "hawk", "--list-gba-animations", "--gba-animation", "226");
+        Assert.Equal(1, conflict.Code);
+        Assert.Contains("Choose either --list-gba-animations or --gba-animation", conflict.Error, StringComparison.Ordinal);
+    }
+
+    [CorpusTheory]
+    [InlineData("glb")]
+    [InlineData("blend")]
+    public async Task NamedRiderExportsTheSelectedClipWithEachWriter(string format)
+    {
+        var rom = Cartridge();
+        string? blender = null;
+        if (format == "blend")
+        {
+            blender = BlenderLocator.Resolve(null, out var reason);
+            Assert.SkipWhen(blender is null, reason ?? "Blender unavailable.");
+        }
+        const string prefix = "nmt-gba-skater-animation-";
+        var directory = Directory.CreateTempSubdirectory(prefix);
+        try
+        {
+            var input = blender is null ? rom : Path.GetDirectoryName(rom)!;
+            var result = await Run(input, "11_elissa_steamer", "--gba-animation", "226",
+                "--format", format, "-o", directory.FullName);
+            Assert.True(result.Code == 0, result.Error);
+            var output = Assert.Single(directory.EnumerateFiles());
+            Assert.Equal("11_elissa_steamer__anim_226." + format, output.Name);
+            Assert.Contains(output.FullName, result.Output, StringComparison.Ordinal);
+            if (blender is null)
+            {
+                var model = ModelRoot.Load(output.FullName);
+                Assert.Equal("anim_226", Assert.Single(model.LogicalAnimations).Name);
+                Assert.Contains(model.LogicalMeshes, mesh => mesh.Name == "Elissa Steamer" &&
+                    mesh.Primitives.Any(primitive => primitive.MorphTargetsCount > 0));
+                Assert.Single(model.LogicalImages);
+            }
+            else
+            {
+                await CheckBlendMorphAction(blender, output.FullName);
+            }
+        }
+        finally
+        {
+            TestDirectoryCleanup.Delete(directory.FullName, Path.GetTempPath(), prefix);
+        }
+    }
+
+    [CorpusFact]
+    public async Task ProtectedBlendDestinationIsRefusedBeforeEitherWriterRuns()
+    {
+        var rom = Cartridge();
+        const string prefix = "nmt-gba-clip-protection-";
+        var directory = Directory.CreateTempSubdirectory(prefix);
+        try
+        {
+            var protectedDestination = Path.Combine(directory.FullName, "11_elissa_steamer__anim_226.blend");
+            File.Copy(rom, protectedDestination);
+            var result = await Run(rom, "11_elissa_steamer", "--gba-animation", "226",
+                "--format", "both", "-o", directory.FullName);
+            Assert.Equal(1, result.Code);
+            Assert.Contains("protected source file", result.Error, StringComparison.Ordinal);
+            Assert.Equal(protectedDestination, Assert.Single(directory.EnumerateFiles()).FullName);
+            Assert.Equal(new FileInfo(rom).Length, new FileInfo(protectedDestination).Length);
+        }
+        finally
+        {
+            TestDirectoryCleanup.Delete(directory.FullName, Path.GetTempPath(), prefix);
+        }
+    }
+
+    private static async Task CheckBlendMorphAction(string blender, string blendPath)
+    {
+        const string check = """
+            import bpy
+            keysets = [keys for keys in bpy.data.shape_keys if "anim_226_f4677" in keys.key_blocks]
+            assert keysets
+            assert any(action.name.startswith("anim_226") for action in bpy.data.actions)
+            assert any(
+                (vertex.co - basis.co).length_squared > 0
+                for keys in keysets
+                for vertex, basis in zip(keys.key_blocks["anim_226_f4677"].data, keys.key_blocks[0].data)
+            )
+            """;
+        var start = new ProcessStartInfo(blender)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardError = true,
+            RedirectStandardOutput = true
+        };
+        foreach (var argument in new[] { "--background", blendPath, "-t", "1", "--python-exit-code", "1", "--python-expr", check })
+        {
+            start.ArgumentList.Add(argument);
+        }
+        var options = new MediaProcessOptions(maximumStandardOutputBytes: 64 * 1024, diagnosticName: "GBA skater morph check")
+        {
+            ExecutionLimits = new MediaProcessExecutionLimits(TimeSpan.FromMinutes(1))
+        };
+        var result = await MediaProcessRunner.RunAsync(start, options, TestContext.Current.CancellationToken);
+        Assert.True(result.ExitCode == 0, result.StandardError + Environment.NewLine +
+            System.Text.Encoding.UTF8.GetString(result.StandardOutput.Span));
     }
 
     [CorpusFact]

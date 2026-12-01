@@ -1,3 +1,4 @@
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Gba;
 using Slfx77.Multitool.Media.Models;
 using Slfx77.Multitool.Core.Operations;
@@ -75,6 +76,18 @@ internal sealed class GbaClipExportOperation : IExecutableOperation<GbaClipExpor
             ? document.Animations[0].Name
             : FallbackClipName(request.Source, request.ClipIndex);
         var stem = $"{request.OutputStem ?? document.Name}__{SanitizeClipName(clipName)}";
+        cancellationToken.ThrowIfCancellationRequested();
+        if (request.ProtectedSourcePath is { } protectedSource)
+        {
+            if (request.Format is MeshOutputFormat.Glb or MeshOutputFormat.Both)
+            {
+                TransactionalOutputFile.RejectSourceAliases(Path.Combine(request.OutputDirectory, stem + ".glb"), protectedSource);
+            }
+            if (request.Format is MeshOutputFormat.Blend or MeshOutputFormat.Both)
+            {
+                TransactionalOutputFile.RejectSourceAliases(Path.Combine(request.OutputDirectory, stem + ".blend"), protectedSource);
+            }
+        }
         if (request.Intent == GltfExportIntent.Viewer && request.Format == MeshOutputFormat.Glb)
         {
             // Preserve the GUI's Viewer graph and original filename, rather than the CLI's Interchange graph.

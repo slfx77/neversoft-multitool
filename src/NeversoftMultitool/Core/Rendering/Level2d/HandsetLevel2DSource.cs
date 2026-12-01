@@ -11,12 +11,14 @@ namespace NeversoftMultitool.Core.Rendering.Level2d;
 internal sealed class HandsetLevel2DSource(string format, string name, AssetSource member,
     IReadOnlyList<string> protectedPaths, Func<CancellationToken, Level2DRender> render,
     string? memberSelection = null,
-    Func<PgSceneCamera, CancellationToken, Level2DRender>? renderAtCamera = null) : ILevel2DSource
+    Func<PgSceneCamera, CancellationToken, Level2DRender>? renderAtCamera = null,
+    Func<int, CancellationToken, Level2DRender>? renderAtTime = null) : ILevel2DSource
 {
     internal string Format { get; } = format;
     internal AssetSource Member { get; } = member;
     internal string? MemberSelection { get; } = memberSelection;
     internal bool SupportsNativeCamera => renderAtCamera is not null;
+    internal bool SupportsNativeAnimation => renderAtTime is not null;
     public string DisplayName { get; } = name;
     public IReadOnlyList<Level2DLayer> Layers { get; } = [Level2DLayer.Art];
     public Level2DRender? Render(Level2DLayer layer) => Render(layer, default);
@@ -40,6 +42,18 @@ internal sealed class HandsetLevel2DSource(string format, string name, AssetSour
         return renderNativeView(camera, token);
     }
 
+    internal Level2DRender? RenderAtTime(Level2DLayer layer, int milliseconds, CancellationToken token)
+    {
+        if (layer != Level2DLayer.Art)
+        {
+            return null;
+        }
+
+        var renderNativeFrame = renderAtTime ??
+            throw new ArgumentException("This handset level has no native animation.", nameof(milliseconds));
+        return renderNativeFrame(milliseconds, token);
+    }
+
     internal DecodedImage MakeThumbnail(int pixels, CancellationToken token)
     {
         var art = render(token);
@@ -53,6 +67,18 @@ internal sealed class HandsetLevel2DSource(string format, string name, AssetSour
         CancellationToken token)
     {
         var art = Render(layer, camera, token) ?? throw new ArgumentOutOfRangeException(nameof(layer));
+        return WritePng(target, art, token);
+    }
+
+    internal (int Width, int Height) ExportPngAtTime(string target, Level2DLayer layer, int milliseconds,
+        CancellationToken token)
+    {
+        var art = RenderAtTime(layer, milliseconds, token) ?? throw new ArgumentOutOfRangeException(nameof(layer));
+        return WritePng(target, art, token);
+    }
+
+    private (int Width, int Height) WritePng(string target, Level2DRender art, CancellationToken token)
+    {
         TransactionalOutputFile.WriteTransactionally(target, protectedPaths,
             stage => ImageWriter.WritePng(stage, art.Width, art.Height, art.Rgba), token);
         return (art.Width, art.Height);

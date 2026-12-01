@@ -66,4 +66,23 @@ internal static class ThawAnimationCallerProfile
 
         return data;
     }
+
+    internal static byte[] ReadLooseClass(string directory, string name)
+    {
+        using var stream = File.OpenRead(Path.Combine(directory, name));
+        return ReadClass(stream);
+    }
+
+    internal static byte[] ReadArchiveClass(ArchiveAssetSource primary, string name, CancellationToken token)
+    {
+        var matches = primary.Backend.FindAllByName(name)
+            .Where(entry => entry.Directory == primary.Entry.Directory).Take(2).ToArray();
+        if (matches is not [{ Size: > 0 and <= 1024 * 1024 } selected])
+        {
+            throw new InvalidDataException($"THAW animation requires the original {name} beside {primary.EntryName}.");
+        }
+
+        using var stream = primary.Backend.FileSystem.OpenRead(selected, token);
+        return ReadClass(stream);
+    }
 }

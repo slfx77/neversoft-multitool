@@ -247,6 +247,34 @@
                   </Flyout>
                 </Button.Flyout>
               </Button>
+              <Button x:Name="MapAnimationPlayButton" Visibility="Collapsed" IsEnabled="False"
+                      Click="MapAnimationPlay_Click"
+                      AutomationProperties.AutomationId="Levels.Map.Animation.Play"
+                      loc:LiveText.Keys="Content=Playback.Play;AutomationProperties.Name=Playback.Play" />
+              <Button x:Name="MapAnimationTimeButton" Visibility="Collapsed"
+                      AutomationProperties.AutomationId="Levels.Map.Animation.Time"
+                      loc:LiveText.Keys="Content=Levels.Map.Animation.Time;AutomationProperties.Name=Levels.Map.Animation.Time">
+                <Button.Flyout>
+                  <Flyout x:Name="MapAnimationTimeFlyout" Placement="Bottom" Opening="MapAnimationTime_Opening">
+                    <StackPanel Width="260" Spacing="8">
+                      <TextBox x:Name="MapAnimationMilliseconds"
+                               AutomationProperties.AutomationId="Levels.Map.Animation.Milliseconds"
+                               loc:LiveText.Keys="Header=Levels.Map.Animation.Time;AutomationProperties.Name=Levels.Map.Animation.Time" />
+                      <TextBlock x:Name="MapAnimationTimeError" TextWrapping="Wrap" Visibility="Collapsed"
+                                 AutomationProperties.LiveSetting="Polite"
+                                 loc:LiveText.Keys="Text=Levels.Map.Animation.InvalidTime" />
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Click="ApplyMapAnimationTime_Click"
+                                AutomationProperties.AutomationId="Levels.Map.Animation.Apply"
+                                loc:LiveText.Keys="Content=Levels.Map.Animation.Apply;AutomationProperties.Name=Levels.Map.Animation.Apply" />
+                        <Button Click="ResetMapAnimationTime_Click"
+                                AutomationProperties.AutomationId="Levels.Map.Animation.Reset"
+                                loc:LiveText.Keys="Content=Levels.Map.Animation.Reset;AutomationProperties.Name=Levels.Map.Animation.Reset" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
             </StackPanel>
 
           </Grid>

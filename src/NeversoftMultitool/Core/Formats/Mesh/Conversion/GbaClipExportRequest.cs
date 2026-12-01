@@ -12,7 +12,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <param name="Format">Existing GLB, Blender, or combined interchange output choice.</param>
 /// <param name="Intent">Viewer selection skips animationless clips and uses viewer GLB bytes; interchange retains static poses.</param>
 /// <param name="BlenderHelperPath">Optional original CLI Blender helper input.</param>
+/// <param name="ProtectedSourcePath">Optional physical cartridge to protect against output aliases.</param>
 internal sealed record GbaClipExportRequest(
     AssetSource Source, string FileName, string DocumentStem, int ClipIndex,
     string OutputDirectory, string? OutputStem, MeshOutputFormat Format,
-    GltfExportIntent Intent, string? BlenderHelperPath = null);
+    GltfExportIntent Intent, string? BlenderHelperPath = null, string? ProtectedSourcePath = null);
