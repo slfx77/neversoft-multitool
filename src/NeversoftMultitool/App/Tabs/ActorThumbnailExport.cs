@@ -138,7 +138,9 @@ internal static class ActorThumbnailExport
 
         var folderPath = Directory.Exists(source) ? source : Path.GetDirectoryName(source)!;
         await using var session = new BrowserSession();
+#pragma warning disable CA2000 // BrowserSession owns the published source; finally disposes an untransferred source.
         var folder = new FolderAssetSource(folderPath);
+#pragma warning restore CA2000
         try
         {
             await session.ReplaceAsync(folder, token).ConfigureAwait(false);
