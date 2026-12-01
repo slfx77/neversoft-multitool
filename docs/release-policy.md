@@ -64,6 +64,10 @@ refreshing the remote tracking branch: an earlier outgoing commit counts too.
 
 ## Stable release procedure
 
+Install the .NET SDK specified in `global.json`. The test and release workflows
+use that SDK with a locked restore. When changing the SDK, verify the package
+locks and included runtime notices match the new runtime before release.
+
 1. Choose the next stable `vMAJOR.MINOR.PATCH` version and update `<Version>` in
    `src/NeversoftMultitool/NeversoftMultitool.csproj` to the matching numeric
    version before building the candidate. Check that the application reports it.
