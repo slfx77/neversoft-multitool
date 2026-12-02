@@ -1,4 +1,4 @@
-"""Copy the development compatibility matrix into the NMT README or check its current copy."""
+"""Render the development compatibility matrix for the NMT README."""
 
 import argparse
 import posixpath
@@ -23,13 +23,38 @@ def marked_section(text):
     return start, text.index(END, start) + len(END)
 
 
+def group_j2me_builds(block):
+    def group_game(match):
+        lines = match[0].splitlines(keepends=True)
+        build_indices = [i for i, line in enumerate(lines) if line.startswith("| J2ME |")]
+        if len(build_indices) < 2:
+            return match[0]
+
+        rows = [lines[i].strip().strip("|").split("|")[2:] for i in build_indices]
+        ratings = [" / ".join(dict.fromkeys(cell.strip() for cell in column))
+                   for column in zip(*rows, strict=True)]
+        first = build_indices[0]
+        newline = "\r\n" if lines[first].endswith("\r\n") else "\n"
+        lines[first] = "| " + " | ".join(["J2ME", f"{len(rows)} builds", *ratings]) + " |" + newline
+        for i in reversed(build_indices[1:]):
+            del lines[i]
+        return "".join(lines)
+
+    block = re.sub(r"<details>.*?</details>", group_game, block, flags=re.DOTALL)
+    return block.replace(
+        "Each catalogued handset package, demo, prototype and revision has its own row.",
+        "Each game has one J2ME row. A cell lists multiple ratings when builds differ. "
+        "Individual handset builds appear in the editable matrix.",
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="report whether README matches")
     args = parser.parse_args()
     source = (ROOT / "docs/game-compatibility.md").read_text(encoding="utf-8")
     start, end = marked_section(source)
-    block = source[start:end]
+    block = group_j2me_builds(source[start:end])
     # The README lives one directory above the editable table and its evidence links.
     block = re.sub(r"\]\((?!/)([^)#:\s]+)(#[^)]*)?\)",
                    lambda m: "](" + posixpath.normpath(posixpath.join("docs", m[1]))
