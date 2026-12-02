@@ -37,7 +37,9 @@ internal sealed class Thps4PcShopAnimationSource(MeshFileEntry character, Thps4P
             try
             {
                 if (Thps4PcDatAnimationFile.TryProbeExact(source.ReadBytes()) is { } probe && probe.BoneCount == boneCount)
+                {
                     probes.Add(new AnimationProbe(source, clip.Name, probe.Duration, boneCount, MatchesSkeleton: true));
+                }
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {

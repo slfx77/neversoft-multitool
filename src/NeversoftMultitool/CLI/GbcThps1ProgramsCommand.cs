@@ -23,24 +23,24 @@ internal static class GbcThps1ProgramsCommand
         var command = new Command(CommandName, CliHelp.Get("CLI.Help.GbcThps1ProgramsCommand.Command"));
         command.Arguments.Add(input);
         command.Options.Add(program);
-        command.SetAction((result, token) =>
+        command.SetAction(async (result, token) =>
         {
             try
             {
                 var path = Path.GetFullPath(result.GetValue(input)!);
                 var catalog = GbcThps1ProgramListing.Read(new FileSystemAssetSource(path), token);
                 GbcThps1ProgramListing.Write(result.InvocationConfiguration.Output, catalog, result.GetValue(program), token);
-                return Task.FromResult(0);
+                return 0;
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
-                return Task.FromResult(130);
+                return 130;
             }
             catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
                                              or ArgumentException or NotSupportedException)
             {
-                result.InvocationConfiguration.Error.WriteLine(error.Message);
-                return Task.FromResult(1);
+                await result.InvocationConfiguration.Error.WriteLineAsync(error.Message).ConfigureAwait(false);
+                return 1;
             }
         });
         return command;

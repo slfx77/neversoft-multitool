@@ -1422,6 +1422,12 @@ def _make_materials(manifest, package, package_dir):
     synthesize_texture_alpha = not is_xbx_scene
     materials = []
     p8_xen_images = {}
+    p8_ps3_terrain_images = {}
+    source_material_helpers = None
+
+    def read_source_image(path):
+        return _read_package_bytes(package, package_dir, path)
+
     for index, entry in enumerate(manifest.get("Materials", [])):
         material_name = entry.get("Name") or f"material_{index:04d}"
         material = bpy.data.materials.new(material_name)
@@ -1571,7 +1577,8 @@ def _make_materials(manifest, package, package_dir):
                     if node.bl_idname == "ShaderNodeTexImage" and node.image == image:
                         node.interpolation = "Closest"
             if park_pass0_color and image is not None:
-                _multiply_textured_color(material, base_color, unlit, "m_psPass0Color")
+                _multiply_textured_color(material, base_color, unlit,
+                                         metadata[0].get("pass0ColorParameter") or "m_psPass0Color")
             elif image is not None and any(m.get("kind") == "rw_gs_alpha" and m.get("skaterColorOverride")
                                            for m in metadata):
                 _multiply_textured_color(material, base_color, unlit, "Skater skin tone")
@@ -1592,17 +1599,21 @@ def _make_materials(manifest, package, package_dir):
         water = entry.get("ProvingGroundWater")
         skin_layers = entry.get("ProvingGroundSkinLayers")
         p8_xen = entry.get("P8XenVertexColor")
-        if water is not None or skin_layers is not None or p8_xen is not None:
-            helper = runpy.run_path(os.path.join(os.path.dirname(__file__), "proving_ground_materials.py"))
-            def read_source_image(path):
-                return _read_package_bytes(package, package_dir, path)
+        p8_ps3_terrain = entry.get("P8Ps3TerrainLighting")
+        if water is not None or skin_layers is not None or p8_xen is not None or p8_ps3_terrain is not None:
+            if source_material_helpers is None:
+                source_material_helpers = runpy.run_path(
+                    os.path.join(os.path.dirname(__file__), "proving_ground_materials.py"))
             if water is not None:
-                helper["retain_water_inputs"](material, water, read_source_image)
+                source_material_helpers["retain_water_inputs"](material, water, read_source_image)
             if skin_layers is not None:
-                helper["retain_skin_layers"](material, skin_layers, read_source_image)
+                source_material_helpers["retain_skin_layers"](material, skin_layers, read_source_image)
             if p8_xen is not None:
-                helper["retain_p8_xen_vertex_color"](material, p8_xen, read_source_image,
-                                                     p8_xen_images, _VERTEX_COLOR_LAYER)
+                source_material_helpers["retain_p8_xen_vertex_color"](
+                    material, p8_xen, read_source_image, p8_xen_images, _VERTEX_COLOR_LAYER)
+            if p8_ps3_terrain is not None:
+                source_material_helpers["retain_p8_ps3_terrain_lighting"](
+                    material, p8_ps3_terrain, read_source_image, p8_ps3_terrain_images)
         materials.append(material)
     return materials
 
@@ -1696,9 +1707,23 @@ def _read_secondary_uvs(package, package_dir, primitive, vertex_count):
     path = primitive.get("SecondaryTexCoordBuffer")
     if path is None:
         return None
+    return _read_uv_buffer(package, package_dir, path, vertex_count, "Secondary UV")
+
+
+def _read_p8_ps3_terrain_uvs(package, package_dir, primitive, vertex_count):
+    coordinates = primitive.get("P8Ps3TerrainCoordinates")
+    if coordinates is None:
+        return ()
+    return tuple(
+        (uv_name, _read_uv_buffer(package, package_dir, coordinates[buffer_name], vertex_count, uv_name))
+        for uv_name, buffer_name in (("UV5", "Uv5Buffer"), ("UV6", "Uv6Buffer"))
+    )
+
+
+def _read_uv_buffer(package, package_dir, path, vertex_count, label):
     data = _read_package_bytes(package, package_dir, path)
     if data is None or len(data) != vertex_count * UV_STRUCT.size:
-        raise ValueError(f"Secondary UV buffer {path!r} must contain {vertex_count} coordinate pairs")
+        raise ValueError(f"{label} buffer {path!r} must contain {vertex_count} coordinate pairs")
     return list(UV_STRUCT.iter_unpack(data))
 
 
@@ -3002,6 +3027,7 @@ def _make_objects(
     for node_index, node, mesh_entry, prim_index, primitive, leaf_meta in _object_build_items(manifest):
         vertices, normals, colors, uvs = _read_vertices(package, package_dir, primitive)
         secondary_uvs = _read_secondary_uvs(package, package_dir, primitive, len(vertices))
+        terrain_uvs = _read_p8_ps3_terrain_uvs(package, package_dir, primitive, len(vertices))
         faces = _read_faces(package, package_dir, primitive)
         if not vertices or not faces:
             continue
@@ -3022,6 +3048,9 @@ def _make_objects(
         _assign_uvs(mesh, uvs)
         if secondary_uvs is not None:
             _assign_uvs(mesh, secondary_uvs, "UVMap.001")
+        for uv_name, uv_coords in terrain_uvs:
+            _assign_uvs(mesh, uv_coords, uv_name)
+        if secondary_uvs is not None or terrain_uvs:
             mesh.uv_layers.active_index = 0
             mesh.uv_layers[0].active_render = True
         wibbles = _read_texture_wibbles(package, package_dir, primitive)

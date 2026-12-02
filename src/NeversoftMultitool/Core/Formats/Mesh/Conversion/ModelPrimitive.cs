@@ -13,6 +13,7 @@ public sealed class ModelPrimitive
     public Vector2[]? SecondaryTexCoords { get; init; }
     /// <summary>Physical source vertex attributes whose placement is not represented by a standard model field.</summary>
     internal IReadOnlyList<SceneAttributeStream> NativeVertexAttributes { get; set; } = [];
+    internal P8Ps3TerrainLighting? P8Ps3TerrainLighting { get; set; }
     public required int[] Indices { get; init; }
     /// <summary>Normals were derived from the primitive's source winding.</summary>
     internal bool HasGeneratedFaceNormals { get; init; }

@@ -52,6 +52,19 @@ The Windows PNG preview, Blender export and GLB export use the terrain’s origi
 
 `mesh level "<PS3 install>" Z_Skateshop --format glb -o out` selects the scene named in the retail level script. Its 929 source draws use 42 distinct primary diffuse textures from the paired packages. Fifteen additional techniques have verified diffuse slots, UV sets and tiling. The Windows offscreen renderer opened the scene. Khronos glTF Validator reported zero errors and zero warnings for its GLB. Layered materials, reflections, lighting and shadows remain open.
 
+The base-color projection for `DiffuseTerrain3` techniques 8 and 15 now
+multiplies the original diffuse texture and vertex color by the authored
+`m_psPass0MaterialColor` RGB. The opaque path accepts authored alpha 1.
+This covers 428 nonwhite source draws across Skate Park, Slums and Skate Shop.
+Updated previews and exports await the grouped build.
+
+Skate Shop's direct Blender export also retains technique 15 ambient and
+shadow inputs. They use physical UV5 and UV6 respectively. The source maps
+cover 642 draws, with ten draws lacking an authored shadow checksum excluded.
+The editable layer contains the packed source images and multiplies ambient
+RGB by shadow RGB with a floor of 0.3 per channel. The active surface uses
+the portable base color while the console sampler behavior is investigated.
+
 Cartoon and Funpark still need water and animated materials. The retail shader and
 material tables leave 32 Cartoon draws and 10 Funpark draws outside the
 base-diffuse preview after accounting for the verified static bindings. The water
@@ -89,6 +102,12 @@ fetch descriptor with its decoded base image. All seven stored descriptors
 declare unsigned RGBA, repeat addressing, point filters and packed mip chains.
 The material library declares three sampler overrides whose effective values
 still need verification. [Xenia fetch layout](https://github.com/xenia-project/xenia/blob/master/src/xenia/gpu/xenos.h#L1114)
+
+The direct Blender export also prepares editable graphs for the 14 Skate Park
+`Decal` materials used by 30 source draws. Their RGB comes from the UV0 diffuse
+image, pass color and vertex color. Their alpha comes from the diffuse image
+and pass color. The graphs retain the source depth-bias property and sampler
+override words for inspection. Reopening the graphs in Blender is queued.
 
 For the 13 `VertexColorOnly` materials in the main scene, the Xbox shader
 samples the original diffuse image using UV0 and multiplies it by vertex
@@ -382,6 +401,11 @@ in `main.gob` and streamed tracks in `sound_stream.sdat`. Each row keeps its
 source cartridge for preview and export. Windows tests decoded all 335 Sk8land
 effects and 30 streamed tracks. Live Audio folder browsing awaits a GUI check.
 
+`NeversoftMultitool audio "<cartridge.nds>" -o "<directory>"` exports supported
+SWAV, STRM and HWAS entries directly from the cartridge, including GOB and SDAT
+members. Each WAV uses its original sample rate. The CLI regression awaits the
+grouped build.
+
 ## Nintendo DS cartridge videos
 
 Open the Proving Ground DS install folder or cartridge in Video to find its 16
@@ -399,6 +423,11 @@ with different level inputs and compared overview pixels across original and
 extracted files. Live Levels folder browsing awaits a GUI check.
 
 The THPS4 handset release has two 176×208 scenes. Open its JAR or extracted install folder in **Levels** to view the original rider at the reset position and export the composite as a PNG. The rows use the source names `alc` and `cal`.
+
+In **Images**, select a THPS4 handset sprite sequence and choose **Save
+sequence as ZIP** to export its numbered PNG frames. Every frame uses the
+preview's fixed canvas and source offsets. Repeated and transparent steps
+are included. The grouped build and Images desktop check are pending.
 
 Downhill Jam uses textured 3D models. Run `mesh level "<install or JAR>"` to list its ten tracks, then `mesh level "<install or JAR>" cn_01 --format blend -o "<directory>"` to export the selected course. The companion `cn_01_sky.blend` contains the sky that follows the game camera. Both Blender and GLB exports read the model documents directly.
 

@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: 0BSD
 
+using System.Buffers.Binary;
+using System.CommandLine;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
+using System.Text;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Audio;
+using NeversoftMultitool.Core.Formats.Gob;
 using NeversoftMultitool.Tests.Core.Formats.Audio;
+using NeversoftMultitool.Tests.Core.Formats.Nds;
 
 namespace NeversoftMultitool.Tests.CLI;
 
@@ -52,6 +57,93 @@ public sealed class NdsAudioCommandStreamingTests(ITestOutputHelper output)
         Assert.False(File.Exists(Path.Combine(destination, "same.wav")));
         AssertOriginal(sourcePath, fixture.Input);
         AssertOriginal(wavePath, fixture.Wave);
+    }
+
+    /// <summary>Exports each original nested audio member once and preserves its authored PCM and source ROM.</summary>
+    [Fact]
+    public async Task CartridgeExportsOneWavePerNestedAudioOccurrence()
+    {
+        using var directory = new AudioConversionTestDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var source = Path.Combine(directory.Path, "original.nds");
+        var destination = Path.Combine(directory.Path, "output");
+        var effect = NdsAudioCommandStreamingFixtures.Create("HWAS");
+        var music = NdsAudioCommandStreamingFixtures.Create("STRM");
+        // Both INFO records refer to the same FAT entry and must yield only one audio occurrence.
+        var sdat = SdatRetainedFixture.Create([music.Input], [(7, 0, "music"), (7, 0, "music_alias")]);
+        var rom = CreateAudioCartridge(effect.Input, sdat.Bytes);
+        await File.WriteAllBytesAsync(source, rom, token);
+
+        var command = Program.BuildRootCommand().Parse(["audio", source, "-o", destination, "-r", "12345"]);
+        Assert.Empty(command.Errors);
+        var result = -1;
+        var text = CliConsoleCapture.Run(() => result = command.Invoke(new InvocationConfiguration
+        {
+            EnableDefaultExceptionHandler = false
+        }));
+
+        Assert.Equal(0, result);
+        Assert.Contains("Found 2 audio file(s)", text, StringComparison.Ordinal);
+        Assert.Contains("Converted 2/2 files (2 WAV files, 0 failed) in ", text, StringComparison.Ordinal);
+        Assert.Equal(["cs01sound.wav", "music.wav"],
+            Directory.EnumerateFiles(destination, "*", SearchOption.AllDirectories)
+                .Select(file => Path.GetRelativePath(destination, file)).Order(StringComparer.Ordinal));
+        var effectWave = await File.ReadAllBytesAsync(Path.Combine(destination, "cs01sound.wav"), token);
+        var musicWave = await File.ReadAllBytesAsync(Path.Combine(destination, "music.wav"), token);
+        Assert.Equal(22019, BinaryPrimitives.ReadInt32LittleEndian(effectWave.AsSpan(24)));
+        Assert.Equal(22050, BinaryPrimitives.ReadInt32LittleEndian(musicWave.AsSpan(24)));
+        Assert.Equal(effect.Wave, effectWave);
+        Assert.Equal(music.Wave, musicWave);
+        AssertOriginal(source, rom);
+    }
+
+    /// <summary>Writes a CRC-valid Nitro root containing one original-format GOB/GFC pair and one SDAT.</summary>
+    /// <param name="hwas">The single stored chunk and logical GOB member.</param>
+    /// <param name="sdat">The encoded SDAT archive.</param>
+    /// <returns>The synthetic cartridge bytes.</returns>
+    private static byte[] CreateAudioCartridge(byte[] hwas, byte[] sdat)
+    {
+        var gfc = new byte[48];
+        BinaryPrimitives.WriteUInt32BigEndian(gfc, GobIndex.Magic);
+        BinaryPrimitives.WriteUInt32BigEndian(gfc.AsSpan(4), (uint)hwas.Length);
+        BinaryPrimitives.WriteUInt32BigEndian(gfc.AsSpan(8), 1);
+        BinaryPrimitives.WriteUInt32BigEndian(gfc.AsSpan(12), 1);
+        BinaryPrimitives.WriteUInt32BigEndian(gfc.AsSpan(16), (uint)hwas.Length);
+        BinaryPrimitives.WriteUInt16BigEndian(gfc.AsSpan(26), GobIndex.ChainEnd);
+        gfc[28] = GobCodec.Stored;
+        BinaryPrimitives.WriteUInt32BigEndian(gfc.AsSpan(32), GobCodec.Adler0(hwas));
+        BinaryPrimitives.WriteUInt32BigEndian(gfc.AsSpan(36), 0x0D3CA5E4); // .\strm\cs01sound.hwas
+        BinaryPrimitives.WriteUInt32BigEndian(gfc.AsSpan(40), (uint)hwas.Length);
+
+        const int fntOffset = 0x200;
+        const int fatOffset = 0x280;
+        var rom = new byte[0x8000];
+        "AUDIO"u8.CopyTo(rom);
+        "ZZZE"u8.CopyTo(rom.AsSpan(0x0C));
+        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(0x40), fntOffset);
+        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(0x44), fatOffset - fntOffset);
+        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(0x48), fatOffset);
+        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(0x4C), 24);
+        BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x15C), 0xCF56);
+        BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x15E), 0xA169); // CRC-16 of the fixed header above.
+        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(fntOffset), 8);
+        BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(fntOffset + 6), 1);
+
+        var nameOffset = fntOffset + 8;
+        var entryOffset = fatOffset;
+        var payloadOffset = 0x300;
+        (string Name, byte[] Payload)[] files = [("main.gob", hwas), ("main.gfc", gfc), ("sound_stream.sdat", sdat)];
+        foreach (var (name, payload) in files)
+        {
+            rom[nameOffset++] = (byte)name.Length;
+            nameOffset += Encoding.ASCII.GetBytes(name, rom.AsSpan(nameOffset));
+            BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(entryOffset), (uint)payloadOffset);
+            payload.CopyTo(rom.AsSpan(payloadOffset));
+            payloadOffset += payload.Length;
+            BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(entryOffset + 4), (uint)payloadOffset);
+            entryOffset += 8;
+        }
+        return rom;
     }
 
     /// <summary>Detects complete encoded/PCM buffering in the actual synchronous renamed HWAS CLI branch.</summary>

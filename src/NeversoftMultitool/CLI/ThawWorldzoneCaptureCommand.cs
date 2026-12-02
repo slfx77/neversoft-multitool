@@ -136,7 +136,7 @@ internal static class ThawWorldzoneCaptureCommand
             {
                 foreach (var key in states.Keys)
                 {
-                    if (!scene.StoryStateIds.Contains(key, StringComparer.Ordinal))
+                    if (!scene.VisibilityGroups.Any(group => string.Equals(group.Id, key, StringComparison.Ordinal)))
                     {
                         throw new ArgumentException(CliHelp.Format("CLI.Console.MeshRender.WorldzoneStateUnknown",
                             key[Ps2WorldzoneGeometryWriter.StoryStateIdPrefix.Length..]));

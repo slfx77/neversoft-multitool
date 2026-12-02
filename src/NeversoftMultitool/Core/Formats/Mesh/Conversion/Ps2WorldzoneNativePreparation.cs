@@ -83,7 +83,7 @@ internal sealed class Ps2WorldzoneNativePreparation(
             timeOfDay, coordinateScale, visibilityOverrides: visibilityOverrides, nativePreparation: preparation);
         var world = preparation.Complete(source.Source.EntryName, timeOfDay) with
         {
-            StoryStateIds = scratch.VisibilityGroups.Select(group => group.Id).ToArray()
+            VisibilityGroups = Array.AsReadOnly(scratch.VisibilityGroups.ToArray())
         };
         return includeSkyBackground
             ? world with { Sky = Ps2WorldzoneSkySource.TryPrepare(source.Source, bytes, timeOfDay, coordinateScale, token) }

@@ -5,10 +5,11 @@ using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.CLI;
 
-/// <summary>Retains cartridge sources and their nested inputs until a named model export has retired.</summary>
+/// <summary>Retains cartridge sources and their nested inputs until the export has retired.</summary>
 internal static class NdsCartridgeInputs
 {
-    internal static T Run<T>(Func<List<IAsyncDisposable>, T> action)
+    internal static T Run<T>(Func<List<IAsyncDisposable>, T> action,
+        string pendingRetirementDataKey = MeshExportCliOptions.PendingRetirementDataKey)
     {
         var inputs = new List<IAsyncDisposable>();
         Exception? original = null;
@@ -19,11 +20,13 @@ internal static class NdsCartridgeInputs
         catch (Exception error)
         {
             original = error;
-            var pending = error.Data[MeshExportCliOptions.PendingRetirementDataKey] as IAsyncDisposable ??
-                          error.Data[StreamingMediaProcess.RetirementDataKey] as IAsyncDisposable;
+            var pending = error.Data[pendingRetirementDataKey] as IAsyncDisposable ??
+                          error.Data[StreamingMediaProcess.RetirementDataKey] as IAsyncDisposable ??
+                          AssetInputRetirement.GetRetirement(error, "NdsCartridgeInputs.AdmissionRetirement",
+                              [["SeekableInputSnapshot.InputRetirement"]], []);
             if (pending is not null)
             {
-                error.Data[MeshExportCliOptions.PendingRetirementDataKey] =
+                error.Data[pendingRetirementDataKey] =
                     new MediaInputOwner([pending, .. inputs.AsEnumerable().Reverse()]);
                 inputs.Clear();
             }
@@ -41,7 +44,7 @@ internal static class NdsCartridgeInputs
                 catch (Exception cleanup)
                 {
                     var failure = original is null ? cleanup : new AggregateException(original, cleanup);
-                    failure.Data[MeshExportCliOptions.PendingRetirementDataKey] = owner;
+                    failure.Data[pendingRetirementDataKey] = owner;
                     throw failure;
                 }
             }

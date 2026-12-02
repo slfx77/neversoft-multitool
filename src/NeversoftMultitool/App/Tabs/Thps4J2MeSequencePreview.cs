@@ -18,7 +18,7 @@ internal sealed class Thps4J2MeSequencePreview
     private CancellationToken _sourceToken;
     private bool _updatingControls;
 
-    internal Thps4J2MeSequencePreview(Panel panel, ComboBox sequence, ComboBox step, Button save,
+    internal Thps4J2MeSequencePreview(Panel panel, ComboBox sequence, ComboBox step, Button saveStep, Button saveSequence,
         ImagePreviewControl preview, Func<ScopedWindowWorkflowServices?> status)
     {
         _panel = panel;
@@ -28,7 +28,8 @@ internal sealed class Thps4J2MeSequencePreview
         _status = status;
         sequence.SelectionChanged += (_, _) => SelectSequence(preserveViewport: true);
         step.SelectionChanged += (_, _) => ShowStep(preserveViewport: true);
-        save.Click += SaveStep;
+        saveStep.Click += SaveStep;
+        saveSequence.Click += SaveSequence;
     }
 
     internal void Clear()
@@ -104,6 +105,44 @@ internal sealed class Thps4J2MeSequencePreview
             {
                 status.SetStatusResource("Status.TextureExtractionFailed", error.Message);
             }
+        }
+    }
+
+    private async void SaveSequence(object sender, RoutedEventArgs args)
+    {
+        if (sender is not Button button || _sheet is not { } sheet || _sequence.SelectedItem is not int sequence ||
+            _status() is not { } status)
+        {
+            return;
+        }
+
+        var token = _sourceToken;
+        bool IsCurrent() => ReferenceEquals(_sheet, sheet) && _sourceToken == token &&
+                            _sequence.SelectedItem is int selected && selected == sequence;
+        var exportStatus = status.WithStatusAuthority(IsCurrent, token);
+        button.IsEnabled = false;
+        try
+        {
+            var fileType = status.Localization.Language.Catalog.GetString("TextureBrowser.SequenceZipFileType");
+            var name = FormattableString.Invariant($"{sheet.Stem}_seq_{sequence:D3}");
+            var path = await status.PickSaveFileAsync(name, fileType, [".zip"], token);
+            if (path is null || !IsCurrent())
+            {
+                return;
+            }
+
+            await Task.Run(() => sheet.ExportSequence(path, sequence, token), token);
+            exportStatus.SetStatusResource("TextureBrowser.SequenceExported", sequence, Path.GetFileName(path),
+                sheet.Sequences[sequence].Frames.Count);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            exportStatus.SetStatusResource("Status.TextureExtractionFailed", error.Message);
+        }
+        finally
+        {
+            button.IsEnabled = true;
         }
     }
 }

@@ -60,8 +60,7 @@ internal static class ScriptSourceScanner
             }
             var relativePath = Path.GetRelativePath(inputDirectory, path);
             assets.Add(new ScriptScanAsset(source, kind,
-                new AssetReference(lifetime.Snapshot.Source.Id, relativePath), relativePath)
-                { ByteLength = length });
+                new AssetReference(lifetime.Snapshot.Source.Id, relativePath), relativePath) { ByteLength = length });
         }
         token.ThrowIfCancellationRequested();
         return Array.AsReadOnly(assets.OrderBy(static asset => asset.Source.EntryName, StringComparer.OrdinalIgnoreCase)

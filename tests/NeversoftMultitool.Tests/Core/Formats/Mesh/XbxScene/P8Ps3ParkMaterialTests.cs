@@ -225,6 +225,13 @@ public sealed class P8Ps3ParkMaterialTests(TestPaths paths)
             Assert.Equal(0, metadata.DiffuseUvSet);
             Assert.Equal(scale, metadata.DiffuseUvScale);
         }
+
+        var unresolvedCoverage = materials[0x1FD65D2E];
+        var pass = Assert.Single(unresolvedCoverage.Passes);
+        Assert.Equal(0xBFC0CF89u, pass.TextureChecksum);
+        Assert.False(pass.HasColor);
+        var sourceFactor = Assert.Single(unresolvedCoverage.NextGenPs3!.PixelProperties);
+        Assert.Equal(0x3ED1F4F3u, BitConverter.SingleToUInt32Bits(sourceFactor.W));
     }
 
     [Fact]
@@ -281,6 +288,14 @@ public sealed class P8Ps3ParkMaterialTests(TestPaths paths)
             Assert.Equal(set, material.P8Ps3Park!.DiffuseUvSet);
             Assert.Equal(scale, material.P8Ps3Park.DiffuseUvScale);
         }
+
+        var interior = Assert.Single(materials[0x13DE5128].Passes);
+        Assert.Equal(0xEFBFD722u, interior.TextureChecksum);
+        Assert.True(interior.HasColor);
+        Assert.Equal(0x3F29A9AAu, BitConverter.SingleToUInt32Bits(interior.Color.X));
+        Assert.Equal(0x3EC4C4C6u, BitConverter.SingleToUInt32Bits(interior.Color.Y));
+        Assert.Equal(0x3EC4C4C6u, BitConverter.SingleToUInt32Bits(interior.Color.Z));
+        Assert.Equal(1f, interior.ColorW);
     }
 
     // Reads the retail MATL table independently of the production binding catalog.

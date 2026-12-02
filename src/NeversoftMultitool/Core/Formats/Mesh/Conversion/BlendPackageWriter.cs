@@ -69,6 +69,7 @@ internal static class BlendPackageWriter
                 manifest.Materials[i].ProvingGroundSkinLayers = BlendProvingGroundSkinLayers.Write(archive, i, layers);
             }
         }
+        BlendP8Ps3TerrainLighting.WriteMaterials(archive, document, manifest.Materials);
         var manifestEntry = archive.CreateEntry("manifest.json", CompressionLevel.Fastest);
         using var manifestStream = manifestEntry.Open();
         JsonSerializer.Serialize(manifestStream, manifest, BlendPackageManifest.TypeInfo);
@@ -86,6 +87,11 @@ internal static class BlendPackageWriter
         {
             throw new InvalidDataException(
                 $"Mesh primitive '{primitive.Name}' has {coords.Length} secondary UVs for {primitive.Vertices.Length} vertices.");
+        }
+        if (primitive.P8Ps3TerrainLighting is { } lighting &&
+            (lighting.Uv5.Length != primitive.Vertices.Length || lighting.Uv6.Length != primitive.Vertices.Length))
+        {
+            throw new InvalidDataException($"Primitive '{primitive.Name}' has misaligned terrain lighting UVs.");
         }
     }
 
@@ -281,7 +287,11 @@ internal static class BlendPackageWriter
                     MaterialIndex = primitive.MaterialIndex,
                     VertexBuffer = vertexPath,
                     VertexCount = primitive.Vertices.Length,
-                    SecondaryTexCoordBuffer = WriteSecondaryTexCoords(archive, meshIndex, primitiveIndex, primitive.SecondaryTexCoords),
+                    SecondaryTexCoordBuffer = primitive.SecondaryTexCoords is { } secondary
+                        ? WriteUvBuffer(archive, meshIndex, primitiveIndex, 1, secondary) : null,
+                    P8Ps3TerrainCoordinates = primitive.P8Ps3TerrainLighting is { } lighting
+                        ? new(WriteUvBuffer(archive, meshIndex, primitiveIndex, 5, lighting.Uv5),
+                            WriteUvBuffer(archive, meshIndex, primitiveIndex, 6, lighting.Uv6)) : null,
                     IndexBuffer = indexPath,
                     IndexCount = primitive.Indices.Length,
                     TriangleCount = primitive.TriangleCount,
@@ -440,10 +450,9 @@ internal static class BlendPackageWriter
         }
     }
 
-    private static string? WriteSecondaryTexCoords(ZipArchive archive, int meshIndex, int primitiveIndex, Vector2[]? coords)
+    private static string WriteUvBuffer(ZipArchive archive, int meshIndex, int primitiveIndex, int uvSet, Vector2[] coords)
     {
-        if (coords is null) return null;
-        var path = $"buffers/mesh_{meshIndex:D4}_prim_{primitiveIndex:D4}.uv1.bin";
+        var path = $"buffers/mesh_{meshIndex:D4}_prim_{primitiveIndex:D4}.uv{uvSet}.bin";
         using var stream = archive.CreateEntry(path, CompressionLevel.Fastest).Open();
         using var writer = new BinaryWriter(stream);
         foreach (var uv in coords)

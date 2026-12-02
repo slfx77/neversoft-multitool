@@ -15,15 +15,23 @@ internal static class Thps4PcShopClips
         var seen = new HashSet<uint>();
         var streamSuffix = HasStreamSuffix(arm) ? arm[^4].Offset : (long?)null;
         if (streamSuffix.HasValue)
+        {
             arm = arm[..^4];
+        }
         if (arm.IsEmpty)
+        {
             return [];
+        }
 
         if (arm[0].Type != QbTokenType.KeywordRandom)
+        {
             return ReadClause(arm, flipped, clips, seen, token) ? clips.AsReadOnly() : [];
+        }
 
         if (streamSuffix is not { } suffix || RandomClauseStarts(arm, token) is not { } starts)
+        {
             return [];
+        }
 
         // The nonfinal alternatives jump to the common stream command. The last
         // falls through to it. Its preceding source newline is absent from the token view.
@@ -39,12 +47,16 @@ internal static class Thps4PcShopClips
                 var target = jump.Offset + 5 + jump.JumpOffset;
                 if (jump.Type != QbTokenType.Jump || target < finalNameEnd || target > suffix ||
                     commonTarget.HasValue && target != commonTarget.Value)
+                {
                     return [];
+                }
                 commonTarget = target;
                 clause = clause[..^1];
             }
             if (!ReadClause(clause, flipped, clips, seen, token))
+            {
                 return [];
+            }
         }
 
         return clips.AsReadOnly();
@@ -58,7 +70,9 @@ internal static class Thps4PcShopClips
     {
         var random = arm[0];
         if (random.RandomItems is not { Length: >= 2 } items || items.Length >= arm.Length)
+        {
             return null;
+        }
         var starts = new int[items.Length + 1];
         var position = 1;
         for (var i = 0; i < items.Length; i++, position++)
@@ -67,9 +81,13 @@ internal static class Thps4PcShopClips
             // THPS4's unweighted table uses the end of each displacement word as its origin.
             var offset = random.Offset + 5 + 4L * (i + 1) + items[i].JumpOffset;
             while (position < arm.Length && arm[position].Offset < offset)
+            {
                 position++;
+            }
             if (position == arm.Length || arm[position].Offset != offset || i == 0 && position != 1)
+            {
                 return null;
+            }
             starts[i] = position;
         }
         starts[^1] = arm.Length;
@@ -80,7 +98,9 @@ internal static class Thps4PcShopClips
         HashSet<uint> seen, CancellationToken token)
     {
         if (clause.IsEmpty)
+        {
             return false;
+        }
         var i = 0;
         while (i < clause.Length)
         {
@@ -89,15 +109,23 @@ internal static class Thps4PcShopClips
             // only admits literal calls with the profile's verified inherited stance.
             if (i + 3 >= clause.Length || !Thps3ProQb.Named(clause[i], "PlayAnim") ||
                 !Thps3ProQb.Assigns(clause, i + 1, "Anim", QbTokenType.Name))
+            {
                 return false;
+            }
             var key = clause[i + 3].NameChecksum;
             if (seen.Add(key))
+            {
                 clips.Add(new Thps4PcShopIdle.Choice(key, flipped));
+            }
             i += 4;
             if (i == clause.Length)
+            {
                 return true;
+            }
             if (!Thps3ProQb.Named(clause[i], "WaitAnimFinished"))
+            {
                 return false;
+            }
             i++;
         }
         return true;

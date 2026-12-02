@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: 0BSD
+using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Texture;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Formats.Mobile;
 
@@ -46,14 +48,36 @@ internal sealed class Thps4J2MeTextureSet
     {
         var animation = Sequences[sequence];
         var canvas = _file!.GetCanvas(animation);
-        return new DecodedImage(canvas.Width, canvas.Height, _file.RenderFrame(animation.Frames[step], canvas));
+        return RenderFrame(animation.Frames[step], canvas);
     }
+
+    private DecodedImage RenderFrame(int sprite, Thps4J2MeCanvas canvas) =>
+        new(canvas.Width, canvas.Height, _file!.RenderFrame(sprite, canvas));
 
     internal void ExportStep(string path, int sequence, int step, CancellationToken token)
     {
         var image = RenderStep(sequence, step);
         TransactionalOutputFile.WriteTransactionally(path, _originals,
             temp => ImageWriter.WritePng(temp, image.Width, image.Height, image.Pixels.ToArray()), token);
+    }
+
+    internal void ExportSequence(string path, int sequence, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var animation = Sequences[sequence];
+        var canvas = _file!.GetCanvas(animation);
+        TransactionalOutputFile.WriteTransactionally(path, _originals, temp =>
+        {
+            using var zip = ZipFile.Open(temp, ZipArchiveMode.Create);
+            for (var step = 0; step < animation.Frames.Count; step++)
+            {
+                token.ThrowIfCancellationRequested();
+                var image = RenderFrame(animation.Frames[step], canvas);
+                var entry = zip.CreateEntry(FormattableString.Invariant($"step_{step:D3}.png"), CompressionLevel.NoCompression);
+                using var output = entry.Open();
+                PngExporter.WriteAsync(image, output, token).GetAwaiter().GetResult();
+            }
+        }, token);
     }
 
     internal static TextureExtractionResult Export(TextureExtractionRequest request, CancellationToken token)

@@ -23,7 +23,9 @@ public sealed class P8Ps3ParkCommandTests(TestPaths paths)
         Assert.Empty(command.Errors);
         var result = await command.InvokeAsync(new InvocationConfiguration
         {
-            Output = output, Error = error, EnableDefaultExceptionHandler = false
+            Output = output,
+            Error = error,
+            EnableDefaultExceptionHandler = false
         }, token);
         Assert.True(result == 0, error.ToString());
         Assert.Collection(output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries),

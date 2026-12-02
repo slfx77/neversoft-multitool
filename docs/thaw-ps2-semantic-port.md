@@ -438,6 +438,17 @@ The renderer still needs to preserve source submission order, GS arithmetic
 and depth conversion, and compare color and draw identity at the same pixels
 as the original frame. [Microsoft’s D3D12 rasterizer-ordered views](https://learn.microsoft.com/en-us/windows/win32/direct3d12/rasterizer-order-views)
 
+The 16 × 16 NMT test `TracePreservesRejectedSampleAndDestinationAlphaDependency`
+checks the ordering contract before a retail frame comparison. At pixel `(8, 8)`,
+the ordered draws leave packed RGBA `0x10505050` and display RGBA `0xFF505050`.
+Moving the alpha-only framebuffer-mask write ahead of the preceding
+destination-alpha test changes the packed result to `0x10808080`. The live
+route needs to match the ordered result across the opaque and blended draws.
+
+The prepared scene also carries the source story choices, including the
+authored default and the effective choice used for the same draw snapshot.
+The capture command validates explicit story flags against those descriptors.
+
 ## Rollout
 
 ### Milestone 1

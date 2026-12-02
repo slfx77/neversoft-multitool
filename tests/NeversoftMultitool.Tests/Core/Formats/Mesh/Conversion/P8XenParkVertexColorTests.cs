@@ -27,6 +27,27 @@ public sealed class P8XenParkVertexColorTests(TestPaths paths)
         Assert.False(P8XenParkVertexColorInputs.TryRead(original with { PixelProperties = [new(float.NaN)] }, out _, out _));
     }
 
+    [Fact]
+    public void DecalAdmissionKeepsOriginalInputsForTheDefaultTechnique()
+    {
+        var multiplier = new Vector4(1, 1, 1, 0.69064748f);
+        var bias = new Vector4(1, 0, 0, 0);
+        uint[] state = [1, 5, 0, 0, 3, 0, 0x03020300, 0, 0, 0, 0, 0];
+        var original = new NextGenXenMaterialInfo(0x2BE4DCB2, [0xDD8FA3C1], [bias], [multiplier], state, null);
+
+        var decal = P8XenParkVertexColorInputs.ReadDecal(original, out var texture, out var color);
+        Assert.NotNull(decal);
+        Assert.Equal(0xDD8FA3C1u, texture);
+        Assert.Equal(multiplier, color);
+        Assert.Equal(bias, decal.BiasProperty);
+        Assert.Equal(state, decal.RenderState);
+        Assert.Null(P8XenParkVertexColorInputs.ReadDecal(original with { RenderState = [2, .. state[1..]] }, out _, out _));
+        Assert.Null(P8XenParkVertexColorInputs.ReadDecal(original with { RenderState = [1] }, out _, out _));
+        Assert.Null(P8XenParkVertexColorInputs.ReadDecal(original with { VertexProperties = [] }, out _, out _));
+        Assert.Null(P8XenParkVertexColorInputs.ReadDecal(original with { VertexProperties = [new(float.NaN)] }, out _, out _));
+        Assert.False(P8XenParkVertexColorInputs.TryRead(original, out _, out _));
+    }
+
     [CorpusFact]
     public void TrainingRetainsOriginalTextureWhenTheDrawHasNoUv0()
     {
@@ -42,8 +63,11 @@ public sealed class P8XenParkVertexColorTests(TestPaths paths)
         Assert.NotNull(main);
         var document = new MeshModelParser().Parse(new MeshImportRequest
         {
-            Source = main, FileName = main.EntryName, OutputStem = park.Zone,
-            SourceKind = ModelSourceKind.XbxScene, CancellationToken = token
+            Source = main,
+            FileName = main.EntryName,
+            OutputStem = park.Zone,
+            SourceKind = ModelSourceKind.XbxScene,
+            CancellationToken = token
         });
         var inputs = Assert.Single(document.Materials.Select(material => material.P8XenVertexColor),
             value => value?.MaterialChecksum == 0x29D52799);
@@ -78,6 +102,11 @@ public sealed class P8XenParkVertexColorTests(TestPaths paths)
         Assert.Null(document.Materials[index].TextureIndex);
         Assert.Equal(ModelAlphaMode.Opaque, document.Materials[index].AlphaMode);
         Assert.Equal(Vector4.One, document.Materials[index].BaseColor);
+        var decalIndex = Array.FindIndex(original, m => m.Checksum == 0x348BC732);
+        Assert.InRange(decalIndex, 0, document.Materials.Count - 1);
+        Assert.Null(document.Materials[decalIndex].TextureIndex);
+        Assert.Equal(ModelAlphaMode.Opaque, document.Materials[decalIndex].AlphaMode);
+        Assert.Equal(Vector4.One, document.Materials[decalIndex].BaseColor);
 
         using var package = new MemoryStream();
         BlendPackageWriter.Write(document, package, "Skate Park.blend");
@@ -88,7 +117,11 @@ public sealed class P8XenParkVertexColorTests(TestPaths paths)
         var materials = manifest.RootElement.GetProperty("Materials");
         var layers = materials.EnumerateArray().Where(m => m.TryGetProperty("P8XenVertexColor", out _))
             .Select(m => m.GetProperty("P8XenVertexColor")).ToArray();
-        Assert.Equal(13, layers.Length);
+        Assert.Equal(13, layers.Count(l => !l.TryGetProperty("Decal", out _)));
+        var decals = layers.Where(l => l.TryGetProperty("Decal", out _)).ToArray();
+        Assert.Equal(14, decals.Length);
+        Assert.Equal(11, decals.Select(l => l.GetProperty("TextureChecksum").GetString()).Distinct().Count());
+        Assert.All(decals, decal => Assert.True(decal.GetProperty("HasAuthoredUv0").GetBoolean()));
         Assert.Equal(layers.Select(l => l.GetProperty("PngPath").GetString()).Distinct().Count(),
             zip.Entries.Count(e => e.FullName.StartsWith("native-p8-xen/", StringComparison.Ordinal)));
         var layer = materials[index].GetProperty("P8XenVertexColor");
@@ -102,14 +135,34 @@ public sealed class P8XenParkVertexColorTests(TestPaths paths)
         var color = Assert.Single(original[index].NextGenXen!.PixelProperties);
         Assert.Equal(new[] { color.X, color.Y, color.Z, color.W },
             layer.GetProperty("Pass0Color").EnumerateArray().Select(c => c.GetSingle()).ToArray());
+
+        var decalLayer = materials[decalIndex].GetProperty("P8XenVertexColor");
+        Assert.Equal("348BC732", decalLayer.GetProperty("MaterialChecksum").GetString());
+        Assert.Equal("DD8FA3C1", decalLayer.GetProperty("TextureChecksum").GetString());
+        Assert.Equal("81000002000000540007E07F00000D100000014000000A00", decalLayer.GetProperty("TextureFetch").GetString());
+        var originalDecal = Assert.IsType<NextGenXenMaterialInfo>(original[decalIndex].NextGenXen);
+        var decalColor = Assert.Single(originalDecal.PixelProperties);
+        Assert.Equal(new[] { decalColor.X, decalColor.Y, decalColor.Z, decalColor.W },
+            decalLayer.GetProperty("Pass0Color").EnumerateArray().Select(c => c.GetSingle()).ToArray());
+        var decal = decalLayer.GetProperty("Decal");
+        Assert.Equal(new[] { 1f, 0f, 0f, 0f }, decal.GetProperty("BiasProperty").EnumerateArray().Select(c => c.GetSingle()));
+        Assert.Equal(originalDecal.RenderState, decal.GetProperty("RenderState").EnumerateArray().Select(c => c.GetUInt32()));
+        Assert.Equal(new[] { 0, 0x10, 4, 0, 0x14, 4, 0, 0x18, 1 },
+            decal.GetProperty("SamplerOverrides").EnumerateArray().Select(c => c.GetInt32()));
+
         var bank = Assert.Single(backend.Entries, e => e.PakFullNameChecksum == 0x938D4534);
-        var image = Assert.Single(NextGenTexFile.ReadXenonSelection(file.ReadEntry(bank), new HashSet<uint> { 0xF8D3475F }, token));
-        using var png = zip.GetEntry(layer.GetProperty("PngPath").GetString()!)!.Open();
-        using var buffer = new MemoryStream();
-        png.CopyTo(buffer);
-        buffer.Position = 0;
-        var decoded = ImageFrameDecoder.DecodeFirstFrame(buffer, "PNG", validateCompleteImage: true, skipMetadata: false);
-        Assert.Equal((image.Width, image.Height), (decoded.Width, decoded.Height));
-        Assert.Equal(image.Pixels, decoded.Pixels.ToArray());
+        var originals = NextGenTexFile.ReadXenonSelection(file.ReadEntry(bank), new HashSet<uint> { 0xF8D3475F, 0xDD8FA3C1 }, token)
+            .ToDictionary(image => image.Checksum);
+        foreach (var (texture, materialLayer) in new[] { (0xF8D3475Fu, layer), (0xDD8FA3C1u, decalLayer) })
+        {
+            var image = originals[texture];
+            using var png = zip.GetEntry(materialLayer.GetProperty("PngPath").GetString()!)!.Open();
+            using var buffer = new MemoryStream();
+            png.CopyTo(buffer);
+            buffer.Position = 0;
+            var decoded = ImageFrameDecoder.DecodeFirstFrame(buffer, "PNG", validateCompleteImage: true, skipMetadata: false);
+            Assert.Equal((image.Width, image.Height), (decoded.Width, decoded.Height));
+            Assert.Equal(image.Pixels, decoded.Pixels.ToArray());
+        }
     }
 }

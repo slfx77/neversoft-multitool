@@ -28,10 +28,14 @@ public sealed class MeshExportCliRetirementTests
     }
 
     /// <summary>A retained command retries its failed input before another action and stops invoking completed cleanup owners.</summary>
+    /// <param name="audio">Whether the original command retains an audio input instead of a mesh input.</param>
     /// <returns>Completion after the blocked retry, successful explicit retry and subsequent normal command invocation.</returns>
-    [Fact]
-    public async Task CommandRetainsFailedOwnerAndRetriesBeforeAdmittingNextExport()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CommandRetainsFailedOwnerAndRetriesBeforeAdmittingNextExport(bool audio)
     {
+        var key = audio ? AudioCommand.PendingRetirementDataKey : MeshExportCliOptions.PendingRetirementDataKey;
         var permitRetirement = false;
         var cleanup = new IOException("The original helper is still retiring.");
         var input = new BlendModelExporterRetirementTestOwner(() =>
@@ -42,7 +46,7 @@ public sealed class MeshExportCliRetirementTests
             }
             return ValueTask.CompletedTask;
         });
-        var primary = new IOException("Original failed mesh export.");
+        var primary = new IOException("Original failed export.");
         primary.Data[StreamingMediaProcess.RetirementDataKey] = input;
         var actions = 0;
         var command = new Command("retirement");
@@ -50,14 +54,10 @@ public sealed class MeshExportCliRetirementTests
         {
             token.ThrowIfCancellationRequested();
             actions++;
-            return Task.FromResult(MeshExportCliOptions.ExecuteWithInputRetirement(() =>
-            {
-                if (actions == 1)
-                {
-                    throw primary;
-                }
-                return 31;
-            }));
+            int Convert() => actions == 1 ? throw primary : 31;
+            return Task.FromResult(audio
+                ? AudioCommand.ExecuteWithInputRetirement(Convert)
+                : MeshExportCliOptions.ExecuteWithInputRetirement(Convert));
         });
         MeshExportCliOptions.RetainPendingRetirements(command);
         var parsed = command.Parse([]);
@@ -68,7 +68,7 @@ public sealed class MeshExportCliRetirementTests
             var first = await Assert.ThrowsAsync<IOException>(() =>
                 action.InvokeAsync(parsed, TestContext.Current.CancellationToken));
             Assert.Same(primary, first);
-            Assert.IsAssignableFrom<IAsyncDisposable>(first.Data[MeshExportCliOptions.PendingRetirementDataKey]);
+            Assert.IsAssignableFrom<IAsyncDisposable>(first.Data[key]);
             Assert.Equal((1, 0, 1), (input.Attempts, input.Completed, actions));
 
             var blocked = await Assert.ThrowsAsync<IOException>(() =>
@@ -85,7 +85,7 @@ public sealed class MeshExportCliRetirementTests
         finally
         {
             permitRetirement = true;
-            if (primary.Data[MeshExportCliOptions.PendingRetirementDataKey] is IAsyncDisposable retained)
+            if (primary.Data[key] is IAsyncDisposable retained)
             {
                 await retained.DisposeAsync();
             }

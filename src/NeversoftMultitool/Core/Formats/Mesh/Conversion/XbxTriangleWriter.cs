@@ -119,7 +119,7 @@ internal static class XbxTriangleWriter
     }
 
     // The prepared diffuse image is top-down. Project 8 stores these authored UVs bottom-up on both consoles.
-    private static Vector2 ToModelUv(Vector2 uv, bool sourceBottomUp) => sourceBottomUp ? new Vector2(uv.X, 1f - uv.Y) : uv;
+    internal static Vector2 ToModelUv(Vector2 uv, bool sourceBottomUp) => sourceBottomUp ? new Vector2(uv.X, 1f - uv.Y) : uv;
 
     private static ModelVertex MakeXbxVertex(XbxVertex vertex, float coordinateScale, Vector2 uv, bool textureAlphaOnly)
     {

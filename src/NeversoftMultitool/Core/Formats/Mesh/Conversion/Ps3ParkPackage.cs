@@ -112,7 +112,9 @@ internal sealed class Ps3ParkPackage : IDisposable
             throw;
         }
 
+#pragma warning disable CA2000 // RetireOwner disposes this owner or the catch retains it for retry on the failure.
         var owner = new MediaInputOwner(input);
+#pragma warning restore CA2000
         try
         {
             AssetInputRetirement.RetireOwner(owner);

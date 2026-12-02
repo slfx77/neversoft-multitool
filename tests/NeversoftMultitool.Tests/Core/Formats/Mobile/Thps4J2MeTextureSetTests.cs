@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: 0BSD
+using System.IO.Compression;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Mobile;
@@ -66,7 +67,7 @@ public sealed class Thps4J2MeTextureSetTests(TestPaths paths)
     }
 
     [CorpusFact]
-    public void SequencePreviewAndPngExportKeepRepeatedAndTransparentStepsAtTheirOriginalOffsets()
+    public void SequencePreviewAndExportsKeepRepeatedAndTransparentStepsAtTheirOriginalOffsets()
     {
         var token = TestContext.Current.CancellationToken;
         var contents = Thps4J2MeSceneTests.CorpusDirectory(paths);
@@ -96,6 +97,8 @@ public sealed class Thps4J2MeTextureSetTests(TestPaths paths)
         {
             CheckExport(right, 1, 1, first.Pixels.ToArray(), 22, 27);
             CheckExport(grab, 0, 10, new byte[38 * 27 * 4], 38, 27);
+            CheckSequenceExport(right, 1);
+            CheckSequenceExport(grab, 0);
         }
         finally { root.Delete(true); }
 
@@ -106,6 +109,26 @@ public sealed class Thps4J2MeTextureSetTests(TestPaths paths)
             var saved = Assert.Single(StandardImageFile.Parse(File.ReadAllBytes(target)).Textures);
             Assert.Equal((width, height), (saved.Width, saved.Height));
             Assert.Equal(expected, saved.Pixels);
+        }
+
+        void CheckSequenceExport(Thps4J2MeTextureSet sheet, int sequence)
+        {
+            var target = Path.Combine(root.FullName, sheet.Stem + ".zip");
+            sheet.ExportSequence(target, sequence, token);
+            using var zip = ZipFile.OpenRead(target);
+            Assert.Equal(sheet.Sequences[sequence].Frames.Count, zip.Entries.Count);
+            for (var step = 0; step < zip.Entries.Count; step++)
+            {
+                var entry = zip.Entries[step];
+                Assert.Equal(FormattableString.Invariant($"step_{step:D3}.png"), entry.FullName);
+                using var input = entry.Open();
+                using var bytes = new MemoryStream();
+                input.CopyTo(bytes);
+                var saved = Assert.Single(StandardImageFile.Parse(bytes.ToArray()).Textures);
+                var expected = sheet.RenderStep(sequence, step);
+                Assert.Equal((expected.Width, expected.Height), (saved.Width, saved.Height));
+                Assert.Equal(expected.Pixels.ToArray(), saved.Pixels);
+            }
         }
     }
 }

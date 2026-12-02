@@ -7,6 +7,7 @@ internal sealed class BlendPrimitiveManifest
     public required string VertexBuffer { get; init; }
     public int VertexCount { get; init; }
     public string? SecondaryTexCoordBuffer { get; init; }
+    public BlendP8Ps3TerrainCoordinates? P8Ps3TerrainCoordinates { get; init; }
     public required string IndexBuffer { get; init; }
     public int IndexCount { get; init; }
     public int TriangleCount { get; init; }
