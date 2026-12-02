@@ -43,14 +43,51 @@ def retain_skin_layers(material, source, read_bytes):
                    "PS3 diffuse layers | source channels (mip 0)")
 
 
+def retain_p8_ps3_terrain_lighting(material, source, read_bytes, image_cache):
+    frame = _sampler_frame(material, source, read_bytes, "DiffuseTerrain3 ambient and shadow", "961C0A84",
+                           "Project 8 PS3 | DiffuseTerrain3 | ambient and shadow inputs (mip 0)",
+                           image_cache=image_cache, connect_uvs=True)
+    frame["technique"] = 15
+    tree = material.node_tree
+    active = tree.nodes.active
+    samplers = {node["uv_input"]: node for node in tree.nodes
+                if node.parent == frame and node.bl_idname == "ShaderNodeTexImage"}
+
+    shadow_floor = tree.nodes.new("ShaderNodeVectorMath")
+    shadow_floor.parent = frame
+    shadow_floor.name = shadow_floor.label = "Shadow RGB floor"
+    shadow_floor.location = (560, -330)
+    shadow_floor.select = False
+    shadow_floor.operation = "MAXIMUM"
+    shadow_floor.inputs[1].default_value = (0.3, 0.3, 0.3)
+    tree.links.new(samplers[6].outputs["Color"], shadow_floor.inputs[0])
+
+    lighting = tree.nodes.new("ShaderNodeVectorMath")
+    lighting.parent = frame
+    lighting.name = lighting.label = "Ambient × shadow RGB"
+    lighting.location = (820, 0)
+    lighting.select = False
+    lighting.operation = "MULTIPLY"
+    tree.links.new(samplers[5].outputs["Color"], lighting.inputs[0])
+    tree.links.new(shadow_floor.outputs["Vector"], lighting.inputs[1])
+    tree.nodes.active = active
+
+
 def retain_p8_xen_vertex_color(material, source, read_bytes, image_cache, color_layer):
     tree = material.node_tree
     active = tree.nodes.active
     frame = tree.nodes.new("NodeFrame")
-    frame.name = "VertexColorOnly inputs"
-    frame.label = "Project 8 Xbox 360 | VertexColorOnly | source channels (mip 0)"
+    decal = source.get("Decal")
+    shader = "Decal" if decal is not None else "VertexColorOnly"
+    frame.name = shader + " inputs"
+    frame.label = "Project 8 Xbox 360 | " + shader + " | source channels (mip 0)"
     frame["material_checksum"] = source["MaterialChecksum"]
-    frame["shader_checksum"] = "A61354DB"
+    frame["shader_checksum"] = "2BE4DCB2" if decal is not None else "A61354DB"
+    if decal is not None:
+        frame["uses_vertex_alpha"] = False
+        frame["m_bias_property"] = [float(value) for value in decal["BiasProperty"]]
+        frame["material_render_state_words"] = " ".join(f"{word:08X}" for word in decal["RenderState"])
+        frame["sampler_override_words"] = " ".join(f"{word:08X}" for word in decal["SamplerOverrides"])
     if source.get("TextureFetch"):
         frame["xenos_texture_fetch"] = source["TextureFetch"]
     has_uv = source.get("HasAuthoredUv0", True)
@@ -91,19 +128,29 @@ def retain_p8_xen_vertex_color(material, source, read_bytes, image_cache, color_
 
     for kind, output, factor, y in (("ShaderNodeVectorMath", "Color", rgb, 0),
                                     ("ShaderNodeMath", "Alpha", alpha, -250)):
-        modulate = add(kind, "Diffuse × vertex " + output, 440, y)
+        if decal is not None:
+            # Decal's pixel instructions multiply the sample by the pass color before vertex RGB.
+            # Its exported alpha uses the sample and pass alpha directly.
+            modulate = add(kind, "Pass 0 Alpha" if output == "Alpha" else "Diffuse × pass color", 440, y)
+            first_factor, second_factor = factor.outputs[0], vertex.outputs["Color"]
+        else:
+            modulate = add(kind, "Diffuse × vertex " + output, 440, y)
+            first_factor, second_factor = vertex.outputs[output], factor.outputs[0]
         modulate.operation = "MULTIPLY"
         tree.links.new(texture.outputs[output], modulate.inputs[0])
-        tree.links.new(vertex.outputs[output], modulate.inputs[1])
+        tree.links.new(first_factor, modulate.inputs[1])
+        if decal is not None and output == "Alpha":
+            continue
         result = add(kind, "Pass 0 " + output, 680, y)
         result.operation = "MULTIPLY"
         tree.links.new(modulate.outputs[0], result.inputs[0])
-        tree.links.new(factor.outputs[0], result.inputs[1])
+        tree.links.new(second_factor, result.inputs[1])
     tree.nodes.active = active
 
 
-def _sampler_frame(material, source, read_bytes, template, shader, label):
-    nodes = material.node_tree.nodes
+def _sampler_frame(material, source, read_bytes, template, shader, label, *, image_cache=None, connect_uvs=False):
+    tree = material.node_tree
+    nodes = tree.nodes
     active = nodes.active
     frame = nodes.new("NodeFrame")
     frame.label = label
@@ -112,7 +159,7 @@ def _sampler_frame(material, source, read_bytes, template, shader, label):
     frame["shader_checksum"] = shader
     frame.location = (min((n.location.x for n in nodes if n != frame), default=0.0), -900.0)
     frame.select = False
-    loaded = {}
+    loaded = {} if image_cache is None else image_cache
     for index, sampler in enumerate(source["Samplers"]):
         role = sampler["Name"]
         face = sampler.get("Face")
@@ -120,7 +167,7 @@ def _sampler_frame(material, source, read_bytes, template, shader, label):
         checksum = sampler["Checksum"]
         node = nodes.new("ShaderNodeTexImage")
         node.parent = frame
-        node.location = (270 * (index % 3), -330 * (index // 3))
+        node.location = (260, -330 * index) if connect_uvs else (270 * (index % 3), -330 * (index // 3))
         node.width = 240
         node.label = f"{role} {face or ''} | unit {unit}".strip()
         node.name = f"{role} {face}".strip() if face else role
@@ -139,4 +186,14 @@ def _sampler_frame(material, source, read_bytes, template, shader, label):
                 loaded[path] = _packed_image(read_bytes(path), name)
             node.image = loaded[path]
         node.select = False
+        if connect_uvs:
+            uv_name = f"UV{sampler['UvInput']}"
+            uv = nodes.new("ShaderNodeUVMap")
+            uv.parent = frame
+            uv.location = (0, -330 * index)
+            uv.name = uv.label = uv_name
+            uv.uv_map = uv_name
+            uv.select = False
+            tree.links.new(uv.outputs["UV"], node.inputs["Vector"])
     nodes.active = active
+    return frame

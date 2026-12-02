@@ -9,6 +9,23 @@ namespace NeversoftMultitool.Tests.CLI;
 
 public sealed class GbcThps1ProgramsCommandTests(TestPaths paths)
 {
+    // The original-instruction fixture observed both complete calls to this selector.
+    private static readonly string[] Selector28Commands =
+    [
+        "Program 28  02:5710  stop",
+        "02:5710  2E00      requestArtFrame",
+        "02:5712  0204      waitObjectUpdates",
+        "02:5714  2E23      requestArtFrame",
+        "02:5716  0204      waitObjectUpdates",
+        "02:5718  2E24      requestArtFrame",
+        "02:571A  0226      waitObjectUpdates",
+        "02:571C  2E23      requestArtFrame",
+        "02:571E  0204      waitObjectUpdates",
+        "02:5720  2E00      requestArtFrame",
+        "02:5722  0204      waitObjectUpdates",
+        "02:5724  00        stop"
+    ];
+
     [CorpusFact]
     public async Task RetailSelector28ListsTheOriginalCommandsInOrder()
     {
@@ -26,22 +43,7 @@ public sealed class GbcThps1ProgramsCommandTests(TestPaths paths)
         }, TestContext.Current.CancellationToken);
         Assert.True(result == 0, error.ToString());
 
-        // The original-instruction fixture observed both complete calls to this selector.
-        Assert.Equal(new[]
-        {
-            "Program 28  02:5710  stop",
-            "02:5710  2E00      requestArtFrame",
-            "02:5712  0204      waitObjectUpdates",
-            "02:5714  2E23      requestArtFrame",
-            "02:5716  0204      waitObjectUpdates",
-            "02:5718  2E24      requestArtFrame",
-            "02:571A  0226      waitObjectUpdates",
-            "02:571C  2E23      requestArtFrame",
-            "02:571E  0204      waitObjectUpdates",
-            "02:5720  2E00      requestArtFrame",
-            "02:5722  0204      waitObjectUpdates",
-            "02:5724  00        stop"
-        }, output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
+        Assert.Equal(Selector28Commands, output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
             .Select(static line => line.Trim()));
     }
 

@@ -107,8 +107,8 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     public TextureTab()
     {
         InitializeComponent();
-        _handsetSequences = new(HandsetSequencePanel, HandsetSequence, HandsetStep, SaveHandsetStep, TexturePreview,
-            () => _status);
+        _handsetSequences = new(HandsetSequencePanel, HandsetSequence, HandsetStep, SaveHandsetStep, SaveHandsetSequence,
+            TexturePreview, () => _status);
         _extraction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState,
             error =>
             {

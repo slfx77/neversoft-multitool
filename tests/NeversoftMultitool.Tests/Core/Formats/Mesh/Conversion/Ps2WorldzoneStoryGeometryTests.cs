@@ -21,15 +21,18 @@ public sealed class Ps2WorldzoneStoryGeometryTests(TestPaths paths)
         var zone = Path.Combine(data, "worlds/worldzones/z_sm/z_sm.pak.ps2");
         Assert.SkipUnless(File.Exists(zone) && File.Exists(Path.Combine(data, "pak/qb.pab.ps2")) &&
             File.Exists(Path.Combine(data, "pak/qb.pak.ps2")), "Original WorldZone and game scripts required.");
+        var token = TestContext.Current.CancellationToken;
+        var source = new FileSystemAssetSource(zone);
+        var visibility = changeState ? new Dictionary<string, bool> { [Intact] = false, [Broken] = true } : null;
         var scene = new MeshModelParser().Parse(new MeshImportRequest
         {
             FileName = "z_sm.pak.ps2",
             OutputStem = "z_sm",
-            Source = new FileSystemAssetSource(zone),
+            Source = source,
             SourceKind = ModelSourceKind.Ps2Worldzone,
             WorldzoneTimeOfDay = WorldzoneTimeOfDay.Day,
-            CancellationToken = TestContext.Current.CancellationToken,
-            VisibilityOverrides = changeState ? new Dictionary<string, bool> { [Intact] = false, [Broken] = true } : null
+            CancellationToken = token,
+            VisibilityOverrides = visibility
         });
 
         var intact = Assert.Single(scene.VisibilityGroups, group => group.Id == Intact);
@@ -53,5 +56,13 @@ public sealed class Ps2WorldzoneStoryGeometryTests(TestPaths paths)
         {
             Assert.Contains($"003A11E0_world_leaf_{pierLeaf:D5}", meshes);
         }
+
+        var native = new Ps2WorldzoneNativeSource(source).Prepare(WorldzoneTimeOfDay.Day, 1, visibility, false, token);
+        Assert.Equal(scene.VisibilityGroups, native.VisibilityGroups);
+        var nativeLeaves = native.Draws.Where(draw => draw.Id.MdlName == "003A11E0" && draw.Id.Space == "world")
+            .Select(draw => draw.Id.LeafIndex).ToHashSet();
+        Assert.Equal(!changeState, nativeLeaves.Contains(1586));
+        Assert.Equal(changeState, nativeLeaves.Contains(1984));
+        Assert.Contains(1589, nativeLeaves);
     }
 }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: 0BSD
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -26,6 +27,8 @@ internal static class MeshBrowserThumbnailCapture
     /// <param name="inputs">The outer root retained through composition and subsequent native retirement.</param>
     /// <param name="token">Cancels source admission and composition.</param>
     /// <returns>A source-coordinate document including mesh-local offsets, or an explicit capability limitation.</returns>
+    [SuppressMessage("Reliability", "CA2000",
+        Justification = "The finally block disposes the admitted source or the untransferred child lease.")]
     internal static async Task<(SharedModelDocument? Scene, string? Reason)> PreparePlacedSceneAsync(
         MeshPreviewResult prepared, MeshFileEntry entry, ExploreSourceLifetime owner, MediaInputOwner inputs,
         CancellationToken token)
@@ -129,6 +132,27 @@ internal static class MeshBrowserThumbnailCapture
             CameraLens.Orthographic(2, .01f, 100), background ?? new Vector3(portrait ? .15f : .04f),
             portrait ? MeshPreviewLighting.SkaterKey : Vector3.UnitY,
             portrait ? MeshPreviewLighting.KeyIntensity : 1, portrait ? MeshPreviewLighting.Fill : Vector3.One);
+        Func<ScenePoseWorkspace, CancellationToken, Bounds3?>? measureBounds = null;
+        if (ndsLevel?.ParkBounds is { } park)
+        {
+            measureBounds = (_, _) => park;
+        }
+        else if (framePortrait is not null)
+        {
+            measureBounds = (pose, token) =>
+            {
+                var bounds = ScenePoseBounds.Measure(pose, cancellationToken: token);
+                if (bounds is not null)
+                {
+                    var framed = framePortrait(pose, bounds, 1f, out skaterFrame, token);
+                    if (requireHeadFrame && !framed)
+                    {
+                        throw new InvalidDataException("The portrait camera could not frame this PSP skater's head.");
+                    }
+                }
+                return bounds;
+            };
+        }
         return new NativeSceneCaptureRequest(pixels, pixels, appearance)
         {
             BackgroundAlpha = portrait || colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque ? 1 : 0,
@@ -141,28 +165,17 @@ internal static class MeshBrowserThumbnailCapture
             ClipIndex = clipTime.HasValue ? 0 : null,
             TimeSeconds = clipTime.GetValueOrDefault(),
             LoopClip = false,
-            MeasureBounds = ndsLevel?.ParkBounds is { } park ? (_, _) => park :
-                framePortrait is not null ? (pose, token) =>
-            {
-                var bounds = ScenePoseBounds.Measure(pose, cancellationToken: token);
-                if (bounds is not null)
-                {
-                    var framed = framePortrait(pose, bounds, 1f, out skaterFrame, token);
-                    if (requireHeadFrame && !framed)
-                    {
-                        throw new InvalidDataException("The portrait camera could not frame this PSP skater's head.");
-                    }
-                }
-                return bounds;
-            }
-            : null,
+            MeasureBounds = measureBounds,
             FrameCamera = (bounds, aspect) =>
             {
                 if (bounds is null)
                 {
                     throw new InvalidDataException("The model has no frameable geometry.");
                 }
-                if (courseOpening is not null) return courseOpening.Create(bounds, aspect);
+                if (courseOpening is not null)
+                {
+                    return courseOpening.Create(bounds, aspect);
+                }
                 if (levelOverview || ndsLevel is not null)
                 {
                     return CameraFraming.Orthographic(bounds, Vector3.One, Vector3.UnitY, aspect, .01);

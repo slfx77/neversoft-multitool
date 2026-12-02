@@ -155,7 +155,9 @@ internal static class Thps4PcSkaterRecipe
 
         var skeleton = RegisteredSkeleton(skeletons, QbChecksum.HashLower("human"), token);
         if (skeleton is null)
+        {
             return null;
+        }
 
         var selectable = new List<ShopClip>(bodyClips.Count);
         foreach (var choice in bodyClips)
@@ -163,7 +165,9 @@ internal static class Thps4PcSkaterRecipe
             var stem = choice.Key == clip.Key ? idle :
                 RegisteredAnimation(animations, "animload_skateshop", choice.Key, "anims/skateshop/", token);
             if (stem is not null)
+            {
                 selectable.Add(new ShopClip(animations.ResolveName(choice.Key), stem, choice.Flipped));
+            }
         }
 
         return new Motion(animations.ResolveName(clip.Key), idle, bind, skeleton, clip.Flipped, clip.PropSetup)

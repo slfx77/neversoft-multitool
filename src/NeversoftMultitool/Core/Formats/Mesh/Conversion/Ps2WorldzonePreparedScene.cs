@@ -14,8 +14,8 @@ internal sealed record Ps2WorldzonePreparedScene(
     IReadOnlyList<Ps2WorldzonePreparedDraw> Draws)
 {
     internal Ps2WorldzoneFog? Fog { get; init; }
-    /// <summary>Selectable story flags declared by this WorldZone, including currently hidden groups.</summary>
-    internal IReadOnlyList<string> StoryStateIds { get; init; } = [];
+    /// <summary>Story visibility choices and the states applied to this draw snapshot.</summary>
+    internal IReadOnlyList<ModelVisibilityGroup> VisibilityGroups { get; init; } = [];
 
     /// <summary>The separately owned authored sky geometry, outside course bounds and world submission.</summary>
     internal Ps2WorldzonePreparedSky? Sky { get; init; }

@@ -54,6 +54,8 @@ internal sealed class P8Ps3ParkSource : IDisposable
         return profile is not null;
     }
 
+    [SuppressMessage("Reliability", "CA2000",
+        Justification = "Wrap transfers a non-null package to the returned source, which retires it on disposal.")]
     internal static P8Ps3ParkSource? TryOpen(string input, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
@@ -61,6 +63,8 @@ internal sealed class P8Ps3ParkSource : IDisposable
         return profile is null ? null : Wrap(profile, Ps3ParkPackage.TryOpen(profile, input, token));
     }
 
+    [SuppressMessage("Reliability", "CA2000",
+        Justification = "The matched package transfers to the returned source, which retires it on disposal.")]
     internal static P8Ps3ParkSource? TryOpen(AssetSource main, CancellationToken token = default)
     {
         foreach (var profile in Profiles)
@@ -73,6 +77,8 @@ internal sealed class P8Ps3ParkSource : IDisposable
         return null;
     }
 
+    [SuppressMessage("Reliability", "CA2000",
+        Justification = "Wrap transfers a non-null package to the returned source, which retires it on disposal.")]
     internal static P8Ps3ParkSource? ReadFolderPackage(string package, ExploreSourceLifetime folder, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();

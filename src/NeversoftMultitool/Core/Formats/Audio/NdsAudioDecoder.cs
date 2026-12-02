@@ -183,7 +183,8 @@ public static class NdsAudioDecoder
                 ValidatePcm16SampleCount(descriptor.Frames * descriptor.Channels);
 
                 var destination = Path.Combine(outputDir, stem + ".wav");
-                TransactionalOutputFile.WriteTransactionallyOwned(destination, [source.FileSystemPath], stage =>
+                var sourcePath = (source as ArchiveAssetSource)?.Backend.ArchivePath ?? source.FileSystemPath;
+                TransactionalOutputFile.WriteTransactionallyOwned(destination, [sourcePath], stage =>
                     MediaOutputFileWriter.Write(stage, writer =>
                     {
                         WavWriter.WritePcm16Header(writer, descriptor.SampleRate, descriptor.Channels, descriptor.Frames);

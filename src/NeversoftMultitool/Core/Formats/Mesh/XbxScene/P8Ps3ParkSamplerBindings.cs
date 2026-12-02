@@ -140,20 +140,27 @@ internal static class P8Ps3ParkSamplerBindings
         return null;
     }
 
-    /// <summary>Original vertex input and pixel constant consumed by the selected Cg diffuse sampler.</summary>
-    internal static Vector4? Pass0Color(NextGenPs3MaterialInfo inputs)
+    /// <summary>The authored pixel factor applied to the primary diffuse sample.</summary>
+    internal static Vector4? Pass0Color(NextGenPs3MaterialInfo inputs) =>
+        Pass0ColorParameter(inputs) is null ? null : inputs.PixelProperties[0];
+
+    internal static string? Pass0ColorParameter(NextGenPs3MaterialInfo inputs)
     {
-        // This Cg technique multiplies its single diffuse sample and vertex color by m_psPass0Color.
-        if (inputs.ShaderChecksum != VertexColorOnly || inputs.RenderState[0] != 1 ||
-            inputs.DiffuseTextureIndex != 0 || inputs.TextureChecksums.Count != 1 ||
-            inputs.PixelProperties is not [var color])
+        if (inputs.DiffuseTextureIndex != 0 || inputs.PixelProperties is not [var color] ||
+            color.X is not (>= 0 and <= 1) || color.Y is not (>= 0 and <= 1) ||
+            color.Z is not (>= 0 and <= 1) || color.W is not (>= 0 and <= 1))
         {
             return null;
         }
 
-        // The portable base-color factor admits only [0,1]. Other values stay in the original property block.
-        return color.X is >= 0 and <= 1 && color.Y is >= 0 and <= 1 &&
-               color.Z is >= 0 and <= 1 && color.W is >= 0 and <= 1 ? color : null;
+        // Both single-layer terrain programs multiply the diffuse by pixel vector 0 before lighting.
+        // Nonunit terrain alpha stays in the original property block until coverage is resolved.
+        return (inputs.ShaderChecksum, inputs.RenderState[0], inputs.TextureChecksums.Count) switch
+        {
+            (VertexColorOnly, 1, 1) => "m_psPass0Color",
+            (DiffuseTerrain3, 8 or 15, 3) when color.W == 1f => "m_psPass0MaterialColor",
+            _ => null
+        };
     }
 
     internal static (int? Set, float Scale) DiffuseCoordinates(NextGenPs3MaterialInfo inputs, string role)

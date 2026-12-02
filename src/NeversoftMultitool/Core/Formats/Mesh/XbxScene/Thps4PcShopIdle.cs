@@ -81,7 +81,9 @@ internal static class Thps4PcShopIdle
         {
             var choice = SelectClip(branch.Span, profile, useDefault, token);
             if (choice.HasValue && !useDefault)
+            {
                 bodyClips = Thps4PcShopClips.Read(branch.Span, profile.Flipped, token);
+            }
             return choice;
         }
 

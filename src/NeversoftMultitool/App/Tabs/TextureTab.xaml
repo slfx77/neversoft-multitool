@@ -170,7 +170,11 @@
           </Grid.RowDefinitions>
           <images:ImagePreviewControl FilteringEnabled="True" x:Name="TexturePreview"
                                      Grid.Row="0" />
-          <Grid Grid.Row="1" x:Name="HandsetSequencePanel" Visibility="Collapsed" ColumnSpacing="6">
+          <Grid Grid.Row="1" x:Name="HandsetSequencePanel" Visibility="Collapsed" ColumnSpacing="6" RowSpacing="6">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />
               <ColumnDefinition Width="*" />
@@ -187,6 +191,9 @@
                     loc:LiveText.Keys="AutomationProperties.Name=TextureBrowser.SaveStep;ToolTipService.ToolTip=TextureBrowser.SaveStep">
               <SymbolIcon Symbol="Save" />
             </Button>
+            <Button x:Name="SaveHandsetSequence" Grid.Row="1" Grid.ColumnSpan="3"
+                    AutomationProperties.AutomationId="Textures.SaveHandsetSequence"
+                    loc:LiveText.Keys="Content=TextureBrowser.SaveSequence" />
           </Grid>
           <TextBlock x:Name="PreviewInfoText"
                      Grid.Row="1"

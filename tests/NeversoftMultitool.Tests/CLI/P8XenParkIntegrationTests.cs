@@ -9,6 +9,13 @@ namespace NeversoftMultitool.Tests.CLI;
 
 public sealed class P8XenParkIntegrationTests(TestPaths paths)
 {
+    private static readonly string[] AdmittedZones =
+    [
+        "z_bedroom", "z_cartoon", "z_center", "z_citypark", "z_cretepark", "z_factory",
+        "z_funpark", "z_ghetto", "z_houses", "z_inschool", "z_outschool", "z_parking", "z_shops",
+        "z_skateshop", "z_training"
+    ];
+
     [CorpusFact]
     public async Task OriginalInstallListsEveryAdmittedPrimaryAndSelectsItsOwnTextureBank()
     {
@@ -17,12 +24,7 @@ public sealed class P8XenParkIntegrationTests(TestPaths paths)
         Assert.SkipWhen(firstPackage is null, "Retail Project 8 Xbox 360 park packages are unavailable.");
         var token = TestContext.Current.CancellationToken;
         var catalog = P8XenParkSource.FindCatalog(install, token);
-        Assert.Equal(new[]
-        {
-            "z_bedroom", "z_cartoon", "z_center", "z_citypark", "z_cretepark", "z_factory",
-            "z_funpark", "z_ghetto", "z_houses", "z_inschool", "z_outschool", "z_parking", "z_shops",
-            "z_skateshop", "z_training"
-        }, catalog.Select(park => park.Zone).Order(StringComparer.Ordinal).ToArray());
+        Assert.Equal(AdmittedZones, catalog.Select(park => park.Zone).Order(StringComparer.Ordinal).ToArray());
         Assert.All(catalog, park => Assert.Equal(park, Assert.Single(P8XenParkSource.FindCatalog(park.Package, token))));
 
         using var output = new StringWriter(CultureInfo.InvariantCulture);
@@ -31,7 +33,9 @@ public sealed class P8XenParkIntegrationTests(TestPaths paths)
         Assert.Empty(command.Errors);
         var exit = await command.InvokeAsync(new InvocationConfiguration
         {
-            Output = output, Error = errors, EnableDefaultExceptionHandler = false
+            Output = output,
+            Error = errors,
+            EnableDefaultExceptionHandler = false
         }, token);
         Assert.True(exit == 0, errors.ToString());
         Assert.Equal(catalog.Select(park => $"{park.Name}\t{park.Zone}\t{park.MemberName}"),
@@ -60,8 +64,11 @@ public sealed class P8XenParkIntegrationTests(TestPaths paths)
 
         var document = new MeshModelParser().Parse(new MeshImportRequest
         {
-            Source = main, FileName = main.EntryName, OutputStem = houses.Zone,
-            SourceKind = ModelSourceKind.XbxScene, CancellationToken = token
+            Source = main,
+            FileName = main.EntryName,
+            OutputStem = houses.Zone,
+            SourceKind = ModelSourceKind.XbxScene,
+            CancellationToken = token
         });
         Assert.True(document.TriangleCount > 60_000);
         Assert.True(P8XenParkSceneAdapter.TryAdapt(document, main.DisplayName, out var native, out var reason, token), reason);

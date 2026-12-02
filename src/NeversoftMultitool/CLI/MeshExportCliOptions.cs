@@ -114,6 +114,10 @@ internal static class MeshExportCliOptions
                 {
                     pending.TryAdd(retained, 0);
                 }
+                if (failure.Data[AudioCommand.PendingRetirementDataKey] is IAsyncDisposable audioInput)
+                {
+                    pending.TryAdd(audioInput, 0);
+                }
                 if (TransactionalOutputFile.GetPendingTextRetirement(failure) is { } textOutput)
                 {
                     pending.TryAdd(textOutput, 0);

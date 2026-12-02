@@ -31,6 +31,10 @@ internal static class TransactionalOutputFile
         RejectSourceAliasesCore(outputPath, sourcePaths, CancellationToken.None);
     }
 
+    internal static void RejectSourceAliases(string outputPath, IReadOnlyList<string?> sourcePaths,
+        CancellationToken cancellationToken)
+        => RejectSourceAliasesCore(outputPath, sourcePaths, cancellationToken);
+
     private static void RejectSourceAliasesCore(
         string outputPath, IReadOnlyList<string?> sourcePaths, CancellationToken cancellationToken)
     {

@@ -82,7 +82,7 @@ public static class AudioCommand
     }
 
     /// <summary>Runs the existing audio batch with the current application catalog and unchanged conversion policy.</summary>
-    /// <param name="input">The original input directory.</param>
+    /// <param name="input">The original input directory or Nintendo DS cartridge.</param>
     /// <param name="output">The existing output directory policy.</param>
     /// <param name="verbose">Whether to report individual file results.</param>
     /// <param name="sampleRate">The unchanged command-line rate override.</param>
@@ -103,7 +103,7 @@ public static class AudioCommand
     }
 
     /// <summary>Retains the command's catalog while running its existing discovery, preflight and conversion flow.</summary>
-    /// <param name="input">The original input directory.</param>
+    /// <param name="input">The original input directory or Nintendo DS cartridge.</param>
     /// <param name="output">The existing output directory policy.</param>
     /// <param name="verbose">Whether to report individual file results.</param>
     /// <param name="sampleRate">The unchanged command-line rate override.</param>
@@ -119,6 +119,11 @@ public static class AudioCommand
 
         if (!Directory.Exists(input))
         {
+            if (Path.GetExtension(input).Equals(".nds", StringComparison.OrdinalIgnoreCase))
+            {
+                return NdsAudioCommand.Execute(input, output, verbose, catalog, cancellationToken);
+            }
+
             WriteMessage(catalog, "CLI.Audio.DirectoryNotFound", Markup.Escape(input));
             return 1;
         }
@@ -220,11 +225,7 @@ public static class AudioCommand
             WriteMessage(catalog, "CLI.Audio.Found", audioFiles.Count);
         }
 
-        var stopwatch = Stopwatch.StartNew();
-        var totalConverted = 0;
-        var totalSamples = 0;
-        var failed = 0;
-        var skipped = 0;
+        var totals = new ConversionTotals(verbose, catalog);
         var finalObserverCompleted = false;
 
         var operation = new SequentialOperation<AudioCommandConversionRequest, AudioConvertResult>(
@@ -236,33 +237,7 @@ public static class AudioCommand
         var batch = new SequentialOperationRequest<AudioCommandConversionRequest, AudioConvertResult>(requests,
             completed: item =>
         {
-            var filename = Path.GetFileName(item.Input.InputPath);
-            var result = item.Result;
-
-            if (result.Success)
-            {
-                totalConverted++;
-                totalSamples += result.SamplesWritten;
-            }
-            else if (result.Skipped)
-            {
-                // Structurally not the format its extension claims — counted, but not an error.
-                skipped++;
-            }
-            else
-            {
-                failed++;
-            }
-
-            if (verbose)
-            {
-                ReportFile(filename, result, catalog);
-            }
-
-            if (result.Notice != null)
-            {
-                AnsiConsole.MarkupLine($"  {Markup.Escape(filename)}: {Markup.Escape(result.Notice)}");
-            }
+            totals.Observe(Path.GetFileName(item.Input.InputPath), item.Result);
             finalObserverCompleted = item.Index == audioFiles.Count - 1;
         });
         // These CLI handlers complete synchronously; observe faults without wrapping their original exceptions.
@@ -277,13 +252,53 @@ public static class AudioCommand
             // reach here: handler and observer exceptions occur before finalObserverCompleted is published.
         }
 
-        stopwatch.Stop();
-        AnsiConsole.MarkupLine(
-            FormatMessage(catalog, "CLI.Audio.ConvertedSummary", totalConverted, audioFiles.Count, totalSamples, failed,
-                stopwatch.Elapsed.TotalSeconds) +
-            (skipped == 0 ? string.Empty : FormatMessage(catalog, "CLI.Audio.SkippedSummarySuffix", skipped)));
+        return totals.Complete(audioFiles.Count);
+    }
 
-        return failed == 0 ? 0 : 1;
+    internal sealed class ConversionTotals(bool verbose, IStringCatalog catalog)
+    {
+        private readonly Stopwatch _stopwatch = Stopwatch.StartNew();
+        private int _converted;
+        private int _waves;
+        private int _failed;
+        private int _skipped;
+
+        internal void Observe(string filename, AudioConvertResult result)
+        {
+            if (result.Success)
+            {
+                _converted++;
+                _waves += result.SamplesWritten;
+            }
+            else if (result.Skipped)
+            {
+                _skipped++;
+            }
+            else
+            {
+                _failed++;
+            }
+
+            if (verbose)
+            {
+                ReportFile(filename, result, catalog);
+            }
+
+            if (result.Notice != null)
+            {
+                AnsiConsole.MarkupLine($"  {Markup.Escape(filename)}: {Markup.Escape(result.Notice)}");
+            }
+        }
+
+        internal int Complete(int count)
+        {
+            _stopwatch.Stop();
+            AnsiConsole.MarkupLine(
+                FormatMessage(catalog, "CLI.Audio.ConvertedSummary", _converted, count, _waves, _failed,
+                    _stopwatch.Elapsed.TotalSeconds) +
+                (_skipped == 0 ? string.Empty : FormatMessage(catalog, "CLI.Audio.SkippedSummarySuffix", _skipped)));
+            return _failed == 0 ? 0 : 1;
+        }
     }
 
     /// <summary>Formats authored presentation using the original numeric culture and escapes pseudo-localization delimiters.</summary>
@@ -301,7 +316,7 @@ public static class AudioCommand
     /// <param name="catalog">The catalog captured for this invocation.</param>
     /// <param name="key">The composite-format resource key.</param>
     /// <param name="arguments">Original values, with any untrusted markup already escaped.</param>
-    private static void WriteMessage(IStringCatalog catalog, string key, params object?[] arguments) =>
+    internal static void WriteMessage(IStringCatalog catalog, string key, params object?[] arguments) =>
         AnsiConsole.MarkupLine(FormatMessage(catalog, key, arguments));
 
     /// <summary>Localizes result captions while preserving the decoder's own diagnostics and notices.</summary>

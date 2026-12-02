@@ -35,6 +35,7 @@ public sealed class P8Ps3ParkImportTests(TestPaths paths)
         Assert.Equal(document.TriangleCount, preview.Meshes.Sum(m => m.Primitives.Sum(p => p.Indices.Count / 3)));
         Assert.NotEmpty(preview.Images);
         Assert.Equal(document.Textures.Count, preview.Images.Count);
+        Assert.Equal(document.Materials.Select(m => m.BaseColor), preview.Materials.Select(m => m.BaseColor));
         AssertPass0ColorExports(document, native);
 
         var material = document.Meshes.SelectMany(m => m.Primitives).Where(p => p.Indices.Length > 0)
@@ -45,11 +46,12 @@ public sealed class P8Ps3ParkImportTests(TestPaths paths)
 
     private static void AssertPass0ColorExports(ModelDocument document, XbxSceneNativeSource native)
     {
-        // Big-endian m_psPass0Color words in the two original records sharing the same diffuse image.
-        var factors = new Dictionary<uint, uint[]>
+        // Big-endian pixel-vector words from the original Skate Park property blocks.
+        var factors = new Dictionary<uint, (uint Texture, string Parameter, uint[] Words)>
         {
-            [0x4DE5EDCF] = [0x3F2BABAC, 0x3F3BBBBC, 0x3F23A3A4, 0x3F3BDB2B],
-            [0x921B6699] = [0x3F41C1C3, 0x3F48C8CA, 0x3F31B1B2, 0x3F3BDB2B]
+            [0x4DE5EDCF] = (0xB9E921DB, "m_psPass0Color", [0x3F2BABAC, 0x3F3BBBBC, 0x3F23A3A4, 0x3F3BDB2B]),
+            [0x921B6699] = (0xB9E921DB, "m_psPass0Color", [0x3F41C1C3, 0x3F48C8CA, 0x3F31B1B2, 0x3F3BDB2B]),
+            [0x361586F5] = (0x745DBD8E, "m_psPass0MaterialColor", [0x3F70F0F2, 0x3F63E3E5, 0x3F58D8DA, 0x3F800000])
         };
         var draws = new ModelDocument
         {
@@ -62,9 +64,9 @@ public sealed class P8Ps3ParkImportTests(TestPaths paths)
             Assert.True(index >= 0);
             var material = document.Materials[index];
             Assert.Equal(ModelAlphaMode.Opaque, material.AlphaMode);
-            Assert.Equal(0xB9E921DBu, document.Textures[material.TextureIndex!.Value].NativeChecksum);
+            Assert.Equal(expected.Texture, document.Textures[material.TextureIndex!.Value].NativeChecksum);
             var color = material.BaseColor;
-            Assert.Equal(expected, new[] { color.X, color.Y, color.Z, color.W }.Select(BitConverter.SingleToUInt32Bits));
+            Assert.Equal(expected.Words, new[] { color.X, color.Y, color.Z, color.W }.Select(BitConverter.SingleToUInt32Bits));
 
             // Serialize one original draw for each source material; the rest of the park is irrelevant here.
             var primitive = document.Meshes.SelectMany(mesh => mesh.Primitives).First(p => p.MaterialIndex == index);
@@ -84,20 +86,22 @@ public sealed class P8Ps3ParkImportTests(TestPaths paths)
         {
             var source = Assert.Single(material.NativeMetadata);
             Assert.True(Assert.IsType<bool>(source["pass0ColorProjected"]));
-            Assert.Equal(factors[Assert.IsType<uint>(source["checksum"])], material.BaseColor.Select(BitConverter.SingleToUInt32Bits));
+            var expected = factors[Assert.IsType<uint>(source["checksum"])];
+            Assert.Equal(expected.Parameter, Assert.IsType<string>(source["pass0ColorParameter"]));
+            Assert.Equal(expected.Words, material.BaseColor.Select(BitConverter.SingleToUInt32Bits));
         }
 
         var (bytes, _) = new GltfModelExporter().BuildGlbBytes(draws);
         Assert.NotNull(bytes);
         using var glb = JsonDocument.Parse(bytes.AsMemory(20, BitConverter.ToInt32(bytes, 12)));
         var materials = glb.RootElement.GetProperty("materials").EnumerateArray().ToArray();
-        Assert.Equal(2, materials.Length);
+        Assert.Equal(factors.Count, materials.Length);
         foreach (var material in materials)
         {
             var source = material.GetProperty("extras").GetProperty("neversoftP8Ps3ParkMaterial");
             var checksum = source.GetProperty("checksum").GetUInt32();
             var factor = material.GetProperty("pbrMetallicRoughness").GetProperty("baseColorFactor").EnumerateArray();
-            Assert.Equal(factors[checksum], factor.Select(channel => BitConverter.SingleToUInt32Bits(channel.GetSingle())));
+            Assert.Equal(factors[checksum].Words, factor.Select(channel => BitConverter.SingleToUInt32Bits(channel.GetSingle())));
         }
     }
 }

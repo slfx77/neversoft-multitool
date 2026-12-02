@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: 0BSD
+using System.Collections.ObjectModel;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Qb;
 
@@ -223,7 +224,7 @@ internal sealed class Thps4PcSkaterCatalog
         };
     }
 
-    private static IReadOnlyList<ShopClip> ResolveShopClips(IReadOnlyList<Thps4PcSkaterRecipe.ShopClip> clips,
+    private static ReadOnlyCollection<ShopClip> ResolveShopClips(IReadOnlyList<Thps4PcSkaterRecipe.ShopClip> clips,
         Func<string, string> requireFile, CancellationToken token)
     {
         var resolved = new List<ShopClip>(clips.Count);
