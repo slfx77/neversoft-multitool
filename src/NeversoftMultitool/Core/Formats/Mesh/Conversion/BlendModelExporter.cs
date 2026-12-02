@@ -51,7 +51,7 @@ public sealed class BlendModelExporter : IModelExporter
 
         var stem = request.OutputStem ?? document.Name;
         var outputPath = Path.Combine(request.OutputDirectory, stem + ".blend");
-        TransactionalOutputFile.WriteTransactionallyOwned(outputPath, [], stagedOutputPath =>
+        TransactionalOutputFile.WriteTransactionallyOwned(outputPath, request.ProtectedSourcePaths, stagedOutputPath =>
         {
             try
             {

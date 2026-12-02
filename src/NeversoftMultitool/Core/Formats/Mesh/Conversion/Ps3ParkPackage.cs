@@ -2,6 +2,7 @@
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Processes;
 using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -12,12 +13,15 @@ internal sealed class Ps3ParkPackage : IDisposable
     internal sealed record PropIdentity(uint ModelNameKey, uint TextureKey, uint GeometryVramKey, uint TextureVramKey,
         bool EmptyLocalTextures = false);
 
+    internal sealed record ParkResourceIdentity(uint TextureKey, uint GeometryVramKey, uint TextureVramKey);
+
     internal sealed record Profile(string Name, string Zone, uint SceneType, uint? MainKey,
         uint TextureParent, uint GeometryVramType, uint TextureVramType, string SceneExtension)
     {
         internal string PrimaryName { get; } = Zone + ".pak.ps3";
         internal uint ZoneKey { get; } = QbChecksum.HashLower(Zone);
         internal PropIdentity? Prop { get; init; }
+        internal ParkResourceIdentity? ParkResources { get; init; }
     }
 
     private const string OtherMainMarker = "Ps3ParkPackage.OtherMain";
@@ -80,6 +84,45 @@ internal sealed class Ps3ParkPackage : IDisposable
             }
         }
         return null;
+    }
+
+    /// <summary>Checks the original primary entry table without opening its VRAM sibling or scene payload.</summary>
+    internal static bool HasOwnedPrimary(Profile profile, string package, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var backend = ArchiveAssetBackend.TryOpen(package);
+        if (backend is null)
+        {
+            return false;
+        }
+
+        var input = new ExploreArchiveOwner(backend.FileSystem);
+        bool matches;
+        try
+        {
+            matches = backend.Type == ArchiveAssetType.Pak && backend.FileSystem.Parent is null &&
+                FindMain(profile, backend.Entries, token) is { } main &&
+                FindResource(profile, backend.Entries, TextureType, main.PakParentChecksum, null, token) is { } textures &&
+                HasTextureOwner(profile, textures);
+            token.ThrowIfCancellationRequested();
+        }
+        catch (Exception failure)
+        {
+            AssetInputRetirement.RetireFailedAdmission(failure, [input], nameof(Ps3ParkPackage));
+            throw;
+        }
+
+        var owner = new MediaInputOwner(input);
+        try
+        {
+            AssetInputRetirement.RetireOwner(owner);
+        }
+        catch (Exception failure)
+        {
+            failure.Data[StreamingMediaProcess.RetirementDataKey] = owner;
+            throw;
+        }
+        return matches;
     }
 
     /// <summary>Owns both physical packages; expanded inputs remain selected and retain read handles.</summary>
@@ -172,15 +215,16 @@ internal sealed class Ps3ParkPackage : IDisposable
             }
             var textureEntry = FindResource(profile, primary.Entries, TextureType, mainEntry.PakParentChecksum, null, token)
                 ?? throw new InvalidDataException("The PS3 park's main texture dictionary is missing or ambiguous.");
-            if (textureEntry.PakParentChecksum != profile.TextureParent)
+            if (!HasTextureOwner(profile, textureEntry))
             {
                 throw new InvalidDataException("The PS3 park texture dictionary has an unexpected owner.");
             }
             var vram = OpenPackage(vramPath, owners, token, folder);
-            var geometryEntry = FindResource(profile, vram.Entries, profile.GeometryVramType, profile.Prop?.GeometryVramKey, mainEntry.PakFullNameChecksum, token)
+            var geometryEntry = FindResource(profile, vram.Entries, profile.GeometryVramType,
+                profile.ParkResources?.GeometryVramKey ?? profile.Prop?.GeometryVramKey, mainEntry.PakFullNameChecksum, token)
                 ?? throw new InvalidDataException("The PS3 park's original geometry VRAM is missing or ambiguous.");
             var textureVramEntry = FindResource(profile, vram.Entries, profile.TextureVramType,
-                profile.Prop?.TextureVramKey, textureEntry.PakFullNameChecksum, token);
+                profile.ParkResources?.TextureVramKey ?? profile.Prop?.TextureVramKey, textureEntry.PakFullNameChecksum, token);
             if (profile.Prop is { EmptyLocalTextures: true } empty)
             {
                 // The original empty TVX entries have zero size and are omitted by the archive listing.
@@ -239,6 +283,10 @@ internal sealed class Ps3ParkPackage : IDisposable
 
     private static ArchiveEntry? FindMain(Profile profile, IReadOnlyList<ArchiveEntry> entries, CancellationToken token)
         => FindResource(profile, entries, profile.SceneType, profile.MainKey, profile.Prop?.TextureKey, token);
+
+    private static bool HasTextureOwner(Profile profile, ArchiveEntry texture) =>
+        texture.PakParentChecksum == profile.TextureParent &&
+        (profile.ParkResources is not { } expected || texture.PakFullNameChecksum == expected.TextureKey);
 
     private static void CheckVramDeclaration(Profile profile, IReadOnlyList<ArchiveEntry> primary,
         ArchiveEntry payload, CancellationToken token)

@@ -359,7 +359,8 @@
                         HorizontalAlignment="Stretch"
                         IsEnabled="False"  loc:LiveText.Keys="Content=UI.UseCharacterRig" />
               </Grid>
-              <Grid ColumnSpacing="4"
+              <Grid x:Name="AnimBankControls"
+                    ColumnSpacing="4"
                     RowSpacing="4">
                 <Grid.RowDefinitions>
                   <RowDefinition Height="Auto" />
@@ -457,6 +458,7 @@
                       VerticalAlignment="Center"
                       Margin="6,0,0,0"
                       MinWidth="24"
+                      Visibility="{x:Bind ExportCheckVisibility}"
                       IsChecked="{x:Bind IsChecked, Mode=TwoWay}"
                       IsEnabled="{x:Bind MatchesSkeleton}" />
                     <TextBlock

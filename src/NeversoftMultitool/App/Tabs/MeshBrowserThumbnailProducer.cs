@@ -12,11 +12,9 @@ using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Media;
-using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using Slfx77.Multitool.WinUI.Images;
-using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool;
 
@@ -32,7 +30,6 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
 {
     private const int MaximumPixels = 1024;
     private const float PspPortraitSeconds = 0.5f;
-    private const long Mebibyte = 1024L * 1024;
     private const string Recipe = "nmt-ddm-native-preview-smoothing-materials-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private const string PlacedRecipe = "nmt-ddm-source-display-detail-authored-mips-sphere-queue-d24-background-trg-bank-v4;front:-Z;up:+Y;lower-left;opaque";
     private const string StaticDffRecipe = "nmt-dff-native-static-single-morph-inactive-gs-declared-sampler-observed-companions-v2;static-prop-front:-Z;up:+Y;lower-left;transparent";
@@ -54,8 +51,12 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     private volatile bool _stopping;
     private bool _disposed;
 
-    private delegate bool TryFramePortrait(ScenePoseWorkspace pose, Bounds3 bounds, float aspect,
-        out CameraFrame? frame, CancellationToken token);
+    private enum PspPortraitMode
+    {
+        SelectArtwork,
+        Posed,
+        Gallery
+    }
 
     /// <summary>Retains the application cache without creating a device or opening any source.</summary>
     /// <param name="cache">Existing per-application 512 MiB storage, or null to omit persistent caching.</param>
@@ -72,15 +73,19 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     /// <returns>Real captured pixels, or explicit unsupported-content diagnostics without artwork.</returns>
     /// <remarks>Do not call from the UI thread. Source acquisition, capture and cleanup require no UI dispatch.</remarks>
     public ThumbnailContent Produce(MeshFileEntry entry, int pixels, CancellationToken token) =>
-        Produce(entry, pixels, posedPsp: false, token);
+        Produce(entry, pixels, PspPortraitMode.SelectArtwork, token);
+
+    /// <summary>Prefers a posed portrait for a qualified PSP model when rendering a Models gallery tile.</summary>
+    internal ThumbnailContent ProduceGallery(MeshFileEntry entry, int pixels, CancellationToken token) =>
+        Produce(entry, pixels, PspPortraitMode.Gallery, token);
 
     /// <summary>Captures a PSP skater's head and shoulders from its original animation.</summary>
     internal ThumbnailContent ProducePosedPspPortrait(MeshFileEntry entry, int pixels, CancellationToken token) =>
-        Produce(entry, pixels, posedPsp: true, token);
+        Produce(entry, pixels, PspPortraitMode.Posed, token);
 
-    private ThumbnailContent Produce(MeshFileEntry entry, int pixels, bool posedPsp, CancellationToken token)
+    private ThumbnailContent Produce(MeshFileEntry entry, int pixels, PspPortraitMode portraitMode, CancellationToken token)
     {
-        try { return ProduceAsync(entry, pixels, posedPsp, token).ConfigureAwait(false).GetAwaiter().GetResult(); }
+        try { return ProduceAsync(entry, pixels, portraitMode, token).ConfigureAwait(false).GetAwaiter().GetResult(); }
         catch (OperationCanceledException) { throw; }
         catch (Exception error)
         {
@@ -115,10 +120,11 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     /// <summary>Serializes source preparation and binds exact read fingerprints to one native capture recipe.</summary>
     /// <param name="entry">Immutable scan facts and original source ownership.</param>
     /// <param name="pixels">Bounded output extent.</param>
-    /// <param name="posedPsp">Requests a native posed PSP portrait instead of its select artwork.</param>
+    /// <param name="portraitMode">Selects original art, a strict posed PSP portrait, or the gallery's preference.</param>
     /// <param name="cancellationToken">Cancels queued and active work without interrupting retirement.</param>
     /// <returns>Fully owned pixels and retained diagnostics for this exact row.</returns>
-    private async Task<ThumbnailContent> ProduceAsync(MeshFileEntry entry, int pixels, bool posedPsp, CancellationToken cancellationToken)
+    private async Task<ThumbnailContent> ProduceAsync(MeshFileEntry entry, int pixels, PspPortraitMode portraitMode,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pixels);
@@ -133,6 +139,8 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
         {
             ObjectDisposedException.ThrowIf(_stopping, this);
             token.ThrowIfCancellationRequested();
+            var posedPsp = portraitMode == PspPortraitMode.Posed ||
+                           portraitMode == PspPortraitMode.Gallery && entry.PspRemixPortrait is { ModelOwner: not null };
             if (posedPsp && entry.PspRemixPortrait is not { ModelOwner: not null })
             {
                 return Diagnostic(DocumentText.Resource("Models.Thumbnail.PspPoseUnavailable"));
@@ -227,7 +235,8 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                 var unsupportedReason = prepared.UnsupportedReason;
                 if (prepared.NativeWorldCandidate)
                 {
-                    (scene, unsupportedReason) = await PreparePlacedSceneAsync(prepared, entry, owner, inputs, token)
+                    (scene, unsupportedReason) = await MeshBrowserThumbnailCapture.PreparePlacedSceneAsync(
+                            prepared, entry, owner, inputs, token)
                         .ConfigureAwait(false);
                 }
                 var isPs2SkinRest = isDffModel && scene is not null &&
@@ -275,7 +284,8 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     {
                         recipe = PlacedRecipe;
                     }
-                    TryFramePortrait? framePortrait = isSkaterIdle || isPs2SkinRest ? DffPs2SkaterPortrait.TryFrame : null;
+                    MeshBrowserThumbnailCapture.TryFramePortrait? framePortrait = isSkaterIdle || isPs2SkinRest
+                        ? DffPs2SkaterPortrait.TryFrame : null;
                     double? clipTime = isSkaterIdle ? DffPs2SkinSceneAdapter.SkaterIdleThumbnailSeconds : null;
                     if (prepared.HasShopIdle)
                     {
@@ -350,7 +360,8 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                         ? null : observed.Complete(reference, recipe, pixels);
                     var colorDomain = prepared.NativeWorldCandidate ? NativeSceneColorDomain.DisplaySrgbOpaque : prepared.ColorDomain;
                     var front = prepared.FacesPositiveZ || isThps3Rest || n64Skater ? Vector3.UnitZ : -Vector3.UnitZ;
-                    var request = CreateRequest(pixels, front, clipTime, framePortrait, isGbaMap || entry.DhjLevel is not null,
+                    var request = MeshBrowserThumbnailCapture.CreateRequest(pixels, front, clipTime, framePortrait,
+                        isGbaMap || entry.DhjLevel is not null,
                         (nativeSource as GbaDhjCourseNativeSource)?.GalleryFrame, nativeSource as NdsLevelNativeSource,
                         colorDomain, prepared.NativeWorldCandidate, schedule?.Digest, textures?.Digest, prepared.DisplayBlends?.Digest,
                         prepared.NativeWorldCandidate ? DdmNativeSceneAdapter.Background(scene) : null, posedPsp);
@@ -359,7 +370,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     try
                     {
                         image = await _producer.GetAsync(key,
-                            captureToken => AcquireAsync(scene, inputs, colorDomain, prepared.NativeWorldCandidate,
+                            captureToken => MeshBrowserThumbnailCapture.AcquireAsync(scene, inputs, colorDomain, prepared.NativeWorldCandidate,
                                 prepared.NativeWorldCandidate ? () => new Rendering.DdmNativeSceneRoute(scene) : prepared.InspectionDrawRoute(),
                                 schedule, textures, prepared.DisplayBlends, captureToken),
                             request, token).ConfigureAwait(false);
@@ -375,6 +386,13 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     var diagnostics = scene.Diagnostics.Select(static item => item.Message);
                     result = new ThumbnailContent(image, isPs2SkinRest
                         ? diagnostics.Append(DocumentText.Resource("Models.Thumbnail.RestWithoutIdle")) : diagnostics);
+                }
+                if (portraitMode == PspPortraitMode.Gallery && posedPsp && result.Image is null)
+                {
+                    // A normal native capability decline can still display the original card.
+                    // Cancellation and processing or retirement failures follow the existing error path.
+                    token.ThrowIfCancellationRequested();
+                    result = new ThumbnailContent(SkaterSelectArtwork.Read(entry, pixels, token), result.Diagnostics);
                 }
             }
             catch (Exception failure)
@@ -422,47 +440,6 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
         finally { _gate.Release(); }
     }
 
-    /// <summary>Composes admitted placements through Shared's composer before transferring any native capture input.</summary>
-    /// <param name="prepared">The original parsed document with compatibility encoding disabled.</param>
-    /// <param name="entry">The exact source-bearing catalog row.</param>
-    /// <param name="owner">The retained catalog supplying generation and cancellation authority.</param>
-    /// <param name="inputs">The outer root retained through composition and subsequent native retirement.</param>
-    /// <param name="token">Cancels source admission and composition.</param>
-    /// <returns>A source-coordinate document including mesh-local offsets, or an explicit capability limitation.</returns>
-    private static async Task<(SharedModelDocument? Scene, string? Reason)> PreparePlacedSceneAsync(
-        MeshPreviewResult prepared, MeshFileEntry entry, ExploreSourceLifetime owner, MediaInputOwner inputs,
-        CancellationToken token)
-    {
-        if (prepared.SourceDocument is not { } document ||
-            MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is not { } identity)
-        {
-            return (null, null);
-        }
-        var lease = inputs.AcquireLease();
-        DdmWorldDocumentSource? source = null;
-        try
-        {
-            if (!DdmWorldDocumentSource.TryCreateSourceNative(document, identity, owner.Snapshot.Generation, lease,
-                    out source, out var reason, owner.Snapshot.CancellationToken, token))
-            {
-                return (null, reason);
-            }
-            return (await source.ComposeDefaultSceneAsync(token).ConfigureAwait(false), null);
-        }
-        finally
-        {
-            // This child is never the final input releaser: the tracked outer root remains held through capture.
-            if (source is not null)
-            {
-                await source.DisposeAsync().ConfigureAwait(false);
-            }
-            else
-            {
-                await lease.DisposeAsync().ConfigureAwait(false);
-            }
-        }
-    }
-
     /// <summary>Identifies exact nested occurrences or validates a loose file against its retained folder.</summary>
     /// <param name="entry">Original source-bearing row.</param>
     /// <param name="owner">Completed source lifetime retaining that row.</param>
@@ -482,48 +459,6 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
         return new AssetReference(folder.Id, relative);
     }
 
-    /// <summary>Transfers a nonfinal child lease only after scene validation, inside the native acquisition factory.</summary>
-    /// <param name="scene">Prepared immutable scene from the existing admitted format adapter.</param>
-    /// <param name="inputs">Outer root retained until proven native retirement.</param>
-    /// <param name="colorDomain">Target required by the prepared scene's draw route.</param>
-    /// <param name="sourceCoordinates">Whether composed placements retain the world presenter's source coordinate policy.</param>
-    /// <param name="drawRouteFactory">Optional resource-free application shader factory retained without invocation.</param>
-    /// <param name="schedule">Optional original transparent queue bound to the exact composition.</param>
-    /// <param name="textures">Optional exact base/detail uses requiring authored filtering.</param>
-    /// <param name="displayBlends">Materials whose source blend mode operates in display space.</param>
-    /// <param name="token">Current native acquisition cancellation.</param>
-    /// <returns>A native input owning the child lease; the outer root retains cleanup responsibility.</returns>
-    private static async Task<NativeSceneInput> AcquireAsync(SharedModelDocument scene, MediaInputOwner inputs,
-        NativeSceneColorDomain colorDomain, bool sourceCoordinates, Func<INativeSceneDrawRoute>? drawRouteFactory,
-        NativeSceneDrawSchedule? schedule, NativeSceneTextureDeclarations? textures, NativeSceneDisplayBlends? displayBlends,
-        CancellationToken token)
-    {
-        token.ThrowIfCancellationRequested();
-        var lease = inputs.AcquireLease();
-        try
-        {
-            if (sourceCoordinates)
-            {
-                return drawRouteFactory is null
-                    ? NativeSceneInput.CreateInSourceCoordinates(scene, scene.DefaultSceneIndex, lease)
-                    : NativeSceneInput.CreateInSourceCoordinates(scene, drawRouteFactory, scene.DefaultSceneIndex,
-                        colorDomain, lease, schedule, NativeSceneDepthFormat.D24UnormS8, textures);
-            }
-            return new NativeSceneInput(scene, scene.DefaultSceneIndex, lease)
-            {
-                DrawRouteFactory = drawRouteFactory,
-                ColorDomain = colorDomain,
-                DisplayBlends = displayBlends
-            };
-        }
-        catch
-        {
-            // The outer root is still held, so releasing this unclaimed child cannot retire the source.
-            await lease.DisposeAsync().ConfigureAwait(false);
-            throw;
-        }
-    }
-
     /// <summary>Removes only successfully retired roots and closes admission after an observable cleanup failure.</summary>
     /// <param name="inputs">The exact root whose capture has retired or whose preparation never reached native code.</param>
     private async Task ReleaseInputAsync(MediaInputOwner inputs)
@@ -531,84 +466,6 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
         try { await inputs.DisposeAsync().ConfigureAwait(false); }
         catch { _stopping = true; throw; }
         _pendingInputs.Remove(inputs);
-    }
-
-    /// <summary>Uses Shared's orthographic model framing and explicit native preparation/allocation bounds.</summary>
-    /// <param name="pixels">Bounded square image extent.</param>
-    /// <param name="front">The admitted source family's normalized front; other static routes retain negative Z.</param>
-    /// <param name="clipTime">Time in the selected original clip, or null for rest geometry.</param>
-    /// <param name="framePortrait">Optional camera fitted to the selected character's source geometry.</param>
-    /// <param name="levelOverview">Frames a level overview from above at an isometric angle.</param>
-    /// <param name="courseOpening">Perspective thumbnail of the original polygon course's opening stretch.</param>
-    /// <param name="ndsLevel">DS level whose solid collision surfaces can frame the park.</param>
-    /// <param name="colorDomain">Target required by the prepared scene's draw route.</param>
-    /// <param name="sourceDdm">Whether the source program requires integer D24.</param>
-    /// <param name="scheduleDigest">The exact declared transparent queue identity.</param>
-    /// <param name="textureDigest">The exact selected base/detail binding identity.</param>
-    /// <param name="displayBlendsDigest">Identity of the materials using display-space blending.</param>
-    /// <param name="background">Retained authored linear framebuffer clear, or the existing artwork background.</param>
-    /// <param name="requireHeadFrame">Requires a camera fitted to the sampled skater head.</param>
-    /// <returns>A square model-artwork request framed at the sampled pose.</returns>
-    private static NativeSceneCaptureRequest CreateRequest(int pixels, Vector3 front, double? clipTime,
-        TryFramePortrait? framePortrait, bool levelOverview, GbaDhjCourseGalleryFrame? courseOpening,
-        NdsLevelNativeSource? ndsLevel, NativeSceneColorDomain colorDomain, bool sourceDdm,
-        string? scheduleDigest, string? textureDigest, string? displayBlendsDigest, Vector3? background, bool requireHeadFrame)
-    {
-        CameraFrame? skaterFrame = null;
-        var portrait = framePortrait is not null;
-        var appearance = new NativeSceneAppearance(new CameraPose(new(0, 0, -5), Vector3.UnitZ, Vector3.UnitY),
-            CameraLens.Orthographic(2, .01f, 100), background ?? new Vector3(portrait ? .15f : .04f),
-            portrait ? MeshPreviewLighting.SkaterKey : Vector3.UnitY,
-            portrait ? MeshPreviewLighting.KeyIntensity : 1, portrait ? MeshPreviewLighting.Fill : Vector3.One);
-        return new NativeSceneCaptureRequest(pixels, pixels, appearance)
-        {
-            BackgroundAlpha = portrait || colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque ? 1 : 0,
-            IgnoreOutputAlpha = colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque || displayBlendsDigest is not null,
-            ColorDomain = colorDomain,
-            DepthFormat = sourceDdm ? NativeSceneDepthFormat.D24UnormS8 : NativeSceneDepthFormat.D32Float,
-            DrawScheduleDigest = scheduleDigest,
-            ApplicationTextureDigest = textureDigest,
-            DisplayBlendsDigest = displayBlendsDigest,
-            ClipIndex = clipTime.HasValue ? 0 : null,
-            TimeSeconds = clipTime.GetValueOrDefault(),
-            LoopClip = false,
-            MeasureBounds = ndsLevel?.ParkBounds is { } park ? (_, _) => park :
-                framePortrait is not null ? (pose, token) =>
-            {
-                var bounds = ScenePoseBounds.Measure(pose, cancellationToken: token);
-                if (bounds is not null)
-                {
-                    var framed = framePortrait(pose, bounds, 1f, out skaterFrame, token);
-                    if (requireHeadFrame && !framed)
-                    {
-                        throw new InvalidDataException("The portrait camera could not frame this PSP skater's head.");
-                    }
-                }
-                return bounds;
-            }
-            : null,
-            FrameCamera = (bounds, aspect) =>
-            {
-                if (bounds is null)
-                {
-                    throw new InvalidDataException("The model has no frameable geometry.");
-                }
-                if (courseOpening is not null) return courseOpening.Create(bounds, aspect);
-                if (levelOverview || ndsLevel is not null)
-                {
-                    return CameraFraming.Orthographic(bounds, Vector3.One, Vector3.UnitY, aspect, .01);
-                }
-                return skaterFrame ?? PortraitFraming.Create(bounds, front, Vector3.UnitY, aspect, .01, region: null,
-                    orientation: portrait ? PortraitFramingOrientation.CharacterFacingRight : PortraitFramingOrientation.ObjectFrontLowerLeft);
-            },
-            Preparation = new NativeScenePreparationOptions(256 * Mebibyte, 16 * (int)Mebibyte, 256 * Mebibyte),
-            // The PS2 skin route transforms source normals even in its rest pose. The renderer
-            // allocates that workspace only for routes that use it.
-            Limits = new NativeSceneLimits(256 * (ulong)Mebibyte, 512 * (ulong)Mebibyte, 32 * (ulong)Mebibyte,
-                inspectionBytes: 0, presentedNormalBytes: 32 * Mebibyte, transmissionBytes: 0, multisampleColorBytes: 32 * (ulong)Mebibyte),
-            MaximumTargetBytes = 32 * Mebibyte,
-            MaximumReadbackBytes = 64 * Mebibyte
-        };
     }
 
     /// <summary>Keeps unsupported artwork explicit and separate from successfully rendered pixels.</summary>

@@ -34,7 +34,9 @@ internal sealed class MeshConverterTabAnimationPanel(
     Button addArchiveButton,
     Button exportGlbButton,
     Button exportBlendButton,
+    FrameworkElement bankControls,
     CheckBox showAllCheckBox,
+    CheckBox oneShotCheckBox,
     ComboBox filterCombo,
     Func<bool> blendExportAvailable) : IDisposable, IAsyncDisposable
 {
@@ -102,13 +104,15 @@ internal sealed class MeshConverterTabAnimationPanel(
     /// <summary>The animation to auto-preview after discovery and target-rig admission, or null for static fallback.</summary>
     public AnimationListEntry? FirstMatch =>
         CanPreviewAnimation
-            ? Animations.FirstOrDefault(a => a.MatchesSkeleton)
+            ? Animations.FirstOrDefault(a => a.MatchesSkeleton &&
+                (Character?.HasThps4PcShopClips != true ||
+                 a.Probe.Source is Thps4PcShopAnimationSource { IsDefault: true }))
             : null;
 
     public AnimationListEntry? ActiveEntry => Animations.FirstOrDefault(a => a.IsActive);
 
     /// <summary>Filter combo index 1 = hide single-frame pose slots.</summary>
-    private bool HideSinglePoses => filterCombo.SelectedIndex == 1;
+    private bool HideSinglePoses => Character?.HasThps4PcShopClips != true && filterCombo.SelectedIndex == 1;
 
     /// <summary>Starts observed retirement for legacy callers; window shutdown awaits <see cref="DisposeAsync"/>.</summary>
     public void Dispose() => _ = ObserveDisposalAsync();
@@ -265,6 +269,12 @@ internal sealed class MeshConverterTabAnimationPanel(
             LiveText.Bind(statusText, TextBlock.TextProperty, "AnimationPanel.ResolvingSkeleton");
             var (boneCount, probes) = await Task.Run(() =>
             {
+                if (entry.HasThps4PcShopClips && entry.Thps4PcSkater is { } actor)
+                {
+                    var shop = Thps4PcShopAnimationSource.Discover(entry, actor, token);
+                    return ((int?)shop.BoneCount, shop.Probes);
+                }
+
                 var bc = entry.SkeletonProbed
                     ? entry.SkeletonBoneCount
                     : CharacterAnimationConverter.GetSkeletonBoneCount(entry, expectedTargetRig);
@@ -692,6 +702,11 @@ internal sealed class MeshConverterTabAnimationPanel(
 
     public void SetAllChecked(bool isChecked)
     {
+        if (Character?.HasThps4PcShopClips == true)
+        {
+            return;
+        }
+
         foreach (var anim in Animations)
         {
             if (anim.MatchesSkeleton)
@@ -713,6 +728,12 @@ internal sealed class MeshConverterTabAnimationPanel(
             return;
         }
 
+        if (Character.HasThps4PcShopClips)
+        {
+            RefreshExportActions();
+            return;
+        }
+
         RebuildList();
         UpdateStatus(EffectiveAnimationBoneCount);
     }
@@ -722,6 +743,11 @@ internal sealed class MeshConverterTabAnimationPanel(
         if (!HasRequiredSourceRig)
         {
             return [];
+        }
+
+        if (Character?.HasThps4PcShopClips == true)
+        {
+            return ActiveEntry is { MatchesSkeleton: true } active ? [active.Probe] : [];
         }
 
         return Animations
@@ -880,7 +906,22 @@ internal sealed class MeshConverterTabAnimationPanel(
             });
         }
 
-        var hasMatching = Animations.Any(a => a.MatchesSkeleton);
+        RefreshExportActions();
+    }
+
+    internal void RefreshShopExportActions()
+    {
+        if (Character?.HasThps4PcShopClips == true)
+        {
+            RefreshExportActions();
+        }
+    }
+
+    private void RefreshExportActions()
+    {
+        var hasMatching = Character?.HasThps4PcShopClips == true
+            ? ActiveEntry is { MatchesSkeleton: true }
+            : Animations.Any(a => a.MatchesSkeleton);
         exportGlbButton.IsEnabled = hasMatching && HasRequiredSourceRig;
         exportBlendButton.IsEnabled = hasMatching && HasRequiredSourceRig
                                                   && blendExportAvailable();
@@ -1115,7 +1156,7 @@ internal sealed class MeshConverterTabAnimationPanel(
     // two ids, so like the N64 and GBA routes there is no external bank to add.
     private static bool IsEmbeddedOnly(MeshFileEntry character)
         => character.IsN64Model || character.IsGbaModel || character.IsNdsGeometry
-           || character.HasAuthoredPspCutAnimationRig;
+           || character.HasAuthoredPspCutAnimationRig || character.HasThps4PcShopClips;
 
     private void ApplyOperationControlState(bool operationActive)
     {
@@ -1131,6 +1172,12 @@ internal sealed class MeshConverterTabAnimationPanel(
         chooseSourceRigButton.IsEnabled = state.ChooseSourceRigEnabled;
         chooseArchiveSourceRigButton.IsEnabled = state.ChooseArchiveSourceRigEnabled;
         clearSourceRigButton.IsEnabled = state.ClearSourceRigEnabled;
+        var bulkVisibility = Character?.HasThps4PcShopClips == true
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+        bankControls.Visibility = bulkVisibility;
+        showAllCheckBox.Visibility = bulkVisibility;
+        oneShotCheckBox.Visibility = bulkVisibility;
     }
 
 }

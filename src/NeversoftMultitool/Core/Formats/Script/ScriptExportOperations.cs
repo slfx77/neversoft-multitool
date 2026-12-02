@@ -2,7 +2,7 @@ using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool.Core.Formats.Script;
 
-/// <summary>Registers the existing QB and TRG export implementation for single-item and sequential batch execution.</summary>
+/// <summary>Registers script export for single-item and sequential batch execution.</summary>
 internal static class ScriptExportOperations
 {
     /// <summary>The invariant single-script executable identifier, independent of existing CLI command names.</summary>

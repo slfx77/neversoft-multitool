@@ -34,7 +34,7 @@ On Windows, `mesh-render pro_hawk.skin.ps3 -o previews` renders the Project 8 sk
 
 ## Project 8 PlayStation 3 Skate Park
 
-The PS3 level script names `Z_Cretepark` “Skate Park”. Run `mesh level "<PS3 install>"` to list the supported park. NMT reads the main scene, geometry and texture banks from `DATA/ZONES/z_cretepark.pak.ps3` and its sibling `z_cretepark_vram.pak.ps3`. It also accepts the primary package as the input.
+The PS3 level script names `Z_Cretepark` “Skate Park” and `Z_Ghetto` “Slums” and lists `Z_Skateshop` by its internal name. Run `mesh level "<PS3 install>"` to list these three scenes. NMT reads each main scene and texture dictionary from its own primary package and the associated geometry and texture pixels from its sibling VRAM package under `DATA/ZONES`. It also accepts each primary package directly.
 
 ```powershell
 NeversoftMultitool mesh level "<PS3 install>" "Skate Park" --format blend -o out
@@ -42,7 +42,29 @@ NeversoftMultitool mesh level "<PS3 install>" "Skate Park" --format glb -o out
 NeversoftMultitool mesh-render "<PS3 install>" --level "Skate Park" --azimuth 35 --elevation 35 --size 960 -o previews
 ```
 
-The Windows PNG preview, Blender export and GLB export use the terrain’s original geometry, vertex colors and primary diffuse textures. The park has 30,143 exported triangles and 108 distinct diffuse images. The `.blend` opens with the neighborhood and concrete park framed together. Terrain layer blending, foliage transparency, console lighting, sky and gameplay objects remain open. The material metadata preserves the other source samplers.
+The Windows PNG preview, Blender export and GLB export use the terrain’s original geometry, vertex colors and primary diffuse textures. The park has 30,143 exported triangles. Reading the scene texture slot separately from the RSX sampler unit corrects two bindings that selected normal maps as diffuse and brings the source diffuse count to 106. The corrected preview awaits a fresh render. The `.blend` opens with the neighborhood and concrete park framed together. Terrain layer blending, foliage transparency, console lighting, sky and gameplay objects remain open. The material metadata preserves the other source samplers.
+
+## Project 8 PlayStation 3 Slums
+
+`mesh level "<PS3 install>" "Slums" --format glb -o out` selects the original `z_ghetto` scene. Four techniques verified against the retail PS3 material library and shader instructions supply the original diffuse sampler, UVs and tiling for 11 Slums materials. The Windows offscreen renderer produced a base-diffuse preview from the original package. Layered terrain, reflections, lighting and shadows still need renderer support.
+
+## Project 8 PlayStation 3 Skate Shop
+
+`mesh level "<PS3 install>" Z_Skateshop --format glb -o out` selects the scene named in the retail level script. Its 929 source draws use 42 distinct primary diffuse textures from the paired packages. Fifteen additional techniques have verified diffuse slots, UV sets and tiling. The Windows offscreen renderer opened the scene. Khronos glTF Validator reported zero errors and zero warnings for its GLB. Layered materials, reflections, lighting and shadows remain open.
+
+Cartoon and Funpark still need water and animated materials. The retail shader and
+material tables leave 32 Cartoon draws and 10 Funpark draws outside the
+base-diffuse preview after accounting for the verified static bindings. The water
+materials have no base-diffuse sampler.
+
+The original Wibbler technique 2 offsets UV1 with eight material parameters.
+For each axis it reads the `.X` lanes for velocity, amplitude, frequency and phase,
+in that order. It computes `raw = t * velocity + amplitude * sin(t * frequency + phase)`
+and adds `sign(raw) * 8 * frac(abs(raw) / 8)` to the coordinate. The diffuse
+sample uses that result. Its mask uses UV2 and multiplies the vertex-modulated
+alpha by the mask's red channel. The PS3 shader reads `t` from `g_Time.x`.
+The game clock upload still needs verification. As a signed-wrap check, supplied
+shader time 4.25 gives Funpark material `FC80E803` a V offset of −0.5.
 
 ## Project 8 Xbox 360 Skate Park
 
@@ -60,6 +82,13 @@ and found 13 editable Shader Editor frames with packed source images, UV0,
 vertex colors, and the authored color multiplier. Their outputs are available
 for editing, and the base surface remains connected. The Windows Levels
 browser check remains pending.
+
+The `VertexColorOnly` materials cover 41 of the 901 source draws and bind
+seven images. The Blender export retains each image's complete 24-byte Xenos
+fetch descriptor with its decoded base image. All seven stored descriptors
+declare unsigned RGBA, repeat addressing, point filters and packed mip chains.
+The material library declares three sampler overrides whose effective values
+still need verification. [Xenia fetch layout](https://github.com/xenia-project/xenia/blob/master/src/xenia/gpu/xenos.h#L1114)
 
 For the 13 `VertexColorOnly` materials in the main scene, the Xbox shader
 samples the original diffuse image using UV0 and multiplies it by vertex
@@ -222,6 +251,8 @@ The Windows retail shop has 18 named appearances. Steve Caballero's `caballero` 
 Select **Eddie** in Models or use the roster ID `eddie` in the same commands. Eddie uses the Default board with his own deck artwork and Generic 9 griptape. His skin follows the game's per-joint proportions, and the assembled actor and board use the shop's 1.2× scale.
 
 Select **Daisy** in Models or use her original roster ID, `jenna`. Her shop outfit includes the tube top, shorts, high heels and Banana board. The shorts hide the underlying body triangles specified by the game. The shop enables her shoes and uses several idle sequences. The gallery uses `Idle_JennaPose1`, one of the standalone poses in that sequence.
+
+Use `mesh skater "<game folder>" jenna --list-shop-animations` to list Daisy's five supported shop clips. Add `--shop-animation Idle_JennaBend --format blend -o "<output>"` to export the selected action. Blender reopened the file with 50 editable source joints, hidden outfit bindings and an active action that moves the weighted mesh. Choose `--format glb` for the independent GLB export.
 
 ## THPS4 Windows skinned animation export
 

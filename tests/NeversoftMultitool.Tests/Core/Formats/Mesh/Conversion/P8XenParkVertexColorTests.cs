@@ -28,6 +28,32 @@ public sealed class P8XenParkVertexColorTests(TestPaths paths)
     }
 
     [CorpusFact]
+    public void TrainingRetainsOriginalTextureWhenTheDrawHasNoUv0()
+    {
+        var install = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Project 8 (2006-11-7, X360 - Final)");
+        Assert.SkipWhen(P8XenParkSource.FindPackage(install) is null, "Retail Project 8 Xbox 360 is unavailable.");
+        var token = TestContext.Current.CancellationToken;
+        var park = Assert.Single(P8XenParkSource.FindCatalog(install, token), park => park.Zone == "z_training");
+        using var file = ArchiveFileSystem.TryOpen(park.Package);
+        Assert.NotNull(file);
+        var backend = ArchiveAssetBackend.TryBorrowLegacy(file);
+        Assert.NotNull(backend);
+        var main = P8XenParkSource.FindMain(backend, token);
+        Assert.NotNull(main);
+        var document = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = main, FileName = main.EntryName, OutputStem = park.Zone,
+            SourceKind = ModelSourceKind.XbxScene, CancellationToken = token
+        });
+        var inputs = Assert.Single(document.Materials.Select(material => material.P8XenVertexColor),
+            value => value?.MaterialChecksum == 0x29D52799);
+        Assert.NotNull(inputs);
+        Assert.False(inputs.HasAuthoredUv0);
+        Assert.Equal(0x281566A3u, inputs.TextureChecksum);
+        Assert.NotEmpty(inputs.Image.Pixels!);
+    }
+
+    [CorpusFact]
     public void OriginalParkExportsEditableInputsFromItsOwnBankAndKeepsTheActiveSurface()
     {
         var install = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Project 8 (2006-11-7, X360 - Final)");
@@ -68,6 +94,11 @@ public sealed class P8XenParkVertexColorTests(TestPaths paths)
         var layer = materials[index].GetProperty("P8XenVertexColor");
         Assert.Equal("89B10679", layer.GetProperty("MaterialChecksum").GetString());
         Assert.Equal("F8D3475F", layer.GetProperty("TextureChecksum").GetString());
+        Assert.True(layer.GetProperty("HasAuthoredUv0").GetBoolean());
+        const string expectedFetch = "8200000200000052001FE0FF00000D10000001C000000A00";
+        var inputs = Assert.IsType<P8XenParkVertexColorInputs>(document.Materials[index].P8XenVertexColor);
+        Assert.Equal(expectedFetch, Convert.ToHexString(inputs.TextureFetch.Span));
+        Assert.Equal(expectedFetch, layer.GetProperty("TextureFetch").GetString());
         var color = Assert.Single(original[index].NextGenXen!.PixelProperties);
         Assert.Equal(new[] { color.X, color.Y, color.Z, color.W },
             layer.GetProperty("Pass0Color").EnumerateArray().Select(c => c.GetSingle()).ToArray());

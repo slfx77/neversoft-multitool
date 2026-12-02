@@ -55,10 +55,11 @@ internal sealed class MeshConverterTabAnimationExporter(
         // archive handles beneath the eventual deferred decode.
         await using var sourceOwner = new MediaInputOwner(await acquireSourceLeasesAsync(animations));
 
-        var characterStem = MeshConverterTabFileScanner.StripCompoundExtension(character.FileName);
+        var shop = GetShopSource(character, animations);
+        var outputName = SuggestedOutputName(character, shop);
         var retainedXbxTargetRig = character.XbxSkeletonSelection;
         var outputPath = await status.PickSaveFileAsync(
-            Path.GetFileName(characterStem), status.Localization.Language.Catalog.GetString("Models.Export.FileType.Glb"),
+            outputName, status.Localization.Language.Catalog.GetString("Models.Export.FileType.Glb"),
             [".glb"], CancellationToken.None);
         if (isDisposed() || outputPath == null)
         {
@@ -84,7 +85,8 @@ internal sealed class MeshConverterTabAnimationExporter(
                     visibilityOverrides,
                     animationSourceRig,
                     oneShot,
-                    retainedXbxTargetRig),
+                    retainedXbxTargetRig,
+                    operation.Token),
                 operation.Token);
 
             if (result.GlbBytes == null)
@@ -102,7 +104,8 @@ internal sealed class MeshConverterTabAnimationExporter(
 
             await ModelExportService.PublishGlbBytesAsync(outputPath, result.GlbBytes,
                 validateBeforePublish: () => TransactionalOutputFile.RejectSourceAliases(
-                    outputPath, character.Source.FileSystemPath), cancellationToken: operation.Token);
+                    outputPath, shop?.ProtectedInputs() ?? [character.Source.FileSystemPath]),
+                cancellationToken: operation.Token);
             if (!operation.TrySetSuccessStatusResource("Status.MeshAnimationExported",
                     animations.Count, Path.GetFileName(outputPath)))
             {
@@ -152,10 +155,11 @@ internal sealed class MeshConverterTabAnimationExporter(
 
         await using var sourceOwner = new MediaInputOwner(await acquireSourceLeasesAsync(animations));
 
-        var characterStem = MeshConverterTabFileScanner.StripCompoundExtension(character.FileName);
+        var shop = GetShopSource(character, animations);
+        var outputName = SuggestedOutputName(character, shop);
         var retainedXbxTargetRig = character.XbxSkeletonSelection;
         var outputPath = await status.PickSaveFileAsync(
-            Path.GetFileName(characterStem), status.Localization.Language.Catalog.GetString("Models.Export.FileType.Blender"),
+            outputName, status.Localization.Language.Catalog.GetString("Models.Export.FileType.Blender"),
             [".blend"], CancellationToken.None);
         if (isDisposed() || outputPath == null)
         {
@@ -192,7 +196,8 @@ internal sealed class MeshConverterTabAnimationExporter(
                     visibilityOverrides,
                     animationSourceRig,
                     oneShot,
-                    retainedXbxTargetRig);
+                    retainedXbxTargetRig,
+                    operation.Token);
                 if (document == null)
                 {
                     throw new InvalidOperationException(error ?? "Convert failed.");
@@ -203,6 +208,7 @@ internal sealed class MeshConverterTabAnimationExporter(
                     OutputDirectory = outputDir,
                     Format = MeshOutputFormat.Blend,
                     OutputStem = outputStem,
+                    ProtectedSourcePaths = shop?.ProtectedInputs() ?? [],
                     CancellationToken = operation.Token
                 });
             }, operation.Token);
@@ -235,6 +241,17 @@ internal sealed class MeshConverterTabAnimationExporter(
             operation.Complete();
         }
     }
+
+    private static Thps4PcShopAnimationSource? GetShopSource(
+        MeshFileEntry character, IReadOnlyList<AnimationProbe> animations) =>
+        animations is [{ Source: Thps4PcShopAnimationSource source }] && ReferenceEquals(source.Character, character)
+            ? source
+            : null;
+
+    private static string SuggestedOutputName(MeshFileEntry character, Thps4PcShopAnimationSource? shop) =>
+        shop is not null
+            ? $"{character.NamedSkaterId}__{shop.Clip.Name}"
+            : Path.GetFileName(MeshConverterTabFileScanner.StripCompoundExtension(character.FileName));
 
     /// <summary>Retains unfinished writers and selected animation leases before the workflow projects or reports failure.</summary>
     /// <param name="failure">The original processing or cancellation failure with fully published retirement markers.</param>

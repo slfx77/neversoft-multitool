@@ -448,6 +448,17 @@ internal sealed class MeshConverterTabBatchRunner(
             Directory.CreateDirectory(directory);
             native = selectedActor.Take();
         }
+        else if (entry.IsPakWorldzone && (includeLevelObjects || !entry.HasSupportedLevelObjectCompanion) &&
+                 (!includeCollision || !entry.HasSupportedCollisionOverlayCompanion))
+        {
+            // The admitted export lease owns this exact PAK or archive occurrence through the render.
+            var source = entry.Source;
+            var protectedInput = source.FileSystemPath ?? (source as ArchiveAssetSource)?.Backend.ArchivePath;
+            var scene = new Ps2WorldzoneNativeSource(source).Prepare(timeOfDay, worldScale, visibility, token: token);
+            ThawWorldzonePngCapture.Write(scene, directory, stem, [protectedInput], size, azimuth, elevation,
+                objectReview, onPublished, token);
+            return true;
+        }
         else
         {
             var nativeCourse = entry.IsDownhillJamCourse || entry.DhjLevel is not null;

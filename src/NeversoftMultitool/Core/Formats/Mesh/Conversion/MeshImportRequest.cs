@@ -25,6 +25,7 @@ public sealed class MeshImportRequest
     public string? Thps3SkaterId { get; init; }
     internal Thps4Ps2ShopSelection? Thps4Ps2Skater { get; init; }
     internal Thps4PcSkaterCatalog.Entry? Thps4PcSkater { get; init; }
+    internal string? Thps4PcShopClip { get; init; }
     internal ThawXenSkaterCatalog.Entry? ThawXenSkater { get; init; }
     internal P8SkaterCatalog.Entry? P8Skater { get; init; }
     internal Thug2XbxSkaterSelection? Thug2Skater { get; init; }

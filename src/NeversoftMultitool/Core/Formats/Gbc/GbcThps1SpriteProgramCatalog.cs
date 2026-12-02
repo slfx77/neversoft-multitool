@@ -11,6 +11,14 @@ public sealed class GbcThps1SpriteProgramCatalog
     public const int CommandCount = 872;
     public const int ProgramRegionBytes = 1709;
 
+    private const int RomBytes = 1024 * 1024;
+    private const int DispatcherAddress = 0x2C7C;
+    private const int DispatchTableAddress = 0x2F5B;
+    private const int DispatcherWindowBytes = DispatchTableAddress + 72 - DispatcherAddress;
+    private const int RootTableAddress = 0x5479;
+    private const int ProgramWindowOffset = 0x4000 + RootTableAddress;
+    private const int ProgramWindowBytes = 0x5BDE - RootTableAddress;
+
     // Scope: All source-owned general object programs. Structural control paths assume external consumers are
     // ready; actor selection, applied artwork, physics, sound and call timing are separate boundaries
 
@@ -42,15 +50,16 @@ public sealed class GbcThps1SpriteProgramCatalog
     private readonly Dictionary<ushort, Command> _commands;
     private readonly Dictionary<Source, byte[]> _sources = [];
 
-    private GbcThps1SpriteProgramCatalog(byte[] rom, CancellationToken token)
+    private GbcThps1SpriteProgramCatalog(ReadOnlyMemory<byte> dispatcher, ReadOnlyMemory<byte> program,
+        CancellationToken token)
     {
-        RootTable = Register(2, 0x5479, SelectorCount * 2);
+        RootTable = Register(2, RootTableAddress, SelectorCount * 2);
         ProgramRegion = Register(2, 0x5529, ProgramRegionBytes);
-        DispatchTable = Register(0, 0x2F5B, 72);
+        DispatchTable = Register(0, DispatchTableAddress, 72);
         TimerRootTable = Register(2, 0x5BD6, 2);
         TimerProgram = Register(2, 0x5BD8, 6);
-        Dispatcher = Register(0, 0x2C7C, 0x2F5B - 0x2C7C);
-        var roots = Enumerable.Range(0, SelectorCount).Select(i => Word(rom, RootTable.RomOffset + i * 2)).ToArray();
+        Dispatcher = Register(0, DispatcherAddress, DispatchTableAddress - DispatcherAddress);
+        var roots = Enumerable.Range(0, SelectorCount).Select(i => Word(program.Span, i * 2)).ToArray();
         if (roots.Count(value => value == 0) != 1 || roots.Where(value => value != 0).Min() != 0x5529)
         {
             throw new InvalidDataException("THPS1 program root extent differs");
@@ -73,7 +82,7 @@ public sealed class GbcThps1SpriteProgramCatalog
                 throw new InvalidDataException("THPS1 program target is outside source ownership");
             }
 
-            var opcode = rom[0x4000 + pc];
+            var opcode = program.Span[pc - RootTableAddress];
             if ((opcode & 1) != 0 || opcode >= 72)
             {
                 throw new InvalidDataException("Invalid THPS1 program opcode");
@@ -99,7 +108,7 @@ public sealed class GbcThps1SpriteProgramCatalog
             _commands.Add(pc, new Command(pc, opcode, name, Register(2, pc, operands + 1)));
             if (opcode is 4 or 8)
             {
-                AddEdge(Word(rom, 0x4001 + pc));
+                AddEdge(Word(program.Span, pc + 1 - RootTableAddress));
             }
 
             if (opcode is not (0 or 6 or 8 or 14))
@@ -123,7 +132,7 @@ public sealed class GbcThps1SpriteProgramCatalog
         StaticEdges = edges.OrderBy(edge => edge.Source).ThenBy(edge => edge.Target).ToList().AsReadOnly();
         Handlers = Array.AsReadOnly(CommandTypes.Select((type, i) =>
         {
-            if (Word(rom, DispatchTable.RomOffset + i * 2) != HandlerAddresses[i])
+            if (Word(dispatcher.Span, DispatchTableAddress - DispatcherAddress + i * 2) != HandlerAddresses[i])
             {
                 throw new InvalidDataException("THPS1 dispatch handler differs");
             }
@@ -133,7 +142,7 @@ public sealed class GbcThps1SpriteProgramCatalog
         }).ToArray());
         Programs = Array.AsReadOnly(roots.Select((address, index) =>
         {
-            var pointer = Register(2, 0x5479 + index * 2, 2);
+            var pointer = Register(2, RootTableAddress + index * 2, 2);
             if (address == 0)
             {
                 return new Program(index, pointer, address, "null", [], []);
@@ -213,7 +222,9 @@ public sealed class GbcThps1SpriteProgramCatalog
         Source Register(byte bank, int address, int length)
         {
             var offset = bank * 16384 + address - (bank == 0 ? 0 : 0x4000);
-            var bytes = rom.AsSpan(offset, length).ToArray();
+            var bytes = bank == 0
+                ? dispatcher.Span.Slice(address - DispatcherAddress, length).ToArray()
+                : program.Span.Slice(address - RootTableAddress, length).ToArray();
             var source = new Source(bank, (ushort)address, offset, length,
                 Convert.ToHexStringLower(SHA256.HashData(bytes)));
             _sources.TryAdd(source, bytes);
@@ -237,7 +248,7 @@ public sealed class GbcThps1SpriteProgramCatalog
     public static GbcThps1SpriteProgramCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (rom.Length != 1048576)
+        if (rom.Length != RomBytes)
         {
             throw new InvalidDataException("Unsupported THPS1 cartridge size");
         }
@@ -248,7 +259,58 @@ public sealed class GbcThps1SpriteProgramCatalog
             throw new InvalidDataException("Unverified THPS1 cartridge identity");
         }
 
-        return new GbcThps1SpriteProgramCatalog(copy, token);
+        return new GbcThps1SpriteProgramCatalog(copy.AsMemory(DispatcherAddress, DispatcherWindowBytes),
+            copy.AsMemory(ProgramWindowOffset, ProgramWindowBytes), token);
+    }
+
+    /// <summary>Validates the original cartridge from the borrowed stream and retains only its program sources.</summary>
+    internal static GbcThps1SpriteProgramCatalog LoadFrom(Stream rom, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(rom);
+        token.ThrowIfCancellationRequested();
+        if (rom.CanSeek && rom.Length - rom.Position != RomBytes)
+        {
+            throw new InvalidDataException("Unsupported THPS1 cartridge size");
+        }
+
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var dispatcher = new byte[DispatcherWindowBytes];
+        var program = new byte[ProgramWindowBytes];
+        var buffer = new byte[16 * 1024];
+        var position = 0;
+
+        HashThrough(DispatcherAddress);
+        ReadAndHash(dispatcher);
+        HashThrough(ProgramWindowOffset);
+        ReadAndHash(program);
+        HashThrough(RomBytes);
+        token.ThrowIfCancellationRequested();
+        if (rom.ReadByte() != -1)
+        {
+            throw new InvalidDataException("Unsupported THPS1 cartridge size");
+        }
+        if (Convert.ToHexStringLower(hash.GetHashAndReset()) != SupportedSha256)
+        {
+            throw new InvalidDataException("Unverified THPS1 cartridge identity");
+        }
+
+        return new GbcThps1SpriteProgramCatalog(dispatcher, program, token);
+
+        void HashThrough(int end)
+        {
+            while (position < end)
+            {
+                ReadAndHash(buffer.AsSpan(0, Math.Min(end - position, buffer.Length)));
+            }
+        }
+
+        void ReadAndHash(Span<byte> destination)
+        {
+            token.ThrowIfCancellationRequested();
+            rom.ReadExactly(destination);
+            hash.AppendData(destination);
+            position += destination.Length;
+        }
     }
 
     public Command GetCommand(ushort address)

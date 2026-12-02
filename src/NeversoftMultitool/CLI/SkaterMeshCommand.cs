@@ -31,6 +31,14 @@ internal static class SkaterMeshCommand
         {
             Description = CliHelp.Get("CLI.MeshSkater.ListGbaAnimations")
         };
+        var shopAnimation = new Option<string?>("--shop-animation")
+        {
+            Description = CliHelp.Get("CLI.MeshSkater.ShopAnimation")
+        };
+        var listShopAnimations = new Option<bool>("--list-shop-animations")
+        {
+            Description = CliHelp.Get("CLI.MeshSkater.ListShopAnimations")
+        };
         var destination = new Option<string>("-o", "--output")
         {
             Description = CliHelp.Get("CLI.Help.MeshCommand.Create.outputOption.Help"),
@@ -44,11 +52,14 @@ internal static class SkaterMeshCommand
         command.Options.Add(blender);
         command.Options.Add(gbaAnimation);
         command.Options.Add(listGbaAnimations);
+        command.Options.Add(shopAnimation);
+        command.Options.Add(listShopAnimations);
         command.SetAction((parsed, token) =>
         {
             using var localization = CliHelp.Use(catalog);
             var options = new ExportOptions(parsed.GetValue(destination)!, parsed.GetValue(format),
-                parsed.GetValue(blender), parsed.GetValue(gbaAnimation), parsed.GetValue(listGbaAnimations));
+                parsed.GetValue(blender), parsed.GetValue(gbaAnimation), parsed.GetValue(listGbaAnimations),
+                parsed.GetValue(shopAnimation), parsed.GetValue(listShopAnimations));
             return Task.FromResult(Export(parsed.GetValue(profile)!, parsed.GetValue(id), options,
                 parsed.InvocationConfiguration, token));
         });
@@ -94,12 +105,12 @@ internal static class SkaterMeshCommand
     }
 
     private sealed record ExportOptions(string Destination, string? Format, string? Blender,
-        int? GbaAnimation, bool ListGbaAnimations);
+        int? GbaAnimation, bool ListGbaAnimations, string? ShopAnimation, bool ListShopAnimations);
 
     private static int Export(string profile, string? id, ExportOptions options,
         InvocationConfiguration invocation, CancellationToken token)
     {
-        var (destination, format, blender, gbaAnimation, listGbaAnimations) = options;
+        var (destination, format, blender, gbaAnimation, listGbaAnimations, shopAnimation, listShopAnimations) = options;
         if (id is not null && !MeshRenderCommand.IsValidSkaterId(id))
         {
             invocation.Error.WriteLine(CliHelp.Get("CLI.Console.MeshRender.InvalidSkaterId"));
@@ -113,6 +124,20 @@ internal static class SkaterMeshCommand
         try
         {
             token.ThrowIfCancellationRequested();
+            if (shopAnimation is not null || listShopAnimations)
+            {
+                if (id is null)
+                {
+                    throw new ArgumentException(CliHelp.Get("CLI.MeshSkater.ShopAnimationRequiresId"));
+                }
+                if (gbaAnimation.HasValue || listGbaAnimations || shopAnimation is not null && listShopAnimations)
+                {
+                    throw new ArgumentException(CliHelp.Get("CLI.MeshSkater.ShopAnimationSelectionConflict"));
+                }
+                Thps4PcShopAnimationCommand.Run(profile, id, shopAnimation, destination, selected,
+                    invocation.Output, WriteExport, token);
+                return 0;
+            }
             if (gbaAnimation.HasValue || listGbaAnimations)
             {
                 if (id is null)
@@ -284,14 +309,17 @@ internal static class SkaterMeshCommand
             return 1;
         }
 
-        void Write(MeshImportRequest request)
+        void Write(MeshImportRequest request) => WriteExport(request, null);
+
+        void WriteExport(MeshImportRequest request, IReadOnlyList<string?>? protectedSourcePaths)
         {
-            var stem = request.Thps4Ps2Skater?.Entry.Id ?? request.Thps4PcSkater?.Id
+            var stem = request.Thps4PcShopClip is not null ? request.OutputStem :
+                request.Thps4Ps2Skater?.Entry.Id ?? request.Thps4PcSkater?.Id
                 ?? request.Thug2Skater?.Profile.Id ?? request.ThawXenSkater?.Id ?? request.P8Skater?.Id
                 ?? request.NdsSkater?.Id ?? request.PspRemixSkater?.Id
                 ?? (request.SourceKind == ModelSourceKind.GbaModel ? request.OutputStem : null);
             MeshExportCliOptions.ExportRequest(request, destination, selected, blender, token, exportStem: stem,
-                onPublished: ReportPublished);
+                onPublished: ReportPublished, protectedSourcePaths: protectedSourcePaths);
         }
 
         void WriteGbaClip(GbaSkaterRoster.Entry rider, int clip)

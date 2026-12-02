@@ -2075,15 +2075,16 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
         var stem = MeshConverterTabFileScanner.StripCompoundExtension(entry.FileName)
                    + view.StemSuffix;
-        var previewGlb = !entry.IsDownhillJamCourse && ReferenceEquals(entry, selected) && _preview is not null
+        var requiresEntryRebuild = MeshGuiRenderPolicy.RequiresEntryRebuild(
+            entry.IsPakWorldzone, entry.HasSupportedLevelObjectCompanion,
+            entry.SupportsExplicitXbxSkeleton, entry.HasSupportedCollisionOverlayCompanion);
+        var previewGlb = !requiresEntryRebuild && !entry.IsDownhillJamCourse &&
+            ReferenceEquals(entry, selected) && _preview is not null
             ? await _preview.GetCaptureGlbAsync() : null;
         if (_disposed)
         {
             return;
         }
-        var requiresEntryRebuild = MeshGuiRenderPolicy.RequiresEntryRebuild(
-            entry.IsPakWorldzone, entry.HasSupportedLevelObjectCompanion,
-            entry.SupportsExplicitXbxSkeleton, entry.HasSupportedCollisionOverlayCompanion);
         var target = await status.PickSaveFileAsync(
             Path.GetFileName(stem), "PNG image", [".png"], CancellationToken.None);
         if (_disposed || target == null)
@@ -2094,9 +2095,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         var dir = Path.GetDirectoryName(target) ?? ".";
         var saveStem = Path.GetFileNameWithoutExtension(target);
 
-        // A worldzone or level-object companion has to be rebuilt with export
-        // settings rather than reusing the preview GLB.
-        if (requiresEntryRebuild || previewGlb is not { Length: > 0 } glb)
+        if (previewGlb is not { Length: > 0 } glb)
         {
             await _batchRunner.RenderPngEntryAsync(
                 entry, dir, saveStem, size, azimuth, elevation, false,

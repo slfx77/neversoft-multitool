@@ -28,6 +28,7 @@ public sealed class ProgramCommandRegistryTests
         "zodiac-fonts",
         "gbc-bitmaps",
         "gbc-sprites",
+        "gbc-programs",
         "gbc-generic-sprites",
         "gbc-sprite-animation",
         "gbc-sprite-oam",

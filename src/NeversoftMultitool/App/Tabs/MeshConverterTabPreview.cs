@@ -638,7 +638,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     {
         token.ThrowIfCancellationRequested();
         var (document, error) = CharacterAnimationConverter.BuildDocument(character, [animation], visibility,
-            animationSourceRig, oneShot, retainedXbxTargetRig);
+            animationSourceRig, oneShot, retainedXbxTargetRig, token);
         token.ThrowIfCancellationRequested();
         if (document is null)
         {
@@ -646,6 +646,19 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                 $"{character.FormatDisplay} | {animation.DisplayName} | {animation.DurationSec:0.00} s | 0 triangles");
         }
         string? unsupportedReason = null;
+        if (preferNative && character.HasThps4PcShopClips &&
+            MeshConverterTabFileConverter.GetNativeSourceIdentity(character) is { } shopIdentity &&
+            XbxShopSkaterSceneAdapter.TryAdapt(document, shopIdentity, out var shopScene, out unsupportedReason, token))
+        {
+            return new MeshPreviewResult(null, document.TriangleCount, document.VisibilityGroups.ToArray(),
+                "Preview build returned no geometry.",
+                $"{character.FormatDisplay} | {animation.DisplayName} | {animation.DurationSec:0.00} s | " +
+                $"{document.TriangleCount:N0} triangles")
+            {
+                SharedScene = shopScene,
+                SourceDocument = document
+            };
+        }
         if (preferNative && character.IsRwDff &&
             MeshConverterTabFileConverter.GetNativeSourceIdentity(character) is { } dffIdentity &&
             DffSkinnedSceneAdapter.TryAdaptForNativePreview(document, dffIdentity,

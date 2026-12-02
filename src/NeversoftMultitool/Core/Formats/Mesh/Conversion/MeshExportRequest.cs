@@ -8,6 +8,7 @@ public sealed class MeshExportRequest
     public MeshOutputFormat Format { get; init; } = MeshOutputFormat.Glb;
     public string? OutputStem { get; init; }
     public string? BlenderHelperPath { get; init; }
+    internal IReadOnlyList<string?> ProtectedSourcePaths { get; init; } = [];
 
     public WorldzoneTimeOfDay WorldzoneTimeOfDay { get; init; } =
         WorldzoneTimeOfDay.All;

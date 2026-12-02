@@ -1,10 +1,11 @@
 using System.Text;
+using NeversoftMultitool.Core.Formats.Gbc;
 using NeversoftMultitool.Core.Formats.Qb;
 using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool.Core.Formats.Script;
 
-/// <summary>Exports QB source or TRG JSON with recoverable per-item failures and independent job cancellation.</summary>
+/// <summary>Exports script source, JSON or program listings with recoverable per-item failures and independent job cancellation.</summary>
 internal sealed class ScriptExportOperation : IExecutableOperation<ScriptExportRequest, ScriptExportOutcome>
 {
     /// <summary>The exception-data key carrying a real completed publication suppressed by this operation's existing post-write cancellation check.</summary>
@@ -76,10 +77,11 @@ internal sealed class ScriptExportOperation : IExecutableOperation<ScriptExportR
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            var (text, outcome) = request.Kind switch
+            var (write, outcome) = request.Kind switch
             {
-                ScriptAssetKind.Qb => DecompileQb(request, cancellationToken),
-                ScriptAssetKind.Trg => SerializeTrg(request, cancellationToken),
+                ScriptAssetKind.Qb => PrepareText(DecompileQb(request, cancellationToken)),
+                ScriptAssetKind.Trg => PrepareText(SerializeTrg(request, cancellationToken)),
+                ScriptAssetKind.GbcThps1 => PrepareGbcThps1Listing(request, cancellationToken),
                 _ => throw new ArgumentOutOfRangeException(nameof(request), request.Kind, "Unsupported script kind.")
             };
 
@@ -91,8 +93,7 @@ internal sealed class ScriptExportOperation : IExecutableOperation<ScriptExportR
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            var publication = await _publish(request.OutputPath,
-                (output, token) => WriteTextAsync(output, text, token), cancellationToken).ConfigureAwait(false);
+            var publication = await _publish(request.OutputPath, write, cancellationToken).ConfigureAwait(false);
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -134,6 +135,25 @@ internal sealed class ScriptExportOperation : IExecutableOperation<ScriptExportR
             }
             return new ScriptExportOutcome(false, error.Message);
         }
+    }
+
+    private static (Func<Stream, CancellationToken, Task> Write, ScriptExportOutcome Outcome) PrepareText(
+        (string Text, ScriptExportOutcome Outcome) result) =>
+        ((output, token) => WriteTextAsync(output, result.Text, token), result.Outcome);
+
+    private static (Func<Stream, CancellationToken, Task> Write, ScriptExportOutcome Outcome) PrepareGbcThps1Listing(
+        ScriptExportRequest request, CancellationToken cancellationToken)
+    {
+        var catalog = request.ParsedGbcThps1 ?? ScriptAssetParser.ParseGbcThps1(request.Source, cancellationToken);
+        return ((output, token) => WriteGbcThps1ListingAsync(output, catalog, token), new ScriptExportOutcome(true));
+    }
+
+    private static async Task WriteGbcThps1ListingAsync(Stream output, GbcThps1SpriteProgramCatalog catalog,
+        CancellationToken cancellationToken)
+    {
+        await using var writer = new StreamWriter(output, new UTF8Encoding(false, true), 1024, leaveOpen: true);
+        GbcThps1ProgramListing.Write(writer, catalog, null, cancellationToken);
+        await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Writes the existing complete text through a bounded encoder without changing its characters or line endings.</summary>

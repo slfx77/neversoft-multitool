@@ -10,7 +10,7 @@ namespace NeversoftMultitool;
 internal static class Ps3ParkRows
 {
     internal static bool IsPrimary(string name) =>
-        Path.GetFileName(name).Equals(P8Ps3ParkSource.PrimaryName, StringComparison.OrdinalIgnoreCase) ||
+        P8Ps3ParkSource.TryGetPark(Path.GetFileName(name), out _, out _) ||
         ProvingGroundPs3ParkSource.TryGetRegion(Path.GetFileName(name), out _, out _) ||
         ProvingGroundPs3PropSource.IsPackage(name);
 
@@ -90,8 +90,11 @@ internal static class Ps3ParkRows
                 {
                     using var park = P8Ps3ParkSource.ReadFolderPackage(package, owner, token);
                     if (park?.Main is ArchiveAssetSource source)
+                    {
                         AddRow(source, Project8Ps3ParkSceneFile.Parse(source.ReadBytes(), park.GeometryVram.ReadBytes(), token),
-                            P8Ps3ParkSource.Name, false);
+                            park.ParkName, false);
+                        represented.Add(identity);
+                    }
                 }
             }
             catch (Exception failure) when (ArchiveFileSystem.IsUnmarkedInputFailure(failure) &&

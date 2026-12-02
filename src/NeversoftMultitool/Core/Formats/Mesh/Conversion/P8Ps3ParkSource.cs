@@ -1,29 +1,104 @@
 // SPDX-License-Identifier: 0BSD
+using System.Diagnostics.CodeAnalysis;
 using NeversoftMultitool.Core.Formats.Archives;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Retains Skate Park's original PS3 scene and its exact paired VRAM and texture resources.</summary>
-internal sealed class P8Ps3ParkSource(Ps3ParkPackage resources) : IDisposable
+/// <summary>Retains an original Project 8 PS3 park and its paired geometry and texture resources.</summary>
+internal sealed class P8Ps3ParkSource : IDisposable
 {
-    internal const string Name = "Skate Park";
-    internal const string PrimaryName = "z_cretepark.pak.ps3";
-    private static readonly Ps3ParkPackage.Profile Profile = new(Name, "z_cretepark", 0x7EA7357B, null,
-        0, 0x3C828389, 0x1CD4C0A7, ".mdl.ps3");
+    private static readonly Ps3ParkPackage.Profile[] Profiles =
+    [
+        new("Skate Park", "z_cretepark", 0x7EA7357B, null, 0, 0x3C828389, 0x1CD4C0A7, ".mdl.ps3"),
+        new("Slums", "z_ghetto", 0x7EA7357B, 0x262CFA5A, 0, 0x3C828389, 0x1CD4C0A7, ".mdl.ps3")
+        {
+            ParkResources = new(0x81EDFE08, 0x3540620C, 0xE002BF9A)
+        },
+        new("Z_Skateshop", "z_skateshop", 0x7EA7357B, 0x687DD86F, 0, 0x3C828389, 0x1CD4C0A7, ".mdl.ps3")
+        {
+            ParkResources = new(0xCFBCDC3D, 0x7B114039, 0xAE539DAF)
+        }
+    ];
 
-    internal AssetSource Main => resources.Main;
-    internal AssetSource GeometryVram => resources.GeometryVram;
-    internal AssetSource Textures => resources.Textures;
-    internal AssetSource TextureVram => resources.TextureVram
+    private readonly Ps3ParkPackage _resources;
+
+    private P8Ps3ParkSource(Ps3ParkPackage.Profile profile, Ps3ParkPackage resources)
+    {
+        ParkName = profile.Name;
+        Zone = profile.Zone;
+        _resources = resources;
+    }
+
+    internal string ParkName { get; }
+    internal string Zone { get; }
+    internal AssetSource Main => _resources.Main;
+    internal AssetSource GeometryVram => _resources.GeometryVram;
+    internal AssetSource Textures => _resources.Textures;
+    internal AssetSource TextureVram => _resources.TextureVram
         ?? throw new InvalidDataException("Project 8 PS3 requires the original texture VRAM.");
-    internal static string? FindPrimaryPackage(string input) => Ps3ParkPackage.FindPrimaryPackage(Profile, input);
-    internal static P8Ps3ParkSource? TryOpen(string input, CancellationToken token = default) =>
-        Wrap(Ps3ParkPackage.TryOpen(Profile, input, token));
-    internal static P8Ps3ParkSource? TryOpen(AssetSource main, CancellationToken token = default) =>
-        Wrap(Ps3ParkPackage.TryOpen(Profile, main, token));
-    internal static P8Ps3ParkSource? ReadFolderPackage(string package, ExploreSourceLifetime folder, CancellationToken token) =>
-        Wrap(Ps3ParkPackage.ReadFolderPackage(Profile, package, folder, token));
 
-    private static P8Ps3ParkSource? Wrap(Ps3ParkPackage? source) => source is null ? null : new(source);
-    public void Dispose() => resources.Dispose();
+    internal static string? FindPrimaryPackage(string input) => ResolvePackages(input)
+        .Select(static park => park.Package).FirstOrDefault();
+
+    /// <summary>Locates catalog candidates without acquiring their package owners.</summary>
+    internal static IReadOnlyList<string> FindPackages(string input) => ResolvePackages(input)
+        .Select(static park => park.Package).ToArray();
+
+    /// <summary>Identifies a catalog candidate by basename. Opening the package checks its ownership.</summary>
+    internal static bool TryGetPark(string input, [NotNullWhen(true)] out string? parkName,
+        [NotNullWhen(true)] out string? zone)
+    {
+        var profile = FindProfileByBasename(input);
+        parkName = profile?.Name;
+        zone = profile?.Zone;
+        return profile is not null;
+    }
+
+    internal static P8Ps3ParkSource? TryOpen(string input, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        var profile = ResolvePackages(input).Select(static park => park.Profile).FirstOrDefault();
+        return profile is null ? null : Wrap(profile, Ps3ParkPackage.TryOpen(profile, input, token));
+    }
+
+    internal static P8Ps3ParkSource? TryOpen(AssetSource main, CancellationToken token = default)
+    {
+        foreach (var profile in Profiles)
+        {
+            if (Ps3ParkPackage.TryOpen(profile, main, token) is { } resources)
+            {
+                return new P8Ps3ParkSource(profile, resources);
+            }
+        }
+        return null;
+    }
+
+    internal static P8Ps3ParkSource? ReadFolderPackage(string package, ExploreSourceLifetime folder, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var profile = FindProfileByBasename(package);
+        return profile is null ? null : Wrap(profile, Ps3ParkPackage.ReadFolderPackage(profile, package, folder, token));
+    }
+
+    private static Ps3ParkPackage.Profile? FindProfileByBasename(string path)
+    {
+        var basename = Path.GetFileName(path);
+        return Profiles.FirstOrDefault(profile => string.Equals(basename, profile.PrimaryName, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static IEnumerable<(Ps3ParkPackage.Profile Profile, string Package)> ResolvePackages(string input)
+    {
+        foreach (var profile in Profiles)
+        {
+            if (Ps3ParkPackage.FindPrimaryPackage(profile, input) is { } package)
+            {
+                yield return (profile, package);
+            }
+        }
+    }
+
+    private static P8Ps3ParkSource? Wrap(Ps3ParkPackage.Profile profile, Ps3ParkPackage? resources) =>
+        resources is null ? null : new P8Ps3ParkSource(profile, resources);
+
+    public void Dispose() => _resources.Dispose();
 }

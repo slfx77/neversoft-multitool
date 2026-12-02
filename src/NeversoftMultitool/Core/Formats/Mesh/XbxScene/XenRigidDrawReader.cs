@@ -23,11 +23,19 @@ internal static class XenRigidDrawReader
         var colorOffset = data[record + 0x1B];
         var mask = ReadUInt16(data, record + 0x1C);
         var tangentBytes = data[record + 0x1E];
+        var declaration = data[record + 0x1F];
+        var isProject8 = layout == XenRigidBufferLayout.Project8;
+        // Outside School's declaration carries 0x14 in this field and stores the
+        // color at 0x20, after 16 bytes between the packed normal and color.
+        var matchesAttributeOffsets = (tangentBytes is 0 or 4 or 8) && colorOffset == 16 + tangentBytes
+            || isProject8 && tangentBytes == 0x14 && mask == 0x02AA && colorOffset == 0x20;
+        var matchesUvLayout = isProject8 && mask == 0
+            ? declaration == 0x38 && uvOffset == 0 && colorOffset + 4 == stride
+            : declaration == 0x78 && mask != 0 && (mask & 0x5555) == 0 &&
+              uvOffset == colorOffset + 4 && uvOffset + 4 * BitOperations.PopCount((uint)mask) == stride;
         var indexEnd = indexHeader + BlockHeaderSize + indexCount * sizeof(ushort);
         if (ReadUInt32(data, record + 0x60) != uint.MaxValue ||
-            ReadUInt16(data, record + 0x18) != 0 || data[record + 0x1F] != 0x78 ||
-            tangentBytes is not (0 or 4 or 8) || colorOffset != 16 + tangentBytes || uvOffset != colorOffset + 4 ||
-            mask == 0 || (mask & 0x5555) != 0 || uvOffset + 4 * BitOperations.PopCount((uint)mask) != stride ||
+            ReadUInt16(data, record + 0x18) != 0 || !matchesAttributeOffsets || !matchesUvLayout ||
             vertexBytes != vertexCount * stride || vertexHeader < previousEnd ||
             vertexHeader + BlockHeaderSize + vertexBytes != indexHeader || indexEnd > data.Length)
         {
@@ -35,7 +43,7 @@ internal static class XenRigidDrawReader
         }
         var vertexAllocation = data.AsSpan((int)vertexHeader, BlockHeaderSize);
         var indexAllocation = data.AsSpan((int)indexHeader, BlockHeaderSize);
-        if (layout == XenRigidBufferLayout.Project8)
+        if (isProject8)
         {
             // The v3 allocations each repeat the strip count, in opposite byte orders.
             if (BinaryPrimitives.ReadUInt32LittleEndian(vertexAllocation) != indexCount ||
@@ -57,7 +65,7 @@ internal static class XenRigidDrawReader
         }
         previousEnd = indexEnd;
         var (vertices, extras) = NextGenRigidGeometry.ReadVertices(data, (int)vertexHeader + BlockHeaderSize, vertexCount,
-            stride, 12, colorOffset, uvOffset, mask, 2, true, token);
+            stride, 12, colorOffset, uvOffset, mask, 2, true, token, extendedRangeHalf: isProject8);
         var center = ReadVec3(data, record);
         var radius = ReadSingle(data, record + 0x0C);
         if (!NextGenLaterRevision.IsBoundingSphereCredible(vertices, center, radius) ||

@@ -1,4 +1,5 @@
 using System.Text;
+using NeversoftMultitool.Core.Formats.Gbc;
 using NeversoftMultitool.Core.Formats.Qb;
 using NeversoftMultitool.Core.Formats.Trg;
 using Slfx77.Multitool.Core.IO;
@@ -54,6 +55,14 @@ internal static class ScriptAssetParser
 
         return HasScriptSuffix(name, ".trg") ? ScriptAssetKind.Trg : null;
     }
+
+    /// <summary>Classifies loose script candidates. A GBC candidate requires retail identity verification during parsing.</summary>
+    internal static ScriptAssetKind? ClassifyLooseFileName(string name) =>
+        ClassifyEntryName(name) ?? (name.EndsWith(".gbc", StringComparison.OrdinalIgnoreCase) ? ScriptAssetKind.GbcThps1 : null);
+
+    /// <summary>Reads the original THPS1 GBC program catalog from the exact retail cartridge.</summary>
+    internal static GbcThps1SpriteProgramCatalog ParseGbcThps1(AssetSource source, CancellationToken cancellationToken) =>
+        GbcThps1ProgramListing.Read(source, cancellationToken);
 
     /// <summary>Retains the QB entry point for callers without a cancellable operation.</summary>
     /// <param name="source">The borrowed script input and original entry identity.</param>

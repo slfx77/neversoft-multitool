@@ -109,7 +109,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             AddAnimArchiveButton,
             ConvertGlbButton,
             ConvertBlendButton,
+            AnimBankControls,
             ShowAllAnimsCheckBox,
+            OneShotCheckBox,
             AnimFilterCombo,
             () => _blendExportAvailable);
         AnimationListView.ItemsSource = _animPanel.Animations;
@@ -1612,7 +1614,14 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         }
         // Retention is only for another clip/options on the same character and rig.
         // Source-qualified row changes withdraw old capture authority before any await.
-        _animationAdmission.Clear();
+        if (_animPanel.Character?.HasThps4PcShopClips == true)
+        {
+            ClearActiveAnimation();
+        }
+        else
+        {
+            _animationAdmission.Clear();
+        }
         var previousPreviewDrain = _preview?.ClearAsync() ?? Task.CompletedTask;
         ClearSkaterSelectPortrait();
         RosterIdleButton.Visibility = Visibility.Collapsed;
@@ -2061,6 +2070,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         {
             return;
         }
+        _animPanel.RefreshShopExportActions();
         var previousSuppression = _suppressAnimationSelectionChanged;
         _suppressAnimationSelectionChanged = true;
         try
@@ -2080,6 +2090,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
                 anim.IsActive = false;
             }
         }
+        _animPanel.RefreshShopExportActions();
     }
 
     private async void AddAnimFolder_Click(object sender, RoutedEventArgs e)
@@ -2331,7 +2342,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private async Task ExportSelectedAnimationGlbAsync()
     {
         var character = _animPanel.Character;
-        if (character == null)
+        if (character == null || (character.HasThps4PcShopClips && !IsCurrentSelectedEntry(character)))
         {
             return;
         }
@@ -2351,7 +2362,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private async Task ExportSelectedAnimationBlendAsync()
     {
         var character = _animPanel.Character;
-        if (character == null)
+        if (character == null || (character.HasThps4PcShopClips && !IsCurrentSelectedEntry(character)))
         {
             return;
         }

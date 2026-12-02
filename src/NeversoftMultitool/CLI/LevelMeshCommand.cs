@@ -79,10 +79,8 @@ internal static class LevelMeshCommand
             {
                 return 0;
             }
-            if (P8XenParkSource.TryOpen(path, token) is { } xbox)
+            if (P8XenParkCommand.TryExport(path, name, options, invocation, token))
             {
-                RunOwnedNamed(xbox.Backend.FileSystem, new(P8XenParkSource.Name, P8XenParkSource.Zone, xbox),
-                    name, options, invocation, token);
                 return 0;
             }
             if (ProvingGroundXenParkSource.TryOpen(path, token) is { } lounge)

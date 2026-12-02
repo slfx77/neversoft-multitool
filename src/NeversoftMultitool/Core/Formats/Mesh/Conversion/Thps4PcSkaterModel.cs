@@ -11,14 +11,19 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>Loads a THPS4 Windows shop appearance directly into the weighted model used for preview and export.</summary>
 internal static class Thps4PcSkaterModel
 {
-    internal static ModelDocument Load(Thps4PcSkaterCatalog.Entry entry, CancellationToken token)
+    internal static ModelDocument Load(Thps4PcSkaterCatalog.Entry entry, CancellationToken token, string? shopClip = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         token.ThrowIfCancellationRequested();
+        var selection = shopClip is null ? null : entry.FindShopClip(shopClip)
+            ?? throw new InvalidDataException($"'{shopClip}' is not an independently selectable shop clip for '{entry.Id}'.");
+        var clipPath = selection?.Path ?? entry.IdlePath;
+        var clipName = selection?.Name ?? entry.IdleName;
+        var flipped = selection?.Flipped ?? entry.Flipped;
         var table = SkaCompressTable.TryLoad(entry.RotationTablePath, entry.TranslationTablePath)
             ?? throw new InvalidDataException("The THPS4 Windows character compression tables could not be read.");
         var rig = ReadRig(entry.SkeletonPath, entry.DefaultPosePath, table);
-        var idle = ReadCharacterAnimation(entry.IdlePath, table, rig.Bones.Length);
+        var clip = ReadCharacterAnimation(clipPath, table, rig.Bones.Length);
 
         var document = new ModelDocument { Name = entry.DisplayName, SourceKind = ModelSourceKind.XbxScene };
         var shopRig = Ps2SceneGeometryWriter.BuildPs2Skeleton(rig, Matrix4x4.CreateScale(entry.BodyShape?.ObjectScale ?? 1f));
@@ -41,19 +46,19 @@ internal static class Thps4PcSkaterModel
             }
         }
         token.ThrowIfCancellationRequested();
-        var shopIdle = Thps4PcShopPose.Apply(idle, rig, entry.Flipped);
-        Thps4PcSkinAnimation.Attach(document, (entry.IdleName, shopIdle));
+        var shopAnimation = Thps4PcShopPose.Apply(clip, rig, flipped);
+        Thps4PcSkinAnimation.Attach(document, (clipName, shopAnimation));
         if (entry.Prop is { } prop)
         {
-            AppendProp(document, prop, table, shopIdle.Duration, token);
+            AppendProp(document, prop, table, shopAnimation.Duration, token);
         }
 
         document.NativeMetadata.Add(new Thps4PcSkaterMetadata(entry.Id, Path.GetFileName(entry.BodyPath),
             Path.GetFileName(entry.BoardPath), Path.GetFileName(entry.SkeletonPath), Path.GetFileName(entry.DefaultPosePath),
-            entry.IdleName, Path.GetFileName(entry.IdlePath), idle.Duration, Path.GetFileName(entry.DeckImagePath),
+            clipName, Path.GetFileName(clipPath), clip.Duration, Path.GetFileName(entry.DeckImagePath),
             entry.DeckTextureChecksum, Path.GetFileName(entry.GriptapeImagePath), entry.GriptapeTextureChecksum,
             clothing, entry.Artwork.Select(swap => new Thps4PcSkaterTextureMetadata(swap.Slot,
-                swap.ReplaceTexture, swap.RelativeImagePath, swap.TextureChecksum)).ToArray(), entry.Flipped));
+                swap.ReplaceTexture, swap.RelativeImagePath, swap.TextureChecksum)).ToArray(), flipped));
         return document;
     }
 

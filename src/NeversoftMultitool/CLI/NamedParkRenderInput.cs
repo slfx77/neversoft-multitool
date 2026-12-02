@@ -11,17 +11,20 @@ namespace NeversoftMultitool.CLI;
 /// <summary>Resolves a named park capture to the authored main scene listed by mesh level.</summary>
 internal static class NamedParkRenderInput
 {
-    internal static bool IsCandidate(string path) => FindThps4Manifest(path) != null || Thug2XbxParkCatalog.FindManifest(path) != null
-        || Thug2XbxPackedParkCatalog.FindScriptPackage(path) != null || P8Ps3ParkSource.FindPrimaryPackage(path) is not null
-        || P8XenParkSource.FindPackage(path) is not null || ProvingGroundXenParkSource.FindPackage(path) is not null
-        || ProvingGroundPs3ParkSource.FindPackages(path).Count != 0;
+    internal static bool IsCandidate(string path, CancellationToken token = default) =>
+        FindThps4Manifest(path) != null || Thug2XbxParkCatalog.FindManifest(path) != null
+        || Thug2XbxPackedParkCatalog.FindScriptPackage(path) != null || P8Ps3ParkSource.FindPackages(path).Count != 0
+        || P8XenParkSource.HasOwnedPark(path, token) || ProvingGroundXenParkSource.FindPackage(path) is not null
+        || ProvingGroundPs3ParkSource.FindOwnedPackages(path, token).Any();
 
     internal static bool IsPspCandidate(string path) => PspRemixParkCatalog.FindLooseSource(path) is not null ||
         PspRemixParkCatalog.FindDisc(path) is not null;
 
-    internal static bool IsScenePackage(string path) =>
-        File.Exists(path) && (P8XenParkSource.IsPackage(path) || ProvingGroundXenParkSource.FindPackage(path) is not null ||
-        ProvingGroundPs3ParkSource.TryGetRegion(Path.GetFileName(path), out _, out _) ||
+    internal static bool IsScenePackage(string path, CancellationToken token = default) =>
+        File.Exists(path) && (P8XenParkSource.HasOwnedPark(path, token) || ProvingGroundXenParkSource.FindPackage(path) is not null ||
+        P8Ps3ParkSource.TryGetPark(Path.GetFileName(path), out _, out _) ||
+        (ProvingGroundPs3ParkSource.TryGetRegion(Path.GetFileName(path), out _, out _) &&
+            ProvingGroundPs3ParkSource.FindOwnedPackages(path, token).Any()) ||
         path.EndsWith("scn.prx", StringComparison.OrdinalIgnoreCase) && Thug2XbxPackedParkCatalog.FindScriptPackage(path) != null);
 
     internal static bool IsThps4Scene(string path) => path.EndsWith(Thps4PcDatSceneFile.SceneSuffix, StringComparison.OrdinalIgnoreCase)
@@ -49,9 +52,10 @@ internal static class NamedParkRenderInput
         {
             return ps3;
         }
-        if (P8XenParkSource.TryOpen(path, token) is { } xbox)
+        if (P8XenParkCommand.TryOpenRender(path, name, token) is { } xbox)
         {
-            return OpenXenPark(xbox, P8XenParkSource.Name, P8XenParkSource.Zone, name, token);
+            var archive = MeshRenderArchiveInput.Adopt(xbox, token);
+            return (xbox, archive, new MediaInputOwner(archive), null);
         }
         if (ProvingGroundXenParkSource.TryOpen(path, token) is { } lounge)
         {

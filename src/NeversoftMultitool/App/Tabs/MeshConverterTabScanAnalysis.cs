@@ -43,7 +43,7 @@ internal static class MeshConverterTabScanAnalysis
     {
         return allFiles.Count(static file => MeshTypeDetector.IsMeshCandidate(Path.GetFileName(file))
                                              || ZodiacLevelCatalog.IsLevelArchiveName(Path.GetFileName(file))
-                                             || Path.GetFileName(file).Equals(P8Ps3ParkSource.PrimaryName, StringComparison.OrdinalIgnoreCase)
+                                             || P8Ps3ParkSource.TryGetPark(Path.GetFileName(file), out _, out _)
                                              || P8XenParkSource.IsPackage(file)
                                              || ProvingGroundXenParkSource.IsPackage(file)
                                              || ProvingGroundXenPropSource.IsInstallPackage(file)

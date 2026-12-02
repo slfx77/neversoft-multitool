@@ -10,8 +10,10 @@ internal static class Thps4PcShopIdle
 {
     internal readonly record struct Choice(uint Key, bool Flipped, uint? PropSetup = null);
 
-    internal static Choice? Select(ReadOnlyMemory<QbToken> script, Thps4PcSkaterRecipe.Profile profile, CancellationToken token)
+    internal static Choice? Select(ReadOnlyMemory<QbToken> script, Thps4PcSkaterRecipe.Profile profile,
+        out IReadOnlyList<Choice> bodyClips, CancellationToken token)
     {
+        bodyClips = [];
         var tokens = script.Span;
         var board = false;
         var useDefault = false;
@@ -77,7 +79,10 @@ internal static class Thps4PcShopIdle
 
         if (!propSetup.HasValue)
         {
-            return SelectClip(branch.Span, profile, useDefault, token);
+            var choice = SelectClip(branch.Span, profile, useDefault, token);
+            if (choice.HasValue && !useDefault)
+                bodyClips = Thps4PcShopClips.Read(branch.Span, profile.Flipped, token);
+            return choice;
         }
 
         return !useDefault && Thps4PcShopPropRecipe.SelectPermutedIdle(branch.Span) is { } key

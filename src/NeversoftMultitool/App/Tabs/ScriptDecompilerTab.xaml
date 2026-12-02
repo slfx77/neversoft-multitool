@@ -140,7 +140,7 @@
                 TextAlignment="Center"  loc:LiveText.Keys="Text=UI.NoFilesLoaded" />
               <TextBlock
                 Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                TextAlignment="Center"  loc:LiveText.Keys="Text=UI.OpenATrgOrQbFileAnArchiveOrBrowseADirectory" />
+                TextAlignment="Center"  loc:LiveText.Keys="Text=Script.OpenSourceDescription" />
             </StackPanel>
           </Grid>
         </Grid>

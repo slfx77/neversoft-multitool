@@ -292,14 +292,14 @@ public static class MeshRenderCommand
         var extension = Path.GetExtension(options.Input);
         var isNds = extension.Equals(".nds", StringComparison.OrdinalIgnoreCase);
         var selectsPark = options.LevelName is not null && !IsLevelCartridge(options.Input);
-        var existingPark = selectsPark && NamedParkRenderInput.IsCandidate(options.Input);
+        var existingPark = selectsPark && NamedParkRenderInput.IsCandidate(options.Input, cancellationToken);
         var pspPark = selectsPark && !existingPark && NamedParkRenderInput.IsPspCandidate(options.Input);
         using var handset = selectsPark && !existingPark && !pspPark
             ? DhjLevelCatalog.TryOpen(options.Input, cancellationToken) : null;
         var isNamedPark = existingPark || pspPark || handset is not null;
         if (options.LevelName is null && options.EntryPath is null && options.SkaterId is null)
         {
-            if (NamedParkRenderInput.IsScenePackage(options.Input) || NamedParkRenderInput.IsThps4Scene(options.Input))
+            if (NamedParkRenderInput.IsScenePackage(options.Input, cancellationToken) || NamedParkRenderInput.IsThps4Scene(options.Input))
             {
                 if (options.TexturePath != null || options.DdxPath != null || options.DdmTexturePath != null ||
                     options.AnimationPath != null || options.AnimationTimeSeconds != null)
@@ -309,7 +309,7 @@ public static class MeshRenderCommand
             }
             else if (Thps4PcParkCatalog.FindManifest(options.Input) != null ||
                      (Directory.Exists(options.Input) || Path.GetFileName(options.Input).Equals("qb_scripts.prx", StringComparison.OrdinalIgnoreCase))
-                     && NamedParkRenderInput.IsCandidate(options.Input))
+                     && NamedParkRenderInput.IsCandidate(options.Input, cancellationToken))
             {
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.SelectPark"), nameof(options));
             }

@@ -91,6 +91,7 @@ public class MeshFileEntry : BaseFileEntry
     internal string? ScannedSkaterIdentity { get; set; }
 
     internal Thps4PcSkaterCatalog.Entry? Thps4PcSkater { get; init; }
+    internal bool HasThps4PcShopClips => Thps4PcSkater is { Prop: null, ShopClips.Count: > 0 };
     internal ThawXenSkaterCatalog.Entry? ThawXenSkater { get; init; }
     internal P8SkaterCatalog.Entry? P8Skater { get; init; }
     internal Thps4Ps2ShopSelection? Thps4Ps2Skater { get; init; }
@@ -408,6 +409,7 @@ public class MeshFileEntry : BaseFileEntry
         // always match the rig; discovery still fails closed on a ROM that
         // carries no model complex.
         || IsGbaModel
+        || HasThps4PcShopClips
         || (IsNdsGeometry && NdsHasClips)
         || HasExactXbxAnimationRig
         || HasAuthoredPspCutAnimationRig;

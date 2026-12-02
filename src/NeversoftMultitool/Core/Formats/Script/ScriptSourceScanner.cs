@@ -5,7 +5,7 @@ using Slfx77.Multitool.Core.Assets;
 
 namespace NeversoftMultitool.Core.Formats.Script;
 
-/// <summary>Discovers original script inputs through the retained Explore source without reopening or buffering them.</summary>
+/// <summary>Discovers original script inputs through the retained Explore source without buffering their payloads.</summary>
 /// <remarks>The caller completes metadata parsing before calling CompleteScan and publishing these inputs.</remarks>
 internal static class ScriptSourceScanner
 {
@@ -24,7 +24,7 @@ internal static class ScriptSourceScanner
         lifetime.ValidateScanSource(Path.GetDirectoryName(fullPath)!, directory: true);
         cancellationToken.ThrowIfCancellationRequested();
         var name = Path.GetFileName(fullPath);
-        var kind = ScriptAssetParser.ClassifyEntryName(name)
+        var kind = ScriptAssetParser.ClassifyLooseFileName(name)
             ?? throw new InvalidDataException($"'{name}' does not have a supported script suffix.");
         return new ScriptScanAsset(new FileSystemAssetSource(fullPath), kind,
             new AssetReference(lifetime.Snapshot.Source.Id, name), name) { ByteLength = CaptureFileLength(fullPath) };
@@ -48,18 +48,42 @@ internal static class ScriptSourceScanner
         foreach (var path in Directory.EnumerateFiles(inputDirectory, "*", SearchOption.AllDirectories))
         {
             token.ThrowIfCancellationRequested();
-            if (ScriptAssetParser.ClassifyEntryName(path) is not { } kind)
+            if (ScriptAssetParser.ClassifyLooseFileName(path) is not { } kind)
+            {
+                continue;
+            }
+            var source = new FileSystemAssetSource(path);
+            var length = CaptureFileLength(path);
+            if (kind == ScriptAssetKind.GbcThps1 && (length != 1_048_576 || !HasThps1CartridgeHeader(source, token)))
             {
                 continue;
             }
             var relativePath = Path.GetRelativePath(inputDirectory, path);
-            assets.Add(new ScriptScanAsset(new FileSystemAssetSource(path), kind,
+            assets.Add(new ScriptScanAsset(source, kind,
                 new AssetReference(lifetime.Snapshot.Source.Id, relativePath), relativePath)
-                { ByteLength = CaptureFileLength(path) });
+                { ByteLength = length });
         }
         token.ThrowIfCancellationRequested();
         return Array.AsReadOnly(assets.OrderBy(static asset => asset.Source.EntryName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(static asset => asset.DisplayName, StringComparer.Ordinal).ToArray());
+    }
+
+    // The bounded folder probe identifies candidates. The parser verifies the whole retail ROM once.
+    private static bool HasThps1CartridgeHeader(FileSystemAssetSource source, CancellationToken token)
+    {
+        try
+        {
+            using var stream = source.OpenRead(token);
+            Span<byte> header = stackalloc byte[10];
+            stream.Position = 0x13F;
+            stream.ReadExactly(header);
+            token.ThrowIfCancellationRequested();
+            return header[..4].SequenceEqual("BTFE"u8) && header[4] == 0xC0 && header[9] == 5;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Traverses all supported archive families breadth first using each captured original entry table.</summary>
