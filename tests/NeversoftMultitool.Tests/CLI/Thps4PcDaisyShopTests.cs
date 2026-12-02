@@ -42,6 +42,44 @@ public sealed class Thps4PcDaisyShopTests(TestPaths paths)
     }
 
     [CorpusFact]
+    public void NamedBodyClipsFollowDaisysRetailClausesAndKeepTheMirroredOutfit()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var catalog = Thps4PcSkaterCatalog.Find(FindInstall(), token);
+        Assert.NotNull(catalog);
+        var daisy = Assert.Single(catalog.Entries, entry => entry.Id == "jenna");
+        string[] authored = ["Idle_JennaPose1", "Idle_JennaPoseToBend", "Idle_JennaBend",
+            "Idle_JennaBendToPose", "Idle_JennaPose2"];
+        Assert.Equal(authored, daisy.ShopClips.Select(clip => clip.Name));
+        Assert.All(daisy.ShopClips, clip =>
+        {
+            Assert.True(clip.Flipped);
+            Assert.Equal(clip.Name + "ska.dat", Path.GetFileName(clip.Path), ignoreCase: true);
+        });
+        Assert.Equal("Idle_JennaPose1", daisy.IdleName);
+
+        var transition = Thps4PcSkaterModel.Load(daisy, token, "idle_jennaposetobend");
+        Assert.Equal("Idle_JennaPoseToBend", Assert.Single(transition.Animations).Name);
+        var metadata = Assert.Single(transition.NativeMetadata.OfType<Thps4PcSkaterMetadata>());
+        Assert.True(metadata.Flipped);
+        Assert.InRange(metadata.IdleDurationSeconds, 4.333f, 4.334f);
+        Assert.True(XbxShopSkaterSceneAdapter.TryAdapt(transition, daisy.Id, out var scene, out var reason, token), reason);
+        Assert.Equal(50, Assert.Single(scene.Skins).JointNodeIndices.Count);
+        var evaluator = ScenePoseEvaluator.CreateRetainingSourceMaterials(scene, token);
+        var pose = evaluator.CreateWorkspace(0, token);
+        evaluator.EvaluateClip(pose, 0, .5f, token);
+        CheckPoint(pose, "torso", 0xE94D4646, new(5.125f, 53.375f, 2.4375f), new(5.934973f, 55.14623f, 9.579685f));
+        CheckPoint(pose, "board", 0x8A57D773, new(1.4375f, 2.625f, 10.4375f), new(16.54166f, 39.163254f, 17.50514f));
+        // The similarly named file exists but the shop's exact actor arm does not call it.
+        Assert.Throws<InvalidDataException>(() => Thps4PcSkaterModel.Load(daisy, token, "Idle_Jenna1"));
+
+        var caballero = Assert.Single(catalog.Entries, entry => entry.Id == "caballero");
+        Assert.NotNull(caballero.Prop);
+        Assert.Empty(caballero.ShopClips);
+        Assert.Throws<InvalidDataException>(() => Thps4PcSkaterModel.Load(caballero, token, caballero.IdleName));
+    }
+
+    [CorpusFact]
     public async Task SavedShopOutfitContainsAllFivePartsAndRemovesOnlyTheCoveredBodyFaces()
     {
         var token = TestContext.Current.CancellationToken;

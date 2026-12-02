@@ -431,6 +431,7 @@ internal static class MeshExportCliOptions
     /// <param name="cancellationToken">Original processing token.</param>
     /// <param name="exportStem">Optional written stem, independent of companion resolution.</param>
     /// <param name="onPublished">Borrowed observer invoked after each writer returns normally.</param>
+    /// <param name="protectedSourcePaths">Captured original files checked before staged output replaces the destination.</param>
     /// <returns>The unchanged complete writer result.</returns>
     /// <exception cref="Exception">Original parser, writer, observer or cancellation failures propagate unchanged.</exception>
     public static MeshExportResult ExportRequest(
@@ -440,7 +441,8 @@ internal static class MeshExportCliOptions
         string? blenderHelperPath,
         CancellationToken cancellationToken,
         string? exportStem = null,
-        Action<MeshExportResult>? onPublished = null)
+        Action<MeshExportResult>? onPublished = null,
+        IReadOnlyList<string?>? protectedSourcePaths = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
@@ -459,6 +461,7 @@ internal static class MeshExportCliOptions
                     OutputStem = exportStem ?? document.Name,
                     Format = format,
                     BlenderHelperPath = blenderHelperPath,
+                    ProtectedSourcePaths = protectedSourcePaths ?? [],
                     WorldzoneTimeOfDay = request.WorldzoneTimeOfDay,
                     WorldzoneScale = request.WorldzoneScale,
                     CancellationToken = cancellationToken

@@ -1,3 +1,4 @@
+using NeversoftMultitool.Core.Formats.Gbc;
 using NeversoftMultitool.Core.Formats.Qb;
 using NeversoftMultitool.Core.Formats.Trg;
 
@@ -17,4 +18,7 @@ internal sealed record ScriptExportRequest(AssetSource Source, ScriptAssetKind K
 
     /// <summary>An existing TRG parse captured before execution, borrowed read-only for this export.</summary>
     public TrgFile? ParsedTrg { get; init; }
+
+    /// <summary>An existing THPS1 GBC catalog captured before execution, borrowed read-only for this export.</summary>
+    public GbcThps1SpriteProgramCatalog? ParsedGbcThps1 { get; init; }
 }

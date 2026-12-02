@@ -78,6 +78,22 @@ passed `validate_thps3_text_export.py`: 464 files, 26 PNGs and 100,096 pixels;
 `thps3-text-shortening-01-source-validation.json` under
 `TestOutput/gbc-integration`. Original cartridge bytes remained unchanged.
 
+## THPS1 object programs
+
+Open the retail Tony Hawk's Pro Skater cartridge in **Scripts** and select a
+program by its original selector. The listing shows the original addresses,
+instruction bytes and decoded operations. **Export** writes the complete
+cartridge listing as a text file.
+
+```powershell
+NeversoftMultitool gbc-programs path/to/game.gbc
+NeversoftMultitool gbc-programs path/to/game.gbc --program 28
+```
+
+The catalog covers 88 selectors and 872 distinct commands. The selected
+program shows its structural control sequence. Gameplay timing, actor
+selection and physics still need their original runtime contexts.
+
 ## Runtime evidence
 
 The vendored BizHawk 2.6.3 / Gambatte installation runs in private copied

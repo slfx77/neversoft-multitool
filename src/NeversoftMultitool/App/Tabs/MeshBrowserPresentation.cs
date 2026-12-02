@@ -251,7 +251,7 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
         _loader = loader;
         try
         {
-            loader.BeginContentSession(producer.Produce, source?.Snapshot.CancellationToken ?? CancellationToken.None);
+            loader.BeginContentSession(producer.ProduceGallery, source?.Snapshot.CancellationToken ?? CancellationToken.None);
         }
         catch (Exception attachmentError)
         {

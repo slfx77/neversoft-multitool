@@ -29,6 +29,7 @@ public static class Program
         ZodiacFontsCommand.Create,
         GbcBitmapsCommand.Create,
         GbcSpritesCommand.Create,
+        GbcThps1ProgramsCommand.Create,
         GbcGenericSpritesCommand.Create,
         GbcSpriteAnimationCommand.Create,
         GbcSpriteOamCommand.Create,
@@ -133,7 +134,7 @@ public static class Program
         return RunCli(args);
     }
 
-    /// <summary>Runs one parsed CLI request and preserves clean stdout for capability and model inspection reports.</summary>
+    /// <summary>Runs one parsed CLI request and preserves clean stdout for inspection reports.</summary>
     /// <param name="args">The original command arguments, including root options and help requests.</param>
     /// <returns>The selected command or parser exit code, with existing commands retaining their banner.</returns>
     private static int RunCli(string[] args)
@@ -145,7 +146,8 @@ public static class Program
         var selected = parseResult.CommandResult;
         var isMeshReport = selected.Command.Name is "info" or "formats" or "dump" &&
                            selected.Parent is System.CommandLine.Parsing.CommandResult { Command.Name: "mesh" };
-        if (selected.Command.Name != CapabilitiesCommand.CommandName && !isMeshReport)
+        if (selected.Command.Name is not (CapabilitiesCommand.CommandName or GbcThps1ProgramsCommand.CommandName) &&
+            !isMeshReport)
         {
             AnsiConsole.Write(
                 new FigletText("Neversoft Multitool")

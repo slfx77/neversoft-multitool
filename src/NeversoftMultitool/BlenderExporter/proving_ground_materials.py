@@ -51,6 +51,12 @@ def retain_p8_xen_vertex_color(material, source, read_bytes, image_cache, color_
     frame.label = "Project 8 Xbox 360 | VertexColorOnly | source channels (mip 0)"
     frame["material_checksum"] = source["MaterialChecksum"]
     frame["shader_checksum"] = "A61354DB"
+    if source.get("TextureFetch"):
+        frame["xenos_texture_fetch"] = source["TextureFetch"]
+    has_uv = source.get("HasAuthoredUv0", True)
+    frame["authored_uv0_on_every_draw"] = has_uv
+    if not has_uv:
+        frame.label += " | UV0 unavailable"
     frame.location = (0, -900)
     frame.select = False
 
@@ -62,14 +68,11 @@ def retain_p8_xen_vertex_color(material, source, read_bytes, image_cache, color_
         node.select = False
         return node
 
-    uv = add("ShaderNodeUVMap", "UV0", 0, 0)
-    uv.uv_map = "UVMap"
     texture = add("ShaderNodeTexImage", "m_sampPass0Diffuse (s0)", 200, 0)
     path = source["PngPath"]
     if path not in image_cache:
         image_cache[path] = _packed_image(read_bytes(path), "Xbox 360 " + source["TextureChecksum"])
     texture.image = image_cache[path]
-    tree.links.new(uv.outputs["UV"], texture.inputs["Vector"])
     vertex = add("ShaderNodeVertexColor", "Vertex color", 200, -320)
     vertex.layer_name = color_layer
     multiplier = source["Pass0Color"]
@@ -78,6 +81,13 @@ def retain_p8_xen_vertex_color(material, source, read_bytes, image_cache, color_
         rgb.inputs[i].default_value = multiplier[i]
     alpha = add("ShaderNodeValue", "m_psPass0Color A", 440, -660)
     alpha.outputs[0].default_value = multiplier[3]
+
+    if not has_uv:
+        tree.nodes.active = active
+        return
+    uv = add("ShaderNodeUVMap", "UV0", 0, 0)
+    uv.uv_map = "UVMap"
+    tree.links.new(uv.outputs["UV"], texture.inputs["Vector"])
 
     for kind, output, factor, y in (("ShaderNodeVectorMath", "Color", rgb, 0),
                                     ("ShaderNodeMath", "Alpha", alpha, -250)):

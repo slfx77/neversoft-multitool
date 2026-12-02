@@ -28,6 +28,26 @@ internal static class PspRemixLevelRows
         }
     }
 
+    /// <summary>Opens just the selected main or network scene from its original loose park.</summary>
+    internal static List<MeshFileEntry> FromLooseFile(string file, CancellationToken token)
+    {
+        var path = Path.GetFullPath(file);
+        if (FindLoose([path], token).TryGetValue(path, out var park) && park is not null)
+        {
+            return [Create(park.Main, park, Path.GetFileName(path))];
+        }
+
+        // An explicit selection can also open an authored developer worldzone such as Marseilles.
+        if (!PspLevelCompositionManifest.IsProject8WorldzoneScenePath(path))
+        {
+            return [];
+        }
+
+        var source = new FileSystemAssetSource(path);
+        return PspRemixParkCatalog.TryResolveScene(source, token) is not null &&
+            MeshConverterTabFileScanner.ScanFile(source, token) is { } row ? [row] : [];
+    }
+
     /// <summary>Claims only files in this folder scan. Unmatched scenes retain ordinary mesh admission.</summary>
     internal static List<MeshFileEntry> FromFolder(string folder, List<string> sceneFiles, CancellationToken token)
     {

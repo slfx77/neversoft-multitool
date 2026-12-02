@@ -12,6 +12,7 @@ internal sealed class Thps4PcSkaterCatalog
 
     internal sealed record Part(string Slot, string SkinPath, string TexturePath, string CasPath);
     internal sealed record Artwork(string Slot, string ReplaceTexture, string RelativeImagePath, string ImagePath, uint TextureChecksum);
+    internal sealed record ShopClip(string Name, string Path, bool Flipped);
 
     internal sealed record Entry(string Id, string DisplayName, IReadOnlyList<Part> Parts, Thps4PcCasOutfit CasOutfit,
         string SkeletonPath, string DefaultPosePath, string IdlePath,
@@ -19,6 +20,17 @@ internal sealed class Thps4PcSkaterCatalog
         Thps4PcSkaterBodyShape? BodyShape, string RotationTablePath,
         string TranslationTablePath, bool Flipped, Thps4PcShopPropRecipe? Prop = null)
     {
+        internal IReadOnlyList<ShopClip> ShopClips { get; init; } = [];
+        internal ShopClip? FindShopClip(string name) =>
+            Prop is null ? ShopClips.FirstOrDefault(clip => Names.Equals(clip.Name, name)) : null;
+
+        internal string?[] ShopClipInputs(string? profilePath, ShopClip clip) =>
+        [
+            profilePath, clip.Path, SkeletonPath, DefaultPosePath, RotationTablePath, TranslationTablePath,
+            .. Parts.SelectMany(static part => new[] { part.SkinPath, part.TexturePath, part.CasPath }),
+            .. Artwork.Select(static art => art.ImagePath)
+        ];
+
         internal string BodyPath => Parts[0].SkinPath;
         internal string BodyTexturePath => Parts[0].TexturePath;
         internal string BoardPath => Parts[^1].SkinPath;
@@ -200,10 +212,33 @@ internal sealed class Thps4PcSkaterCatalog
         }
 
         var shape = outfit.BodyShape is { } key ? Thps4PcSkaterBodyShape.Read(readScript("scaling.qb"), key, token) : null;
+        var idlePath = requireFile(motion.IdleStem + "ska.dat");
         return new Entry(roster.Id, roster.DisplayName, Array.AsReadOnly(parts), cas,
             requireFile(motion.Skeleton), requireFile(motion.DefaultStem + "ska.dat"),
-            requireFile(motion.IdleStem + "ska.dat"), motion.IdleName,
+            idlePath, motion.IdleName,
             selected.AsReadOnly(), deck, grip, shape, requireFile("anims/standardkeyQ.bin"), requireFile("anims/standardkeyT.bin"),
-            motion.Flipped, Thps4PcShopPropRecipe.Read(motion, readScript, requireFile, token));
+            motion.Flipped, Thps4PcShopPropRecipe.Read(motion, readScript, requireFile, token))
+        {
+            ShopClips = ResolveShopClips(motion.ShopClips, requireFile, token)
+        };
+    }
+
+    private static IReadOnlyList<ShopClip> ResolveShopClips(IReadOnlyList<Thps4PcSkaterRecipe.ShopClip> clips,
+        Func<string, string> requireFile, CancellationToken token)
+    {
+        var resolved = new List<ShopClip>(clips.Count);
+        foreach (var clip in clips)
+        {
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                resolved.Add(new ShopClip(clip.Name, requireFile(clip.Stem + "ska.dat"), clip.Flipped));
+            }
+            catch (Exception error) when (IsSourceError(error))
+            {
+                // A missing additional clip does not invalidate the original preview.
+            }
+        }
+        return resolved.AsReadOnly();
     }
 }

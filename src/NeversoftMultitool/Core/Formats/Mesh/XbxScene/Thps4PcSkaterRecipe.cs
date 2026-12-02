@@ -15,8 +15,12 @@ internal static class Thps4PcSkaterRecipe
     internal sealed record PartArtwork(string Slot, string ReplaceTexture, string ImageStem);
     internal sealed record Outfit(IReadOnlyList<MeshPart> Parts, Artwork? Deck, Artwork? Griptape, uint? BodyShape,
         IReadOnlyList<PartArtwork> PartArtwork);
+    internal sealed record ShopClip(string Name, string Stem, bool Flipped);
     internal sealed record Motion(string IdleName, string IdleStem, string DefaultStem, string Skeleton, bool Flipped,
-        uint? PropSetup = null);
+        uint? PropSetup = null)
+    {
+        internal IReadOnlyList<ShopClip> ShopClips { get; init; } = [];
+    }
 
     internal static IReadOnlyList<Profile> FindProfiles(Thps3ProQb source, CancellationToken token)
     {
@@ -137,7 +141,7 @@ internal static class Thps4PcSkaterRecipe
             return null;
         }
 
-        if (Thps4PcShopIdle.Select(ai, profile, token) is not { } clip)
+        if (Thps4PcShopIdle.Select(ai, profile, out var bodyClips, token) is not { } clip)
         {
             return null;
         }
@@ -150,7 +154,22 @@ internal static class Thps4PcSkaterRecipe
         }
 
         var skeleton = RegisteredSkeleton(skeletons, QbChecksum.HashLower("human"), token);
-        return skeleton is null ? null : new Motion(animations.ResolveName(clip.Key), idle, bind, skeleton, clip.Flipped, clip.PropSetup);
+        if (skeleton is null)
+            return null;
+
+        var selectable = new List<ShopClip>(bodyClips.Count);
+        foreach (var choice in bodyClips)
+        {
+            var stem = choice.Key == clip.Key ? idle :
+                RegisteredAnimation(animations, "animload_skateshop", choice.Key, "anims/skateshop/", token);
+            if (stem is not null)
+                selectable.Add(new ShopClip(animations.ResolveName(choice.Key), stem, choice.Flipped));
+        }
+
+        return new Motion(animations.ResolveName(clip.Key), idle, bind, skeleton, clip.Flipped, clip.PropSetup)
+        {
+            ShopClips = selectable.AsReadOnly()
+        };
     }
 
     internal static string? RegisteredSkeleton(Thps3ProQb skeletons, uint key, CancellationToken token)

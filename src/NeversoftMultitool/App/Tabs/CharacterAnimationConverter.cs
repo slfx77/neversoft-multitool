@@ -36,7 +36,8 @@ internal static class CharacterAnimationConverter
         IReadOnlyDictionary<string, bool>? visibilityOverrides = null,
         SkaAnimationSourceRig? animationSourceRig = null,
         bool oneShot = false,
-        XbxSkeletonSelection? retainedXbxTargetRig = null)
+        XbxSkeletonSelection? retainedXbxTargetRig = null,
+        CancellationToken cancellationToken = default)
     {
         var (document, error) = BuildDocument(
             character,
@@ -44,7 +45,8 @@ internal static class CharacterAnimationConverter
             visibilityOverrides,
             animationSourceRig,
             oneShot,
-            retainedXbxTargetRig);
+            retainedXbxTargetRig,
+            cancellationToken);
         if (document == null)
         {
             return new Result(null, 0, error);
@@ -77,11 +79,24 @@ internal static class CharacterAnimationConverter
         IReadOnlyDictionary<string, bool>? visibilityOverrides = null,
         SkaAnimationSourceRig? animationSourceRig = null,
         bool oneShot = false,
-        XbxSkeletonSelection? retainedXbxTargetRig = null)
+        XbxSkeletonSelection? retainedXbxTargetRig = null,
+        CancellationToken cancellationToken = default)
     {
         if (animations.Count == 0)
         {
             return new DocumentResult(null, "No animations selected.");
+        }
+
+        if (character.HasThps4PcShopClips && character.Thps4PcSkater is { } actor)
+        {
+            if (animations is not [{ Source: Thps4PcShopAnimationSource source }] ||
+                !ReferenceEquals(source.Character, character) ||
+                !ReferenceEquals(actor.FindShopClip(source.Clip.Name), source.Clip))
+            {
+                return new DocumentResult(null, "Choose one authored shop clip for this character.");
+            }
+
+            return new DocumentResult(Thps4PcSkaterModel.Load(actor, cancellationToken, source.Clip.Name), null);
         }
 
         // Capture the immutable mesh-rig selection once. A GUI clear/replace can

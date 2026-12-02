@@ -1,4 +1,5 @@
 using System.Globalization;
+using NeversoftMultitool.Core.Formats.Gbc;
 using NeversoftMultitool.Core.Formats.Qb;
 using NeversoftMultitool.Core.Formats.Trg;
 using Slfx77.Multitool.Core.Assets;
@@ -7,7 +8,7 @@ using Slfx77.Multitool.Core.Inspection;
 
 namespace NeversoftMultitool.Core.Formats.Script;
 
-/// <summary>Projects parsed TRG and QB details into shared native document presentation.</summary>
+/// <summary>Projects parsed scripts into shared native document presentation.</summary>
 /// <remarks>
 /// The caller retains the source lease and parsed file. This adapter snapshots occurrence order,
 /// owns no readers, and must be replaced when the parsed file changes. Returned documents copy
@@ -17,6 +18,7 @@ public sealed class ScriptDocumentAdapter
 {
     private readonly TrgFile? _trg;
     private readonly QbFile? _qb;
+    private readonly GbcThps1SpriteProgramCatalog? _gbcThps1;
     private readonly TrgNode[] _nodes = [];
     private readonly QbItem[] _items = [];
     private readonly Dictionary<int, List<int>> _nodeOccurrences = [];
@@ -78,6 +80,19 @@ public sealed class ScriptDocumentAdapter
         cancellationToken.ThrowIfCancellationRequested();
     }
 
+    internal ScriptDocumentAdapter(object sourceIdentity, long sourceGeneration, AssetReference reference,
+        GbcThps1SpriteProgramCatalog catalog, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(reference);
+        ArgumentNullException.ThrowIfNull(sourceIdentity);
+        ArgumentOutOfRangeException.ThrowIfNegative(sourceGeneration);
+        cancellationToken.ThrowIfCancellationRequested();
+        _gbcThps1 = catalog;
+        Reference = reference;
+        Domain = new InspectionDomain(sourceIdentity, sourceGeneration, reference, this, new object(), catalog.Programs.Count);
+    }
+
     /// <summary>Gets the exact source and occurrence mapping used by this binding.</summary>
     public InspectionDomain Domain { get; }
 
@@ -95,6 +110,16 @@ public sealed class ScriptDocumentAdapter
     public StructuredDocument CreateFileDocument(string? fileName = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (_gbcThps1 is not null)
+        {
+            return new StructuredDocument(Domain, Label("GbcObjectPrograms"),
+                caption: fileName is null ? null : DocumentText.Raw(fileName),
+                properties:
+                [
+                    Property("Selectors", Invariant(_gbcThps1.Programs.Count)),
+                    Property("GbcCommands", Invariant(_gbcThps1.Commands.Count))
+                ]);
+        }
         if (_trg is not null)
         {
             var counts = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -147,6 +172,13 @@ public sealed class ScriptDocumentAdapter
     {
         cancellationToken.ThrowIfCancellationRequested();
         var target = new InspectionTarget(Domain, occurrenceIndex);
+        if (_gbcThps1 is not null)
+        {
+            using var listing = new StringWriter(CultureInfo.InvariantCulture);
+            GbcThps1ProgramListing.Write(listing, _gbcThps1, occurrenceIndex, cancellationToken);
+            return new StructuredDocument(Domain, Label("GbcObjectProgram", occurrenceIndex),
+                target: target, text: DocumentText.Raw(listing.ToString()));
+        }
         return _trg is not null
             ? CreateTrgNode(_nodes[occurrenceIndex], target, cancellationToken)
             : CreateQbItem(_items[occurrenceIndex], target, cancellationToken);

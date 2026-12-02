@@ -67,7 +67,7 @@ internal static class NextGenRigidGeometry
 
     internal static (XbxVertex[] Vertices, Vector2[][] ExtraTexCoords) ReadVertices(
         byte[] buffer, int start, int count, int stride, int normalOffset, int colorOffset, int uvOffset,
-        ushort uvMask, int uvBit, bool argb, CancellationToken token)
+        ushort uvMask, int uvBit, bool argb, CancellationToken token, bool extendedRangeHalf = false)
     {
         // Each occupied two-bit slot declares a half2. Holes occupy no buffer bytes,
         // but keep their native channel indices, including the three draws lacking UV0.
@@ -103,7 +103,8 @@ internal static class NextGenRigidGeometry
                 {
                     continue;
                 }
-                var uv = new Vector2(HalfToSingle(ReadUInt16(buffer, cursor)), HalfToSingle(ReadUInt16(buffer, cursor + 2)));
+                var uv = new Vector2(ReadHalf(ReadUInt16(buffer, cursor), extendedRangeHalf),
+                    ReadHalf(ReadUInt16(buffer, cursor + 2), extendedRangeHalf));
                 if (slot == 0)
                 {
                     vertices[i].TexCoord = uv;
@@ -116,5 +117,16 @@ internal static class NextGenRigidGeometry
             }
         }
         return (vertices, extras);
+    }
+
+    private static float ReadHalf(ushort word, bool extendedRange)
+    {
+        if (!extendedRange || (word & 0x7C00) != 0x7C00)
+        {
+            return HalfToSingle(word);
+        }
+        // The Xbox 360 vertex format uses exponent 31 as an ordinary exponent (31 - 15).
+        var magnitude = 65_536f + (word & 0x03FF) * 64f;
+        return (word & 0x8000) == 0 ? magnitude : -magnitude;
     }
 }

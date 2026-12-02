@@ -8,9 +8,9 @@ using NeversoftMultitool.Core.Formats.Texture.NextGen;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Original inputs for the Xbox 360 Skate Park VertexColorOnly default pass.</summary>
+/// <summary>Original inputs for the Project 8 Xbox 360 VertexColorOnly default pass.</summary>
 internal sealed record P8XenParkVertexColorInputs(uint MaterialChecksum, uint TextureChecksum, Vector4 Pass0Color,
-    Ps2Texture Image)
+    Ps2Texture Image, bool HasAuthoredUv0, ReadOnlyMemory<byte> TextureFetch)
 {
     internal static bool TryRead(NextGenXenMaterialInfo? info, out uint texture, out Vector4 color)
     {
@@ -30,14 +30,16 @@ internal sealed record P8XenParkVertexColorInputs(uint MaterialChecksum, uint Te
 
     internal static void Attach(ModelDocument document, XbxScene.XbxScene scene, ArchiveAssetSource bank, CancellationToken token)
     {
-        var drawn = scene.Sectors.SelectMany(s => s.Meshes).Select(m => m.MaterialChecksum).ToHashSet();
-        var bindings = new List<(int Index, uint Texture, Vector4 Color)>();
+        var draws = scene.Sectors.SelectMany(sector => sector.Meshes).ToLookup(mesh => mesh.MaterialChecksum);
+        var bindings = new List<(int Index, uint Texture, Vector4 Color, bool HasAuthoredUv0)>();
         for (var i = 0; i < scene.Materials.Length; i++)
         {
             var material = scene.Materials[i];
-            if (drawn.Contains(material.Checksum) && TryRead(material.NextGenXen, out var texture, out var color))
+            if (draws.Contains(material.Checksum) && TryRead(material.NextGenXen, out var texture, out var color))
             {
-                bindings.Add((i, texture, color));
+                // The Blender material is shared by every draw that uses it.
+                var hasAuthoredUv0 = draws[material.Checksum].All(mesh => (mesh.P8XenUvDeclarations.GetValueOrDefault() & 2) != 0);
+                bindings.Add((i, texture, color, hasAuthoredUv0));
             }
         }
         if (bindings.Count == 0)
@@ -47,10 +49,12 @@ internal sealed record P8XenParkVertexColorInputs(uint MaterialChecksum, uint Te
 
         token.ThrowIfCancellationRequested();
         Dictionary<uint, Ps2Texture> images;
+        var textureFetches = new Dictionary<uint, ReadOnlyMemory<byte>>();
         try
         {
             var requested = bindings.Select(b => b.Texture).ToHashSet();
-            images = NextGenTexFile.ReadXenonSelection(bank.ReadBytes(), requested, token).ToDictionary(t => t.Checksum);
+            images = NextGenTexFile.ReadXenonSelection(bank.ReadBytes(), requested, token, textureFetches.Add)
+                .ToDictionary(t => t.Checksum);
         }
         catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
         {
@@ -58,17 +62,19 @@ internal sealed record P8XenParkVertexColorInputs(uint MaterialChecksum, uint Te
             return;
         }
 
-        foreach (var (index, texture, color) in bindings)
+        foreach (var (index, texture, color, hasAuthoredUv0) in bindings)
         {
             if (images.TryGetValue(texture, out var image))
             {
-                document.Materials[index].P8XenVertexColor = new(scene.Materials[index].Checksum, texture, color, image);
+                document.Materials[index].P8XenVertexColor = new(scene.Materials[index].Checksum, texture, color,
+                    image, hasAuthoredUv0, textureFetches.GetValueOrDefault(texture));
             }
         }
     }
 }
 
-internal sealed record BlendP8XenVertexColor(string MaterialChecksum, string TextureChecksum, float[] Pass0Color, string PngPath)
+internal sealed record BlendP8XenVertexColor(string MaterialChecksum, string TextureChecksum, float[] Pass0Color,
+    string PngPath, bool HasAuthoredUv0, string TextureFetch)
 {
     internal static BlendP8XenVertexColor Write(ZipArchive archive, P8XenParkVertexColorInputs source, HashSet<uint> written)
     {
@@ -83,6 +89,6 @@ internal sealed record BlendP8XenVertexColor(string MaterialChecksum, string Tex
         }
         var color = source.Pass0Color;
         return new(source.MaterialChecksum.ToString("X8"), source.TextureChecksum.ToString("X8"),
-            [color.X, color.Y, color.Z, color.W], path);
+            [color.X, color.Y, color.Z, color.W], path, source.HasAuthoredUv0, Convert.ToHexString(source.TextureFetch.Span));
     }
 }

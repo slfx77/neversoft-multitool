@@ -33,9 +33,9 @@ framework, runtime, restore/build options and binary/source hashes. An archive
 without its submodule contents or a link to a moving branch is insufficient to
 identify these build inputs. Do not include private game assets or game binaries.
 
-Use the recorded SDK and recursive submodule commits. This checkpoint used SDK
-10.0.401; NMT has no root `global.json`. Preserve any SDK selection files that are
-present in the delivered source rather than assuming that file exists.
+Use the recorded SDK and recursive submodule commits. The November 15 checkpoint
+used SDK 10.0.401. Current NMT source also pins the SDK through its root
+`global.json`. Keep the delivered selection file with its matching source.
 
 ### Windows-hosted Full Linux publication
 
@@ -110,9 +110,35 @@ Full in the first Linux command is **restore only**. The existing script verifie
 the captured source and compares Fast's separate restored graph with that Full
 restore; it then runs seven focused test classes and the rebuilt CLI help command.
 The retained run passed 63 cases. Fast compilation and those checks do not qualify
-Full Linux analysis, publishing, or the modified-IDCT replacement demonstration.
+Full Linux analysis or publishing.
 For a Windows GUI source build, select `net10.0-windows10.0.19041.0` on Windows
 with its recorded WinUI prerequisites; the Linux recipe does not compile that GUI.
+
+### Published executable replacement check
+
+On November 15, a Linux rebuild from `9bdf3624` changed the first output of the
+actual `MdecDecoder.Idct1D` transform. Calling `DecodeFrame` in the rebuilt DLL
+changed 162 of 768 RGB bytes on a synthetic frame. Rebuilding the original
+source reproduced the stock bytes. The published CLI still needs a separate
+check on each delivered runtime.
+
+Publish the stock executable from the candidate source. In a disposable copy
+of the same source, change `outBuf[outOff] = (e0 + o0) >> shift;` in
+`MdecDecoder.Idct1D` to `outBuf[outOff] = ((e0 + o0) >> shift) + 17;`, then
+repeat the same locked publication into a separate output directory. Run the
+following from the source root on the target OS with FFmpeg and FFprobe on
+`PATH`. Pass the two published executables, including the `.exe` suffix on
+Windows.
+
+```shell
+python tools/validation/check-mdec-replacement.py STOCK_EXECUTABLE REPLACEMENT_EXECUTABLE
+```
+
+The check generates one three-frame synthetic STR, runs the normal `str`
+command in both executables and compares decoded RGB. Both must produce all
+three 16 × 16 frames. The stock output must match the fixture's levels, and
+the rebuilt decoder must change the resulting pixels. The check also verifies
+that the two notices are present beside each binary.
 
 Keep `THIRD-PARTY-NOTICES.md`, `LICENSES/LGPL-2.1-or-later.txt` and other required
 notices readable beside the executable. Final acceptance must verify the actual

@@ -74,6 +74,19 @@ internal sealed class ProvingGroundPs3ParkSource : IDisposable
     internal static IReadOnlyList<string> FindPackages(string input) =>
         Regions.Select(region => Ps3ParkPackage.FindPrimaryPackage(region, input)).OfType<string>().ToArray();
 
+    internal static IEnumerable<string> FindOwnedPackages(string input, CancellationToken token = default)
+    {
+        foreach (var region in Regions)
+        {
+            token.ThrowIfCancellationRequested();
+            if (Ps3ParkPackage.FindPrimaryPackage(region, input) is { } package &&
+                Ps3ParkPackage.HasOwnedPrimary(region, package, token))
+            {
+                yield return package;
+            }
+        }
+    }
+
     internal static ProvingGroundPs3ParkSource? TryOpen(string input, CancellationToken token = default) =>
         Open(region => Ps3ParkPackage.TryOpen(region, input, token));
 

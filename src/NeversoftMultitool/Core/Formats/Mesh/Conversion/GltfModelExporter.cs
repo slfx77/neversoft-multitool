@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Mesh.N64;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
@@ -93,8 +94,21 @@ public sealed class GltfModelExporter : IModelExporter
         }
 
         var intermediate = new GltfDocument(model, document.SourceKind.ToString(), document.Name, GltfExportIntent.Interchange);
-        var outputPath = GltfExporter.Save(intermediate, request.OutputDirectory, request.OutputStem ?? document.Name,
-            overwrite: true, request.CancellationToken);
+        var stem = request.OutputStem ?? document.Name;
+        string outputPath;
+        if (request.ProtectedSourcePaths.Count == 0)
+        {
+            outputPath = GltfExporter.Save(intermediate, request.OutputDirectory, stem, overwrite: true, request.CancellationToken);
+        }
+        else
+        {
+            outputPath = Path.GetFullPath(Path.Combine(request.OutputDirectory, stem + ".glb"));
+            TransactionalOutputFile.WriteTransactionally(outputPath, request.ProtectedSourcePaths, temporary =>
+            {
+                using var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                GltfExporter.Write(intermediate, stream, cancellationToken: request.CancellationToken);
+            }, request.CancellationToken);
+        }
         return new MeshExportResult
         {
             OutputPaths = [outputPath],

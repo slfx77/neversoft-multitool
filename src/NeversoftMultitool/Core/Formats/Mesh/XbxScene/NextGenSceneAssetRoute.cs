@@ -16,7 +16,8 @@ internal sealed record NextGenSceneAssetRoute(
     internal string? ProvingGroundXenPropName { get; init; }
     internal bool IsProvingGroundXenProp => ProvingGroundXenPropName is not null;
     internal MeshChecksumTextureResolver? ProvingGroundXenBaseTextures { get; init; }
-    internal bool IsP8Ps3Park { get; init; }
+    internal string? P8Ps3ParkName { get; init; }
+    internal bool IsP8Ps3Park => P8Ps3ParkName is not null;
     internal bool IsP8XenRigid { get; init; }
     internal MeshChecksumTextureResolver? P8Ps3ParkTextures { get; init; }
     internal AssetSource? ThawXenParkTextureBank { get; init; }

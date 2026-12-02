@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: 0BSD
+using System.Numerics;
+using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Nds;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Presentation;
+using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
+using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
+
+namespace NeversoftMultitool;
+
+/// <summary>Prepares native thumbnail inputs and camera requests under the producer's retained outer ownership.</summary>
+internal static class MeshBrowserThumbnailCapture
+{
+    private const long Mebibyte = 1024L * 1024;
+
+    internal delegate bool TryFramePortrait(ScenePoseWorkspace pose, Bounds3 bounds, float aspect,
+        out CameraFrame? frame, CancellationToken token);
+
+    /// <summary>Composes admitted placements through Shared's composer before transferring any native capture input.</summary>
+    /// <param name="prepared">The original parsed document with compatibility encoding disabled.</param>
+    /// <param name="entry">The exact source-bearing catalog row.</param>
+    /// <param name="owner">The retained catalog supplying generation and cancellation authority.</param>
+    /// <param name="inputs">The outer root retained through composition and subsequent native retirement.</param>
+    /// <param name="token">Cancels source admission and composition.</param>
+    /// <returns>A source-coordinate document including mesh-local offsets, or an explicit capability limitation.</returns>
+    internal static async Task<(SharedModelDocument? Scene, string? Reason)> PreparePlacedSceneAsync(
+        MeshPreviewResult prepared, MeshFileEntry entry, ExploreSourceLifetime owner, MediaInputOwner inputs,
+        CancellationToken token)
+    {
+        if (prepared.SourceDocument is not { } document ||
+            MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is not { } identity)
+        {
+            return (null, null);
+        }
+        var lease = inputs.AcquireLease();
+        DdmWorldDocumentSource? source = null;
+        try
+        {
+            if (!DdmWorldDocumentSource.TryCreateSourceNative(document, identity, owner.Snapshot.Generation, lease,
+                    out source, out var reason, owner.Snapshot.CancellationToken, token))
+            {
+                return (null, reason);
+            }
+            return (await source.ComposeDefaultSceneAsync(token).ConfigureAwait(false), null);
+        }
+        finally
+        {
+            // This child is never the final input releaser: the tracked outer root remains held through capture.
+            if (source is not null)
+            {
+                await source.DisposeAsync().ConfigureAwait(false);
+            }
+            else
+            {
+                await lease.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>Transfers a nonfinal child lease only after scene validation, inside the native acquisition factory.</summary>
+    /// <param name="scene">Prepared immutable scene from the existing admitted format adapter.</param>
+    /// <param name="inputs">Outer root retained until proven native retirement.</param>
+    /// <param name="colorDomain">Target required by the prepared scene's draw route.</param>
+    /// <param name="sourceCoordinates">Whether composed placements retain the world presenter's source coordinate policy.</param>
+    /// <param name="drawRouteFactory">Optional resource-free application shader factory retained without invocation.</param>
+    /// <param name="schedule">Optional original transparent queue bound to the exact composition.</param>
+    /// <param name="textures">Optional exact base/detail uses requiring authored filtering.</param>
+    /// <param name="displayBlends">Materials whose source blend mode operates in display space.</param>
+    /// <param name="token">Current native acquisition cancellation.</param>
+    /// <returns>A native input owning the child lease; the outer root retains cleanup responsibility.</returns>
+    internal static async Task<NativeSceneInput> AcquireAsync(SharedModelDocument scene, MediaInputOwner inputs,
+        NativeSceneColorDomain colorDomain, bool sourceCoordinates, Func<INativeSceneDrawRoute>? drawRouteFactory,
+        NativeSceneDrawSchedule? schedule, NativeSceneTextureDeclarations? textures, NativeSceneDisplayBlends? displayBlends,
+        CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var lease = inputs.AcquireLease();
+        try
+        {
+            if (sourceCoordinates)
+            {
+                return drawRouteFactory is null
+                    ? NativeSceneInput.CreateInSourceCoordinates(scene, scene.DefaultSceneIndex, lease)
+                    : NativeSceneInput.CreateInSourceCoordinates(scene, drawRouteFactory, scene.DefaultSceneIndex,
+                        colorDomain, lease, schedule, NativeSceneDepthFormat.D24UnormS8, textures);
+            }
+            return new NativeSceneInput(scene, scene.DefaultSceneIndex, lease)
+            {
+                DrawRouteFactory = drawRouteFactory,
+                ColorDomain = colorDomain,
+                DisplayBlends = displayBlends
+            };
+        }
+        catch
+        {
+            // The outer root is still held, so releasing this unclaimed child cannot retire the source.
+            await lease.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    /// <summary>Uses Shared's orthographic model framing and explicit native preparation/allocation bounds.</summary>
+    /// <param name="pixels">Bounded square image extent.</param>
+    /// <param name="front">The admitted source family's normalized front; other static routes retain negative Z.</param>
+    /// <param name="clipTime">Time in the selected original clip, or null for rest geometry.</param>
+    /// <param name="framePortrait">Optional camera fitted to the selected character's source geometry.</param>
+    /// <param name="levelOverview">Frames a level overview from above at an isometric angle.</param>
+    /// <param name="courseOpening">Perspective thumbnail of the original polygon course's opening stretch.</param>
+    /// <param name="ndsLevel">DS level whose solid collision surfaces can frame the park.</param>
+    /// <param name="colorDomain">Target required by the prepared scene's draw route.</param>
+    /// <param name="sourceDdm">Whether the source program requires integer D24.</param>
+    /// <param name="scheduleDigest">The exact declared transparent queue identity.</param>
+    /// <param name="textureDigest">The exact selected base/detail binding identity.</param>
+    /// <param name="displayBlendsDigest">Identity of the materials using display-space blending.</param>
+    /// <param name="background">Retained authored linear framebuffer clear, or the existing artwork background.</param>
+    /// <param name="requireHeadFrame">Requires a camera fitted to the sampled skater head.</param>
+    /// <returns>A square model-artwork request framed at the sampled pose.</returns>
+    internal static NativeSceneCaptureRequest CreateRequest(int pixels, Vector3 front, double? clipTime,
+        TryFramePortrait? framePortrait, bool levelOverview, GbaDhjCourseGalleryFrame? courseOpening,
+        NdsLevelNativeSource? ndsLevel, NativeSceneColorDomain colorDomain, bool sourceDdm,
+        string? scheduleDigest, string? textureDigest, string? displayBlendsDigest, Vector3? background, bool requireHeadFrame)
+    {
+        CameraFrame? skaterFrame = null;
+        var portrait = framePortrait is not null;
+        var appearance = new NativeSceneAppearance(new CameraPose(new(0, 0, -5), Vector3.UnitZ, Vector3.UnitY),
+            CameraLens.Orthographic(2, .01f, 100), background ?? new Vector3(portrait ? .15f : .04f),
+            portrait ? MeshPreviewLighting.SkaterKey : Vector3.UnitY,
+            portrait ? MeshPreviewLighting.KeyIntensity : 1, portrait ? MeshPreviewLighting.Fill : Vector3.One);
+        return new NativeSceneCaptureRequest(pixels, pixels, appearance)
+        {
+            BackgroundAlpha = portrait || colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque ? 1 : 0,
+            IgnoreOutputAlpha = colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque || displayBlendsDigest is not null,
+            ColorDomain = colorDomain,
+            DepthFormat = sourceDdm ? NativeSceneDepthFormat.D24UnormS8 : NativeSceneDepthFormat.D32Float,
+            DrawScheduleDigest = scheduleDigest,
+            ApplicationTextureDigest = textureDigest,
+            DisplayBlendsDigest = displayBlendsDigest,
+            ClipIndex = clipTime.HasValue ? 0 : null,
+            TimeSeconds = clipTime.GetValueOrDefault(),
+            LoopClip = false,
+            MeasureBounds = ndsLevel?.ParkBounds is { } park ? (_, _) => park :
+                framePortrait is not null ? (pose, token) =>
+            {
+                var bounds = ScenePoseBounds.Measure(pose, cancellationToken: token);
+                if (bounds is not null)
+                {
+                    var framed = framePortrait(pose, bounds, 1f, out skaterFrame, token);
+                    if (requireHeadFrame && !framed)
+                    {
+                        throw new InvalidDataException("The portrait camera could not frame this PSP skater's head.");
+                    }
+                }
+                return bounds;
+            }
+            : null,
+            FrameCamera = (bounds, aspect) =>
+            {
+                if (bounds is null)
+                {
+                    throw new InvalidDataException("The model has no frameable geometry.");
+                }
+                if (courseOpening is not null) return courseOpening.Create(bounds, aspect);
+                if (levelOverview || ndsLevel is not null)
+                {
+                    return CameraFraming.Orthographic(bounds, Vector3.One, Vector3.UnitY, aspect, .01);
+                }
+                return skaterFrame ?? PortraitFraming.Create(bounds, front, Vector3.UnitY, aspect, .01, region: null,
+                    orientation: portrait ? PortraitFramingOrientation.CharacterFacingRight : PortraitFramingOrientation.ObjectFrontLowerLeft);
+            },
+            Preparation = new NativeScenePreparationOptions(256 * Mebibyte, 16 * (int)Mebibyte, 256 * Mebibyte),
+            // The PS2 skin route transforms source normals even in its rest pose. The renderer
+            // allocates that workspace only for routes that use it.
+            Limits = new NativeSceneLimits(256 * (ulong)Mebibyte, 512 * (ulong)Mebibyte, 32 * (ulong)Mebibyte,
+                inspectionBytes: 0, presentedNormalBytes: 32 * Mebibyte, transmissionBytes: 0, multisampleColorBytes: 32 * (ulong)Mebibyte),
+            MaximumTargetBytes = 32 * Mebibyte,
+            MaximumReadbackBytes = 64 * Mebibyte
+        };
+    }
+}

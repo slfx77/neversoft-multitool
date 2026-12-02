@@ -321,6 +321,14 @@ window shots in B13 use different cameras and the multiplayer package
 and provides a lighting reference. Exact B13 pixel comparisons require a matching
 multiplayer game frame.
 
+For the multiplayer comparison, capture one original GS field and the matching
+software-rendered PNG for each surface in the [B13 camera list](backlog/app-feedback-2026-08-17.md).
+Use the retail PS2 multiplayer Santa Monica package. Record the variant, time of
+day, game clock and GS viewport for each field. One field can cover the mud and
+windows if both have interior pixels available for comparison. Recover the
+original projection from the GS data before comparing pixels. The mud check
+should follow leaf 1683 after grass leaf 2797 and read the alpha that grass wrote.
+
 At GS pixels `(102,281)` and `(102,282)`, the native preview with this phase
 follows the same five planter layers as the capture replay and ends within two
 levels per RGB channel. The base layer (`003A11E0` leaf 1230) emits vertex alpha
@@ -413,6 +421,22 @@ strip parity or restart markers sourced from replay.
 Diagnostics stay available, but they remain separate from shipping parser code. The
 Python simulator and scratch tools are truth-discovery inputs, not production
 dependencies.
+
+### Live WorldZone drawing
+
+The exact input is `Ps2WorldzonePreparedScene.Draws`. A live route needs the
+original interleaved draw order, per-draw float GIF depth tag and GS register
+state. A pixel records its previous RGBA bytes and tested depth for destination
+alpha, framebuffer masks and alpha-fail write modes. The pinned D3D12 host
+sorts by pass and transparent distance, and its per-primitive callback borrows
+the bound target. The existing WorldZone rasterizer already consumes the
+ordered input for PNGs and pixel traces.
+
+Direct3D 12 rasterizer-ordered views are a candidate for implementing the
+prior-pixel updates in a shader. Query `ROVsSupported` on the selected adapter.
+The renderer still needs to preserve source submission order, GS arithmetic
+and depth conversion, and compare color and draw identity at the same pixels
+as the original frame. [Microsoft’s D3D12 rasterizer-ordered views](https://learn.microsoft.com/en-us/windows/win32/direct3d12/rasterizer-order-views)
 
 ## Rollout
 

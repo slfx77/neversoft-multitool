@@ -35,6 +35,53 @@ public sealed class Thps4PcSkaterCommandTests(TestPaths paths)
     }
 
     [CorpusFact]
+    public async Task NamedDaisyOutfitListsAndExportsAnOriginalAlternateShopAnimation()
+    {
+        var install = FindInstall();
+        const string clip = "Idle_JennaBend";
+        var list = await Invoke("mesh", "skater", install, "jenna", "--list-shop-animations");
+        Assert.True(list.ExitCode == 0, list.Error);
+        var names = list.Output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(5, names.Length);
+        Assert.Contains(clip, names);
+
+        var output = Directory.CreateTempSubdirectory("nmt-thps4-shop-clip-");
+        try
+        {
+            var rejected = await Invoke("mesh", "skater", install, "jenna", "--shop-animation",
+                "Idle_Jango", "-o", output.FullName);
+            Assert.Equal(1, rejected.ExitCode);
+            Assert.Empty(output.EnumerateFileSystemInfos());
+            var token = TestContext.Current.CancellationToken;
+            var catalog = Thps4PcSkaterCatalog.Find(install, token);
+            Assert.NotNull(catalog);
+            var original = Assert.Single(catalog.Entries, actor => actor.Id == "jenna").FindShopClip(clip);
+            Assert.NotNull(original);
+            var blockedPath = Path.Combine(output.FullName, $"jenna__{clip}.blend");
+            File.Copy(original.Path, blockedPath);
+            var blocked = await Invoke("mesh", "skater", install, "jenna", "--shop-animation",
+                clip, "--format", "both", "-o", output.FullName);
+            Assert.Equal(1, blocked.ExitCode);
+            Assert.Equal(blockedPath, Assert.Single(output.EnumerateFiles()).FullName);
+            File.Delete(blockedPath);
+
+            var result = await Invoke("mesh", "skater", install, "jenna", "--shop-animation",
+                "idle_jennabend", "--format", "glb", "-o", output.FullName);
+            Assert.True(result.ExitCode == 0, result.Error);
+            var model = ModelRoot.Load(Path.Combine(output.FullName, $"jenna__{clip}.glb"));
+            var action = Assert.Single(model.LogicalAnimations);
+            Assert.Equal(clip, action.Name);
+            Assert.Equal(7.033f, action.Duration, 3);
+            Assert.Equal(50, model.LogicalSkins[0].JointsCount);
+            Assert.Contains(model.LogicalMaterials, material => material.Name.StartsWith("board__", StringComparison.Ordinal));
+        }
+        finally
+        {
+            output.Delete(recursive: true);
+        }
+    }
+
+    [CorpusFact]
     public async Task NamedExportBindsTheHoverBoardAndSavesTheSelectedDeckAndJointTracks()
     {
         var install = FindInstall();

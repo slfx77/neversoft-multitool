@@ -514,6 +514,11 @@ internal static class MeshConverterTabFileScanner
             return [.. GbcLevelTabOperations.Scan(source, archivePath, "", ct), .. SkaterSelectArtwork.GbcRows(source, ct)];
         }
 
+        if (EndsWith(archivePath, PspLevelFile.Suffix))
+        {
+            return PspRemixLevelRows.FromLooseFile(archivePath, ct);
+        }
+
         // Worldzone PAKs stay on their dedicated single-entry path. Extension-gated:
         // the content check alone also matches archives that merely CONTAIN worldzone
         // PAKs (DATAP.WAD embeds 52 of them) and would list the whole archive as one
@@ -858,6 +863,12 @@ internal static class MeshConverterTabFileScanner
                     }
                 }
 
+                // Some retail PREs contain non-archive leaf names with parent segments.
+                // Check the nested format before creating a virtual archive reference.
+                if (!ArchiveTypeDetector.CanNest(name))
+                {
+                    continue;
+                }
                 var nested = sourceOwner.OpenNested(backend, archiveEntry, ct);
                 if (nested != null)
                 {
@@ -1668,7 +1679,10 @@ internal static class MeshConverterTabFileScanner
                 cancellationToken: cancellationToken);
             var isThawXenSkin = nextGenRoute?.IsExactThawXenSkin == true;
             var isP8Ps3Park = nextGenRoute?.IsP8Ps3Park == true;
-            var isP8XenPark = nextGenRoute?.IsP8XenRigid == true && P8XenParkSource.IsMain(source, cancellationToken);
+            var p8XenParkName = nextGenRoute?.IsP8XenRigid == true
+                ? P8XenParkSource.GetDisplayName(source, cancellationToken)
+                : null;
+            var isP8XenPark = p8XenParkName is not null;
             var isProvingGroundPs3Park = nextGenRoute?.IsProvingGroundPs3Park == true;
             var isProvingGroundPs3Prop = nextGenRoute?.IsProvingGroundPs3Prop == true;
             var isProvingGroundXenPark = nextGenRoute?.IsProvingGroundXenPark == true;
@@ -1782,8 +1796,8 @@ internal static class MeshConverterTabFileScanner
                 IsProvingGroundXenPark = isProvingGroundXenPark,
                 IsProvingGroundXenProp = isProvingGroundXenProp,
                 BrowserName = isProvingGroundXenPark ? ProvingGroundXenParkSource.Name :
-                    isP8Ps3Park || isP8XenPark ? P8Ps3ParkSource.Name :
-                    nextGenRoute?.ProvingGroundPs3ParkName ?? nextGenRoute?.ProvingGroundPs3PropName ?? nextGenRoute?.ProvingGroundXenPropName,
+                    p8XenParkName ?? nextGenRoute?.P8Ps3ParkName ?? nextGenRoute?.ProvingGroundPs3ParkName ??
+                    nextGenRoute?.ProvingGroundPs3PropName ?? nextGenRoute?.ProvingGroundXenPropName,
                 IsLaterXenSkin = isLaterXenSkin,
                 IsLaterPs3Skin = isLaterPs3Skin,
                 XbxSkeletonSelection = pspSkeletonSelection

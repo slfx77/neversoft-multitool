@@ -70,7 +70,7 @@ internal static class NextGenSceneAssetRouter
             var scene = Project8Ps3ParkSceneFile.Parse(data, park.GeometryVram.ReadBytes(), cancellationToken);
             return new NextGenSceneAssetRoute(scene, "PS3 (Project 8 park)", false, false, false)
             {
-                IsP8Ps3Park = true,
+                P8Ps3ParkName = park.ParkName,
                 P8Ps3ParkTextures = loadParkTextures ? NextGenSkinTextures.FromPark(park, cancellationToken) : null
             };
         }

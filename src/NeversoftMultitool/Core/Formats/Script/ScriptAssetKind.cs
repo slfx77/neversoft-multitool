@@ -3,5 +3,6 @@ namespace NeversoftMultitool.Core.Formats.Script;
 internal enum ScriptAssetKind
 {
     Qb,
-    Trg
+    Trg,
+    GbcThps1
 }

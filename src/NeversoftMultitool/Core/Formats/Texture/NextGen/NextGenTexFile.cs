@@ -153,8 +153,9 @@ public static class NextGenTexFile
         return Parse(data, vramPayload);
     }
 
-    /// <summary>Decodes only the requested embedded Xbox 360 images from a validated dictionary.</summary>
-    internal static List<Ps2Texture> ReadXenonSelection(byte[] data, IReadOnlySet<uint> requested, CancellationToken token)
+    /// <summary>Decodes requested Xbox 360 images and optionally reports their original fetch descriptors.</summary>
+    internal static List<Ps2Texture> ReadXenonSelection(byte[] data, IReadOnlySet<uint> requested, CancellationToken token,
+        Action<uint, ReadOnlyMemory<byte>>? retainFetch = null)
     {
         token.ThrowIfCancellationRequested();
         if (!TryReadDictionary(data, out var body, out var header, out var error) || header.Platform != 1)
@@ -172,6 +173,11 @@ public static class NextGenTexFile
             var texture = ReadTexture(body, header, index, null);
             if (texture.Pixels is null) throw new InvalidDataException($"Incomplete Xbox 360 texture {key:X8}.");
             textures.Add(texture);
+            var auxiliaryEnd = header.AuxOffset(index) + header.AuxStride;
+            if (retainFetch is not null && header.AuxStride >= 24 && auxiliaryEnd <= body.Length)
+            {
+                retainFetch(key, body.AsSpan(auxiliaryEnd - 24, 24).ToArray());
+            }
         }
         return textures;
     }

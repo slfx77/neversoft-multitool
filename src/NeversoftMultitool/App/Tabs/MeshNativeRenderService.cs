@@ -44,7 +44,7 @@ internal static class MeshNativeRenderService
             inputs = new MediaInputOwner(new ExploreArchiveOwner(source.OpenRead(cancellationToken)));
         }
         else if (options.LevelName is not null || (options.EntryPath is null && options.SkaterId is null
-            && NamedParkRenderInput.IsScenePackage(path)))
+            && NamedParkRenderInput.IsScenePackage(path, cancellationToken)))
         {
             (source, archiveInput, inputs, pspPark) = NamedParkRenderInput.Open(path, options.LevelName, cancellationToken);
         }

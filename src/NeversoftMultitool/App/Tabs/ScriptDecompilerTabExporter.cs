@@ -122,13 +122,24 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
         }
         var entries = parentFiles.Cast<ScriptFileEntry>().ToArray();
         var paths = ScriptOutputPathPlanner.Plan(entries.Select(entry => new ScriptOutputPathInput(
-            entry.FilePath, entry is QbFileEntry ? ScriptOutputKind.Qb : ScriptOutputKind.Trg)).ToArray());
+            entry.FilePath, entry switch
+            {
+                QbFileEntry => ScriptOutputKind.Qb,
+                TrgFileEntry => ScriptOutputKind.Trg,
+                GbcThps1ScriptFileEntry => ScriptOutputKind.GbcThps1,
+                _ => throw new InvalidOperationException($"Unsupported script entry type '{entry.GetType().Name}'.")
+            })).ToArray());
         var requests = entries.Select((entry, index) => entry switch
         {
             QbFileEntry qb => new ScriptExportRequest(qb.Source, ScriptAssetKind.Qb, Path.Combine(outputDir, paths[index]))
                 { ParsedQb = qb.CachedParsedFile },
             TrgFileEntry trg => new ScriptExportRequest(trg.Source, ScriptAssetKind.Trg, Path.Combine(outputDir, paths[index]))
                 { ParsedTrg = trg.CachedParsedFile },
+            GbcThps1ScriptFileEntry gbc => new ScriptExportRequest(gbc.Source, ScriptAssetKind.GbcThps1,
+                Path.Combine(outputDir, paths[index]))
+            {
+                ParsedGbcThps1 = gbc.CachedParsedFile
+            },
             _ => throw new InvalidOperationException($"Unsupported script entry type '{entry.GetType().Name}'.")
         }).ToArray();
         var progressStatus = status
