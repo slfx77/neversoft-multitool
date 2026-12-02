@@ -129,6 +129,7 @@ public static class AudioCommand
         }
 
         var allFiles = Directory.GetFiles(input);
+        var cartridges = new NdsAudioFolderBatch(allFiles);
         var audioFiles = SelectNamedCandidatePaths(allFiles, cancellationToken).ToList();
 
         // Probe extensionless files for Nintendo DSP-ADPCM first, then the
@@ -142,6 +143,11 @@ public static class AudioCommand
 
         if (audioFiles.Count == 0)
         {
+            if (cartridges.HasCartridges)
+            {
+                return cartridges.Export(output, [], verbose, catalog, cancellationToken);
+            }
+
             WriteMessage(catalog, "CLI.Audio.NoFiles");
             return 0;
         }
@@ -151,6 +157,11 @@ public static class AudioCommand
                 Path.GetFileName(file),
                 Path.GetRelativePath(input, file)))
             .ToArray());
+
+        if (!cartridges.PreflightLooseOutputs(output, outputStems, catalog, cancellationToken))
+        {
+            return 1;
+        }
 
         midiOptions ??= MidiRenderOptions.FromSettings();
         var midiOutputs = audioFiles.Select((file, index) => (file, index))
@@ -252,7 +263,8 @@ public static class AudioCommand
             // reach here: handler and observer exceptions occur before finalObserverCompleted is published.
         }
 
-        return totals.Complete(audioFiles.Count);
+        var result = totals.Complete(audioFiles.Count);
+        return result | cartridges.Export(output, outputStems, verbose, catalog, cancellationToken);
     }
 
     internal sealed class ConversionTotals(bool verbose, IStringCatalog catalog)

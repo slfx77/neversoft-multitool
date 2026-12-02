@@ -11,7 +11,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// This is the existing portable material projection, not a reinterpretation of raw Xbox passes. Prepared PNGs,
 /// portable vertex colors and alpha modes are authoritative; raw effects remain in the retained NMT source document.
 /// Native callers use the ordinary linear-light program and encoded display blending for reachable Blend materials.
-/// The PS3 Skate Shop light has a separately identified additive presentation.
+/// The PS3 Skate Shop light and Slums sign use their source-specific alpha inputs.
 /// The caller must retain an opaque backing and must not add a raw-source draw schedule to this projection.
 /// </remarks>
 internal static class PreparedXbxParkSceneAdapter
@@ -54,13 +54,28 @@ internal static class PreparedXbxParkSceneAdapter
         {
             token.ThrowIfCancellationRequested();
             SceneTextureBinding? binding = material.TextureIndex is { } image ? new SceneTextureBinding(image, image) : null;
-            // The light's matching Xbox 360 material and original fragment alpha support this visual projection.
-            var alpha = sourceFormat == P8Ps3ParkSceneAdapter.SourceFormat && P8Ps3ParkSceneAdapter.IsSkateShopLight(material)
-                ? SceneAlphaMode.Additive
-                : NeutralSceneCopy.Alpha(material.AlphaMode);
-            materials.Add(new SceneMaterial(material.Name, material.BaseColor, binding, alpha, material.AlphaCutoff,
+            var alpha = NeutralSceneCopy.Alpha(material.AlphaMode);
+            var cutoff = material.AlphaCutoff;
+            var maskEdge = SceneMaskEdge.Smoothed;
+            if (sourceFormat == P8Ps3ParkSceneAdapter.SourceFormat)
+            {
+                if (P8Ps3ParkSceneAdapter.IsSkateShopLight(material))
+                {
+                    alpha = SceneAlphaMode.Additive;
+                }
+                else if (P8Ps3ParkSceneAdapter.GetSlumsSignCutoff(material) is { } signCutoff)
+                {
+                    alpha = SceneAlphaMode.Mask;
+                    cutoff = signCutoff;
+                    maskEdge = SceneMaskEdge.Exact;
+                }
+            }
+            materials.Add(new SceneMaterial(material.Name, material.BaseColor, binding, alpha, cutoff,
                 material.DoubleSided, material.Unlit)
-            { LightingModel = SceneLightingModel.MetallicRoughness });
+            {
+                LightingModel = SceneLightingModel.MetallicRoughness,
+                MaskEdge = maskEdge
+            });
         }
         var meshes = new List<SceneMesh>(document.Meshes.Count);
         foreach (var mesh in document.Meshes)

@@ -843,7 +843,7 @@
   "CLI.Archive.UnsupportedRaw": "[red]Unsupported archive format:[/] .raw",
   "CLI.Archive.UnsupportedChunk": "[red]Unsupported archive format:[/] .0",
   "CLI.Archive.RequiresCompressedPre": "[red]Error:[/] The selected input requires the compressed PRE route.",
-  "CLI.Help.AudioCommand.Create.inputArgument.Help": "Nintendo DS cartridge (.nds), or a directory containing supported audio files, including Nokia OTA tones, Zodiac KVAG, N-Gage Ogg DAT, AMR, THAW XMA DAT/WAD pairs, FSB3 banks, THPS4 PC DEE/SMO, PSP PMF soundtracks, late .wav.ps3/.wav.xen, and extensionless Wii DSP-ADPCM (.ott, .adx, .xa, .vab, .vag, .kvag, .amr, .kat, .sfx, .pcm, .snd, .dee, .smo, .pss, .pmf, .vid, .fsb, .fsb.ps3, .fsb.xen, .wav.ps3, .wav.xen, .at3, .ogg, .dat, .swav, .strm, .hwas, .wav, .wma)",
+  "CLI.Help.AudioCommand.Create.inputArgument.Help": "Nintendo DS cartridge (.nds), or a directory of cartridges, supported audio files, or both. Audio formats include Nokia OTA tones, Zodiac KVAG, N-Gage Ogg DAT, AMR, THAW XMA DAT/WAD pairs, FSB3 banks, THPS4 PC DEE/SMO, PSP PMF soundtracks, late .wav.ps3/.wav.xen, and extensionless Wii DSP-ADPCM (.ott, .adx, .xa, .vab, .vag, .kvag, .amr, .kat, .sfx, .pcm, .snd, .dee, .smo, .pss, .pmf, .vid, .fsb, .fsb.ps3, .fsb.xen, .wav.ps3, .wav.xen, .at3, .ogg, .dat, .swav, .strm, .hwas, .wav, .wma)",
   "CLI.Help.AudioCommand.Create.outputOption.Help": "Output directory for converted WAV files",
   "CLI.Help.AudioCommand.Create.verboseOption.Help": "Enable verbose output",
   "CLI.Help.AudioCommand.Create.sampleRateOption.Help": "Sample rate override for VAB (default: 11025) / VAG (default: 22050)",

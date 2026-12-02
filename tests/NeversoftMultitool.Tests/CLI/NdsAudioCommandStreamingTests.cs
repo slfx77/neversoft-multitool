@@ -97,6 +97,80 @@ public sealed class NdsAudioCommandStreamingTests(ITestOutputHelper output)
         AssertOriginal(source, rom);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task FolderExportsCartridgeAndLooseAudioWithIndependentSourceProtection(bool aliasLooseInput,
+        bool aliasCartridge)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var input = Path.Combine(directory.Path, "input");
+        var outputDirectory = Path.Combine(directory.Path, "output");
+        Directory.CreateDirectory(input);
+        var cartridgePath = Path.Combine(input, "original.NDS");
+        var otherCartridgePath = Path.Combine(input, "second.nds");
+        var loosePath = Path.Combine(input, "original.hwas");
+        var effect = NdsAudioCommandStreamingFixtures.Create("HWAS");
+        var music = NdsAudioCommandStreamingFixtures.Create("STRM");
+        var sdat = SdatRetainedFixture.Create([music.Input], [(7, 0, "music")]);
+        var rom = CreateAudioCartridge(effect.Input, sdat.Bytes);
+        await File.WriteAllBytesAsync(cartridgePath, rom, token);
+        await File.WriteAllBytesAsync(otherCartridgePath, rom, token);
+        await File.WriteAllBytesAsync(loosePath, effect.Input, token);
+
+        var cartridgeOutput = Path.Combine(outputDirectory, "original_nds");
+        var effectOutput = Path.Combine(cartridgeOutput, "cs01sound.wav");
+        var musicOutput = Path.Combine(cartridgeOutput, "music.wav");
+        var otherMusicOutput = Path.Combine(outputDirectory, "second", "music.wav");
+        var looseOutput = Path.Combine(outputDirectory, "original.wav");
+        var unrelatedOutput = Path.Combine(outputDirectory, "original_preview.wav");
+        Directory.CreateDirectory(outputDirectory);
+        File.Copy(cartridgePath, unrelatedOutput);
+        if (aliasLooseInput)
+        {
+            Directory.CreateDirectory(cartridgeOutput);
+            File.Copy(loosePath, musicOutput);
+        }
+        else if (aliasCartridge)
+        {
+            File.Copy(cartridgePath, looseOutput);
+        }
+
+        var result = -1;
+        var text = CliConsoleCapture.Run(() => result = AudioCommand.Execute(input, outputDirectory, false, 12345,
+            cancellationToken: token));
+
+        Assert.Equal(aliasLooseInput || aliasCartridge ? 1 : 0, result);
+        Assert.Equal(aliasCartridge ? rom : effect.Wave, await File.ReadAllBytesAsync(looseOutput, token));
+        if (aliasLooseInput || aliasCartridge)
+        {
+            Assert.Contains("protected source file", text, StringComparison.Ordinal);
+            Assert.False(File.Exists(effectOutput));
+        }
+        else
+        {
+            Assert.Equal(effect.Wave, await File.ReadAllBytesAsync(effectOutput, token));
+        }
+
+        if (aliasCartridge)
+        {
+            Assert.False(File.Exists(musicOutput));
+            Assert.False(File.Exists(otherMusicOutput));
+        }
+        else
+        {
+            Assert.Equal(aliasLooseInput ? effect.Input : music.Wave, await File.ReadAllBytesAsync(musicOutput, token));
+            Assert.Equal(music.Wave, await File.ReadAllBytesAsync(otherMusicOutput, token));
+        }
+
+        AssertOriginal(cartridgePath, rom);
+        AssertOriginal(otherCartridgePath, rom);
+        AssertOriginal(loosePath, effect.Input);
+        AssertOriginal(unrelatedOutput, rom);
+    }
+
     /// <summary>Writes a CRC-valid Nitro root containing one original-format GOB/GFC pair and one SDAT.</summary>
     /// <param name="hwas">The single stored chunk and logical GOB member.</param>
     /// <param name="sdat">The encoded SDAT archive.</param>
