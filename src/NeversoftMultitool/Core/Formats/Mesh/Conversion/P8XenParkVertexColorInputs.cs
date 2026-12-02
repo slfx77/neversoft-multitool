@@ -19,8 +19,13 @@ internal sealed record P8XenParkVertexColorInputs(uint MaterialChecksum, uint Te
     {
         texture = 0;
         color = default;
-        if (info is not { ShaderChecksum: 0xA61354DB, RenderState: [1, ..],
-            TextureChecksums: [var diffuse], PixelProperties: [var multiplier] } || diffuse == 0 || !IsFinite(multiplier))
+        if (info is not
+            {
+                ShaderChecksum: 0xA61354DB,
+                RenderState: [1, ..],
+                TextureChecksums: [var diffuse],
+                PixelProperties: [var multiplier]
+            } || diffuse == 0 || !IsFinite(multiplier))
         {
             return false;
         }
@@ -33,8 +38,14 @@ internal sealed record P8XenParkVertexColorInputs(uint MaterialChecksum, uint Te
     {
         texture = 0;
         color = default;
-        if (info is not { ShaderChecksum: 0x2BE4DCB2, RenderState: { Count: 12 } state,
-            TextureChecksums: [var diffuse], PixelProperties: [var multiplier], VertexProperties: [var bias] } ||
+        if (info is not
+            {
+                ShaderChecksum: 0x2BE4DCB2,
+                RenderState: { Count: 12 } state,
+                TextureChecksums: [var diffuse],
+                PixelProperties: [var multiplier],
+                VertexProperties: [var bias]
+            } ||
             state[0] != 1 || diffuse == 0 || !IsFinite(multiplier) || !IsFinite(bias))
         {
             return null;

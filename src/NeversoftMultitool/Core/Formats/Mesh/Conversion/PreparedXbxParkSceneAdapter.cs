@@ -11,6 +11,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// This is the existing portable material projection, not a reinterpretation of raw Xbox passes. Prepared PNGs,
 /// portable vertex colors and alpha modes are authoritative; raw effects remain in the retained NMT source document.
 /// Native callers use the ordinary linear-light program and encoded display blending for reachable Blend materials.
+/// The PS3 Skate Shop light has a separately identified additive presentation.
 /// The caller must retain an opaque backing and must not add a raw-source draw schedule to this projection.
 /// </remarks>
 internal static class PreparedXbxParkSceneAdapter
@@ -53,9 +54,12 @@ internal static class PreparedXbxParkSceneAdapter
         {
             token.ThrowIfCancellationRequested();
             SceneTextureBinding? binding = material.TextureIndex is { } image ? new SceneTextureBinding(image, image) : null;
-            materials.Add(new SceneMaterial(material.Name, material.BaseColor, binding,
-                NeutralSceneCopy.Alpha(material.AlphaMode), material.AlphaCutoff, material.DoubleSided,
-                material.Unlit)
+            // The light's matching Xbox 360 material and original fragment alpha support this visual projection.
+            var alpha = sourceFormat == P8Ps3ParkSceneAdapter.SourceFormat && P8Ps3ParkSceneAdapter.IsSkateShopLight(material)
+                ? SceneAlphaMode.Additive
+                : NeutralSceneCopy.Alpha(material.AlphaMode);
+            materials.Add(new SceneMaterial(material.Name, material.BaseColor, binding, alpha, material.AlphaCutoff,
+                material.DoubleSided, material.Unlit)
             { LightingModel = SceneLightingModel.MetallicRoughness });
         }
         var meshes = new List<SceneMesh>(document.Meshes.Count);

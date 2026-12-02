@@ -13,6 +13,17 @@ internal static class P8Ps3ParkSceneAdapter
         out string? reason, CancellationToken token) =>
         PreparedXbxParkSceneAdapter.TryAdapt(document, identity, SourceFormat, null, null, out scene, out reason, token);
 
+    internal static bool IsSkateShopLight(RenderMaterial material) =>
+        material.TextureIndex.HasValue &&
+        material.NativeMetadata is [P8Ps3ParkMaterialRenderMetadata { Checksum: 0xF9067CA7, Source.IsShortRecord: false } metadata] &&
+        metadata.Shader is
+        {
+            ShaderChecksum: 0xA61354DB,
+            TextureChecksums: [0xE893F0D3],
+            DiffuseTextureIndex: 0,
+            RenderState: [1, 8, 0, 0x43760000, 1, 0, 0, 0, 0, 0, 0, 0]
+        };
+
     internal static string? CheckBaseMaterial(ModelDocument document, int index)
     {
         var material = document.Materials[index];

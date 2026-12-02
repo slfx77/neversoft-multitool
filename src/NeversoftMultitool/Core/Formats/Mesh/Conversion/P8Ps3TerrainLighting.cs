@@ -11,8 +11,12 @@ internal sealed record P8Ps3TerrainLighting(uint Ambient, uint Shadow, Vector2[]
     {
         const int lightingInputs = (2 << (5 * 2)) | (2 << (6 * 2));
         if (mesh.P8Ps3UvDeclarations is not { } declarations || (declarations & lightingInputs) != lightingInputs ||
-            material.NextGenPs3 is not { ShaderChecksum: 0x961C0A84, RenderState: [15, ..],
-                TextureChecksums: [_, var ambient, var shadow] } || ambient == 0 || shadow == 0 ||
+            material.NextGenPs3 is not
+            {
+                ShaderChecksum: 0x961C0A84,
+                RenderState: [15, ..],
+                TextureChecksums: [_, var ambient, var shadow]
+            } || ambient == 0 || shadow == 0 ||
             mesh.ExtraTexCoords is not [_, _, _, _, var uv5, var uv6, ..] ||
             !CoversDraw(uv5) || !CoversDraw(uv6))
         {

@@ -8,6 +8,8 @@ using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Core.Models;
+using SceneDocument = Slfx77.Multitool.Core.Models.ModelDocument;
+using SourceDocument = NeversoftMultitool.Core.Formats.Mesh.Conversion.ModelDocument;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psp;
 
@@ -114,6 +116,10 @@ public sealed class Project8PspSkaterPortraitTests(TestPaths paths)
         Assert.Contains(document.Textures, texture => texture.PngBytes is { Length: > 0 });
         Assert.True(XbxShopSkaterSceneAdapter.TryAdapt(document, source, out var scene, out var reason, token), reason);
         Assert.Equal(XbxShopSkaterSceneAdapter.P8PspFormat, scene.SourceFormat);
+        if (actor.Id is "adams" or "huston" or "hawk")
+        {
+            CheckBlendedTextureSampling(document, scene);
+        }
         var idle = Assert.Single(scene.Animations);
         Assert.Equal("Pro_Idle04a", idle.Name);
         Assert.InRange(idle.DurationSeconds.GetValueOrDefault(), 3.1666f, 3.1667f);
@@ -133,6 +139,44 @@ public sealed class Project8PspSkaterPortraitTests(TestPaths paths)
         var headSkin = pose.GetSkinMatrices(0).Span[30];
         var front = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitZ, headSkin));
         Assert.True(Vector3.Dot(-frame.Pose.Forward, front) > .85f);
+    }
+
+    private static void CheckBlendedTextureSampling(SourceDocument document, SceneDocument scene)
+    {
+        Assert.Contains(document.Materials, static material => material.AlphaMode == ModelAlphaMode.Blend);
+        for (var index = 0; index < document.Materials.Count; index++)
+        {
+            var source = document.Materials[index];
+            if (source.AlphaMode != ModelAlphaMode.Blend)
+            {
+                continue;
+            }
+
+            var ge = Assert.IsType<PspGeMaterialRenderMetadata>(Assert.Single(source.NativeMetadata));
+            Assert.Equal(0x107u, ge.State.TextureFilter);
+            var material = scene.Materials[index];
+            Assert.Equal(SceneAlphaMode.Blend, material.AlphaMode);
+            Assert.Equal(2f / 255f, material.BlendAlphaCutoff);
+            var binding = Assert.IsType<SceneTextureBinding>(material.Texture);
+            Assert.Equal(source.TextureIndex, binding.ImageIndex);
+            var sampler = scene.Samplers[binding.SamplerIndex];
+            Assert.Equal(SceneTextureFilter.LinearMipmapLinear, sampler.MinFilter);
+            Assert.Equal(SceneTextureFilter.Linear, sampler.MagFilter);
+
+            var levels = document.Textures[binding.ImageIndex].NativePspMipLevels;
+            Assert.NotNull(levels);
+            Assert.Equal(4, levels.Count);
+            var image = scene.Images[binding.ImageIndex];
+            Assert.Equal(3, image.MipLevels.Count);
+            Assert.Equal(levels[0].GetPngBytes(), image.CopyContent());
+            for (var level = 1; level < levels.Count; level++)
+            {
+                var expected = levels[level];
+                var actual = image.MipLevels[level - 1];
+                Assert.Equal((expected.Width, expected.Height), (actual.Width, actual.Height));
+                Assert.Equal(expected.GetPngBytes(), actual.CopyContent());
+            }
+        }
     }
 
     [CorpusFact]
