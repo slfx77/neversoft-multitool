@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using System.IO.Compression;
+using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Mobile;
@@ -53,6 +54,39 @@ public sealed class Thps4J2MeTextureSetTests(TestPaths paths)
         {
             root.Delete(true);
         }
+    }
+
+    [CorpusFact]
+    public void ImageCommandExportsOriginalPngsAndCroppedSpritesFromTheSameJar()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var contents = Thps4J2MeSceneTests.CorpusDirectory(paths);
+        var jar = MobileCorpus.PackageIn(Path.GetDirectoryName(contents)!);
+        var root = Directory.CreateTempSubdirectory("nmt-handset-images-");
+        try
+        {
+            Assert.Equal(0, ImageCommand.Execute(jar, root.FullName, false, token));
+            var output = Path.Combine(root.FullName, Path.GetFileName(jar));
+            Assert.Equal(27, Directory.EnumerateFiles(output, "*.png").Count());
+            Assert.Equal(314, Directory.EnumerateFiles(output, "*.png", SearchOption.AllDirectories).Count());
+
+            var expectedBackground = ReadPng(Path.Combine(contents, "alc.png"));
+            var background = ReadPng(Path.Combine(output, "alc.png"));
+            Assert.Equal((176, 208), (background.Width, background.Height));
+            Assert.Equal(expectedBackground.Pixels, background.Pixels);
+
+            var expectedSprite = Thps4J2MeSpriteFile.Read(new FileSystemAssetSource(Path.Combine(contents, "tr.box")))
+                .Sprites[7];
+            var sprite = ReadPng(Path.Combine(output, "tr.box_images", "sprite_007.png"));
+            Assert.Equal((expectedSprite.Width, expectedSprite.Height), (sprite.Width, sprite.Height));
+            Assert.Equal(expectedSprite.Pixels, sprite.Pixels);
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+
+        static Ps2Texture ReadPng(string path) => Assert.Single(StandardImageFile.Parse(File.ReadAllBytes(path)).Textures);
     }
 
     [Fact]

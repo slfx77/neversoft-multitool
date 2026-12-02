@@ -1139,7 +1139,7 @@
   "CLI.Help.ImageCommand.Create.input.Help": "PNG/BMP/static GIF file, folder, or game archive",
   "CLI.Help.ImageCommand.Create.output.Help": "Output directory; preserves source folders and nested archive names",
   "CLI.Help.ImageCommand.Create.verbose.Help": "Show each exported image",
-  "CLI.Help.ImageCommand.Create.command.Help": "Decode PNG/BMP/static GIF images and export them as PNG, including images inside JAR resource bundles",
+  "CLI.Help.ImageCommand.Create.command.Help": "Export PNG/BMP/static GIF images and original THPS4 J2ME sprite crops as PNG",
   "CLI.Help.InfospaceImageCommand.Create.input.Help": "P8/PG J2ME JAR, res*.raw archive, or extracted packed image bank",
   "CLI.Help.InfospaceImageCommand.Create.output.Help": "PNG and metadata output directory",
   "CLI.Help.InfospaceImageCommand.Create.command.Help": "Extract P8/PG packed indexed image banks as PNG and metadata",
