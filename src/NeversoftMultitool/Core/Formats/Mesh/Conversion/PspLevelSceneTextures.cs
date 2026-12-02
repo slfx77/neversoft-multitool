@@ -28,23 +28,7 @@ internal static class PspLevelSceneTextures
         var samplers = new List<SceneSampler>(document.Textures.Count);
         foreach (var texture in document.Textures)
         {
-            token.ThrowIfCancellationRequested();
-            PspGeMipChainExport.Validate(texture);
-            var lower = new List<SceneImageMipLevel>();
-            if (texture.NativePspMipLevels is { } levels)
-            {
-                for (var index = 1; index < levels.Count; index++)
-                {
-                    token.ThrowIfCancellationRequested();
-                    if (levels[index - 1] is { Width: 1, Height: 1 })
-                    {
-                        throw new InvalidDataException("PSP authored mip levels continue beyond the one-pixel tail.");
-                    }
-                    var level = levels[index];
-                    lower.Add(new SceneImageMipLevel(level.Width, level.Height, level.GetPngBytes()));
-                }
-            }
-            images.Add(new SceneImage(texture.Name, texture.PngBytes, mipLevels: lower));
+            images.Add(new SceneImage(texture.Name, texture.PngBytes, mipLevels: CopyLowerMipLevels(texture, token)));
             // GltfModelExporter emits NEAREST/NEAREST only for NearestFilter. Otherwise GLTFLoader uses
             // linear magnification and trilinear minification; Automatic in Shared would sample level zero only.
             var min = texture.NearestFilter ? SceneTextureFilter.Nearest : SceneTextureFilter.LinearMipmapLinear;
@@ -59,6 +43,28 @@ internal static class PspLevelSceneTextures
         }
         token.ThrowIfCancellationRequested();
         return (images, samplers);
+    }
+
+    /// <summary>Copies the authored levels after mip zero for a validated PSP texture slot.</summary>
+    internal static IReadOnlyList<SceneImageMipLevel> CopyLowerMipLevels(ModelTexture texture, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        PspGeMipChainExport.Validate(texture);
+        var lower = new List<SceneImageMipLevel>();
+        if (texture.NativePspMipLevels is { } levels)
+        {
+            for (var index = 1; index < levels.Count; index++)
+            {
+                token.ThrowIfCancellationRequested();
+                if (levels[index - 1] is { Width: 1, Height: 1 })
+                {
+                    throw new InvalidDataException("PSP authored mip levels continue beyond the one-pixel tail.");
+                }
+                var level = levels[index];
+                lower.Add(new SceneImageMipLevel(level.Width, level.Height, level.GetPngBytes()));
+            }
+        }
+        return lower;
     }
 
     /// <summary>Preserves the already interpreted wrap mode without guessing an unknown declaration.</summary>

@@ -134,6 +134,10 @@ internal static class XbxShopSkaterSceneAdapter
         }
 
         var (images, samplers) = NeutralSceneCopy.ImagesAndSamplers(document, true, token);
+        if (pspPortrait is not null)
+        {
+            ApplyProject8PspSamplers(document, images, samplers, token);
+        }
         var materials = new List<SceneMaterial>(document.Materials.Count);
         foreach (var material in document.Materials)
         {
@@ -212,6 +216,36 @@ internal static class XbxShopSkaterSceneAdapter
         scene = result;
         reason = null;
         return true;
+    }
+
+    private static void ApplyProject8PspSamplers(ModelDocument document, List<SceneImage> images,
+        List<SceneSampler> samplers, CancellationToken token)
+    {
+        var boundTextures = document.Materials.Where(static material => material.TextureIndex.HasValue)
+            .GroupBy(static material => material.TextureIndex.GetValueOrDefault());
+        foreach (var materials in boundTextures)
+        {
+            token.ThrowIfCancellationRequested();
+            var index = materials.Key;
+            var texture = document.Textures[index];
+            // C6=0x107 declares linear magnification and linear filtering across authored mips.
+            // The native adapter shares each texture slot's sampler among all its bound materials.
+            if (texture.NearestFilter || texture.NativePspMipLevels is not { Count: > 1 } ||
+                materials.Any(static material => material.NativeMetadata is not
+                    [PspGeMaterialRenderMetadata { State.TextureFilter: 0x107 }]))
+            {
+                continue;
+            }
+
+            var image = images[index];
+            images[index] = new SceneImage(image.Name, image.LegacyContent, image.ExtrasJson,
+                PspLevelSceneTextures.CopyLowerMipLevels(texture, token));
+            samplers[index] = samplers[index] with
+            {
+                MinFilter = SceneTextureFilter.LinearMipmapLinear,
+                MagFilter = SceneTextureFilter.Linear
+            };
+        }
     }
 
     private static bool SameBind(Matrix4x4[]? left, Matrix4x4[]? right) =>

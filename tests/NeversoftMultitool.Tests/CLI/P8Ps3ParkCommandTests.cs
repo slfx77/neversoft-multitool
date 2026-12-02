@@ -4,6 +4,7 @@ using System.Globalization;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Core.Models;
 
 namespace NeversoftMultitool.Tests.CLI;
 
@@ -71,5 +72,20 @@ public sealed class P8Ps3ParkCommandTests(TestPaths paths)
         Assert.True(P8Ps3ParkSceneAdapter.TryAdapt(document, source.DisplayName, out var preview, out var reason, token), reason);
         Assert.Equal(42, preview.Images.Count);
         Assert.Equal(document.TriangleCount, preview.Meshes.Sum(mesh => mesh.Primitives.Sum(primitive => primitive.Indices.Count / 3)));
+
+        var lightIndex = Assert.Single(Enumerable.Range(0, document.Materials.Count),
+            index => P8Ps3ParkSceneAdapter.IsSkateShopLight(document.Materials[index]));
+        var originalLight = document.Materials[lightIndex];
+        var light = preview.Materials[lightIndex];
+        Assert.Equal(SceneAlphaMode.Additive, light.AlphaMode);
+        Assert.Equal(originalLight.BaseColor, light.BaseColor);
+        var binding = Assert.IsType<SceneTextureBinding>(light.Texture);
+        Assert.Equal(originalLight.TextureIndex, binding.ImageIndex);
+        Assert.Equal(0xE893F0D3u, document.Textures[binding.ImageIndex].NativeChecksum);
+        Assert.Null(light.BlendAlphaCutoff);
+        Assert.Equal(11, preview.Meshes.SelectMany(mesh => mesh.Primitives)
+            .Count(primitive => primitive.MaterialIndex == lightIndex));
+        Assert.All(preview.Materials.Where((_, index) => index != lightIndex),
+            material => Assert.Equal(SceneAlphaMode.Opaque, material.AlphaMode));
     }
 }

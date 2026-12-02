@@ -13,6 +13,9 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 public sealed class P8XenParkVertexColorTests(TestPaths paths)
 {
+    private static readonly float[] SkateParkDecalBias = [1f, 0f, 0f, 0f];
+    private static readonly int[] SkateParkDecalSamplerOverrides = [0, 0x10, 4, 0, 0x14, 4, 0, 0x18, 1];
+
     [Fact]
     public void OnlyVerifiedDefaultPassRetainsItsUnclampedMultiplier()
     {
@@ -145,9 +148,9 @@ public sealed class P8XenParkVertexColorTests(TestPaths paths)
         Assert.Equal(new[] { decalColor.X, decalColor.Y, decalColor.Z, decalColor.W },
             decalLayer.GetProperty("Pass0Color").EnumerateArray().Select(c => c.GetSingle()).ToArray());
         var decal = decalLayer.GetProperty("Decal");
-        Assert.Equal(new[] { 1f, 0f, 0f, 0f }, decal.GetProperty("BiasProperty").EnumerateArray().Select(c => c.GetSingle()));
+        Assert.Equal(SkateParkDecalBias, decal.GetProperty("BiasProperty").EnumerateArray().Select(c => c.GetSingle()));
         Assert.Equal(originalDecal.RenderState, decal.GetProperty("RenderState").EnumerateArray().Select(c => c.GetUInt32()));
-        Assert.Equal(new[] { 0, 0x10, 4, 0, 0x14, 4, 0, 0x18, 1 },
+        Assert.Equal(SkateParkDecalSamplerOverrides,
             decal.GetProperty("SamplerOverrides").EnumerateArray().Select(c => c.GetInt32()));
 
         var bank = Assert.Single(backend.Entries, e => e.PakFullNameChecksum == 0x938D4534);
