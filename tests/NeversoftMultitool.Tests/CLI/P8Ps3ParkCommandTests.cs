@@ -49,6 +49,35 @@ public sealed class P8Ps3ParkCommandTests(TestPaths paths)
     }
 
     [CorpusFact]
+    public async Task SlumsSignUsesItsOriginalDiffuseAlphaReferenceInTheNativePreview()
+    {
+        const string build = "Tony Hawk's Project 8 (2006-10-6, PS3 - Final)";
+        var package = paths.FindSampleFile(build, "z_ghetto.pak.ps3");
+        Assert.SkipWhen(package is null, "Retail Project 8 PS3 Slums package is unavailable.");
+        var token = TestContext.Current.CancellationToken;
+        var (source, _, inputs, _) = NamedParkRenderInput.Open(package!, "Slums", token);
+        await using var owner = inputs;
+        var document = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = source,
+            FileName = source.EntryName,
+            OutputStem = "z_ghetto",
+            SourceKind = ModelSourceKind.XbxScene,
+            CancellationToken = token
+        });
+        Assert.True(P8Ps3ParkSceneAdapter.TryAdapt(document, source.DisplayName, out var preview, out var reason, token), reason);
+        var index = Assert.Single(Enumerable.Range(0, preview.Materials.Count),
+            materialIndex => preview.Materials[materialIndex].AlphaMode == SceneAlphaMode.Mask);
+        var material = preview.Materials[index];
+        Assert.Equal("mat_2531FD0B", material.Name);
+        var binding = Assert.IsType<SceneTextureBinding>(material.Texture);
+        Assert.Equal(0xBFC0CF89u, document.Textures[binding.ImageIndex].NativeChecksum);
+        Assert.Equal(200f / 255f, material.AlphaCutoff);
+        Assert.Equal(SceneMaskEdge.Exact, material.MaskEdge);
+        Assert.Equal(2, preview.Meshes.SelectMany(mesh => mesh.Primitives).Count(primitive => primitive.MaterialIndex == index));
+    }
+
+    [CorpusFact]
     public async Task NamedSkateShopRetainsTheOriginalGeometryAndDiffuseBindings()
     {
         const string build = "Tony Hawk's Project 8 (2006-10-6, PS3 - Final)";

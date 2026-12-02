@@ -24,6 +24,22 @@ internal static class P8Ps3ParkSceneAdapter
             RenderState: [1, 8, 0, 0x43760000, 1, 0, 0, 0, 0, 0, 0, 0]
         };
 
+    /// <summary>Projects the retail Slums sign's alpha reference for its two source-alpha draws.</summary>
+    /// <remarks>The fragment writes diffuse alpha with a unit multiplier. The v3 material stores its reference
+    /// in word five. The original RSX comparison function still needs a frame capture.</remarks>
+    internal static float? GetSlumsSignCutoff(RenderMaterial material) =>
+        material.TextureIndex.HasValue && material.BaseColor.W == 1f &&
+        material.NativeMetadata is [P8Ps3ParkMaterialRenderMetadata { Checksum: 0x2531FD0B, Source.IsShortRecord: false } metadata] &&
+        metadata.Shader is
+        {
+            ShaderChecksum: 0x961C0A84,
+            TextureChecksums: [0xBFC0CF89, _, _],
+            DiffuseTextureIndex: 0,
+            RenderState: [8, 5, 0, 0, 0, 0xC8020000, ..]
+        }
+            ? 200f / 255f
+            : null;
+
     internal static string? CheckBaseMaterial(ModelDocument document, int index)
     {
         var material = document.Materials[index];

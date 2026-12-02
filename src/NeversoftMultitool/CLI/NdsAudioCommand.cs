@@ -13,13 +13,13 @@ internal static class NdsAudioCommand
     private sealed record CartridgeAudioEntry(ArchiveAssetSource Source, string RelativePath, string Format);
 
     internal static int Execute(string input, string output, bool verbose, IStringCatalog catalog,
-        CancellationToken token)
+        CancellationToken token, IReadOnlyList<string?>? sourcePaths = null)
         => NdsCartridgeInputs.Run(
-            inputs => ExportCartridgeAudio(input, output, verbose, catalog, inputs, token),
+            inputs => ExportCartridgeAudio(input, output, verbose, catalog, inputs, sourcePaths, token),
             AudioCommand.PendingRetirementDataKey);
 
     private static int ExportCartridgeAudio(string input, string output, bool verbose, IStringCatalog catalog,
-        List<IAsyncDisposable> inputs, CancellationToken token)
+        List<IAsyncDisposable> inputs, IReadOnlyList<string?>? sourcePaths, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var cartridge = ArchiveAssetBackend.TryOpen(input);
@@ -44,13 +44,18 @@ internal static class NdsAudioCommand
         var stems = AudioOutputStemPlanner.Plan(files
             .Select(file => new AudioOutputStemInput(file.Source.EntryName, file.RelativePath))
             .ToArray());
-        // Preflight the complete batch before a WAV can replace a link or copy of the original ROM.
-        string?[] sourcePaths = [cartridge.ArchivePath];
+        // In folder mode, any selected input may have a link or copy at a planned WAV destination.
+        var protectedSources = sourcePaths ?? [cartridge.ArchivePath];
         try
         {
             foreach (var stem in stems)
             {
-                TransactionalOutputFile.RejectSourceAliases(Path.Combine(output, stem + ".wav"), sourcePaths, token);
+                token.ThrowIfCancellationRequested();
+                var destination = Path.Combine(output, stem + ".wav");
+                if (sourcePaths is null || File.Exists(destination))
+                {
+                    TransactionalOutputFile.RejectSourceAliases(destination, protectedSources, token);
+                }
             }
 
             token.ThrowIfCancellationRequested();
