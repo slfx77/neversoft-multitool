@@ -44,6 +44,8 @@ internal sealed class Thps4J2MeTextureSet
     internal static IReadOnlyList<Thps4J2MeSprite> Read(AssetSource source, CancellationToken token = default) =>
         Open(source, token)._visible;
 
+    internal static string GetSpriteFileName(int index) => $"sprite_{index:D3}.png";
+
     internal DecodedImage RenderStep(int sequence, int step)
     {
         var animation = Sequences[sequence];
@@ -94,7 +96,7 @@ internal sealed class Thps4J2MeTextureSet
         foreach (var sprite in sprites)
         {
             token.ThrowIfCancellationRequested();
-            var target = Path.Combine(directory, $"sprite_{sprite.Index:D3}.png");
+            var target = Path.Combine(directory, GetSpriteFileName(sprite.Index));
             if (File.Exists(target)) continue;
             TransactionalOutputFile.WriteTransactionally(target, protectedSources,
                 temp => ImageWriter.WritePng(temp, sprite.Width, sprite.Height, sprite.Pixels), token);

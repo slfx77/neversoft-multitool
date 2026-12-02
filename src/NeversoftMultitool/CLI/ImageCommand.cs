@@ -1,14 +1,16 @@
 using System.CommandLine;
 using System.Globalization;
 using NeversoftMultitool.Core.BinaryIO;
+using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
+using NeversoftMultitool.Core.Formats.Mobile;
 using NeversoftMultitool.Core.Formats.Texture;
 using Slfx77.Multitool.Core.Localization;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
 
-/// <summary>Exports standard images from files, folders, or nested game archives.</summary>
+/// <summary>Exports standard images and original THPS4 handset sprites from supported sources.</summary>
 public static class ImageCommand
 {
     /// <summary>Creates the image command with a presentation catalog retained for its later invocation.</summary>
@@ -113,6 +115,7 @@ public static class ImageCommand
 
         void Visit(IArchiveFileSystem archive, string prefix)
         {
+            var handset = archive.Type == ArchiveAssetType.Jar ? ArchiveAssetBackend.TryBorrowLegacy(archive) : null;
             foreach (var entry in archive.Entries)
             {
                 token.ThrowIfCancellationRequested();
@@ -120,6 +123,10 @@ public static class ImageCommand
                 if (StandardImageFile.IsCandidateFileName(entry.Name))
                 {
                     Export(() => archive.OpenRead(entry, token), relativePath, [input]);
+                }
+                else if (handset is not null && Thps4J2MeSpriteFile.IsSpriteTable(entry.Name))
+                {
+                    ExportHandsetSprites(new ArchiveAssetSource(handset, entry), relativePath);
                 }
                 else
                 {
@@ -129,6 +136,34 @@ public static class ImageCommand
                         Visit(nested, relativePath);
                     }
                 }
+            }
+        }
+
+        void ExportHandsetSprites(ArchiveAssetSource source, string relativePath)
+        {
+            IReadOnlyList<Thps4J2MeSprite> sprites;
+            try
+            {
+                sprites = Thps4J2MeTextureSet.Read(source, token);
+            }
+            catch (Exception error) when (error is InvalidDataException or EndOfStreamException)
+            {
+                ReportInvalid(relativePath, error.Message);
+                return;
+            }
+
+            if (sprites.Count == 0)
+            {
+                return;
+            }
+
+            var directory = StandardImagePaths.GetBankDirectory(output, relativePath, createSubdirectories: true);
+            foreach (var sprite in sprites)
+            {
+                token.ThrowIfCancellationRequested();
+                var name = Thps4J2MeTextureSet.GetSpriteFileName(sprite.Index);
+                WriteImage(Path.Combine(directory, name), relativePath + "::" + name, sprite.Width, sprite.Height,
+                    sprite.Pixels, [input]);
             }
         }
 
@@ -142,36 +177,45 @@ public static class ImageCommand
             }
             if (!parsed.Success)
             {
-                failures++;
-                WriteMessage(catalog, "CLI.Image.InvalidImage", Markup.Escape(relativePath),
-                    Markup.Escape(parsed.ErrorMessage ?? catalog.GetString("CLI.Image.DecodeFailed")));
+                ReportInvalid(relativePath, parsed.ErrorMessage ?? catalog.GetString("CLI.Image.DecodeFailed"));
                 return;
             }
 
-            var destination = StandardImagePaths.GetOutputPath(output, relativePath);
+            var image = parsed.Textures[0];
+            WriteImage(StandardImagePaths.GetOutputPath(output, relativePath), relativePath, image.Width, image.Height,
+                image.Pixels!, sources);
+        }
+
+        void ReportInvalid(string relativePath, string error)
+        {
+            failures++;
+            WriteMessage(catalog, "CLI.Image.InvalidImage", Markup.Escape(relativePath), Markup.Escape(error));
+        }
+
+        void WriteImage(string destination, string relativePath, int width, int height, byte[] pixels,
+            IReadOnlyList<string> sources)
+        {
             if (!destinations.Add(destination))
             {
                 throw new InvalidDataException(string.Format(CultureInfo.CurrentCulture,
                     catalog.GetString("CLI.Image.OutputCollision"), relativePath));
             }
 
-            var image = parsed.Textures[0];
             if (folderSources != null)
             {
                 SourceSafeOutputFile.WriteTransactionally(destination, folderSources,
-                    path => ImageWriter.WritePng(path, image.Width, image.Height, image.Pixels!), token);
+                    path => ImageWriter.WritePng(path, width, height, pixels), token);
             }
             else
             {
                 SourceSafeOutputFile.WriteTransactionally(destination, sources,
-                    path => ImageWriter.WritePng(path, image.Width, image.Height, image.Pixels!), token);
+                    path => ImageWriter.WritePng(path, width, height, pixels), token);
             }
 
             written++;
             if (verbose)
             {
-                WriteMessage(catalog, "CLI.Image.ConvertedImage", Markup.Escape(relativePath), image.Width,
-                    image.Height);
+                WriteMessage(catalog, "CLI.Image.ConvertedImage", Markup.Escape(relativePath), width, height);
             }
         }
     }

@@ -8,6 +8,8 @@ The retail package contains 289 sprite records, 80 sequences and 750 sequence
 steps. Two records have an empty draw rectangle. Their sequence steps produce
 transparent frames, and the sprite manifest keeps their original signed bounds.
 
+Use `image "<original game.jar>" -o <output>` to export both the original PNG resources and the visible BOX sprite crops. On the retail 1.0.0 JAR, this command produced 27 resource images and 287 sprite crops, all matching the original pixels. The dedicated sprite command also exports the aligned sequence steps.
+
 This is the separate THPS4 J2ME engine, not the GBA/Zodiac format or either
 Underground Java engine. Package SHA-256:
 `45d613c2f60fad9635f96780d16506c08740352cf98409027b81cceebf118922`.
