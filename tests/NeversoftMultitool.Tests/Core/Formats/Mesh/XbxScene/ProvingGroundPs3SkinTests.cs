@@ -68,6 +68,7 @@ public sealed class ProvingGroundPs3SkinTests(TestPaths paths)
             var alpha = Assert.Single(material.NativeMetadata.OfType<NextGenSkinAlphaMetadata>());
             Assert.Equal("pg_ps3_hair_alpha", alpha.Kind);
             Assert.Equal(threshold, alpha.CutoffByte);
+            Assert.Equal(1f, alpha.OriginalDiffuseAlpha);
             Assert.True(alpha.AlphaTestEnabled);
             Assert.True(material.DoubleSided);
             Assert.Equal(expectedMode, material.AlphaMode);

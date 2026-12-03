@@ -9,12 +9,19 @@ public sealed record P8Ps3ParkMaterialRenderMetadata(
     uint Checksum, P8Ps3ParkMaterialInfo Source, NextGenPs3MaterialInfo? Shader)
     : NativeRenderMetadata("p8_ps3_park_material")
 {
-    internal bool UsesAdditiveInspection => Checksum == 0xF9067CA7 && !Source.IsShortRecord && Shader is
+    internal bool UsesAdditiveInspection => !Source.IsShortRecord && Shader is
     {
         ShaderChecksum: 0xA61354DB,
-        TextureChecksums: [0xE893F0D3],
-        DiffuseTextureIndex: 0,
-        RenderState: [1, 8, 0, 0x43760000, 1, 0, 0, 0, 0, 0, 0, 0]
+        TextureChecksums: [var texture],
+        DiffuseTextureIndex: 0
+    } shader && (Checksum, texture) switch
+    {
+        (0xF9067CA7, 0xE893F0D3) => shader.RenderState is [1, 8, 0, 0x43760000, 1, 0, 0, 0, 0, 0, 0, 0],
+        // The five lamp quads share the cones' blend value. Their diffuse alpha,
+        // vertex alpha and shader alpha multiplier are one, above the stored 50/255 reference.
+        (0xB6541A1D, 0x636679FA) => shader.PixelProperties is [{ X: 1f, Y: 1f, Z: 1f, W: 1f }] &&
+                                  shader.RenderState is [1, 0, 0, 0, 1, 0x32000000, 0, 0, 0, 0, 0, 0],
+        _ => false
     };
 
     // The original Decal T1 samples diffuse RGBA, applies m_psPass0Color, then

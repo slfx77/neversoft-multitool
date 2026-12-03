@@ -66,6 +66,8 @@ internal sealed class Thps3ProQb
         if (!locations.TryAdd(key, index)) locations[key] = -1;
     }
 
+    internal bool IsAmbiguousGlobal(uint key) => _globals.TryGetValue(key, out var index) && index < 0;
+
     internal Value? Global(uint key)
     {
         if (!_globals.TryGetValue(key, out var i)) return null;
