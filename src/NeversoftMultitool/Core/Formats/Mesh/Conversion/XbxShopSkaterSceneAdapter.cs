@@ -134,6 +134,7 @@ internal static class XbxShopSkaterSceneAdapter
         }
 
         var (images, samplers) = NeutralSceneCopy.ImagesAndSamplers(document, true, token);
+        Dictionary<(int Image, float Bias), int>? biasedSamplers = null;
         if (pspPortrait is not null)
         {
             ApplyProject8PspSamplers(document, images, samplers, token);
@@ -157,6 +158,14 @@ internal static class XbxShopSkaterSceneAdapter
                 if (material.AlphaMode == ModelAlphaMode.Blend && texture.HasValue)
                 {
                     blendAlphaCutoff = ge.BoundBlendAlphaCutoff;
+                }
+                if (pspPortrait is not null && texture is { } binding &&
+                    samplers[binding.SamplerIndex].MinFilter == SceneTextureFilter.LinearMipmapLinear &&
+                    ge.AutomaticMipBias(PspProject8SkaterPortraitMetadata.InheritedTextureLevel) is { } bias &&
+                    bias is not 0f)
+                {
+                    biasedSamplers ??= [];
+                    texture = BindProject8PspSampler(binding, bias, samplers, biasedSamplers);
                 }
             }
             materials.Add(project8 is not null
@@ -229,7 +238,7 @@ internal static class XbxShopSkaterSceneAdapter
             var index = materials.Key;
             var texture = document.Textures[index];
             // C6=0x107 declares linear magnification and linear filtering across authored mips.
-            // The native adapter shares each texture slot's sampler among all its bound materials.
+            // The base sampler and authored mip images can be shared by all materials using the texture.
             if (texture.NearestFilter || texture.NativePspMipLevels is not { Count: > 1 } ||
                 materials.Any(static material => material.NativeMetadata is not
                     [PspGeMaterialRenderMetadata { State.TextureFilter: 0x107 }]))
@@ -246,6 +255,20 @@ internal static class XbxShopSkaterSceneAdapter
                 MagFilter = SceneTextureFilter.Linear
             };
         }
+    }
+
+    private static SceneTextureBinding BindProject8PspSampler(SceneTextureBinding binding, float bias,
+        List<SceneSampler> samplers, Dictionary<(int Image, float Bias), int> biasedSamplers)
+    {
+        var key = (binding.ImageIndex, bias);
+        if (!biasedSamplers.TryGetValue(key, out var index))
+        {
+            index = samplers.Count;
+            samplers.Add(samplers[binding.SamplerIndex] with { MipLodBias = bias });
+            biasedSamplers.Add(key, index);
+        }
+
+        return binding with { SamplerIndex = index };
     }
 
     private static bool SameBind(Matrix4x4[]? left, Matrix4x4[]? right) =>

@@ -25,4 +25,8 @@ public sealed record PspGeMaterialInfo(
     uint? MaterialSpecularColor = null,
     // GE 5B: raw 24-bit floating-point payload (IEEE float bits >> 8).
     // Retain bits, including unusual encodings, without inventing runtime policy.
-    uint? MaterialSpecularExponentRaw = null);
+    uint? MaterialSpecularExponentRaw = null)
+{
+    /// <summary>Raw GE C8 texture level mode and bias.</summary>
+    public uint? TextureLevel { get; init; }
+}
