@@ -1199,6 +1199,42 @@ and converted successfully. Samples without an explicit rate report
 that the original default is unverified. The Windows Audio tab and
 packaged Windows and Linux checks are pending.
 
+## Proving Ground Wii stream playback
+
+All 20 flagged DSP streams among the 4,706 distinct retail US WAD ranges
+store `2` in the loop-start, loop-end, and current-address fields. Every
+flagged range is present in all five language indexes. The restart predictor
+and history match the initial decoder state. In standard DSP addressing,
+nibble 2 is sample zero, so the header pair describes a single sample if
+taken literally. [Independent DSP header and loop conversion](https://github.com/vgmstream/vgmstream/blob/71e2361042531fe767fb98300cf8c1ee95e539a0/src/meta/ngc_dsp_std.c#L369-L376)
+
+The retail `skate9cf.elf` streaming callback derives its AX voice addresses
+from the DSP nibble count (`0x8032C72C`) and the two 16 KiB buffer halves.
+After the final read, it clears the AX buffer-wrap flag at `0x8032CB3C`.
+The higher-level update calls `AdvanceStreamFile` when the voice stops
+(`0x8032AC04`) and starts a new voice when that call returns an entry.
+`AdvanceStreamFile` decrements a nonzero wrap count and resets the queue
+index (`0x8011A660`–`0x8011A680`). `ScriptPlayStream` defaults the count
+to zero and reads `num_loops` at `0x80179398`. The object path reads that
+same parameter at `0x8012EE34`. In `scripts/game/skater/skater_sfx.qb.ngc`,
+`SFX_Pigeon_idle` calls `Obj_PlayStream Pigeons_Cooing num_loops=-1`.
+`arcade_mzk_background` also passes `num_loops=-1`, as does `BG_SFX_Play_Bed`
+for the level-select table's bed. The original stereo path resolves the cue
+to a master in `streamsnef.hdp`, then finds its slave via `streamsnef.hds`
+at `0x8032B780`–`0x8032B7A8`. Those tables bind all nine stereo beds to their
+exact left and right WAD ranges. Both channels of each pair agree on frame
+count and rate. The level-select table names eight beds. Together with the
+two mono cues, this accounts for repeat requests on 18 of the 20 flagged
+ranges. The ninth bed, DC Moon, has confirmed channel ownership and an
+unverified cue repeat count. The WAV exporter writes one pass per stored
+channel. Cue-driven stereo preview and the timing between voice starts
+remain open.
+
+The packaged Windows CLI converted the English index's `pigeons_cooing`
+range (WAD sector 70) into a mono 22,050 Hz WAV with 244,048 signed 16-bit
+samples. The output has `fmt ` and `data` chunks. The audio sample covers
+the archive stream decoder, separate from the raw Nintendo SFX banks above.
+
 ## QB node-prefix lookup tables
 
 `qb prefixes <file.pfx>` reads the original table and node indices. For an archive, pass `qb prefixes <file.pak.ps2> --entry <member.pfx>`. Use `--resolve-names` to annotate recognized QB keys and `-o <file.json>` to save the result. The reader preserves encoded subsets even when an original prefix also matches other nodes in the companion QB. Command validation is pending.
