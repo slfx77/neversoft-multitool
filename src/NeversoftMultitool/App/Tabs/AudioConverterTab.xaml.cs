@@ -27,7 +27,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     // .nds/.gob: the DS carts' sound effects ship as Nitro .swav waves inside the
     // GOB container, which is reachable only through the cart or its .gfc pair.
     private static readonly string[] ArchiveExtensions =
-        [".ps2", ".pak", ".wad", ".pre", ".prx", ".pkr", ".nds", ".gob", ".jar", ".raw", ".dz", ".dat", ".0", ".z64", ".gba"];
+        [".ps2", ".pak", ".wad", ".pre", ".prx", ".pkr", ".nds", ".gob", ".jar", ".raw", ".dz", ".dat", ".0", ".z64", ".gba", ".ngc"];
 
     private readonly Dictionary<AudioFileEntry, Task<bool>> _childLoads = [];
 
@@ -623,7 +623,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private static AudioScanResult ScanFolder(string path, ExploreSourceLifetime source, CancellationToken token)
     {
         Dictionary<string, LatePlatformAudioProbeResult?> latePlatformMetadata = new(StringComparer.Ordinal);
-        var (files, cartridges) = AudioConverterTabOperations.FindAudioFiles(path, latePlatformMetadata, token);
+        var (files, cartridges, nintendoBanks) = AudioConverterTabOperations.FindAudioFiles(path, latePlatformMetadata, token);
         List<ScanSummaryDialog.UnsupportedFile> unsupported = [];
         List<string> supported = [];
         Dictionary<string, StandardAudioFormatSupport.ProbeResult?> standardMetadata = new(StringComparer.Ordinal);
@@ -680,13 +680,28 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 LatePlatformMetadata = lateMetadata
             };
         }), source, token) with { Unsupported = unsupported };
-        if (cartridges.Count == 0)
+        if (cartridges.Count == 0 && nintendoBanks.Count == 0)
         {
             return loose;
         }
 
         // Pair each source's cue sheets with its own banks before combining the folder's rows.
         List<AudioScanResult> scans = [loose];
+        foreach (var bankPath in nintendoBanks)
+        {
+            token.ThrowIfCancellationRequested();
+            var relative = Path.GetRelativePath(path, bankPath);
+            try
+            {
+                scans.Add(new AudioScanResult(NintendoSfxAudioRows.Read(bankPath, relative, source, token), 0, 0, 0));
+            }
+            catch (Exception error) when ((error is IOException or InvalidDataException or NotSupportedException or UnauthorizedAccessException)
+                                          && AudioSourceInput.GetRetirement(error) is null)
+            {
+                token.ThrowIfCancellationRequested();
+                unsupported.Add(new ScanSummaryDialog.UnsupportedFile(relative, error.Message));
+            }
+        }
         foreach (var cartridgePath in cartridges)
         {
             token.ThrowIfCancellationRequested();
@@ -725,6 +740,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private static AudioScanResult ScanArchive(string path, ExploreSourceLifetime sourceOwner, CancellationToken token,
         ArchiveAssetBackend? folderCartridge = null, string? folderParent = null)
     {
+        if (NintendoSfxBank.HasBankName(path))
+        {
+            return new AudioScanResult(NintendoSfxAudioRows.Read(path, Path.GetFileName(path), sourceOwner, token), 0, 0, 0);
+        }
         if (AudioConverterTabOperations.IsN64RomCandidate(path) ||
             (Path.GetExtension(path).Equals(".gba", StringComparison.OrdinalIgnoreCase) &&
              AudioConverterTabOperations.IsAudioFile(path, null, token)))
