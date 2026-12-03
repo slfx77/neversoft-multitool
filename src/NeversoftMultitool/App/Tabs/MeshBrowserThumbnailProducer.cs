@@ -283,7 +283,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                 }
                 else
                 {
-                    var recipe = Recipe;
+                    var recipe = scene.SourceFormat == P8SkinSceneAdapter.XenFormat ? Recipe + ";p8-xen-strict-alpha" : Recipe;
                     if (isDffModel)
                     {
                         recipe = isPs2SkinRest ? Ps2SkinRestRecipe : StaticDffRecipe;

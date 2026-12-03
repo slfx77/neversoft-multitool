@@ -88,18 +88,26 @@ internal static class P8SkinSceneAdapter
     {
         string? extras = null;
         var exactTest = false;
+        var cutoff = material.AlphaCutoff;
         if (material.NativeMetadata.Count == 1 && material.NativeMetadata[0] is NextGenSkinAlphaMetadata alpha)
         {
             extras = JsonSerializer.Serialize(alpha.ToDictionary(), NativeRenderMetadataJsonContext.Default.NativeMetadata);
             // The original PS3 SkinShader uses an inclusive hardware alpha test.
             exactTest = alpha.Profile == XbxNativeSkinProfile.LaterPs3 && alpha.AlphaTestEnabled;
+            if (alpha is { Profile: XbxNativeSkinProfile.LaterXen, AlphaTestEnabled: true, CutoffByte: > 0 and < 255 })
+            {
+                // Project 8 Xbox 360 uses GREATER and computes the reference by multiplying by float32 1/255.
+                // The stock inclusive test starts at the next representable alpha.
+                cutoff = MathF.BitIncrement(alpha.CutoffByte * (1f / 255f));
+                exactTest = true;
+            }
         }
         var mode = NeutralSceneCopy.Alpha(material.AlphaMode);
         return new SceneMaterial(material.Name, material.BaseColor, binding, mode,
-            material.AlphaCutoff, material.DoubleSided, material.Unlit, extras)
+            cutoff, material.DoubleSided, material.Unlit, extras)
         {
             LightingModel = SceneLightingModel.MetallicRoughness,
-            BlendAlphaCutoff = exactTest && mode == SceneAlphaMode.Blend ? material.AlphaCutoff : null,
+            BlendAlphaCutoff = exactTest && mode == SceneAlphaMode.Blend ? cutoff : null,
             MaskEdge = exactTest && mode == SceneAlphaMode.Mask ? SceneMaskEdge.Exact : SceneMaskEdge.Smoothed
         };
     }
