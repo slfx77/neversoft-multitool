@@ -9,6 +9,9 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>Copies packed PS3 skin attributes into the model's emitted corner order.</summary>
 internal static class ProvingGroundPs3SkinAttributeStreams
 {
+    internal static string Name(int offset) => $"pg-ps3-skin-attribute-{offset:X2}";
+    internal static string Semantic(int offset) => $"neversoft.pg.ps3.skin.attribute-{offset:X2}";
+
     internal static SceneAttributeStream[] Copy(ProvingGroundPs3SkinAttributes source, IReadOnlyList<int> corners)
     {
         const int components = 2;
@@ -27,8 +30,7 @@ internal static class ProvingGroundPs3SkinAttributeStreams
             }
 
             var offset = offsets[lane];
-            streams[lane] = new SceneAttributeStream($"pg-ps3-skin-attribute-{offset:X2}",
-                $"neversoft.pg.ps3.skin.attribute-{offset:X2}", SceneAttributeDomain.Vertex,
+            streams[lane] = new SceneAttributeStream(Name(offset), Semantic(offset), SceneAttributeDomain.Vertex,
                 SceneAttributeComponentType.UInt16, components, corners.Count, bytes);
         }
         return streams;

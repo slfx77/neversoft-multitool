@@ -32,7 +32,7 @@ internal static class BlendPackageWriter
         using var archive = new ZipArchive(packageStream, ZipArchiveMode.Create, true);
         var textures = WriteTextures(document, archive);
         var (colourPulseChannels, colourPulseCodeMap) = BuildColourPulseChannels(document);
-        var meshes = WriteMeshes(document, archive, colourPulseChannels, colourPulseCodeMap);
+        var meshes = WriteMeshes(document, archive, colourPulseChannels, colourPulseCodeMap, cancellationToken);
         var nodes = document.Nodes.Select(static node => new BlendNodeManifest
         {
             Name = node.Name,
@@ -102,6 +102,7 @@ internal static class BlendPackageWriter
         {
             throw new InvalidDataException($"Primitive '{primitive.Name}' has misaligned Wibbler UVs.");
         }
+        BlendProvingGroundSkinAttributes.Validate(primitive);
     }
 
     private static BlendSkeletonManifest CreateSkeletonManifest(ModelSkeleton skeleton)
@@ -220,7 +221,8 @@ internal static class BlendPackageWriter
         ModelDocument document,
         ZipArchive archive,
         IReadOnlyList<BlendColourPulseChannelManifest> colourPulseChannels,
-        IReadOnlyDictionary<int, byte> colourPulseCodeMap)
+        IReadOnlyDictionary<int, byte> colourPulseCodeMap,
+        CancellationToken cancellationToken)
     {
         var meshes = new List<BlendMeshManifest>(document.Meshes.Count);
         for (var meshIndex = 0; meshIndex < document.Meshes.Count; meshIndex++)
@@ -304,6 +306,8 @@ internal static class BlendPackageWriter
                     P8Ps3WibblerCoordinates = primitive.P8Ps3Wibbler is { } wibbler
                         ? new(WriteUvBuffer(archive, meshIndex, primitiveIndex, 2, wibbler.DiffuseUvs),
                             WriteUvBuffer(archive, meshIndex, primitiveIndex, 3, wibbler.MaskUvs)) : null,
+                    ProvingGroundSkinAttributes = BlendProvingGroundSkinAttributes.Write(archive, primitive,
+                        meshIndex, primitiveIndex, cancellationToken),
                     IndexBuffer = indexPath,
                     IndexCount = primitive.Indices.Length,
                     TriangleCount = primitive.TriangleCount,
