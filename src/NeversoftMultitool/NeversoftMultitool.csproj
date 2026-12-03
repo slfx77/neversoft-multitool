@@ -119,6 +119,7 @@
     <Content Include="BlenderExporter\standard_material.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="BlenderExporter\thug2_body_scale.py" CopyToOutputDirectory="PreserveNewest" />
 
+    <Content Update="BlenderExporter\*.py" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <Content Include="BlenderExporter\LICENSE_NOTICE.txt" CopyToOutputDirectory="PreserveNewest"
              CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
 
@@ -251,7 +252,7 @@
           CopyToPublishDirectory="PreserveNewest"
           ExcludeFromSingleFile="true" />
   </ItemGroup>
-  <!-- Keep notices and the replaceable native image library outside the single-file executable. -->
+  <!-- Blender launches the importer from disk. Keep its files and the native image library beside the executable. -->
   <Target Name="KeepNativeImageLibraryExternal" BeforeTargets="_ComputeFilesToBundle"
           Condition="'$(PublishSingleFile)' == 'true'">
     <ItemGroup>
@@ -260,7 +261,7 @@
         <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
       </ResolvedFileToPublish>
       <ResolvedFileToPublish Update="@(ResolvedFileToPublish)"
-          Condition="$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').Replace('\', '/')) == 'BlenderExporter/LICENSE_NOTICE.txt'">
+          Condition="$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').Replace('\', '/').StartsWith('BlenderExporter/'))">
         <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
       </ResolvedFileToPublish>
       <ResolvedFileToPublish Update="@(ResolvedFileToPublish)"
