@@ -1170,7 +1170,14 @@ and six American Wasteland GameCube archives through the ordinary archive
 filesystem. All 28,070 member ranges matched the retail headers. The
 first member of each archive also returned the original bytes in a bounded
 read. The raw sound-bank files that share the suffix remain outside this
-table layout. Packaged CLI extraction and the Explore-tab check are pending.
+table layout.
+
+The published Windows CLI from NMT `72ec6414` on Shared `3964042e` extracted
+1,076 files from eight retail archives, including the Proving Ground
+`m_c2_revman` mission and the Downhill Jam `z_med11_net` zone. An independent
+big-endian table reader matched all 10,601,552 extracted payload bytes to
+their source ranges and checked the 1,054 embedded paths. The Windows
+Explore-tab check remains pending.
 
 ## Raw Nintendo SFX banks
 
