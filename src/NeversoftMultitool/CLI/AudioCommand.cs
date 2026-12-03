@@ -78,6 +78,11 @@ public static class AudioCommand
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption)!;
             var verbose = parseResult.GetValue(verboseOption);
+            if (NintendoSfxBank.HasBankName(input))
+            {
+                return Task.FromResult(NintendoSfxAudioCommand.Execute(input, output, verbose,
+                    parseResult.GetValue(entryOption), catalog, cancellationToken));
+            }
             if (parseResult.GetValue(entryOption) is { } entry)
             {
                 return Task.FromResult(NdsAudioCommand.ExecuteSelected(input, output, verbose, entry,
@@ -128,6 +133,10 @@ public static class AudioCommand
     {
         cancellationToken.ThrowIfCancellationRequested();
 
+        if (NintendoSfxBank.HasBankName(input))
+        {
+            return NintendoSfxAudioCommand.Execute(input, output, verbose, null, catalog, cancellationToken);
+        }
         if (!Directory.Exists(input))
         {
             if (Path.GetExtension(input).Equals(".nds", StringComparison.OrdinalIgnoreCase))

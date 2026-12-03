@@ -1140,6 +1140,33 @@ first member of each archive also returned the original bytes in a bounded
 read. The raw sound-bank files that share the suffix remain outside this
 table layout. Packaged CLI extraction and the Explore-tab check are pending.
 
+## Raw Nintendo SFX banks
+
+`audio "<install>/sounds/pak/z_Love_sfx.pak.ngc" -o "<output>"` converts
+Proving Ground Wii's bank to mono PCM WAV. Add `--entry F27829EA` to export
+only the sample with that checksum. The same route accepts American
+Wasteland GameCube banks. It joins the raw payload to the exact original
+`*_sfx_dat_ngc.qb.ngc` member from the global or zone package. The script
+supplies the bank length, source ranges, ADPCM nibble counts, coefficients,
+initial and loop state, loop flag, and any explicit sample rate. The WAV
+contains one authored pass. In-game mixing and loop repetition are pending.
+
+The American Wasteland DOL's optional Freq lookup starts at 22,050 Hz
+at `0x801B1D90`. Proving Ground's standalone Wii ELF supplies the same
+rate for zone and global sounds at `0x8012DF0C` and `0x80200FE4`.
+Both set the active DSP address two nibbles after the sample's base,
+set the inclusive endpoint from AdpcmNibbles, and loop from the first
+playable sample when requested. These defaults cover all 2,561 samples
+from the 58 nonempty retail banks in those two games. Source-linked
+conversion decoded all of them. The CLI also wrote the selected Love
+Park WAV through the normal `audio` command.
+
+Downhill Jam's retail global and San Francisco sidecars bound all 143
+records to the original bytes. Seven carry an explicit 11,025 Hz rate
+and converted successfully. Samples without an explicit rate report
+that the original default is unverified. The Windows Audio tab and
+packaged Windows and Linux checks are pending.
+
 ## QB node-prefix lookup tables
 
 `qb prefixes <file.pfx>` reads the original table and node indices. For an archive, pass `qb prefixes <file.pak.ps2> --entry <member.pfx>`. Use `--resolve-names` to annotate recognized QB keys and `-o <file.json>` to save the result. The reader preserves encoded subsets even when an original prefix also matches other nodes in the companion QB. Command validation is pending.

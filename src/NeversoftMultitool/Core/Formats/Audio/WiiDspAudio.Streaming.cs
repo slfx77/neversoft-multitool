@@ -253,6 +253,11 @@ public static partial class WiiDspAudio
         return ConvertStreamToWav(input, input, outputStem, outputDirectory, protectedPaths, cancellationToken);
     }
 
+    /// <summary>Converts one retained DSP bank view and protects its original payload and metadata paths.</summary>
+    internal static AudioConvertResult ConvertBankSample(Stream input, string outputStem, string outputDirectory,
+        IReadOnlyList<string?> protectedPaths, CancellationToken cancellationToken)
+        => ConvertStreamToWav(input, null, outputStem, outputDirectory, protectedPaths, cancellationToken);
+
     /// <summary>Validates the complete borrowed DSP input before staging one protected PCM16 WAV.</summary>
     /// <param name="input">The seekable source positioned at the start of its complete encoded extent.</param>
     /// <param name="encodedSource">The same complete encoded cursor for byte-copy protection, or null for the physical route.</param>
