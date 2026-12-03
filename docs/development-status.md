@@ -145,7 +145,8 @@ Windows renderer. In the shop, the opaque preview drew solid black borders on
 11 cone and shelf light draws using material `F9067CA7`. The native preview
 uses source-alpha additive blending for that material. A same-camera capture
 shows the boards and shelves through the light. The retail RSX blend state,
-depth behavior, and remaining effect materials still need verification.
+depth behavior, and draw order are documented below. The remaining effect
+materials still need verification.
 The candidate applies the same additive inspection to the five overhead
 lamp quads using `B6541A1D`. They use the same authored blend value as the
 cones. The source texture has a black rim and bright center, with opaque
