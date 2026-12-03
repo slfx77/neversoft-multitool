@@ -3,6 +3,7 @@ using System.Runtime.ExceptionServices;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Audio;
 using NeversoftMultitool.Core.Settings;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
@@ -354,6 +355,24 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
     /// <exception cref="NotSupportedException">The entry has no supported original source identity.</exception>
     private static AssetReference GetReference(ExploreSourceLifetime source, AudioFileEntry entry)
     {
+        var original = source.Snapshot.Source;
+        if (entry.Source is ProvingGroundWiiStereoSource stereo)
+        {
+            if (original is FolderAssetSource folderSource)
+            {
+                var folderRoot = new Uri(folderSource.Id).LocalPath;
+                var index = AssetPath.Normalize(Path.GetRelativePath(folderRoot, stereo.IndexPath));
+                _ = AssetPath.Normalize(Path.GetRelativePath(folderRoot, stereo.WadPath));
+                return new AssetReference(original.Id, Path.Combine(index, stereo.EntryName));
+            }
+            if (original is ExploreArchiveSource &&
+                (original.PathComparer.Equals(original.Id, new Uri(stereo.IndexPath).AbsoluteUri) ||
+                 original.PathComparer.Equals(original.Id, new Uri(stereo.WadPath).AbsoluteUri)))
+            {
+                return new AssetReference(original.Id, Path.Combine(Path.GetFileName(stereo.IndexPath), stereo.EntryName));
+            }
+            throw new ArgumentException("The Wii stereo cue does not belong to its retained stream archive.", nameof(entry));
+        }
         if (entry.Source is ArchiveAssetSource archive)
         {
             var occurrence = source.GetReference(archive);
@@ -369,7 +388,6 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
         {
             throw new NotSupportedException("The audio selection input has no retained occurrence identity.");
         }
-        var original = source.Snapshot.Source;
         var fullPath = Path.GetFullPath(path);
         if (original is FolderAssetSource)
         {

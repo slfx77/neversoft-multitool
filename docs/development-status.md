@@ -1235,9 +1235,17 @@ each, except Spanish, which resolves 27. The index lookup follows the
 game's binary search when a checksum has both mono and stereo entries.
 The selected pair exports one interleaved stereo pass. A focused CLI
 source check matched all 4,128,768 Baltimore City PCM samples against an
-independent decode of the two original WAD ranges. Windows package and
-Linux CLI qualification, Audio tab integration, and cue-driven repetition
-remain open.
+independent decode of the two original WAD ranges. The retail executable
+routes the HDP master left and the HDS partner right.
+
+The Audio tab accepts the individual HDP file and uses that language's
+exact lookup. Folder and WAD scans select the first available locale,
+starting with English. Cue rows retain the index name in their paths and
+show the original cue names when known. Direct archive browsing preserves
+its original mono entries. The prepared playback WAV, Audio export through
+the retained source, and CLI WAV matched byte for byte for Baltimore City.
+Live Audio tab playback, Windows package and Linux CLI qualification, and
+cue-driven repetition remain open.
 
 The packaged Windows CLI converted the English index's `pigeons_cooing`
 range (WAD sector 70) into a mono 22,050 Hz WAV with 244,048 signed 16-bit
