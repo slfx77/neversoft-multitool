@@ -83,6 +83,11 @@ public static class AudioCommand
                 return Task.FromResult(NintendoSfxAudioCommand.Execute(input, output, verbose,
                     parseResult.GetValue(entryOption), catalog, cancellationToken));
             }
+            if (ProvingGroundWiiAudioCommand.IsInput(input))
+            {
+                return Task.FromResult(ProvingGroundWiiAudioCommand.Execute(input, output,
+                    parseResult.GetValue(entryOption), catalog, cancellationToken));
+            }
             if (parseResult.GetValue(entryOption) is { } entry)
             {
                 return Task.FromResult(NdsAudioCommand.ExecuteSelected(input, output, verbose, entry,
@@ -136,6 +141,10 @@ public static class AudioCommand
         if (NintendoSfxBank.HasBankName(input))
         {
             return NintendoSfxAudioCommand.Execute(input, output, verbose, null, catalog, cancellationToken);
+        }
+        if (ProvingGroundWiiAudioCommand.IsInput(input))
+        {
+            return ProvingGroundWiiAudioCommand.Execute(input, output, null, catalog, cancellationToken);
         }
         if (!Directory.Exists(input))
         {

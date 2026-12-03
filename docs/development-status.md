@@ -1226,8 +1226,17 @@ exact left and right WAD ranges. Both channels of each pair agree on frame
 count and rate. The level-select table names eight beds. Together with the
 two mono cues, this accounts for repeat requests on 18 of the 20 flagged
 ranges. The ninth bed, DC Moon, has confirmed channel ownership and an
-unverified cue repeat count. The WAV exporter writes one pass per stored
-channel. Cue-driven stereo preview and the timing between voice starts
+unverified cue repeat count.
+
+Run `audio "<install>/streams/streamsnef.hdp"` to list cues selected by
+the original English index. Add `--entry SK9_BG_BMORE_CITY -o out` to
+write `94AAED5A.wav`. The five retail language indexes resolve 26 pairs
+each, except Spanish, which resolves 27. The index lookup follows the
+game's binary search when a checksum has both mono and stereo entries.
+The selected pair exports one interleaved stereo pass. A focused CLI
+source check matched all 4,128,768 Baltimore City PCM samples against an
+independent decode of the two original WAD ranges. Windows package and
+Linux CLI qualification, Audio tab integration, and cue-driven repetition
 remain open.
 
 The packaged Windows CLI converted the English index's `pigeons_cooing`
