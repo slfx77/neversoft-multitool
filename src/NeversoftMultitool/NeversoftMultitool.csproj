@@ -109,6 +109,7 @@
     <Content Include="BlenderExporter\nds_selection.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="BlenderExporter\park_view.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="BlenderExporter\proving_ground_materials.py" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="BlenderExporter\proving_ground_skin_attributes.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="BlenderExporter\project8_shader_controls.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="BlenderExporter\project8_water.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="BlenderExporter\project8_wibbler.py" CopyToOutputDirectory="PreserveNewest" />

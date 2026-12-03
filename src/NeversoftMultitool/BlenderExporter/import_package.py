@@ -3072,6 +3072,7 @@ def _make_objects(
     collection = bpy.context.collection
     created = []
     outfit_bones = {}
+    pg_skin_attributes = None
     if any(p.get("Skin") and p["Skin"].get("InverseBindMatrices") is not None
            for mesh in manifest.get("Meshes", []) for p in mesh.get("Primitives", [])):
         helper = runpy.run_path(os.path.join(os.path.dirname(__file__), "outfit_bindings.py"))
@@ -3091,6 +3092,11 @@ def _make_objects(
         mesh = bpy.data.meshes.new(mesh_name)
         mesh.from_pydata(vertices, [], faces)
         mesh.update(calc_edges=True)
+        if (lanes := primitive.get("ProvingGroundSkinAttributes")) is not None:
+            if pg_skin_attributes is None:
+                pg_skin_attributes = runpy.run_path(
+                    os.path.join(os.path.dirname(__file__), "proving_ground_skin_attributes.py"))["assign"]
+            pg_skin_attributes(mesh, lanes, lambda path: _read_package_bytes(package, package_dir, path))
 
         material = None
         material_index = primitive.get("MaterialIndex", -1)

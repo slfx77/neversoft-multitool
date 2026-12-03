@@ -431,6 +431,15 @@ samples logical UV1, pass 1 samples UV3, pass 2 samples UV4, and
 pass 3 samples scaled UV0. Output alpha uses tinted base alpha and
 vertex alpha. [RSX vertex instruction fields](https://github.com/RPCS3/rpcs3/blob/5e3a745c470ca58f9f83e79adaaea6a322d2dc77/rpcs3/Emu/RSX/Program/RSXVertexProgram.h#L64-L196) · [RSX fragment instruction fields](https://github.com/RPCS3/rpcs3/blob/5e3a745c470ca58f9f83e79adaaea6a322d2dc77/rpcs3/Emu/RSX/Program/RSXFragmentProgram.h)
 
+The direct Blender file stores the five pairs as editable two-integer
+face-corner attributes named `pg-ps3-skin-attribute-04` through
+`pg-ps3-skin-attribute-14` at the respective physical offsets. Each integer
+is one unchanged 16-bit half-float word. The attributes preserve seams and
+can be inspected in Blender's Spreadsheet. They remain separate from the
+connected diffuse material and its active UV map. A Blender 5.3 save and
+reopen matched both words in every pair across all 2,592 retail torso
+corners.
+
 The MATL property record at `0x57754` maps `m_psPass3Tiling` to
 pixel vector 12. The torso material stores `15` there. The compiled
 fragment default is `35`. The direct Blender export exposes the scaled

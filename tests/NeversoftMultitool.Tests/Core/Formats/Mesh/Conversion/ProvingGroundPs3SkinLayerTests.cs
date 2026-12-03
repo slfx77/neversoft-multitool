@@ -93,7 +93,7 @@ public sealed class ProvingGroundPs3SkinLayerTests(TestPaths paths)
     }
 
     [CorpusFact]
-    public void DirectBlenderPackageKeepsTonysThreeTorsoLayersAndOriginalDiffuse()
+    public void DirectBlenderPackageKeepsTonysTorsoLayersOriginalDiffuseAndPhysicalAttributes()
     {
         var data = RetailDataDirectory();
         var model = Path.Combine(data, "MODELS", "SKATER_PRO", "PRO_HAWK");
@@ -118,8 +118,8 @@ public sealed class ProvingGroundPs3SkinLayerTests(TestPaths paths)
         var scene = Assert.IsType<XbxSceneNativeSource>(document.NativeSource).Scene;
         var torso = Array.FindIndex(scene.Materials, material => material.Checksum == 0x15AA8666);
         Assert.InRange(torso, 0, document.Materials.Count - 1);
-        Assert.Equal(864, document.Meshes.SelectMany(m => m.Primitives)
-            .Where(p => p.MaterialIndex == torso).Sum(p => p.Indices.Length / 3));
+        var primitive = Assert.Single(document.Meshes.SelectMany(m => m.Primitives), p => p.MaterialIndex == torso);
+        Assert.Equal(864, primitive.Indices.Length / 3);
 
         using var package = new MemoryStream();
         BlendPackageWriter.Write(document, package, "PRO_HAWK.blend");
@@ -127,6 +127,22 @@ public sealed class ProvingGroundPs3SkinLayerTests(TestPaths paths)
         using var archive = new ZipArchive(package, ZipArchiveMode.Read);
         using var manifestInput = archive.GetEntry("manifest.json")!.Open();
         using var manifest = JsonDocument.Parse(manifestInput);
+        var savedPrimitive = Assert.Single(manifest.RootElement.GetProperty("Meshes").EnumerateArray()
+            .SelectMany(m => m.GetProperty("Primitives").EnumerateArray()),
+            p => p.GetProperty("MaterialIndex").GetInt32() == torso);
+        var attributeBuffers = savedPrimitive.GetProperty("ProvingGroundSkinAttributes").EnumerateArray().ToArray();
+        Assert.Equal(5, attributeBuffers.Length);
+        for (var lane = 0; lane < attributeBuffers.Length; lane++)
+        {
+            var attribute = primitive.NativeVertexAttributes[lane];
+            var buffer = attributeBuffers[lane];
+            Assert.Equal(attribute.Name, buffer.GetProperty("Name").GetString());
+            using var stored = archive.GetEntry(buffer.GetProperty("Path").GetString()!)!.Open();
+            using var bytes = new MemoryStream();
+            stored.CopyTo(bytes);
+            Assert.Equal(attribute.CopyContent(), bytes.ToArray());
+        }
+
         var materials = manifest.RootElement.GetProperty("Materials");
         Assert.Single(materials.EnumerateArray(), m => m.TryGetProperty("ProvingGroundSkinLayers", out _));
         var material = materials[torso];
