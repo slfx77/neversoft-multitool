@@ -80,7 +80,9 @@ internal static class MeshNativePngRenderer
     {
         const long mebibyte = 1024L * 1024;
         var state = source.State;
-        var opaque = source.ColorDomain == NativeSceneColorDomain.DisplaySrgbOpaque || source.DisplayBlends is not null;
+        // Replacement framebuffer alpha is independent of the RGB already composited over the backdrop.
+        var opaque = source.ColorDomain == NativeSceneColorDomain.DisplaySrgbOpaque || source.DisplayBlends is not null ||
+                     P8Ps3ParkSceneAdapter.RequiresOpaqueCapture(source.Document);
         var appearance = new NativeSceneAppearance(plan.Camera.Pose, plan.Camera.Lens,
             opaque ? state.Background : System.Numerics.Vector3.Zero,
             source.LightFromCamera ? MeshPreviewLighting.FromCamera(plan.Camera.Pose) : state.LightDirection,

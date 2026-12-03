@@ -391,7 +391,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                         isGbaMap || entry.DhjLevel is not null,
                         (nativeSource as GbaDhjCourseNativeSource)?.GalleryFrame, nativeSource as NdsLevelNativeSource,
                         colorDomain, prepared.NativeWorldCandidate, schedule?.Digest, textures?.Digest, prepared.DisplayBlends?.Digest,
-                        prepared.NativeWorldCandidate ? DdmNativeSceneAdapter.Background(scene) : null, posedPsp);
+                        prepared.NativeWorldCandidate ? DdmNativeSceneAdapter.Background(scene) : null, posedPsp, scene);
                     nativePending = true;
                     DecodedImage image;
                     try
