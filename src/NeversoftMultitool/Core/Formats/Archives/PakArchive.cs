@@ -433,7 +433,8 @@ public static class PakArchive
     /// <summary>Tests raw tables without materializing the borrowed stream.</summary>
     internal static bool IsPakTable(PakArchiveData data, string? originalName = null)
     {
-        return IsPakTable(data, new PakContext(false, null)) ||
+        return NintendoStandalonePakTable.TryFindEnd(data, originalName, out _) ||
+               IsPakTable(data, new PakContext(false, null)) ||
                IsPakTable(data, new PakContext(true, GetBeSourceSuffix(originalName)));
     }
 
@@ -486,7 +487,7 @@ public static class PakArchive
     {
         var (decoded, _) = DecodeWrapper(data, sourceName);
         using var view = new PakArchiveData(decoded);
-        return GetFileListCore(view, hasPab, GetBeSourceSuffix(sourceName));
+        return GetFileListCore(view, hasPab, sourceName);
     }
 
     /// <summary>Lists the prepared primary without opening or validating any companion payload.</summary>
@@ -496,7 +497,7 @@ public static class PakArchive
     internal static List<ArchiveEntry> GetFileList(PakArchivePreparation prepared, bool hasPab = false)
     {
         ArgumentNullException.ThrowIfNull(prepared);
-        return GetFileListCore(prepared.Data, hasPab, GetBeSourceSuffix(prepared.OriginalPath));
+        return GetFileListCore(prepared.Data, hasPab, prepared.OriginalPath);
     }
 
     /// <summary>Lists the explicitly qualified Wii primary whose BE offsets are relative to each entry header.</summary>
@@ -550,8 +551,14 @@ public static class PakArchive
     }
 
     /// <summary>Lists every concatenated table with the existing companion marker and collision naming.</summary>
-    private static List<ArchiveEntry> GetFileListCore(PakArchiveData data, bool hasPab, string? beSourceSuffix)
+    private static List<ArchiveEntry> GetFileListCore(PakArchiveData data, bool hasPab, string? sourceName)
     {
+        if (!hasPab && NintendoStandalonePakTable.TryFindEnd(data, sourceName, out var tableEnd))
+        {
+            var standalone = ParseEntries(data, 0, tableEnd, new PakContext(true, null, true));
+            DisambiguateCollidingNames(standalone);
+            return standalone;
+        }
         var entries = new List<ArchiveEntry>();
 
         var (sentinelPositions, bigEndian) = FindSentinelPositions(data);
@@ -560,7 +567,7 @@ public static class PakArchive
             return entries;
         }
 
-        var context = new PakContext(bigEndian, beSourceSuffix);
+        var context = new PakContext(bigEndian, GetBeSourceSuffix(sourceName));
         foreach (var sentinelPos in sentinelPositions)
         {
             var tableEntries = WalkBackward(data, sentinelPos, context);
@@ -632,7 +639,7 @@ public static class PakArchive
     {
         var (decoded, _) = DecodeWrapper(data, sourceName);
         using var view = new PakArchiveData(decoded);
-        return GetTypedEntriesCore(view, hasPab, GetBeSourceSuffix(sourceName));
+        return GetTypedEntriesCore(view, hasPab, sourceName);
     }
 
     /// <summary>Lists typed metadata in original table order from the same prepared coordinates.</summary>
@@ -643,26 +650,27 @@ public static class PakArchive
         PakArchivePreparation prepared, bool hasPab = false)
     {
         ArgumentNullException.ThrowIfNull(prepared);
-        return GetTypedEntriesCore(prepared.Data, hasPab, GetBeSourceSuffix(prepared.OriginalPath));
+        return GetTypedEntriesCore(prepared.Data, hasPab, prepared.OriginalPath);
     }
 
     /// <summary>Lists typed records in the same table order and applies the same collision names.</summary>
     private static List<(uint TypeHash, ArchiveEntry Entry)> GetTypedEntriesCore(
-        PakArchiveData data, bool hasPab, string? beSourceSuffix)
+        PakArchiveData data, bool hasPab, string? sourceName)
     {
         var typedEntries = new List<(uint TypeHash, ArchiveEntry Entry)>();
-
-        var (sentinelPositions, bigEndian) = FindSentinelPositions(data);
-        if (sentinelPositions.Count == 0)
+        if (!hasPab && NintendoStandalonePakTable.TryFindEnd(data, sourceName, out var tableEnd))
         {
-            return typedEntries;
+            ParseTypedEntries(data, 0, tableEnd, false, new PakContext(true, null, true), typedEntries);
         }
-
-        var context = new PakContext(bigEndian, beSourceSuffix);
-        foreach (var sentinelPos in sentinelPositions)
+        else
         {
-            var tableStart = FindTableStart(data, sentinelPos, context);
-            ParseTypedEntries(data, tableStart, sentinelPos, hasPab, context, typedEntries);
+            var (sentinelPositions, bigEndian) = FindSentinelPositions(data);
+            var context = new PakContext(bigEndian, GetBeSourceSuffix(sourceName));
+            foreach (var sentinelPos in sentinelPositions)
+            {
+                var tableStart = FindTableStart(data, sentinelPos, context);
+                ParseTypedEntries(data, tableStart, sentinelPos, hasPab, context, typedEntries);
+            }
         }
 
         // Same collision rule as GetFileList so both enumerations agree on names.
@@ -804,7 +812,7 @@ public static class PakArchive
     {
         ArgumentNullException.ThrowIfNull(prepared);
         token.ThrowIfCancellationRequested();
-        var entries = GetFileList(prepared);
+        var entries = GetFileList(prepared, companion is not null);
         if (entries.Count == 0)
         {
             return;
@@ -1154,7 +1162,7 @@ public static class PakArchive
         {
             return true;
         }
-        var familyFlags = SupportedVariantFlags | (context.BeSourceSuffix == ".ps3" ? 4u : 0u);
+        var familyFlags = SupportedVariantFlags | (context.BeSourceSuffix == ".ps3" || context.HeaderRelativeWiiPrimary ? 4u : 0u);
         return (flags & ~(familyFlags | HasFilenameFlag | DataInPakFlag)) == 0;
     }
 
