@@ -1582,7 +1582,8 @@ def _make_materials(manifest, package, package_dir):
             texture = _new_image_node(tree, image, label="Light diffuse", wrap_u=wrap_u, wrap_v=wrap_v)
             if nearest:
                 texture.interpolation = "Closest"
-            source_material_helpers["apply_p8_ps3_light"](tree, texture, base_color, _VERTEX_COLOR_LAYER)
+            source_material_helpers["apply_p8_ps3_light"](
+                tree, texture, base_color, _VERTEX_COLOR_LAYER, metadata[0].get("alphaReference"))
             _set_blend_method(material, "BLEND")
             material.use_backface_culling = not bool(entry.get("DoubleSided", True))
             material["neversoft_viewport_blend_hint"] = "additive"

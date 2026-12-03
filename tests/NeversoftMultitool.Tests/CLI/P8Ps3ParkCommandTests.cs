@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: 0BSD
 using System.CommandLine;
 using System.Globalization;
+using System.IO.Compression;
 using System.Numerics;
+using System.Text.Json;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Core.Models;
 
 namespace NeversoftMultitool.Tests.CLI;
@@ -358,21 +362,74 @@ public sealed class P8Ps3ParkCommandTests(TestPaths paths)
         Assert.Equal(42, preview.Images.Count);
         Assert.Equal(document.TriangleCount, preview.Meshes.Sum(mesh => mesh.Primitives.Sum(primitive => primitive.Indices.Count / 3)));
 
-        var lightIndex = Assert.Single(Enumerable.Range(0, document.Materials.Count),
-            index => P8Ps3ParkSceneAdapter.IsSkateShopLight(document.Materials[index]));
-        var originalLight = document.Materials[lightIndex];
-        var lightState = Assert.IsType<P8Ps3ParkMaterialRenderMetadata>(Assert.Single(originalLight.NativeMetadata));
-        Assert.Equal("source_alpha_additive", lightState.ToDictionary()["inspectionBlend"]);
-        var light = preview.Materials[lightIndex];
-        Assert.Equal(SceneAlphaMode.Additive, light.AlphaMode);
-        Assert.Equal(originalLight.BaseColor, light.BaseColor);
-        var binding = Assert.IsType<SceneTextureBinding>(light.Texture);
-        Assert.Equal(originalLight.TextureIndex, binding.ImageIndex);
-        Assert.Equal(0xE893F0D3u, document.Textures[binding.ImageIndex].NativeChecksum);
-        Assert.Null(light.BlendAlphaCutoff);
-        Assert.Equal(11, preview.Meshes.SelectMany(mesh => mesh.Primitives)
-            .Count(primitive => primitive.MaterialIndex == lightIndex));
-        Assert.All(preview.Materials.Where((_, index) => index != lightIndex),
+        var cones = CheckLight(0xF9067CA7, 0xE893F0D3, 11);
+        var lamps = CheckLight(0xB6541A1D, 0x636679FA, 5);
+        Assert.All(preview.Materials.Where((_, index) => index != cones.Index && index != lamps.Index),
             material => Assert.Equal(SceneAlphaMode.Opaque, material.AlphaMode));
+
+        Assert.Equal(Vector4.One, document.Materials[lamps.Index].BaseColor);
+        var lampDraws = native.Scene.Sectors.SelectMany(sector => sector.Meshes)
+            .Select((draw, ordinal) => (Draw: draw, Ordinal: ordinal))
+            .Where(item => item.Draw.MaterialChecksum == 0xB6541A1D).ToArray();
+        Assert.Equal([137, 140, 143, 235, 430], lampDraws.Select(item => item.Ordinal));
+        Assert.All(lampDraws.SelectMany(item => item.Draw.Vertices), vertex => Assert.Equal(1f, vertex.Color.W));
+        using var lamp = Image.Load<Rgba32>(document.Textures[lamps.Image].PngBytes!);
+        Assert.Equal((128, 128), (lamp.Width, lamp.Height));
+        Assert.Equal(new Rgba32(0, 0, 0, 255), lamp[0, 0]);
+        Assert.InRange(lamp[64, 64].R, 240, 255);
+        lamp.ProcessPixelRows(accessor =>
+        {
+            for (var y = 0; y < accessor.Height; y++)
+            {
+                foreach (var pixel in accessor.GetRowSpan(y))
+                {
+                    Assert.Equal(255, pixel.A);
+                }
+            }
+        });
+
+        using var packageBytes = new MemoryStream();
+        BlendPackageWriter.Write(document, packageBytes, "z_skateshop.blend", token);
+        packageBytes.Position = 0;
+        using var blendPackage = new ZipArchive(packageBytes, ZipArchiveMode.Read);
+        using var manifestStream = blendPackage.GetEntry("manifest.json")!.Open();
+        using var manifest = JsonDocument.Parse(manifestStream);
+        var blendMaterials = manifest.RootElement.GetProperty("Materials");
+        foreach (var (lightIndex, alphaReference, order) in new[] { (cones.Index, 0, 246f), (lamps.Index, 50, 0f) })
+        {
+            var coverage = blendMaterials[lightIndex].GetProperty("NativeMetadata")[0];
+            Assert.Equal("source_alpha_additive", coverage.GetProperty("inspectionBlend").GetString());
+            Assert.Equal("greater", coverage.GetProperty("alphaComparison").GetString());
+            Assert.Equal(alphaReference, coverage.GetProperty("alphaReference").GetInt32());
+            Assert.Equal(0x00010302, coverage.GetProperty("rsxSourceBlendFactors").GetInt32());
+            Assert.Equal(1, coverage.GetProperty("rsxDestinationBlendFactors").GetInt32());
+            Assert.Equal(0x80068006u, coverage.GetProperty("rsxBlendEquations").GetUInt32());
+            Assert.True(coverage.GetProperty("depthTest").GetBoolean());
+            Assert.True(coverage.GetProperty("depthWrite").GetBoolean());
+            Assert.Equal("less_equal", coverage.GetProperty("depthComparison").GetString());
+            Assert.Equal(order, coverage.GetProperty("authoredSortOrder").GetSingle());
+        }
+
+        (int Index, int Image) CheckLight(uint materialChecksum, uint textureChecksum, int drawCount)
+        {
+            var index = document.Materials.FindIndex(material =>
+                material.NativeMetadata is [P8Ps3ParkMaterialRenderMetadata sourceMaterial] &&
+                sourceMaterial.Checksum == materialChecksum);
+            Assert.True(index >= 0);
+            var original = document.Materials[index];
+            Assert.True(P8Ps3ParkSceneAdapter.IsSkateShopLight(original));
+            var state = Assert.IsType<P8Ps3ParkMaterialRenderMetadata>(Assert.Single(original.NativeMetadata));
+            Assert.Equal(1u, state.Shader!.RenderState[4]);
+            var light = preview.Materials[index];
+            Assert.Equal(SceneAlphaMode.Additive, light.AlphaMode);
+            Assert.Equal(original.BaseColor, light.BaseColor);
+            var binding = Assert.IsType<SceneTextureBinding>(light.Texture);
+            Assert.Equal(original.TextureIndex, binding.ImageIndex);
+            Assert.Equal(textureChecksum, document.Textures[binding.ImageIndex].NativeChecksum);
+            Assert.Null(light.BlendAlphaCutoff);
+            Assert.Equal(drawCount, preview.Meshes.SelectMany(mesh => mesh.Primitives)
+                .Count(primitive => primitive.MaterialIndex == index));
+            return (index, binding.ImageIndex);
+        }
     }
 }

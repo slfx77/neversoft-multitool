@@ -146,10 +146,31 @@ Windows renderer. In the shop, the opaque preview drew solid black borders on
 uses source-alpha additive blending for that material. A same-camera capture
 shows the boards and shelves through the light. The retail RSX blend state,
 depth behavior, and remaining effect materials still need verification.
+The candidate applies the same additive inspection to the five overhead
+lamp quads using `B6541A1D`. They use the same authored blend value as the
+cones. The source texture has a black rim and bright center, with opaque
+alpha at all six mip levels. The black rim contributes zero light and
+lets the ceiling remain visible. A source-linked check admitted all five
+lamp draws alongside the 11 cone draws. A live view of the lamps is pending.
 The direct Blender recipe now carries that same inspection choice as editable
 texture, vertex color, alpha, and additive emission nodes. Opaque park materials
 also use the prepared diffuse filter already used by the Windows viewer. The
 saved Blender file and interior pixels still need checking.
+
+Retail BLUS30011 v01.02 selects separate RGB and alpha factors at PPU
+`0x5C46D8`. Mode 1 adds source RGB times source alpha and replaces the
+framebuffer alpha. The state binder at `0x5A9594` uses a strict greater-than
+alpha test with reference 0 for cones and 50/255 for lamps. Both use LEQUAL
+and write depth. A black lamp texel adds zero RGB and can still write depth.
+The ordinary draw list places the lamps after the group-0 solids, then the
+mode-3 materials, cones, and the separately grouped final solid. Within each
+band, admission and order depend on the viewport.
+
+The direct Blender light shader applies the original alpha comparison before
+scaling emission. The export records the original RSX blend factors, depth
+state, and authored sort value for both light materials. Blender and the
+native additive preview still need the original framebuffer depth, alpha,
+and mixed opaque/translucent submission behavior to match the retail draw.
 
 ## Project 8 PlayStation 3 Cartoon and Funpark
 
@@ -1045,6 +1066,15 @@ Pass `--appearance-source "<Wii install>/pak/qb.pak.ngc"` to include the
 saved character and board appearance. The original script package supplies
 the compact QB name table. The export keeps the stored appearance separate
 from the replay frames and retains both when the options are combined.
+
+With the original installation available, the same command reports the
+event's starting zone, author-selected sky, and the original scene and
+texture keys, offsets and lengths. The event declaration and level loader
+bind 210 of the 212 retail saves to 43 starting zones. Both Hong Kong saves
+resolve to `Z_HK` and `HK_Sky` while retaining their individual replay data.
+The two saves for `BD2F466B` report `ambiguous` because the retail Rio script
+declares both `Load_Z_RIO` and `Load_Z_RIOMR1` for that event. Course playback
+through streamed zones remains open.
 
 A source-level check read 137,284 keys and all 212 retail appearance
 structures. It exercised the CLI's JSON output for ordinary ghost and superghost

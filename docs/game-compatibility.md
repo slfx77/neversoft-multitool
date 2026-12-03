@@ -403,7 +403,7 @@ Media is pending for the April 17, 2000 Dreamcast Pro Skater disc and the four D
 - **PlayStation and Xbox actors.** The four US PS1 games have retail roster captures. THPS3 PS2 has 21 skaters; Project 8 on PS3 and Xbox 360 currently has 17 fixed outfits out of 32 profile records. An editable Tony model or a correct hair material covers only part of the asset and animation cells. [Skater portraits](development-status.md#generating-skater-portraits) · [Project 8 actors](development-status.md#project-8-skaters-and-the-american-wasteland-xbox-360-roster)
 - **THPS4 PS2 collision.** The retail level script binds collision packages for all 13 authored main scenes and both editor shells. The viewer and actual Blender/GLB outputs were checked. The cell covers the authored collision geometry and overlay. Reconstructing a user-created park belongs in Levels. [Package ownership](formats/thps4-ps2-collision.md) · [Viewer and export checks](corpus-robustness.md#ordered-remaining-work)
 - **Downhill Jam and Proving Ground Wii meshes.** Source-level checks admitted all 1,591 scene, model, and skin files across the retail builds. The stock Wild body and default board exported with all companion textures. Retail rig playback and packaged app checks remain open. [Wii mesh checks](development-status.md#downhill-jam-and-proving-ground-wii-meshes)
-- **Downhill Jam Wii ghosts.** Source-level checks resolved the original body, board and rig in all 212 saves and decoded 10,326 of 10,371 cue entries. World-frame playback and packaged app checks remain open. [Replay inspection](development-status.md#downhill-jam-wii-ghosts)
+- **Downhill Jam Wii ghosts.** Source-level checks resolved the original body, board and rig in all 212 saves and decoded 10,326 of 10,371 cue entries. The ordinary ghost command reports the original starting zone for 210 saves and reports the two conflicting Rio saves as ambiguous. World-frame playback and packaged app checks remain open. [Replay inspection](development-status.md#downhill-jam-wii-ghosts)
 - **Wii, N64 and PS1 audio.** All 4,706 indexed Proving Ground Wii sources converted to the expected one-pass PCM and the Windows app passed browse, playback and seek checks. Authored loop behavior is still open. THPS2 N64 has live playback and exported effects with unresolved cue rows. Apocalypse has live SEQ playback and export; native SPU fidelity remains partial. [Audio checks](corpus-robustness.md#ordered-remaining-work)
 - **Raw Nintendo sound effects.** Source-linked checks decoded all 11,444 samples from retail American Wasteland GameCube, Downhill Jam Wii, and Proving Ground Wii banks. Folder and direct-bank scans passed a headless check of the Audio tab's source rows. Packaged and live Audio tab checks remain open. [Sound-bank checks](development-status.md#raw-nintendo-sfx-banks)
 - **DS, PSP, GBA and GBC.** The three DS cartridges yield named parks and source-bound animation, with remaining material and pose limitations. PSP has scoped mesh, animation and movie paths. GBA records identify which rider and level features work per cartridge. GBC renders sourced sprites and levels; its mesh and movie applicability audit remains open. [DS assets](formats/ds-gob-gfc.md) · [PSP meshes](formats/psp-ge-mesh-textures.md) · [GBA](formats/gba-tony-hawk-support.md) · [GBC](formats/gbc-support.md)
@@ -416,6 +416,19 @@ Media is pending for the April 17, 2000 Dreamcast Pro Skater disc and the four D
 - Vicarious Visions built *Spider-Man 2: Enter Electro* on Neversoft’s Big Guns engine and modified it for the sequel. [Vicarious Visions interview](https://www.gamespot.com/articles/spider-man-2-enter-electro-qanda/1100-2783804/)
 - *Disney’s Extreme Skate Adventure* uses *Tony Hawk’s Pro Skater 4* technology. Activision lists the PlayStation 2, Xbox, GameCube and Game Boy Advance releases. Each platform needs its own asset checks. [Activision’s release announcement](https://investor.activisionblizzard.com/node/15541)
 - Standalone *Shaun Palmer’s Pro Snowboarder* and *Kelly Slater’s Pro Surfer* remain outside NMT’s scope. The bundled *THPS4* demo remains under *Pro Skater 4*.
+
+### Proving Ground PS3 hair coverage
+
+The retail HairShader emits diffuse texture alpha multiplied by the authored
+diffuse color alpha. Tony's two tested hair materials, `1CCEB8D8` and
+`85C7E962`, both use a diffuse factor of 1. Their stored references are
+1/255 and 25/255. The two textured fragment programs contain no discard
+instruction. For example, the Default P0 microcode reads diffuse alpha at
+`0x1CCE48`, applies the material factor at `0x1CCE58`, and writes the
+result to the output alpha at `0x1CD0D8`. To establish the exact coverage
+edge, capture `NV4097_SET_ALPHA_TEST_ENABLE`, `NV4097_SET_ALPHA_FUNC` and
+`NV4097_SET_ALPHA_REF` for both draws, together with their blend and depth
+state. [RSX fragment instruction fields](https://github.com/RPCS3/rpcs3/blob/5e3a745c470ca58f9f83e79adaaea6a322d2dc77/rpcs3/Emu/RSX/Program/RSXFragmentProgram.h#L26-L60)
 
 ### Proving Ground PS3 torso shader
 
