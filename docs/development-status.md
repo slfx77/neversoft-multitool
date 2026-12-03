@@ -185,11 +185,16 @@ remain open.
 
 Cartoon has nine water draws and Funpark has seven. The material library
 binds two normal maps, a blend map, and a reflection cube. Fifteen draws
-also sample a runtime ripple texture on RSX unit 12. That texture and its
-update are unresolved. Cartoon draw 1037 uses the separate `Water`
-program, which depends on the four authored textures, time, view, and
-lighting. Across both maps, material `9056FB00` selects different shader
-templates despite retaining the same four texture keys.
+also sample a runtime ripple texture on RSX unit 12. Cartoon draw 117
+(`ABDA6A03`, `WaterCubeRefraction`) reads that texture in projected screen
+coordinates. The retail water manager clears a shared color target and adds
+the RGB of active ripple stamps. It replaces alpha on each stamp. The default
+target is a linear 320 × 180 A8R8G8B8 image with one mip. Stamp age advances
+with frame time. The viewport's active water list controls redraw.
+Cartoon draw 1037 (`9056FB00`, `Water`) uses only the four authored texture
+inputs. Funpark uses the same material and texture keys with a different
+shader that also reads unit 12. Native NMT previews still need the runtime
+ripple pass.
 
 Direct Blender export retains the original sampler inputs for all 16 draws
 in the Shader Editor. It packs the two normal bindings, blend map, six
