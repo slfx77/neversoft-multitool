@@ -395,10 +395,19 @@ public sealed class P8Ps3ParkCommandTests(TestPaths paths)
         using var manifestStream = blendPackage.GetEntry("manifest.json")!.Open();
         using var manifest = JsonDocument.Parse(manifestStream);
         var blendMaterials = manifest.RootElement.GetProperty("Materials");
-        foreach (var lightIndex in new[] { cones.Index, lamps.Index })
+        foreach (var (lightIndex, alphaReference, order) in new[] { (cones.Index, 0, 246f), (lamps.Index, 50, 0f) })
         {
             var coverage = blendMaterials[lightIndex].GetProperty("NativeMetadata")[0];
             Assert.Equal("source_alpha_additive", coverage.GetProperty("inspectionBlend").GetString());
+            Assert.Equal("greater", coverage.GetProperty("alphaComparison").GetString());
+            Assert.Equal(alphaReference, coverage.GetProperty("alphaReference").GetInt32());
+            Assert.Equal(0x00010302, coverage.GetProperty("rsxSourceBlendFactors").GetInt32());
+            Assert.Equal(1, coverage.GetProperty("rsxDestinationBlendFactors").GetInt32());
+            Assert.Equal(0x80068006u, coverage.GetProperty("rsxBlendEquations").GetUInt32());
+            Assert.True(coverage.GetProperty("depthTest").GetBoolean());
+            Assert.True(coverage.GetProperty("depthWrite").GetBoolean());
+            Assert.Equal("less_equal", coverage.GetProperty("depthComparison").GetString());
+            Assert.Equal(order, coverage.GetProperty("authoredSortOrder").GetSingle());
         }
 
         (int Index, int Image) CheckLight(uint materialChecksum, uint textureChecksum, int drawCount)

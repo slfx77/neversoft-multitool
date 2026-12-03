@@ -157,6 +157,21 @@ texture, vertex color, alpha, and additive emission nodes. Opaque park materials
 also use the prepared diffuse filter already used by the Windows viewer. The
 saved Blender file and interior pixels still need checking.
 
+Retail BLUS30011 v01.02 selects separate RGB and alpha factors at PPU
+`0x5C46D8`. Mode 1 adds source RGB times source alpha and replaces the
+framebuffer alpha. The state binder at `0x5A9594` uses a strict greater-than
+alpha test with reference 0 for cones and 50/255 for lamps. Both use LEQUAL
+and write depth. A black lamp texel adds zero RGB and can still write depth.
+The ordinary draw list places the lamps after the group-0 solids, then the
+mode-3 materials, cones, and the separately grouped final solid. Within each
+band, admission and order depend on the viewport.
+
+The direct Blender light shader applies the original alpha comparison before
+scaling emission. The export records the original RSX blend factors, depth
+state, and authored sort value for both light materials. Blender and the
+native additive preview still need the original framebuffer depth, alpha,
+and mixed opaque/translucent submission behavior to match the retail draw.
+
 ## Project 8 PlayStation 3 Cartoon and Funpark
 
 Cartoon and Funpark still need water and animated materials. The retail shader and

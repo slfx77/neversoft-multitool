@@ -61,7 +61,19 @@ public sealed record P8Ps3ParkMaterialRenderMetadata(
         };
         if (UsesAdditiveInspection)
         {
+            // BLUS30011 mode 1 adds source-alpha RGB and replaces framebuffer alpha.
+            // These source states are independent of the portable additive preview.
+            var state = Shader!.RenderState;
             fields.Add("inspectionBlend", "source_alpha_additive");
+            fields.Add("alphaReference", (int)(state[5] >> 24));
+            fields.Add("alphaComparison", "greater");
+            fields.Add("rsxSourceBlendFactors", 0x00010302);
+            fields.Add("rsxDestinationBlendFactors", 0x00000001);
+            fields.Add("rsxBlendEquations", 0x80068006u);
+            fields.Add("depthTest", true);
+            fields.Add("depthWrite", true);
+            fields.Add("depthComparison", "less_equal");
+            fields.Add("authoredSortOrder", BitConverter.UInt32BitsToSingle(state[3]));
         }
         if (decal is { } sourceOver)
         {
