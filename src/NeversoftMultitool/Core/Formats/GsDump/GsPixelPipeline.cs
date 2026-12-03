@@ -130,17 +130,20 @@ internal sealed class GsPixelPipeline
         var hasDestination = false;
         var destination = (R: (byte)0, G: (byte)0, B: (byte)0, A: (byte)255);
         (byte R, byte G, byte B, byte A) colour;
-        if (pass.BlendEnabled)
+        var blend = pass.BlendEnabled && (!_state.Regs.PixelAlphaBlend || source.A >= 128f);
+        var colorClamp = _state.Regs.ColorClamp;
+        var dither = GetFrameDither(pass.Target, x, y);
+        if (blend)
         {
             hasDestination = TryReadDestination(pass.Target, x, y, out destination);
-            colour = GsAlphaBlend.Blend(new GsAlpha(context.Alpha), source, destination);
+            colour = GsAlphaBlend.Blend(new GsAlpha(context.Alpha), source, destination, dither, colorClamp);
         }
         else
         {
             colour = (
-                GsAlphaBlend.FloorClampByte(source.R),
-                GsAlphaBlend.FloorClampByte(source.G),
-                GsAlphaBlend.FloorClampByte(source.B),
+                GsAlphaBlend.FinishColorChannel(source.R + dither, colorClamp),
+                GsAlphaBlend.FinishColorChannel(source.G + dither, colorClamp),
+                GsAlphaBlend.FinishColorChannel(source.B + dither, colorClamp),
                 GsAlphaBlend.FloorClampByte(source.A));
         }
 
@@ -164,7 +167,7 @@ internal sealed class GsPixelPipeline
                 context.Alpha,
                 context.Test,
                 pass.TextureEnabled,
-                pass.BlendEnabled,
+                blend,
                 pass.TextureEnabled,
                 sample.R,
                 sample.G,
@@ -323,8 +326,8 @@ internal sealed class GsPixelPipeline
 
     /// <summary>
     ///     Writes a colour into the frame buffer and mirrors what was stored into the render-target cache. Nothing is
-    ///     written when FRAME.FBW is zero or the format is not one this replay draws in. FBA forces alpha bit 7;
-    ///     DTHE dithers PSMCT16 and PSMCT16S with the DIMX matrix; FBMSK and the extra mask keep stored bits, the
+    ///     written when FRAME.FBW is zero or the format is not one this replay draws in. FBA forces alpha bit 7.
+    ///     FBMSK and the extra mask keep stored bits, the
     ///     16-bit formats taking the mask's low 16 bits as they are. Returns the stored value read back with TEXA.
     /// </summary>
     private (byte R, byte G, byte B, byte A) WriteFramePixel(
@@ -347,14 +350,6 @@ internal sealed class GsPixelPipeline
         }
 
         var isColour16 = target.Psm is Ps2TexPixelDecoder.PSMCT16 or Ps2GsVram.PSMCT16S;
-        if ((_state.Regs.Dthe & 1) != 0 && isColour16)
-        {
-            var offset = DitherOffset(x, y);
-            red = DitherChannel(red, offset);
-            green = DitherChannel(green, offset);
-            blue = DitherChannel(blue, offset);
-        }
-
         _state.Vram.WritePixel(target.Fbp, target.Fbw, target.Psm, x, y, red, green, blue, alpha,
             target.Fbmsk | extraMask);
         var written = _state.Vram.ReadPixelRgba(target.Fbp, target.Fbw, target.Psm, x, y, _state.Regs.Texa);
@@ -382,17 +377,17 @@ internal sealed class GsPixelPipeline
     ///     The DIMX dither value of a pixel: the three bits at (y AND 3) x 16 + (x AND 3) x 4, sign-extended so
     ///     that 4 to 7 mean -4 to -1.
     /// </summary>
-    private int DitherOffset(int x, int y)
+    private int GetFrameDither(GsFrameTarget target, int x, int y)
     {
+        if (target.Fbw == 0 || (_state.Regs.Dthe & 1) == 0 ||
+            target.Psm is not (Ps2TexPixelDecoder.PSMCT16 or Ps2GsVram.PSMCT16S))
+        {
+            return 0;
+        }
+
         var bit = (y & 3) * 16 + (x & 3) * 4;
         var field = (int)((_state.Regs.Dimx >> bit) & 7);
         return field >= 4 ? field - 8 : field;
-    }
-
-    /// <summary>Adds a dither value to a channel, saturating to 0 .. 255.</summary>
-    private static byte DitherChannel(byte channel, int offset)
-    {
-        return (byte)Math.Clamp(channel + offset, 0, 255);
     }
 
     /// <summary>

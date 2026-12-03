@@ -250,6 +250,12 @@ dotnet run --project src/NeversoftMultitool -- gsdump "<snaps>\Tony Hawk's Ameri
 emit both audit reports and post-VU1 vertex CSVs. Its replay coverage is pinned
 by the `GsDump` test suite; converter coupling remains a separate comparison step.
 
+The replay reads DIMX, COLCLAMP and PABE from the captured state and later GIF
+writes. It uses source alpha bit 7 to gate blending when PABE is enabled. The
+RGB result applies signed dither before saturation or byte wrapping. Packet
+and snapshot tests cover the 127/128 alpha boundary, signed overflow, and the
+16-bit framebuffer's dither. [PCSX2 state format](https://github.com/PCSX2/pcsx2/blob/master/pcsx2/GS/GSState.cpp#L3346-L3363) · [Software pixel pipeline](https://github.com/PCSX2/pcsx2/blob/master/pcsx2/GS/Renderers/SW/GSDrawScanline.cpp#L1430-L1527)
+
 Sampled historical captures from the user-supplied PCSX2 snaps directory:
 
 | Capture | XYZ writes | Unique runtime TEX0 | Exact TEX0 overlap with `z_sm` export |

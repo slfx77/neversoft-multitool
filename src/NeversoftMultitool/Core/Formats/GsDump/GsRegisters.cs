@@ -185,6 +185,8 @@ internal sealed class GsRegisters
     public ulong FogCol { get; set; }
     public ulong Dthe { get; set; }
     public ulong Dimx { get; set; }
+    public bool ColorClamp { get; set; } = true;
+    public bool PixelAlphaBlend { get; set; }
     public ulong BitBltBuf { get; set; }
     public ulong TrxPos { get; set; }
     public ulong TrxReg { get; set; }

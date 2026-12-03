@@ -13,14 +13,14 @@ internal static class GsAlphaBlend
     /// <summary>
     ///     ALPHA's blend ((A - B) x C + D) per colour channel in float. A, B and D pick 0 the source, 1 the
     ///     destination, 2 and 3 zero; C picks source alpha / 128, destination alpha / 128, FIX / 128 or 1, unclamped.
-    ///     The optional signed RGB offset is added before flooring and saturation (COLCLAMP and PABE are ignored);
-    ///     alpha is the floored source alpha.
+    ///     The signed RGB offset is added before flooring and COLCLAMP. Alpha is the floored source alpha.
     /// </summary>
     internal static (byte R, byte G, byte B, byte A) Blend(
         GsAlpha alpha,
         (float R, float G, float B, float A) source,
         (byte R, byte G, byte B, byte A) destination,
-        int rgbOffset = 0)
+        int rgbOffset = 0,
+        bool colorClamp = true)
     {
         var factor = alpha.C switch
         {
@@ -31,20 +31,25 @@ internal static class GsAlphaBlend
         };
 
         return (
-            BlendChannel(alpha, factor, source.R, destination.R, rgbOffset),
-            BlendChannel(alpha, factor, source.G, destination.G, rgbOffset),
-            BlendChannel(alpha, factor, source.B, destination.B, rgbOffset),
+            BlendChannel(alpha, factor, source.R, destination.R, rgbOffset, colorClamp),
+            BlendChannel(alpha, factor, source.G, destination.G, rgbOffset, colorClamp),
+            BlendChannel(alpha, factor, source.B, destination.B, rgbOffset, colorClamp),
             FloorClampByte(source.A));
     }
 
-    /// <summary>One channel of the blend: (A - B) x factor + D, floored and saturated.</summary>
-    private static byte BlendChannel(GsAlpha alpha, float factor, float source, float destination, int rgbOffset)
+    /// <summary>One channel of the blend: (A - B) x factor + D, floored and converted by COLCLAMP.</summary>
+    private static byte BlendChannel(GsAlpha alpha, float factor, float source, float destination, int rgbOffset,
+        bool colorClamp)
     {
         var first = BlendOperand(alpha.A, source, destination);
         var second = BlendOperand(alpha.B, source, destination);
         var added = BlendOperand(alpha.D, source, destination);
-        return FloorClampByte((first - second) * factor + added + rgbOffset);
+        return FinishColorChannel((first - second) * factor + added + rgbOffset, colorClamp);
     }
+
+    /// <summary>Stores a signed RGB result with saturation or with only the low eight bits.</summary>
+    internal static byte FinishColorChannel(float value, bool colorClamp)
+        => colorClamp ? FloorClampByte(value) : unchecked((byte)(int)MathF.Floor(value));
 
     /// <summary>An ALPHA colour selector: 0 the source, 1 the destination, 2 or 3 zero.</summary>
     private static float BlendOperand(uint selector, float source, float destination)
