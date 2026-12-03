@@ -75,6 +75,23 @@ public sealed class P8Ps3SkinAlphaTests(TestPaths paths)
         Assert.Equal((byte)255, image[3, 0].A);
     }
 
+    [Theory]
+    [InlineData(20, 0x3DA0A0A1, ModelAlphaMode.Mask)]
+    [InlineData(3, 0x3C40C0C2, ModelAlphaMode.Blend)]
+    public void Project8Xbox360RejectsEqualityAtTheOriginalFloatReference(byte cutoff, int referenceBits,
+        ModelAlphaMode mode)
+    {
+        var material = new RenderMaterial { Name = "Xbox 360 skin", AlphaMode = mode, AlphaCutoff = cutoff / 255f };
+        material.NativeMetadata.Add(new NextGenSkinAlphaMetadata(XbxNativeSkinProfile.LaterXen, 1, 0x0D,
+            mode == ModelAlphaMode.Blend ? 3u : 0u, cutoff, 1f));
+
+        var prepared = P8SkinSceneAdapter.CreateMaterial(material, null);
+        Assert.Equal(referenceBits + 1, BitConverter.SingleToInt32Bits(prepared.AlphaCutoff));
+        Assert.Equal(mode == ModelAlphaMode.Mask ? SceneMaskEdge.Exact : SceneMaskEdge.Smoothed, prepared.MaskEdge);
+        Assert.Equal(mode == ModelAlphaMode.Blend ? prepared.AlphaCutoff : (float?)null, prepared.BlendAlphaCutoff);
+        Assert.Equal(cutoff / 255f, material.AlphaCutoff);
+    }
+
     [Fact]
     public void MissingOriginalImageDoesNotClaimTextureAlphaOrAlterVertexAlpha()
     {
@@ -208,10 +225,12 @@ public sealed class P8Ps3SkinAlphaTests(TestPaths paths)
         var expected = source.Materials[index];
         var actual = scene.Materials[index];
         Assert.Equal((SceneAlphaMode)expected.AlphaMode, actual.AlphaMode);
-        Assert.Equal(expected.AlphaCutoff, actual.AlphaCutoff);
         var alpha = Assert.Single(expected.NativeMetadata.OfType<NextGenSkinAlphaMetadata>());
-        var exactTest = alpha.Profile == XbxNativeSkinProfile.LaterPs3 && alpha.AlphaTestEnabled;
-        Assert.Equal(exactTest && expected.AlphaMode == ModelAlphaMode.Blend ? expected.AlphaCutoff : (float?)null,
+        var strictTest = alpha is { Profile: XbxNativeSkinProfile.LaterXen, AlphaTestEnabled: true, CutoffByte: 20 };
+        var exactTest = strictTest || alpha.Profile == XbxNativeSkinProfile.LaterPs3 && alpha.AlphaTestEnabled;
+        var cutoff = strictTest ? BitConverter.Int32BitsToSingle(0x3DA0A0A2) : expected.AlphaCutoff;
+        Assert.Equal(cutoff, actual.AlphaCutoff);
+        Assert.Equal(exactTest && expected.AlphaMode == ModelAlphaMode.Blend ? cutoff : (float?)null,
             actual.BlendAlphaCutoff);
         Assert.Equal(exactTest && expected.AlphaMode == ModelAlphaMode.Mask ? SceneMaskEdge.Exact : SceneMaskEdge.Smoothed,
             actual.MaskEdge);
