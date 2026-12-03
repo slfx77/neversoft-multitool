@@ -130,7 +130,8 @@ internal static class MeshBrowserThumbnailCapture
         SharedModelDocument scene)
     {
         var opaque = colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque ||
-                     P8Ps3ParkSceneAdapter.RequiresOpaqueCapture(scene);
+                     P8Ps3ParkSceneAdapter.RequiresOpaqueCapture(scene) ||
+                     XbxShopSkaterSceneAdapter.RequiresOpaqueCapture(scene);
         CameraFrame? skaterFrame = null;
         var portrait = framePortrait is not null;
         var appearance = new NativeSceneAppearance(new CameraPose(new(0, 0, -5), Vector3.UnitZ, Vector3.UnitY),

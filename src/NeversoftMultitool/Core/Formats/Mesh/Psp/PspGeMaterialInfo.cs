@@ -29,4 +29,13 @@ public sealed record PspGeMaterialInfo(
 {
     /// <summary>Raw GE C8 texture level mode and bias.</summary>
     public uint? TextureLevel { get; init; }
+
+    /// <summary>Raw GE 23 depth-test enable; absent means inherited, not disabled.</summary>
+    public uint? DepthTestEnable { get; init; }
+
+    /// <summary>Raw GE DE comparison in the original reversed-depth domain.</summary>
+    public uint? DepthFunction { get; init; }
+
+    /// <summary>Raw GE E7 depth-write disable; zero enables writes.</summary>
+    public uint? DepthWriteDisable { get; init; }
 }

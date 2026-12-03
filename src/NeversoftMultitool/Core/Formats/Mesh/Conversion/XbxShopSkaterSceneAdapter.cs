@@ -31,6 +31,14 @@ internal static class XbxShopSkaterSceneAdapter
         scene.SourceFormat is (RemixFormat or P8PspFormat) && scene.Materials.Any(static material =>
             material.RenderState?.BackFaceLighting == SceneBackFaceLighting.AuthoredNormal);
 
+    /// <summary>The source-over depth-writing profile preserves an already opaque framebuffer alpha.</summary>
+    internal static bool RequiresOpaqueCapture(SharedDocument scene) =>
+        scene.SourceFormat == P8PspFormat && scene.Materials.Any(static material =>
+            material.RenderState is { Blend.Enabled: true, Depth.Write: true });
+
+    internal static bool RetainsSourceMaterials(SharedDocument scene) =>
+        KeepsAuthoredBackFaceNormals(scene) || RequiresOpaqueCapture(scene);
+
     /// <summary>Snapshots the assembled model directly, retaining its draw order, textures and shared joint palette.</summary>
     internal static bool TryAdapt(ModelDocument document, string sourceIdentity, [NotNullWhen(true)] out SharedDocument? scene,
         out string? reason, CancellationToken token)
@@ -168,6 +176,12 @@ internal static class XbxShopSkaterSceneAdapter
                     texture = BindProject8PspSampler(binding, bias, samplers, biasedSamplers);
                 }
             }
+            if (pspPortrait is not null &&
+                !PspProject8PortraitRasterState.TryCreate(material, renderState?.BackFaceLighting,
+                    out renderState, out blendAlphaCutoff, out reason))
+            {
+                return false;
+            }
             materials.Add(project8 is not null
                 ? P8SkinSceneAdapter.CreateMaterial(material, texture)
                 : new SceneMaterial(material.Name, material.BaseColor, texture, NeutralSceneCopy.Alpha(material.AlphaMode),
@@ -214,7 +228,7 @@ internal static class XbxShopSkaterSceneAdapter
         };
         var result = new SharedDocument(sourceFormat, document.Name, scenes, nodes, meshes, materials, images, samplers,
             skins: skins, animations: [action], sourceIdentity: sourceIdentity);
-        if (KeepsAuthoredBackFaceNormals(result))
+        if (RetainsSourceMaterials(result))
         {
             _ = ScenePoseEvaluator.CreateRetainingSourceMaterials(result, token);
         }

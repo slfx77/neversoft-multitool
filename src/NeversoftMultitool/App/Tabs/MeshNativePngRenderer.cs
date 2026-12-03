@@ -82,7 +82,8 @@ internal static class MeshNativePngRenderer
         var state = source.State;
         // Replacement framebuffer alpha is independent of the RGB already composited over the backdrop.
         var opaque = source.ColorDomain == NativeSceneColorDomain.DisplaySrgbOpaque || source.DisplayBlends is not null ||
-                     P8Ps3ParkSceneAdapter.RequiresOpaqueCapture(source.Document);
+                     P8Ps3ParkSceneAdapter.RequiresOpaqueCapture(source.Document) ||
+                     XbxShopSkaterSceneAdapter.RequiresOpaqueCapture(source.Document);
         var appearance = new NativeSceneAppearance(plan.Camera.Pose, plan.Camera.Lens,
             opaque ? state.Background : System.Numerics.Vector3.Zero,
             source.LightFromCamera ? MeshPreviewLighting.FromCamera(plan.Camera.Pose) : state.LightDirection,
@@ -164,7 +165,7 @@ internal static class MeshNativePngRenderer
         if (source.DrawRouteFactory is not null)
             return ScenePoseEvaluator.CreateRetainingSourceGeometry(source.Document, source.UsesSourceCoordinates, token);
         if (source.HasPsxCharacterSelectPose || source.Document.SourceFormat == N64StaticSceneAdapter.SourceFormat ||
-            XbxShopSkaterSceneAdapter.KeepsAuthoredBackFaceNormals(source.Document))
+            XbxShopSkaterSceneAdapter.RetainsSourceMaterials(source.Document))
         {
             return ScenePoseEvaluator.CreateRetainingSourceMaterials(source.Document, token);
         }

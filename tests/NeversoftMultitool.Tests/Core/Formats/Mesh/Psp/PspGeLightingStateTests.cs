@@ -26,6 +26,22 @@ public sealed class PspGeLightingStateTests(TestPaths paths)
     }
 
     [Fact]
+    public void DepthState_PreservesMissingExplicitAndOverriddenRegistersAcrossGroups()
+    {
+        var mesh = PspGeMeshFile.Parse(Build([], [Command(0x23, 1), Command(0xDE, 7), Command(0xE7, 0)],
+            [Command(0xE7, 1)], [], [Command(0x23, 0), Command(0xDE, 6)], [Command(0xE7, 2)]));
+        var materials = mesh.Scene.Materials.ToDictionary(material => material.Checksum);
+        var draws = Assert.Single(mesh.Scene.Sectors).Meshes;
+        var states = draws.Select(draw => materials[draw.MaterialChecksum].PspGe!).ToArray();
+        Assert.Equal(new uint?[] { null, 1, 1, 1, 0, 0 }, states.Select(state => state.DepthTestEnable));
+        Assert.Equal(new uint?[] { null, 7, 7, 7, 6, 6 }, states.Select(state => state.DepthFunction));
+        Assert.Equal(new uint?[] { null, 0, 1, 1, 1, 2 }, states.Select(state => state.DepthWriteDisable));
+        Assert.Equal(5, materials.Count);
+        Assert.Equal(draws[2].MaterialChecksum, draws[3].MaterialChecksum);
+        Assert.NotEqual(draws[0].MaterialChecksum, draws[1].MaterialChecksum);
+    }
+
+    [Fact]
     public void TextureLevel_PreservesMissingAndExplicitBiasAcrossDraws()
     {
         var mesh = PspGeMeshFile.Parse(Build([], [Command(0xC8, 0)], [Command(0xC8, 0xF80000)], []));
