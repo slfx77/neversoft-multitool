@@ -554,12 +554,11 @@ One more transparency wrinkle, caught from a palm-tree screenshot: the art
 tools quantised key-colour canvases into palettes that carry the key AGAIN at
 other slots — a Sk8land frond palette holds rgb(248,0,248) at index 0, 8 *and*
 9, plus near-duplicates at 10-13, and the few edge texels using them render as
-magenta speckles (on hardware too, invisibly small at 256x192). The decoder
-therefore extends colour-0 transparency to near-duplicates of the key — gated
-on entry 0 being a saturated magenta-class colour so black/white-keyed art can
-never be harmed. Measured: every colour-0-transparent palette in all three
-carts is magenta-keyed, and the rule touches 17 textures / 64 entries
-corpus-wide. Values outside 0..1 are ordinary
+magenta speckles on hardware. The texture preview and standalone PNG extraction
+hide near-duplicates of a saturated magenta key. That rule touches 17 textures
+and 64 palette entries across the three carts. In models and levels, the GX
+colour-zero flag makes only index zero transparent. Nonzero indices retain the
+source palette colour, including the magenta edge pixels. Values outside 0..1 are ordinary
 tiling — 77% of texcoords land inside the unit square and the tails reach ±64,
 a road surface repeating — so the wrap mode has to be carried across too: GX
 bits 16/17 enable repeat and 18/19 mirror, and a flip bit only mirrors while
@@ -824,8 +823,12 @@ blending). Fail-closed: an inapplicable clip, a failed decompose, or a changed
 matrix set skips the clip and leaves the static document untouched. The 30 fps
 cadence is an explicit export policy, not a measured runtime property.
 
-Clip counts: 46 model sets carry **225** clips each (skaters) and 31 carry
-**26**, contiguous from index 0. Skinned models' rest pose sits inside the
+Indexed banks include the **0–224** skater range and the **0–25** smaller range.
+Individual slots can be absent. For Daewon Song's retail body, slot 140's CRC
+belongs to `don.animation`. The exact name for clip 224 is present. The
+ordinary `mesh --entry … --nds-animation 224` route
+selects that exact companion. The browser and `nds-mesh` list the existing
+indices in order. Skinned models' rest pose sits inside the
 declared header box only loosely — for animated props that box is the swept
 volume (a wheel declares its rotation circle, √2 wider than the wheel), so the
 bounding-box oracle deliberately excludes skinned files.
@@ -871,14 +874,95 @@ Passing it 613 times out of 613 while a mis-pairing passes barely half the time
 is not something a wrong binding does: at the control's own rate, 240
 consecutive DHJ successes has probability ~10⁻⁶⁸.
 
-So the earlier conclusion — that the link "lives somewhere not yet read" and
-anything less than a unique-survivor rule "would be a guess" — is **superseded**.
-It was read; it simply was not connected. What remains is implementation:
-`NdsAnimationFile.TryParse` accepts the Sk8land header only, so the `comp`
-wrapper needs its own entry point, and the clip source needs to resolve by
-manifest id rather than by the indexed naming. Note the dialect difference
-already recorded above: their last key lands on `frames-1`, Sk8land's on
-`frames`.
+`NdsAnimationFile.TryParse` now accepts both headers. `NdsClipSource` and
+`NdsModelCompanions` use the original cartridge manifest to resolve the
+single opaque clip when a model has no indexed library. A loose GOB lacks
+that manifest. The DHJ and PG `comp` dialect lands its last key on `frames-1`.
+Sk8land lands its last key on `frames`. The remaining affine cases are
+tracked in [DS animation follow-up](../backlog/nds-affine-animation.md).
+
+To export one Downhill Jam model with its bound clip, give `mesh` the
+original cartridge, the full geometry member path, and the clip index:
+
+```sh
+NeversoftMultitool mesh game.nds --entry 'vvobj/generated/gob/main.gob::826ed2a2.13d07ece.geometry.bin' --nds-animation 0 --format blend -o models
+```
+
+Use `--format glb` for a GLB or `--format both` for both outputs. The selected
+clip must be available and exportable. The Proving Ground USA path starts
+with `gob/mainUS.gob::`.
+
+### Skater rosters
+
+Both later USA cartridges have a named profile table in ARM9 revision 0.
+Downhill Jam (`AWKE`) has 15 records at `0x020d2b64` with a 28-byte stride.
+The constructor at `0x0205567c` multiplies the selected profile index by 28
+and reads the name and stats from that record. Proving Ground (`YT9E`) has
+16 records at `0x02092d80` with a 48-byte stride. The name getter at
+`0x02045a20` starts the same lookup at the larger stride. Each roster
+includes create-a-skater slots. A named actor gallery also needs the menu's
+body, deck and pose bindings for each fixed appearance.
+
+Downhill Jam's fixed-profile body pointer table is at `0x020d3528`.
+The stock branch at `0x0205a688` indexes its seven pointers. Tony's body
+is `4a687e17.f9cfd85a`. The same constructor uses the common board
+`4a687e17.58562b47` and the default deck `deck_textures._deckTony01_tga`.
+The deck table at `0x020d3cd0` supplies that default at slot `2*profile+1`.
+All seven bodies and the board have separate `.bones.bin` companions.
+
+For Proving Ground Tony, the menu selects profile 0, whose appearance table
+points to `14b3290d.a8989b4b`, `14b3290d.6093609d`, and `14b3290d.0f0b3374`.
+They are head, torso and legs. The board uses `4a687e17.58562b47` and
+`deck_textures._deckHawk_tga`. Each of these four meshes has a separate
+`.bones.bin` display list. The body companions populate GX slots 13–30.
+The board uses slot 30 in its own draw.
+
+Both retail menus select action `0x3A`, which loads physical clip 57 from
+`3247d895.animation.bin` for the body and `88b0ae41.animation.bin` for the
+board. Their little-endian `unco` header stores R/T/S channel counts, frame
+stride, the cumulative frame table offset and the payload offset. Per-kind
+joint IDs begin at `0x1c`. Each frame stores signed Q12 quaternion components
+followed by signed 32-bit translation and scale vectors. The body channels
+have stride 360 and the board channels have stride 32. The US Downhill Jam
+clip occupies frames `[2600,2687)`, and Proving Ground occupies `[2649,2737)`.
+The evaluator clamps the current frame to the stored clip, so Downhill Jam's
+88-frame selection clock holds the last of its 87 physical samples.
+
+`mesh skater game.nds` lists the seven fixed USA Downhill Jam appearances and
+the 15 fixed USA Proving Ground appearances. Use, for example:
+
+```sh
+NeversoftMultitool mesh skater game.nds hawk --format blend -o skaters
+```
+
+The export replays each posed bones list before its mesh and writes one
+synchronized selection action. Downhill Jam's preview uses the menu's
+`Frontend_Visual.lights` rig, the `skater_select_spawn` position from PRP tag
+10, and the 180° yaw from tag 19. Proving Ground uses its own rig, position
+from tag 4, and 180° yaw from tag 12. The new application routes await the
+grouped build.
+
+Proving Ground's fixed appearance also selects skin and component swatches
+from `CASPalettes.SAC`. The game applies both RGB555 replacements in order
+and preserves the palette entry's high bit. Reading the 45 original body
+palettes produced three changed entries on Jereme Rogers's legs and four on
+Ryan Sheckler's legs.
+
+For portable rigs, the exporter traces each draw back to the bones list's
+stored matrix. A draw can share the bone only when the same local transform
+reproduces it at every stored sample. Tony's Downhill Jam body went from
+188 draw matrices to 18 joints in the retail replay. The largest corner
+difference across the Downhill Jam and Proving Ground replay checks was
+under `0.000001` model units before serialization. The direct Blender
+writer receives affine samples. Converting those samples to GLB's TRS
+representation produced up to `0.000265` model units of corner difference
+on Proving Ground Tony's head before serialization.
+
+GX keeps separate position and normal transforms. Every authored direction
+on the six retail Tony parts stayed fixed through their respective 88-pose
+replays. Where the exporter verifies that result for a named actor part,
+the Blender export preserves the authored normal directions independently
+of position skinning. Saved-file verification is pending.
 
 ## Audio — the standard part
 
@@ -889,6 +973,17 @@ named in the archive's own SYMB block (`STRM_CALIFORNIA`, `STRM_DRUMS_OF_FIRE`,
 `STRM_BG_HOLLYWOOD`, …). Both it and the GOB's SWAV effects decode through
 `Core/Formats/Nds/` — see `NitroAdpcm`, `SwavFile`, `StrmFile`, `SdatArchive` —
 and convert to WAV via the `audio` command and the Audio tab.
+
+To export just the American Sk8land concrete landing sound from the retail
+cartridge, supply its full member path:
+
+```sh
+NeversoftMultitool audio game.nds --entry 'vvobj/generated/gob/main.gob::sfx/skater/LandConc.swav' -o audio
+```
+
+Use `::` at each archive boundary. The command opens the selected archive and
+exports one WAV at the stored sample rate. Missing or duplicate paths produce
+an error before export.
 
 Every wave in the corpus is type 2, Nintendo IMA-ADPCM. Two details matter:
 
@@ -948,6 +1043,19 @@ encoder, so playback is presumably the SPU's hardware ADPCM. One detail is
 therefore unproven and worth stating: the low predictor clamp is taken as
 −32768 because that is what the encoder uses, while −32767 (the Nitro SDK's
 value) differs on 8.3% of samples by at most 1 LSB.
+
+## Video
+
+The Proving Ground USA cartridge stores 16 Bink movies under `bink/` in its
+Nitro filesystem. To export one, pass its cartridge-relative path:
+
+```sh
+NeversoftMultitool sfd game.nds --entry bink/RodneyMullen.bik -o previews
+```
+
+The archive converter produced a 12.75-second MP4 with 153 frames at 256 × 192
+and 12 fps, plus 16 kHz mono audio. CLI validation for the new selector is
+pending the grouped build.
 
 ## Where the format came from
 

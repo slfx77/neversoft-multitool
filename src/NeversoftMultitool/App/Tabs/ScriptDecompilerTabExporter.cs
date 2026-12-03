@@ -127,6 +127,7 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
                 QbFileEntry => ScriptOutputKind.Qb,
                 TrgFileEntry => ScriptOutputKind.Trg,
                 GbcThps1ScriptFileEntry => ScriptOutputKind.GbcThps1,
+                GbcThps2ScriptFileEntry => ScriptOutputKind.GbcThps2,
                 _ => throw new InvalidOperationException($"Unsupported script entry type '{entry.GetType().Name}'.")
             })).ToArray());
         var requests = entries.Select((entry, index) => entry switch
@@ -139,6 +140,11 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
                 Path.Combine(outputDir, paths[index]))
             {
                 ParsedGbcThps1 = gbc.CachedParsedFile
+            },
+            GbcThps2ScriptFileEntry gbc => new ScriptExportRequest(gbc.Source, ScriptAssetKind.GbcThps2,
+                Path.Combine(outputDir, paths[index]))
+            {
+                ParsedGbcThps2 = gbc.CachedParsedFile
             },
             _ => throw new InvalidOperationException($"Unsupported script entry type '{entry.GetType().Name}'.")
         }).ToArray();

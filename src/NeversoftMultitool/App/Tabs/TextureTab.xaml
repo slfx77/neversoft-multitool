@@ -195,6 +195,24 @@
                     AutomationProperties.AutomationId="Textures.SaveHandsetSequence"
                     loc:LiveText.Keys="Content=TextureBrowser.SaveSequence" />
           </Grid>
+          <Grid Grid.Row="1" x:Name="GbcSequencePanel" Visibility="Collapsed" ColumnSpacing="6">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ComboBox x:Name="GbcSequence" HorizontalAlignment="Stretch" MinWidth="0"
+                      AutomationProperties.AutomationId="Textures.GbcSequence"
+                      loc:LiveText.Keys="Header=TextureBrowser.Sequence" />
+            <ComboBox x:Name="GbcSequenceStep" Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="0"
+                      AutomationProperties.AutomationId="Textures.GbcSequenceStep"
+                      loc:LiveText.Keys="Header=TextureBrowser.Step" />
+            <Button x:Name="SaveGbcSequenceStep" Grid.Column="2" VerticalAlignment="Bottom"
+                    AutomationProperties.AutomationId="Textures.SaveGbcSequenceStep"
+                    loc:LiveText.Keys="AutomationProperties.Name=TextureBrowser.SaveStep;ToolTipService.ToolTip=TextureBrowser.SaveStep">
+              <SymbolIcon Symbol="Save" />
+            </Button>
+          </Grid>
           <TextBlock x:Name="PreviewInfoText"
                      Grid.Row="1"
                      IsHitTestVisible="False"

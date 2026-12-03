@@ -13,6 +13,7 @@ public sealed class Thps4Ps2ShopCatalogTests(TestPaths paths)
     [InlineData("folder")]
     [InlineData("profile")]
     [InlineData("pre")]
+    [InlineData("pre-folder")]
     [InlineData("wad")]
     public void QualifiedRecipeResolvesEveryDeclaredComponentAndKeepsItsOwner(string layout)
     {
@@ -25,10 +26,18 @@ public sealed class Thps4Ps2ShopCatalogTests(TestPaths paths)
         {
             fixture.WritePackages(layout == "wad");
         }
-        var input = layout switch { "profile" => fixture.Profile, "pre" => fixture.Pre, "wad" => fixture.Wad, _ => fixture.Root };
+        var input = layout switch
+        {
+            "profile" => fixture.Profile,
+            "pre" => fixture.Pre,
+            "pre-folder" => Path.GetDirectoryName(fixture.Pre)!,
+            "wad" => fixture.Wad,
+            _ => fixture.Root
+        };
         var token = TestContext.Current.CancellationToken;
         using var catalog = Thps4Ps2ShopCatalog.TryOpen(input, token);
         Assert.NotNull(catalog);
+        Assert.Equal(fixture.Data, catalog.DataDirectory);
         var entry = Assert.Single(catalog.Entries);
         Assert.Equal("jango", entry.Id);
         Assert.Same(entry, catalog.Find("JANGO"));
@@ -45,11 +54,12 @@ public sealed class Thps4Ps2ShopCatalogTests(TestPaths paths)
         var body = first.Parts[0].Skin;
         body.Bytes[0] = 99;
         Assert.Equal(fixture.Files[body.Path], catalog.ReadInputs(entry, token).Parts[0].Skin.Bytes);
-        if (layout is "wad" or "pre")
+        if (layout is "wad" or "pre" or "pre-folder")
         {
             var source = Assert.IsType<ArchiveAssetSource>(catalog.ProfileSource);
             var reference = catalog.GetReference(source);
-            Assert.Equal(new Uri(Path.GetFullPath(input)).AbsoluteUri, reference.SourceId);
+            var package = layout == "pre-folder" ? fixture.Pre : input;
+            Assert.Equal(new Uri(Path.GetFullPath(package)).AbsoluteUri, reference.SourceId);
             Assert.NotNull(reference.OccurrenceId);
             Assert.EndsWith("scripts/skater_profile.qb", reference.Path);
             if (layout == "wad")
@@ -151,6 +161,54 @@ public sealed class Thps4Ps2ShopCatalogTests(TestPaths paths)
         Assert.Throws<InvalidDataException>(() => Thps4Ps2ShopCatalog.TryOpen(empty, token));
     }
 
+    [Fact]
+    public void BorrowedPreFolderKeepsItsProfileAndResolvesAdjacentPackages()
+    {
+        using var fixture = new Thps4Ps2ShopFixture();
+        fixture.WritePackages(wad: false);
+        fixture.WritePackages(wad: true);
+        Thps4Ps2ShopFixture.Write(fixture.Profile, [0]);
+        var input = Path.GetDirectoryName(fixture.Pre)!;
+        var token = TestContext.Current.CancellationToken;
+        using var owners = new BorrowedOwners();
+        using var catalog = Thps4Ps2ShopCatalog.ReadFolder(input, OpenAdjacent, owners.Nested, token);
+        Assert.NotNull(catalog);
+        Assert.Equal(fixture.Pre, catalog.PhysicalSource);
+        Assert.Equal(fixture.Data, catalog.DataDirectory);
+        AssertComponents(fixture, catalog.ReadInputs(Assert.Single(catalog.Entries), token));
+        var source = Assert.IsType<ArchiveAssetSource>(catalog.ProfileSource);
+        Assert.Equal(fixture.Pre, source.Backend.ArchivePath);
+        catalog.Dispose();
+        Assert.Equal(fixture.Files[Thps4Ps2ShopSources.ProfilePath], source.ReadBytes());
+
+        ArchiveAssetBackend? OpenAdjacent(string path, CancellationToken ct)
+        {
+            Assert.Equal(input, Path.GetDirectoryName(path));
+            return owners.Open(path, ct);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MissingOrEmptyPreFolderProfileDoesNotSelectAnotherOwner(bool empty)
+    {
+        using var fixture = new Thps4Ps2ShopFixture();
+        fixture.WriteLoose();
+        fixture.WritePackages(wad: true);
+        var input = Directory.CreateDirectory(Path.GetDirectoryName(fixture.Pre)!).FullName;
+        if (empty)
+        {
+            Thps4Ps2ShopFixture.Write(fixture.Pre, []);
+        }
+        var token = TestContext.Current.CancellationToken;
+        Assert.Null(Thps4Ps2ShopCatalog.FindSourcePath(input));
+        Assert.Null(Thps4Ps2ShopCatalog.TryOpen(input, token));
+        Assert.Null(Thps4Ps2ShopCatalog.ReadFolder(input,
+            (_, _) => throw new InvalidOperationException("Opened a different owner."),
+            (_, _, _) => throw new InvalidOperationException("Opened a different owner."), token));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -224,14 +282,22 @@ public sealed class Thps4Ps2ShopCatalogTests(TestPaths paths)
     [CorpusTheory]
     [InlineData("folder")]
     [InlineData("pre")]
+    [InlineData("pre-folder")]
     [InlineData("wad")]
     public void OriginalShopPreservesRosterOrderAndDeclaredNativeInputsAcrossOwners(string layout)
     {
         Assert.SkipWhen(paths.SampleBuildsDir is null, "THPS4 PS2 original inputs unavailable.");
         var install = Path.Combine(paths.SampleBuildsDir!, paths.ResolveBuildName(Retail));
         var data = Path.Combine(install, "SKATE4");
-        var input = layout switch { "pre" => Path.Combine(data, "pre", "qb.pre"), "wad" => Path.Combine(install, "SKATE4.WAD"), _ => install };
-        Assert.SkipWhen(layout == "folder" ? !Directory.Exists(input) : !File.Exists(input), "Selected retail owner unavailable.");
+        var input = layout switch
+        {
+            "pre" => Path.Combine(data, "pre", "qb.pre"),
+            "pre-folder" => Path.Combine(data, "pre"),
+            "wad" => Path.Combine(install, "SKATE4.WAD"),
+            _ => install
+        };
+        Assert.SkipWhen(layout is "folder" or "pre-folder" ? !Directory.Exists(input) : !File.Exists(input),
+            "Selected retail owner unavailable.");
         using var catalog = Thps4Ps2ShopCatalog.TryOpen(input, TestContext.Current.CancellationToken);
         Assert.NotNull(catalog);
         string[] ids = ["hawk", "burnquist", "caballero", "campbell", "glifberg", "koston", "lasek", "margera",

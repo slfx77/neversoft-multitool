@@ -7,11 +7,13 @@ namespace NeversoftMultitool.Core.Rendering.Level2d;
 /// <summary>Discovers the two original THPS4 handset scenes and their rider compositions.</summary>
 internal static class Thps4J2MeLevel2DSource
 {
+    internal const string EntryPoint = "THPS4.class";
+
     internal static IReadOnlyList<HandsetLevel2DSource> ReadFolder(string path, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var directory = File.Exists(Path.Combine(path, "THPS4.class")) ? path : Path.Combine(path, "Contents");
-        if (!File.Exists(Path.Combine(directory, "THPS4.class")))
+        var directory = File.Exists(Path.Combine(path, EntryPoint)) ? path : Path.Combine(path, "Contents");
+        if (!File.Exists(Path.Combine(directory, EntryPoint)))
         {
             return [];
         }
@@ -23,7 +25,7 @@ internal static class Thps4J2MeLevel2DSource
         CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (archive.Type != ArchiveAssetType.Jar || archive.FindByPath("THPS4.class") is null)
+        if (archive.Type != ArchiveAssetType.Jar || archive.FindByPath(EntryPoint) is null)
         {
             return [];
         }

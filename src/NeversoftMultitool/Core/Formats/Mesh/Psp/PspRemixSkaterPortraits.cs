@@ -11,6 +11,7 @@ internal static class PspRemixSkaterPortraits
 {
     private const string Profile = "scripts/game/skater/skater_profile.qb";
     private const string Shop = "scripts/game/menu/skateshop.qb";
+    private const string DefaultBoard = "models/skater_male/board_default.skin.psp";
 
     internal sealed record Actor(string Id, string Name, AssetSource Artwork, string DataDirectory)
     {
@@ -22,25 +23,46 @@ internal static class PspRemixSkaterPortraits
 
     internal static string? FindOwner(string path)
     {
-        const string remixBoard = "models/skater_male/board_default.skin.psp";
-        if (FindData(path) is { } folder && FileSystemAssetSource.FindRelativeFile(folder, remixBoard) is not null)
+        if (FindLooseOwner(path) is { } folder)
             return folder;
         if (PspRemixParkPaths.FindDisc(path) is not { } archive ||
             ArchiveAssetBackend.TryOpen(archive) is not { } backend) return null;
         using (backend.FileSystem)
         {
-            var sources = new PspRemixParkSources(backend);
-            return PspRemixParkSources.IsDisc(backend) && sources.FindFile(Profile) is not null &&
-                   sources.FindFile(remixBoard) is not null ? archive : null;
+            return IsRemixDisc(backend, new PspRemixParkSources(backend)) ? archive : null;
         }
     }
 
-    internal static IReadOnlyList<Actor> ReadOwner(string owner, CancellationToken token)
+    /// <summary>Opens one complete roster from the selected loose tree or its install's original disc.</summary>
+    internal static IReadOnlyList<Actor>? ReadInstall(string input, CancellationToken token)
     {
-        if (Directory.Exists(owner)) return ReadFolder(owner, token);
-        if (ArchiveAssetBackend.TryOpen(owner) is not { } backend) return [];
-        using (backend.FileSystem) return ReadArchive(backend, token);
+        token.ThrowIfCancellationRequested();
+        var folder = FindLooseOwner(input);
+        if (folder is not null && Read(new PspRemixParkSources(folder), folder, folder, token) is { Count: > 0 } loose)
+        {
+            return loose;
+        }
+        // FindDisc keeps an explicitly selected datap tree or profile scoped to its original owner.
+        if (PspRemixParkPaths.FindDisc(input) is { } archive && ArchiveAssetBackend.TryOpen(archive) is { } backend)
+        {
+            using (backend.FileSystem)
+            {
+                var sources = new PspRemixParkSources(backend);
+                if (IsRemixDisc(backend, sources))
+                {
+                    return Read(sources, Path.ChangeExtension(backend.ArchivePath, null), backend.ArchivePath, token);
+                }
+            }
+        }
+        return folder is null ? null : [];
     }
+
+    private static string? FindLooseOwner(string path) =>
+        FindData(path) is { } folder && FileSystemAssetSource.FindRelativeFile(folder, DefaultBoard) is not null ? folder : null;
+
+    private static bool IsRemixDisc(ArchiveAssetBackend backend, PspRemixParkSources sources) =>
+        PspRemixParkSources.IsDisc(backend) && sources.FindFile(Profile) is not null &&
+        sources.FindFile(DefaultBoard) is not null;
 
     internal static string? FindData(string path)
     {

@@ -54,5 +54,8 @@ public enum ModelSourceKind
     NdsCollision,
 
     /// <summary>The original retail Zodiac THPS4 rider and its selected texture page.</summary>
-    ZodiacRider
+    ZodiacRider,
+
+    /// <summary>A standalone Neversoft navigation triangle table.</summary>
+    Navigation
 }

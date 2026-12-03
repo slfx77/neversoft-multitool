@@ -16,6 +16,9 @@ public sealed class ThawWorldzoneCaptureCommandTests(TestPaths paths)
     [InlineData("--camera-eye=0,0,0 --camera-target=0,0,1 --camera-up=0,0,2", "Camera up must not be parallel")]
     [InlineData("--camera-eye=0,0,0 --camera-target=0,0,1 --camera-aspect=-0.1", "aspect must be finite and positive")]
     [InlineData("--camera-eye=0,0,0 --camera-target=0,0,1 --elevation=10", "orbit")]
+    [InlineData("--camera-eye=0,0,0 --camera-yaw=30", "requires both --camera-yaw and --camera-pitch")]
+    [InlineData("--camera-eye=0,0,0 --camera-yaw=30 --camera-pitch=20 --camera-target=0,0,1", "Choose either")]
+    [InlineData("--camera-eye=0,0,0 --camera-yaw=30 --camera-pitch=20 --camera-size=4097x448", "between 16 and 4096")]
     [InlineData("--sky-background", "--sky-background requires an explicit perspective")]
     [InlineData("--sky-background --camera-target=0,0,1", "both --camera-eye and --camera-target")]
     [InlineData("--time=4300000", "4294967295 milliseconds")]
@@ -42,9 +45,47 @@ public sealed class ThawWorldzoneCaptureCommandTests(TestPaths paths)
     }
 
     [Theory]
+    [InlineData("-12373.79,417.5575,15750.3", -4.19f, -89.9f)]
+    [InlineData("-12861.95,-122.9364,19591.78", -178.9f, -69.1f)]
+    public void CopiedB13PoseRetainsWorldBasisAndProjection(string eye, float yaw, float pitch)
+    {
+        var options = new MeshRenderOptions("z_sm_net.pak.ps2", null, 512, null, 10, null, null, null, null)
+        {
+            CameraEye = eye,
+            CameraAngles = (yaw, pitch),
+            CameraFov = 45,
+            CameraSize = "1237x1105"
+        };
+        var camera = ThawWorldzoneCaptureCommand.GetCamera(options);
+        Assert.NotNull(camera);
+        Assert.Equal((1237, 1105), (camera.Width, camera.Height));
+        var pose = MeshRenderPerspective.ParseClipboardPose(options);
+        var (right, up, forward) = pose.GetBasis();
+        Assert.InRange(Vector3.Distance(camera.ToClipPosition(forward), Vector3.UnitZ), 0, 1e-6f);
+        var tanY = MathF.Tan(float.DegreesToRadians(45) / 2);
+        Assert.InRange(Vector3.Distance(camera.ToClipPosition(up * tanY), Vector3.UnitY), 0, 1e-6f);
+        Assert.InRange(Vector3.Distance(camera.ToClipPosition(right * (tanY * 1237 / 1105)), Vector3.UnitX), 0, 1e-6f);
+    }
+
+    [CorpusFact]
+    public async Task CopiedMudPoseReplaysTheOrderedCpuPixelTrace()
+    {
+        var input = paths.FindSampleFile("Tony Hawk's American Wasteland (2005-8-22, PS2 - Final)", "z_sm_net.pak.ps2");
+        Assert.SkipWhen(input is null, "Retail Santa Monica multiplayer park is unavailable.");
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        var command = MeshRenderCommand.Create(null, output);
+        var parsed = command.Parse([input, "--camera-eye=-12373.79,417.5575,15750.3", "--camera-yaw=-4.19",
+            "--camera-pitch=-89.9", "--camera-fov=45", "--camera-size=1237x1105", "--worldzone-pixel=618,552"]);
+        Assert.Empty(parsed.Errors);
+        Assert.Equal(0, await parsed.InvokeAsync(new InvocationConfiguration(), TestContext.Current.CancellationToken));
+        Assert.Contains("x=618 y=552", output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("final_rgba=00366767", output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("z_sm.pak.ps2", "--sky-background requires the original sky package")]
-    [InlineData("actor.skin.xen", "--sky-background requires a direct THAW PS2 WorldZone")]
-    public async Task RequestedBackdropErrorsWithoutAnOwnedSkyOrADirectWorldzone(string name, string expected)
+    [InlineData("actor.skin.xen", "--sky-background requires a THAW PS2 WorldZone")]
+    public async Task RequestedBackdropErrorsWithoutAnOwnedSkyOrAWorldzone(string name, string expected)
     {
         var temp = Directory.CreateTempSubdirectory("nmt-worldzone-sky-");
         try
@@ -156,7 +197,7 @@ public sealed class ThawWorldzoneCaptureCommandTests(TestPaths paths)
     }
 
     [CorpusFact]
-    public async Task MeshRenderCapturesOriginalSantaMonicaOnPortableBuild()
+    public async Task NamedSantaMonicaMatchesDirectCaptureFromExtractedAndPackedSources()
     {
         var input = paths.FindSampleFile("Tony Hawk's American Wasteland (2005-8-22, PS2 - Final)", "z_sm.pak.ps2");
         Assert.SkipWhen(input == null, "Santa Monica retail PS2 PAK is unavailable.");
@@ -164,15 +205,45 @@ public sealed class ThawWorldzoneCaptureCommandTests(TestPaths paths)
         using var output = new StringWriter(CultureInfo.InvariantCulture);
         try
         {
-            var result = await MeshRenderCommand.Create(null, output)
-                .Parse([input, "--worldzone-time-of-day", "day", "--azimuth", "55", "--elevation", "30",
-                    "--time", "1.5", "--size", "128", "-o", temp.FullName])
-                .InvokeAsync(new InvocationConfiguration(), TestContext.Current.CancellationToken);
-            Assert.Equal(0, result);
-            var png = Assert.Single(temp.EnumerateFiles());
-            Assert.Equal("z_sm.png", png.Name);
-            Assert.True(png.Length > 1_000);
-            Assert.Contains("skipped 0 ", output.ToString(), StringComparison.Ordinal);
+            var token = TestContext.Current.CancellationToken;
+            var datap = Directory.GetParent(input)!.Parent!.Parent!.Parent!;
+            var install = datap.Parent!.FullName;
+            string[] captureOptions = ["--worldzone-time-of-day", "day", "--azimuth", "55", "--elevation", "30",
+                "--time", "1.5", "--size", "128"];
+            var command = MeshRenderCommand.Create(null, output);
+            var directPng = await CaptureAsync("direct", input);
+            Assert.Equal(directPng, await CaptureAsync("named", datap.FullName, "--level", "Santa Monica"));
+
+            var fromInstall = new MeshRenderOptions(install, null, 128, null, 30, null, null, null, null)
+            {
+                LevelName = "z_sm"
+            };
+            Assert.Equal(input, ThawWorldzoneNamedInput.Resolve(fromInstall, token).Input);
+
+            var wad = Path.Combine(install, "DATAP.WAD");
+            if (File.Exists(wad))
+            {
+                Assert.Equal(directPng, await CaptureAsync("packed", wad, "--level", "z_sm"));
+                var fromWad = ThawWorldzoneNamedInput.Resolve(fromInstall with { Input = wad, LevelName = "z_sm_net" }, token);
+                Assert.Equal(wad, fromWad.Input);
+                Assert.Equal("worlds/worldzones/z_sm/z_sm_net.pak.ps2", fromWad.EntryPath);
+                Assert.Null(fromWad.LevelName);
+                Assert.True(fromWad.IsWorldzone);
+            }
+
+            async Task<byte[]> CaptureAsync(string directory, params string[] sources)
+            {
+                var destination = temp.CreateSubdirectory(directory);
+                output.GetStringBuilder().Clear();
+                var result = await command.Parse([.. sources, .. captureOptions, "-o", destination.FullName])
+                    .InvokeAsync(new InvocationConfiguration(), token);
+                Assert.True(result == 0, output.ToString());
+                Assert.Contains("skipped 0 ", output.ToString(), StringComparison.Ordinal);
+                var png = Assert.Single(destination.EnumerateFiles());
+                Assert.Equal("z_sm.png", png.Name);
+                Assert.True(png.Length > 1_000);
+                return await File.ReadAllBytesAsync(png.FullName, token);
+            }
         }
         finally
         {

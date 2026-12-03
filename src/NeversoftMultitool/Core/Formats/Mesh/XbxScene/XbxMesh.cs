@@ -26,6 +26,9 @@ public sealed class XbxMesh
     /// <summary>Raw physical attribute pairs retained for the verified Proving Ground PS3 skin layout.</summary>
     internal ProvingGroundPs3SkinAttributes? ProvingGroundPs3SkinAttributes { get; init; }
 
+    /// <summary>Original uniform binormal and normal for the qualified non-ripple PS3 water draw.</summary>
+    internal P8Ps3WaterBasis? P8Ps3WaterBasis { get; init; }
+
     /// <summary>Original rigid vertex declarations: two bits per UV slot, including holes.</summary>
     public ushort? P8Ps3UvDeclarations { get; init; }
     public ushort? ProvingGroundPs3UvDeclarations { get; init; }

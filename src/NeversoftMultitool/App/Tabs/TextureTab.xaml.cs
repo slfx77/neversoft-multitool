@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Gbc;
 using NeversoftMultitool.Core.Formats.Mobile;
 using NeversoftMultitool.Core.Formats.Texture;
 using NeversoftMultitool.Core.Formats.Texture.Pvr;
@@ -32,13 +33,14 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     private static readonly string[] ArchiveExtensions =
     [
         ".ps2", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".nds", ".gob",
-        ".jar", ".raw", ".dat", ".dz", ".0", ".gbc"
+        ".jar", ".raw", ".dat", ".dz", ".0", ".gbc", ".zip"
     ];
 
     private readonly ObservableCollection<IListEntry> _items = [];
     private readonly List<PsxFileEntry> _parentFiles = [];
     private readonly TextureBrowserPresentation _browser;
     private readonly Thps4J2MeSequencePreview _handsetSequences;
+    private readonly GbcThps3SequencePreview _gbcSequences;
     private CancellationTokenSource? _cts;
     private bool _disposed;
     private string _inputDir = "";
@@ -108,6 +110,8 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     {
         InitializeComponent();
         _handsetSequences = new(HandsetSequencePanel, HandsetSequence, HandsetStep, SaveHandsetStep, SaveHandsetSequence,
+            TexturePreview, () => _status);
+        _gbcSequences = new(GbcSequencePanel, GbcSequence, GbcSequenceStep, SaveGbcSequenceStep,
             TexturePreview, () => _status);
         _extraction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState,
             error =>
@@ -1696,6 +1700,19 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                         return;
                     }
                 }
+                else if (parent.Format == TextureFileFormat.GbcImages)
+                {
+                    var clips = await Task.Run(() => GbcThps3SpriteStepSequence.LoadPreviews(parent.Source, token), token);
+                    if (!IsCurrentTexturePreview(source, parent, selected, revision, token))
+                    {
+                        return;
+                    }
+                    if (clips.Count > 0)
+                    {
+                        _gbcSequences.Show(parent.Source, clips, source.Snapshot.CancellationToken);
+                        return;
+                    }
+                }
                 texture = parent.CachedChildren?.FirstOrDefault();
                 if (texture is null)
                 {
@@ -1896,6 +1913,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         _previewPalette = null;
         _previewImagesSource = null;
         _handsetSequences.Clear();
+        _gbcSequences.Clear();
         TexturePreview.SetPalette(null);
         if (revision == _previewRevision)
         {

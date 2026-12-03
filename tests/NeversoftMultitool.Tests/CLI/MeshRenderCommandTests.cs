@@ -446,14 +446,17 @@ public sealed class MeshRenderCommandTests
     }
 
     [Theory]
-    [InlineData(".nds", "Alcatraz")]
-    [InlineData(".gba", "Hangar")]
-    [InlineData(".gba", "9")]
-    public async Task NamedParkSelectorUsesACartridgeAndExcludesFileOrSkaterSelection(string extension, string park)
+    [InlineData(".nds", "Alcatraz", false)]
+    [InlineData(".nds", "Alcatraz", true)]
+    [InlineData(".gba", "Hangar", false)]
+    [InlineData(".gba", "9", false)]
+    public async Task NamedParkSelectorUsesACartridgeAndExcludesFileOrSkaterSelection(string extension, string park,
+        bool folder)
     {
         using var fixture = new Fixture();
         var cart = Path.ChangeExtension(fixture.Input, extension);
         File.WriteAllBytes(cart, [0]);
+        var input = folder ? fixture.Root : cart;
         using var output = new StringWriter(CultureInfo.InvariantCulture);
         MeshRenderOptions? selected = null;
         var command = MeshRenderCommand.Create((options, _, _) =>
@@ -461,11 +464,12 @@ public sealed class MeshRenderCommandTests
             selected = options;
             return Task.CompletedTask;
         }, output);
-        var parsed = command.Parse([cart, "--level", park]);
+        var parsed = command.Parse([input, "--level", park]);
         Assert.Empty(parsed.Errors);
         Assert.Equal(0, await parsed.InvokeAsync(new InvocationConfiguration { EnableDefaultExceptionHandler = false },
             TestContext.Current.CancellationToken));
         Assert.NotNull(selected);
+        Assert.Equal(input, selected.Input);
         Assert.Equal(park, selected.LevelName);
         Assert.True(selected.IncludeLevelObjects);
         Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(selected with { EntryPath = "pieces/one.bin" }));
@@ -476,7 +480,7 @@ public sealed class MeshRenderCommandTests
             Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(selected with { IncludeLevelObjects = false }));
             return;
         }
-        var terrain = command.Parse([cart, "--level", park, "--no-level-objects"]);
+        var terrain = command.Parse([input, "--level", park, "--no-level-objects"]);
         Assert.Empty(terrain.Errors);
         Assert.Equal(0, await terrain.InvokeAsync(new InvocationConfiguration { EnableDefaultExceptionHandler = false },
             TestContext.Current.CancellationToken));

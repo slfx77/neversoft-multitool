@@ -11,15 +11,23 @@ internal static class RwBspScenePrimitive
     internal const int PackedNormalAttribute = 0;
     internal const int SecondaryUvAttribute = 1;
 
-    internal static ScenePrimitive Create(RwBspDrawBatch batch, CancellationToken token)
+    internal static void ValidateChannels(RwBspDrawBatch batch)
     {
-        token.ThrowIfCancellationRequested();
         var sector = batch.Sector;
         var pointCount = sector.Vertices.Length;
         if (sector.Normals?.Length != pointCount || sector.PackedNormals?.Length != pointCount ||
             sector.Colors?.Length != pointCount || sector.UVs?.Length != pointCount || sector.SecondaryUVs?.Length != pointCount)
             throw new InvalidDataException($"Sector {batch.SectorIndex} lacks its packed normals, prelight colors, or two UV sets.");
+        if (sector.UVs.Any(static uv => !float.IsFinite(uv.X) || !float.IsFinite(uv.Y)))
+            throw new InvalidDataException($"Sector {batch.SectorIndex} has nonfinite primary texture coordinates.");
+    }
 
+    internal static ScenePrimitive Create(RwBspDrawBatch batch, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        ValidateChannels(batch);
+        var sector = batch.Sector;
+        var pointCount = sector.Vertices.Length;
         var corners = batch.TriangleCorners.Span;
         var indices = new int[corners.Length];
         var localIndices = new Dictionary<int, int>();

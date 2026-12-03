@@ -69,7 +69,8 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
         ColorDomain = colorDomain;
         DrawSchedule = drawSchedule;
         DepthFormat = depthFormat;
-        ApplicationTextures = applicationTextures;
+        ApplicationTextures = applicationTextures ??
+            (ReferenceEquals(document, preparedPreview?.SharedScene) ? preparedPreview?.ApplicationTextures : null);
         DisplayBlends = preparedPreview?.DisplayBlends;
         ParkFocus = preparedPreview?.ParkFocus;
         Project8Park = preparedPreview?.Project8Park;

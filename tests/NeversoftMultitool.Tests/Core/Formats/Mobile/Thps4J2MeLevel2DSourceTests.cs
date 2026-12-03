@@ -73,13 +73,14 @@ public sealed class Thps4J2MeLevel2DSourceTests(TestPaths paths)
         {
             var jar = Path.Combine(root.FullName, "retail-members.jar");
             ZipFile.CreateFromDirectory(contents, jar);
+            Assert.True(HandsetLevelArchiveCatalog.HasSceneInputs(jar, token));
             IReadOnlyList<HandsetLevel2DSource> parks;
             using (var fileSystem = ArchiveFileSystem.TryOpen(jar))
             {
                 Assert.NotNull(fileSystem);
                 var archive = ArchiveAssetBackend.TryBorrowLegacy(fileSystem);
                 Assert.NotNull(archive);
-                parks = Thps4J2MeLevel2DSource.ReadArchive(archive, token);
+                parks = HandsetLevelArchiveCatalog.ReadEarlyLevels(archive, token).ToArray();
                 Assert.Equal(["alc.png", "cal.png"], parks.Select(park => park.Member.EntryName));
                 Assert.All(parks, park => Assert.Same(archive, Assert.IsType<ArchiveAssetSource>(park.Member).Backend));
             }

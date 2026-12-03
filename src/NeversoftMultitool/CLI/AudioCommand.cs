@@ -48,6 +48,10 @@ public static class AudioCommand
         {
             Description = CliHelp.Get("CLI.Help.AudioCommand.Create.verboseOption.Help")
         };
+        var entryOption = new Option<string?>("--entry")
+        {
+            Description = CliHelp.Get("CLI.Help.AudioCommand.Create.entryOption.Help")
+        };
         var sampleRateOption = new Option<int>("-r", "--sample-rate")
         {
             Description = CliHelp.Get("CLI.Help.AudioCommand.Create.sampleRateOption.Help"),
@@ -64,19 +68,26 @@ public static class AudioCommand
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
+        command.Options.Add(entryOption);
         command.Options.Add(sampleRateOption);
         command.Options.Add(midiLibrary);
         command.Options.Add(midiFont);
 
         command.SetAction((parseResult, cancellationToken) =>
-            Task.FromResult(ExecuteCore(
-                parseResult.GetValue(inputArgument)!,
-                parseResult.GetValue(outputOption)!,
-                parseResult.GetValue(verboseOption),
-                parseResult.GetValue(sampleRateOption),
+        {
+            var input = parseResult.GetValue(inputArgument)!;
+            var output = parseResult.GetValue(outputOption)!;
+            var verbose = parseResult.GetValue(verboseOption);
+            if (parseResult.GetValue(entryOption) is { } entry)
+            {
+                return Task.FromResult(NdsAudioCommand.ExecuteSelected(input, output, verbose, entry,
+                    catalog, cancellationToken));
+            }
+            return Task.FromResult(ExecuteCore(input, output, verbose, parseResult.GetValue(sampleRateOption),
                 catalog: catalog, cancellationToken: cancellationToken, midiOptions: new MidiRenderOptions(
                     parseResult.GetValue(midiLibrary) ?? MidiRenderOptions.FromSettings().LibraryPath,
-                    parseResult.GetValue(midiFont) ?? MidiRenderOptions.FromSettings().SoundFontPath))));
+                    parseResult.GetValue(midiFont) ?? MidiRenderOptions.FromSettings().SoundFontPath)));
+        });
 
         return command;
     }

@@ -1,3 +1,4 @@
+using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Archives;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Archives;
@@ -160,6 +161,36 @@ public class PakArchiveTests(TestPaths paths)
         Assert.Equal(
             Path.Combine("dir", "global.pab.xen"),
             PakArchive.GetPabPath(Path.Combine("dir", "global.pak.xen")));
+    }
+
+    [CorpusFact]
+    public async Task ProvingGroundPs3DbgqReadsItsUppercasePhysicalCompanion()
+    {
+        const string build = "Tony Hawk's Proving Ground (2007-8-31, PS3 - Final)";
+        Assert.SkipWhen(paths.SampleBuildsDir is null, "Sample builds are unavailable.");
+        var directory = Path.Combine(paths.SampleBuildsDir!, paths.ResolveBuildName(build),
+            "PS3_GAME", "USRDIR", "DATA", "COMPRESSED", "PS3", "PAK");
+        var primary = Path.Combine(directory, "DBGQ.PAK.PS3");
+        var companion = Path.Combine(directory, "DBGQ.PAB.PS3");
+        Assert.SkipWhen(!File.Exists(primary) || !File.Exists(companion), "Retail Proving Ground PS3 DBGQ pair is unavailable.");
+
+        Assert.Equal(companion, PakArchive.GetPabPath(primary));
+        Assert.Equal(companion, PakArchive.FindCompanionData(primary));
+        Assert.Equal(new[] { primary, companion, Path.Combine(directory, "DBGQ.pab.PS3") },
+            PakArchive.GetProtectedSourcePaths(primary));
+        using var archive = ArchiveFileSystem.TryOpen(primary);
+        Assert.NotNull(archive);
+        var entry = Assert.Single(archive.Entries);
+        Assert.Equal(0x80L, entry.Offset);
+        Assert.Equal(0x64CL, entry.Size);
+        var token = TestContext.Current.CancellationToken;
+        var source = await File.ReadAllBytesAsync(companion, token);
+        Assert.Equal(source[..0x64C], archive.ReadEntry(entry));
+
+        await using var retained = RetainedArchiveInput.Open(primary, ArchiveExtractionFormat.Pak, token);
+        Assert.Empty(retained.CompanionPaths);
+        Assert.True(retained.TryLoadListing(token));
+        Assert.Equal(companion, Assert.Single(retained.CompanionPaths));
     }
 
     [CorpusFact]

@@ -30,4 +30,7 @@ public sealed record Ps2GsRenderMetadata(
     public ulong? Prmode { get; init; }
     /// <summary>Observed context-one depth buffer state; null does not imply depth writes.</summary>
     public ulong? Zbuf { get; init; }
+    internal ulong? Dimx { get; init; }
+    internal ulong? Dthe { get; init; }
+    internal ulong? Fba { get; init; }
 }

@@ -145,7 +145,7 @@ public sealed class BlendModelExporter : IModelExporter
             (pipe, token) => Task.Run(() =>
             {
                 token.ThrowIfCancellationRequested();
-                BlendPackageWriter.Write(document, pipe, blendPath);
+                BlendPackageWriter.Write(document, pipe, blendPath, token);
                 token.ThrowIfCancellationRequested();
             }, CancellationToken.None),
             diagnosticName: "Blender export helper", cancellationToken: cancellationToken)

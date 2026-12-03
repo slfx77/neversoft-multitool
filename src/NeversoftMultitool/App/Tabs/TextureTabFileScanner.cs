@@ -23,9 +23,20 @@ internal static class TextureTabFileScanner
     {
         lifetime.ValidateScanSource(inputDir, directory: true);
         ct.ThrowIfCancellationRequested();
-        var candidates = Directory.EnumerateFiles(inputDir, "*", SearchOption.AllDirectories)
-            .Where(TextureTabTextureOperations.IsTextureFile)
-            .ToList();
+        var candidates = new List<string>();
+        var cartridges = new List<string>();
+        foreach (var path in Directory.EnumerateFiles(inputDir, "*", SearchOption.AllDirectories))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (OrdinalFileName.HasSuffix(path, ".nds"))
+            {
+                cartridges.Add(path);
+            }
+            else if (TextureTabTextureOperations.IsTextureFile(path))
+            {
+                candidates.Add(path);
+            }
+        }
 
         var supported = new ConcurrentBag<PsxFileEntry>();
         var unsupported = new ConcurrentBag<ScanSummaryDialog.UnsupportedFile>();
@@ -66,9 +77,17 @@ internal static class TextureTabFileScanner
                 }
             });
 
-        return new ScanResult(
-            [.. supported.OrderBy(entry => entry.RelativePath, StringComparer.OrdinalIgnoreCase)],
-            [.. unsupported.OrderBy(file => file.FileName, StringComparer.OrdinalIgnoreCase)]);
+        var result = new ScanResult([.. supported], [.. unsupported]);
+        foreach (var path in cartridges)
+        {
+            if (lifetime.OpenFolderArchive(path, ct, ".nds", ArchiveAssetType.Nds) is { } cartridge)
+            {
+                var parentDirectory = Path.GetDirectoryName(Path.GetRelativePath(inputDir, path));
+                AddArchiveEntries(cartridge, lifetime, result, parentDirectory, progress, ct);
+            }
+        }
+
+        return Sort(result);
     }
 
     public static ScanResult ScanArchive(string archivePath, ExploreSourceLifetime lifetime,
@@ -96,17 +115,25 @@ internal static class TextureTabFileScanner
                 ], []);
         }
 
-        var backend = lifetime.BorrowArchive();
+        var backend = lifetime.BorrowArchive(includeCut: false, includeZip: true);
         if (backend == null)
         {
             return new ScanResult([], []);
         }
 
+        var result = new ScanResult([], []);
+        AddArchiveEntries(backend, lifetime, result, null, progress, ct);
+        return Sort(result);
+    }
+
+    private static void AddArchiveEntries(ArchiveAssetBackend backend, ExploreSourceLifetime lifetime,
+        ScanResult result, string? parentDirectory, IProgress<int>? progress, CancellationToken ct)
+    {
         // Breadth-first over nested archives: THPS3 level .tex dictionaries live
         // inside .pre entries of SKATE3.WAD; THAW zone textures inside pak
         // entries of DATAP.WAD.
-        var entries = new List<PsxFileEntry>();
-        var unsupported = new List<ScanSummaryDialog.UnsupportedFile>();
+        var entries = result.Supported;
+        var unsupported = result.Unsupported;
         var pending = new Queue<ArchiveAssetBackend>();
         pending.Enqueue(backend);
 
@@ -124,7 +151,7 @@ internal static class TextureTabFileScanner
                     var source = new ArchiveAssetSource(current, archiveEntry);
                     if (OrdinalFileName.HasSuffix(archiveEntry.Name, ".gbc") &&
                         (archiveEntry.Size is not (1048576 or 2097152) ||
-                         !GbcTextureCatalog.IsSupported(source.ReadBytes())))
+                         !GbcTextureCatalog.IsSupported(GbcTextureSourceCache.ReadCartridge(source, ct))))
                     {
                         unsupported.Add(new ScanSummaryDialog.UnsupportedFile(archiveEntry.Name,
                             "No source-proven image catalog for this GBC cartridge"));
@@ -149,13 +176,13 @@ internal static class TextureTabFileScanner
                         continue; // Other J2ME binary resources are not image candidates.
                     }
 
-                    if (StandardImageFile.IsCandidateFileName(archiveEntry.Name))
+                    if (TextureSourceDecoding.IsSingleImageFileName(archiveEntry.Name))
                     {
                         var image = TextureSourceDecoding.ParseStandardImage(source, ct);
                         if (!image.Success)
                         {
                             unsupported.Add(new ScanSummaryDialog.UnsupportedFile(
-                                archiveEntry.Name, image.ErrorMessage ?? "Invalid standard image"));
+                                archiveEntry.Name, image.ErrorMessage ?? "Invalid image"));
                             continue;
                         }
                     }
@@ -220,7 +247,7 @@ internal static class TextureTabFileScanner
                     {
                         FileName = archiveEntry.Name,
                         Source = source,
-                        RelativePath = $"{current.DisplayPath}::{archiveEntry.FullName}",
+                        RelativePath = Path.Join(parentDirectory, $"{current.DisplayPath}::{archiveEntry.FullName}"),
                         Format = TextureTabTextureOperations.ClassifyFormat(archiveEntry.Name)
                     });
 
@@ -240,12 +267,15 @@ internal static class TextureTabFileScanner
                 }
             }
         }
+    }
 
-        entries.Sort(static (left, right) =>
+    private static ScanResult Sort(ScanResult result)
+    {
+        result.Supported.Sort(static (left, right) =>
             StringComparer.OrdinalIgnoreCase.Compare(left.RelativePath, right.RelativePath));
-        unsupported.Sort(static (left, right) =>
+        result.Unsupported.Sort(static (left, right) =>
             StringComparer.OrdinalIgnoreCase.Compare(left.FileName, right.FileName));
-        return new ScanResult(entries, unsupported);
+        return result;
     }
 
     private static string MakeRelativePath(string file, string rootDir)

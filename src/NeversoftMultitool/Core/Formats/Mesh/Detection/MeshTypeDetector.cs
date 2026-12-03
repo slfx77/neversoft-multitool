@@ -1,7 +1,9 @@
+using NeversoftMultitool.Core.Formats.Collision;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
+using NeversoftMultitool.Core.Formats.Script;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Detection;
 
@@ -87,7 +89,8 @@ public static class MeshTypeDetector
         [PspLevelFile.Suffix, ".skin.psp", ".mdl.psp", ".geom.psp"];
 
     private static readonly string[] CollisionSuffixes =
-        [".col.xbx", ".col.wpc", ".col.ps2", ".col.psp", ".col.ngc", ".col.xen", Thps4PcDatCollisionSuffix, ".col"];
+        [".col.xbx", ".col.wpc", ".col.ps2", ".col.psp", ".col.ngc", ".col.xen", .. HavokCollisionFile.Suffixes,
+            Thps4PcDatCollisionSuffix, ".col"];
 
     private static readonly string[] RenderWareDffSuffixes = [".skn", ".dff"];
 
@@ -107,6 +110,7 @@ public static class MeshTypeDetector
         ".geom.ps2",
         WorldzoneSuffix,
         .. CollisionSuffixes,
+        .. QbNavigationMesh.Suffixes,
         N64ModelSuffix,
         GbaLevelSuffix,
         GbaModelSuffix,
@@ -237,6 +241,12 @@ public static class MeshTypeDetector
             return new MeshFileRoute(MeshFileKind.Collision, suffix, RequiresContentProbe: true);
         }
 
+        if (QbNavigationMesh.Suffixes.Contains(suffix))
+        {
+            return new MeshFileRoute(MeshFileKind.Navigation, suffix, RequiresContentProbe: true,
+                DisplayFormat: QbNavigationMesh.DisplayFormat);
+        }
+
         if (RenderWareDffSuffixes.Contains(suffix))
         {
             return new MeshFileRoute(MeshFileKind.RenderWareDff, suffix, RequiresContentProbe: true);
@@ -270,8 +280,8 @@ public static class MeshTypeDetector
     ///     <para>
     ///         The Xbox-scene family needs far more than a fixed header: its ladder
     ///         asks <c>NgcSceneFile.TryParse</c>. Wii games retain the same NGC
-    ///         sentinel with an incompatible later record layout, so an NGC
-    ///         support verdict requires the complete payload. The ladder then
+    ///         sentinel with wider material records, so a support verdict
+    ///         requires the complete payload. The ladder then
     ///         <c>ThawSceneFile.IsThawScene</c>, which must reach the 0xBABEFACE
     ///         sentinel PAST the whole material list. This budget was 48 bytes, so
     ///         both predicates were unreachable and every GameCube and THAW PC scene
@@ -312,6 +322,16 @@ public static class MeshTypeDetector
         if (string.Equals(suffix, Thps4PcDatCollisionSuffix, StringComparison.Ordinal))
         {
             return int.MaxValue;
+        }
+
+        if (HavokCollisionFile.Suffixes.Contains(suffix))
+        {
+            return HavokCollisionFile.HeaderProbeBytes;
+        }
+
+        if (QbNavigationMesh.Suffixes.Contains(suffix))
+        {
+            return QbNavigationMesh.HeaderSize;
         }
 
         if (Thps4PcDatSceneSuffixes.Contains(suffix))
@@ -439,6 +459,7 @@ public static class MeshTypeDetector
         return kind switch
         {
             MeshFileKind.Collision => ModelSourceKind.Collision,
+            MeshFileKind.Navigation => ModelSourceKind.Navigation,
             MeshFileKind.Ps2Scene => ModelSourceKind.Ps2Scene,
             MeshFileKind.Ps2Geom => ModelSourceKind.Ps2Geom,
             MeshFileKind.Ps2Worldzone => ModelSourceKind.Ps2Worldzone,

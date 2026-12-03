@@ -86,6 +86,11 @@ internal sealed class ThawRiderPoseSource : IJ2meRiderPoseSource
     public int DefaultClipId => 0;
     public int DefaultPhase => _clips[DefaultClipId].KeyMilliseconds[0];
     public bool UsesMilliseconds => true;
+    public IReadOnlyList<string?> ClipExportSourcePaths => _sourcePaths;
+
+    public IReadOnlyList<int>? GetClipExportStepMilliseconds(int clipId) =>
+        HasClip(clipId) && _clips[clipId] is { Interpolation: 0, KeyMilliseconds: [0, ..] } clip
+            ? clip.KeyMilliseconds : null;
 
     public J2meRiderClipTiming? GetClipTiming(int clipId)
     {

@@ -53,11 +53,14 @@ internal static class GbaThps4RiderAnimatedWriter
             native: native);
     }
 
-    /// <summary>Uses a validated standalone payload; playback rate remains an explicit export policy.</summary>
+    /// <summary>
+    ///     Uses a validated standalone payload and explicit tick rate. Zodiac inspection starts at the first mapped
+    ///     pose and holds each mapped pose until its next tick.
+    /// </summary>
     internal static bool TryPopulate(ModelDocument document, GbaThps4RiderModel.ModelInfo model,
         int clipIndex, GbaRiderPage? texturePage = null, float ticksPerSecond = TicksPerSecond,
         Func<int, Vector3[]>? poseReader = null, IReadOnlyList<GbaThps4RiderModel.Face>? selectedFaces = null,
-        GbaThps4RiderNativeSource? native = null)
+        GbaThps4RiderNativeSource? native = null, bool preserveTickHolds = false)
     {
         if (!float.IsFinite(ticksPerSecond) || ticksPerSecond <= 0)
         {
@@ -71,7 +74,7 @@ internal static class GbaThps4RiderAnimatedWriter
         }
 
         var ticks = GbaThps4RiderModel.ClipFrames(model, clips[clipIndex]);
-        var initial = native?.Pro is null ? 0 : ticks[0];
+        var initial = native?.Pro is not null || preserveTickHolds ? ticks[0] : 0;
         var basePose = poseReader?.Invoke(initial) ?? GbaThps4RiderGeometryWriter.PoseOf(model, initial);
 
         // Targets are keyed by POSE, not by frame: a hold reuses one target, and a
@@ -139,7 +142,8 @@ internal static class GbaThps4RiderAnimatedWriter
                 MeshIndex = document.Meshes.Count - 1,
                 TargetCount = frames.Count,
                 Times = times,
-                Weights = weights
+                Weights = weights,
+                Interpolation = preserveTickHolds ? ModelAnimationInterpolation.Step : ModelAnimationInterpolation.Linear
             }
         });
         return true;

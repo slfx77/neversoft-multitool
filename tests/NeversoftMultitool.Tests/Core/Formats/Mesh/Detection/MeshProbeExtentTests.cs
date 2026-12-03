@@ -11,6 +11,34 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Detection;
 /// <summary>Preserves full-size THAW PS2 header precedence when a physical probe contains an ordinary bounded prefix.</summary>
 public sealed class MeshProbeExtentTests
 {
+    [Theory]
+    [InlineData("zone.nav.PS2", false)]
+    [InlineData("zone.nav.nav.ngc", true)]
+    public void NavigationProbeNeedsOnlyTheFixedHeaderAndChecksThePhysicalExtent(string name, bool bigEndian)
+    {
+        Assert.Equal(32, MeshTypeDetector.GetProbeByteBudget(name));
+        var header = new byte[32];
+        uint[] words = [32, 3, 80, 96, 112, 1, 120, 0];
+        for (var i = 0; i < words.Length; i++)
+        {
+            if (bigEndian)
+            {
+                BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(i * sizeof(uint)), words[i]);
+            }
+            else
+            {
+                BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(i * sizeof(uint)), words[i]);
+            }
+        }
+
+        var route = MeshTypeDetector.DetectFromBytes(name, header, 154);
+        Assert.Equal(MeshFileKind.Navigation, route.Kind);
+        Assert.False(route.RequiresContentProbe);
+        Assert.False(MeshTypeDetector.DetectFromBytes(name, header, 150).IsSupported);
+        header[^1] = 1;
+        Assert.False(MeshTypeDetector.DetectFromBytes(name, header, 154).IsSupported);
+    }
+
     /// <summary>A header valid against the actual extent must remain THAW even when its shorter prefix independently resembles PAK VIF data.</summary>
     /// <param name="name">The original ambiguous bare skin or model name.</param>
     /// <returns>Completion after the generated physical file uses the same full-size-aware route.</returns>

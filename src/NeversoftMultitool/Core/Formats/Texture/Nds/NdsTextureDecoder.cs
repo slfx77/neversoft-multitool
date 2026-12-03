@@ -69,7 +69,7 @@ public static class NdsTextureDecoder
         }
         else
         {
-            var mask = TransparentIndices(entry);
+            var mask = TransparentIndices(entry, inferDuplicateHoles: true);
             for (var index = 0; index < Math.Min(entry.Palette.Length, 32); index++)
             {
                 if ((mask & (1u << index)) != 0)
@@ -108,6 +108,16 @@ public static class NdsTextureDecoder
     /// <summary>Decodes to a tightly-packed RGBA byte array (width * height * 4).</summary>
     public static byte[] Decode(NdsTextureEntry entry, ReadOnlySpan<byte> texels)
     {
+        ArgumentNullException.ThrowIfNull(entry);
+        return Decode(entry, texels, inferDuplicateHoles: true);
+    }
+
+    /// <summary>Decodes the GX texture for models with only the alpha authored in the texels and texture parameters.</summary>
+    internal static byte[] DecodeGx(NdsTextureEntry entry, ReadOnlySpan<byte> texels) =>
+        Decode(entry, texels, inferDuplicateHoles: false);
+
+    private static byte[] Decode(NdsTextureEntry entry, ReadOnlySpan<byte> texels, bool inferDuplicateHoles)
+    {
         if (entry.Format == NdsTextureFormat.Compressed4X4)
         {
             throw new InvalidDataException(
@@ -126,7 +136,7 @@ public static class NdsTextureDecoder
         // subject or any lettering is looked at, and invisible to any statistical
         // check, since a flipped image is exactly as spatially coherent.
         var rgba = new byte[entry.Width * entry.Height * 4];
-        var transparent = TransparentIndices(entry);
+        var transparent = TransparentIndices(entry, inferDuplicateHoles);
         for (var y = 0; y < entry.Height; y++)
         {
             var destinationRow = (entry.Height - 1 - y) * entry.Width;
@@ -141,18 +151,18 @@ public static class NdsTextureDecoder
     }
 
     /// <summary>
-    ///     Which palette indices are holes. Index 0 when TEXIMAGE_PARAM says so —
-    ///     and, when the key parked there is a saturated magenta-class colour,
-    ///     also any entry that is a near-duplicate of it: the art tools quantised
+    ///     GX makes index zero transparent when TEXIMAGE_PARAM enables it.
+    ///     Standalone images can also key near-duplicates of a saturated
+    ///     magenta colour at index zero. The art tools quantised
     ///     frond/foliage sources drawn on a key-colour canvas into palettes that
     ///     carry the key AGAIN at other slots (a Sk8land palm holds rgb(248,0,248)
     ///     at 0, 8 AND 9), and the few edge texels using those render as key-colour
-    ///     speckles. The magenta gate keeps the rule away from art whose entry 0
+    ///     speckles. The magenta gate keeps the image rule away from art whose entry 0
     ///     merely happens to match a legitimate colour — measured, every
     ///     colour-0-transparent palette in all three carts has a magenta-class
     ///     entry 0, and the rule touches 17 textures / 64 entries corpus-wide.
     /// </summary>
-    private static uint TransparentIndices(NdsTextureEntry entry)
+    private static uint TransparentIndices(NdsTextureEntry entry, bool inferDuplicateHoles)
     {
         if (!entry.Color0Transparent || entry.Palette.Length == 0)
         {
@@ -160,6 +170,11 @@ public static class NdsTextureDecoder
         }
 
         var mask = 1u;
+        if (!inferDuplicateHoles)
+        {
+            return mask;
+        }
+
         var key = entry.Palette[0];
         int r0 = (key & 31) << 3, g0 = ((key >> 5) & 31) << 3, b0 = ((key >> 10) & 31) << 3;
         if (r0 < 200 || b0 < 200 || g0 > 100)

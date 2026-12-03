@@ -87,7 +87,7 @@ public static class PakArchive
         [0x7EA7357B] = ".mdl", // THAW shell/Create-A-Park geometry chunk
         // Resolved 2026-07-10 (QbKey-bruted, cross-checked against Queen-Bee
         // PakHeaderItem.cs known-extension list):
-        [0xA7DEA591] = ".pfx", // particle effects (no converter planned)
+        [0xA7DEA591] = ".pfx", // THAW node-name prefix index
         [0xFF2D0E91] = ".gap", // gap definitions
         [0x199F902B] = ".nav", // navigation data
         [0x91E1028D] = ".rnb", // QbKey(".rnb")
@@ -286,9 +286,8 @@ public static class PakArchive
 
         data = decoded;
         pabData = null;
-        if (HasCompanionData(pakPath))
+        if (FindCompanionData(pakPath) is { } companionPath)
         {
-            var companionPath = GetPabPath(pakPath);
             if (codec == PakWrapperCodec.Deflate)
             {
                 using var companion = File.OpenRead(companionPath);
@@ -474,7 +473,7 @@ public static class PakArchive
     {
         using var source = File.OpenRead(pakPath);
         using var prepared = Prepare(source, pakPath);
-        return GetFileList(prepared, HasCompanionData(pakPath));
+        return GetFileList(prepared, FindCompanionData(pakPath) is not null);
     }
 
     /// <summary>
@@ -498,6 +497,56 @@ public static class PakArchive
     {
         ArgumentNullException.ThrowIfNull(prepared);
         return GetFileListCore(prepared.Data, hasPab, GetBeSourceSuffix(prepared.OriginalPath));
+    }
+
+    /// <summary>Lists the explicitly qualified Wii primary whose BE offsets are relative to each entry header.</summary>
+    /// <param name="source">Borrowed raw primary stream, retained by the caller through subsequent member reads.</param>
+    /// <param name="token">Cancels between physical header records without scanning unrelated payload bytes.</param>
+    /// <returns>The original entries in primary-file coordinates, without companion inference.</returns>
+    /// <remarks>Downhill Jam's original qb.pak.ngc uses this layout despite omitting the GC in-PAK flag.
+    /// This is an explicit source contract, not a fallback for ordinary GC or other Wii archives.</remarks>
+    internal static List<ArchiveEntry> GetHeaderRelativeWiiPrimaryFileList(Stream source, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        token.ThrowIfCancellationRequested();
+        using var data = new PakArchiveData(source);
+        var context = new PakContext(true, null, true);
+        var entries = new List<ArchiveEntry>();
+        var firstPayload = data.Length;
+        long current = 0;
+        while (current <= data.Length - CompactEntrySize && current < firstPayload)
+        {
+            token.ThrowIfCancellationRequested();
+            if (IsSentinel(ReadU32(data, current, true)))
+            {
+                if (firstPayload < current + CompactEntrySize)
+                {
+                    throw new InvalidDataException("The Wii primary table overlaps its first payload.");
+                }
+                DisambiguateCollidingNames(entries);
+                return entries;
+            }
+            var hasFilename = HasEmbeddedFilename(ReadU32(data, current + 0x1C, true));
+            var entrySize = hasFilename ? FullEntrySize : CompactEntrySize;
+            if (current > data.Length - entrySize ||
+                !LooksLikeEntryAt(data, current, hasFilename, current + entrySize, context) ||
+                TryReadTypedEntry(data, current, current + entrySize, false, context) is not { } parsed)
+            {
+                throw new InvalidDataException("The Wii primary has an invalid physical table record.");
+            }
+            var entry = parsed.Typed.Entry;
+            if (entry.Offset > data.Length - entry.Size)
+            {
+                throw new InvalidDataException("The Wii primary has a payload outside its original file.");
+            }
+            firstPayload = Math.Min(firstPayload, entry.Offset);
+            if (entry.Size != 0)
+            {
+                entries.Add(entry);
+            }
+            current += parsed.EntrySize;
+        }
+        throw new InvalidDataException("The Wii primary table has no terminator before its payload.");
     }
 
     /// <summary>Lists every concatenated table with the existing companion marker and collision naming.</summary>
@@ -574,7 +623,7 @@ public static class PakArchive
     {
         using var source = File.OpenRead(pakPath);
         using var prepared = Prepare(source, pakPath);
-        return GetTypedEntries(prepared, HasCompanionData(pakPath));
+        return GetTypedEntries(prepared, FindCompanionData(pakPath) is not null);
     }
 
     /// <summary>In-memory variant of <see cref="GetTypedEntries(string)" />.</summary>
@@ -733,12 +782,13 @@ public static class PakArchive
         token.ThrowIfCancellationRequested();
         using var source = File.OpenRead(pakPath);
         using var prepared = Prepare(source, pakPath);
-        var entries = GetFileList(prepared, HasCompanionData(pakPath));
+        var companionPath = FindCompanionData(pakPath);
+        var entries = GetFileList(prepared, companionPath is not null);
         if (entries.Count == 0)
         {
             return;
         }
-        using var companion = HasCompanionData(pakPath) ? File.OpenRead(GetPabPath(pakPath)) : null;
+        using var companion = companionPath is null ? null : File.OpenRead(companionPath);
         ExtractEntries(prepared, companion, entries, outputDir, onFileExtracted, token);
     }
 
@@ -865,9 +915,11 @@ public static class PakArchive
 
     /// <summary>
     ///     Gets the companion data file path for a PAK file.
-    ///     .pak.ps2 → .pab.ps2, .pak.xen → .pab.xen; GC .apk.ngc → .mpk.ngc.
+    ///     .pak.ps2 → .pab.ps2, .pak.xen → .pab.xen, .PAK.PS3 → .PAB.PS3; GC .apk.ngc → .mpk.ngc.
     /// </summary>
-    public static string GetPabPath(string pakPath)
+    public static string GetPabPath(string pakPath) => GetPabPath(pakPath, preservePakCase: true);
+
+    private static string GetPabPath(string pakPath, bool preservePakCase)
     {
         // Handle double extensions like .pak.ps2
         var dir = Path.GetDirectoryName(pakPath) ?? "";
@@ -886,24 +938,30 @@ public static class PakArchive
             return Path.ChangeExtension(pakPath, ".pab");
         }
 
-        var newName = name[..pakIndex] + ".pab" + name[(pakIndex + 4)..];
+        var extension = preservePakCase && name.AsSpan(pakIndex, 4).SequenceEqual(".PAK") ? ".PAB" : ".pab";
+        var newName = name[..pakIndex] + extension + name[(pakIndex + 4)..];
         return Path.Combine(dir, newName);
     }
 
-    /// <summary>
-    ///     True when a real companion data file sits next to the archive.
-    ///     GC .mpk.ngc placeholders (32-byte fill) do not count.
-    /// </summary>
-    private static bool HasCompanionData(string pakPath)
+    /// <summary>Returns lexical candidates before any physical companion discovery.</summary>
+    internal static IEnumerable<string> GetCompanionCandidates(string pakPath)
     {
-        var pabPath = GetPabPath(pakPath);
-        if (!File.Exists(pabPath))
+        var pairedPath = GetPabPath(pakPath);
+        yield return pairedPath;
+        var legacyPath = GetPabPath(pakPath, preservePakCase: false);
+        if (!string.Equals(pairedPath, legacyPath, StringComparison.Ordinal))
         {
-            return false;
+            yield return legacyPath;
         }
-
-        return new FileInfo(pabPath).Length > CompactEntrySize;
     }
+
+    /// <summary>Locates the first physical candidate with data beyond a 32-byte companion placeholder.</summary>
+    internal static string? FindCompanionData(string pakPath) => GetCompanionCandidates(pakPath).FirstOrDefault(HasCompanionData);
+
+    internal static bool HasCompanionData(string path) => File.Exists(path) && new FileInfo(path).Length > CompactEntrySize;
+
+    /// <summary>Protects the primary and both companion spellings independently of physical discovery.</summary>
+    internal static string[] GetProtectedSourcePaths(string pakPath) => [pakPath, .. GetCompanionCandidates(pakPath)];
 
     /// <summary>
     ///     Finds all positions of the QbKey("last") sentinel in the file data.
@@ -1115,7 +1173,7 @@ public static class PakArchive
     /// </summary>
     private static bool IsCompanionResident(uint flags, PakContext context)
     {
-        return context is { BigEndian: true, Xenon: false } && (flags & DataInPakFlag) == 0;
+        return context is { BigEndian: true, Xenon: false, HeaderRelativeWiiPrimary: false } && (flags & DataInPakFlag) == 0;
     }
 
     /// <summary>Validates one bounded 160-byte embedded ASCII filename field.</summary>
@@ -1231,7 +1289,7 @@ public static class PakArchive
     ///     the matching platform suffix. <see cref="BeSourceSuffix" /> is null for
     ///     the GC default.
     /// </summary>
-    private readonly record struct PakContext(bool BigEndian, string? BeSourceSuffix)
+    private readonly record struct PakContext(bool BigEndian, string? BeSourceSuffix, bool HeaderRelativeWiiPrimary = false)
     {
         public bool Xenon => BeSourceSuffix != null;
 

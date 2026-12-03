@@ -11,7 +11,7 @@ using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
 
-/// <summary>Exports source-owned initial GBC level backgrounds and each game's verified source subset.</summary>
+/// <summary>Exports a selected GBC map layer or the full initial maps and their verified source inputs.</summary>
 public static class GbcLevelsCommand
 {
     public static Command Create()
@@ -29,6 +29,11 @@ public static class GbcLevelsCommand
             Description = CliHelp.Get("CLI.Help.GbcLevelsCommand.Create.tileState.Help"),
             Arity = ArgumentArity.ExactlyOne
         };
+        var mapCopy = new Option<int?>("--map-copy")
+        {
+            Description = CliHelp.Get("CLI.Help.GbcLevelsCommand.Create.mapCopy.Help"),
+            Arity = ArgumentArity.ExactlyOne
+        };
         var collisionDiagnostic = new Option<bool>("--collision-diagnostic")
         {
             Description = CliHelp.Get("CLI.Help.GbcLevelsCommand.Create.collisionDiagnostic.Help")
@@ -39,34 +44,37 @@ public static class GbcLevelsCommand
         command.Options.Add(output);
         command.Options.Add(level);
         command.Options.Add(tileState);
+        command.Options.Add(mapCopy);
         command.Options.Add(collisionDiagnostic);
         command.SetAction((result, token) =>
         {
             using var catalogScope = CliHelp.Use(strings);
             return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output),
-                result.GetValue(level), result.GetValue(tileState), result.GetValue(collisionDiagnostic), token));
+                result.GetValue(level), result.GetValue(tileState), result.GetValue(mapCopy),
+                result.GetValue(collisionDiagnostic), token));
         });
         return command;
     }
 
     internal static int Execute(string input, string? outputDirectory, CancellationToken token = default)
-        => Execute(input, outputDirectory, null, null, false, token);
+        => Execute(input, outputDirectory, null, null, null, false, token);
 
     private static int Execute(string input, string? outputDirectory, int? levelIndex, int? stateIndex,
-        bool collisionDiagnostic, CancellationToken token)
+        int? mapCopyContext, bool collisionDiagnostic, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         try
         {
-            if (collisionDiagnostic
-                    ? !levelIndex.HasValue || stateIndex.HasValue
-                    : levelIndex.HasValue != stateIndex.HasValue)
+            if (!levelIndex.HasValue && (stateIndex.HasValue || mapCopyContext.HasValue || collisionDiagnostic))
             {
-                throw new ArgumentException(CliHelp.Get(collisionDiagnostic
-                    ? "CLI.Mobile.GbcLevels.CollisionSelection"
-                    : "CLI.Mobile.GbcLevels.TileStateSelection"));
+                throw new ArgumentException(CliHelp.Get("CLI.Mobile.GbcLevels.LevelRequired"));
             }
-            using var source = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+            if (stateIndex.HasValue && (mapCopyContext.HasValue || collisionDiagnostic))
+            {
+                throw new ArgumentException(CliHelp.Get("CLI.Mobile.GbcLevels.TileStateSelection"));
+            }
+            using var source = GbcCartridgeInput.Open(input, token, static length => length is 1048576 or 2097152);
             if (source.Length is not (1048576 or 2097152))
             {
                 throw new InvalidDataException("Unsupported GBC cartridge extent");
@@ -74,12 +82,13 @@ public static class GbcLevelsCommand
 
             var rom = new byte[(int)source.Length];
             source.ReadExactly(rom);
-            var header = GbcCartridgeHeader.Read(rom);
-            if (collisionDiagnostic && levelIndex is { } diagnosticLevel)
+            if (levelIndex is { } selectedIndex && stateIndex is null)
             {
-                return WriteCollisionDiagnostic(input, outputDirectory, rom, diagnosticLevel, token);
+                return WriteSelectedLayer(input, outputDirectory, rom, selectedIndex, mapCopyContext, collisionDiagnostic,
+                    token);
             }
 
+            var header = GbcCartridgeHeader.Read(rom);
             if (!levelIndex.HasValue && GbcThps1LevelCatalog.IsSupported(rom))
             {
                 return GbcThps12LevelsExport.ExecuteThps1(input, outputDirectory, rom, token);
@@ -241,8 +250,8 @@ public static class GbcLevelsCommand
         }
     }
 
-    private static int WriteCollisionDiagnostic(string input, string? outputDirectory, byte[] rom, int index,
-        CancellationToken token)
+    private static int WriteSelectedLayer(string input, string? outputDirectory, byte[] rom, int index,
+        int? mapCopyContext, bool collisionDiagnostic, CancellationToken token)
     {
         var levels = GbcLevel2DSource.LoadLevels(rom, token);
         if ((uint)index >= (uint)levels.Count || levels[index].LevelIndex != index)
@@ -250,18 +259,28 @@ public static class GbcLevelsCommand
             throw new ArgumentOutOfRangeException(nameof(index), index, CliHelp.Get("CLI.Mobile.GbcLevels.InvalidLevel"));
         }
 
-        var level = levels[index];
-        if (!level.Layers.Contains(Level2DLayer.CollisionDiagnostic))
+        var selection = levels[index];
+        var stem = FormattableString.Invariant($"level_{index:D2}");
+        if (mapCopyContext is { } copy)
+        {
+            selection = selection.MapCopyStates.SingleOrDefault(state => state.MapCopyContext == copy)
+                        ?? throw new ArgumentOutOfRangeException(nameof(mapCopyContext), copy,
+                            CliHelp.Get("CLI.Mobile.GbcLevels.MapCopyUnavailable"));
+            stem += FormattableString.Invariant($"_copy_{copy:D2}");
+        }
+
+        var layer = collisionDiagnostic ? Level2DLayer.CollisionDiagnostic : Level2DLayer.Art;
+        if (!selection.Layers.Contains(layer))
         {
             throw new InvalidDataException(CliHelp.Get("CLI.Mobile.GbcLevels.CollisionUnavailable"));
         }
 
         var root = Path.GetFullPath(outputDirectory ?? Path.Combine("TestOutput", "gbc-levels"));
-        var name = FormattableString.Invariant($"level_{index:D2}_collision-diagnostic.png");
+        var name = stem + (collisionDiagnostic ? "_collision-diagnostic.png" : ".png");
         var path = ArchiveExtractionPath.GetContainedPath(root, name, "GBC levels");
-        level.WritePng(Level2DLayer.CollisionDiagnostic, path, AdjacentSources(input, token), token);
-        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbcLevels.CollisionCompleted",
-            index, Markup.Escape(path)));
+        selection.WritePng(layer, path, GbcLevel2DSource.GetPngProtectedSourcePaths(input, token), token);
+        var message = collisionDiagnostic ? "CLI.Mobile.GbcLevels.CollisionCompleted" : "CLI.Mobile.GbcLevels.LevelCompleted";
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, message, index, Markup.Escape(path)));
         return 0;
     }
 

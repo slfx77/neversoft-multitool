@@ -56,6 +56,7 @@ public static class Program
         P8PoseCommand.Create,
         P8PoseRenderCommand.Create,
         P8AnimationCommand.Create,
+        J2meRiderClipCommand.Create,
         ThawGraphCommand.Create,
         ThawSceneCommand.Create,
         ThawAnimationCommand.Create,

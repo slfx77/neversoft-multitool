@@ -9,8 +9,8 @@ namespace NeversoftMultitool.Core.Formats.Gbc;
 ///     verified THPS2 cartridge. Native BC is vertical and DE horizontal; both
 ///     chunk grids and their 16x16 metatile cells are row-major. The two null
 ///     scrolling descriptors are retained separately. Source and native evidence:
-///     tools/research/gbc/THPS2-LEVELS.md. Collision, objects and live effects are
-///     outside this authored background catalog.
+///     tools/research/gbc/THPS2-LEVELS.md. The optional terrain diagnostic
+///     uses the same cartridge snapshot and its own native coordinates.
 /// </summary>
 public sealed class GbcThps2LevelCatalog
 {
@@ -24,7 +24,9 @@ public sealed class GbcThps2LevelCatalog
         "Referenced prefix through the maximum metatile index in the selected chunk records; trailing unreferenced allocation is unresolved";
 
     private readonly byte[][] _attributes;
+    private readonly Lazy<GbcThps2HeightProfiles> _heightProfiles;
     private readonly byte[] _rom;
+    private readonly Lazy<GbcThps2TerrainGrid> _terrainGrid;
     private readonly byte[][] _tiles;
 
     /// <summary>Serializes bounded first preparation without publishing a canceled or incomplete level snapshot.</summary>
@@ -37,6 +39,8 @@ public sealed class GbcThps2LevelCatalog
         SelectorTable[] tables, NullDescriptor[] nullDescriptors)
     {
         _rom = rom;
+        _heightProfiles = new(() => GbcThps2HeightProfiles.FromVerifiedCartridge(rom));
+        _terrainGrid = new(() => GbcThps2TerrainGrid.FromVerifiedCartridge(rom));
         _tiles = tiles;
         _attributes = attributes;
         Levels = Array.AsReadOnly(levels);
@@ -200,6 +204,14 @@ public sealed class GbcThps2LevelCatalog
         }
 
         return new GbcThps2LevelCatalog(snapshot, levels, tiles, attributes, tables, nullDescriptors);
+    }
+
+    internal DecodedImage RenderTerrainDiagnostic(int index, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        return GetLevel(index).Group == 0
+            ? _terrainGrid.Value.RenderDiagnostic(index, token)
+            : _heightProfiles.Value.RenderDiagnostic(index, token);
     }
 
     public DecodedImage RenderBackground(int index, CancellationToken token = default)

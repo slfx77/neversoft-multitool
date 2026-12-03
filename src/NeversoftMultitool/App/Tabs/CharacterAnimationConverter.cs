@@ -164,9 +164,16 @@ internal static class CharacterAnimationConverter
             return BuildN64(character, animations, oneShot);
         }
 
-        if (character.IsGbaModel)
+        if (character.IsHandheldMorphCharacter)
         {
-            return BuildGba(character, animations);
+            return BuildHandheldMorph(character, animations, cancellationToken);
+        }
+
+        if (character.NdsSkater is not null)
+        {
+            return animations is [var selected]
+                ? BuildNamedNdsAction(character, selected, cancellationToken)
+                : new DocumentResult(null, "Choose one original indexed clip for this DS skater.");
         }
 
         if (character.IsNdsGeometry)
@@ -454,25 +461,46 @@ internal static class CharacterAnimationConverter
     /// <param name="clipIndex">Exact selected native clip index.</param>
     /// <returns>The complete single-clip document, or the original diagnostic when no animation was decoded.</returns>
     /// <exception cref="Exception">Original parser failures propagate to the owning workflow.</exception>
-    public static DocumentResult BuildGbaClip(MeshFileEntry character, int clipIndex)
+    public static DocumentResult BuildGbaClip(MeshFileEntry character, int clipIndex,
+        CancellationToken token = default)
     {
         var fileName = Path.GetFileName(character.Source.FileSystemPath ?? character.FileName);
         var document = GbaClipExportOperation.BuildDocument(character.Source, fileName,
-            MeshTypeDetector.GetStem(fileName), clipIndex);
+            MeshTypeDetector.GetStem(fileName), clipIndex, token,
+            character.IsZodiacRider ? ModelSourceKind.ZodiacRider : ModelSourceKind.GbaModel,
+            character.ZodiacOutfitIndex);
 
-        return document.Animations.Count > 0
+        return document.Animations.Count > 0 || character.IsZodiacRider
             ? new DocumentResult(document, null)
             : new DocumentResult(null, "The selected GBA animation clip did not decode.");
     }
 
-    private static DocumentResult BuildGba(
+    private static DocumentResult BuildHandheldMorph(
         MeshFileEntry character,
-        IReadOnlyList<AnimationProbe> animations)
+        IReadOnlyList<AnimationProbe> animations,
+        CancellationToken token)
     {
         var indices = GbaClipIndices(character, animations);
         return indices.Count == 0
-            ? new DocumentResult(null, "No GBA animation clips were selected.")
-            : BuildGbaClip(character, indices[0]);
+            ? new DocumentResult(null, "No animation clips from this source were selected.")
+            : BuildGbaClip(character, indices[0], token);
+    }
+
+    /// <summary>Builds one original indexed action with the named DS skater's body and board.</summary>
+    /// <param name="actor">The exact named row retained by the caller's source lease.</param>
+    /// <param name="probe">One deferred clip from that row's original model source.</param>
+    /// <param name="token">Cancels source reads and model construction.</param>
+    /// <returns>The complete composed document, or a diagnostic for a foreign selection.</returns>
+    internal static DocumentResult BuildNamedNdsAction(MeshFileEntry actor, AnimationProbe probe,
+        CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (actor.NdsSkater is not { } skater || !ReferenceEquals(actor.Source, skater.Source) ||
+            probe.Source is not NdsAnimationSource source || !ReferenceEquals(source.ModelSource, actor.Source))
+        {
+            return new DocumentResult(null, "Choose one original indexed clip for this DS skater.");
+        }
+        return new DocumentResult(NdsSkaterModel.Build(skater, token, source.ClipIndex), null);
     }
 
     /// <summary>

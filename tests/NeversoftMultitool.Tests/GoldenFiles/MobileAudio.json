@@ -209,16 +209,5 @@
   "synthetic2": {
     "pcmBytes": 1024,
     "pcmSha256": "a912e26b6127e62cf97efd6c0f39581e51077a23211363358dd51127d8ac8206"
-  },
-  "mp3": [
-    {
-      "name": "1.mp3",
-      "sourceSha256": "f11a14fbca75bf27c1b15de4979d87870920c4209805efaf9448deb21de1b347",
-      "pcmBytes": 3801600,
-      "pcmSha256": "ecd098aa027d775362b18d34778798bd3a47ad0dddf5d15df56ea34813c3a362",
-      "frameOffset": 93,
-      "frameLength": 237600,
-      "trailingZeroBytes": 3974
-    }
-  ]
+  }
 }

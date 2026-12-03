@@ -28,6 +28,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     private readonly LatestOnlyJob _preparation = new(maximumConcurrency: 1);
     private readonly NativeScenePreview? _nativeHost;
     private readonly NativeScenePresenter? _native;
+    private readonly ThawWorldzoneLevelPreview? _thaw;
     private NativeLevelPreview? _world;
     private readonly HashSet<DdmWorldDocumentSource> _worldSources = [];
     private ScopedWindowWorkflowServices? _status;
@@ -90,7 +91,10 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         Direct3D12Graphics graphics, IWindowWorkflowServices window, Func<BrowserSnapshot?> snapshot,
         Action<MeshFileEntry> navigateSource) : this(viewer, meshHost, graphics, window, snapshot, navigateSource)
     {
-        _world = new NativeLevelPreview(host, settings, graphics, window, NavigateWorldSource);
+        _thaw = new ThawWorldzoneLevelPreview(host, settings, graphics, window.Localization);
+        _thaw.PresentationFailed += OnThawPresentationFailed;
+        _thaw.ViewCopied += OnThawViewCopied;
+        _world = new NativeLevelPreview(_thaw.PlacedHost, _thaw.PlacedSettings, graphics, window, NavigateWorldSource);
         _world.PresentationFailed += OnWorldPresentationFailed;
     }
 
@@ -125,8 +129,10 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Whether the current published preview uses the shared world renderer.</summary>
-    internal bool IsWorldPreview => _current is { Published: true, NativeShown: true, WorldSource: not null } request && IsCurrent(request);
-    internal bool IsNativeMeshPreview => _current is { Published: true, NativeShown: true, WorldSource: null } request && IsCurrent(request);
+    internal bool IsWorldPreview => _current is { Published: true, NativeShown: true, IsNativeWorld: true } request && IsCurrent(request);
+    internal bool IsNativeMeshPreview => _current is { Published: true, NativeShown: true, IsNativeWorld: false } request && IsCurrent(request);
+    internal bool FocusThawViewport() => _current is { Published: true, NativeShown: true, ThawShown: true } request &&
+        IsCurrent(request) && _thaw?.FocusViewport() == true;
 
     /// <summary>The presenter owns child visibility while it measures and adopts the prepared view.</summary>
     internal bool IsAdoptingPresentation => _current is { Published: false, Result: not null } request &&
@@ -243,7 +249,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     /// <summary>Reports completed native drainage, never just the renderer's initial Disposed state.</summary>
     public bool NativeResourcesRetired => (_native is null ||
         (_nativeRetired && _nativeHost!.View.Snapshot.RetainedCleanupFailures == 0)) &&
-        (_world is null || _world.ResourcesRetired);
+        (_world is null || _world.ResourcesRetired) && (_thaw is null || _thaw.ResourcesRetired);
 
     /// <summary>Notifies the pane when preview-dependent commands should refresh.</summary>
     public event EventHandler? PreviewChanged;
@@ -268,6 +274,11 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             if (_world is not null)
             {
                 _world.PresentationFailed -= OnWorldPresentationFailed;
+            }
+            if (_thaw is not null)
+            {
+                _thaw.PresentationFailed -= OnThawPresentationFailed;
+                _thaw.ViewCopied -= OnThawViewCopied;
             }
             var previous = _current;
             _current = null;
@@ -301,7 +312,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                 return retirement.AsTask();
             });
             var clear = Start(_viewer.ClearAsync);
-            await CollectAsync([cancellation, drain, clear, previous?.Finished.Task ?? Task.CompletedTask,
+            var thawClear = Start(() => _thaw?.ClearAsync() ?? Task.CompletedTask);
+            await CollectAsync([cancellation, drain, clear, thawClear, previous?.Finished.Task ?? Task.CompletedTask,
                 previous?.CaptureTask ?? Task.CompletedTask, previous?.FallbackTask ?? Task.CompletedTask,
                 .. _retirements], failures);
             previous?.Lifetime.Dispose();
@@ -366,21 +378,39 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         {
             return;
         }
-        failures.RemoveAll(NativeSceneView.IsResolvedSourceCleanupFailure);
+        failures.RemoveAll(IsResolvedPreviewCleanupFailure);
         foreach (var retirement in _retirements.ToArray())
         {
             if (retirement.IsFaulted && retirement.Exception is { } failure &&
-                NativeSceneView.IsResolvedSourceCleanupFailure(failure))
+                IsResolvedPreviewCleanupFailure(failure))
             {
                 _retirements.Remove(retirement);
             }
         }
     }
 
-    /// <summary>Copies the existing compatibility camera with the selected source path.</summary>
-    private void OnViewPoseCopied(object? sender, CapturedView view)
+    private static bool IsResolvedPreviewCleanupFailure(Exception failure) => failure switch
     {
-        var arguments = view.ToArguments();
+        ThawWorldzoneLevelPreview.RetirementException thaw => thaw.Resolved,
+        AggregateException aggregate => aggregate.InnerExceptions.Count != 0 &&
+            aggregate.InnerExceptions.All(IsResolvedPreviewCleanupFailure),
+        _ => NativeSceneView.IsResolvedSourceCleanupFailure(failure)
+    };
+
+    /// <summary>Copies the existing compatibility camera with the selected source path.</summary>
+    private void OnViewPoseCopied(object? sender, CapturedView view) => CopyViewArguments(view.ToArguments());
+
+    private void OnThawViewCopied(object identity, ViewPose view)
+    {
+        if (_current is { Published: true, NativeShown: true, ThawShown: true } request &&
+            IsCurrent(request) && ReferenceEquals(request.Result, identity))
+        {
+            CopyViewArguments(view.ToArguments());
+        }
+    }
+
+    private void CopyViewArguments(string arguments)
+    {
         var text = _previewSourcePath is { Length: > 0 } source
             ? $"# {source}{Environment.NewLine}{arguments}" : arguments;
         var package = new DataPackage();
@@ -409,6 +439,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         var snapshot = _snapshot?.Invoke();
         var preferNative = (_native is not null || _world is not null) && snapshot is not null &&
             ReferenceEquals(entry.SourceLifetime?.Snapshot, snapshot);
+        var preferNativePs2Level = preferNative && _thaw is not null && !_wireframe;
         var isLevel = !_modelPresentation && IsLevelModel(entry);
         return RunPreviewAsync(entry, snapshot, $"Converting {entry.FileName}...", token =>
             MeshConverterTabFileConverter.PreparePreview(entry, worldzoneTimeOfDay,
@@ -416,7 +447,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                 visibilityOverrides: visibility, includeLevelObjects: includeLevelObjects,
                 xbxSkeletonSelection: xbxSkeletonSelection, includeCollisionOverlay: includeCollisionOverlay,
                 cancellationToken: token, preferNative: preferNative && _native is not null,
-                preferNativeWorld: preferNative && _world is not null, animateNdsSelection: preferNative && entry.NdsSkater is not null),
+                preferNativeWorld: preferNative && _world is not null, animateNdsSelection: preferNative && entry.NdsSkater is not null,
+                preferNativePs2Level: preferNativePs2Level),
             isLevel, MeshLevelPolicy.ResolveWalkEyeHeight(entry.LevelFacts, isLevel), preserveCamera);
     }
 
@@ -519,12 +551,19 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                     }
                     catch (NotSupportedException) when (result.SourceDocument is { } document)
                     {
-                        var compatibility = await Task.Run(() => ModelExportService.BuildGlbBytes(document), token);
+                        var compatibility = await Task.Run(() => ModelExportService.BuildGlbBytes(
+                            result.ReadAnimatedCompatibilityDocument?.Invoke(token) ?? document), token);
                         if (compatibility.GlbBytes is not { Length: > 0 })
                         {
                             throw new InvalidDataException("The selected animation produced no geometry.");
                         }
-                        result = result with { GlbBytes = compatibility.GlbBytes, SharedScene = null, DrawRouteFactory = null };
+                        result = result with
+                        {
+                            GlbBytes = compatibility.GlbBytes,
+                            SharedScene = null,
+                            DrawRouteFactory = null,
+                            ApplicationTextures = null
+                        };
                     }
                 }
                 token.ThrowIfCancellationRequested();
@@ -637,6 +676,19 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         XbxSkeletonSelection? retainedXbxTargetRig, bool preferNative, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        if (preferNative && character is { HasIndexedNdsSkaterClips: true, NdsSkater: { } skater } &&
+            animation.Source is NdsAnimationSource clip && ReferenceEquals(clip.ModelSource, skater.Source))
+        {
+            var posed = NdsSkaterModel.BuildActionPreview(skater, clip.ClipIndex, token);
+            if (MeshNativePreviewPreparation.Prepare(character, posed, [], false, null, out _, token) is { } preview)
+            {
+                return preview with
+                {
+                    Description = $"{character.FormatDisplay} | {animation.DisplayName} | {posed.TriangleCount:N0} triangles",
+                    ReadAnimatedCompatibilityDocument = readToken => NdsSkaterModel.Build(skater, readToken, clip.ClipIndex)
+                };
+            }
+        }
         var (document, error) = CharacterAnimationConverter.BuildDocument(character, [animation], visibility,
             animationSourceRig, oneShot, retainedXbxTargetRig, token);
         token.ThrowIfCancellationRequested();
@@ -676,7 +728,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                     ? NativeSceneColorDomain.DisplaySrgbOpaque : NativeSceneColorDomain.LinearLightSrgb
             };
         }
-        if (preferNative && character.IsGbaModel &&
+        if (preferNative && character.IsHandheldMorphCharacter &&
             MeshConverterTabFileConverter.GetNativeSourceIdentity(character) is { } sourceIdentity)
         {
             var clips = CharacterAnimationConverter.GbaClipIndices(character, [animation]);
@@ -721,7 +773,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         {
             return;
         }
-        if (!view.Play(0, duration, loop: true))
+        if (!view.Play(0, duration, loop: scene.SourceFormat != "Zodiac"))
         {
             throw view.Snapshot.Failure ?? new InvalidOperationException("Native animation playback was rejected.");
         }
@@ -754,6 +806,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         var keepCamera = preserveCamera && ReferenceEquals(previous?.Snapshot, snapshot);
         var camera = keepCamera ? _native?.CaptureCameraState() : null;
         var worldCamera = keepCamera ? _world?.CaptureCamera() : null;
+        var thawCamera = keepCamera && ReferenceEquals(previous?.Entry, entry) ? _thaw?.CaptureCamera() : null;
         var generation = ++_requestGeneration;
         var status = admittedStatus.WithStatusAuthority(() => !_disposed && generation == _requestGeneration &&
                 (snapshot is null || !snapshot.CancellationToken.IsCancellationRequested &&
@@ -793,7 +846,27 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                     RequireCurrent(request, token);
                     request.Result = result;
                     request.GlbBytes = result.GlbBytes;
-                    if (result.NativeWorldCandidate && _world is not null && snapshot is not null)
+                    if (result.Ps2Level is { } ps2Level && _thaw is not null)
+                    {
+                        try
+                        {
+                            await _viewer.ClearAsync();
+                            RequireCurrent(request, token);
+                            _viewer.Visibility = Visibility.Collapsed;
+                            _thaw.Show(ps2Level, result, thawCamera, _active, request.Lifetime.Token);
+                            RequireCurrent(request, token);
+                            request.ThawShown = true;
+                            request.NativeShown = true;
+                        }
+                        catch (Exception error) when (error is not OperationCanceledException && IsCurrent(request))
+                        {
+                            RecordNativeFailure(request, error);
+                            await _thaw.ClearAsync();
+                            RequireCurrent(request, token);
+                            await ShowCompatibilityAsync(request, token);
+                        }
+                    }
+                    else if (result.NativeWorldCandidate && _world is not null && snapshot is not null)
                     {
                         try
                         {
@@ -825,6 +898,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                                 new NativeScenePresentation(scene, result, (bounds, aspect) => Frame(bounds, aspect, result))
                                 {
                                     DrawRouteFactory = result.InspectionDrawRoute(),
+                                    ApplicationTextures = result.ApplicationTextures,
                                     ColorDomain = result.ColorDomain,
                                     DisplayBlends = result.DisplayBlends,
                                     InitialLightDirection = result.OpeningSkaterCamera is { } opening
@@ -886,6 +960,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                         _nativeHost.Visibility = Visibility.Collapsed;
                     }
                     _world?.SetVisible(false);
+                    _thaw?.HideLevelHost();
                     _viewer.SetError($"Preview failed: {error.Message}");
                     request.Status.ReportFailure(nameof(MeshConverterTabPreview), error);
                     PreviewChanged?.Invoke(this, EventArgs.Empty);
@@ -948,6 +1023,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         {
             _nativeHost.Visibility = Visibility.Collapsed;
         }
+        _thaw?.ShowPlacedHost();
         if (!await _world!.TryShowAsync(source, result, camera, request.Lifetime.Token))
         {
             RequireCurrent(request, token);
@@ -994,7 +1070,9 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     {
         RequireCurrent(request, token);
         request.NativeShown = false;
+        request.ThawShown = false;
         _world?.SetVisible(false);
+        _thaw?.HideLevelHost();
         if (_nativeHost is not null)
         {
             _nativeHost.Visibility = Visibility.Collapsed;
@@ -1022,24 +1100,44 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         }
     }
 
-    /// <summary>Creates the compatibility payload from the retained original document inside the sole worker slot.</summary>
+    /// <summary>Creates the compatibility payload from the original source inside the sole worker slot.</summary>
     private async Task<byte[]?> EncodeCompatibilityAsync(PreviewRequest request, CancellationToken token)
     {
         if (request.GlbBytes is { } bytes)
         {
             return bytes;
         }
-        if (request.Result?.SourceDocument is not { } document)
+        var result = request.Result;
+        if (result is null || (result.SourceDocument is null && result.Ps2Level is null))
         {
             return null;
         }
-        var converted = await Task.Run(() =>
+        byte[]? converted;
+        try
         {
-            token.ThrowIfCancellationRequested();
-            var result = ModelExportService.BuildGlbBytes(document);
-            token.ThrowIfCancellationRequested();
-            return result.GlbBytes;
-        }, token);
+            converted = await Task.Run(() =>
+            {
+                token.ThrowIfCancellationRequested();
+                ModelDocument document;
+                try
+                {
+                    document = result.ReadAnimatedCompatibilityDocument?.Invoke(token) ?? result.SourceDocument ??
+                               result.Ps2Level!.ReadCompatibilityDocument(token);
+                }
+                catch (Exception error)
+                {
+                    request.PreparationRetirement = DdxCompanionTextureCache.GetRetirement(error);
+                    throw;
+                }
+                var encoded = ModelExportService.BuildGlbBytes(document);
+                token.ThrowIfCancellationRequested();
+                return encoded.GlbBytes;
+            }, token);
+        }
+        finally
+        {
+            RetainPreparationInput(request);
+        }
         RequireCurrent(request, token);
         request.GlbBytes = converted;
         return converted;
@@ -1096,10 +1194,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         {
             return;
         }
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        request.FallbackTask = completion.Task;
-        Track(completion.Task);
-        _ = CompleteFallbackAsync(request, nativeRequest, error, completion);
+        QueueFallback(request, nativeRequest, error);
     }
 
     /// <summary>Routes deferred world failures through the existing latest-only compatibility fallback.</summary>
@@ -1110,16 +1205,35 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         {
             return;
         }
+        QueueFallback(request, _world.View.Snapshot.RequestIdentity, error);
+    }
+
+    private void OnThawPresentationFailed(object identity, Exception error)
+    {
+        if (_current is not { ThawShown: true, FallbackTask: null } request || !IsCurrent(request) ||
+            !ReferenceEquals(request.Result, identity) || _thaw?.IsCurrent(identity) != true)
+        {
+            return;
+        }
+        QueueFallback(request, request.Generation, error);
+    }
+
+    private void QueueFallback(PreviewRequest request, long nativeRequest, Exception error)
+    {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         request.FallbackTask = completion.Task;
         Track(completion.Task);
-        _ = CompleteFallbackAsync(request, _world.View.Snapshot.RequestIdentity, error, completion);
+        _ = CompleteFallbackAsync(request, nativeRequest, error, completion);
     }
 
-    /// <summary>Checks either backend against this request's exact current native presentation.</summary>
-    private bool IsNativeCurrent(PreviewRequest request, long nativeRequest) => request.WorldSource is not null
-        ? _world?.IsCurrent(request.Result!) == true && _world.View.Snapshot.RequestIdentity == nativeRequest
-        : _native?.IsCurrent(request.Result!, request.Snapshot, nativeRequest) == true;
+    /// <summary>Checks the exact current native presentation against the request that reported a failure.</summary>
+    private bool IsNativeCurrent(PreviewRequest request, long nativeRequest) => request switch
+    {
+        { ThawShown: true } => request.Generation == nativeRequest && _thaw?.IsCurrent(request.Result!) == true,
+        { WorldSource: not null } => _world?.IsCurrent(request.Result!) == true &&
+            _world.View.Snapshot.RequestIdentity == nativeRequest,
+        _ => _native?.IsCurrent(request.Result!, request.Snapshot, nativeRequest) == true
+    };
 
     /// <summary>Reveals only the current world selection's exact original browser row.</summary>
     private void NavigateWorldSource(NativeSceneInspectionSnapshot inspection)
@@ -1142,6 +1256,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     private async Task CompleteFallbackAsync(PreviewRequest request, long nativeRequest, Exception error,
         TaskCompletionSource completion)
     {
+        var thawFallback = request.ThawShown;
         try
         {
             await Task.Yield();
@@ -1162,7 +1277,11 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                 {
                     return false;
                 }
-                if (request.WorldSource is not null)
+                if (request.ThawShown)
+                {
+                    await _thaw!.ClearAsync();
+                }
+                else if (request.WorldSource is not null)
                 {
                     await _world!.ClearAsync();
                 }
@@ -1200,7 +1319,12 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                 }
                 catch (Exception diagnostic) { combined = new AggregateException(combined, diagnostic); }
             }
-            completion.TrySetException(combined);
+            // The WorldZone host owns any unresolved resources and ClearAsync retries them.
+            // A reported fallback operation failure alone does not block source close.
+            if (!thawFallback)
+            {
+                completion.TrySetException(combined);
+            }
         }
         finally { completion.TrySetResult(); }
     }
@@ -1223,6 +1347,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         _active = active;
         _native?.SetPresentationActive(active);
         _world?.SetPresentationActive(active);
+        _thaw?.SetPresentationActive(active);
     }
 
     /// <summary>Applies the existing wireframe preference to the active renderer.</summary>
@@ -1233,7 +1358,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             return Task.CompletedTask;
         }
         _wireframe = enabled;
-        if (_current is { NativeShown: true } request && IsCurrent(request))
+        if (_current is { NativeShown: true, ThawShown: false } request && IsCurrent(request))
         {
             if (request.WorldSource is not null)
             {
@@ -1271,8 +1396,9 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         var drain = Start(_preparation.CancelAndDrainAsync);
         var nativeClear = Start(() => _native?.ClearAsync() ?? Task.CompletedTask);
         var worldClear = Start(() => _world?.ClearAsync() ?? Task.CompletedTask);
+        var thawClear = Start(() => _thaw?.ClearAsync() ?? Task.CompletedTask);
         var viewerClear = Start(clearViewer ? _viewer.ClearAsync : _viewer.CancelPendingLoadAsync);
-        var retired = RetireRequestAsync(previous, [cancellation, drain, nativeClear, worldClear, viewerClear]);
+        var retired = RetireRequestAsync(previous, [cancellation, drain, nativeClear, worldClear, thawClear, viewerClear]);
         Track(retired);
         return retired;
     }
@@ -1501,6 +1627,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         internal MeshPreviewResult? Result { get; set; }
         internal byte[]? GlbBytes { get; set; }
         internal bool NativeShown { get; set; }
+        internal bool ThawShown { get; set; }
+        internal bool IsNativeWorld => ThawShown || WorldSource is not null;
         internal bool Published { get; set; }
         internal Exception? NativeFailure { get; set; }
         internal Task<byte[]?>? CaptureTask { get; set; }

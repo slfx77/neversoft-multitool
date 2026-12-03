@@ -372,7 +372,8 @@ internal sealed class MeshConverterTabBatchRunner(
         }
         await RenderSingleAsync("Progress.MeshRenderingPng", "Status.MeshRenderFailed", "Status.MeshRenderCanceled",
             "Status.MeshPng", (token, published) => MeshNativePngRenderer.RenderOwnedAsync(pending.Take(),
-                outputDir, stem, size, azimuth, elevation, objectReview, published, token),
+                outputDir, stem, size, azimuth, elevation, objectReview, published, nativeCamera: null,
+                cancellationToken: token),
             (operation, result) => TrySetPngSuccessStatus(operation, result, outputDir));
     });
 
@@ -465,7 +466,17 @@ internal sealed class MeshConverterTabBatchRunner(
             var requiresNative = entry.NamedSkaterId is not null || nativeCourse;
             var result = MeshConverterTabFileConverter.PreparePreview(entry, timeOfDay, worldScale, visibility,
                 includeLevelObjects, skeleton, includeCollision, encodeCompatibility: !requiresNative,
-                gbaInspectionLight: MeshPreviewLighting.SkaterKey, cancellationToken: token, skaterPngOnly: !nativeCourse);
+                gbaInspectionLight: MeshPreviewLighting.SkaterKey, cancellationToken: token, skaterPngOnly: !nativeCourse,
+                preferNativePs2Level: entry.IsRwBsp);
+            if (result.Ps2Level?.Scene.RenderWare is { } foundry)
+            {
+                var source = entry.Source;
+                var protectedInput = source.FileSystemPath ?? (source as ArchiveAssetSource)?.Backend.ArchivePath;
+                RwBspPngCapture.Write(foundry, directory, stem, [protectedInput], size, azimuth, elevation,
+                    objectReview, onPublished, token);
+                return true;
+            }
+
             if (result.SharedScene is null && !requiresNative)
             {
                 if (result.GlbBytes is not { Length: > 0 } bytes) return false;
@@ -478,7 +489,7 @@ internal sealed class MeshConverterTabBatchRunner(
                 objectReview, token).ConfigureAwait(false);
         }
         await MeshNativePngRenderer.RenderOwnedAsync(native, directory, stem, size, azimuth, elevation, objectReview,
-            onPublished, token).ConfigureAwait(false);
+            onPublished, nativeCamera: null, cancellationToken: token).ConfigureAwait(false);
         return true;
     }
 

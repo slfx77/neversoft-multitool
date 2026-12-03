@@ -3,7 +3,7 @@
 // Address bits follow the already-cleared Shared Ps2GsPageMappingBuilder and
 // Ps2Gs16Addressing, based on Sony GS User's Manual v6.0, sections 8.3.1-8.3.4.
 // CT16S uses the separate p. 165 diagram retained in Shared's manual-literal tests.
-// Historical provenance and the excluded interpreter remain in THIRD-PARTY-NOTICES.md.
+// Historical provenance and excluded implementation paths are listed in THIRD-PARTY-NOTICES.md.
 
 namespace NeversoftMultitool.Core.Formats.Texture.Ps2;
 

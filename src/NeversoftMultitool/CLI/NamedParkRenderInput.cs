@@ -20,6 +20,9 @@ internal static class NamedParkRenderInput
     internal static bool IsPspCandidate(string path) => PspRemixParkCatalog.FindLooseSource(path) is not null ||
         PspRemixParkCatalog.FindDisc(path) is not null;
 
+    internal static bool IsNdsFolderCandidate(string path, CancellationToken token) =>
+        Directory.Exists(path) && NdsLevelExportCommand.FindCartridges(path, token).Length != 0;
+
     internal static bool IsScenePackage(string path, CancellationToken token = default) =>
         File.Exists(path) && (P8XenParkSource.HasOwnedPark(path, token) || ProvingGroundXenParkSource.FindPackage(path) is not null ||
         P8Ps3ParkSource.TryGetPark(Path.GetFileName(path), out _, out _) ||

@@ -3,6 +3,7 @@
 import argparse
 import posixpath
 import re
+import sys
 from pathlib import Path
 
 
@@ -50,7 +51,9 @@ def group_j2me_builds(block):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="report whether README matches")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="report whether README matches")
+    mode.add_argument("--stdout", action="store_true", help="print the proposed README without changing it")
     args = parser.parse_args()
     source = (ROOT / "docs/game-compatibility.md").read_text(encoding="utf-8")
     start, end = marked_section(source)
@@ -59,6 +62,7 @@ def main():
     block = re.sub(r"\]\((?!/)([^)#:\s]+)(#[^)]*)?\)",
                    lambda m: "](" + posixpath.normpath(posixpath.join("docs", m[1]))
                    + (m[2] or "") + ")", block)
+    block = re.sub(r"\]\((#[^)]*)\)", r"](docs/game-compatibility.md\1)", block)
 
     readme = ROOT / "README.md"
     with readme.open(encoding="utf-8", newline="") as stream:
@@ -73,6 +77,9 @@ def main():
         offset = heading.start() if heading else len(current)
         section = (README_INTRO + block + "\n\n").replace("\n", newline)
         result = current[:offset].rstrip("\r\n") + newline * 2 + section + current[offset:]
+    if args.stdout:
+        sys.stdout.buffer.write(result.encode("utf-8"))
+        return 0
     if result == current:
         return 0
     if args.check:

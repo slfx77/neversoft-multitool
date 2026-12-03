@@ -15,6 +15,26 @@ Scope remains the imported official games through Proving Ground, plus N-Gage an
 
 The order can change when executable or bytecode evidence reveals a simpler path.
 
+## Export a J2ME rider clip
+
+In Models, select a rider and clip, choose its facing, then select **Save clip as ZIP**. The CLI accepts an original JAR and the native clip ID listed by `p8-poses` or `pg-body`. For the Proving Ground 01.00.09-06fc12bb build, clip 24 is a 2,050 ms loop.
+
+```powershell
+NeversoftMultitool rider-clip "<original Proving Ground JAR>" --clip 24 --output rider.zip
+```
+
+The ZIP contains lossless PNG frames in the native preview viewport. Its `animation.json` records each frame’s start time and phase, the clip duration, the chosen facing, and whether to loop or hold the final frame. An unsupported phase fails the export before the ZIP is published.
+
+For American Wasteland, select a rider sequence from 0 to 31. The source route
+recognizes the audited 1.2.67 and 1.0.83 JARs. Each step key produces one
+140 × 110 PNG at its authored time in milliseconds. `--mirror` selects the
+alternate sprite bank used by the game. Sequence 2 has five frames in a 700 ms
+loop. Sequence 0 holds the final frame at 650 ms.
+
+```powershell
+NeversoftMultitool rider-clip "<original American Wasteland JAR>" --clip 2 -o rider.zip
+```
+
 ## Requirement tracking
 
 | Corpus group | Scene / sky / placement | Mesh or sprite / texture / animation | Audio | Video |

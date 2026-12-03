@@ -91,22 +91,59 @@ locks and included runtime notices match the new runtime before release.
    Do not push the README commit to `main` first and add the tag later. Do not
    reuse or move an existing release tag. An annotated or lightweight tag is
    accepted by the guard; the example uses an annotated tag.
-5. Monitor [Build and Release](../.github/workflows/build.yml) and confirm the
-   GitHub release and all three download artifacts were published from that tag.
-   Until publication succeeds, release preparation is not complete. If a run
-   fails, repair/rerun that release as appropriate before promoting further
-   README claims; a fix requiring changed code needs a fresh version/tag.
+5. Confirm that [Build and Release](../.github/workflows/build.yml) created a
+   draft with the three binary archives, both matching source archives and
+   their source receipt. Assemble and verify the native image relink delivery
+   described in the distribution notice before publishing the draft. Confirm
+   the published downloads after release. A source fix requires a fresh
+   version and tag.
 
-The existing workflow builds on `main` pushes and pull requests, but its release
-job runs **only for `v*` tag pushes**. Editing the README does not trigger
+The workflow builds on `main` pushes and pull requests. It prepares release
+drafts **only for `v*` tag pushes**. Editing the README does not trigger
 publication on its own. Do not manufacture a release to get a documentation edit
 past the guard. Prereleases do not replace the stable README: keep their new
 claims on a candidate branch, in development docs, and in prerelease notes.
 
-The atomic push couples the branch and tag updates; GitHub Actions publishes
-asynchronously. The README can therefore describe the incoming release briefly
-while its workflow runs. This policy does not claim publication is atomic with
-the Git push.
+Each candidate includes `BUILD-RECEIPT.json` beside the executable. It records
+the NMT commit, recursive submodule pins, .NET SDK, restore and publish arguments,
+and executable digest. Compare the three source revisions with the tagged tree
+and use the digest to check the extracted executable. The `-o .` argument in
+the receipt refers to the recipient's chosen output folder. Use the receipt
+with the matching source and relink materials described in the
+[rebuild guide](framework-build-candidate.md) and
+[distribution notice](../DISTRIBUTION-NOTICE.md).
+
+Prepare the matching local source bundle with Python 3.11 or later:
+
+```powershell
+python tools/validation/release/archive-candidate-source.py TestOutput/release-source --commit vX.Y.Z
+```
+
+Extract both tarballs into the same directory. `SOURCE-REVISIONS.json`
+identifies the application commit, the Shared pin, and both archive digests.
+Rebuild from the extracted tree with the restore and publish arguments in
+`BUILD-RECEIPT.json`. The bundle includes Shared's compile inputs and local
+Win2D feed. NMT's retail test fixtures, Shared's internal validation media,
+and the two optional VU research scripts with PCSX2-derived decode tables
+stay in the development checkouts. Matching native image relink materials
+come from the separate delivery described in the distribution notice.
+
+After binding the native image materials, verify the unpacked delivery and
+the source bundle together:
+
+```powershell
+python tools/validation/release/check-candidate-delivery.py $deliveryRoot TestOutput/release-source
+```
+
+This checks all three build receipts against the archived commits and SDK.
+It compares the delivered application license and notices with the archived
+source, including the source-method notices and the Windows GUI distribution
+notice. Only Windows-style line endings are normalized. It also verifies
+each executable identity against the local relink binding.
+
+The atomic push couples the branch and tag updates. GitHub Actions prepares
+the draft asynchronously, so the README can describe the incoming release
+while delivery verification is in progress.
 
 ## Local push guard
 

@@ -42,55 +42,76 @@ internal sealed record PspProject8SkaterSelection(string Owner, string BodyPath,
 
     /// <summary>Checks a literal stock body selection against the same original owner.</summary>
     internal static PspProject8SkaterSelection? TryRead(PspRemixParkSources sources, string owner,
-        uint actorKey, CancellationToken token)
+        uint actorKey, CancellationToken token) => Reader(sources, owner, token)(actorKey);
+
+    /// <summary>Shares detached profile and CAS declarations only within one roster read.</summary>
+    internal static Func<uint, PspProject8SkaterSelection?> Reader(PspRemixParkSources sources, string owner,
+        CancellationToken token)
     {
-        token.ThrowIfCancellationRequested();
-        if (!StockPortraits.TryGetValue(actorKey, out var portrait))
-        {
-            return null;
-        }
-        try
-        {
-            var profile = ReadScript(sources, owner, "pak/qb.pak.psp", "scripts/game/skater/skater_profile.qb.psp",
-                ".qb", token);
-            if (profile is null || FindRow(profile, "master_skater_list", "name", actorKey, token) is not { } row ||
-                !row.Flag("is_pro") || row.Flag("not_in_frontend") ||
-                row.Require("default_appearance").Key != portrait.Appearance ||
-                row.Require("stance").Key != Key.HashLower(portrait.Stance))
-            {
-                return null;
-            }
+        Thps3ProQb? profile = null;
+        Thps3ProQb? appearances = null;
+        var profileRead = false;
+        var appearancesRead = false;
+        return Read;
 
-            // The original SQB records a compact asset key alongside its resolved script path.
-            var appearances = ReadScript(sources, owner, "pak/cas/cas.pak.psp", "pak/cas/cas_scripts.qb.psp",
-                ".sqb", token, CasScriptAsset);
-            if (appearances is null || appearances.Global(portrait.Appearance) is not { } outfit ||
-                !SupportsFields(outfit, AppearanceSlots, token) || ReadObjectScale(outfit) is not { } scale)
-            {
-                return null;
-            }
-
-            // Board, grip and deck slots are independent of the portrait's body selection.
-            var selection = outfit.Require("CAS_BODY");
-            if (!SupportsFields(selection, [Key.HashLower("desc_id")], token) ||
-                selection.Require("desc_id").Key != portrait.BodyOption ||
-                FindRow(appearances, "CAS_BODY", "desc_id", portrait.BodyOption, token) is not { } body ||
-                !SupportsFields(body, BodyFields, token) ||
-                body.Fields().Any(field => field.Key.Key == DoNotPreload && field.Data.HasValue))
-            {
-                return null;
-            }
-            var path = AssetSource.NormalizeRelativeCompanionPath(body.Require("mesh").Text);
-            if (path is null || !(path + ".psp").Equals(portrait.BodyPath, StringComparison.OrdinalIgnoreCase) ||
-                sources.FindFile(portrait.BodyPath) is not { } bodySource || !MatchesOwner(bodySource, owner, portrait.BodyPath))
-            {
-                return null;
-            }
-            return new PspProject8SkaterSelection(owner, portrait.BodyPath, actorKey, scale);
-        }
-        catch (Exception failure) when (PspRemixParkSources.OptionalFailure(failure))
+        PspProject8SkaterSelection? Read(uint actorKey)
         {
-            return null;
+            token.ThrowIfCancellationRequested();
+            if (!StockPortraits.TryGetValue(actorKey, out var portrait))
+            {
+                return null;
+            }
+            try
+            {
+                if (!profileRead)
+                {
+                    profile = ReadScript(sources, owner, "pak/qb.pak.psp", "scripts/game/skater/skater_profile.qb.psp",
+                        ".qb", token);
+                    profileRead = true;
+                }
+                if (profile is null || FindRow(profile, "master_skater_list", "name", actorKey, token) is not { } row ||
+                    !row.Flag("is_pro") || row.Flag("not_in_frontend") ||
+                    row.Require("default_appearance").Key != portrait.Appearance ||
+                    row.Require("stance").Key != Key.HashLower(portrait.Stance))
+                {
+                    return null;
+                }
+
+                // The original SQB records a compact asset key alongside its resolved script path.
+                if (!appearancesRead)
+                {
+                    appearances = ReadScript(sources, owner, "pak/cas/cas.pak.psp", "pak/cas/cas_scripts.qb.psp",
+                        ".sqb", token, CasScriptAsset);
+                    appearancesRead = true;
+                }
+                if (appearances is null || appearances.Global(portrait.Appearance) is not { } outfit ||
+                    !SupportsFields(outfit, AppearanceSlots, token) || ReadObjectScale(outfit) is not { } scale)
+                {
+                    return null;
+                }
+
+                // Board, grip and deck slots are independent of the portrait's body selection.
+                var selection = outfit.Require("CAS_BODY");
+                if (!SupportsFields(selection, [Key.HashLower("desc_id")], token) ||
+                    selection.Require("desc_id").Key != portrait.BodyOption ||
+                    FindRow(appearances, "CAS_BODY", "desc_id", portrait.BodyOption, token) is not { } body ||
+                    !SupportsFields(body, BodyFields, token) ||
+                    body.Fields().Any(field => field.Key.Key == DoNotPreload && field.Data.HasValue))
+                {
+                    return null;
+                }
+                var path = AssetSource.NormalizeRelativeCompanionPath(body.Require("mesh").Text);
+                if (path is null || !(path + ".psp").Equals(portrait.BodyPath, StringComparison.OrdinalIgnoreCase) ||
+                    sources.FindFile(portrait.BodyPath) is not { } bodySource || !MatchesOwner(bodySource, owner, portrait.BodyPath))
+                {
+                    return null;
+                }
+                return new PspProject8SkaterSelection(owner, portrait.BodyPath, actorKey, scale);
+            }
+            catch (Exception failure) when (PspRemixParkSources.OptionalFailure(failure))
+            {
+                return null;
+            }
         }
     }
 

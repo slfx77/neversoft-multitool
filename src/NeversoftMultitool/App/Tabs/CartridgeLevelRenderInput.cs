@@ -4,6 +4,7 @@ using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.Nds;
+using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Media;
 
@@ -17,18 +18,19 @@ internal static class CartridgeLevelRenderInput
     {
         var session = new BrowserSession();
         var inputs = new MediaInputOwner(session);
+        IAssetSource? pendingSource = null;
         try
         {
-            await session.ReplaceAsync(new ExploreArchiveSource(path), token).ConfigureAwait(false);
+            var folder = Directory.Exists(path);
+            token.ThrowIfCancellationRequested();
+#pragma warning disable CA2000 // Publication transfers the source to BrowserSession. Failed publication retires it below.
+            pendingSource = folder ? new FolderAssetSource(path) : new ExploreArchiveSource(path);
+#pragma warning restore CA2000
+            await session.ReplaceAsync(pendingSource, token).ConfigureAwait(false);
+            pendingSource = null;
             var owner = new ExploreSourceLifetime(session.Current!);
             inputs = new MediaInputOwner(owner, inputs);
-            var cart = owner.BorrowArchive();
-            if (cart is null || cart.Type is not (ArchiveAssetType.Nds or ArchiveAssetType.Gba))
-                throw new InvalidDataException(CliHelp.Get("CLI.Console.MeshRender.LevelNeedsCart"));
-            var candidates = cart.Type == ArchiveAssetType.Gba
-                ? ReadGbaRows(cart, name, token)
-                : NdsLevelCatalog.ReadCartridge(cart, owner, token, name)
-                    .Select(level => MeshConverterTabFileScanner.NdsLevelRow(level, null));
+            var candidates = folder ? ReadNdsFolderRows(path, name, owner, token) : ReadCartridgeRows(name, owner, token);
             var matches = candidates.Take(2).ToArray();
             if (matches.Length != 1)
                 throw new InvalidDataException(CliHelp.Format(matches.Length == 0 ? "CLI.Console.MeshRender.UnknownLevel"
@@ -40,8 +42,42 @@ internal static class CartridgeLevelRenderInput
         }
         catch (Exception error)
         {
-            AssetInputRetirement.RetireFailedAdmission(error, [inputs], nameof(CartridgeLevelRenderInput));
+            IAsyncDisposable[] failedInputs = pendingSource is not null && !ReferenceEquals(session.Current?.Source, pendingSource)
+                ? [pendingSource, inputs]
+                : [inputs];
+            AssetInputRetirement.RetireFailedAdmission(error, failedInputs, nameof(CartridgeLevelRenderInput));
             throw;
+        }
+    }
+
+    private static IEnumerable<MeshFileEntry> ReadCartridgeRows(string name, ExploreSourceLifetime owner,
+        CancellationToken token)
+    {
+        var cart = owner.BorrowArchive();
+        if (cart is null || cart.Type is not (ArchiveAssetType.Nds or ArchiveAssetType.Gba))
+        {
+            throw new InvalidDataException(CliHelp.Get("CLI.Console.MeshRender.LevelNeedsCart"));
+        }
+
+        return cart.Type == ArchiveAssetType.Gba ? ReadGbaRows(cart, name, token) :
+            NdsLevelCatalog.ReadCartridge(cart, owner, token, name)
+                .Select(level => MeshConverterTabFileScanner.NdsLevelRow(level, null));
+    }
+
+    private static IEnumerable<MeshFileEntry> ReadNdsFolderRows(string folder, string name, ExploreSourceLifetime owner,
+        CancellationToken token)
+    {
+        foreach (var path in NdsLevelExportCommand.FindCartridges(folder, token))
+        {
+            if (owner.OpenFolderArchive(path, token, ".nds", ArchiveAssetType.Nds) is not { } cart)
+            {
+                continue;
+            }
+
+            foreach (var level in NdsLevelCatalog.ReadCartridge(cart, owner, token, name))
+            {
+                yield return MeshConverterTabFileScanner.NdsLevelRow(level, folder);
+            }
         }
     }
 

@@ -12,7 +12,8 @@ namespace NeversoftMultitool.Core.Formats.Qb;
 ///         ship in this format. The name-compression path (type-byte bits 7/6 index the
 ///         <c>WriteToBuffer_CompressionLookupTable_8/16</c> script arrays) is only taken by
 ///         in-game senders — the PC build tools write full names (<c>__PLAT_WN32__</c>
-///         branch), and no corpus payload uses it — so it is rejected explicitly.
+///         branch). It is rejected by default; Downhill Jam Wii ghost appearances can
+///         opt in with their original 8-bit name table. The 16-bit path remains unsupported.
 ///     </para>
 /// </summary>
 public static class QbStructBuffer
@@ -48,7 +49,23 @@ public static class QbStructBuffer
     {
         Span<byte> scratch = stackalloc byte[QbStructBufferCursor.ScalarScratchLength];
         var cursor = new QbStructBufferCursor(data, scratch);
-        return Parse(ref cursor);
+        return Parse(ref cursor, null);
+    }
+
+    /// <summary>Parses an appearance with the explicitly supplied original 8-bit name table.</summary>
+    /// <param name="data">Borrowed complete encoded struct.</param>
+    /// <param name="nameTable8">Source-owned checksum table, retained unchanged throughout this call.</param>
+    /// <returns>Detached components with compressed names resolved to their original checksums.</returns>
+    internal static List<Component> Parse(ReadOnlySpan<byte> data, IReadOnlyList<uint> nameTable8)
+    {
+        ArgumentNullException.ThrowIfNull(nameTable8);
+        if (nameTable8.Count is < 1 or > 256)
+        {
+            throw new ArgumentException("The 8-bit name table must contain 1 to 256 checksums.", nameof(nameTable8));
+        }
+        Span<byte> scratch = stackalloc byte[QbStructBufferCursor.ScalarScratchLength];
+        var cursor = new QbStructBufferCursor(data, scratch);
+        return Parse(ref cursor, nameTable8);
     }
 
     /// <summary>
@@ -68,15 +85,16 @@ public static class QbStructBuffer
     {
         Span<byte> scratch = stackalloc byte[QbStructBufferCursor.ScalarScratchLength];
         var cursor = new QbStructBufferCursor(stream, scratch);
-        return Parse(ref cursor);
+        return Parse(ref cursor, null);
     }
 
     /// <summary>Runs the same component grammar and exact-end check over either borrowed transport.</summary>
     /// <param name="cursor">Encoded cursor, advanced only for consumed grammar values.</param>
+    /// <param name="nameTable8">Explicit original name table, or null to preserve default rejection.</param>
     /// <returns>The decoded root components.</returns>
-    private static List<Component> Parse(ref QbStructBufferCursor cursor)
+    private static List<Component> Parse(ref QbStructBufferCursor cursor, IReadOnlyList<uint>? nameTable8)
     {
-        var components = ParseStruct(ref cursor, 0);
+        var components = ParseStruct(ref cursor, 0, nameTable8);
         if (cursor.Remaining != 0)
         {
             throw new InvalidDataException($"{cursor.Remaining} trailing bytes after struct");
@@ -88,8 +106,10 @@ public static class QbStructBuffer
     /// <summary>Reads named components until their NONE terminator, retaining original symbol and nesting rules.</summary>
     /// <param name="cursor">Borrowed transport positioned at the struct's first component.</param>
     /// <param name="depth">Current nested struct or array depth.</param>
+    /// <param name="nameTable8">Optional original 8-bit name table shared by nested values.</param>
     /// <returns>The decoded named components.</returns>
-    private static List<Component> ParseStruct(ref QbStructBufferCursor cursor, int depth)
+    private static List<Component> ParseStruct(ref QbStructBufferCursor cursor, int depth,
+        IReadOnlyList<uint>? nameTable8)
     {
         EnsureNestingDepth(depth);
         var components = new List<Component>();
@@ -107,18 +127,31 @@ public static class QbStructBuffer
                 return components;
             }
 
-            if ((type & MaskNameLookup) != 0)
+            if ((type & MaskNameLookup) != 0 && (nameTable8 is null || (type & 0x40) != 0))
             {
                 throw new InvalidDataException(
                     $"compression-table name at 0x{cursor.Position:X} (type byte 0x{type:X2}) — tables are game data");
             }
 
-            if (cursor.Remaining < 5)
+            uint name;
+            if ((type & 0x80) != 0)
             {
-                throw new InvalidDataException("truncated component header");
+                var index = cursor.Slice(2)[1];
+                if (index >= nameTable8!.Count)
+                {
+                    throw new InvalidDataException($"name-table index {index} is outside the original table");
+                }
+                name = nameTable8[index];
+                type &= 0x7F;
             }
-
-            var name = BitConverter.ToUInt32(cursor.Slice(5)[1..]);
+            else
+            {
+                if (cursor.Remaining < 5)
+                {
+                    throw new InvalidDataException("truncated component header");
+                }
+                name = BitConverter.ToUInt32(cursor.Slice(5)[1..]);
+            }
 
             object? value;
             var isName = false;
@@ -150,10 +183,10 @@ public static class QbStructBuffer
                         break;
                     }
                 case TypeStructure:
-                    value = ParseStruct(ref cursor, depth + 1);
+                    value = ParseStruct(ref cursor, depth + 1, nameTable8);
                     break;
                 case TypeArray:
-                    value = ParseArray(ref cursor, depth + 1);
+                    value = ParseArray(ref cursor, depth + 1, nameTable8);
                     break;
                 case TypeName:
                     value = BitConverter.ToUInt32(cursor.Slice(4));
@@ -188,8 +221,9 @@ public static class QbStructBuffer
     /// <summary>Reads the original homogeneous-array grammar with the shared nesting limit.</summary>
     /// <param name="cursor">Borrowed transport positioned at the array header.</param>
     /// <param name="depth">Current nested struct or array depth.</param>
+    /// <param name="nameTable8">Optional original 8-bit name table shared by nested values.</param>
     /// <returns>The element type and decoded values in source order.</returns>
-    private static Array ParseArray(ref QbStructBufferCursor cursor, int depth)
+    private static Array ParseArray(ref QbStructBufferCursor cursor, int depth, IReadOnlyList<uint>? nameTable8)
     {
         EnsureNestingDepth(depth);
         var header = cursor.Slice(3);
@@ -234,10 +268,10 @@ public static class QbStructBuffer
                         break;
                     }
                 case TypeStructure:
-                    array.Elements.Add(ParseStruct(ref cursor, depth + 1));
+                    array.Elements.Add(ParseStruct(ref cursor, depth + 1, nameTable8));
                     break;
                 case TypeArray:
-                    array.Elements.Add(ParseArray(ref cursor, depth + 1));
+                    array.Elements.Add(ParseArray(ref cursor, depth + 1, nameTable8));
                     break;
                 case TypeNone:
                     break;

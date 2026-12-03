@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: 0BSD
 using System.Numerics;
+using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Nds;
+using NeversoftMultitool.Core.Formats.Mobile;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using SceneAlphaMode = Slfx77.Multitool.Core.Models.SceneAlphaMode;
 using SharedDocument = Slfx77.Multitool.Core.Models.ModelDocument;
@@ -11,6 +13,44 @@ namespace NeversoftMultitool;
 /// <summary>Builds the native preview and capture from the selected gallery row's parsed document.</summary>
 internal static class MeshNativePreviewPreparation
 {
+    internal static MeshPreviewResult PrepareZodiacThumbnail(MeshFileEntry entry, CancellationToken token)
+    {
+        var document = ZodiacRiderNativeSource.ReadOpeningPose(entry.Source, entry.ZodiacOutfitIndex, token);
+        return Prepare(entry, document, [], skaterPngOnly: false, gbaInspectionLight: null, out var reason, token)
+            ?? new MeshPreviewResult(null, document.TriangleCount, null, null, entry.FormatDisplay)
+            {
+                UnsupportedReason = reason
+            };
+    }
+
+    internal static string? GetSourceIdentity(MeshFileEntry entry)
+    {
+        if (entry.DhjLevel is { } handsetTrack)
+        {
+            return handsetTrack.Identity;
+        }
+        if (entry.ScannedSkaterIdentity is { } skaterIdentity)
+        {
+            return skaterIdentity;
+        }
+        var suffix = (entry.NamedSkaterId ?? entry.NdsSkater?.Id) is { } id ? "::skater/" + id : string.Empty;
+        if (entry is { IsZodiacRider: true, ZodiacOutfitIndex: > 0 })
+        {
+            suffix = FormattableString.Invariant($"::outfit/{entry.ZodiacOutfitIndex:D2}");
+        }
+        if (entry.Source is ArchiveAssetSource archive && entry.SourceLifetime is { } owner)
+        {
+            var reference = owner.GetReference(archive);
+            return $"{reference.SourceId}::{reference.OccurrenceId}::{reference.Path}{suffix}";
+        }
+        if (entry.Source is ArchiveAssetSource captured && entry.NativeArchiveInput is { } input)
+        {
+            var reference = input.GetReference(captured);
+            return $"{reference.SourceId}::{reference.OccurrenceId}::{reference.Path}{suffix}";
+        }
+        return entry.Source.FileSystemPath is { } path ? Path.GetFullPath(path) + suffix : null;
+    }
+
     /// <summary>Returns an owned native scene when the selected format can represent the whole preview.</summary>
     /// <param name="entry">The gallery row that owns the loose file or archive member.</param>
     /// <param name="document">The original parsed geometry and prepared materials.</param>
@@ -25,6 +65,15 @@ internal static class MeshNativePreviewPreparation
         out string? unsupportedReason, CancellationToken cancellationToken)
     {
         unsupportedReason = null;
+        if (!skaterPngOnly && document.SourceKind == ModelSourceKind.Navigation &&
+            MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } navigationIdentity)
+        {
+            return new MeshPreviewResult(null, document.TriangleCount, groups, null, entry.FormatDisplay)
+            {
+                SharedScene = NavigationMeshModel.CreateScene(document, navigationIdentity, cancellationToken),
+                SourceDocument = document
+            };
+        }
         if (entry.NdsSkater is not null && MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } dsIdentity &&
             NdsStaticSceneAdapter.TryAdaptSkater(document, dsIdentity, out var dsSkater, out unsupportedReason, cancellationToken))
         {
@@ -71,6 +120,7 @@ internal static class MeshNativePreviewPreparation
         {
             var underground = entry.Thug2XbxPark;
             SharedDocument? park;
+            IReadOnlyList<P8Ps3TerrainDraw> terrain = [];
             bool admitted;
             if (entry.IsProvingGroundPs3Park)
             {
@@ -82,7 +132,8 @@ internal static class MeshNativePreviewPreparation
             }
             else if (entry.IsP8Ps3Park)
             {
-                admitted = P8Ps3ParkSceneAdapter.TryAdapt(document, parkIdentity, out park, out unsupportedReason, cancellationToken);
+                admitted = P8Ps3ParkSceneAdapter.TryAdapt(document, parkIdentity, out park, out terrain,
+                    out unsupportedReason, cancellationToken);
             }
             else if (entry.IsP8XenPark)
             {
@@ -106,12 +157,19 @@ internal static class MeshNativePreviewPreparation
             }
             if (admitted && park is not null)
             {
+                var terrainTextures = terrain.Count == 0 ? null : Rendering.P8Ps3TerrainLightRoute.CreateTextures(park, terrain);
                 var project8 = entry.PspRemixPark is { } psp ? PspProject8ParkFocus.Measure(psp, document, cancellationToken) : null;
-                return new MeshPreviewResult(null, document.TriangleCount, groups, null,
-                    entry.IsNativeXboxOrPs3Park ? park.SourceFormat : entry.FormatDisplay)
+                var description = entry.IsNativeXboxOrPs3Park ? park.SourceFormat : entry.FormatDisplay;
+                if (terrainTextures is not null)
+                {
+                    description = "Project 8 PS3 park (baked terrain lighting)";
+                }
+                return new MeshPreviewResult(null, document.TriangleCount, groups, null, description)
                 {
                     SourceDocument = document,
                     SharedScene = park,
+                    DrawRouteFactory = terrainTextures is null ? null : () => new Rendering.P8Ps3TerrainLightRoute(park, terrain),
+                    ApplicationTextures = terrainTextures,
                     DisplayBlends = GetParkBlends(park, cancellationToken),
                     Project8Park = project8,
                     ParkFocus = entry.Thug2XbxPark is { } xbox
@@ -219,6 +277,25 @@ internal static class MeshNativePreviewPreparation
             }
         }
         return null;
+    }
+
+    /// <summary>Checks that the prepared Project 8 PS3 scene contains the requested collision draw.</summary>
+    internal static bool HasPreparedCollisionOverlay(MeshPreviewResult result)
+    {
+        if (result.SharedScene is not { SourceFormat: P8Ps3ParkSceneAdapter.SourceFormat } scene ||
+            result.SourceDocument?.NativeMetadata.OfType<CollisionOverlayRenderMetadata>()
+                .SingleOrDefault() is not { TriangleCount: > 0 } overlay)
+        {
+            return false;
+        }
+
+        const string name = CollisionGeometryWriter.OverlayName;
+        return scene.Scenes[scene.DefaultSceneIndex].RootNodeIndices.Any(root =>
+            scene.Nodes[root] is { Name: name, MeshIndex: { } mesh } &&
+            scene.Meshes[mesh] is { Name: name, Primitives: [var primitive] } &&
+            primitive.Name == name && primitive.Indices.Count / 3 == overlay.TriangleCount &&
+            primitive.MaterialIndex is { } material &&
+            scene.Materials[material] is { Name: name, AlphaMode: SceneAlphaMode.Blend, BaseColor.W: > 0f and < 1f });
     }
 
     /// <summary>Declares the stock blended surfaces actually drawn by the selected park and its sky.</summary>

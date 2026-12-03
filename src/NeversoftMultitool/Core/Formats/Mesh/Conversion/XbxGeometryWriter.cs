@@ -167,6 +167,7 @@ internal static class XbxGeometryWriter
                     .Exists(static metadata => metadata is NextGenSkinAlphaMetadata);
                 Vector2[]? diffuseUvs = null;
                 P8Ps3TerrainLighting? terrainLighting = null;
+                P8Ps3Wibbler? wibbler = null;
                 var sourceSecondary = shop is not null && xbxMesh.ExtraTexCoords.Length > 0 ? xbxMesh.ExtraTexCoords[0] : null;
                 var ps3Park = xbxMesh.P8Ps3UvDeclarations.HasValue || xbxMesh.ProvingGroundPs3UvDeclarations.HasValue;
                 if (ps3Park)
@@ -174,6 +175,7 @@ internal static class XbxGeometryWriter
                     var material = scene.Materials[materialIndex - materialStartIndex];
                     (diffuseUvs, sourceSecondary) = P8Ps3ParkUvs.Select(xbxMesh, material);
                     terrainLighting = P8Ps3TerrainLighting.Select(xbxMesh, material);
+                    wibbler = P8Ps3Wibbler.Select(xbxMesh, material);
                 }
                 else if (document.NativeSource is XbxSceneNativeSource { IsProvingGroundXenPark: true } or
                          XbxSceneNativeSource { IsProvingGroundXenProp: true })
@@ -192,7 +194,8 @@ internal static class XbxGeometryWriter
                 var sourceBottomUp = ps3Park || xbxMesh.P8XenUvDeclarations.HasValue ||
                     scene.NativeSkinProfile is XbxNativeSkinProfile.LaterPs3 or XbxNativeSkinProfile.ProvingGroundPs3 || xenDiffuse;
                 var secondaryUvs = sourceSecondary is null ? null : new List<Vector2>();
-                List<int>? attributeCorners = xbxMesh.ProvingGroundPs3SkinAttributes is null && terrainLighting is null
+                List<int>? attributeCorners = xbxMesh.ProvingGroundPs3SkinAttributes is null && terrainLighting is null &&
+                    wibbler is null
                     ? null : [];
                 XbxTriangleWriter.Append(vertices, indices, influences, xbxMesh, coordinateScale, reverseWinding,
                     sourceBottomUp, textureAlphaOnly, diffuseUvs, sourceSecondary, secondaryUvs, attributeCorners);
@@ -214,6 +217,10 @@ internal static class XbxGeometryWriter
                 if (primitive is not null && terrainLighting is not null)
                 {
                     primitive.P8Ps3TerrainLighting = terrainLighting.CopyForModel(attributeCorners!);
+                }
+                if (primitive is not null && wibbler is not null)
+                {
+                    primitive.P8Ps3Wibbler = wibbler.CopyForModel(attributeCorners!);
                 }
                 if (primitive != null && primitiveMetadata != null)
                 {

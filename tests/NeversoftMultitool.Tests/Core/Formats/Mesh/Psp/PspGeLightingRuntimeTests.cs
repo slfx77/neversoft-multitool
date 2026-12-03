@@ -5,6 +5,42 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psp;
 
 public sealed class PspGeLightingRuntimeTests(TestPaths paths)
 {
+    [Theory]
+    [InlineData("2006-10-15, PSP - Final", 0x340, 0x34B870)]
+    [InlineData("2007-2-17, PSP - Rev1", 0, 0x34B568)]
+    public void Project8SkinnerPass_EmitsAutomaticMipSelectionWithNegativeHalfLevelBias(
+        string revision, int shift, int labelAddress)
+    {
+        Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds unavailable");
+        var path = Path.Combine(paths.SampleBuildsDir!, $"Tony Hawk's Project 8 ({revision})",
+            "PSP_GAME", "SYSDIR", "BOOT.BIN");
+        Assert.SkipWhen(!File.Exists(path), "Project 8 BOOT.BIN unavailable");
+        var boot = File.ReadAllBytes(path);
+        const int textOffset = 0x74;
+        Assert.Equal((uint)textOffset, FileWord(boot, 0x38)); // First PT_LOAD file offset
+
+        uint TextWord(int address) => FileWord(boot, textOffset + shift + address);
+        uint JumpAndLink(int address) => 0x0C000000u | ((uint)(address + shift) >> 2);
+
+        // The profiler's Skinner label encloses the two callers, using pass arguments 0 and 1.
+        Assert.True(boot.AsSpan(textOffset + labelAddress, 8).SequenceEqual("Skinner\0"u8));
+        Assert.Equal(0x3C040035u, TextWord(0x9B20C));
+        Assert.Equal(0x26100000u | (uint)(labelAddress & 0xFFFF), TextWord(0x9B214));
+        Assert.Equal(JumpAndLink(0xAFF08), TextWord(0x9B2C8));
+        Assert.Equal(0x00002025u, TextWord(0x9B2CC));
+        Assert.Equal(JumpAndLink(0xAFF08), TextWord(0x9B410));
+        Assert.Equal(0x34040001u, TextWord(0x9B414));
+
+        var loadMipLevel = TextWord(0xAFFB4);
+        Assert.Equal(0x3C05C8F8u, loadMipLevel); // lui a1,C8F8
+        Assert.Equal(0xAC850000u, TextWord(0xAFFC0)); // sw a1,0(a0)
+        Assert.Equal(JumpAndLink(0xAD9F8), TextWord(0xB0468)); // Submit the model lists after setup.
+        var geWord = loadMipLevel << 16;
+        Assert.Equal(0xC8u, geWord >> 24);
+        Assert.Equal(0u, geWord & 3u);
+        Assert.Equal(-0.5f, unchecked((sbyte)(geWord >> 16)) / 16f);
+    }
+
     [Fact]
     public void RemixModelPass_EstablishesRuntimeLightingOutsideTheSerializedModelList()
     {

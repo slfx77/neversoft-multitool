@@ -4,8 +4,11 @@ internal sealed class BlendMaterialManifest
 {
     public BlendP8XenVertexColor? P8XenVertexColor { get; set; }
     public BlendP8Ps3TerrainLighting? P8Ps3TerrainLighting { get; set; }
+    public BlendP8Ps3Wibbler? P8Ps3Wibbler { get; set; }
+    public BlendP8Ps3Water? P8Ps3Water { get; set; }
     public BlendProvingGroundWater? ProvingGroundWater { get; set; }
     public BlendProvingGroundSkinLayers? ProvingGroundSkinLayers { get; set; }
+    public BlendRwBspSourceColor? RwBspSourceColor { get; set; }
     public required string Name { get; init; }
     public required float[] BaseColor { get; init; }
     public int? TextureIndex { get; init; }

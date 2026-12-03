@@ -1,5 +1,8 @@
 using NeversoftMultitool.Tests.Helpers;
+using System.Buffers.Binary;
 using System.CommandLine;
+using System.Globalization;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
@@ -113,6 +116,89 @@ public sealed class GbcLevelsCommandTests(TestPaths paths)
     }
 
     [Theory]
+    [InlineData("Tony Hawk's Pro Skater (2000-3, GBC - Final)", 0, null, false)]
+    [InlineData("Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)", 0, null, false)]
+    [InlineData("Tony Hawk's Pro Skater 3 (2001-11, GBC - Final)", 2, null, false)]
+    [InlineData("Tony Hawk's Pro Skater 3 (2001-11, GBC - Final)", 2, 20, false)]
+    [InlineData("Tony Hawk's Pro Skater 3 (2001-11, GBC - Final)", 2, 20, true)]
+    public void SelectedLevelWritesOnePngMatchingTheLevelsViewer(string sample, int index, int? mapCopy,
+        bool collisionDiagnostic)
+    {
+        WithSource((root, input, original) =>
+        {
+            var output = Path.Combine(root, "selected");
+            var arguments = new List<string> { input, "-o", output, "--level", index.ToString(CultureInfo.InvariantCulture) };
+            var token = TestContext.Current.CancellationToken;
+            var selection = GbcLevel2DSource.LoadLevels(original, token)[index];
+            var name = FormattableString.Invariant($"level_{index:D2}");
+            if (mapCopy is { } copy)
+            {
+                arguments.AddRange(["--map-copy", copy.ToString(CultureInfo.InvariantCulture)]);
+                selection = Assert.Single(selection.MapCopyStates, state => state.MapCopyContext == copy);
+                name += FormattableString.Invariant($"_copy_{copy:D2}");
+            }
+
+            if (collisionDiagnostic)
+            {
+                arguments.Add("--collision-diagnostic");
+                name += "_collision-diagnostic";
+            }
+
+            Assert.Equal(0, GbcLevelsCommand.Create().Parse(arguments.ToArray()).Invoke());
+            var file = Assert.Single(Directory.GetFileSystemEntries(output));
+            Assert.Equal(name + ".png", Path.GetFileName(file));
+            var layer = collisionDiagnostic ? Level2DLayer.CollisionDiagnostic : Level2DLayer.Art;
+            var expected = Assert.IsType<Level2DRender>(selection.Render(layer, token));
+            using var image = Image.Load<Rgba32>(file);
+            Assert.Equal((expected.Width, expected.Height), (image.Width, image.Height));
+            var rgba = new byte[expected.Rgba.Length];
+            image.CopyPixelDataTo(rgba);
+            Assert.Equal(expected.Rgba, rgba);
+        }, sample);
+    }
+
+    [Fact]
+    public void ZippedCartridgeWritesTheSameSelectedMapCopyAsLooseCartridge()
+    {
+        WithSource((root, input, _) =>
+        {
+            var zipPath = Path.Combine(root, "source.zip");
+            using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+            {
+                zip.CreateEntryFromFile(input, "cartridge/game.GBC", CompressionLevel.Fastest);
+            }
+
+            var looseOutput = Path.Combine(root, "loose");
+            var zipOutput = Path.Combine(root, "zipped");
+            var command = GbcLevelsCommand.Create();
+            Assert.Equal(0, command.Parse([input, "-o", looseOutput, "--level", "2", "--map-copy", "20"]).Invoke());
+            Assert.Equal(0, command.Parse([zipPath, "-o", zipOutput, "--level", "2", "--map-copy", "20"]).Invoke());
+            var loose = Assert.Single(Directory.GetFiles(looseOutput));
+            var zipped = Assert.Single(Directory.GetFiles(zipOutput));
+            Assert.Equal(Path.GetFileName(loose), Path.GetFileName(zipped));
+            Assert.Equal(File.ReadAllBytes(loose), File.ReadAllBytes(zipped));
+        });
+    }
+
+    [Fact]
+    public void ZipWithTwoCartridgesIsRejectedBeforeCreatingOutput()
+    {
+        WithSource((root, input, _) =>
+        {
+            var zipPath = Path.Combine(root, "collection.zip");
+            using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+            {
+                zip.CreateEntryFromFile(input, "one.gbc", CompressionLevel.Fastest);
+                zip.CreateEntryFromFile(input, "two.gbc", CompressionLevel.Fastest);
+            }
+
+            var output = Path.Combine(root, "export");
+            Assert.Equal(1, GbcLevelsCommand.Create().Parse([zipPath, "-o", output, "--level", "2"]).Invoke());
+            Assert.False(Directory.Exists(output));
+        });
+    }
+
+    [Theory]
     [InlineData("Tony Hawk's Pro Skater (2000-3, GBC - Final)")]
     [InlineData("Tony Hawk's Pro Skater 3 (2001-11, GBC - Final)")]
     public void CollisionDiagnosticSelectionExportsOnlyTheRequestedLayer(string sample)
@@ -121,6 +207,9 @@ public sealed class GbcLevelsCommandTests(TestPaths paths)
         {
             var output = Path.Combine(root, "diagnostic");
             var command = GbcLevelsCommand.Create();
+            // The destination is new. Adjacent paths are protected without opening their contents.
+            using var unrelated = new FileStream(Path.Combine(root, "unrelated.bin"), FileMode.CreateNew,
+                FileAccess.Write, FileShare.None);
             Assert.Equal(0, command.Parse([input, "-o", output, "--level", "0", "--collision-diagnostic"]).Invoke());
             var file = Assert.Single(Directory.GetFileSystemEntries(output));
             Assert.Equal("level_00_collision-diagnostic.png", Path.GetFileName(file));
@@ -137,14 +226,90 @@ public sealed class GbcLevelsCommandTests(TestPaths paths)
     }
 
     [Fact]
-    public void MissingDiagnosticLayerDoesNotCreateOutput()
+    public void Thps2TerrainDiagnosticsMatchAllOriginalGridWords()
     {
-        WithSource((root, input, _) =>
+        WithSource((root, input, original) =>
         {
-            var output = Path.Combine(root, "diagnostic");
-            var command = GbcLevelsCommand.Create();
-            Assert.Equal(1, command.Parse([input, "-o", output, "--level", "0", "--collision-diagnostic"]).Invoke());
-            Assert.False(Directory.Exists(output));
+            const Level2DLayer layer = Level2DLayer.CollisionDiagnostic;
+            using var golden = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps2TerrainGrid.json")));
+            var token = TestContext.Current.CancellationToken;
+            var levels = GbcLevel2DSource.LoadLevels(original, token);
+            foreach (var grid in golden.RootElement.GetProperty("levels").EnumerateArray())
+            {
+                var index = grid.GetProperty("globalLevel").GetInt32();
+                Assert.Contains(layer, levels[index].Layers);
+                var output = Path.Combine(root, FormattableString.Invariant($"grid-{index}"));
+                Assert.Equal(0, GbcLevelsCommand.Create().Parse([input, "-o", output, "--level",
+                    index.ToString(CultureInfo.InvariantCulture), "--collision-diagnostic"]).Invoke());
+                var path = Assert.Single(Directory.GetFileSystemEntries(output));
+                Assert.Equal(FormattableString.Invariant($"level_{index:D2}_collision-diagnostic.png"), Path.GetFileName(path));
+                using var image = Image.Load<Rgba32>(path);
+                Assert.Equal((512, 32), (image.Width, image.Height));
+
+                var preview = Assert.IsType<Level2DRender>(levels[index].Render(layer, token));
+                Assert.Equal((image.Width, image.Height), (preview.Width, preview.Height));
+                var rgba = new byte[image.Width * image.Height * 4];
+                image.CopyPixelDataTo(rgba);
+                Assert.Equal(preview.Rgba, rgba);
+                var words = new byte[image.Width * image.Height * 2];
+                for (var pixel = 0; pixel < rgba.Length; pixel += 4)
+                {
+                    words[pixel / 2] = unchecked((byte)((rgba[pixel] - 38) * 87));
+                    words[pixel / 2 + 1] = unchecked((byte)((rgba[pixel + 1] - 42) * 189));
+                }
+                Assert.Equal(Convert.FromHexString(grid.GetProperty("originalQueryWordsHex").GetString()!), words);
+            }
+            Assert.Equal(original, File.ReadAllBytes(input));
+        }, "Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)");
+    }
+
+    [Fact]
+    public void Thps2HeightProfileDiagnosticsMatchEveryOriginalHeightWord()
+    {
+        WithSource((root, input, original) =>
+        {
+            using var golden = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!,
+                "GbcThps2HeightProfiles.json")));
+            var levels = GbcLevel2DSource.LoadLevels(original, TestContext.Current.CancellationToken);
+            foreach (var profile in golden.RootElement.GetProperty("levels").EnumerateArray())
+            {
+                var index = profile.GetProperty("globalLevel").GetInt32();
+                Assert.Contains(Level2DLayer.CollisionDiagnostic, levels[index].Layers);
+                var bytes = Convert.FromHexString(profile.GetProperty("profile").GetProperty("sourceHex").GetString()!);
+                var expected = Enumerable.Range(0, bytes.Length / sizeof(ushort))
+                    .Select(x => (int)BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(x * sizeof(ushort), sizeof(ushort))))
+                    .ToArray();
+                var output = Path.Combine(root, FormattableString.Invariant($"profile-{index}"));
+                Assert.Equal(0, GbcLevelsCommand.Create().Parse([input, "-o", output, "--level",
+                    index.ToString(CultureInfo.InvariantCulture), "--collision-diagnostic"]).Invoke());
+                var path = Assert.Single(Directory.GetFileSystemEntries(output));
+                Assert.Equal(FormattableString.Invariant($"level_{index:D2}_collision-diagnostic.png"), Path.GetFileName(path));
+                using var image = Image.Load<Rgba32>(path);
+                Assert.Equal((expected.Length, expected.Max() + 1), (image.Width, image.Height));
+
+                var actual = new int[image.Width];
+                Array.Fill(actual, -1);
+                var markers = 0;
+                image.ProcessPixelRows(pixels =>
+                {
+                    for (var y = 0; y < pixels.Height; y++)
+                    {
+                        var row = pixels.GetRowSpan(y);
+                        for (var x = 0; x < row.Length; x++)
+                        {
+                            if (row[x].A != 0)
+                            {
+                                Assert.Equal(byte.MaxValue, row[x].A);
+                                actual[x] = y;
+                                markers++;
+                            }
+                        }
+                    }
+                });
+                Assert.Equal(expected.Length, markers);
+                Assert.Equal(expected, actual);
+            }
+            Assert.Equal(original, File.ReadAllBytes(input));
         }, "Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)");
     }
 
@@ -155,8 +320,12 @@ public sealed class GbcLevelsCommandTests(TestPaths paths)
         {
             var output = Path.Combine(root, "state");
             var command = GbcLevelsCommand.Create();
-            Assert.Equal(1, command.Parse([input, "-o", output, "--level", "2"]).Invoke());
+            Assert.Equal(1, command.Parse([input, "-o", output, "--level", "999"]).Invoke());
             Assert.Equal(1, command.Parse([input, "-o", output, "--tile-state", "1"]).Invoke());
+            Assert.Equal(1, command.Parse([input, "-o", output, "--map-copy", "0"]).Invoke());
+            Assert.Equal(1, command.Parse([input, "-o", output, "--level", "2", "--map-copy", "0"]).Invoke());
+            Assert.Equal(1, command.Parse([input, "-o", output, "--level", "2", "--map-copy", "20",
+                "--tile-state", "1"]).Invoke());
             Assert.Equal(1, command.Parse([input, "-o", output, "--collision-diagnostic"]).Invoke());
             Assert.Equal(1, command.Parse([input, "-o", output, "--level", "2", "--tile-state", "1",
                 "--collision-diagnostic"]).Invoke());

@@ -1,4 +1,6 @@
+using System.Collections.Frozen;
 using System.Numerics;
+using static NeversoftMultitool.Core.Formats.Mesh.Nds.NdsGxMatrixEncoding;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 
@@ -44,6 +46,7 @@ public sealed class NdsGxInterpreter
     private readonly List<int> _strip = [];
     private readonly Dictionary<int, Matrix4x4> _usedMatrices = [];
     private readonly NdsGxPlacedLighting? _lighting;
+    private NdsGxBoneAncestry? _boneAncestry;
     private NdsGxPlacedLighting? _bindNormalBasis;
     private NdsAuthoredNormal _lastNormal = new(-1, Vector3.Zero, -1);
     private Vector4 _color = Vector4.One;
@@ -87,6 +90,14 @@ public sealed class NdsGxInterpreter
     /// </summary>
     public IReadOnlyDictionary<int, Matrix4x4> UsedMatrices => _usedMatrices;
 
+    /// <summary>The position matrices explicitly stored by the bones list, keyed by operand provenance.</summary>
+    internal IReadOnlyDictionary<int, Matrix4x4> BoneMatrices =>
+        _boneAncestry is { } bones ? bones.Matrices : FrozenDictionary<int, Matrix4x4>.Empty;
+
+    /// <summary>The stored bone that each unambiguous draw matrix inherits from.</summary>
+    internal IReadOnlyDictionary<int, int> BoneByDrawProvenance =>
+        _boneAncestry is { } bones ? bones.Parents : FrozenDictionary<int, int>.Empty;
+
     /// <summary>Modes 1 (position) and 2 (position+vector) share the position matrix.</summary>
     private int Slot => _mode == 2 ? 1 : _mode;
 
@@ -108,22 +119,55 @@ public sealed class NdsGxInterpreter
         NdsGxPlacedLighting lighting) => Read(data, file, lighting).Groups;
 
     internal static NdsGxInterpreter RunPlacedInterpreter(ReadOnlySpan<byte> data, NdsGeometryFile file,
-        NdsGxPlacedLighting lighting) => Read(data, file, lighting);
+        NdsGxPlacedLighting lighting, bool bindNormals = false) =>
+        Read(data, file, lighting, bindNormals ? new NdsGxPlacedLighting() : null);
+
+    /// <summary>Replays a separate bone matrix list before the geometry that restores its slots.</summary>
+    internal static NdsGxInterpreter RunWithBones(ReadOnlySpan<byte> geometry, NdsGeometryFile file,
+        ReadOnlySpan<byte> bones, NdsGeometryFile boneFile, NdsGxPlacedLighting? lighting = null,
+        bool bindNormals = false)
+    {
+        var interpreter = new NdsGxInterpreter(lighting)
+        {
+            _boneAncestry = new NdsGxBoneAncestry(),
+            _bindNormalBasis = bindNormals ? new NdsGxPlacedLighting() : null
+        };
+        interpreter.Replay(bones, boneFile, bonePrelude: true);
+        interpreter.Replay(geometry, file);
+        return interpreter;
+    }
 
     private static NdsGxInterpreter Read(ReadOnlySpan<byte> data, NdsGeometryFile file, NdsGxPlacedLighting? lighting,
         NdsGxPlacedLighting? normalBasis = null)
     {
         var interpreter = new NdsGxInterpreter(lighting) { _bindNormalBasis = normalBasis };
+        interpreter.Replay(data, file);
+        return interpreter;
+    }
+
+    private void Replay(ReadOnlySpan<byte> data, NdsGeometryFile file, bool bonePrelude = false)
+    {
         foreach (var subObject in file.SubObjects)
         {
             foreach (var site in subObject.PatchSites)
             {
-                interpreter._siteTextures[site] = subObject.TextureIndex;
+                _siteTextures[bonePrelude ? ~site : site] = subObject.TextureIndex;
             }
         }
 
-        NdsDisplayList.Walk(data, file.DisplayListStart, file.DisplayListEnd, interpreter.Execute);
-        return interpreter;
+        // Bone offsets start beyond the file header. Their complements keep matrix identities
+        // disjoint from geometry's raw offsets and leave -1 available for the initial matrix.
+        NdsDisplayList.Walk(data, file.DisplayListStart, file.DisplayListEnd,
+            bonePrelude ? ExecuteBoneCommand : Execute);
+    }
+
+    private void ExecuteBoneCommand(byte opcode, ReadOnlySpan<uint> parameters, int offset)
+    {
+        Execute(opcode, parameters, ~offset);
+        if (opcode == NdsGxCommand.MatrixStore && Slot == 1 && _provenance < -1)
+        {
+            _boneAncestry!.Store(_provenance, Current);
+        }
     }
 
     public void Execute(byte opcode, ReadOnlySpan<uint> p)
@@ -196,23 +240,23 @@ public sealed class NdsGxInterpreter
                 break;
             case NdsGxCommand.MatrixMultiply4x4:
                 Current = Read4X4(p) * Current;
-                Mutated(parameterOffset);
+                Mutated(parameterOffset, relative: true);
                 break;
             case NdsGxCommand.MatrixMultiply4x3:
                 Current = Read4X3(p) * Current;
-                Mutated(parameterOffset);
+                Mutated(parameterOffset, relative: true);
                 break;
             case NdsGxCommand.MatrixMultiply3x3:
                 Current = Read3X3(p) * Current;
-                Mutated(parameterOffset);
+                Mutated(parameterOffset, relative: true);
                 break;
             case NdsGxCommand.MatrixScale:
                 Current = Matrix4x4.CreateScale(Fixed(p[0]), Fixed(p[1]), Fixed(p[2])) * Current;
-                Mutated(parameterOffset);
+                Mutated(parameterOffset, relative: true);
                 break;
             case NdsGxCommand.MatrixTranslate:
                 Current = Matrix4x4.CreateTranslation(Fixed(p[0]), Fixed(p[1]), Fixed(p[2])) * Current;
-                Mutated(parameterOffset);
+                Mutated(parameterOffset, relative: true);
                 break;
             case NdsGxCommand.Color:
                 _color = FromBgr555(p[0]);
@@ -238,7 +282,7 @@ public sealed class NdsGxInterpreter
                 }
                 break;
             case NdsGxCommand.TexCoord:
-                _texCoord = ReadTexCoord(p[0]);
+                _texCoord = NdsGxMatrixEncoding.ReadTextureCoordinate(p[0], _material.TexImageParam, _matrices[3]);
                 break;
             case NdsGxCommand.Vertex16:
                 _vx = (short)(p[0] & 0xFFFF);
@@ -300,10 +344,15 @@ public sealed class NdsGxInterpreter
     }
 
     /// <summary>A position-mode mutation site becomes the current matrix's identity.</summary>
-    private void Mutated(int parameterOffset)
+    private void Mutated(int parameterOffset, bool relative = false)
     {
         if (Slot == 1)
         {
+            if (parameterOffset >= 0)
+            {
+                _boneAncestry?.AssociateDraw(parameterOffset, relative ? _provenance : -1);
+            }
+
             _provenance = parameterOffset;
         }
     }
@@ -432,30 +481,6 @@ public sealed class NdsGxInterpreter
         group.Indices.Add(c);
     }
 
-    private static float Fixed(uint value)
-    {
-        return (int)value / 4096f;
-    }
-
-    // GX mode 1 transforms and latches TEXCOORD when issued. In signed 12.4 register
-    // units the input vector is (s, t, 1, 1); only the first two output columns contribute.
-    private Vector2 ReadTexCoord(uint packed)
-    {
-        var s = (short)(packed & 0xffff);
-        var t = (short)(packed >> 16);
-        if ((_material.TexImageParam >> 30) != 1) return new Vector2(s, t) / 16f;
-        var m = _matrices[3];
-        return new Vector2(Project(s, t, m.M11, m.M21, m.M31, m.M41),
-            Project(s, t, m.M12, m.M22, m.M32, m.M42)) / 16f;
-
-        static short Project(short s, short t, float sWeight, float tWeight, float zWeight, float wWeight)
-        {
-            // Discard the fractional register bits before narrowing to the signed output.
-            var value = (double)s * sWeight + (double)t * tWeight + zWeight + wWeight;
-            return unchecked((short)(long)Math.Floor(value));
-        }
-    }
-
     private static Vector4 FromBgr555(uint value)
     {
         return new Vector4(
@@ -465,35 +490,4 @@ public sealed class NdsGxInterpreter
             1f);
     }
 
-    /// <summary>
-    ///     DS matrices are row-vector: rows 0-2 are the basis and row 3 the
-    ///     translation, which is <see cref="Matrix4x4" />'s own convention, so the
-    ///     words load in order.
-    /// </summary>
-    private static Matrix4x4 Read4X4(ReadOnlySpan<uint> p)
-    {
-        return new Matrix4x4(
-            Fixed(p[0]), Fixed(p[1]), Fixed(p[2]), Fixed(p[3]),
-            Fixed(p[4]), Fixed(p[5]), Fixed(p[6]), Fixed(p[7]),
-            Fixed(p[8]), Fixed(p[9]), Fixed(p[10]), Fixed(p[11]),
-            Fixed(p[12]), Fixed(p[13]), Fixed(p[14]), Fixed(p[15]));
-    }
-
-    private static Matrix4x4 Read4X3(ReadOnlySpan<uint> p)
-    {
-        return new Matrix4x4(
-            Fixed(p[0]), Fixed(p[1]), Fixed(p[2]), 0f,
-            Fixed(p[3]), Fixed(p[4]), Fixed(p[5]), 0f,
-            Fixed(p[6]), Fixed(p[7]), Fixed(p[8]), 0f,
-            Fixed(p[9]), Fixed(p[10]), Fixed(p[11]), 1f);
-    }
-
-    private static Matrix4x4 Read3X3(ReadOnlySpan<uint> p)
-    {
-        return new Matrix4x4(
-            Fixed(p[0]), Fixed(p[1]), Fixed(p[2]), 0f,
-            Fixed(p[3]), Fixed(p[4]), Fixed(p[5]), 0f,
-            Fixed(p[6]), Fixed(p[7]), Fixed(p[8]), 0f,
-            0f, 0f, 0f, 1f);
-    }
 }

@@ -9,6 +9,21 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 public sealed class BlendPackageJsonMetadataTests
 {
+    [Theory]
+    [InlineData(ModelSourceKind.RenderWareBsp, true)]
+    [InlineData(ModelSourceKind.RenderWareDff, false)]
+    public void FramesRenderWareWorldsWithoutOptionalComposition(ModelSourceKind kind, bool frameOnOpen)
+    {
+        using var payload = new MemoryStream();
+        BlendPackageWriter.Write(Triangle(kind), payload, "opening-view.blend");
+        payload.Position = 0;
+        using var archive = new ZipArchive(payload, ZipArchiveMode.Read);
+        using var stream = archive.GetEntry("manifest.json")!.Open();
+        using var json = JsonDocument.Parse(stream);
+
+        Assert.Equal(frameOnOpen, json.RootElement.TryGetProperty("FrameParkOnOpen", out var frame) && frame.GetBoolean());
+    }
+
     [Fact]
     public void ActualPackagePreservesAllBoxedKindsAndOnlyTheUnknownKind()
     {
@@ -147,9 +162,9 @@ public sealed class BlendPackageJsonMetadataTests
 
     private sealed record UnrecognizedMetadata(int IgnoredPayload) : NativeRenderMetadata("future-literal");
 
-    private static ModelDocument Triangle()
+    private static ModelDocument Triangle(ModelSourceKind kind = ModelSourceKind.Generic)
     {
-        var document = new ModelDocument { Name = "literal" };
+        var document = new ModelDocument { Name = "literal", SourceKind = kind };
         document.Materials.Add(new RenderMaterial { Name = "base", BaseColor = Vector4.One });
         var mesh = new ModelMesh { Name = "triangle" };
         mesh.Primitives.Add(new ModelPrimitive

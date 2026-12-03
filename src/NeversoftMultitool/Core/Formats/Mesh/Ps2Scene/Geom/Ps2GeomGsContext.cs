@@ -20,6 +20,9 @@ internal struct Ps2GeomGsContext
     public ulong Alpha1 { get; set; }
     public ulong Test1 { get; set; }
     public ulong Frame1 { get; set; }
+    public ulong Dimx { get; set; }
+    public ulong Dthe { get; set; }
+    public ulong Fba1 { get; set; }
 
     /// <summary>
     ///     PS2 GS TEXA register (0x3B). Drives alpha expansion for non-32-bit

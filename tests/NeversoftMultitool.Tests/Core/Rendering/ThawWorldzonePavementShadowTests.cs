@@ -52,4 +52,43 @@ public sealed class ThawWorldzonePavementShadowTests(TestPaths paths)
             Assert.True(rgba[pixel] < rgba[sunlitPavement]);
         }
     }
+
+    [CorpusFact]
+    public void SantaMonicaMudReadsTheOrderedFramebufferAlpha()
+    {
+        var path = paths.FindSampleFile("Tony Hawk's American Wasteland (2005-8-22, PS2 - Final)", "z_sm_net.pak.ps2");
+        Assert.SkipWhen(path is null, "Retail Santa Monica multiplayer park is unavailable.");
+        var token = TestContext.Current.CancellationToken;
+        var scene = new Ps2WorldzoneNativeSource(new FileSystemAssetSource(path))
+            .Prepare(WorldzoneTimeOfDay.Day, 1, token: token);
+        var camera = new ThawWorldzonePerspective(
+            new Vector3(-12373.79f, 417.5575f, 15750.3f),
+            new Vector3(-12373.6624791f, -582.4409769f, 15748.5593365f), 45, 1237, 1105);
+        var trace = ThawWorldzoneRasterizer.TracePixel(scene, camera.Width, 0, 0, 618, 552, token, camera);
+        const WorldzoneWrites colorAndDepth = WorldzoneWrites.Rgb | WorldzoneWrites.Alpha | WorldzoneWrites.Depth;
+
+        var passes = trace.Samples.Where(sample => sample.DrawId.MdlName == "0031D570" &&
+            sample.DrawId.LeafIndex is 2797 or 1683);
+        Assert.Collection(passes,
+            grass =>
+            {
+                Assert.Equal(2797, grass.DrawId.LeafIndex);
+                Assert.Equal(colorAndDepth, grass.Writes);
+                Assert.Equal(0x7B59_789Bu, grass.ResultRgba);
+                Assert.Equal(grass.Depth, grass.ResultDepth);
+            },
+            mud =>
+            {
+                Assert.Equal(1683, mud.DrawId.LeafIndex);
+                Assert.Equal(0x54UL, mud.State.Alpha);
+                Assert.Equal(colorAndDepth, mud.Writes);
+                // An intervening draw updates destination alpha before the mud uses it.
+                Assert.Equal(0x7C06_0A0Cu, mud.PreviousRgba);
+                Assert.Equal(0x8038_6B6Au, mud.SourceRgba);
+                Assert.Equal(0x8036_6767u, mud.ResultRgba);
+                Assert.Equal(mud.Depth, mud.ResultDepth);
+            });
+        Assert.Equal(0x0036_6767u, trace.FinalRgba);
+        Assert.Equal(0x0080_4D23u, trace.FinalDepth);
+    }
 }

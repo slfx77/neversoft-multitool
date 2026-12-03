@@ -4,15 +4,18 @@ using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Nds;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
+using NeversoftMultitool.Core.Rendering;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Presentation;
+using Slfx77.Multitool.Media.Images;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using Slfx77.Multitool.WinUI.Images;
 
@@ -159,6 +162,26 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                 await using var lease = entry.SourceLifetime?.AcquireLease();
                 return new ThumbnailContent(handset.MakeThumbnail(pixels, token));
             }
+            if (entry.IsPakWorldzone)
+            {
+                if (entry.SourceLifetime is not { } zoneOwner)
+                {
+                    return Diagnostic(DocumentText.Resource("Models.Thumbnail.SourceUnavailable"));
+                }
+                await using var lease = zoneOwner.AcquireLease();
+                var scene = new Ps2WorldzoneNativeSource(entry.Source).Prepare(WorldzoneTimeOfDay.Day, 1f, token: token);
+                if (scene.Draws.Count == 0)
+                {
+                    return Diagnostic(DocumentText.Resource("Levels.Thumbnail.MissingParkArt"));
+                }
+                var frame = ThawWorldzoneRasterizer.Render(scene, Math.Max(16, pixels), -90f, 30f, token);
+                if (frame.MissingTextureDraws == scene.Draws.Count)
+                {
+                    return Diagnostic(DocumentText.Resource("Levels.Thumbnail.MissingParkArt"));
+                }
+                var image = new DecodedImage(frame.Width, frame.Height, frame.ReadDisplay());
+                return new ThumbnailContent(ImageThumbnailFitter.Fit(image, pixels, token));
+            }
             if (entry.IsZodiacLevel || entry.ThpsPsxLevel is not null || entry.Thps3Ps2Park is not null || entry.Thps4PcPark is not null ||
                 entry.ThugPs2Park is not null || entry.Thug2XbxPark is not null || entry.PspRemixPark is not null)
             {
@@ -198,7 +221,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                 return new ThumbnailContent(ZodiacLevelRows.MakeThumbnail(entry, pixels, token));
             }
             var staticPsxCandidate = entry.IsPsx && !entry.IsLevelContent && !entry.IsAnimatableCharacter;
-            var gbaCandidate = entry.IsGbaLevel || entry.IsGbaModel && !entry.IsLevelContent;
+            var gbaCandidate = entry.IsGbaLevel || entry.IsHandheldMorphCharacter && !entry.IsLevelContent;
             var isDffModel = entry.IsRwDff || entry.IsThps3Skater;
             var n64Skater = entry.N64SkaterId is not null;
             if (!entry.IsShopSkater && entry.NdsSkater is null && !n64Skater && !isDffModel && !staticPsxCandidate &&
@@ -218,19 +241,21 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
             var nativePending = false;
             try
             {
-                var reference = entry.DhjLevel is null && !posedPsp ? GetReference(entry, owner) : null;
-                using var observed = posedPsp ? null : new MeshThumbnailIdentitySource(entry.Source, token);
+                using var observed = posedPsp || entry.IsZodiacRider ? null : new MeshThumbnailIdentitySource(entry.Source, token);
+                var reference = observed is not null && entry.DhjLevel is null ? GetReference(entry, owner) : null;
                 var idleSource = entry.IsRwDff
                     ? Thps3SkaterIdleSource.Resolve(entry.Source, entry.Thps3IdleSource, token)
                     : null;
                 IReadOnlyList<(string Name, SkaAnimation Animation)>? idle = idleSource is null || observed is null ? null :
                     [(Thps3SkaterIdleSource.ClipName, SkaFile.Parse(observed.ReadAnimation(idleSource)))];
-                var prepared = MeshConverterTabFileConverter.PreparePreview(entry,
-                    includeLevelObjects: false, includeCollisionOverlay: false, preferNative: true,
-                    preparationSource: entry.IsNdsLevel || n64Skater ? entry.Source : observed,
-                    encodeCompatibility: false, preferNativeWorld: true,
-                    skaAnimations: idle, gbaInspectionLight: MeshPreviewLighting.SkaterKey, cancellationToken: token,
-                    thps3SourceRead: entry.IsThps3Skater && observed is not null ? observed.ObserveOutfitInput : null);
+                var prepared = entry.IsZodiacRider
+                    ? MeshNativePreviewPreparation.PrepareZodiacThumbnail(entry, token)
+                    : MeshConverterTabFileConverter.PreparePreview(entry,
+                        includeLevelObjects: false, includeCollisionOverlay: false, preferNative: true,
+                        preparationSource: entry.IsNdsLevel || n64Skater ? entry.Source : observed,
+                        encodeCompatibility: false, preferNativeWorld: true,
+                        skaAnimations: idle, gbaInspectionLight: MeshPreviewLighting.SkaterKey, cancellationToken: token,
+                        thps3SourceRead: entry.IsThps3Skater && observed is not null ? observed.ObserveOutfitInput : null);
                 var scene = prepared.SharedScene;
                 var unsupportedReason = prepared.UnsupportedReason;
                 if (prepared.NativeWorldCandidate)
@@ -337,16 +362,18 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                         framePortrait = new N64SkaterPortrait(outfitId).TryFrame;
                     }
                     var schedule = prepared.NativeWorldCandidate ? Rendering.DdmNativeSceneProgram.CreateSchedule(scene) : null;
-                    var textures = prepared.NativeWorldCandidate ? Rendering.DdmNativeSceneProgram.CreateTextures(scene) : null;
+                    var textures = prepared.NativeWorldCandidate
+                        ? Rendering.DdmNativeSceneProgram.CreateTextures(scene)
+                        : prepared.ApplicationTextures;
                     if (prepared.NativeWorldCandidate)
                     {
                         recipe += ";textures:" + DdmNativeMaterial.TextureDigest(scene);
                     }
                     recipe += ";" + PortraitFraming.RecipeVersion;
                     ThumbnailCacheKey? key;
-                    if (reference is null || observed is null)
+                    if (reference is null || observed is null || prepared.ApplicationTextures is not null)
                     {
-                        // These companions are read from the qualified source outside the cache observer.
+                        // Companion textures can be read outside the source cache observer.
                         key = null;
                     }
                     else if (entry.IsNdsLevel)

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: 0BSD
 using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Collision;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
+using NeversoftMultitool.Core.Formats.Script;
 using Slfx77.Multitool.Core.Localization;
 using Spectre.Console;
 
@@ -13,33 +16,50 @@ internal static class MeshArchiveEntryExport
         string? blenderHelper, float scale, bool includeCollision, string? texturePath, string? skeletonPath,
         IStringCatalog catalog, CancellationToken token)
     {
-        var ps3 = ProvingGroundPs3PropSource.IsPackage(path);
-        if (!ps3 && !ProvingGroundXenPropSource.IsPackage(path))
-        {
-            CliHelp.WriteMarkup(catalog, "CLI.Mesh.EntryPackageRequired");
-            return 1;
-        }
-        if (texturePath is not null || skeletonPath is not null)
-        {
-            CliHelp.WriteMarkup(catalog, "CLI.Mesh.EntryExternalCompanions");
-            return 1;
-        }
         try
         {
+            var selectedEntry = MeshRenderArchiveInput.NormalizeEntryPath(entry, catalog);
+            var navigation = QbNavigationMesh.IsCandidateFileName(selectedEntry);
+            var ps3 = ProvingGroundPs3PropSource.IsPackage(path);
+            var havok = HavokCollisionFile.IsName(selectedEntry) &&
+                (path.EndsWith(".pak.ps3", StringComparison.OrdinalIgnoreCase) ||
+                 path.EndsWith(".pak.xen", StringComparison.OrdinalIgnoreCase));
+            if (!navigation && !havok && !ps3 && !ProvingGroundXenPropSource.IsPackage(path))
+            {
+                CliHelp.WriteMarkup(catalog, "CLI.Mesh.EntryPackageRequired");
+                return 1;
+            }
+            if (texturePath is not null || skeletonPath is not null)
+            {
+                CliHelp.WriteMarkup(catalog, "CLI.Mesh.EntryExternalCompanions");
+                return 1;
+            }
+
             return NdsCartridgeInputs.Run(inputs =>
             {
-                var archive = MeshRenderArchiveInput.Open(path, entry, catalog, token);
+                var archive = MeshRenderArchiveInput.Open(path, selectedEntry, catalog, token);
                 inputs.Add(archive);
                 var source = archive.Source;
-                var name = FindName(source, ps3, token)
+                if (navigation && (source.Backend.Type != ArchiveAssetType.Pak ||
+                    source.Entry.PakTypeHash != QbNavigationMesh.PakTypeHash))
+                {
+                    throw new InvalidDataException(catalog.GetString("CLI.Mesh.EntryPackageRequired"));
+                }
+                var stem = MeshTypeDetector.GetStem(source.EntryName);
+                var name = havok || navigation ? stem : FindName(source, ps3, token)
                     ?? throw new InvalidDataException(catalog.GetString("CLI.Mesh.EntryOwnerRequired"));
 
                 var request = new MeshImportRequest
                 {
                     Source = source,
                     FileName = source.EntryName,
-                    OutputStem = MeshTypeDetector.GetStem(source.EntryName),
-                    SourceKind = ModelSourceKind.XbxScene,
+                    OutputStem = stem,
+                    SourceKind = (navigation, havok) switch
+                    {
+                        (true, _) => ModelSourceKind.Navigation,
+                        (_, true) => ModelSourceKind.Collision,
+                        _ => ModelSourceKind.XbxScene
+                    },
                     WorldzoneScale = scale,
                     IncludeCollisionOverlay = includeCollision,
                     CancellationToken = token
@@ -55,7 +75,7 @@ internal static class MeshArchiveEntryExport
                         {
                             AnsiConsole.WriteLine(warning);
                         }
-                    });
+                    }, protectedSourcePaths: PakArchive.GetProtectedSourcePaths(path));
                 if (result.OutputPaths.Count == 0)
                 {
                     throw new InvalidDataException(catalog.GetString("CLI.Mesh.NoOutput"));

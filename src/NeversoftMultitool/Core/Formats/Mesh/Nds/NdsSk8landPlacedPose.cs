@@ -23,10 +23,7 @@ internal readonly record struct NdsSk8landPlacedPose(int X, int Y, int Z, NdsGxD
 
         // 02049660 divides signed degrees into 4096 steps by truncation, then reads
         // the signed Q12 sine/cosine pair at 020DA514.
-        var step = (prop.Degrees * 4096 / 360) & 4095;
-        var radians = step * (Math.Tau / 4096);
-        int sin = (int)Math.Round(4096 * Math.Sin(radians)), cos = (int)Math.Round(4096 * Math.Cos(radians));
-        return new(prop.X, prop.Y, (int)z, new(cos, sin, 0, -sin, cos, 0, 0, 0, 4096));
+        return new(prop.X, prop.Y, (int)z, NdsGxDirectionMatrix.FromYaw(prop.Degrees));
     }
 
     internal Vector3 Offset => new((X >> 3) / 4096f, (Z >> 3) / 4096f, -(Y >> 3) / 4096f);

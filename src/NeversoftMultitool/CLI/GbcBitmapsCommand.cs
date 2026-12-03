@@ -34,7 +34,7 @@ public static partial class GbcBitmapsCommand
         token.ThrowIfCancellationRequested();
         try
         {
-            using var source = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var source = GbcCartridgeInput.Open(input, token);
             if (source.Length is < 32768 or > GbcCartridgeHeader.MaximumRomBytes)
             {
                 throw new InvalidDataException("GBC cartridge exceeds its 8 MiB bound");

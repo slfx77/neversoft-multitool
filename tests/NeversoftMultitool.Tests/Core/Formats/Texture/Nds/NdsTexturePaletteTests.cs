@@ -138,6 +138,9 @@ public sealed class NdsTexturePaletteTests
         var decoded = NdsTextureDecoder.Decode(entry, texels);
         Assert.Equal(new byte[] { 0, 0, 0, 255 },
             Enumerable.Range(0, 4).Select(index => decoded[7 * 8 * 4 + index * 4 + 3]).ToArray());
+        var gx = NdsTextureDecoder.DecodeGx(entry, texels);
+        Assert.Equal(new byte[] { 0, 255, 255, 255 },
+            Enumerable.Range(0, 4).Select(index => gx[7 * 8 * 4 + index * 4 + 3]).ToArray());
     }
 
     /// <summary>Alpha-indexed formats retain authored per-texel alpha and ignore color-zero holes exactly as the existing decoder does.</summary>

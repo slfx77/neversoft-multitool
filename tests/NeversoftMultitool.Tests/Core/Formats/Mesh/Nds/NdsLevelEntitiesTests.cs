@@ -28,6 +28,29 @@ public sealed class NdsLevelEntitiesTests(TestPaths paths)
     }
 
     [CorpusTheory]
+    [InlineData("Tony Hawk's Downhill Jam (2006-10-24, DS - Final)",
+        "Tony Hawk's Downhill Jam (USA).nds", "vvobj/generated/gob/main.gob", false, 869944, 1654968)]
+    [InlineData("Tony Hawk's Proving Ground (2007-8-13, DS - Final)",
+        "Tony Hawk's Proving Ground (USA).nds", "gob/mainUS.gob", true, 800100, -661878)]
+    public void RealCart_FrontendSpawnHasAuthoredPositionAndYaw(
+        string build, string rom, string gobPath, bool provingGround, int expectedX, int expectedY)
+    {
+        var romPath = paths.FindSampleFile(build, rom);
+        Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
+
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
+        using var gob = cart!.TryOpenNested(cart.FindByPath(gobPath)!);
+        var layout = gob!.ReadEntry(gob.FindByPath("Frontend_Collision.prp")!);
+
+        Assert.Equal((expectedX, expectedY, 16902, 180), FindSpawn("skater_select_spawn"));
+        Assert.Null(FindSpawn("unregistered_spawn"));
+
+        (int X, int Y, int Z, int Yaw)? FindSpawn(string label) => provingGround
+            ? NdsLevelEntities.FindProvingGroundSpawn(layout, label)
+            : NdsLevelEntities.FindDownhillJamSpawn(layout, label);
+    }
+
+    [CorpusTheory]
     [InlineData("Tony Hawk's American Sk8land (2005-11-15, DS - Final)",
         "Tony Hawk's American Sk8land (USA).nds", "vvobj/generated/gob/main.gob", 356, 356, "687/2492")]
     [InlineData("Tony Hawk's Downhill Jam (2006-10-24, DS - Final)",

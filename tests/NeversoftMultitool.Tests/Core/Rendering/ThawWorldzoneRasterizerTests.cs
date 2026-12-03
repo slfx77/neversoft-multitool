@@ -53,6 +53,32 @@ public sealed class ThawWorldzoneRasterizerTests
         new(x * 16, y * 16, 200, Vector2.Zero, new Vector4(red, 0, 0, 128));
 
     [Fact]
+    public void TileListsRetainSubmissionOrderAcrossPartialViewportTiles()
+    {
+        const int width = 17;
+        const int height = 9;
+        var upperLeft = Vertex(0, 0, 32);
+        Assert.True(ThawWorldzoneGpuTriangle.TryCreate(upperLeft, Vertex(width, 0, 32), Vertex(0, height, 32),
+            width, height, false, null, 0, 1, out var background));
+        Assert.True(ThawWorldzoneGpuTriangle.TryCreate(Vertex(7, 0, 0), Vertex(9, 0, 0), Vertex(7, 1, 0),
+            width, height, false, null, 1, 4, out var mask));
+
+        var storage = new ThawWorldzoneGpuFrameStorage();
+        var token = TestContext.Current.CancellationToken;
+        var bins = ThawWorldzoneTileBins.Build(width, height, [background, mask], storage, token);
+
+        Assert.Equal((3, 2), (bins.Columns, bins.Rows));
+        // The right corner of the bounding rectangle cannot contain a sample for either triangle.
+        uint[] expected = [12, 2, 14, 1, 15, 0, 15, 1, 16, 0, 16, 0, 0, 1, 0, 0];
+        Assert.Equal(expected, bins.Words.ToArray());
+
+        var empty = ThawWorldzoneTileBins.Build(8, 8, [], storage, token);
+        Assert.Equal(new uint[] { 2, 0 }, empty.Words.ToArray());
+        var reused = ThawWorldzoneTileBins.Build(width, height, [background, mask], storage, token);
+        Assert.Equal(expected, reused.Words.ToArray());
+    }
+
+    [Fact]
     public void PerspectiveWeightsTexelsByReciprocalDistanceAndColourByScreenPosition()
     {
         var frame = new ThawWorldzoneFrame(16, 16);
@@ -86,6 +112,34 @@ public sealed class ThawWorldzoneRasterizerTests
         Assert.Equal(170, rgba[(16 * 8 + 8) * 4]);
         Assert.Equal(255, rgba[(16 * 8 + 8) * 4 + 3]);
         Assert.Equal(0, rgba[(16 * 15 + 8) * 4 + 3]);
+    }
+
+    [Fact]
+    public void PerspectiveClippedFanKeepsItsSourceTriangleAndFlatColour()
+    {
+        var camera = new ThawWorldzonePerspective(Vector3.Zero, -Vector3.UnitZ, 90, 16, 16);
+        var a = new ThawWorldzonePerspective.ClipVertex(new Vector3(-1, .25f, 2), default, new Vector4(40));
+        var b = a with { Position = new Vector3(1, .25f, 2) };
+        var c = a with { Position = new Vector3(0, -.1f, .5f), Color = new Vector4(170) };
+        var triangles = new List<(int Index, ThawRasterVertex A, ThawRasterVertex B, ThawRasterVertex C)>();
+
+        camera.EmitTriangle(19, a, b, c, false, 0, new TriangleCollector(triangles), TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, triangles.Count);
+        Assert.All(triangles, triangle =>
+        {
+            Assert.Equal(19, triangle.Index);
+            Assert.Equal(c.Color, triangle.A.Color);
+            Assert.Equal(c.Color, triangle.B.Color);
+            Assert.Equal(c.Color, triangle.C.Color);
+        });
+    }
+
+    private readonly struct TriangleCollector(List<(int Index, ThawRasterVertex A, ThawRasterVertex B, ThawRasterVertex C)> items)
+        : IThawWorldzoneTriangleTarget
+    {
+        public void Emit(int sourceTriangleIndex, ThawRasterVertex a, ThawRasterVertex b, ThawRasterVertex c,
+            CancellationToken token) => items.Add((sourceTriangleIndex, a, b, c));
     }
 
     [Fact]

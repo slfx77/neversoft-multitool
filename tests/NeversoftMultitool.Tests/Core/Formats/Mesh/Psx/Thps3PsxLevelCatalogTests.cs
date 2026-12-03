@@ -63,6 +63,7 @@ public sealed class Thps3PsxLevelCatalogTests(TestPaths paths)
         });
         Assert.Equal(8777, model.TriangleCount);
         Assert.Equal(86, model.Textures.Count);
+        Assert.True(BlendPackageManifest.FromDocument(model, "Tokyo.blend").FrameParkOnOpen);
     }
 
     [CorpusFact]

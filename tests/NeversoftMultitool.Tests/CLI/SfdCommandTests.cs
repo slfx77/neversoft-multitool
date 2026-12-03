@@ -1,5 +1,7 @@
+using System.CommandLine;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Video;
+using NeversoftMultitool.Tests.Core.Formats.Nds;
 
 namespace NeversoftMultitool.Tests.CLI;
 
@@ -138,6 +140,83 @@ public sealed class SfdCommandTests
         Assert.Equal(1, calls);
         Assert.True(Directory.Exists(output));
         Assert.Empty(Directory.EnumerateFileSystemEntries(output));
+    }
+
+    [Fact]
+    public async Task CartridgeSelectorStagesOnlyTheSelectedOriginalEntry()
+    {
+        using var temp = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var cartridge = Path.Combine(temp.Path, "original.nds");
+        var output = Path.Combine(temp.Path, "output");
+        var aliasedOutput = Path.Combine(temp.Path, "alias");
+        var rom = NdsStreamingInputTests.BuildRom("clip.bik");
+        await File.WriteAllBytesAsync(cartridge, rom, token);
+        Directory.CreateDirectory(aliasedOutput);
+        var alias = Path.Combine(aliasedOutput, "clip.mp4");
+        File.Copy(cartridge, alias);
+
+        var stagedPaths = new List<string>();
+        var command = SfdCommand.Create((staged, directory, _) =>
+        {
+            Assert.Equal(output, directory);
+            Assert.Equal(new byte[] { 11, 12, 13 }, File.ReadAllBytes(staged));
+            stagedPaths.Add(staged);
+            return new SfdConvertResult { Success = true };
+        }, null);
+
+        Assert.Equal(1, await Invoke("../clip.bik", output));
+        Assert.False(Directory.Exists(output));
+        Assert.Equal(1, await Invoke("clip.bik", aliasedOutput));
+        Assert.Empty(stagedPaths);
+        Assert.Equal(rom, await File.ReadAllBytesAsync(alias, token));
+
+        Assert.Equal(0, await Invoke(@".\CLIP.BIK", output));
+        Assert.False(File.Exists(Assert.Single(stagedPaths)));
+        Assert.Equal(rom, await File.ReadAllBytesAsync(cartridge, token));
+
+        Task<int> Invoke(string entry, string destination)
+        {
+            var parsed = command.Parse([cartridge, "--entry", entry, "-o", destination]);
+            Assert.Empty(parsed.Errors);
+            return parsed.InvokeAsync(new InvocationConfiguration { EnableDefaultExceptionHandler = false }, token);
+        }
+    }
+
+    [Fact]
+    public async Task CartridgeBatchChecksAllOutputsBeforeStagingAndConvertsBothMovies()
+    {
+        using var temp = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var cartridge = Path.Combine(temp.Path, "original.nds");
+        var output = Path.Combine(temp.Path, "output");
+        Directory.CreateDirectory(output);
+        var alias = Path.Combine(output, "child.mp4");
+        var rom = NdsStreamingInputTests.BuildRom("clip.bik", "child.bik");
+        await File.WriteAllBytesAsync(cartridge, rom, token);
+        await File.WriteAllBytesAsync(alias, rom, token);
+
+        var converted = new List<(string Stage, byte[] Bytes)>();
+        var command = SfdCommand.Create((stage, destination, _) =>
+        {
+            Assert.Equal(output, destination);
+            converted.Add((stage, File.ReadAllBytes(stage)));
+            return new SfdConvertResult { Success = true };
+        }, null);
+        var parsed = command.Parse([cartridge, "-o", output]);
+        Assert.Empty(parsed.Errors);
+        var invocation = new InvocationConfiguration { EnableDefaultExceptionHandler = false };
+        Assert.Equal(1, await parsed.InvokeAsync(invocation, token));
+        Assert.Empty(converted);
+        Assert.Equal(rom, await File.ReadAllBytesAsync(alias, token));
+
+        File.Delete(alias);
+        Assert.Equal(0, await parsed.InvokeAsync(invocation, token));
+        Assert.Collection(converted,
+            root => Assert.Equal(new byte[] { 11, 12, 13 }, root.Bytes),
+            child => Assert.Equal(new byte[] { 21, 22 }, child.Bytes));
+        Assert.All(converted, movie => Assert.False(File.Exists(movie.Stage)));
+        Assert.Equal(rom, await File.ReadAllBytesAsync(cartridge, token));
     }
 
     private static int Execute(

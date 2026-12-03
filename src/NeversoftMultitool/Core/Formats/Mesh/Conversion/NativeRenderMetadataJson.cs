@@ -207,10 +207,42 @@ internal static class NativeRenderMetadataJson
             case CollisionRenderMetadata collision:
                 result["objectCount"] = collision.ObjectCount;
                 break;
+            case HavokCylinderMetadata cylinder:
+                var shape = cylinder.Shape;
+                result["start"] = new[] { shape.Start.X, shape.Start.Y, shape.Start.Z };
+                result["end"] = new[] { shape.End.X, shape.End.Y, shape.End.Z };
+                result["radialU"] = new[] { shape.RadialU.X, shape.RadialU.Y, shape.RadialU.Z };
+                result["radialV"] = new[] { shape.RadialV.X, shape.RadialV.Y, shape.RadialV.Z };
+                result["radius"] = shape.Radius;
+                result["convexMargin"] = shape.ConvexMargin;
+                break;
+            case HavokSphereMetadata sphere:
+                var center = sphere.Shape.Center;
+                result["center"] = new[] { center.X, center.Y, center.Z };
+                result["radius"] = sphere.Shape.Radius;
+                break;
+            case HavokCapsuleMetadata capsule:
+                var capsuleShape = capsule.Shape;
+                result["start"] = new[] { capsuleShape.Start.X, capsuleShape.Start.Y, capsuleShape.Start.Z };
+                result["end"] = new[] { capsuleShape.End.X, capsuleShape.End.Y, capsuleShape.End.Z };
+                result["radius"] = capsuleShape.Radius;
+                break;
             case CollisionOverlayRenderMetadata collisionOverlay:
                 result["companionName"] = collisionOverlay.CompanionName;
                 result["objectCount"] = collisionOverlay.ObjectCount;
                 result["triangleCount"] = collisionOverlay.TriangleCount;
+                if (collisionOverlay.HavokSpheres.Count > 0)
+                {
+                    result["havokSpheres"] = collisionOverlay.HavokSpheres
+                        .Select(static sourceSphere => ToDictionary(new HavokSphereMetadata(sourceSphere))).ToArray();
+                    result["havokSphereScale"] = collisionOverlay.HavokShapeScale;
+                }
+                if (collisionOverlay.HavokCapsules.Count > 0)
+                {
+                    result["havokCapsules"] = collisionOverlay.HavokCapsules
+                        .Select(static sourceCapsule => ToDictionary(new HavokCapsuleMetadata(sourceCapsule))).ToArray();
+                    result["havokCapsuleScale"] = collisionOverlay.HavokShapeScale;
+                }
                 break;
             case Thps4Ps2CollisionOverlayMetadata thps4Collision:
                 result["structureName"] = thps4Collision.StructureName;

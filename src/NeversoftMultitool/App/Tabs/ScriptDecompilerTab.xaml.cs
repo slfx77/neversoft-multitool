@@ -447,6 +447,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             TrgFileEntry trg => [trg.FileName, trg.FilePath, trg.VersionDisplay, trg.NodeCountDisplay],
             QbFileEntry qb => [qb.FileName, qb.FilePath, qb.VersionDisplay, qb.NodeCountDisplay],
             GbcThps1ScriptFileEntry gbc => [gbc.FileName, gbc.FilePath, gbc.VersionDisplay, gbc.NodeCountDisplay],
+            GbcThps2ScriptFileEntry gbc => [gbc.FileName, gbc.FilePath, gbc.VersionDisplay, gbc.NodeCountDisplay],
             _ => Array.Empty<string?>()
         };
     }
@@ -461,6 +462,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             TrgNodeEntry trg => [trg.IndexDisplay, trg.TypeDisplay, trg.SummaryDisplay],
             QbItemEntry qb => [qb.IndexDisplay, qb.TypeDisplay, qb.SummaryDisplay],
             GbcThps1ScriptProgramEntry gbc => [gbc.IndexDisplay, gbc.TypeDisplay, gbc.SummaryDisplay],
+            GbcThps2ScriptProgramEntry gbc => [gbc.IndexDisplay, gbc.TypeDisplay, gbc.SummaryDisplay],
             _ => Array.Empty<string?>()
         };
     }
@@ -815,7 +817,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             {
                 return null;
             }
-            if (ScriptAssetParser.ClassifyLooseFileName(Path.GetFileName(path)) is null)
+            if (!ScriptAssetParser.IsCandidateLooseFileName(Path.GetFileName(path)))
             {
                 status.SetStatusResource("Status.ScriptUnsupportedSuffix", Path.GetFileName(path));
                 return null;
@@ -955,7 +957,8 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
                 {
                     token.ThrowIfCancellationRequested();
                     var entry = CreateEntryWithMetadata(asset, token);
-                    if (entry is not GbcThps1ScriptFileEntry { CachedParsedFile: null })
+                    if (entry is not (GbcThps1ScriptFileEntry { CachedParsedFile: null }
+                        or GbcThps2ScriptFileEntry { CachedParsedFile: null }))
                     {
                         loaded.Add(entry);
                     }
@@ -1046,6 +1049,14 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             Reference = asset.Reference,
             ByteLength = asset.ByteLength
         },
+        ScriptAssetKind.GbcThps2 => new GbcThps2ScriptFileEntry
+        {
+            FileName = asset.Source.EntryName,
+            FilePath = asset.Source.DisplayName,
+            Source = asset.Source,
+            Reference = asset.Reference,
+            ByteLength = asset.ByteLength
+        },
         _ => throw new ArgumentOutOfRangeException(nameof(asset), asset.Kind, "Unknown script asset kind.")
     };
 
@@ -1070,6 +1081,9 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
                 break;
             case GbcThps1ScriptFileEntry gbcEntry:
                 gbcEntry.ReadCatalog(cancellationToken);
+                break;
+            case GbcThps2ScriptFileEntry frameEntry:
+                frameEntry.ReadCatalog(cancellationToken);
                 break;
         }
     }
@@ -1199,7 +1213,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         _nodeFilter.ReplaceItems([]);
         LiveText.Bind(NodesPlaceholderText, TextBlock.TextProperty, "Script.Detail.SelectFile");
         NodesPlaceholderText.Visibility = Visibility.Visible;
-        if (selected is not (TrgFileEntry or QbFileEntry or GbcThps1ScriptFileEntry))
+        if (selected is not (TrgFileEntry or QbFileEntry or GbcThps1ScriptFileEntry or GbcThps2ScriptFileEntry))
         {
             details.Cancel();
             ShowDetailStatus("UI.ClickOnAnEntryToPreview");
@@ -1274,6 +1288,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             TrgNodeEntry trg => trg.NodeIndex,
             QbItemEntry qb => qb.ItemIndex,
             GbcThps1ScriptProgramEntry gbc => gbc.ItemIndex,
+            GbcThps2ScriptProgramEntry gbc => gbc.ItemIndex,
             _ => -1
         };
         if (index < 0)
@@ -1335,6 +1350,13 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
                 var catalog = gbc.ReadCatalog(cancellationToken);
                 children = catalog.Programs.Select(program => (IListEntry)new GbcThps1ScriptProgramEntry { Program = program }).ToList();
                 adapter = new ScriptDocumentAdapter(snapshot, snapshot.Generation, file.Reference, catalog, cancellationToken);
+                break;
+            case GbcThps2ScriptFileEntry thps2:
+                var framePrograms = thps2.ReadCatalog(cancellationToken);
+                children = framePrograms.Programs
+                    .Select(static program => (IListEntry)new GbcThps2ScriptProgramEntry { Program = program }).ToList();
+                adapter = new ScriptDocumentAdapter(snapshot, snapshot.Generation, file.Reference, framePrograms,
+                    cancellationToken);
                 break;
             default:
                 throw new ArgumentException("Unsupported script row.", nameof(file));

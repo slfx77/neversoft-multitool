@@ -31,6 +31,14 @@ internal static class SkaterMeshCommand
         {
             Description = CliHelp.Get("CLI.MeshSkater.ListGbaAnimations")
         };
+        var ndsAnimation = new Option<int?>("--nds-animation")
+        {
+            Description = CliHelp.Get("CLI.MeshSkater.NdsAnimation")
+        };
+        var listNdsAnimations = new Option<bool>("--list-nds-animations")
+        {
+            Description = CliHelp.Get("CLI.MeshSkater.ListNdsAnimations")
+        };
         var shopAnimation = new Option<string?>("--shop-animation")
         {
             Description = CliHelp.Get("CLI.MeshSkater.ShopAnimation")
@@ -52,6 +60,8 @@ internal static class SkaterMeshCommand
         command.Options.Add(blender);
         command.Options.Add(gbaAnimation);
         command.Options.Add(listGbaAnimations);
+        command.Options.Add(ndsAnimation);
+        command.Options.Add(listNdsAnimations);
         command.Options.Add(shopAnimation);
         command.Options.Add(listShopAnimations);
         command.SetAction((parsed, token) =>
@@ -59,7 +69,8 @@ internal static class SkaterMeshCommand
             using var localization = CliHelp.Use(catalog);
             var options = new ExportOptions(parsed.GetValue(destination)!, parsed.GetValue(format),
                 parsed.GetValue(blender), parsed.GetValue(gbaAnimation), parsed.GetValue(listGbaAnimations),
-                parsed.GetValue(shopAnimation), parsed.GetValue(listShopAnimations));
+                parsed.GetValue(shopAnimation), parsed.GetValue(listShopAnimations),
+                parsed.GetValue(ndsAnimation), parsed.GetValue(listNdsAnimations));
             return Task.FromResult(Export(parsed.GetValue(profile)!, parsed.GetValue(id), options,
                 parsed.InvocationConfiguration, token));
         });
@@ -82,9 +93,9 @@ internal static class SkaterMeshCommand
 
     internal static IReadOnlyList<PspRemixSkaterPortraits.Actor>? ReadPspRoster(string input, CancellationToken token)
     {
-        if (PspRemixSkaterPortraits.FindOwner(input) is { } remix)
+        if (PspRemixSkaterPortraits.ReadInstall(input, token) is { } remix)
         {
-            return PspRemixSkaterPortraits.ReadOwner(remix, token);
+            return remix;
         }
 
         var project8 = PspProject8SkaterPortraits.ReadInstall(input, token, includePosedPortrait: true);
@@ -105,12 +116,14 @@ internal static class SkaterMeshCommand
     }
 
     private sealed record ExportOptions(string Destination, string? Format, string? Blender,
-        int? GbaAnimation, bool ListGbaAnimations, string? ShopAnimation, bool ListShopAnimations);
+        int? GbaAnimation, bool ListGbaAnimations, string? ShopAnimation, bool ListShopAnimations,
+        int? NdsAnimation, bool ListNdsAnimations);
 
     private static int Export(string profile, string? id, ExportOptions options,
         InvocationConfiguration invocation, CancellationToken token)
     {
-        var (destination, format, blender, gbaAnimation, listGbaAnimations, shopAnimation, listShopAnimations) = options;
+        var (destination, format, blender, gbaAnimation, listGbaAnimations, shopAnimation, listShopAnimations,
+            ndsAnimation, listNdsAnimations) = options;
         if (id is not null && !MeshRenderCommand.IsValidSkaterId(id))
         {
             invocation.Error.WriteLine(CliHelp.Get("CLI.Console.MeshRender.InvalidSkaterId"));
@@ -124,6 +137,13 @@ internal static class SkaterMeshCommand
         try
         {
             token.ThrowIfCancellationRequested();
+            if (ndsAnimation.HasValue || listNdsAnimations)
+            {
+                NdsSkaterExportCommand.RunAnimation(profile, id, ndsAnimation, listNdsAnimations,
+                    gbaAnimation.HasValue || listGbaAnimations || shopAnimation is not null || listShopAnimations,
+                    invocation.Output, Write, token);
+                return 0;
+            }
             if (shopAnimation is not null || listShopAnimations)
             {
                 if (id is null)
@@ -290,7 +310,8 @@ internal static class SkaterMeshCommand
                     CancellationToken = token
                 });
             }
-            else if (NdsSkaterExportCommand.TryRun(profile, id, invocation.Output, Write, token) ||
+            else if (NgageSkaterExportCommand.TryRun(profile, id, invocation.Output, WriteExport, token) ||
+                     NdsSkaterExportCommand.TryRun(profile, id, invocation.Output, Write, token) ||
                      GbaSkaterExportCommand.TryRun(profile, id, invocation.Output, Write, token))
             {
                 return 0;
@@ -313,7 +334,7 @@ internal static class SkaterMeshCommand
 
         void WriteExport(MeshImportRequest request, IReadOnlyList<string?>? protectedSourcePaths)
         {
-            var stem = request.Thps4PcShopClip is not null ? request.OutputStem :
+            var stem = request.Thps4PcShopClip is not null || request.NdsSkaterClipIndex.HasValue ? request.OutputStem :
                 request.Thps4Ps2Skater?.Entry.Id ?? request.Thps4PcSkater?.Id
                 ?? request.Thug2Skater?.Profile.Id ?? request.ThawXenSkater?.Id ?? request.P8Skater?.Id
                 ?? request.NdsSkater?.Id ?? request.PspRemixSkater?.Id

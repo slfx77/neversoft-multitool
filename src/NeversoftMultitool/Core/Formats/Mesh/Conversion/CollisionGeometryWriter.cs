@@ -8,6 +8,9 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// </summary>
 internal static class CollisionGeometryWriter
 {
+    internal const string OverlayName = "collision_overlay";
+    internal static Vector4 OverlayColor => new(1f, 0.28f, 0.04f, 0.38f);
+
     public static void PopulateCollision(
         ModelDocument document,
         ColScene scene,
@@ -22,7 +25,7 @@ internal static class CollisionGeometryWriter
 
         cancellationToken.ThrowIfCancellationRequested();
         var materialIndex = document.Materials.Count;
-        var name = asOverlay ? "collision_overlay" : "collision";
+        var name = asOverlay ? OverlayName : "collision";
         var mesh = new ModelMesh { Name = name };
         var vertices = new List<ModelVertex>();
         var indices = new List<int>();
@@ -58,9 +61,7 @@ internal static class CollisionGeometryWriter
         document.Materials.Add(new RenderMaterial
         {
             Name = name,
-            BaseColor = asOverlay
-                ? new Vector4(1f, 0.28f, 0.04f, 0.38f)
-                : new Vector4(0.7f, 0.7f, 0.7f, 1f),
+            BaseColor = asOverlay ? OverlayColor : new Vector4(0.7f, 0.7f, 0.7f, 1f),
             AlphaMode = asOverlay ? ModelAlphaMode.Blend : ModelAlphaMode.Opaque,
             DoubleSided = true,
             Unlit = true

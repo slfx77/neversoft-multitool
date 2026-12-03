@@ -56,13 +56,23 @@ internal static class ScriptAssetParser
         return HasScriptSuffix(name, ".trg") ? ScriptAssetKind.Trg : null;
     }
 
-    /// <summary>Classifies loose script candidates. A GBC candidate requires retail identity verification during parsing.</summary>
-    internal static ScriptAssetKind? ClassifyLooseFileName(string name) =>
-        ClassifyEntryName(name) ?? (name.EndsWith(".gbc", StringComparison.OrdinalIgnoreCase) ? ScriptAssetKind.GbcThps1 : null);
+    /// <summary>Recognizes candidate suffixes before the scanner identifies the cartridge title.</summary>
+    internal static bool IsCandidateLooseFileName(string name) => ClassifyEntryName(name) is not null || IsGbcFileName(name);
+
+    internal static bool IsGbcFileName(string name) => name.EndsWith(".gbc", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Reads the original THPS1 GBC program catalog from the exact retail cartridge.</summary>
     internal static GbcThps1SpriteProgramCatalog ParseGbcThps1(AssetSource source, CancellationToken cancellationToken) =>
         GbcThps1ProgramListing.Read(source, cancellationToken);
+
+    /// <summary>Reads the original THPS2 GBC short frame programs from the exact retail cartridge.</summary>
+    internal static GbcThps2FrameProgramCatalog ParseGbcThps2(AssetSource source, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var rom = source.OpenRead(cancellationToken);
+        return GbcThps2FrameProgramCatalog.LoadFrom(rom, cancellationToken);
+    }
 
     /// <summary>Retains the QB entry point for callers without a cancellable operation.</summary>
     /// <param name="source">The borrowed script input and original entry identity.</param>

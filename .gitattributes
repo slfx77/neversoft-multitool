@@ -4,3 +4,12 @@ LICENSES/nuget/spectre.console*/** -text
 LICENSES/nuget/system.commandline/** -text
 LICENSES/nuget/system.io.hashing/** -text
 LICENSES/nuget/system.numerics.tensors/** -text
+
+# Keep retail evidence and test data out of generated source archives.
+tools/safedisc export-ignore
+tests/NeversoftMultitool.Tests/GoldenFiles export-ignore
+tests/NeversoftMultitool.Tests/TestData export-ignore
+
+# Keep the optional PCSX2-derived VU research tools in development checkouts.
+/tools/reverse-engineering/ps2/vu_disasm.py export-ignore
+/tools/reverse-engineering/ps2/vu1_disasm.py export-ignore

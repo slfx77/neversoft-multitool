@@ -368,27 +368,79 @@ public static class NdsLevelEntities
     /// <summary>Sk8land's named spawn lookup uses the label (tag 13) and a fixed-point world position (tag 7).</summary>
     internal static (int X, int Y, int Z)? FindSk8landSpawn(ReadOnlySpan<byte> data, string label)
     {
-        if (!TryReadRecords(data, out var records, out var pool)) return null;
-        (int, int, int)? result = null;
+        return FindSpawn(data, label, labelTag: 13, positionTag: 7) is { } spawn
+            ? (spawn.X, spawn.Y, spawn.Z)
+            : null;
+    }
+
+    /// <summary>Downhill Jam's named spawn record stores its yaw in degrees as a literal property value.</summary>
+    internal static (int X, int Y, int Z, int Yaw)? FindDownhillJamSpawn(ReadOnlySpan<byte> data, string label)
+    {
+        return FindSpawn(data, label, labelTag: 16, positionTag: 10, yawTag: 19);
+    }
+
+    /// <summary>Proving Ground's menu reads the relative label and position, and a literal yaw in degrees.</summary>
+    internal static (int X, int Y, int Z, int Yaw)? FindProvingGroundSpawn(ReadOnlySpan<byte> data, string label)
+    {
+        return FindSpawn(data, label, labelTag: 9, positionTag: 4, yawTag: 12);
+    }
+
+    private static (int X, int Y, int Z, int Yaw)? FindSpawn(
+        ReadOnlySpan<byte> data, string label, uint labelTag, uint positionTag, uint? yawTag = null)
+    {
+        if (!TryReadRecords(data, out var records, out var pool))
+        {
+            return null;
+        }
+
+        (int, int, int, int)? result = null;
         foreach (var record in records)
         {
             var named = false;
             int? positionAt = null;
+            var yaw = 0;
+            var yawCount = 0;
             foreach (var (tag, value, at) in record)
             {
+                if (tag == yawTag)
+                {
+                    yaw = value;
+                    yawCount++;
+                    continue;
+                }
+
                 var target = (long)at + value;
-                if (target < pool || target >= data.Length) continue;
-                if (tag == 13 && TryReadString(data, (int)target, out var text))
+                if (target < pool || target >= data.Length)
+                {
+                    continue;
+                }
+
+                if (tag == labelTag && TryReadString(data, (int)target, out var text))
+                {
                     named = text.Equals(label, StringComparison.Ordinal);
-                if (tag == 7 && target <= data.Length - 12)
+                }
+
+                if (tag == positionTag && target <= data.Length - 12)
+                {
                     positionAt = (int)target;
+                }
             }
-            if (!named) continue;
-            if (positionAt is not { } pos || result is not null) return null;
+
+            if (!named)
+            {
+                continue;
+            }
+
+            if (positionAt is not { } pos || result is not null || (yawTag.HasValue && yawCount != 1))
+            {
+                return null;
+            }
+
             result = (BinaryPrimitives.ReadInt32LittleEndian(data[pos..]),
                 BinaryPrimitives.ReadInt32LittleEndian(data[(pos + 4)..]),
-                BinaryPrimitives.ReadInt32LittleEndian(data[(pos + 8)..]));
+                BinaryPrimitives.ReadInt32LittleEndian(data[(pos + 8)..]), yaw);
         }
+
         return result;
     }
 

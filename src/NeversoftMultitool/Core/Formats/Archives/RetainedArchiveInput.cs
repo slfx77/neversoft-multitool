@@ -9,7 +9,7 @@ namespace NeversoftMultitool.Core.Formats.Archives;
 /// <remarks>
 ///     Shared owns reference counting and retryable stream retirement. This adapter only serializes cursor use;
 ///     PAK preparation retains its existing decoded wrapper once; CUT and NDS keep one bounded private snapshot after
-    ///     retiring its original source. No reader borrows another browser's source.
+///     retiring its original source. No reader borrows another browser's source.
 ///     Callers retain failed disposal for retry.
 /// </remarks>
 internal sealed class RetainedArchiveInput : IAsyncDisposable
@@ -38,14 +38,15 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     private IReadOnlyList<(string Path, Stream Source)>? _companionSources;
     private IReadOnlyList<ArchiveEntry>? _entries;
     private bool _pakCompanionDiscoveryPending;
-    private bool _hasPakCompanion;
+    // The selected slot belongs to _owner along with the other retained resources.
+    private int _pakCompanionIndex;
     private bool _closing;
 
     /// <summary>Takes the readable, seekable stream after validating its naming path and capabilities.</summary>
     /// <param name="source">Owned only when construction succeeds; never reopened by path.</param>
     /// <param name="inputPath">Original naming and diagnostic path, independent of cursor ownership.</param>
     /// <param name="format">One of the supported ZIP, JAR, plain/compressed PRE, PKR, BON, DDX, DTRZ, J2ME, JAMDAT, CUT, NDS, Zodiac, WAD or PAK readers.</param>
-    /// <param name="companions">Required ordered WAD indexes or the optional selected PAK companion.</param>
+    /// <param name="companions">Required ordered WAD indexes or PAK companion candidates.</param>
     /// <param name="openJamdatCompanion">Optional original JAMDAT companion opener; captured holders never reopen a successful acquisition.</param>
     internal RetainedArchiveInput(Stream source, string inputPath, ArchiveExtractionFormat format,
         IReadOnlyList<RetainedArchiveCompanion>? companions = null, Func<string, Stream>? openJamdatCompanion = null)
@@ -89,7 +90,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         }
         else if (format == ArchiveExtractionFormat.Pak)
         {
-            if (companions is { Count: > 1 })
+            if (!discoverPakCompanion && companions is { Count: > 1 })
             {
                 throw new ArgumentException("A retained PAK accepts only its selected PAB or MPK companion.", nameof(companions));
             }
@@ -140,7 +141,8 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
             ? Array.Empty<string>()
             : Array.AsReadOnly(_companions.Select(companion => companion.Path).ToArray());
         _pakCompanionDiscoveryPending = discoverPakCompanion;
-        _hasPakCompanion = format == ArchiveExtractionFormat.Pak && !discoverPakCompanion && _companions.Length != 0;
+        _pakCompanionIndex = format == ArchiveExtractionFormat.Pak && !discoverPakCompanion && _companions.Length > 0
+            ? 0 : -1;
         _owner = new MediaInputOwner(resources);
         _source = source;
         InputPath = inputPath;
@@ -178,7 +180,8 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         }
         else if (format == ArchiveExtractionFormat.Pak)
         {
-            companions = [new RetainedArchiveCompanion(PakArchive.GetPabPath(path))];
+            companions = PakArchive.GetCompanionCandidates(path)
+                .Select(static candidate => new RetainedArchiveCompanion(candidate)).ToArray();
         }
         cancellationToken.ThrowIfCancellationRequested();
         var source = File.OpenRead(path);
@@ -337,7 +340,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
                 ArchiveExtractionFormat.Nds => NdsRomArchive.GetFileList(PrepareSnapshot(token)),
                 ArchiveExtractionFormat.Zodiac => ZodiacArchive.GetFileList(_source),
                 ArchiveExtractionFormat.Wad => WadArchive.GetFileList(_source, InputPath, OpenCompanions(token), token),
-                ArchiveExtractionFormat.Pak => PakArchive.GetFileList(PreparePak(), _hasPakCompanion),
+                ArchiveExtractionFormat.Pak => PakArchive.GetFileList(PreparePak(), _pakCompanionIndex >= 0),
                 _ => throw new InvalidOperationException("Unsupported retained archive reader.")
             };
             token.ThrowIfCancellationRequested();
@@ -447,7 +450,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
                     token.ThrowIfCancellationRequested();
                     if (Entries.Count != 0)
                     {
-                        var companion = _hasPakCompanion ? _companions[0].Open(token) : null;
+                        var companion = _pakCompanionIndex >= 0 ? _companions[_pakCompanionIndex].Open(token) : null;
                         PakArchive.ExtractFiles(PreparePak(), companion, outputDirectory, progress, token);
                     }
                     break;
@@ -545,18 +548,16 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     }
 
     /// <summary>Captures optional PAB/MPK presence once without opening or decoding the companion.</summary>
-    /// <remarks>The candidate holder is already owned, including when metadata discovery throws.</remarks>
+    /// <remarks>Candidate holders are already owned, including when metadata discovery throws.</remarks>
     private void CapturePakCompanion()
     {
         if (!_pakCompanionDiscoveryPending)
         {
             return;
         }
-        var path = _companions[0].Path;
-        var selected = File.Exists(path) && new FileInfo(path).Length > 32;
-        var paths = selected ? Array.AsReadOnly(new[] { path }) : (IReadOnlyList<string>)Array.Empty<string>();
-        _hasPakCompanion = selected;
-        CompanionPaths = paths;
+        _pakCompanionIndex = Array.FindIndex(_companions, static candidate => PakArchive.HasCompanionData(candidate.Path));
+        CompanionPaths = _pakCompanionIndex >= 0
+            ? Array.AsReadOnly(new[] { _companions[_pakCompanionIndex].Path }) : Array.Empty<string>();
         _pakCompanionDiscoveryPending = false;
     }
 

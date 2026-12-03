@@ -21,4 +21,7 @@ internal sealed record ScriptExportRequest(AssetSource Source, ScriptAssetKind K
 
     /// <summary>An existing THPS1 GBC catalog captured before execution, borrowed read-only for this export.</summary>
     public GbcThps1SpriteProgramCatalog? ParsedGbcThps1 { get; init; }
+
+    /// <summary>An existing THPS2 GBC catalog captured before execution, borrowed read-only for this export.</summary>
+    public GbcThps2FrameProgramCatalog? ParsedGbcThps2 { get; init; }
 }

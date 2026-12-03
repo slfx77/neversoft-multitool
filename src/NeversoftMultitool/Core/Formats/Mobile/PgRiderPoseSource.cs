@@ -12,13 +12,12 @@ internal sealed class PgRiderPoseSource : IJ2meRiderPoseSource
     private readonly PgPoseRenderProfile _profile;
     private readonly PgBodyClip[] _clips;
     private readonly int?[] _firstPhases;
-    private readonly string? _protectedPath;
 
     private PgRiderPoseSource(PgBodyFile file, string? protectedPath, CancellationToken token)
     {
         _data = file.Data;
         _profile = PgPoseRenderProfiles.Find(file);
-        _protectedPath = protectedPath;
+        ClipExportSourcePaths = protectedPath is null ? null : [protectedPath];
         // Separate logical clip IDs may share a record but have different component-order transitions.
         var byOffset = _data.Clips.ToDictionary(clip => clip.Offset);
         _clips = _data.ClipOffsets.Select(offset => byOffset[offset]).ToArray();
@@ -42,6 +41,7 @@ internal sealed class PgRiderPoseSource : IJ2meRiderPoseSource
     public IReadOnlyList<int> ClipIds { get; }
     public int DefaultClipId { get; }
     public int DefaultPhase => _firstPhases[DefaultClipId]!.Value;
+    public IReadOnlyList<string?>? ClipExportSourcePaths { get; }
 
     internal static PgRiderPoseSource Open(AssetSource package, string expectedPackageHash, CancellationToken token = default)
     {
@@ -86,6 +86,6 @@ internal sealed class PgRiderPoseSource : IJ2meRiderPoseSource
     }
 
     public void SavePng(string path, DecodedImage image, CancellationToken token = default) =>
-        TransactionalOutputFile.WriteTransactionally(path, [_protectedPath],
+        TransactionalOutputFile.WriteTransactionally(path, ClipExportSourcePaths ?? [],
             temporary => File.WriteAllBytes(temporary, PngExporter.Encode(image, token)), token);
 }

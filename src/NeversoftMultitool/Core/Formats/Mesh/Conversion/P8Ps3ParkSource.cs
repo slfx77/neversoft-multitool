@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using System.Diagnostics.CodeAnalysis;
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -17,8 +18,22 @@ internal sealed class P8Ps3ParkSource : IDisposable
         new("Z_Skateshop", "z_skateshop", 0x7EA7357B, 0x687DD86F, 0, 0x3C828389, 0x1CD4C0A7, ".mdl.ps3")
         {
             ParkResources = new(0xCFBCDC3D, 0x7B114039, 0xAE539DAF)
-        }
+        },
+        CreateProfile("Cartoon", "z_cartoon", 0x7DD3D71D, 0xDA12D34F, 0x6EBF4F4B, 0xBBFD92DD),
+        CreateProfile("Capitol", "z_center", 0x5080FDAF, 0xF741F9FD, 0x43EC65F9, 0x96AEB86F),
+        CreateProfile("Factory", "z_factory", 0xA33AA75F, 0x04FBA30D, 0xB0563F09, 0x6514E29F),
+        CreateProfile("Funpark", "z_funpark", 0x8D0D01D2, 0x2ACC0580, 0x9E619984, 0x4B234412),
+        CreateProfile("Suburbia", "z_houses", 0x9E077C42, 0x39C67810, 0x8D6BE414, 0x58293982),
+        CreateProfile("City Park", "z_citypark", 0xF8F44D9B, 0x5F3549C9, 0xEB98D5CD, 0x3EDA085B),
+        CreateProfile("School (Exterior)", "z_outschool", 0x2D68C9E0, 0x8AA9CDB2, 0x3E0451B6, 0xEB468C20)
     ];
+
+    private static Ps3ParkPackage.Profile CreateProfile(string name, string zone, uint scene, uint textures,
+        uint geometryVram, uint textureVram) =>
+        new(name, zone, 0x7EA7357B, scene, 0, 0x3C828389, 0x1CD4C0A7, ".mdl.ps3")
+        {
+            ParkResources = new(textures, geometryVram, textureVram)
+        };
 
     private readonly Ps3ParkPackage _resources;
 
@@ -32,10 +47,15 @@ internal sealed class P8Ps3ParkSource : IDisposable
     internal string ParkName { get; }
     internal string Zone { get; }
     internal AssetSource Main => _resources.Main;
+    internal ArchiveAssetSource OriginalMain => _resources.OriginalMain;
     internal AssetSource GeometryVram => _resources.GeometryVram;
     internal AssetSource Textures => _resources.Textures;
     internal AssetSource TextureVram => _resources.TextureVram
         ?? throw new InvalidDataException("Project 8 PS3 requires the original texture VRAM.");
+
+    internal MeshChecksumTextureResolver LoadTextures(XbxScene.XbxScene scene, CancellationToken token) =>
+        NextGenSkinTextures.ReadParkWithWaterCubes(Textures, TextureVram, scene.Materials,
+            static material => P8Ps3WaterInputs.From(material)?.CubeChecksum, token);
 
     internal static string? FindPrimaryPackage(string input) => ResolvePackages(input)
         .Select(static park => park.Package).FirstOrDefault();

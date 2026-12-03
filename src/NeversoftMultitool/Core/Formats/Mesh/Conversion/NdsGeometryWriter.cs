@@ -252,7 +252,7 @@ internal static class NdsGeometryWriter
         byte[] rgba;
         try
         {
-            rgba = NdsTextureDecoder.Decode(entry, texels);
+            rgba = NdsTextureDecoder.DecodeGx(entry, texels);
         }
         catch (InvalidDataException)
         {

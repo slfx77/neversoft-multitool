@@ -21,6 +21,9 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     /// <remarks>Preview and independent captures retain this delegate without invoking it before native preparation.</remarks>
     public Func<INativeSceneDrawRoute>? DrawRouteFactory { get; init; }
 
+    /// <summary>Original texture bindings required by the application draw route for this scene.</summary>
+    internal NativeSceneTextureDeclarations? ApplicationTextures { get; init; }
+
     /// <summary>The same output color domain used by the native preview and its independent captures.</summary>
     public NativeSceneColorDomain ColorDomain { get; init; }
 
@@ -52,6 +55,9 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     /// <summary>Owned original parser output retained only when compatibility or capture may need a lazy GLB.</summary>
     public ModelDocument? SourceDocument { get; init; }
 
+    /// <summary>Rebuilds an animated compatibility document under the current preview's existing source lease.</summary>
+    internal Func<CancellationToken, ModelDocument>? ReadAnimatedCompatibilityDocument { get; init; }
+
     internal GbaSkaterPortrait? GbaPortrait => GbaSkaterPortrait.FromSource(SourceDocument?.NativeSource);
     internal NdsSkaterPortrait? NdsPortrait => (SourceDocument?.NativeSource as NdsSkaterNativeSource)?.Portrait;
 
@@ -67,6 +73,9 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
 
     /// <summary>Requests placed-DDM capability admission before lazily encoding a compatibility preview.</summary>
     public bool NativeWorldCandidate { get; init; }
+
+    /// <summary>Original PS2 frame data prepared for the native Levels renderer.</summary>
+    internal Ps2LevelPreviewSource? Ps2Level { get; init; }
 
     /// <summary>The explicit capability reason for keeping the compatibility renderer.</summary>
     public string? UnsupportedReason { get; init; }

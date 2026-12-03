@@ -1,32 +1,12 @@
 # SPDX-License-Identifier: 0BSD
 """Pack editable console shader inputs alongside the connected surface."""
 import os
-import tempfile
+import runpy
 
 import bpy
 
 
-def _packed_image(data, name):
-    # The source PNG already contains decoded channel bytes. Packing that PNG directly
-    # avoids Blender's display transform, generated-image encoding and alpha synthesis.
-    fd, path = tempfile.mkstemp(prefix="nmt-source-image-", suffix=".png")
-    try:
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(data)
-        image = bpy.data.images.load(path, check_existing=False)
-        image.name = name
-        image.colorspace_settings.name = "Non-Color"
-        image.alpha_mode = "CHANNEL_PACKED"
-        try:
-            image.pack(data=data, data_len=len(data))
-        except (TypeError, AttributeError):
-            image.pack()
-        if image.packed_file is None:
-            raise RuntimeError(f"Could not retain the source PNG for {name}")
-        image.filepath = "//" + name + ".png"
-        return image
-    finally:
-        os.remove(path)
+_packed_image = runpy.run_path(os.path.join(os.path.dirname(__file__), "source_channel_image.py"))["pack"]
 
 
 def retain_water_inputs(material, source, read_bytes):
@@ -38,9 +18,58 @@ def retain_water_inputs(material, source, read_bytes):
                    "WaterCubeRefraction | PS3 source images (mip 0)")
 
 
+def retain_project8_water_inputs(material, source, read_bytes, image_cache):
+    template = source["Template"]
+    material["Project 8 Water Parameters"] = source["Parameters"]
+    frame = _sampler_frame(material, source, read_bytes, template, source["ShaderChecksum"],
+                           f"Project 8 PS3 | {template} | source images (mip 0)", image_cache=image_cache)
+    if source["RequiresRippleTexture"]:
+        frame["runtime_ripple_texture"] = "g_sampWaterRippleMap"
+        frame["runtime_ripple_texture_unit"] = 12
+    return frame
+
+
 def retain_skin_layers(material, source, read_bytes):
-    _sampler_frame(material, source, read_bytes, "SkinShader_VertexColor_Pass1_Pass2_Pass3", "E577E1E5",
-                   "PS3 diffuse layers | source channels (mip 0)")
+    frame = _sampler_frame(material, source, read_bytes, "SkinShader_VertexColor_Pass1_Pass2_Pass3", "E577E1E5",
+                           "PS3 diffuse layers | source channels (mip 0)")
+    tiling = source.get("Pass3Tiling")
+    if tiling is None:
+        return
+
+    tree = material.node_tree
+    nodes = tree.nodes
+    pass3 = next((node for node in nodes if node.parent == frame and node.bl_idname == "ShaderNodeTexImage"
+                  and node.get("texture_unit") == 5 and node.get("uv_input") == 0), None)
+    if pass3 is None or pass3.image is None:
+        return
+
+    active = nodes.active
+
+    def add(kind, label, x, y):
+        node = nodes.new(kind)
+        node.parent = frame
+        node.name = node.label = label
+        node.location = (x, y)
+        node.select = False
+        return node
+
+    uv = add("ShaderNodeUVMap", "Pass 3 UV0", 0, -330)
+    uv.uv_map = "UVMap"
+    scale = add("ShaderNodeVectorMath", "m_psPass3Tiling", 270, -330)
+    scale.operation = "SCALE"
+    scale.inputs["Scale"].default_value = tiling
+    tree.links.new(uv.outputs["UV"], scale.inputs[0])
+    tree.links.new(scale.outputs["Vector"], pass3.inputs["Vector"])
+
+    bias = add("ShaderNodeVectorMath", "Pass 3 RGB + 0.5", 820, 0)
+    bias.operation = "ADD"
+    bias.inputs[1].default_value = (0.5, 0.5, 0.5)
+    tree.links.new(pass3.outputs["Color"], bias.inputs[0])
+    squared = add("ShaderNodeVectorMath", "Pass 3 RGB modifier", 1070, 0)
+    squared.operation = "MULTIPLY"
+    tree.links.new(bias.outputs["Vector"], squared.inputs[0])
+    tree.links.new(bias.outputs["Vector"], squared.inputs[1])
+    nodes.active = active
 
 
 def retain_p8_ps3_terrain_lighting(material, source, read_bytes, image_cache):
@@ -71,6 +100,48 @@ def retain_p8_ps3_terrain_lighting(material, source, read_bytes, image_cache):
     tree.links.new(samplers[5].outputs["Color"], lighting.inputs[0])
     tree.links.new(shadow_floor.outputs["Vector"], lighting.inputs[1])
     tree.nodes.active = active
+
+
+def apply_p8_ps3_light(tree, texture, base_color, color_layer):
+    """Preserve the native viewer's additive inspection projection as an editable surface."""
+    def add(kind, label, x, y):
+        node = tree.nodes.new(kind)
+        node.label = label
+        node.location = (x, y)
+        return node
+
+    texture.location = (0, 200)
+    vertex = add("ShaderNodeVertexColor", "Authored vertex color", 0, -160)
+    vertex.layer_name = color_layer
+    rgb = add("ShaderNodeVectorMath", "Diffuse × vertex RGB", 220, 220)
+    rgb.operation = "MULTIPLY"
+    tree.links.new(texture.outputs["Color"], rgb.inputs[0])
+    tree.links.new(vertex.outputs["Color"], rgb.inputs[1])
+    tint = add("ShaderNodeVectorMath", "Diffuse tint", 430, 220)
+    tint.operation = "MULTIPLY"
+    tint.inputs[1].default_value = base_color[:3]
+    tree.links.new(rgb.outputs["Vector"], tint.inputs[0])
+
+    alpha = add("ShaderNodeMath", "Texture × vertex alpha", 220, -100)
+    alpha.operation = "MULTIPLY"
+    tree.links.new(texture.outputs["Alpha"], alpha.inputs[0])
+    tree.links.new(vertex.outputs["Alpha"], alpha.inputs[1])
+    strength = add("ShaderNodeMath", "Material alpha", 430, -100)
+    strength.operation = "MULTIPLY"
+    strength.use_clamp = True
+    strength.inputs[1].default_value = base_color[3]
+    tree.links.new(alpha.outputs["Value"], strength.inputs[0])
+    emission = add("ShaderNodeEmission", "Source light", 640, 200)
+    tree.links.new(tint.outputs["Vector"], emission.inputs["Color"])
+    tree.links.new(strength.outputs["Value"], emission.inputs["Strength"])
+
+    backdrop = add("ShaderNodeBsdfTransparent", "Background transmission", 640, -100)
+    backdrop.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+    composite = add("ShaderNodeAddShader", "Add source light", 850, 140)
+    tree.links.new(backdrop.outputs["BSDF"], composite.inputs[0])
+    tree.links.new(emission.outputs["Emission"], composite.inputs[1])
+    output = add("ShaderNodeOutputMaterial", "Surface", 1060, 140)
+    tree.links.new(composite.outputs["Shader"], output.inputs["Surface"])
 
 
 def retain_p8_xen_vertex_color(material, source, read_bytes, image_cache, color_layer):

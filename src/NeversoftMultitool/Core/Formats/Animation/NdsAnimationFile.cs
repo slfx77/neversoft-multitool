@@ -43,7 +43,7 @@ public sealed class NdsAnimationFile
     private const int RotationKeySize = 12;
     private const int VectorKeySize = 16;
 
-    private NdsAnimationFile(int frames,
+    internal NdsAnimationFile(int frames,
         NdsAnimationKey[][] rotations, NdsAnimationKey[][] translations, NdsAnimationKey[][] scales)
     {
         Frames = frames;

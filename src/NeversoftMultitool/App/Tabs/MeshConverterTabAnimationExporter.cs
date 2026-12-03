@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats.Animation;
+using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.BinaryIO;
 using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.Media.Models;
@@ -56,7 +57,7 @@ internal sealed class MeshConverterTabAnimationExporter(
         await using var sourceOwner = new MediaInputOwner(await acquireSourceLeasesAsync(animations));
 
         var shop = GetShopSource(character, animations);
-        var outputName = SuggestedOutputName(character, shop);
+        var outputName = SuggestedOutputName(character, shop, animations);
         var retainedXbxTargetRig = character.XbxSkeletonSelection;
         var outputPath = await status.PickSaveFileAsync(
             outputName, status.Localization.Language.Catalog.GetString("Models.Export.FileType.Glb"),
@@ -71,7 +72,7 @@ internal sealed class MeshConverterTabAnimationExporter(
         {
             // GBA clips animate by morphing, and a glTF weights track addresses
             // every target of the mesh — so each clip is its own file.
-            if (character.IsGbaModel)
+            if (character.IsHandheldMorphCharacter)
             {
                 await ExportGbaClipFilesAsync(character, animations, outputPath, MeshOutputFormat.Glb, operation,
                     failure => RetainFailedInput(failure, sourceOwner));
@@ -104,7 +105,8 @@ internal sealed class MeshConverterTabAnimationExporter(
 
             await ModelExportService.PublishGlbBytesAsync(outputPath, result.GlbBytes,
                 validateBeforePublish: () => TransactionalOutputFile.RejectSourceAliases(
-                    outputPath, shop?.ProtectedInputs() ?? [character.Source.FileSystemPath]),
+                    outputPath, shop?.ProtectedInputs() ??
+                    [character.NdsSkater?.Source.Backend.ArchivePath ?? character.Source.FileSystemPath]),
                 cancellationToken: operation.Token);
             if (!operation.TrySetSuccessStatusResource("Status.MeshAnimationExported",
                     animations.Count, Path.GetFileName(outputPath)))
@@ -156,7 +158,7 @@ internal sealed class MeshConverterTabAnimationExporter(
         await using var sourceOwner = new MediaInputOwner(await acquireSourceLeasesAsync(animations));
 
         var shop = GetShopSource(character, animations);
-        var outputName = SuggestedOutputName(character, shop);
+        var outputName = SuggestedOutputName(character, shop, animations);
         var retainedXbxTargetRig = character.XbxSkeletonSelection;
         var outputPath = await status.PickSaveFileAsync(
             outputName, status.Localization.Language.Catalog.GetString("Models.Export.FileType.Blender"),
@@ -181,7 +183,7 @@ internal sealed class MeshConverterTabAnimationExporter(
             // weights track addresses every target of the mesh, so a document
             // carries ONE clip. Building all of them into one document silently
             // wrote only the first while reporting the checked count.
-            if (character.IsGbaModel)
+            if (character.IsHandheldMorphCharacter)
             {
                 await ExportGbaClipFilesAsync(character, animations, outputPath, MeshOutputFormat.Blend, operation,
                     failure => RetainFailedInput(failure, sourceOwner));
@@ -208,7 +210,8 @@ internal sealed class MeshConverterTabAnimationExporter(
                     OutputDirectory = outputDir,
                     Format = MeshOutputFormat.Blend,
                     OutputStem = outputStem,
-                    ProtectedSourcePaths = shop?.ProtectedInputs() ?? [],
+                    ProtectedSourcePaths = shop?.ProtectedInputs() ??
+                        (character.NdsSkater is { } skater ? [skater.Source.Backend.ArchivePath] : []),
                     CancellationToken = operation.Token
                 });
             }, operation.Token);
@@ -248,10 +251,20 @@ internal sealed class MeshConverterTabAnimationExporter(
             ? source
             : null;
 
-    private static string SuggestedOutputName(MeshFileEntry character, Thps4PcShopAnimationSource? shop) =>
-        shop is not null
-            ? $"{character.NamedSkaterId}__{shop.Clip.Name}"
-            : Path.GetFileName(MeshConverterTabFileScanner.StripCompoundExtension(character.FileName));
+    private static string SuggestedOutputName(MeshFileEntry character, Thps4PcShopAnimationSource? shop,
+        IReadOnlyList<AnimationProbe> animations)
+    {
+        if (shop is not null)
+        {
+            return $"{character.NamedSkaterId}__{shop.Clip.Name}";
+        }
+        if (character.NdsSkater is { } skater && animations is [{ Source: NdsAnimationSource clip }] &&
+            ReferenceEquals(clip.ModelSource, skater.Source))
+        {
+            return FormattableString.Invariant($"{skater.Id}_clip_{clip.ClipIndex:D3}");
+        }
+        return Path.GetFileName(MeshConverterTabFileScanner.StripCompoundExtension(character.FileName));
+    }
 
     /// <summary>Retains unfinished writers and selected animation leases before the workflow projects or reports failure.</summary>
     /// <param name="failure">The original processing or cancellation failure with fully published retirement markers.</param>
@@ -287,10 +300,15 @@ internal sealed class MeshConverterTabAnimationExporter(
 
         var fileName = Path.GetFileName(character.Source.FileSystemPath ?? character.FileName);
         var stem = Path.GetFileNameWithoutExtension(outputPath);
+        var archivePath = character.IsZodiacRider && character.Source is ArchiveAssetSource zodiac
+            ? zodiac.Backend.ArchivePath
+            : null;
         var clips = CharacterAnimationConverter.GbaClipIndices(character, animations)
             .Select(index => new GbaClipExportRequest(character.Source, fileName,
                 NeversoftMultitool.Core.Formats.Mesh.Detection.MeshTypeDetector.GetStem(fileName),
-                index, directory, stem, format, GltfExportIntent.Viewer)).ToArray();
+                index, directory, stem, format, GltfExportIntent.Viewer, ProtectedSourcePath: archivePath,
+                SourceKind: character.IsZodiacRider ? ModelSourceKind.ZodiacRider : ModelSourceKind.GbaModel,
+                ZodiacOutfitIndex: character.ZodiacOutfitIndex)).ToArray();
         // Do not cancel the scheduling task: even cancellation before admission needs an empty per-clip receipt.
         var result = await Task.Run(() => GbaClipExportOperations.ExecuteBatchAsync(clips, format, operation.Token), CancellationToken.None);
         if (result.Failure is { } failure)

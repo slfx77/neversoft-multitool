@@ -28,7 +28,7 @@ internal static class XbxSceneMaterials
             if (document.NativeSource is XbxSceneNativeSource { IsProvingGroundPs3Park: true } &&
                 material.NextGenPs3?.ProvingGroundWater is { } water)
             {
-                renderMaterial.ProvingGroundWater = new(material.Checksum, water, material.ProvingGroundWaterReflection, textureProvider);
+                renderMaterial.ProvingGroundWater = new(material.Checksum, water, material.Ps3WaterReflection, textureProvider);
             }
             else if (document.NativeSource is XbxSceneNativeSource { IsProvingGroundPs3Park: false,
                 Scene.NativeSkinProfile: XbxNativeSkinProfile.ProvingGroundPs3 })

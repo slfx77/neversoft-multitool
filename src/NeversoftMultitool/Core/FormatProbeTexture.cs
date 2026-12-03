@@ -69,7 +69,7 @@ internal static class FormatProbeTexture
                     parsed.ErrorMessage);
         }
 
-        if (StandardImageFile.IsCandidateFileName(name))
+        if (TextureSourceDecoding.IsSingleImageFileName(name))
         {
             Ps2TexResult result;
             try
@@ -84,7 +84,8 @@ internal static class FormatProbeTexture
             return result.Success
                 ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported,
                     $"{result.Textures[0].Name} ({result.Textures[0].Width}x{result.Textures[0].Height})")
-                : new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Unsupported, "Standard image",
+                : new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Unsupported,
+                    ParticleImageFile.IsCandidateFileName(name) ? "Particle image" : "Standard image",
                     result.ErrorMessage);
         }
 

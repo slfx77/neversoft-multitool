@@ -19,6 +19,7 @@ public sealed class ScriptDocumentAdapter
     private readonly TrgFile? _trg;
     private readonly QbFile? _qb;
     private readonly GbcThps1SpriteProgramCatalog? _gbcThps1;
+    private readonly GbcThps2FrameProgramCatalog? _gbcThps2;
     private readonly TrgNode[] _nodes = [];
     private readonly QbItem[] _items = [];
     private readonly Dictionary<int, List<int>> _nodeOccurrences = [];
@@ -93,6 +94,19 @@ public sealed class ScriptDocumentAdapter
         Domain = new InspectionDomain(sourceIdentity, sourceGeneration, reference, this, new object(), catalog.Programs.Count);
     }
 
+    internal ScriptDocumentAdapter(object sourceIdentity, long sourceGeneration, AssetReference reference,
+        GbcThps2FrameProgramCatalog catalog, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(reference);
+        ArgumentNullException.ThrowIfNull(sourceIdentity);
+        ArgumentOutOfRangeException.ThrowIfNegative(sourceGeneration);
+        cancellationToken.ThrowIfCancellationRequested();
+        _gbcThps2 = catalog;
+        Reference = reference;
+        Domain = new InspectionDomain(sourceIdentity, sourceGeneration, reference, this, new object(), catalog.Programs.Count);
+    }
+
     /// <summary>Gets the exact source and occurrence mapping used by this binding.</summary>
     public InspectionDomain Domain { get; }
 
@@ -118,6 +132,16 @@ public sealed class ScriptDocumentAdapter
                 [
                     Property("Selectors", Invariant(_gbcThps1.Programs.Count)),
                     Property("GbcCommands", Invariant(_gbcThps1.Commands.Count))
+                ]);
+        }
+        if (_gbcThps2 is not null)
+        {
+            return new StructuredDocument(Domain, Label("GbcFramePrograms"),
+                caption: fileName is null ? null : DocumentText.Raw(fileName),
+                properties:
+                [
+                    Property("Selectors", Invariant(_gbcThps2.Programs.Count)),
+                    Property("GbcRecords", Invariant(_gbcThps2.Programs.Sum(program => program.Records.Count)))
                 ]);
         }
         if (_trg is not null)
@@ -177,6 +201,13 @@ public sealed class ScriptDocumentAdapter
             using var listing = new StringWriter(CultureInfo.InvariantCulture);
             GbcThps1ProgramListing.Write(listing, _gbcThps1, occurrenceIndex, cancellationToken);
             return new StructuredDocument(Domain, Label("GbcObjectProgram", occurrenceIndex),
+                target: target, text: DocumentText.Raw(listing.ToString()));
+        }
+        if (_gbcThps2 is not null)
+        {
+            using var listing = new StringWriter(CultureInfo.InvariantCulture);
+            GbcThps2FrameProgramListing.Write(listing, _gbcThps2, occurrenceIndex, cancellationToken);
+            return new StructuredDocument(Domain, Label("GbcFrameProgram", occurrenceIndex),
                 target: target, text: DocumentText.Raw(listing.ToString()));
         }
         return _trg is not null

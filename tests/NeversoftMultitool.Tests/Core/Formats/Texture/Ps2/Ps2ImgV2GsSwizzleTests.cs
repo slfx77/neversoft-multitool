@@ -138,12 +138,12 @@ public class Ps2ImgV2GsSwizzleTests(TestPaths paths)
     }
 
     /// <summary>
-    ///     Corpus census: the MXL word carries exactly three values across every
-    ///     shipped version-2 IMG (0, and the two THUG2 swizzle flags), and every
-    ///     file decodes — the 2,629 flagged THUG2 sprites included.
+    ///     The MXL word carries exactly three values across every shipped
+    ///     version-2 IMG — 0 and the two THUG2 swizzle flags — and every such
+    ///     file decodes to a single texture with pixels.
     /// </summary>
     [CorpusFact]
-    public void Parse_AllVersion2Img_MxlWordCensusAndDecode()
+    public void Parse_AllVersion2Img_MxlWordSetAndDecode()
     {
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
 
@@ -170,9 +170,10 @@ public class Ps2ImgV2GsSwizzleTests(TestPaths paths)
 
         Assert.True(failures.Count == 0,
             $"{failures.Count} failures:\n{string.Join("\n", failures.Take(10))}");
-        Assert.Equal(9929, counts[0x00000000u]);
-        Assert.Equal(728, counts[0x00100000u]);
-        Assert.Equal(1901, counts[0x00200000u]);
-        Assert.Equal(3, counts.Count);
+        // A fourth MXL value would be a format discovery rather than a change in
+        // how many files the corpus holds, so the value set is pinned and the
+        // per-value tallies are not.
+        uint[] expectedWords = [0x00000000u, 0x00100000u, 0x00200000u];
+        Assert.Equal(expectedWords, counts.Keys.Order());
     }
 }

@@ -81,7 +81,7 @@ internal sealed class ScriptExportOperation : IExecutableOperation<ScriptExportR
             {
                 ScriptAssetKind.Qb => PrepareText(DecompileQb(request, cancellationToken)),
                 ScriptAssetKind.Trg => PrepareText(SerializeTrg(request, cancellationToken)),
-                ScriptAssetKind.GbcThps1 => PrepareGbcThps1Listing(request, cancellationToken),
+                ScriptAssetKind.GbcThps1 or ScriptAssetKind.GbcThps2 => PrepareGbcListing(request, cancellationToken),
                 _ => throw new ArgumentOutOfRangeException(nameof(request), request.Kind, "Unsupported script kind.")
             };
 
@@ -141,18 +141,26 @@ internal sealed class ScriptExportOperation : IExecutableOperation<ScriptExportR
         (string Text, ScriptExportOutcome Outcome) result) =>
         ((output, token) => WriteTextAsync(output, result.Text, token), result.Outcome);
 
-    private static (Func<Stream, CancellationToken, Task> Write, ScriptExportOutcome Outcome) PrepareGbcThps1Listing(
+    private static (Func<Stream, CancellationToken, Task> Write, ScriptExportOutcome Outcome) PrepareGbcListing(
         ScriptExportRequest request, CancellationToken cancellationToken)
     {
-        var catalog = request.ParsedGbcThps1 ?? ScriptAssetParser.ParseGbcThps1(request.Source, cancellationToken);
-        return ((output, token) => WriteGbcThps1ListingAsync(output, catalog, token), new ScriptExportOutcome(true));
+        if (request.Kind == ScriptAssetKind.GbcThps1)
+        {
+            var catalog = request.ParsedGbcThps1 ?? ScriptAssetParser.ParseGbcThps1(request.Source, cancellationToken);
+            return ((output, token) => WriteGbcListingAsync(output,
+                writer => GbcThps1ProgramListing.Write(writer, catalog, null, token), token), new ScriptExportOutcome(true));
+        }
+
+        var frames = request.ParsedGbcThps2 ?? ScriptAssetParser.ParseGbcThps2(request.Source, cancellationToken);
+        return ((output, token) => WriteGbcListingAsync(output,
+            writer => GbcThps2FrameProgramListing.Write(writer, frames, null, token), token), new ScriptExportOutcome(true));
     }
 
-    private static async Task WriteGbcThps1ListingAsync(Stream output, GbcThps1SpriteProgramCatalog catalog,
+    private static async Task WriteGbcListingAsync(Stream output, Action<TextWriter> write,
         CancellationToken cancellationToken)
     {
         await using var writer = new StreamWriter(output, new UTF8Encoding(false, true), 1024, leaveOpen: true);
-        GbcThps1ProgramListing.Write(writer, catalog, null, cancellationToken);
+        write(writer);
         await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 

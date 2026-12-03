@@ -55,6 +55,7 @@ public sealed class ProgramCommandRegistryTests
         "p8-poses",
         "p8-pose-render",
         "p8-animation",
+        "rider-clip",
         "thaw-graph",
         "thaw-scene",
         "thaw-animation",

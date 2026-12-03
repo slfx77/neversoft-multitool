@@ -12,8 +12,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// Positions and target deltas already use the selected writer's right-handed (x,z,-y) times-two
 /// normalization. Triangle indices retain the original document order, as the existing GLB writer does.
 /// THPS3 retains the parser's prepared first part-list page, not a reconstructed runtime outfit selection.
-/// This adapter retains its 60 Hz, linear preview policy; it does not assert a verified engine clock or introduce
-/// a skeleton, weld vertices, change normals, prune targets or generate an interchange file.</remarks>
+/// The parser retains the GBA preview policies. Zodiac carries stepped holds at its declared inspection cadence.
+/// This adapter copies the original clip and vertex domains directly into Shared.</remarks>
 internal static class GbaMorphSceneAdapter
 {
     private const string CoordinatePolicy =
@@ -44,9 +44,19 @@ internal static class GbaMorphSceneAdapter
         ArgumentOutOfRangeException.ThrowIfNegative(clipIndex);
         cancellationToken.ThrowIfCancellationRequested();
         scene = null;
+        if (document.NativeSource is ZodiacRiderNativeSource { ClipIndex: { } sourceClip } &&
+            sourceClip == clipIndex && document.Animations.Count == 0)
+        {
+            return TryAdaptRestForNativePreview(document, sourceIdentity, out scene, out unsupportedReason,
+                cancellationToken);
+        }
         unsupportedReason = UnsupportedDocumentReason(document);
         if (document.NativeSource is GbaDhjRiderNativeSource downhill && downhill.PoseClip != clipIndex)
             unsupportedReason = "The requested clip does not match the prepared Downhill Jam rider pose.";
+        if (document.NativeSource is ZodiacRiderNativeSource zodiac && zodiac.ClipIndex != clipIndex)
+        {
+            unsupportedReason = "The requested clip does not match the prepared Zodiac rider pose.";
+        }
         unsupportedReason ??= UnsupportedMaterialReason(document, cancellationToken);
         unsupportedReason ??= UnsupportedGeometryReason(document, cancellationToken);
         if (unsupportedReason is not null)
@@ -72,22 +82,27 @@ internal static class GbaMorphSceneAdapter
             GbaS3DNativeSource => GbaS3DAnimatedWriter.FramesPerSecond,
             GbaThps4RiderNativeSource => GbaThps4RiderAnimatedWriter.TicksPerSecond,
             GbaThps3RiderNativeSource => GbaThps3RiderAnimatedWriter.TicksPerSecond,
+            ZodiacRiderNativeSource => ZodiacRiderNativeSource.InspectionTicksPerSecond,
             _ => GbaAnimatedModelWriter.TicksPerSecond
         };
         var timingEvidence = document.NativeSource switch
         {
             GbaDhjRiderNativeSource => "One key per original pose record. Downhill Jam exports at 30 records per second with linear interpolation; the game cadence varies.",
             GbaThps3RiderNativeSource => "Retains NMT's existing THPS3 GBA tick/60 seconds and LINEAR export/preview policy; the engine clock and interpolation are unverified.",
+            ZodiacRiderNativeSource => ZodiacRiderNativeSource.TimingEvidence,
             _ => "Retains NMT's existing 60 Hz, LINEAR GBA preview/export policy; the engine clock is unverified."
         };
         var timing = new SceneAnimationTiming(ticksPerSecond, provenance: SceneValueProvenance.Assumed,
             evidence: timingEvidence);
+        var interpolation = channel.Interpolation == ModelAnimationInterpolation.Step
+            ? SceneInterpolation.Step : SceneInterpolation.Linear;
         var animation = new SceneAnimation(original.Name,
-            [new SceneMorphTrack(0, channel.TargetCount, channel.Times, channel.Weights, SceneInterpolation.Linear)],
+            [new SceneMorphTrack(0, channel.TargetCount, channel.Times, channel.Weights, interpolation)],
             durationSeconds: channel.Times[^1], timing: timing);
         var extras = SourceExtras(document.NativeSource!, clipIndex);
         var node = document.Nodes[0];
-        var candidate = new SharedModelDocument("GBA", document.Name,
+        var format = document.SourceKind == ModelSourceKind.ZodiacRider ? "Zodiac" : "GBA";
+        var candidate = new SharedModelDocument(format, document.Name,
             [new SceneDefinition(document.Scenes[0].Name, document.Scenes[0].RootNodeIndices)],
             [new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex)],
             [new SceneMesh(sourceMesh.Name, primitives)], materials, images, samplers, animations: [animation],
@@ -166,7 +181,7 @@ internal static class GbaMorphSceneAdapter
         var gbaRider = document.SourceKind == ModelSourceKind.GbaModel &&
                        document.NativeSource is (GbaThps3RiderNativeSource or GbaModelNativeSource or GbaDhjRiderNativeSource or
                            GbaThps4RiderNativeSource { Pro: not null } or GbaS3DNativeSource { Pro: not null });
-        var zodiacRider = restOnly && document is { SourceKind: ModelSourceKind.ZodiacRider, NativeSource: ZodiacRiderNativeSource };
+        var zodiacRider = document is { SourceKind: ModelSourceKind.ZodiacRider, NativeSource: ZodiacRiderNativeSource };
         if (!gbaRider && !zodiacRider)
         {
             return "Native handheld preview requires a supported original character record.";
@@ -320,13 +335,14 @@ internal static class GbaMorphSceneAdapter
     private static string RestSourceExtras(ModelNativeSource native, bool inspectionLight)
     {
         if (ProSourceExtras(native, clipIndex: null) is { } extras) return extras;
-        if (native is ZodiacRiderNativeSource)
+        if (native is ZodiacRiderNativeSource zodiac)
         {
             return SceneJson.Serialize(new JsonObject
             {
                 ["neversoftZodiacModelIndex"] = 0,
-                ["neversoftZodiacOutfitIndex"] = 0,
-                ["neversoftZodiacBoardIndex"] = 0
+                ["neversoftZodiacOutfitIndex"] = zodiac.OutfitIndex,
+                ["neversoftZodiacBoardIndex"] = 0,
+                ["neversoftZodiacClipIndex"] = zodiac.ClipIndex
             });
         }
         if (native is GbaModelNativeSource skater)
@@ -357,6 +373,10 @@ internal static class GbaMorphSceneAdapter
     private static string SourceExtras(ModelNativeSource native, int clipIndex)
     {
         if (ProSourceExtras(native, clipIndex) is { } extras) return extras;
+        if (native is ZodiacRiderNativeSource)
+        {
+            return RestSourceExtras(native, inspectionLight: false);
+        }
         if (native is GbaModelNativeSource skater)
         {
             return SceneJson.Serialize(new JsonObject

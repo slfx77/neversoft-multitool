@@ -16,6 +16,7 @@ public sealed class ThugScreenLevelCatalogTests(TestPaths paths)
         var path = Path.Combine(paths.SampleBuildsDir ?? "", build);
         var jar = MobileCorpus.PackageIn(path);
         Assert.SkipWhen(!Directory.Exists(path) || !File.Exists(jar), "Original Underground Screen package unavailable.");
+        Assert.True(HandsetLevelArchiveCatalog.HasSceneInputs(jar, token));
         var loose = ThugScreenLevelCatalog.ReadFolder(path, token);
         Assert.Equal(["level_00", "level_01", "level_02", "level_03", "level_04"],
             loose.Select(level => level.MemberSelection));
@@ -26,7 +27,7 @@ public sealed class ThugScreenLevelCatalogTests(TestPaths paths)
             Assert.NotNull(fileSystem);
             var archive = ArchiveAssetBackend.TryBorrowLegacy(fileSystem);
             Assert.NotNull(archive);
-            packed = ThugScreenLevelCatalog.ReadArchive(archive, token);
+            packed = HandsetLevelArchiveCatalog.ReadEarlyLevels(archive, token).ToArray();
             Assert.Equal(loose.Select(level => level.MemberSelection), packed.Select(level => level.MemberSelection));
             Assert.All(packed, level => Assert.Equal(package + "/levels.lvl",
                 Assert.IsType<ArchiveAssetSource>(level.Member).Entry.FullName));

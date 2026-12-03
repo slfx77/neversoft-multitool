@@ -10,11 +10,11 @@ internal static class ZodiacModelDocument
 {
     internal static ModelDocument Build(GbaThps4RiderModel.ModelInfo model, int? clip, float ticksPerSecond = 60,
         GbaRiderPage? page = null, int outfitIndex = 0, int boardIndex = 0, CancellationToken token = default,
-        ZodiacRiderNativeSource? rider = null)
+        ZodiacRiderNativeSource? rider = null, int? baseFrame = null)
     {
         var document = rider is null
             ? new ModelDocument { Name = $"zodiac_model_{model.Index:D2}" }
-            : ModelDocument.CreateNative("zodiac_hawk", rider.Kind, rider);
+            : ModelDocument.CreateNative(ZodiacRiderNativeSource.DocumentName(rider.OutfitIndex), rider.Kind, rider);
         var appearance = model.Index == 0 ? ZodiacRiderAppearance.TryCreate(model.Data, outfitIndex, boardIndex) : null;
         var selectedFaces = appearance?.ReadSelectedFaces(model).Select(row => row.Face).ToArray();
         var sourcePose = ZodiacModelPose.TryCreate(model.Data, token)
@@ -28,14 +28,18 @@ internal static class ZodiacModelDocument
         if (clip.HasValue)
         {
             if (!GbaThps4RiderAnimatedWriter.TryPopulate(document, model, clip.Value, page, ticksPerSecond, poseReader,
-                    selectedFaces))
+                    selectedFaces, preserveTickHolds: rider is not null))
             {
                 throw new InvalidDataException($"Cannot export model {model.Index}, clip {clip.Value}");
             }
         }
         else
         {
-            GbaThps4RiderGeometryWriter.Populate(document, model, page, poseReader: poseReader, selectedFaces: selectedFaces);
+            var basePose = baseFrame is { } frame
+                ? poseReader?.Invoke(frame) ?? throw new InvalidDataException("The original Zodiac rider pose is unavailable.")
+                : null;
+            GbaThps4RiderGeometryWriter.Populate(document, model, page, poseReader: poseReader,
+                selectedFaces: selectedFaces, basePose: basePose);
         }
 
         return document;

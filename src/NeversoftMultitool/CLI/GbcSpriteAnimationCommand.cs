@@ -80,7 +80,8 @@ public static class GbcSpriteAnimationCommand
                 throw new ArgumentOutOfRangeException(nameof(steps));
             }
 
-            using var inputStream = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var inputStream = GbcCartridgeInput.Open(input, token,
+                static length => length == GbcThps3SpriteClipCatalog.SupportedRomBytes);
             if (inputStream.Length != GbcThps3SpriteClipCatalog.SupportedRomBytes)
             {
                 throw new InvalidDataException("THPS3 sprite animation requires the verified 1 MiB cartridge");
@@ -97,33 +98,12 @@ public static class GbcSpriteAnimationCommand
             var initial = timeline.CaptureState();
             var initialized = timeline.InitializeClip(clipAddress, (ushort)rate, token: token).State;
             var advanced = timeline.AdvanceFrames(steps, token: token);
-            var sourceFrames = sprites.Contexts[context].Frames.ToDictionary(frame => frame.SourceFrameIndex);
-            var keys = advanced.Steps.Select(step => (Frame: step.SourceFrameIndex, Flip: step.Orientation))
-                .Distinct().OrderBy(key => key.Frame).ThenBy(key => key.Flip).ToArray();
-            var layouts = new Dictionary<(int Frame, byte Flip), GbcThps3SpriteCatalog.Layout>();
-            foreach (var key in keys)
-            {
-                token.ThrowIfCancellationRequested();
-                if (!sourceFrames.TryGetValue(key.Frame, out var frame) || frame.Reference.Template is null ||
-                    frame.Reference.Art is null)
-                {
-                    throw new InvalidDataException("Selected clip frame has no source artwork in the requested group");
-                }
+            var sequence = new GbcThps3SpriteStepSequence(sprites, context, advanced.Steps, token);
+            var keys = sequence.RasterKeys;
+            var canvas = new Canvas(sequence.Width, sequence.Height, sequence.Left, sequence.Top,
+                -sequence.Left, -sequence.Top);
 
-                layouts.Add(key, sprites.GetLayout(context, key.Frame, key.Flip));
-            }
-
-            var left = layouts.Values.Min(layout => layout.PixelOriginOffsetX);
-            var top = layouts.Values.Min(layout => layout.PixelOriginOffsetY);
-            var right = layouts.Values.Max(layout => checked(layout.PixelOriginOffsetX + layout.PixelWidth));
-            var bottom = layouts.Values.Max(layout => checked(layout.PixelOriginOffsetY + layout.PixelHeight));
-            var canvas = new Canvas(right - left, bottom - top, left, top, -left, -top);
-            if (canvas.Width is < 1 or > 512 || canvas.Height is < 1 or > 512)
-            {
-                throw new InvalidDataException("THPS3 animation union canvas exceeds 512x512");
-            }
-
-            var rasterBytes = checked((long)canvas.Width * canvas.Height * 4 * keys.Length);
+            var rasterBytes = checked((long)canvas.Width * canvas.Height * 4 * keys.Count);
             if (rasterBytes > ExportRasterByteLimit)
             {
                 throw new InvalidDataException("THPS3 animation raster plan exceeds 128 MiB");
@@ -163,21 +143,12 @@ public static class GbcSpriteAnimationCommand
             foreach (var key in keys)
             {
                 token.ThrowIfCancellationRequested();
-                var frame = sourceFrames[key.Frame];
-                var layout = layouts[key];
-                var isolated = sprites.RenderFrameTransformed(context, key.Frame, key.Flip, token: token);
-                var small = new byte[checked(isolated.Width * isolated.Height * 4)];
-                isolated.Pixels.Span.CopyTo(small);
-                var rgba = new byte[checked(canvas.Width * canvas.Height * 4)];
-                var x = layout.PixelOriginOffsetX - left;
-                var y = layout.PixelOriginOffsetY - top;
-                for (var row = 0; row < isolated.Height; row++)
-                {
-                    small.AsSpan(row * isolated.Width * 4, isolated.Width * 4)
-                        .CopyTo(rgba.AsSpan(((y + row) * canvas.Width + x) * 4));
-                }
-
-                var png = ImageWriter.WritePngToMemory(canvas.Width, canvas.Height, rgba);
+                var frame = sequence.GetSourceFrame(key.Frame);
+                var layout = sequence.GetLayout(key);
+                var rendered = sequence.RenderFrame(key, out var isolated, token);
+                var x = layout.PixelOriginOffsetX - sequence.Left;
+                var y = layout.PixelOriginOffsetY - sequence.Top;
+                var png = ImageWriter.WritePngToMemory(canvas.Width, canvas.Height, rendered.Pixels.ToArray());
                 var template = frame.Reference.Template!;
                 var art = frame.Reference.Art!;
                 var path = GetRasterPath(key.Frame, key.Flip);
@@ -185,7 +156,7 @@ public static class GbcSpriteAnimationCommand
                     new FrameSource(DescribeSource(frame.Reference.Pointer), DescribeSource(template.Source), template.BoundsBytes,
                         template.Pieces,
                         art.IsCompressed, DescribeSource(art.StoredSource), art.DecodedBytes, art.DecodedSha256),
-                    Hash(small), Hash(rgba), Hash(png)));
+                    Hash(isolated.Pixels.Span), Hash(rendered.Pixels.Span), Hash(png)));
                 Add(path, "sourceFrameOnUnionCanvas", png);
             }
 
@@ -219,7 +190,8 @@ public static class GbcSpriteAnimationCommand
                     temporary => File.WriteAllBytes(temporary, file.Bytes), token);
             }
 
-            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbcSpriteAnimation.Completed", steps, keys.Length, Markup.Escape(root)));
+            AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbcSpriteAnimation.Completed",
+                steps, keys.Count, Markup.Escape(root)));
             return 0;
 
             void Preflight(string name)

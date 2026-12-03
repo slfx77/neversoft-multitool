@@ -1,7 +1,10 @@
 using NeversoftMultitool.Tests.Helpers;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Gbc;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
@@ -9,6 +12,31 @@ namespace NeversoftMultitool.Tests.CLI;
 
 public sealed class GbcSpriteAnimationTests(TestPaths paths)
 {
+    [Fact]
+    public void TextureSequenceOffersVerifiedClipsAndSavesOnlyTheSelectedStep()
+    {
+        WithSource((root, input, original) =>
+        {
+            var clips = GbcThps3SpriteStepSequence.LoadPreviews(new FileSystemAssetSource(input), CancellationToken.None);
+            Assert.Equal(new ushort[] { 0x4160, 0x408C, 0x7004 }, clips.Select(clip => clip.Address).ToArray());
+            Assert.All(clips, clip => Assert.Equal(120, clip.Sequence.StepCount));
+            var sequence = clips[0].Sequence;
+            var expected = sequence.RenderStep(31, CancellationToken.None);
+            Assert.Equal(1152, expected.Width * expected.Height);
+
+            var output = Path.Combine(root, "step.png");
+            sequence.WriteStepPng(output, 31, input, CancellationToken.None);
+            using var png = Image.Load<Rgba32>(output);
+            Assert.Equal(expected.Width, png.Width);
+            Assert.Equal(expected.Height, png.Height);
+            var rgba = new byte[expected.Width * expected.Height * 4];
+            png.CopyPixelDataTo(rgba);
+            Assert.Equal(expected.Pixels.ToArray(), rgba);
+            Assert.Equal(original, File.ReadAllBytes(input));
+            Assert.Equal(2, Directory.GetFiles(root).Length);
+        });
+    }
+
     [Theory]
     [InlineData("0x4160", 0, 32, 15, 0x0200, true)]
     [InlineData("0x408c", 0, 7, 3, 0x0200, false)]
@@ -200,6 +228,51 @@ public sealed class GbcSpriteAnimationTests(TestPaths paths)
                 cancelled, new CancellationToken(true)));
             Assert.False(Directory.Exists(cancelled));
         });
+    }
+
+    [Fact]
+    public void ZipPreservesAnimationRastersAndRejectsAmbiguousMembers()
+    {
+        WithSource((root, input, _) =>
+        {
+            var zipPath = Path.Combine(root, "cartridge.zip");
+            using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+            {
+                zip.CreateEntryFromFile(input, "rom/game.GBC", CompressionLevel.Fastest);
+                zip.CreateEntry("readme.txt");
+            }
+
+            var looseAnimation = Path.Combine(root, "loose-animation");
+            var zippedAnimation = Path.Combine(root, "zipped-animation");
+            Assert.Equal(0, GbcSpriteAnimationCommand.Execute(input, "0x408c", 0, 256, 7, looseAnimation));
+            Assert.Equal(0, GbcSpriteAnimationCommand.Execute(zipPath, "0x408c", 0, 256, 7, zippedAnimation));
+            Assert.Equal(3, AssertSameRasters(looseAnimation, zippedAnimation));
+            using var looseManifest = Manifest(looseAnimation);
+            using var zippedManifest = Manifest(zippedAnimation);
+            Assert.Equal("cartridge.zip", zippedManifest.RootElement.GetProperty("sourceName").GetString());
+            Assert.Equal(looseManifest.RootElement.GetProperty("sourceSha256").GetString(),
+                zippedManifest.RootElement.GetProperty("sourceSha256").GetString());
+
+            using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Update))
+            {
+                zip.CreateEntryFromFile(input, "rom/game.GBC", CompressionLevel.Fastest);
+            }
+
+            var invalid = Path.Combine(root, "ambiguous");
+            Assert.Equal(1, GbcSpriteAnimationCommand.Execute(zipPath, "0x408c", 0, 256, 7, invalid));
+            Assert.False(Directory.Exists(invalid));
+        });
+    }
+
+    private static int AssertSameRasters(string loose, string zipped)
+    {
+        var names = Directory.GetFiles(loose, "*.png", SearchOption.AllDirectories)
+            .Select(path => Path.GetRelativePath(loose, path)).Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(names, Directory.GetFiles(zipped, "*.png", SearchOption.AllDirectories)
+            .Select(path => Path.GetRelativePath(zipped, path)).Order(StringComparer.Ordinal).ToArray());
+        Assert.All(names, name => Assert.Equal(File.ReadAllBytes(Path.Combine(loose, name)),
+            File.ReadAllBytes(Path.Combine(zipped, name))));
+        return names.Length;
     }
 
     private static JsonDocument Manifest(string output)

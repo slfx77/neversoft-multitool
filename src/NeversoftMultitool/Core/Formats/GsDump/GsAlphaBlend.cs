@@ -13,12 +13,14 @@ internal static class GsAlphaBlend
     /// <summary>
     ///     ALPHA's blend ((A - B) x C + D) per colour channel in float. A, B and D pick 0 the source, 1 the
     ///     destination, 2 and 3 zero; C picks source alpha / 128, destination alpha / 128, FIX / 128 or 1, unclamped.
-    ///     Results are floored and saturated (COLCLAMP and PABE are ignored); alpha is the floored source alpha.
+    ///     The optional signed RGB offset is added before flooring and saturation (COLCLAMP and PABE are ignored);
+    ///     alpha is the floored source alpha.
     /// </summary>
     internal static (byte R, byte G, byte B, byte A) Blend(
         GsAlpha alpha,
         (float R, float G, float B, float A) source,
-        (byte R, byte G, byte B, byte A) destination)
+        (byte R, byte G, byte B, byte A) destination,
+        int rgbOffset = 0)
     {
         var factor = alpha.C switch
         {
@@ -29,19 +31,19 @@ internal static class GsAlphaBlend
         };
 
         return (
-            BlendChannel(alpha, factor, source.R, destination.R),
-            BlendChannel(alpha, factor, source.G, destination.G),
-            BlendChannel(alpha, factor, source.B, destination.B),
+            BlendChannel(alpha, factor, source.R, destination.R, rgbOffset),
+            BlendChannel(alpha, factor, source.G, destination.G, rgbOffset),
+            BlendChannel(alpha, factor, source.B, destination.B, rgbOffset),
             FloorClampByte(source.A));
     }
 
     /// <summary>One channel of the blend: (A - B) x factor + D, floored and saturated.</summary>
-    private static byte BlendChannel(GsAlpha alpha, float factor, float source, float destination)
+    private static byte BlendChannel(GsAlpha alpha, float factor, float source, float destination, int rgbOffset)
     {
         var first = BlendOperand(alpha.A, source, destination);
         var second = BlendOperand(alpha.B, source, destination);
         var added = BlendOperand(alpha.D, source, destination);
-        return FloorClampByte((first - second) * factor + added);
+        return FloorClampByte((first - second) * factor + added + rgbOffset);
     }
 
     /// <summary>An ALPHA colour selector: 0 the source, 1 the destination, 2 or 3 zero.</summary>

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using System.IO.Compression;
 using System.Numerics;
-using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -9,8 +8,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 internal sealed record BlendProvingGroundWater(string MaterialChecksum, List<BlendPs3Sampler> Samplers,
     Dictionary<string, float[]> Parameters)
 {
-    private static readonly string[] CubeFaces = ["+X", "-X", "+Y", "-Y", "+Z", "-Z"];
-
     internal static BlendProvingGroundWater Write(ZipArchive archive, int materialIndex, ProvingGroundPs3WaterSource source)
     {
         var inputs = source.Inputs;
@@ -22,20 +19,7 @@ internal sealed record BlendProvingGroundWater(string MaterialChecksum, List<Ble
         AddImage("m_sampNoisyNormal", inputs.NoisyNormal);
 
         var cubeSlot = inputs.EnvironmentCube;
-        if (source.Cube is { ChannelRemap: 0xAAE4 } cube && cube.Checksum == cubeSlot.Checksum)
-        {
-            for (var face = 0; face < CubeFaces.Length; face++)
-            {
-                var rgba = DxtDecoder.DecodeDxt1(cube.GetFace(face).Span, cube.Size, cube.Size);
-                var path = $"{directory}/{cube.Checksum:X8}-{face}.png";
-                Save(path, ImageWriter.WritePngToMemory(cube.Size, cube.Size, rgba));
-                samplers.Add(new("m_sampPass0Cube", cubeSlot.TextureUnit, cube.Checksum.ToString("X8"), CubeFaces[face], path));
-            }
-        }
-        else
-        {
-            samplers.Add(new("m_sampPass0Cube", cubeSlot.TextureUnit, cubeSlot.Checksum.ToString("X8"), null, null));
-        }
+        samplers.AddRange(images.WriteCubemap("m_sampPass0Cube", cubeSlot.TextureUnit, cubeSlot.Checksum, source.Cube));
 
         return new(source.MaterialChecksum.ToString("X8"), samplers, new()
         {
@@ -53,12 +37,6 @@ internal sealed record BlendProvingGroundWater(string MaterialChecksum, List<Ble
         void AddImage(string role, ProvingGroundPs3WaterInputs.Sampler slot)
         {
             samplers.Add(images.Write(role, slot.TextureUnit, slot.Checksum));
-        }
-
-        void Save(string path, byte[] png)
-        {
-            using var stream = archive.CreateEntry(path, CompressionLevel.NoCompression).Open();
-            stream.Write(png);
         }
     }
 

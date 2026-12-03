@@ -82,6 +82,7 @@ internal static class MeshConverterTabFileConverter
     /// <param name="thps3SourceRead">Observes the exact inputs the named skater importer uses to assemble the outfit.</param>
     /// <param name="skaterPngOnly">Use native capture only for qualified full-body skaters when rendering checked PNGs.</param>
     /// <param name="animateNdsSelection">Prepare the full DS player selection clip for playback or a timed capture.</param>
+    /// <param name="preferNativePs2Level">Allows a source-rendered PS2 level in the Levels viewport.</param>
     /// <returns>Owned scene arrays and their original document, an encoded preview, or a native-only decline diagnostic.</returns>
     internal static MeshPreviewResult PreparePreview(MeshFileEntry entry,
         WorldzoneTimeOfDay worldzoneTimeOfDay = WorldzoneTimeOfDay.All,
@@ -93,19 +94,33 @@ internal static class MeshConverterTabFileConverter
         IReadOnlyList<(string Name, SkaAnimation Animation)>? skaAnimations = null,
         System.Numerics.Vector3? gbaInspectionLight = null,
         CancellationToken cancellationToken = default, Action<string, byte[]>? thps3SourceRead = null,
-        bool skaterPngOnly = false, bool animateNdsSelection = false)
+        bool skaterPngOnly = false, bool animateNdsSelection = false, bool preferNativePs2Level = false)
     {
         if (entry.DhjLevel is { } handsetTrack)
         {
             return handsetTrack.Prepare(cancellationToken);
         }
 
-        var document = entry.NdsSkater is { } skater ? NdsSkaterModel.BuildSelectionPose(skater, cancellationToken, animateNdsSelection) :
-            Parser.Parse(CreateImportRequest(entry, worldzoneTimeOfDay,
-            MeshGuiCoordinateScalePolicy.Resolve(entry.IsPakWorldzone, worldzoneScale),
-            visibilityOverrides, includeLevelObjects, xbxSkeletonSelection, includeCollisionOverlay,
-            preparationSource, texturePath, ddxPath, ddmTexturePath, skaAnimations, cancellationToken, thps3SourceRead));
+        var effectiveWorldzoneScale = MeshGuiCoordinateScalePolicy.Resolve(entry.IsPakWorldzone, worldzoneScale);
+        if (preferNativePs2Level && Ps2LevelPreviewSource.TryPrepareThaw(entry, preparationSource,
+                worldzoneTimeOfDay, effectiveWorldzoneScale, visibilityOverrides, includeLevelObjects, includeCollisionOverlay,
+                texturePath, ReadDocument, cancellationToken) is { } thaw)
+        {
+            return thaw;
+        }
+
+        var document = entry.NdsSkater is { } skater
+            ? NdsSkaterModel.BuildSelectionPose(skater, cancellationToken, animateNdsSelection)
+            : ReadDocument(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
+        if (preferNativePs2Level && entry.IsRwBsp && !(includeCollisionOverlay && entry.HasSupportedCollisionOverlayCompanion) &&
+            texturePath is null && (preparationSource is null || ReferenceEquals(preparationSource, entry.Source)) &&
+            GetNativeSourceIdentity(entry) is { } sourceIdentity &&
+            Ps2LevelPreviewSource.TryPrepareFoundry(entry, document, sourceIdentity, cancellationToken) is { } foundry)
+        {
+            return foundry;
+        }
+
         if (skaterPngOnly)
         {
             preferNative = entry.IsShopSkater || entry.NdsSkater is not null || entry.PsxSkater is not null ||
@@ -142,6 +157,10 @@ internal static class MeshConverterTabFileConverter
         {
             UnsupportedReason = unsupportedReason
         };
+
+        ModelDocument ReadDocument(CancellationToken token) => Parser.Parse(CreateImportRequest(entry, worldzoneTimeOfDay,
+            effectiveWorldzoneScale, visibilityOverrides, includeLevelObjects, xbxSkeletonSelection, includeCollisionOverlay,
+            preparationSource, texturePath, ddxPath, ddmTexturePath, skaAnimations, token, thps3SourceRead));
     }
 
     /// <summary>Labels the retained input without replacing the exact row used for source navigation.</summary>
@@ -149,25 +168,7 @@ internal static class MeshConverterTabFileConverter
     /// <returns>A loose path or occurrence-qualified archive identity; null for other compatibility inputs.</returns>
     /// <exception cref="ArgumentException">An archive row does not belong to its retained owner.</exception>
     internal static string? GetNativeSourceIdentity(MeshFileEntry entry)
-    {
-        if (entry.DhjLevel is { } handsetTrack)
-        {
-            return handsetTrack.Identity;
-        }
-        if (entry.ScannedSkaterIdentity is { } skaterIdentity) return skaterIdentity;
-        var suffix = (entry.NamedSkaterId ?? entry.NdsSkater?.Id) is { } id ? "::skater/" + id : string.Empty;
-        if (entry.Source is ArchiveAssetSource archive && entry.SourceLifetime is { } owner)
-        {
-            var reference = owner.GetReference(archive);
-            return $"{reference.SourceId}::{reference.OccurrenceId}::{reference.Path}{suffix}";
-        }
-        if (entry.Source is ArchiveAssetSource captured && entry.NativeArchiveInput is { } input)
-        {
-            var reference = input.GetReference(captured);
-            return $"{reference.SourceId}::{reference.OccurrenceId}::{reference.Path}{suffix}";
-        }
-        return entry.Source.FileSystemPath is { } path ? Path.GetFullPath(path) + suffix : null;
-    }
+        => MeshNativePreviewPreparation.GetSourceIdentity(entry);
 
     /// <summary>Parses the retained selected source and invokes the original portable writers with captured GUI options.</summary>
     /// <param name="entry">Exact selected row; its caller retains source and companion leases until this method finishes.</param>
@@ -282,6 +283,7 @@ internal static class MeshConverterTabFileConverter
             Thug2Skater = entry.Thug2Skater,
             PspRemixSkater = entry.PspRemixPortrait is { ModelOwner: not null } pspSkater ? pspSkater : null,
             PsxSkater = entry.PsxSkater,
+            ZodiacOutfitIndex = entry.ZodiacOutfitIndex,
             ThpsPsxLevel = entry.ThpsPsxLevel,
             Thps3SourceRead = thps3SourceRead,
             TexturePath = texturePath,
@@ -317,6 +319,11 @@ internal static class MeshConverterTabFileConverter
         if (entry.IsCol)
         {
             return ModelSourceKind.Collision;
+        }
+
+        if (entry.IsNavigation)
+        {
+            return ModelSourceKind.Navigation;
         }
 
         if (entry.IsPakWorldzone)

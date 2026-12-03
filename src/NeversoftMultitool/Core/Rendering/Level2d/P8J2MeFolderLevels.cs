@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
-using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mobile;
 
 namespace NeversoftMultitool.Core.Rendering.Level2d;
@@ -22,22 +21,6 @@ internal sealed class P8J2MeFolderLevels
         if (levels.Count > 0)
         {
             _extracted.Add(directory, levels);
-        }
-    }
-
-    internal static bool HasSceneInputs(string path, CancellationToken token)
-    {
-        token.ThrowIfCancellationRequested();
-        try
-        {
-            var entries = JarArchive.GetFileList(path);
-            token.ThrowIfCancellationRequested();
-            return entries.Any(entry => entry.FullName == "a.class") &&
-                   entries.Any(entry => P8ScenePackage.IsBundle(entry.Name));
-        }
-        catch (Exception error) when (Unrecognized(error))
-        {
-            return false;
         }
     }
 

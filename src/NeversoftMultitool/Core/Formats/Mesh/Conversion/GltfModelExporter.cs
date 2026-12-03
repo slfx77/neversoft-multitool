@@ -313,7 +313,8 @@ public sealed class GltfModelExporter : IModelExporter
                                     .FirstOrDefault(a =>
                                         string.Equals(a.Name, animation.Name, StringComparison.Ordinal))
                                 ?? model.CreateAnimation(animation.Name);
-            gltfAnimation.CreateMorphChannel(node, keyframes, channel.TargetCount);
+            gltfAnimation.CreateMorphChannel(node, keyframes, channel.TargetCount,
+                linear: channel.Interpolation != ModelAnimationInterpolation.Step);
         }
     }
 
@@ -392,6 +393,13 @@ public sealed class GltfModelExporter : IModelExporter
         {
             extras["neversoftThps4Ps2Collision"] = JsonSerializer.SerializeToNode(
                 thps4Collision, NativeRenderMetadataJsonContext.Default.NativeMetadataArray);
+        }
+
+        if (document.NativeMetadata.OfType<CollisionOverlayRenderMetadata>()
+                .FirstOrDefault(static metadata => metadata.HavokSpheres.Count > 0 || metadata.HavokCapsules.Count > 0) is { } overlay)
+        {
+            extras["neversoftCollisionOverlay"] = JsonSerializer.SerializeToNode(
+                NativeRenderMetadataJson.ToDictionary(overlay), NativeRenderMetadataJsonContext.Default.NativeMetadata);
         }
 
         if (document.NativeMetadata.OfType<Thps3Ps2LevelCompositionMetadata>().FirstOrDefault() is { } rwLevel)
@@ -908,8 +916,10 @@ public sealed class GltfModelExporter : IModelExporter
             .FirstOrDefault();
         var collisionGroups = BuildCollisionGroups(modelMesh);
         var orderingFace = modelMesh.NativeMetadata.OfType<PsxParkOrderingFace>().FirstOrDefault();
+        var havokShape = modelMesh.NativeMetadata.FirstOrDefault(static metadata =>
+            metadata is HavokCylinderMetadata or HavokSphereMetadata or HavokCapsuleMetadata);
         if (drawOrder == null && sky == null && billboard == null && colourPulse == null &&
-            semiLift == null && collisionGroups == null && orderingFace == null && !psxVertexCarriers)
+            semiLift == null && collisionGroups == null && orderingFace == null && havokShape == null && !psxVertexCarriers)
         {
             return;
         }
@@ -965,6 +975,18 @@ public sealed class GltfModelExporter : IModelExporter
         if (collisionGroups != null)
         {
             extras["neversoftCollisionGroups"] = collisionGroups;
+        }
+
+        if (havokShape != null)
+        {
+            var key = havokShape switch
+            {
+                HavokCylinderMetadata => "neversoftHavokCylinder",
+                HavokSphereMetadata => "neversoftHavokSphere",
+                _ => "neversoftHavokCapsule"
+            };
+            extras[key] = JsonSerializer.SerializeToNode(
+                NativeRenderMetadataJson.ToDictionary(havokShape), NativeRenderMetadataJsonContext.Default.NativeMetadata);
         }
 
         if (psxVertexCarriers)

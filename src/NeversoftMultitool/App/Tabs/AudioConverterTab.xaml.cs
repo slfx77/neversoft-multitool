@@ -27,7 +27,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     // .nds/.gob: the DS carts' sound effects ship as Nitro .swav waves inside the
     // GOB container, which is reachable only through the cart or its .gfc pair.
     private static readonly string[] ArchiveExtensions =
-        [".ps2", ".pak", ".wad", ".pre", ".prx", ".pkr", ".nds", ".gob", ".jar", ".raw", ".dz", ".dat", ".0", ".z64"];
+        [".ps2", ".pak", ".wad", ".pre", ".prx", ".pkr", ".nds", ".gob", ".jar", ".raw", ".dz", ".dat", ".0", ".z64", ".gba"];
 
     private readonly Dictionary<AudioFileEntry, Task<bool>> _childLoads = [];
 
@@ -725,7 +725,9 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private static AudioScanResult ScanArchive(string path, ExploreSourceLifetime sourceOwner, CancellationToken token,
         ArchiveAssetBackend? folderCartridge = null, string? folderParent = null)
     {
-        if (AudioConverterTabOperations.IsN64RomCandidate(path))
+        if (AudioConverterTabOperations.IsN64RomCandidate(path) ||
+            (Path.GetExtension(path).Equals(".gba", StringComparison.OrdinalIgnoreCase) &&
+             AudioConverterTabOperations.IsAudioFile(path, null, token)))
         {
             var name = Path.GetFileName(path);
             return BuildAudioScan([new AudioScanAsset(name, name, name, new FileInfo(path).Length,

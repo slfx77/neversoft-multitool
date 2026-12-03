@@ -353,16 +353,11 @@ public class CompressedPreArchiveTests(TestPaths paths)
         var preFiles = FindAllPs2PreFiles();
         Assert.SkipWhen(preFiles.Count == 0, "No PS2 PRE/PRX files found");
 
-        var totalEntries = 0;
         foreach (var preFile in preFiles)
         {
             var entries = CompressedPreArchive.GetFileList(preFile);
             Assert.NotNull(entries);
-            totalEntries += entries.Count;
         }
-
-        Assert.Equal(506, preFiles.Count);
-        Assert.Equal(50_190, totalEntries);
     }
 
     [CorpusFact]

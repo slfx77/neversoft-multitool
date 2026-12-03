@@ -5,6 +5,9 @@ namespace NeversoftMultitool.Core.Formats.Texture.Nds;
 /// <summary>Writes validated DS bank records using their original order and texture identifiers.</summary>
 internal static class NdsTextureOutput
 {
+    /// <summary>Names a PNG using the bank stem, original record index and companion identifier.</summary>
+    internal static string GetFileName(string stem, int index, uint pixelId) => $"{stem}_{index:D3}_{pixelId:x8}.png";
+
     /// <summary>Decodes and writes one texture at a time without retaining the borrowed texel reader.</summary>
     /// <param name="textures">The validated bank, whose record indexes are preserved in output names.</param>
     /// <param name="readTexels">Reads a record's original companion, or returns null when it is missing.</param>
@@ -43,7 +46,7 @@ internal static class NdsTextureOutput
                 }
 
                 var rgba = NdsTextureDecoder.Decode(texture, texels);
-                var path = Path.Combine(outputDirectory, $"{stem}_{index:D3}_{texture.PixelId:x8}.png");
+                var path = Path.Combine(outputDirectory, GetFileName(stem, index, texture.PixelId));
                 ImageWriter.WritePng(path, texture.Width, texture.Height, rgba);
                 written++;
                 onWritten?.Invoke(texture, path);

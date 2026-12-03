@@ -12,7 +12,7 @@ public sealed class XbxScene
     public required XbxLink[] Links { get; init; }
 
     /// <summary>
-    ///     Exact source-order position pools retained by the GameCube scene
+    ///     Exact source-order position pools retained by the GameCube and Wii scene
     ///     reader. Other scene readers leave this null.
     /// </summary>
     public NgcScenePositionPools? NgcPositionPools { get; init; }

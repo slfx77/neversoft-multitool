@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using System.CommandLine;
+using System.Globalization;
 using System.Numerics;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats;
@@ -200,6 +201,62 @@ public sealed class Project8PspSkaterPortraitTests(TestPaths paths)
                 TestContext.Current.CancellationToken);
             Assert.Equal((128, 64), (image.Width, image.Height));
             Assert.Equal(new Rgba32(204, 176, 147, 255), image[95, 1]);
+        }
+        finally
+        {
+            temp.Delete(true);
+        }
+    }
+
+    [CorpusFact]
+    public async Task PublicThumbnailCommandKeepsSeparateRostersFromNestedInstalls()
+    {
+        var temp = Directory.CreateTempSubdirectory("nmt-p8-psp-collection-");
+        try
+        {
+            var collection = temp.CreateSubdirectory("games");
+            var output = temp.CreateSubdirectory("portraits");
+            const string levels = "pak/qb.pak/scripts/game/levels.qb.psp";
+            const string menuZone = "worlds/worldzones/z_mainmenu/z_mainmenu.pak.psp";
+            string[] packed = [levels, "pak/qb.pak.psp", "pak/qb.pab.psp", menuZone];
+            string[] expanded =
+            [
+                levels,
+                "pak/qb.pak/scripts/game/skater/skater_profile.qb.psp",
+                "pak/qb.pak/scripts/game/menu/skateshop.qb.psp",
+                menuZone
+            ];
+            foreach (var build in new[] { Final, Revision })
+            {
+                var source = Path.Combine(Install(build), "PSP_GAME", "USRDIR", "datap");
+                var destination = collection.CreateSubdirectory(Path.Combine(paths.ResolveBuildName(build), "datap"));
+                foreach (var file in build == Final ? packed : expanded)
+                {
+                    var target = Path.Combine(destination.FullName, file);
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    File.Copy(Path.Combine(source, file), target);
+                }
+            }
+
+            var token = TestContext.Current.CancellationToken;
+            var command = ActorThumbnailsCommand.Create().Parse([collection.FullName, "-o", output.FullName, "--size", "128"]);
+            Assert.Empty(command.Errors);
+            using var errors = new StringWriter(CultureInfo.InvariantCulture);
+            var result = await command.InvokeAsync(new InvocationConfiguration
+            {
+                Output = TextWriter.Null,
+                Error = errors,
+                EnableDefaultExceptionHandler = false
+            }, token);
+            Assert.True(result == 0, errors.ToString());
+            Assert.Equal(2 * Names.Length, Directory.GetFiles(output.FullName, "*.png", SearchOption.AllDirectories).Length);
+            var hawk = Directory.GetFiles(output.FullName, "hawk.png", SearchOption.AllDirectories);
+            Assert.Equal(2, hawk.Length);
+            foreach (var portrait in hawk)
+            {
+                using var image = await Image.LoadAsync<Rgba32>(portrait, token);
+                Assert.Equal((128, 64), (image.Width, image.Height));
+            }
         }
         finally
         {

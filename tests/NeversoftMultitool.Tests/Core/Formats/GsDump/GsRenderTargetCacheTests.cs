@@ -25,7 +25,7 @@ public sealed class GsRenderTargetCacheTests
         var expected = vram.ReadPixelRgba(sampleTbp, fbw, psm, 3, 68);
         Assert.NotEqual((0, 0, 0, 0), expected);
 
-        var cache = new GsRenderTargetCache();
+        var cache = new GsFramebufferStore();
         cache.WritePixel(surfaceFbp, fbw, psm, surfaceX, surfaceY,
             expected.R, expected.G, expected.B, expected.A);
 
@@ -42,7 +42,7 @@ public sealed class GsRenderTargetCacheTests
     public void TryComposeSample_Psmct16Family_DoesNotCrossDistinctBlockLayouts(
         uint texturePsm, uint surfacePsm)
     {
-        var cache = new GsRenderTargetCache();
+        var cache = new GsFramebufferStore();
         cache.WritePixel(0, 1, surfacePsm, 2, 3, 0xF8, 0x40, 0x20, 0xFF);
 
         Assert.Null(cache.TryComposeSample(0, 1, 64, 64, texturePsm));
@@ -53,7 +53,7 @@ public sealed class GsRenderTargetCacheTests
     [InlineData(Ps2GsVram.PSMCT16S)]
     public void TryComposeSample_Psmct16Family_PrefersMatchingFbwSurface(uint psm)
     {
-        var cache = new GsRenderTargetCache();
+        var cache = new GsFramebufferStore();
         cache.WritePixel(0, 1, psm, 5, 6, 0x20, 0xE0, 0x40, 0xFF);
         cache.WritePixel(0, 2, psm, 5, 6, 0xE0, 0x20, 0x40, 0xFF);
 
@@ -68,7 +68,7 @@ public sealed class GsRenderTargetCacheTests
     [InlineData(Ps2GsVram.PSMCT16S)]
     public void TryComposeSample_Psmct16Family_ComposesPartialPageWithZeroTbw(uint psm)
     {
-        var cache = new GsRenderTargetCache();
+        var cache = new GsFramebufferStore();
         cache.WritePixel(0, 1, psm, 7, 8, 0xD0, 0x60, 0x28, 0xFF);
 
         var composed = Assert.IsType<byte[]>(cache.TryComposeSample(
@@ -82,7 +82,7 @@ public sealed class GsRenderTargetCacheTests
     [InlineData(1u)]
     public void TryComposeSample_Psmct32_ComposesPartialPage(uint tbw)
     {
-        var cache = new GsRenderTargetCache();
+        var cache = new GsFramebufferStore();
         cache.WritePixel(0, 1, Ps2TexPixelDecoder.PSMCT32,
             7, 8, 0x28, 0x60, 0xD0, 0xFF);
 
@@ -97,12 +97,66 @@ public sealed class GsRenderTargetCacheTests
         Assert.Equal(expected, composed);
     }
 
+    [Fact]
+    public void TryComposeSample_MatchingStrideSuppressesFallbackOnlyAfterAVisibleWrite()
+    {
+        const uint psm = Ps2TexPixelDecoder.PSMCT32;
+        var cache = new GsFramebufferStore();
+        cache.WritePixel(0, 2, psm, 70, 0, 32, 64, 96, 128);
+        cache.WritePixel(0, 1, psm, 7, 0, 32, 64, 96, 128);
+
+        var fallback = Assert.IsType<byte[]>(cache.TryComposeSample(0, 2, 16, 1, psm));
+        Assert.Equal((32, 64, 96, 128), ReadPixel(fallback, 16, 7, 0));
+
+        cache.WritePixel(0, 2, psm, 0, 0, 0, 0, 0, 0);
+
+        var matched = Assert.IsType<byte[]>(cache.TryComposeSample(0, 2, 16, 1, psm));
+        Assert.Equal(new byte[16 * 4], matched);
+    }
+
+    [Fact]
+    public void TryComposeSample_OverlaysWrittenRunsInRegistrationOrder()
+    {
+        const uint color32 = Ps2TexPixelDecoder.PSMCT32;
+        const uint color24 = Ps2TexPixelDecoder.PSMCT24;
+        var cache = new GsFramebufferStore();
+        cache.WritePixel(0, 1, color32, 0, 0, 32, 0, 0, 128);
+        cache.WritePixel(0, 1, color32, 1, 0, 48, 0, 0, 128);
+        cache.WritePixel(0, 1, color24, 0, 0, 0, 0, 64, 128);
+        cache.WritePixel(0, 1, color24, 2, 0, 0, 0, 96, 128);
+        cache.WritePixel(0, 1, color32, 0, 0, 0, 64, 0, 128);
+
+        var sample = Assert.IsType<byte[]>(cache.TryComposeSample(0, 1, 4, 1, color32));
+        Assert.Equal((0, 0, 64, 128), ReadPixel(sample, 4, 0, 0));
+        Assert.Equal((48, 0, 0, 128), ReadPixel(sample, 4, 1, 0));
+        Assert.Equal((0, 0, 96, 128), ReadPixel(sample, 4, 2, 0));
+        Assert.Equal((0, 0, 0, 0), ReadPixel(sample, 4, 3, 0));
+        Assert.True(cache.TryReadScreenSpacePixel(0, 1, color32, 0, 0, out var original));
+        Assert.Equal((0, 64, 0, 128), original);
+    }
+
+    [Fact]
+    public void TryComposeSample_ClipsEachRowOfAnOffsetSurfaceWithTheSameWidth()
+    {
+        const uint psm = Ps2TexPixelDecoder.PSMCT32;
+        var cache = new GsFramebufferStore();
+        cache.WritePixel(32, 2, psm, 0, 0, 32, 0, 0, 128);
+        cache.WritePixel(32, 2, psm, 64, 0, 64, 0, 0, 128);
+        cache.WritePixel(32, 2, psm, 0, 1, 96, 0, 0, 128);
+
+        var sample = Assert.IsType<byte[]>(cache.TryComposeSample(0, 2, 128, 2, psm));
+
+        Assert.Equal((32, 0, 0, 128), ReadPixel(sample, 128, 64, 0));
+        Assert.Equal((96, 0, 0, 128), ReadPixel(sample, 128, 64, 1));
+        Assert.Equal((0, 0, 0, 0), ReadPixel(sample, 128, 0, 1));
+    }
+
     [Theory]
     [InlineData(Ps2TexPixelDecoder.PSMCT16)]
     [InlineData(Ps2GsVram.PSMCT16S)]
     public void TryGetDisplaySurface_SeparatesStoredBitFromTextureAlpha(uint psm)
     {
-        var cache = new GsRenderTargetCache();
+        var cache = new GsFramebufferStore();
         cache.WritePixel(0, 1, psm, 1, 0, 132, 0, 0, 64, storedAlphaBit: false);
         cache.WritePixel(0, 1, psm, 2, 0, 132, 0, 0, 64, storedAlphaBit: true);
 
@@ -125,7 +179,7 @@ public sealed class GsRenderTargetCacheTests
     [InlineData(Ps2GsVram.PSMCT16S)]
     public void TryGetDisplaySurface_RetainsFbwIdentityAcrossGrowthAndOverwrite(uint psm)
     {
-        var cache = new GsRenderTargetCache();
+        var cache = new GsFramebufferStore();
         cache.WritePixel(0, 1, psm, 1, 0, 132, 0, 0, 64, storedAlphaBit: true);
         cache.WritePixel(0, 2, psm, 1, 0, 0, 132, 0, 64, storedAlphaBit: true);
         cache.WritePixel(0, 1, psm, 1, 40, 0, 0, 132, 64, storedAlphaBit: true);
@@ -151,7 +205,7 @@ public sealed class GsRenderTargetCacheTests
     [InlineData(Ps2TexPixelDecoder.PSMCT24)]
     public void TryGetDisplaySurface_OtherFormatsPreserveTheirStoredRgba(uint psm)
     {
-        var cache = new GsRenderTargetCache();
+        var cache = new GsFramebufferStore();
         cache.WritePixel(0, 1, psm, 1, 0, 32, 64, 96, 71);
 
         Assert.True(cache.TryGetDisplaySurface(0, 1, psm, out var display, out var width, out _));
@@ -163,7 +217,7 @@ public sealed class GsRenderTargetCacheTests
     [InlineData(Ps2GsVram.PSMCT16S)]
     public void TryGetDisplaySurface_RefusesUnknownWrittenAlphaWithoutLosingTextureData(uint psm)
     {
-        var cache = new GsRenderTargetCache();
+        var cache = new GsFramebufferStore();
         Assert.False(cache.TryGetDisplaySurface(0, 1, psm, out _, out _, out _));
         cache.WritePixel(0, 1, psm, 1, 0, 132, 0, 0, 64, storedAlphaBit: true);
         cache.WritePixel(0, 1, psm, 1, 0, 132, 0, 0, 64);

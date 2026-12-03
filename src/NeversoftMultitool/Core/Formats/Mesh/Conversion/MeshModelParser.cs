@@ -37,6 +37,7 @@ public sealed class MeshModelParser : IModelParser
         var document = request.SourceKind switch
         {
             ModelSourceKind.Collision => ParseCollision(request),
+            ModelSourceKind.Navigation => NavigationMeshModel.Read(request),
             ModelSourceKind.Ddm => request.HasPlacedPsxCompanion
                 ? ParsePlacedDdm(request)
                 : ParseDdm(request),
@@ -65,16 +66,17 @@ public sealed class MeshModelParser : IModelParser
             ModelSourceKind.GbaLevel => ParseGbaLevel(request),
             ModelSourceKind.GbaModel => ParseGbaModel(request),
             ModelSourceKind.NdsModel when request.NdsSkater is { } dsSkater =>
-                NdsSkaterModel.Build(dsSkater, request.CancellationToken),
+                NdsSkaterModel.Build(dsSkater, request.CancellationToken, request.NdsSkaterClipIndex),
             ModelSourceKind.NdsModel => ParseNdsModel(request),
             ModelSourceKind.NdsLevel => ParseNdsLevel(request),
             ModelSourceKind.NdsCollision => ParseNdsCollision(request),
-            ModelSourceKind.ZodiacRider => ZodiacRiderNativeSource.Read(request.Source, request.CancellationToken),
+            ModelSourceKind.ZodiacRider => ZodiacRiderNativeSource.Read(request.Source, request.CancellationToken,
+                request.ZodiacAnimationIndex, request.ZodiacOutfitIndex),
             _ => throw new NotSupportedException($"Unsupported mesh source kind: {request.SourceKind}")
         };
         request.CancellationToken.ThrowIfCancellationRequested();
 
-        if (request.IncludeCollisionOverlay && request.SourceKind != ModelSourceKind.Collision)
+        if (request.IncludeCollisionOverlay && request.SourceKind is not (ModelSourceKind.Collision or ModelSourceKind.Navigation))
         {
             request.CancellationToken.ThrowIfCancellationRequested();
             CollisionOverlayResolver.TryPopulate(
@@ -92,6 +94,10 @@ public sealed class MeshModelParser : IModelParser
 
     private static ModelDocument ParseCollision(MeshImportRequest request)
     {
+        if (HavokCollisionFile.IsName(request.FileName))
+        {
+            return HavokCollisionModel.Read(request);
+        }
         var data = request.Source.ReadBytes();
         if (NgcCollisionBindingResolver.IsCollisionName(request.FileName))
         {
@@ -440,16 +446,9 @@ public sealed class MeshModelParser : IModelParser
             return [];
         }
 
-        var picked = new List<(string, NdsAnimationFile)>();
-        foreach (var (index, clip) in NdsModelCompanions.ReadClips(request.Source))
-        {
-            if (request.IncludeAllNdsAnimations || wanted!.Contains(index))
-            {
-                picked.Add(($"anim_{index}", clip));
-            }
-        }
-
-        return picked;
+        var clips = request.IncludeAllNdsAnimations ? NdsModelCompanions.ReadClips(request.Source, token: request.CancellationToken)
+            : NdsModelCompanions.ReadSelectedClips(request.Source, wanted!, request.CancellationToken);
+        return clips.Select(static entry => ($"anim_{entry.Index}", entry.Clip)).ToList();
     }
 
     /// <summary>
@@ -2637,13 +2636,14 @@ public sealed class MeshModelParser : IModelParser
             _ = PspGeMeshFile.TryParse(data, out pspMesh);
         }
 
+        var isWiiNgc = false;
         var scene = true switch
         {
             _ when isThps4PcDat => Thps4PcDatSceneFile.Parse(data),
             _ when pspLevel != null => pspLevel.Scene,
             _ when pspMesh != null => pspMesh.Scene,
             _ when nextGenRoute != null => nextGenRoute.Scene,
-            _ when isNgc => NgcSceneFile.Parse(data),
+            _ when isNgc => NgcSceneFile.Parse(data, out isWiiNgc),
             _ when ThawSceneFile.IsThawScene(data) => ThawSceneFile.Parse(data),
             _ => XbxSceneFile.Parse(data)
         };
@@ -2726,7 +2726,8 @@ public sealed class MeshModelParser : IModelParser
         {
             Name = request.OutputStem,
             SourceKind = ModelSourceKind.XbxScene,
-            PreserveVertexNormals = nextGenRoute is { IsP8Ps3Park: true } or { IsProvingGroundPs3Park: true } or { IsProvingGroundPs3Prop: true }
+            PreserveVertexNormals = isWiiNgc || nextGenRoute is
+                { IsP8Ps3Park: true } or { IsProvingGroundPs3Park: true } or { IsProvingGroundPs3Prop: true }
                 or { IsProvingGroundXenPark: true } or { IsProvingGroundXenProp: true } or { IsP8XenRigid: true },
             NativeSource = new XbxSceneNativeSource(scene, textureProvider)
             {
@@ -2751,7 +2752,10 @@ public sealed class MeshModelParser : IModelParser
         var isLaterXenSkin = nextGenRoute?.IsExactLaterXenSkin == true;
         var isLaterPs3Skin = nextGenRoute?.IsExactLaterPs3Skin == true;
         var skeletonDomain = ResolveSkeletonDomain(pspMesh, isThawXenSkin, isLaterXenSkin, isLaterPs3Skin);
-        var explicitSkeleton = ResolveExplicitXbxSkeleton(request, skeletonDomain);
+        var explicitWiiSkeleton = isWiiNgc && request.PreparedSkeleton is null
+            ? SkeletonAssetLoader.TryLoadExplicitWiiMeshSkeleton(request.SkeletonPath)
+            : null;
+        var explicitSkeleton = explicitWiiSkeleton ?? ResolveExplicitXbxSkeleton(request, skeletonDomain);
         PspCutAnimationImport.Prepared? pspAnimations = null;
         if (request.IncludeAllPspCutAnimations || request.PspCutAnimationIndices is { Count: > 0 })
         {
@@ -2776,6 +2780,11 @@ public sealed class MeshModelParser : IModelParser
             primitiveMetadata: isStandalonePspSky
                 ? new PsxSkyRenderMetadata(LayerIndex: 0)
                 : null);
+
+        if (nextGenRoute?.IsP8Ps3Park == true)
+        {
+            P8Ps3ParkCoverage.Apply(document, request.CancellationToken);
+        }
 
         if (thps4PcAnimation is { } selected)
             Thps4PcSkinAnimation.Attach(document, selected);

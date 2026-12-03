@@ -1597,6 +1597,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private void ClearSkaterSelectPortrait()
     {
         _j2meRiderPreview.Clear();
+        PgRiderExportClip.IsEnabled = false;
         if (SkaterSelectPortrait.Visibility == Visibility.Visible)
         {
             SkaterSelectPortrait.Clear();
@@ -1931,7 +1932,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         }
 
         await LoadAnimationPreviewAsync(
-            character, entry, character.XbxSkeletonSelection);
+            character, entry, character.XbxSkeletonSelection, preserveCamera: character.HasIndexedNdsSkaterClips);
         UpdateRenderButtons();
     }
 
@@ -2070,7 +2071,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         {
             return;
         }
-        _animPanel.RefreshShopExportActions();
+        _animPanel.RefreshActiveClipExportActions();
         var previousSuppression = _suppressAnimationSelectionChanged;
         _suppressAnimationSelectionChanged = true;
         try
@@ -2090,7 +2091,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
                 anim.IsActive = false;
             }
         }
-        _animPanel.RefreshShopExportActions();
+        _animPanel.RefreshActiveClipExportActions();
     }
 
     private async void AddAnimFolder_Click(object sender, RoutedEventArgs e)
@@ -2342,14 +2343,15 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private async Task ExportSelectedAnimationGlbAsync()
     {
         var character = _animPanel.Character;
-        if (character == null || (character.HasThps4PcShopClips && !IsCurrentSelectedEntry(character)))
+        if (character == null || ((character.HasThps4PcShopClips || character.HasIndexedNdsSkaterClips) &&
+                                  !IsCurrentSelectedEntry(character)))
         {
             return;
         }
 
         await _animExporter.ExportGlbAsync(
             character,
-            _animPanel.CheckedMatchingProbes(),
+            CaptureAnimationExportProbes(character),
             GetVisibilityOverridesSnapshot(character),
             _animPanel.SourceRig,
             OneShotCheckBox.IsChecked == true);
@@ -2362,17 +2364,31 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private async Task ExportSelectedAnimationBlendAsync()
     {
         var character = _animPanel.Character;
-        if (character == null || (character.HasThps4PcShopClips && !IsCurrentSelectedEntry(character)))
+        if (character == null || ((character.HasThps4PcShopClips || character.HasIndexedNdsSkaterClips) &&
+                                  !IsCurrentSelectedEntry(character)))
         {
             return;
         }
 
         await _animExporter.ExportBlendAsync(
             character,
-            _animPanel.CheckedMatchingProbes(),
+            CaptureAnimationExportProbes(character),
             GetVisibilityOverridesSnapshot(character),
             _animPanel.SourceRig,
             OneShotCheckBox.IsChecked == true);
+    }
+
+    private IReadOnlyList<AnimationProbe> CaptureAnimationExportProbes(MeshFileEntry character)
+    {
+        if (!character.HasIndexedNdsSkaterClips)
+        {
+            return _animPanel.CheckedMatchingProbes();
+        }
+
+        return _animationAdmission.Accepted is { Probe.Source: NdsAnimationSource clip } accepted &&
+               ReferenceEquals(clip.ModelSource, character.Source)
+            ? [accepted.Probe]
+            : [];
     }
 
     // ─── Convert (batch over checked files) ───────────────────────────────
@@ -2569,11 +2585,14 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     {
         if (_disposed || _exportWorkflow?.IsBusy == true)
         {
+            PgRiderExportClip.IsEnabled = false;
             RenderPngButton.IsEnabled = false;
             RenderGifButton.IsEnabled = false;
             return;
         }
         var selectedEntry = _browser.SelectedEntry;
+        PgRiderExportClip.IsEnabled = selectedEntry?.IsJ2meRider == true &&
+                                      _j2meRiderPreview.CaptureClipExport(selectedEntry).HasValue;
         if (MeshGuiRenderPolicy.IsSkeletonPreviewPending(
                 _xbxSkeletonPreviewEntry != null,
                 ReferenceEquals(_xbxSkeletonPreviewEntry, selectedEntry),
@@ -2603,6 +2622,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             hasGlb && ModelViewer.HasAnimations, checkedCount,
             checkedCount == 1 && _items.Any(entry => entry.IsChecked && entry.NamedSkaterId is not null));
     }
+
+    private async void ExportJ2meRiderClip_Click(object sender, RoutedEventArgs e) =>
+        await _exportWorkflow.RunAsync(() =>
+            J2meRiderClipSaveWorkflow.SaveAsync(_browser.SelectedEntry, _j2meRiderPreview, ExportStatus));
 
     private async void RenderPng_Click(object sender, RoutedEventArgs e) => await _exportWorkflow.RunAsync(RenderPngAsync);
 

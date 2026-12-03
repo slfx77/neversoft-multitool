@@ -1,6 +1,7 @@
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
+using NeversoftMultitool.Core.Formats.Mobile;
 
 namespace NeversoftMultitool.Core.Formats.Animation;
 
@@ -50,6 +51,12 @@ internal static class AnimationDiscovery
         {
             ct.ThrowIfCancellationRequested();
             return GbaEmbeddedAnimationDiscovery.CreateProbes(skinSource);
+        }
+
+        if (skinSource is ArchiveAssetSource zodiac &&
+            ZodiacRiderNativeSource.Find(zodiac.Backend) is { } rider && rider.Entry == zodiac.Entry)
+        {
+            return ZodiacRiderClipDiscovery.CreateProbes(zodiac, ct);
         }
 
         if (IsNdsCharacter(skinSource))

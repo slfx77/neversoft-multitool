@@ -2,6 +2,7 @@ using System.CommandLine;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.BinaryIO;
+using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Mobile;
 using Spectre.Console;
 
@@ -44,6 +45,8 @@ public static class P8SceneCommand
             DefaultValueFactory = _ => 1,
             Description = CliHelp.Get("CLI.Help.P8SceneCommand.Create.scale.Help")
         };
+        var eventsOnly = new Option<bool>("--events-only")
+        { Description = CliHelp.Get("CLI.Help.P8SceneCommand.Create.eventsOnly.Help") };
         var command = new Command("p8-scene",
             CliHelp.Get("CLI.Help.P8SceneCommand.Create.command.Help"));
         command.Arguments.Add(input);
@@ -54,18 +57,19 @@ public static class P8SceneCommand
         command.Options.Add(width);
         command.Options.Add(height);
         command.Options.Add(scale);
+        command.Options.Add(eventsOnly);
         command.SetAction((result, token) =>
         {
             using var catalogScope = CliHelp.Use(strings);
             return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
-            result.GetValue(level), result.GetValue(x), result.GetValue(y), result.GetValue(width),
-            result.GetValue(height), result.GetValue(scale), token));
+                result.GetValue(level), result.GetValue(x), result.GetValue(y), result.GetValue(width),
+                result.GetValue(height), result.GetValue(scale), token, result.GetValue(eventsOnly)));
         });
         return command;
     }
 
     internal static int Execute(string input, string output, int level = -1, int x = 0, int y = 0,
-        int width = 0, int height = 0, int scale = 1, CancellationToken token = default)
+        int width = 0, int height = 0, int scale = 1, CancellationToken token = default, bool eventsOnly = false)
     {
         try
         {
@@ -76,9 +80,21 @@ public static class P8SceneCommand
                     "Use a level index from -1 through 4; crop origin/scale requires both width and height.");
             }
 
-            var file = P8SceneFile.Read(input);
-            var sources = SourceSafeOutputFile.PrepareSources([input], token);
+            if (eventsOnly && width != 0)
+            {
+                throw new InvalidDataException(CliHelp.Get("CLI.Mobile.P8Scene.EventsCrop"));
+            }
+
+            var file = ReadSource(input, token);
             var selected = file.Levels.Where(item => level == -1 || item.Index == level).ToArray();
+            if (eventsOnly)
+            {
+                var count = P8SceneEventReport.Write(input, output, selected, token);
+                AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.P8Scene.EventsCompleted", count, selected.Length));
+                return 0;
+            }
+
+            var sources = SourceSafeOutputFile.PrepareSources([input], token);
             var bounds = selected.Select(item => P8SceneRenderer.GetBounds(file, item)).ToArray();
             var views = bounds.Select(bound =>
                 width == 0 ? P8SceneRenderer.Overview(bound) : new P8SceneView(x, y, width, height, scale)).ToArray();
@@ -166,5 +182,13 @@ public static class P8SceneCommand
             AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.P8Scene.Failure", Markup.Escape(ex.Message)));
             return 1;
         }
+    }
+
+    private static P8SceneFile ReadSource(string input, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        using var jar = ArchiveFileSystem.TryOpen(input);
+        return jar is null ? throw new InvalidDataException("Scene input must be the original P8 JAR.")
+            : P8SceneFile.Read(jar, token);
     }
 }

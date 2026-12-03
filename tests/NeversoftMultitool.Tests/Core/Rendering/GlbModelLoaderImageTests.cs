@@ -68,6 +68,39 @@ public sealed class GlbModelLoaderImageTests
         AssertTexture(Convert.FromBase64String(Rgba8));
     }
 
+    [Theory]
+    [InlineData(true, true, 20, 40, 60)]
+    [InlineData(true, false, 20, 40, 60)]
+    [InlineData(false, true, 136, 136, 136)]
+    [InlineData(false, false, 136, 136, 136)]
+    public void Rasterize_LoadedUnlitMaterialPreservesBaseColor(bool textured, bool hasNormals,
+        int expectedRed, int expectedGreen, int expectedBlue)
+    {
+        var texture = textured ? Convert.FromBase64String(Animated) : null;
+        var scene = GlbModelLoader.Load(Model(texture, unlit: true), null, 0f);
+        Assert.True(Assert.Single(scene.Submeshes).IsUnlit);
+        var triangle = new RenderTriangle
+        {
+            Sy1 = 2,
+            Sx2 = 2,
+            Z0 = 1,
+            Z1 = 1,
+            Z2 = 1,
+            HasNormals = hasNormals,
+            Ny0 = 1,
+            Ny1 = 1,
+            Ny2 = 1,
+            FlatShade = 0.2f
+        };
+        var pixels = new byte[4];
+        SoftwareRasterizer.RasterizeTriangle(pixels, [float.NegativeInfinity], 1, 1, triangle, scene.Submeshes);
+
+        Assert.InRange((int)pixels[0], expectedRed - 1, expectedRed);
+        Assert.InRange((int)pixels[1], expectedGreen - 1, expectedGreen);
+        Assert.InRange((int)pixels[2], expectedBlue - 1, expectedBlue);
+        Assert.Equal(255, pixels[3]);
+    }
+
     private static void AssertTexture(byte[] encoded)
     {
         var original = encoded.ToArray();
@@ -91,13 +124,20 @@ public sealed class GlbModelLoaderImageTests
         Assert.Equal(expected, submesh.TextureData);
     }
 
-    private static ModelRoot Model(byte[] encoded)
+    private static ModelRoot Model(byte[]? encoded, bool unlit = false)
     {
-        var material = new MaterialBuilder("textured")
-            .WithBaseColor(Vector4.One)
+        var material = new MaterialBuilder("material");
+        if (unlit)
+        {
+            material.WithUnlitShader();
+        }
+        material.WithBaseColor(encoded is null ? new Vector4(0.25f, 0.25f, 0.25f, 1) : Vector4.One)
             .WithDoubleSide(true)
             .WithAlpha(SharpGLTF.Materials.AlphaMode.MASK, 0.25f);
-        material.WithChannelImage(KnownChannel.BaseColor, new MemoryImage(encoded));
+        if (encoded is not null)
+        {
+            material.WithChannelImage(KnownChannel.BaseColor, new MemoryImage(encoded));
+        }
         var mesh = new MeshBuilder<VertexPositionNormal, VertexTexture1, VertexEmpty>("triangle");
         mesh.UsePrimitive(material).AddTriangle(
             Vertex(Vector3.Zero, Vector2.Zero),

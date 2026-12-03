@@ -157,7 +157,8 @@ public sealed class GbcLevel2DSource : ILevel2DRegionSource
             var thps2 = GbcThps2LevelCatalog.Load(rom, token);
             return Array.AsReadOnly(thps2.Levels.Select(level => new GbcLevel2DSource(level.Index, level.Name,
                 level.PixelWidth, level.PixelHeight, "THPS2", thps2.RomSha256,
-                cancellation => thps2.RenderBackground(level.Index, cancellation))
+                cancellation => thps2.RenderBackground(level.Index, cancellation),
+                cancellation => thps2.RenderTerrainDiagnostic(level.Index, cancellation))
             {
                 BackgroundRegion = (left, top, width, height, destination, cancellation) =>
                     thps2.RenderBackgroundRegion(level.Index, left, top, width, height, destination, cancellation)
@@ -223,13 +224,46 @@ public sealed class GbcLevel2DSource : ILevel2DRegionSource
     public void WritePng(Level2DLayer layer, string target, IEnumerable<string?> protectedSources,
         CancellationToken token = default) => WritePngWithDimensions(layer, target, protectedSources, token);
 
+    /// <summary>Retains the original owner and adjacent paths without reading unrelated file contents.</summary>
+    internal static IReadOnlyList<string> GetPngProtectedSourcePaths(string? sourcePath, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (sourcePath is null)
+        {
+            return [];
+        }
+
+        var original = Path.GetFullPath(sourcePath);
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var sources = new List<string> { original };
+        foreach (var adjacent in Directory.EnumerateFiles(Path.GetDirectoryName(original)!))
+        {
+            token.ThrowIfCancellationRequested();
+            if (string.Equals(adjacent, original, comparison))
+            {
+                continue;
+            }
+            if (sources.Count >= 4096)
+            {
+                throw new InvalidDataException("GBC adjacent source inventory exceeds its bound");
+            }
+
+            sources.Add(adjacent);
+        }
+        return sources;
+    }
+
     /// <summary>Returns the dimensions of the encoded layer, which may differ from the background art.</summary>
     internal (int Width, int Height) WritePngWithDimensions(Level2DLayer layer, string target,
         IEnumerable<string?> protectedSources, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var sources = TransactionalOutputFile.PrepareSources(protectedSources, token);
-        sources.RejectAliases(target);
+        var sources = protectedSources as IReadOnlyList<string?> ?? protectedSources.Select(path =>
+        {
+            token.ThrowIfCancellationRequested();
+            return path;
+        }).ToArray();
+        TransactionalOutputFile.RejectSourceAliases(target, sources, token);
         var image = RenderImage(layer, token)
                           ?? throw new ArgumentException("This GBC level does not provide the requested layer",
                               nameof(layer));

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
+using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.Gbc;
 
@@ -16,7 +17,7 @@ public sealed class GbcThps2TerrainGrid
 
     private readonly Dictionary<Source, byte[]> _sources = [];
 
-    private GbcThps2TerrainGrid(byte[] rom)
+    private GbcThps2TerrainGrid(ReadOnlySpan<byte> rom)
     {
         Initializer = Add(rom, 0, 0x2DE8, 0x2E0D - 0x2DE8);
         Consumer = Add(rom, 0, 0x2E0D, 0x2E64 - 0x2E0D);
@@ -84,21 +85,57 @@ public sealed class GbcThps2TerrainGrid
             : throw new ArgumentException("Source is not owned by this terrain catalog", nameof(source));
     }
 
+    /// <summary>Builds grid metadata from the level catalog's already verified cartridge snapshot.</summary>
+    internal static GbcThps2TerrainGrid FromVerifiedCartridge(ReadOnlySpan<byte> rom) => new(rom);
+
+    /// <summary>Renders one pixel per native lookup cell in increasing input Y and X order.</summary>
+    internal DecodedImage RenderDiagnostic(int globalLevel, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var level = GetLevel(globalLevel);
+        const int cellsPerColumn = 32;
+        const int height = 32;
+        const int unitsPerCell = 8;
+        var width = level.Columns.Count * cellsPerColumn;
+        var pixels = new byte[width * height * 4];
+        foreach (var column in level.Columns)
+        {
+            var bytes = _sources[column.Data];
+            var firstColumn = column.Index * cellsPerColumn;
+            for (var row = 0; row < height; row++)
+            {
+                token.ThrowIfCancellationRequested();
+                for (var cell = 0; cell < cellsPerColumn; cell++)
+                {
+                    var offset = WordOffset(cell * unitsPerCell, row * unitsPerCell);
+                    var pixel = (row * width + firstColumn + cell) * 4;
+                    GbcTerrainDiagnosticColor.Write(pixels.AsSpan(pixel, 4), bytes[offset], bytes[offset + 1]);
+                }
+            }
+        }
+        return new DecodedImage(width, height, pixels);
+    }
+
     public Sample Query(int globalLevel, ushort horizontal, ushort vertical, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        var level = Levels.FirstOrDefault(value => value.GlobalLevel == globalLevel)
-            ?? throw new ArgumentOutOfRangeException(nameof(globalLevel), "Grid levels are global IDs 1, 3 and 5");
+        var level = GetLevel(globalLevel);
         if (horizontal >= 4096)
         {
             throw new ArgumentOutOfRangeException(nameof(horizontal), "Horizontal input must select an owned column");
         }
 
         var column = level.Columns[horizontal >> 8];
-        var offset = (248 - (vertical & 248)) * 8 + ((horizontal & 248) >> 2);
+        var offset = WordOffset(horizontal, vertical);
         return new Sample(level.GlobalLevel, level.Selector, horizontal, vertical, column, offset,
             BinaryPrimitives.ReadUInt16LittleEndian(_sources[column.Data].AsSpan(offset, 2)));
     }
+
+    private Level GetLevel(int globalLevel) => Levels.FirstOrDefault(value => value.GlobalLevel == globalLevel)
+        ?? throw new ArgumentOutOfRangeException(nameof(globalLevel), "Grid levels are global IDs 1, 3 and 5");
+
+    private static int WordOffset(int horizontal, int vertical) =>
+        (248 - (vertical & 248)) * 8 + ((horizontal & 248) >> 2);
 
     /// <summary>
     ///     Executes the native state projection of 2E0D: C008..C00B, C021,
@@ -144,10 +181,10 @@ public sealed class GbcThps2TerrainGrid
         }
     }
 
-    private Source Add(byte[] rom, int bank, int address, int count)
+    private Source Add(ReadOnlySpan<byte> rom, int bank, int address, int count)
     {
         var offset = bank == 0 ? address : bank * 16384 + address - 0x4000;
-        var data = rom.AsSpan(offset, count).ToArray();
+        var data = rom.Slice(offset, count).ToArray();
         var source = new Source(bank, (ushort)address, offset, count,
             Convert.ToHexStringLower(SHA256.HashData(data)));
         _sources[source] = data;

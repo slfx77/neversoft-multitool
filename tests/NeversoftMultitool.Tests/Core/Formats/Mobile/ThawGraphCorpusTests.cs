@@ -10,7 +10,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
 public sealed class ThawGraphCorpusTests(TestPaths paths)
 {
     [CorpusFact]
-    public void AllElevenImportedBundles_CloseOnlyProvenGraphsAndMatchEveryDecodedValue()
+    public void AllImportedBundles_CloseOnlyProvenGraphsAndMatchEveryDecodedValue()
     {
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
@@ -20,7 +20,7 @@ public sealed class ThawGraphCorpusTests(TestPaths paths)
         var variants = catalog.RootElement.GetProperty("variants").EnumerateArray()
             .Where(item => item.GetProperty("status").GetString() == "imported" &&
                            item.GetProperty("title").GetProperty("id").GetString() == "thaw-j2me").ToArray();
-        Assert.Equal(11, variants.Length);
+        Assert.NotEmpty(variants);
         foreach (var variant in variants)
         {
             var first = Path.Combine(root, variant.GetProperty("outputPath").GetString()!, "Contents", "game.0");

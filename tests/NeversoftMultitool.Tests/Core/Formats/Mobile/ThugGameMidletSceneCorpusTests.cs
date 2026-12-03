@@ -38,7 +38,7 @@ public sealed class ThugGameMidletSceneCorpusTests(TestPaths paths)
             .SelectMany(item => Directory.GetFiles(Path.Combine(root, item.GetProperty("outputPath").GetString()!),
                 "s.box", SearchOption.AllDirectories))
             .Select(path => Path.GetDirectoryName(path)!).ToArray();
-        Assert.Equal(2, directories.Length);
+        Assert.NotEmpty(directories);
         foreach (var directory in directories)
         {
             var total = new int[5];

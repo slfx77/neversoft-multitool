@@ -108,6 +108,18 @@ public static class MeshCommand
             Arity = ArgumentArity.OneOrMore,
             AllowMultipleArgumentsPerToken = true
         };
+        var ndsAnimationOption = new Option<int?>("--nds-animation")
+        {
+            Description = CliHelp.Get("CLI.Help.MeshCommand.Create.ndsAnimationOption.Help")
+        };
+        var zodiacAnimationOption = new Option<int?>("--zodiac-animation")
+        {
+            Description = CliHelp.Get("CLI.Help.MeshCommand.Create.zodiacAnimationOption.Help")
+        };
+        var zodiacOutfitOption = new Option<int?>("--zodiac-outfit")
+        {
+            Description = CliHelp.Get("CLI.Help.MeshCommand.Create.zodiacOutfitOption.Help")
+        };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
             Description = CliHelp.Get("CLI.Help.MeshCommand.Create.verboseOption.Help")
@@ -122,6 +134,7 @@ public static class MeshCommand
         command.Subcommands.Add(MeshInspectionCommand.CreateDump());
         command.Subcommands.Add(SkaterMeshCommand.Create());
         command.Subcommands.Add(LevelMeshCommand.Create());
+        command.Subcommands.Add(Ps2ShadowPacketCommand.Create());
         command.Arguments.Add(inputArgument);
         command.Options.Add(entryOption);
         command.Options.Add(outputOption);
@@ -142,6 +155,9 @@ public static class MeshCommand
         command.Options.Add(oneShotOption);
         command.Options.Add(gbaAnimationsOption);
         command.Options.Add(gbaAnimationOption);
+        command.Options.Add(ndsAnimationOption);
+        command.Options.Add(zodiacAnimationOption);
+        command.Options.Add(zodiacOutfitOption);
         command.Options.Add(verboseOption);
         command.Options.Add(formatOption);
         command.Options.Add(blenderHelperOption);
@@ -203,6 +219,46 @@ public static class MeshCommand
                 return Task.FromResult(1);
             }
 
+            var entry = parseResult.GetValue(entryOption);
+            var ndsAnimationIndex = parseResult.GetValue(ndsAnimationOption);
+            var zodiacOutfit = parseResult.GetValue(zodiacOutfitOption);
+            if (parseResult.GetValue(zodiacAnimationOption) is { } zodiacAnimationIndex)
+            {
+                if (ndsAnimationIndex is not null || animationOptions != MeshAnimationExportOptions.None ||
+                    entry is not null || texPath is not null || skeletonPath is not null ||
+                    ddxPath is not null || psxPath is not null || ddmTexturePath is not null || psxLight is not null ||
+                    scale != 1f || worldzoneTimeOfDay != WorldzoneTimeOfDay.All ||
+                    parseResult.GetValue(worldzoneDebugDirOption) is not null || parseResult.GetValue(collisionOverlayOption))
+                {
+                    CliHelp.WriteMarkup(catalog, "CLI.Mesh.ZodiacAnimationIncompatibleOptions");
+                    return Task.FromResult(1);
+                }
+
+                return Task.FromResult(ZodiacRiderMeshExport.Execute(input, zodiacAnimationIndex, zodiacOutfit ?? 0,
+                    output, format, blenderHelperPath, catalog, cancellationToken));
+            }
+
+            if (zodiacOutfit is not null)
+            {
+                CliHelp.WriteMarkup(catalog, "CLI.Mesh.ZodiacOutfitRequiresAnimation");
+                return Task.FromResult(1);
+            }
+
+            if (ndsAnimationIndex.HasValue || (entry is not null && input.EndsWith(".nds", StringComparison.OrdinalIgnoreCase)))
+            {
+                if (animationOptions != MeshAnimationExportOptions.None || texPath is not null || skeletonPath is not null ||
+                    ddxPath is not null || psxPath is not null || ddmTexturePath is not null || psxLight is not null ||
+                    scale != 1f || worldzoneTimeOfDay != WorldzoneTimeOfDay.All ||
+                    parseResult.GetValue(worldzoneDebugDirOption) is not null || parseResult.GetValue(collisionOverlayOption))
+                {
+                    CliHelp.WriteMarkup(catalog, "CLI.Mesh.NdsAnimationIncompatibleOptions");
+                    return Task.FromResult(1);
+                }
+
+                return Task.FromResult(NdsMeshEntryExport.Execute(input, entry,
+                    ndsAnimationIndex, output, format, blenderHelperPath, catalog, cancellationToken));
+            }
+
             return Task.FromResult(Execute(
                 input,
                 output,
@@ -220,7 +276,7 @@ public static class MeshCommand
                 animationOptions,
                 cancellationToken,
                 parseResult.GetValue(worldzoneDebugDirOption),
-                parseResult.GetValue(collisionOverlayOption), catalog, parseResult.GetValue(entryOption)));
+                parseResult.GetValue(collisionOverlayOption), catalog, entry));
         });
 
         return command;

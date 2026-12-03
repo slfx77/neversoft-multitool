@@ -2,6 +2,10 @@
 using System.CommandLine;
 using System.Globalization;
 using NeversoftMultitool.CLI;
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
+using NeversoftMultitool.Tests.Core;
+using NeversoftMultitool.Tests.Core.Formats.Archives;
 using SharpGLTF.Schema2;
 
 namespace NeversoftMultitool.Tests.CLI;
@@ -29,6 +33,68 @@ public sealed class PspRemixSkaterCommandTests(TestPaths paths)
             };
             MeshRenderCommand.Validate(options, token);
             Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(options with { AnimationPath = "other.ska" }, token));
+        }
+    }
+
+    [CorpusFact]
+    public async Task PartialExtractionRetriesTheDiscOnlyFromTheInstall()
+    {
+        var (_, originalWad) = Sources();
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = new ExploreArchiveOwnershipFixture();
+        const string profile = "scripts/game/skater/skater_profile.qb";
+        const string board = "models/skater_male/board_default.skin.psp";
+        var source = Assert.IsType<ArchiveAssetBackend>(ArchiveAssetBackend.TryOpen(originalWad));
+        (string Name, byte[] Data)[] files;
+        using (source.FileSystem)
+        {
+            var originals = new PspRemixParkSources(source);
+            string[] pathsToPack = [profile, board, "scripts/game/menu/skateshop.qb",
+                "scripts/game/menu/sprites.qb", "pre/mainmenusprites.pre"];
+            files = pathsToPack.Select(path =>
+            {
+                var asset = originals.FindFile(path);
+                Assert.NotNull(asset);
+                return (path, PspRemixParkSources.ReadSmall(asset, token));
+            }).ToArray();
+        }
+        var index = new List<(string Name, uint Offset, uint Size)>();
+        await using (var wad = File.Create(Path.Combine(fixture.DirectoryPath, "datap.wad")))
+        {
+            foreach (var (name, data) in files)
+            {
+                index.Add((name, checked((uint)wad.Position), checked((uint)data.Length)));
+                await wad.WriteAsync(data, token);
+            }
+        }
+        await File.WriteAllBytesAsync(Path.Combine(fixture.DirectoryPath, "datap.hed"),
+            WadRetainedArchiveFixture.ThugIndex(index.ToArray()), token);
+
+        var loose = Path.Combine(fixture.DirectoryPath, "datap");
+        var looseProfile = Path.Combine(loose, profile);
+        try
+        {
+            foreach (var (name, data) in files.Take(2))
+            {
+                var path = Path.Combine(loose, name);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                await File.WriteAllBytesAsync(path, data, token);
+            }
+
+            var roster = SkaterMeshCommand.ReadPspRoster(fixture.DirectoryPath, token);
+            Assert.NotNull(roster);
+            var hawk = Assert.Single(roster, actor => actor.Id == "hawk");
+            Assert.Equal("Tony Hawk", hawk.Name);
+            Assert.Contains("datap.wad", hawk.Artwork.DisplayName, StringComparison.OrdinalIgnoreCase);
+            Assert.Empty(SkaterMeshCommand.ReadPspRoster(loose, token)!);
+            Assert.Empty(SkaterMeshCommand.ReadPspRoster(looseProfile, token)!);
+        }
+        finally
+        {
+            if (Directory.Exists(loose))
+            {
+                Directory.Delete(loose, recursive: true);
+            }
         }
     }
 

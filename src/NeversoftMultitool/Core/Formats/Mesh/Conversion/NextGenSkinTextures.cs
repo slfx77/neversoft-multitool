@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using NeversoftMultitool.Core.BinaryIO;
+using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Texture;
 using NeversoftMultitool.Core.Formats.Texture.NextGen;
 
@@ -96,8 +97,27 @@ internal static class NextGenSkinTextures
         _ => null
     };
 
-    internal static MeshChecksumTextureResolver FromPark(P8Ps3ParkSource park, CancellationToken token) =>
-        ReadPark(park.Textures, park.TextureVram, token).Diffuse;
+    internal static MeshChecksumTextureResolver ReadParkWithWaterCubes(AssetSource textures, AssetSource? vram,
+        IEnumerable<XbxMaterial> materials, Func<XbxMaterial, uint?> selectCube, CancellationToken token)
+    {
+        var bank = ReadPark(textures, vram, token);
+        var cubes = new Dictionary<uint, Ps3Bc1Cubemap?>();
+        foreach (var material in materials)
+        {
+            token.ThrowIfCancellationRequested();
+            if (selectCube(material) is not { } key)
+            {
+                continue;
+            }
+            if (!cubes.TryGetValue(key, out var cube))
+            {
+                cube = NextGenTexFile.ReadPs3Bc1Cubemap(bank.Dictionary, bank.Vram, key);
+                cubes.Add(key, cube);
+            }
+            material.Ps3WaterReflection = cube;
+        }
+        return bank.Diffuse;
+    }
 
     internal static (MeshChecksumTextureResolver Diffuse, byte[] Dictionary, byte[] Vram) ReadPark(
         AssetSource textures, AssetSource? textureVram, CancellationToken token)

@@ -232,6 +232,9 @@
               <Button x:Name="PgRiderPlayPause" VerticalAlignment="Bottom" IsEnabled="False"
                       AutomationProperties.AutomationId="Models.PgRider.PlayPause"
                       loc:LiveText.Keys="Content=Playback.Play;AutomationProperties.Name=Playback.Play" />
+              <Button x:Name="PgRiderExportClip" VerticalAlignment="Bottom" IsEnabled="False"
+                      Click="ExportJ2meRiderClip_Click" AutomationProperties.AutomationId="Models.PgRider.ExportClip"
+                      loc:LiveText.Keys="Content=Models.PgRider.ExportClip;AutomationProperties.Name=Models.PgRider.ExportClip" />
             </controls:WrapPanel>
             <TextBlock x:Name="PgRiderUnavailable" Visibility="Collapsed" TextWrapping="WrapWholeWords"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"

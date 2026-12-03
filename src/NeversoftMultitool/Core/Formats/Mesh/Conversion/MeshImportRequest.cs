@@ -165,6 +165,12 @@ public sealed class MeshImportRequest
     /// </summary>
     public bool IncludeAllGbaAnimations { get; init; }
 
+    /// <summary>One original S3D rider clip in the selected Zodiac archive.</summary>
+    public int? ZodiacAnimationIndex { get; init; }
+
+    /// <summary>Original Zodiac full-outfit table index. Defaults to the retail Hawk appearance.</summary>
+    internal int ZodiacOutfitIndex { get; init; }
+
     /// <summary>
     ///     Pre-decoded SKA animation slots, populated into <see cref="ModelDocument.Animations" />
     ///     by the PS2 Scene and RW DFF parsers. Null = no animations to embed.
@@ -231,6 +237,7 @@ public sealed class MeshImportRequest
     public IReadOnlyList<int>? NdsAnimationIndices { get; init; }
 
     internal NdsSkaterCatalog.Entry? NdsSkater { get; init; }
+    internal int? NdsSkaterClipIndex { get; init; }
 
     /// <summary>Bake every applicable clip the model's library holds.</summary>
     public bool IncludeAllNdsAnimations { get; init; }

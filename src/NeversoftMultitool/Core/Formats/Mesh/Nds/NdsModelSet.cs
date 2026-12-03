@@ -97,9 +97,8 @@ public static class NdsModelSet
 
     /// <summary>
     ///     Sk8land's indexed clip library for a model:
-    ///     <c>.\&lt;idA&gt;.&lt;idB&gt;.&lt;n&gt;.animation.bin</c>. Clips are
-    ///     contiguous from 0 (corpus-measured: runs of exactly 26 and 225, no
-    ///     holes), so enumeration stops at the first missing index.
+    ///     <c>.\&lt;idA&gt;.&lt;idB&gt;.&lt;n&gt;.animation.bin</c>. Some banks
+    ///     omit individual indexes, so requests for a known index use that exact name.
     /// </summary>
     public static string ClipName(uint idA, uint idB, int index)
     {

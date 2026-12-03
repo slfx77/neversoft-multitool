@@ -214,27 +214,35 @@ public sealed class SeqSynthesizerTests(TestPaths paths)
     {
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
 
-        var psyQ = 0;
-        var other = 0;
+        using var temp = new TempDirectory();
+        var seen = 0;
         foreach (var file in Directory
                      .EnumerateFiles(paths.SampleBuildsDir!, "*", SearchOption.AllDirectories)
                      .Where(static f => Path.GetExtension(f)
                          .Equals(".seq", StringComparison.OrdinalIgnoreCase)))
         {
-            if (SeqFile.IsSeq(File.ReadAllBytes(file)))
+            var data = File.ReadAllBytes(file);
+            seen++;
+            if (SeqFile.IsSeq(data))
             {
-                psyQ++;
+                // A PsyQ sequence must read structurally, whether or not a .vab
+                // companion exists to render it.
+                Assert.NotNull(SeqFile.Parse(data, TestContext.Current.CancellationToken));
+                continue;
             }
-            else
-            {
-                other++;
-            }
+
+            // Anything else carrying the extension — the Dreamcast container is
+            // the known case — must be skipped, never reported as a conversion
+            // failure, and must leave no output behind.
+            var output = Path.Combine(temp.Path, "out");
+            var result = SeqExtractor.ConvertToWav(file, output,
+                cancellationToken: TestContext.Current.CancellationToken);
+            Assert.True(result.Skipped, $"{Path.GetFileName(file)}: {result.ErrorMessage}");
+            Assert.False(result.Success);
+            Assert.False(Directory.Exists(output));
         }
 
-        // 13 Apocalypse songs plus THPS2 DC's SKATE.SEQ family; the other 22 are the Dreamcast
-        // container that must never be counted as a conversion failure.
-        Assert.Equal(13, psyQ);
-        Assert.Equal(22, other);
+        Assert.True(seen > 0, "No .seq files in the corpus.");
     }
 
     // ------------------------------------------------------------ fixtures

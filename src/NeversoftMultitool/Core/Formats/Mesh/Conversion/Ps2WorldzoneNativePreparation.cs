@@ -216,7 +216,10 @@ internal sealed class Ps2WorldzoneNativePreparation(
             DrawSingleSided = context.DrawSingleSided,
             Prmodecont = Known(GsRegisterMask.Prmodecont, context.Prmodecont),
             Prmode = Known(GsRegisterMask.Prmode, context.Prmode),
-            Zbuf = Known(GsRegisterMask.Zbuf1, context.Zbuf1)
+            Zbuf = Known(GsRegisterMask.Zbuf1, context.Zbuf1),
+            Dimx = Known(GsRegisterMask.Dimx, context.Dimx),
+            Dthe = Known(GsRegisterMask.Dthe, context.Dthe),
+            Fba = Known(GsRegisterMask.Fba1, context.Fba1)
         };
     }
 }

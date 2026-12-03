@@ -32,6 +32,10 @@ public static class QbCommand
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
+        command.Subcommands.Add(QbNodePrefixCommand.Create());
+        command.Subcommands.Add(QbGhostCommand.Create());
+        command.Subcommands.Add(QbRailNodeCommand.Create());
+        command.Subcommands.Add(QbNavigationCommand.Create());
 
         command.SetAction((parseResult, cancellationToken) =>
             Task.FromResult(ExecuteCore(

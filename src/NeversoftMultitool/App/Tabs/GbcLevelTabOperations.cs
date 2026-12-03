@@ -56,24 +56,7 @@ internal static class GbcLevelTabOperations
             throw new InvalidDataException("GBC cartridge changed after the level was scanned");
         }
 
-        var sources = new List<string?> { sourcePath };
-        if (sourcePath != null)
-        {
-            long bytes = 0;
-            foreach (var adjacent in Directory.EnumerateFiles(Path.GetDirectoryName(Path.GetFullPath(sourcePath))!))
-            {
-                token.ThrowIfCancellationRequested();
-                bytes += new FileInfo(adjacent).Length;
-                if (sources.Count >= 4096 || bytes > 128 * 1024 * 1024)
-                {
-                    throw new InvalidDataException("GBC adjacent source inventory exceeds its bound");
-                }
-
-                sources.Add(adjacent);
-            }
-        }
-
-        return level.WritePngWithDimensions(layer, target, sources, token);
+        return level.WritePngWithDimensions(layer, target, GbcLevel2DSource.GetPngProtectedSourcePaths(sourcePath, token), token);
     }
 
     public static List<MeshFileEntry> Scan(AssetSource source, string displayPath, string rootDir,
@@ -103,6 +86,7 @@ internal static class GbcLevelTabOperations
             return levels.Select(level => new MeshFileEntry
             {
                 FileName = level.EntryName,
+                BrowserName = level.DisplayName,
                 FilePath = $"{displayPath}::{level.EntryName}",
                 RelativePath = $"{parent}::{level.DisplayName}",
                 Format = $"{level.TitleLabel} GBC Level",

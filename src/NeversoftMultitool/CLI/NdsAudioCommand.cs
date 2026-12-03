@@ -3,6 +3,8 @@ using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Audio;
+using NeversoftMultitool.Core.Formats.Gob;
+using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Localization;
 using Spectre.Console;
 
@@ -15,11 +17,41 @@ internal static class NdsAudioCommand
     internal static int Execute(string input, string output, bool verbose, IStringCatalog catalog,
         CancellationToken token, IReadOnlyList<string?>? sourcePaths = null)
         => NdsCartridgeInputs.Run(
-            inputs => ExportCartridgeAudio(input, output, verbose, catalog, inputs, sourcePaths, token),
+            inputs => ExportCartridgeAudio(input, output, verbose, catalog, inputs, sourcePaths, null, token),
             AudioCommand.PendingRetirementDataKey);
 
+    internal static int ExecuteSelected(string input, string output, bool verbose, string entryPath,
+        IStringCatalog catalog, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!Path.GetExtension(input).Equals(".nds", StringComparison.OrdinalIgnoreCase))
+        {
+            AudioCommand.WriteMessage(catalog, "CLI.Audio.NdsEntryNeedsCartridge");
+            return 1;
+        }
+        try
+        {
+            var selection = entryPath.Split("::", StringSplitOptions.None).Select(AssetPath.Normalize).ToArray();
+            if (selection.Any(string.IsNullOrWhiteSpace))
+            {
+                throw new ArgumentException(catalog.GetString("CLI.Audio.NdsEntryInvalid"));
+            }
+            return NdsCartridgeInputs.Run(
+                inputs => ExportCartridgeAudio(input, output, verbose, catalog, inputs, null, selection, token),
+                AudioCommand.PendingRetirementDataKey);
+        }
+        catch (Exception failure) when (failure is (IOException or InvalidDataException or UnauthorizedAccessException
+                                                   or ArgumentException or NotSupportedException) &&
+                                        failure.Data[AudioCommand.PendingRetirementDataKey] is null)
+        {
+            token.ThrowIfCancellationRequested();
+            AudioCommand.WriteMessage(catalog, "CLI.Audio.Error", Markup.Escape(failure.Message));
+            return 1;
+        }
+    }
+
     private static int ExportCartridgeAudio(string input, string output, bool verbose, IStringCatalog catalog,
-        List<IAsyncDisposable> inputs, IReadOnlyList<string?>? sourcePaths, CancellationToken token)
+        List<IAsyncDisposable> inputs, IReadOnlyList<string?>? sourcePaths, string[]? selection, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var cartridge = ArchiveAssetBackend.TryOpen(input);
@@ -34,7 +66,8 @@ internal static class NdsAudioCommand
             return 1;
         }
 
-        var files = FindCartridgeAudio(cartridge, inputs, token);
+        List<CartridgeAudioEntry> files = selection is null ? FindCartridgeAudio(cartridge, inputs, token)
+            : [SelectCartridgeAudio(cartridge, selection, inputs, catalog, token)];
         if (files.Count == 0)
         {
             AudioCommand.WriteMessage(catalog, "CLI.Audio.NdsNoFiles");
@@ -82,6 +115,35 @@ internal static class NdsAudioCommand
         return totals.Complete(files.Count);
     }
 
+    private static CartridgeAudioEntry SelectCartridgeAudio(ArchiveAssetBackend cartridge, string[] selection,
+        List<IAsyncDisposable> inputs, IStringCatalog catalog, CancellationToken token)
+    {
+        var container = cartridge;
+        for (var index = 0; index < selection.Length - 1; index++)
+        {
+            var path = selection[index];
+            var member = NdsCartridgeInputs.FindOccurrence(container, path, catalog, token);
+            if (!IsAudioContainer(member))
+            {
+                throw new InvalidDataException(catalog.Format("CLI.Audio.NdsEntryContainer", path));
+            }
+            if (Path.GetExtension(member.Name).Equals(".gob", StringComparison.OrdinalIgnoreCase))
+            {
+                // The nested opener uses this same-directory index. Validate its identity before admission.
+                _ = NdsCartridgeInputs.FindOccurrence(container, GobArchive.GetIndexPath(path).Replace('\\', '/'),
+                    catalog, token);
+            }
+            var child = container.TryOpenNested(member, token)
+                ?? throw new InvalidDataException(catalog.Format("CLI.Audio.NdsEntryContainer", path));
+            inputs.Add(new ExploreArchiveOwner(child.FileSystem));
+            container = child;
+        }
+        var entry = NdsCartridgeInputs.FindOccurrence(container, selection[^1], catalog, token);
+        var format = AudioFormat(entry.Name)
+            ?? throw new InvalidDataException(catalog.Format("CLI.Audio.NdsEntryUnsupported", entry.FullName));
+        return new CartridgeAudioEntry(new ArchiveAssetSource(container, entry), string.Join('/', selection), format);
+    }
+
     private static List<CartridgeAudioEntry> FindCartridgeAudio(ArchiveAssetBackend cartridge,
         List<IAsyncDisposable> inputs, CancellationToken token)
     {
@@ -94,14 +156,12 @@ internal static class NdsAudioCommand
             foreach (var entry in container.Archive.Entries)
             {
                 token.ThrowIfCancellationRequested();
-                var extension = Path.GetExtension(entry.Name).ToLowerInvariant();
-                if (extension is ".swav" or ".strm" or ".hwas")
+                if (AudioFormat(entry.Name) is { } format)
                 {
                     var source = new ArchiveAssetSource(container.Archive, entry);
-                    files.Add(new CartridgeAudioEntry(source, container.Prefix + entry.FullName,
-                        extension[1..].ToUpperInvariant()));
+                    files.Add(new CartridgeAudioEntry(source, container.Prefix + entry.FullName, format));
                 }
-                else if ((extension is ".gob" or ".sdat")
+                else if (IsAudioContainer(entry)
                          && container.Archive.TryOpenNested(entry, token) is { } child)
                 {
                     inputs.Add(new ExploreArchiveOwner(child.FileSystem));
@@ -112,6 +172,17 @@ internal static class NdsAudioCommand
         token.ThrowIfCancellationRequested();
         return files;
     }
+
+    private static string? AudioFormat(string name) => Path.GetExtension(name).ToLowerInvariant() switch
+    {
+        ".swav" => "SWAV",
+        ".strm" => "STRM",
+        ".hwas" => "HWAS",
+        _ => null
+    };
+
+    private static bool IsAudioContainer(ArchiveEntry entry) => Path.GetExtension(entry.Name).ToLowerInvariant()
+        is ".gob" or ".sdat";
 
     private static AudioConvertResult ConvertCartridgeAudio(AudioConversionRequest request, CancellationToken token)
     {
