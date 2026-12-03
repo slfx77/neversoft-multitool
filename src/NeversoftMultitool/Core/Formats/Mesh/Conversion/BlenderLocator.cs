@@ -85,14 +85,10 @@ public static class BlenderLocator
 
     private static string? FindBundledHelper()
     {
-        var baseDir = AppContext.BaseDirectory;
-        string[] candidates =
-        [
-            Path.Combine(baseDir, "BlenderExporter", "blender.exe"),
-            Path.Combine(baseDir, "BlenderExporter", "blender", "blender.exe"),
-            Path.Combine(baseDir, "BlenderExporter", "blender")
-        ];
-        return candidates.FirstOrDefault(File.Exists);
+        return BlenderAppFiles.Find(
+            Path.Combine("BlenderExporter", "blender.exe"),
+            Path.Combine("BlenderExporter", "blender", "blender.exe"),
+            Path.Combine("BlenderExporter", "blender"));
     }
 
     private static string? FindOnPath()
