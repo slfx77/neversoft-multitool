@@ -4,7 +4,7 @@ using System.Buffers.Binary;
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
 /// <summary>The material directory and pass layout preceding a GX scene's vertex pools.</summary>
-internal sealed record NgcMaterialLayout(int PoolStart, bool[] Textured, bool IsWii)
+internal sealed record NgcMaterialLayout(int PoolStart, int MaterialStart, bool[] Textured, bool IsWii)
 {
     private const int SceneHeaderSize = 64;
     private const int BlendRecordSize = 8;
@@ -35,7 +35,7 @@ internal sealed record NgcMaterialLayout(int PoolStart, bool[] Textured, bool Is
         {
             throw Overrun("data", directoryEnd, poolStart - directoryEnd, source.Length);
         }
-        return Create(source, blendCount, materialCount, (int)poolStart, wii: false);
+        return Create(source, blendCount, materialCount, (int)poolStart, (int)poolStart, wii: false);
     }
 
     private static NgcMaterialLayout? TryReadWii(ReadOnlySpan<byte> source, int blendCount, int materialCount,
@@ -72,17 +72,18 @@ internal sealed record NgcMaterialLayout(int PoolStart, bool[] Textured, bool Is
         var poolStart = PoolStartAfterDirectory(source, blendCount, materialCount, WiiTextureRecordSize, directoryEnd);
         var poolEnd = poolStart + poolBytes;
         if (poolStart > source.Length || poolEnd - source.Length >= 32 ||
-            !HasWiiPassDirectory(source, (int)poolStart, (int)Math.Min(poolEnd, source.Length),
-                colorWibbleCount, materialCount, uvWibbleCount, passCount))
+            !TryFindWiiMaterials(source, (int)poolStart, (int)Math.Min(poolEnd, source.Length),
+                colorWibbleCount, materialCount, uvWibbleCount, passCount, out var materialStart))
         {
             return null;
         }
-        return Create(source, blendCount, materialCount, (int)poolStart, wii: true);
+        return Create(source, blendCount, materialCount, (int)poolStart, materialStart, wii: true);
     }
 
-    private static bool HasWiiPassDirectory(ReadOnlySpan<byte> source, int start, int end, int colorWibbleCount,
-        int materialCount, int uvWibbleCount, int passCount)
+    private static bool TryFindWiiMaterials(ReadOnlySpan<byte> source, int start, int end, int colorWibbleCount,
+        int materialCount, int uvWibbleCount, int passCount, out int materialStart)
     {
+        materialStart = 0;
         for (var i = 0; i < colorWibbleCount; i++)
         {
             if (end - start < 8)
@@ -96,6 +97,11 @@ internal sealed record NgcMaterialLayout(int PoolStart, bool[] Textured, bool Is
                 return false;
             }
             start += (int)size;
+        }
+
+        if (!TrySkipWiiColorBlocks(source, ref start, end))
+        {
+            return false;
         }
         var passStart = start + (long)(materialCount + uvWibbleCount) * MaterialRecordSize;
         if (passStart + (long)passCount * WiiPassSize > end)
@@ -114,13 +120,42 @@ internal sealed record NgcMaterialLayout(int PoolStart, bool[] Textured, bool Is
         for (var i = 0; i < passCount; i++)
         {
             var tail = source[((int)passStart + i * WiiPassSize + GameCubePassSize)..];
+            // The word between these two sentinels varies in original Wii terrain passes.
             if (BinaryPrimitives.ReadUInt64BigEndian(tail) != ulong.MaxValue ||
-                BinaryPrimitives.ReadUInt32BigEndian(tail[8..]) != 0x0000FFFF)
+                BinaryPrimitives.ReadUInt16BigEndian(tail[10..]) != ushort.MaxValue)
             {
                 return false;
             }
         }
+        materialStart = start;
         return true;
+    }
+
+    private static bool TrySkipWiiColorBlocks(ReadOnlySpan<byte> source, ref int start, int end)
+    {
+        // The Wii extension declares the additional 16-byte-header blocks and their total key count.
+        var blocks = BinaryPrimitives.ReadUInt16BigEndian(source[0x20..]);
+        var keys = (int)BinaryPrimitives.ReadUInt16BigEndian(source[0x22..]);
+        for (var i = 0; i < blocks; i++)
+        {
+            const int headerBytes = 16;
+            if (end - start < headerBytes)
+            {
+                return false;
+            }
+            var header = source[start..];
+            var frames = BinaryPrimitives.ReadUInt32BigEndian(header);
+            var bytes = headerBytes + frames * 8L;
+            if (frames > keys || bytes > end - start ||
+                BinaryPrimitives.ReadUInt32BigEndian(header[8..]) != ushort.MaxValue ||
+                BinaryPrimitives.ReadUInt32BigEndian(header[12..]) != 0)
+            {
+                return false;
+            }
+            start += (int)bytes;
+            keys -= (int)frames;
+        }
+        return keys == 0;
     }
 
     private static int DirectoryEnd(int blendCount, int materialCount, int textureSize)
@@ -145,7 +180,8 @@ internal sealed record NgcMaterialLayout(int PoolStart, bool[] Textured, bool Is
         return offset;
     }
 
-    private static NgcMaterialLayout Create(ReadOnlySpan<byte> source, int blendCount, int materialCount, int poolStart, bool wii)
+    private static NgcMaterialLayout Create(ReadOnlySpan<byte> source, int blendCount, int materialCount, int poolStart,
+        int materialStart, bool wii)
     {
         var textureStart = SceneHeaderSize + blendCount * BlendRecordSize;
         var textureSize = wii ? WiiTextureRecordSize : GameCubeTextureRecordSize;
@@ -155,7 +191,7 @@ internal sealed record NgcMaterialLayout(int PoolStart, bool[] Textured, bool Is
             // The first signed patch slot identifies the primary texture address in either layout.
             textured[i] = BinaryPrimitives.ReadInt16BigEndian(source[(textureStart + i * textureSize + 8)..]) >= 0;
         }
-        return new(poolStart, textured, wii);
+        return new(poolStart, materialStart, textured, wii);
     }
 
     private static InvalidDataException Overrun(string part, int offset, long count, int end) =>

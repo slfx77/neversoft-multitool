@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: 0BSD
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.ArchiveFs;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Qb;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Qb;
@@ -64,6 +67,29 @@ public sealed class DhjWiiGhostCourseCatalogTests(TestPaths paths)
             }
         }
         Assert.Equal(DhjWiiGhostCourseStatus.Missing, catalog.Resolve(0, token).Status);
+    }
+
+    [CorpusFact]
+    public void OriginalHongKongHeadzoneIsExclusiveToTheLevelsSlice()
+    {
+        var root = Path.Combine(paths.SampleBuildsDir ?? "",
+            paths.ResolveBuildName("Tony Hawk's Downhill Jam (2006-11-19, Wii - Final)"));
+        var package = Path.Combine(root, "worlds", "worldZones", "Z_HK", "z_hk.pak.ngc");
+        Assert.SkipUnless(File.Exists(package), "The original Hong Kong Wii headzone is unavailable.");
+        using var fileSystem = ArchiveFileSystem.TryOpen(package);
+        Assert.NotNull(fileSystem);
+        var backend = Assert.IsType<ArchiveAssetBackend>(ArchiveAssetBackend.TryBorrowLegacy(fileSystem));
+        var scene = Assert.Single(backend.Entries, static entry => entry.PakAssetChecksum == 0x253D63E2u);
+        var texture = Assert.Single(backend.Entries, static entry => entry.PakAssetChecksum == 0x82FC67B0u);
+        var source = new ArchiveAssetSource(backend, scene);
+
+        var name = MeshLevelPolicy.GetWiiZoneName(source);
+        Assert.Equal("Z_HK", name);
+        Assert.Null(MeshLevelPolicy.GetWiiZoneName(new ArchiveAssetSource(backend, texture)));
+        var facts = default(MeshLevelFacts) with { FileName = source.EntryName, IsWiiZoneScene = name is not null };
+        Assert.True(MeshScanSlicing.Includes(MeshScanSlice.Levels, facts));
+        Assert.False(MeshScanSlicing.Includes(MeshScanSlice.Models, facts));
+        Assert.True(MeshScanSlicing.Includes(MeshScanSlice.Models, facts with { IsWiiZoneScene = false }));
     }
 
     [Fact]

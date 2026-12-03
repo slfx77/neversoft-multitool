@@ -120,23 +120,15 @@ internal sealed class DhjWiiGhostCourseCatalog
             var name = ReadText(level, "name");
             var zone = ReadText(level, "level");
             var sky = ReadText(level, "sky");
-            if (!IsZone(zone) || level.Require("structure_name").Key != id || id != Key.HashLower("Level_" + zone)
+            if (!DhjWiiZoneSection.IsZone(zone) || level.Require("structure_name").Key != id || id != Key.HashLower("Level_" + zone)
                 || load != Key.HashLower("Load_" + zone))
             {
                 return new(DhjWiiGhostCourseStatus.Missing, Reason: "The original loader and zone identity disagree.");
             }
 
-            var path = DhjWiiGhostAssets.ResolvePath(Install, $"worlds/worldZones/{zone}/{zone}.pak.ngc", token);
-            using var input = File.OpenRead(path);
-            var entries = PakArchive.GetHeaderRelativeWiiPrimaryFileList(input, token);
-            var prefix = $"worlds\\worldzones\\{zone}\\{zone}";
-            var scene = RequireMember(entries, ".geom", prefix + ".scn");
-            var texture = RequireMember(entries, ".tex", prefix + ".tex");
-            if (scene.PakParentChecksum != texture.PakAssetChecksum)
-            {
-                return new(DhjWiiGhostCourseStatus.Missing, Reason: "The original zone scene does not reference its texture bank.");
-            }
-            return new(DhjWiiGhostCourseStatus.Resolved, new(name, zone, sky, load, id, path, scene, texture));
+            var section = DhjWiiZoneSection.Open(Install, zone, token);
+            return new(DhjWiiGhostCourseStatus.Resolved,
+                new(name, zone, sky, load, id, section.PackagePath, section.Scene, section.Texture));
         }
         catch (Exception error) when (error is InvalidDataException or FileNotFoundException or DirectoryNotFoundException)
         {
@@ -166,17 +158,4 @@ internal sealed class DhjWiiGhostCourseCatalog
             ? _text[index] : throw new InvalidDataException($"Invalid Wii course dictionary index for '{field}'.");
     }
 
-    private static bool IsZone(string name) => name.StartsWith("Z_", StringComparison.OrdinalIgnoreCase)
-        && name.Length > 2 && name.All(static c => char.IsAsciiLetterOrDigit(c) || c == '_');
-
-    private static ArchiveEntry RequireMember(List<ArchiveEntry> entries, string type, string name)
-    {
-        var key = Key.HashLower(name);
-        var matches = entries.Where(entry => entry.PakAssetChecksum == key).Take(2).ToArray();
-        if (matches is [var match] && match.PakTypeHash == Key.HashLower(type) && !match.InCompanion)
-        {
-            return match;
-        }
-        throw new InvalidDataException($"Missing or ambiguous Wii course member '{name}'.");
-    }
 }

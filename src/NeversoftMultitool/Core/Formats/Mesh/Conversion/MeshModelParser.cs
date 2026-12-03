@@ -2681,7 +2681,7 @@ public sealed class MeshModelParser : IModelParser
                         NextGenSkinTextures.FromPs3Skin(request.Source, request.FileName), false, request.CancellationToken),
                 { IsExactLaterPs3Skin: true } => NextGenSkinTextures.FromPs3Skin(request.Source, request.FileName),
                 _ when isNgc => MeshCompanionResolver.BuildNgcSceneTextureProvider(
-                    request.Source, request.OutputStem, request.TexturePath),
+                    request.Source, request.OutputStem, request.TexturePath, useArchiveTextureParent: isWiiNgc),
                 _ => MeshCompanionResolver.BuildXbxSceneTextureProvider(
                     request.Source, textureStem, request.TexturePath)
             };

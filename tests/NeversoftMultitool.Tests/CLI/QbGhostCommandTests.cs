@@ -69,6 +69,12 @@ public sealed class QbGhostCommandTests(TestPaths paths)
         Assert.Equal("worlds/worldzones/z_hk/z_hk.pak.ngc", course.GetProperty("package").GetString(), ignoreCase: true);
         Assert.Equal("253D63E2", course.GetProperty("scene").GetProperty("checksum").GetString());
         Assert.Equal("82FC67B0", course.GetProperty("texture").GetProperty("checksum").GetString());
+        var zones = course.GetProperty("reachableZones");
+        Assert.Equal(13, zones.GetArrayLength());
+        Assert.Equal("Z_HK", zones[0].GetProperty("zone").GetString());
+        Assert.Equal(["6A4FE505", "F346B4BF"], zones[0].GetProperty("links")
+            .EnumerateArray().Select(static link => link.GetString()));
+        Assert.Equal("Z_HK12", zones[12].GetProperty("zone").GetString());
         var replay = exported.RootElement.GetProperty("replay");
         var frames = replay.GetProperty("frames");
         Assert.Equal(count, replay.GetProperty("frameCount").GetInt32());

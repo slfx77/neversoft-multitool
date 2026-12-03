@@ -87,7 +87,7 @@ public static class NgcSceneFile
             numPassItems, numPoolBytesRaw);
         wii = layout.IsWii;
         var poolStart = layout.PoolStart;
-        var offset = poolStart;
+        var offset = layout.MaterialStart;
 
         // The declared pool length can run a little past the physical end,
         // because it counts the region's own trailing alignment: 26 of the 1,612
@@ -108,8 +108,8 @@ public static class NgcSceneFile
 
         var poolEnd = (int)Math.Min(declaredPoolEnd, span.Length);
 
-        // VC wibble keys precede the material headers inside the pool.
-        for (var i = 0; i < numVcWibbles; i++)
+        // The Wii layout already walked its legacy and extended color blocks.
+        for (var i = 0; !wii && i < numVcWibbles; i++)
         {
             RequireRange(poolEnd, offset, 8, $"NGC scene VC-wibble {i} header");
             var frames = BinaryPrimitives.ReadInt32BigEndian(span[offset..]);

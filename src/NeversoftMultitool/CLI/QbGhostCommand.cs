@@ -5,7 +5,6 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Animation;
-using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Qb;
 
@@ -63,9 +62,7 @@ internal static class QbGhostCommand
             var clips = includeClips ? DhjWiiGhostClips.Read(packagePath!, rig!, replay!, token) : null;
             var assets = includeAssets ? DhjWiiGhostAssets.Read(packagePath!, appearance!, token) : null;
             var model = assets is not null ? DhjWiiGhostModel.Build(assets, rig!, token) : null;
-            var courseCatalog = packagePath is null ? null : DhjWiiGhostCourseCatalog.Read(packagePath, token);
-            (string? Install, DhjWiiGhostCourseMatch Match)? course = courseCatalog is null ? null
-                : (courseCatalog.Install, courseCatalog.Resolve(record.Id, token));
+            var course = packagePath is null ? null : QbGhostCourseReport.Read(packagePath, record.Id, token);
             var buffer = new ArrayBufferWriter<byte>();
             using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true }))
             {
@@ -80,8 +77,8 @@ internal static class QbGhostCommand
             else
             {
                 var destination = Path.GetFullPath(output);
-                List<string?> sources = [path, packagePath, rig?.Package, courseCatalog?.TextPackage,
-                    course?.Match.Course?.PackagePath, .. (clips?.SourcePaths ?? [])];
+                List<string?> sources = [path, packagePath, rig?.Package, course?.TextPackage,
+                    course?.ZonePackage, .. (clips?.SourcePaths ?? [])];
                 if (assets is not null)
                 {
                     sources.AddRange([assets.TextPackage, assets.Body.Mesh, assets.Body.Texture, assets.Board.Mesh, assets.Board.Texture]);
@@ -120,7 +117,7 @@ internal static class QbGhostCommand
 
     private static void Write(Utf8JsonWriter writer, DhjWiiGhostFile record, DhjWiiGhostReplay? replay,
         IReadOnlyList<QbStructBuffer.Component>? appearance, DhjWiiGhostClips? clips, DhjWiiGhostModel? model,
-        (string? Install, DhjWiiGhostCourseMatch Match)? course, bool includeFrames,
+        QbGhostCourseReport? course, bool includeFrames,
         float[] sampleTimes, float[] frameDeltas, CancellationToken token)
     {
         writer.WriteStartObject();
@@ -137,10 +134,7 @@ internal static class QbGhostCommand
         {
             WriteComponents(writer, "appearance", appearance, token);
         }
-        if (course is { } match)
-        {
-            WriteCourse(writer, match.Install, match.Match);
-        }
+        course?.Write(writer, token);
         if (replay is not null)
         {
             WriteReplay(writer, replay, clips, model, includeFrames, sampleTimes, frameDeltas, token);
@@ -150,42 +144,6 @@ internal static class QbGhostCommand
             WriteModel(writer, model);
         }
         writer.WriteEndObject();
-    }
-
-    private static void WriteCourse(Utf8JsonWriter writer, string? install, DhjWiiGhostCourseMatch match)
-    {
-        writer.WriteStartObject("course");
-        writer.WriteString("status", match.Status switch
-        {
-            DhjWiiGhostCourseStatus.Resolved => "resolved",
-            DhjWiiGhostCourseStatus.Ambiguous => "ambiguous",
-            _ => "missing"
-        });
-        if (match.Reason is { } reason)
-        {
-            writer.WriteString("reason", reason);
-        }
-        if (install is not null && match.Course is { } course)
-        {
-            writer.WriteString("name", course.DisplayName);
-            writer.WriteString("zone", course.Zone);
-            writer.WriteString("sky", course.Sky);
-            writer.WriteString("loadScriptChecksum", Hex(course.LoadScriptChecksum));
-            writer.WriteString("levelChecksum", Hex(course.LevelChecksum));
-            writer.WriteString("package", Path.GetRelativePath(install!, course.PackagePath).Replace('\\', '/'));
-            WriteMember("scene", course.Scene);
-            WriteMember("texture", course.Texture);
-        }
-        writer.WriteEndObject();
-
-        void WriteMember(string property, ArchiveEntry entry)
-        {
-            writer.WriteStartObject(property);
-            writer.WriteString("checksum", Hex(entry.PakAssetChecksum));
-            writer.WriteNumber("offset", entry.Offset);
-            writer.WriteNumber("size", entry.Size);
-            writer.WriteEndObject();
-        }
     }
 
     private static void WriteModel(Utf8JsonWriter writer, DhjWiiGhostModel model)

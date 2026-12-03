@@ -131,6 +131,8 @@ internal sealed class Thps3ProQb
             ? Token.FloatValue : Integer;
         internal Vector3 Vector => Kind == QbTokenType.Vector
             ? new Vector3(Token.FloatX, Token.FloatY, Token.FloatZ) : throw Source.Bad("Expected a vector.");
+        internal Vector2 Pair => Kind == QbTokenType.Pair
+            ? new Vector2(Token.FloatX, Token.FloatY) : throw Source.Bad("Expected a pair.");
         internal bool Boolean => Integer switch { 0 => false, 1 => true, _ => throw Source.Bad("Expected zero or one.") };
         private int Next => Kind is QbTokenType.StartArray or QbTokenType.StartStruct or QbTokenType.KeywordScript
             ? Source._ends[Index] + 1 : Index + 1;
