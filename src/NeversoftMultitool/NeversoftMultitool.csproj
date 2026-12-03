@@ -119,7 +119,8 @@
     <Content Include="BlenderExporter\standard_material.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="BlenderExporter\thug2_body_scale.py" CopyToOutputDirectory="PreserveNewest" />
 
-    <Content Include="BlenderExporter\LICENSE_NOTICE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="BlenderExporter\LICENSE_NOTICE.txt" CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
 
   </ItemGroup>
 

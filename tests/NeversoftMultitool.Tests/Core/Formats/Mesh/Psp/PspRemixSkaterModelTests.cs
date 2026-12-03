@@ -28,7 +28,8 @@ public sealed class PspRemixSkaterModelTests(TestPaths paths)
         var token = TestContext.Current.CancellationToken;
         var owner = PspRemixSkaterPortraits.FindOwner(packed ? wad : install);
         Assert.NotNull(owner);
-        var actors = PspRemixSkaterPortraits.ReadOwner(owner, token);
+        var actors = PspRemixSkaterPortraits.ReadInstall(owner, token);
+        Assert.NotNull(actors);
         Assert.Equal(21, actors.Count);
         Assert.All(actors, actor => Assert.NotNull(actor.Model));
         var selected = Assert.Single(actors, actor => actor.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
