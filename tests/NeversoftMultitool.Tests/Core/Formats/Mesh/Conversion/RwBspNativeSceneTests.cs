@@ -204,7 +204,7 @@ public sealed class RwBspNativeSceneTests(TestPaths paths)
         var input = new FileSystemAssetSource(path);
         var plain = new RwBspGpuScene(Prepare(false), token);
         var scene = Prepare(true);
-        var composed = RwBspGpuScene.PrepareComposedReference(scene, token);
+        var composed = new RwBspGpuScene(scene, token);
         var camera = RwBspRasterCamera.FromLookAt(new(-3860, -42, 535), new(-3530, -267, 785),
             Vector3.UnitY, 58, null, 640, 448);
         var terrainPixels = new ThawWorldzoneFrame(camera.Width, camera.Height);

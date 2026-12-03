@@ -1143,10 +1143,11 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         return converted;
     }
 
-    /// <summary>Shares lazy capture encoding without switching the displayed native scene to compatibility.</summary>
+    /// <summary>Shares lazy capture encoding for views rendered through the compatibility PNG path.</summary>
     public Task<byte[]?> GetCaptureGlbAsync()
     {
-        if (_current is not { Published: true } request || !IsCurrent(request))
+        if (_current is not { Published: true } request || !IsCurrent(request) ||
+            request.Result?.Ps2Level?.Scene.RenderWare is not null)
         {
             return Task.FromResult<byte[]?>(null);
         }

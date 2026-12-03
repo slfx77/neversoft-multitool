@@ -1247,23 +1247,24 @@ before projection (`0x32D6C8–0x32DFA8`). At the saved camera, the main terrain
 produced 230 draws and 3,638 projected triangles. The software reference uses
 the same vertices and register state as the packed GPU frame.
 
-Levels now routes Foundry's terrain-only view to the PS2 framebuffer renderer
-when the selected source is admitted and no collision overlay is requested.
+Levels routes Foundry's terrain and six admitted startup props to the same
+PS2 framebuffer renderer when the selected source has the original draw
+inputs and no collision overlay is requested. Clear **Include level objects**
+to show the terrain on its own.
 **Export Render as PNG** uses the software PS2 renderer with the selected
 direction and image size. The portable CLI takes a retail install directory
-or `SKATE3.WAD` with `--level Foundry --no-level-objects`. A loose `Foun.bsp`
-with its original manifest and textures takes `--no-level-objects` directly.
+or `SKATE3.WAD` with `--level Foundry`. A loose `Foun.bsp` can open directly
+with its original manifest and adjacent assets. Use `--no-level-objects`
+for a terrain-only capture.
 Use `--camera-eye` with `--camera-target` or a copied yaw and pitch to capture
 a particular interior view.
 
 ```text
-mesh-render "<THPS3 PS2 install>/SKATE3.WAD" --level Foundry --no-level-objects -o "<output>"
+mesh-render "<THPS3 PS2 install>/SKATE3.WAD" --level Foundry -o "<output>"
 ```
 
-With **Include level objects** on, the parsed scene retains the six original
-clumps and their placements, and the composed view uses the compatibility
-renderer. The Windows viewport check, native startup prop rendering, and
-the GPU comparison against a matching retail packet capture remain open.
+The rebuilt Windows viewport and comparison against a matching retail packet
+capture remain open.
 
 Native preparation keeps the original terrain batches and texture data in
 memory. The Shared inspection scene, including its PNG textures, is built
@@ -1295,15 +1296,17 @@ positive directional term and ambient to the original prelight, using the
 material's diffuse and ambient coefficients. It clamps the accumulated
 color before applying the material RGBA multiplier.
 
-The offscreen composed reference now submits the rigid draws in the same
-frame as the WORLD. It uses the original raster sampler with alpha blending
+The native scene submits the rigid draws in the same frame as the WORLD.
+It uses the original raster sampler with alpha blending
 enabled, a source-color ALPHA equation, writable depth, and no backface cull
 for the saved stock mode. A 640 × 448 view of the cooling vat at
 `(-3860,-42,535)` inserts all six prop draws after 142 ordinary WORLD draws
-and before the remaining 29 late draws. The terrain-only frame at the saved
-camera still matches its previous software reference pixel for pixel.
+and before the remaining 29 late draws. A source-linked run of the WAD
+command changed 5,620 pixels at this camera when level objects were disabled.
+Both exports retain the original RGB5 framebuffer output. The default loose
+`Foun.bsp` capture matched the WAD capture pixel for pixel.
 The composed frame is available for comparison with a prop-visible retail
-capture. Levels continues to use the compatibility view for composed scenes.
+capture.
 
 Shared `3964042e` schedules supported blended placements after opaque draws
 and sorts those placements by camera depth. Foundry needs its original mixed

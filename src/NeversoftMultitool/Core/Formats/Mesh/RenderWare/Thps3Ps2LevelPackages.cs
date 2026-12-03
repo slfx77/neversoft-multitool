@@ -153,6 +153,11 @@ internal static class Thps3Ps2LevelPackages
         }
     }
 
+    /// <summary>Identifies the loose script or physical PRE used by expanded Foundry lighting.</summary>
+    internal static string? FindExpandedLightingOwner(string data) =>
+        FindExpandedScript(data, LightsPath)?.FileSystemPath ??
+        FileSystemAssetSource.FindRelativeFile(data, Thps3Ps2ParkPaths.PackedManifest);
+
     private static QbFile? ReadPhysicalScriptPackage(string data, string member, CancellationToken token)
     {
         if (FileSystemAssetSource.FindRelativeFile(data, Thps3Ps2ParkPaths.PackedManifest) is not { } path)

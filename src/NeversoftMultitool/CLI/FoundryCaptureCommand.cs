@@ -5,13 +5,13 @@ using NeversoftMultitool.Core.Rendering;
 
 namespace NeversoftMultitool.CLI;
 
-/// <summary>Captures the original scripted Foundry main WORLD on the portable PS2 rasterizer.</summary>
+/// <summary>Captures the original Foundry terrain and startup objects on the portable PS2 rasterizer.</summary>
 internal static class FoundryCaptureCommand
 {
     internal static LevelMeshCommand.Park? Select(MeshRenderOptions options, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (options.LevelName is null && options.IncludeLevelObjects)
+        if (options.LevelName is null && !options.Input.EndsWith(".bsp", StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
@@ -46,10 +46,6 @@ internal static class FoundryCaptureCommand
     internal static void Render(LevelMeshCommand.Park park, MeshRenderOptions options, Action<string> publish,
         CancellationToken token)
     {
-        if (options.IncludeLevelObjects)
-        {
-            throw new NotSupportedException("Foundry native capture requires --no-level-objects.");
-        }
         if (options.IncludeCollisionOverlay)
         {
             throw new ArgumentException(MeshRenderCommand.CollisionOverlayRequiresPs3Park);
@@ -86,7 +82,7 @@ internal static class FoundryCaptureCommand
                 SourceKind = ModelSourceKind.RenderWareBsp,
                 FileName = source.EntryName,
                 OutputStem = park.Stem,
-                IncludeLevelObjects = false,
+                IncludeLevelObjects = options.IncludeLevelObjects,
                 CancellationToken = token
             }));
             if (!RwBspNativeScene.TryPrepare(document, source.DisplayName, out var prepared, out var reason, token))
@@ -95,7 +91,8 @@ internal static class FoundryCaptureCommand
             }
             var scene = new RwBspGpuScene(prepared, token);
             var nodes = document.NativeMetadata.OfType<Thps3Ps2LevelCompositionMetadata>().Single().NodeArrayAssetPath;
-            RwBspPngCapture.Write(scene, directory, park.Stem, ProtectedInputs(park, source, input, nodes, token),
+            var protectedInputs = ProtectedInputs(park, source, input, nodes, prepared.StartupDraws.Count > 0, token);
+            RwBspPngCapture.Write(scene, directory, park.Stem, protectedInputs,
                 options.Size, options.Azimuth, options.Elevation, options.ObjectReview, publish, token, camera, (int)milliseconds);
         });
     }
@@ -117,7 +114,7 @@ internal static class FoundryCaptureCommand
     }
 
     private static List<string?> ProtectedInputs(LevelMeshCommand.Park park, AssetSource source, string input,
-        string? nodeMember, CancellationToken token)
+        string? nodeMember, bool includeStartup, CancellationToken token)
     {
         var owner = park.RenderWareScene?.OwnerPath ?? source.FileSystemPath!;
         var paths = new List<string?> { owner };
@@ -142,6 +139,11 @@ internal static class FoundryCaptureCommand
             if (nodeMember is not null && Thps3Ps2ParkPaths.DirectoryChild(data, "pre") is { } pre)
             {
                 paths.Add(Thps3Ps2ParkRestart.FindExpandedNodeScript(pre, nodeMember, token)?.FileSystemPath);
+            }
+            if (includeStartup && Thps3Ps2LevelManifest.TryResolve(bsp, out var loose) && loose is not null)
+            {
+                paths.Add(Thps3Ps2ParkPropSources.Find(source, loose.ManifestEntry, token)?.FileSystemPath);
+                paths.Add(Thps3Ps2LevelPackages.FindExpandedLightingOwner(data));
             }
         }
         else if (Path.GetDirectoryName(owner) is { } packageDirectory)
