@@ -1123,6 +1123,23 @@ reference tracks mapped to Wild's rig. The assembled replay model
 now includes the saved body and board. Replay clock integration and
 packaged Windows and Linux CLI and desktop checks are pending.
 
+## Standalone Nintendo PAK archives
+
+The archive reader now recognizes the self-contained big-endian table used
+by Downhill Jam and Proving Ground on Wii and some American Wasteland
+GameCube packages. Each offset is relative to its own table record. The
+reader checks the complete table, aligned nonoverlapping payloads, and the
+original terminal record and marker before using primary-file offsets.
+Proving Ground mission tables keep their paired mission keys. A real
+companion still uses the existing split-archive route.
+
+A source-linked run opened 450 Downhill Jam Wii, 184 Proving Ground Wii,
+and six American Wasteland GameCube archives through the ordinary archive
+filesystem. All 28,070 member ranges matched the retail headers. The
+first member of each archive also returned the original bytes in a bounded
+read. The raw sound-bank files that share the suffix remain outside this
+table layout. Packaged CLI extraction and the Explore-tab check are pending.
+
 ## QB node-prefix lookup tables
 
 `qb prefixes <file.pfx>` reads the original table and node indices. For an archive, pass `qb prefixes <file.pak.ps2> --entry <member.pfx>`. Use `--resolve-names` to annotate recognized QB keys and `-o <file.json>` to save the result. The reader preserves encoded subsets even when an original prefix also matches other nodes in the companion QB. Command validation is pending.

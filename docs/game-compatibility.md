@@ -21,6 +21,7 @@
 2. **Proving Ground, PS3 — Meshes and Levels.** Tony’s retail PS3 skin renders in the Windows viewer’s offscreen path. The Linux GLB export has 6,297 triangles and resolves all 13 base-color bindings from the local and global texture banks. Tony’s direct `.blend` export was reopened with all three original upper-body diffuse layers packed and their sampler bindings available on editable nodes. NMT's internal model retains all five packed vertex attribute pairs from Tony's torso in triangle-corner order. The original RSX vertex program packs five UV inputs into three interpolators. The runtime binding of four physical pairs, the layered composite, and combined hair alpha testing and blending in the viewer remain open. [Torso shader findings](#proving-ground-ps3-torso-shader). The retail material records give Tony’s hair cutoffs of 1/255 and 25/255. The RSX alpha-function command is still needed to establish how the game treats equality. BW Bridge renders with geometry and base textures. Its direct Blender export packs both normal inputs, the blend map and all six reflection cube faces. Live ripples and the authored blend and depth state remain open. Bedroom opens and renders from the retail park data, including the triangles with eight nonfinite source UV components. [Console format coverage](corpus-robustness.md#platform-and-engine-matrix)
 3. **American Wasteland, PS2 — Levels.** The CPU preview applies the corrected draw order for the reported grass, mud, street markings and facade, and the authored depth for the concrete shadow. The candidate adds an ordered Direct3D 12 framebuffer for eligible scenes in the interactive Levels view. Offscreen WARP checks cover the reported window and asphalt views. The Windows app and portable CLI build with Full analyzers. The full-size window view failed on RTX 4080 with a Direct3D device hang. Interactive frame times and a comparison with the matching retail multiplayer frame remain pending. [WorldZone rendering](formats/thaw-worldzone-mdl.md) · [Santa Monica](development-status.md#american-wasteland-ps2-santa-monica-pier)
 4. **Handheld and mobile — Actors, Animation and Levels.** Bring verified source exports into the relevant galleries and exercise browse, playback and export. The DS roster, PSP menu art and J2ME sprite rigs need different handling. [Mobile feature evidence](formats/mobile-parity.md) · [GBA capability matrix](formats/gba-tony-hawk-support.md#capability-matrix)
+5. **Downhill Jam and Proving Ground, Wii — Archives.** The source-linked archive browser opened 634 standalone PAKs and matched every member range to the retail table. The raw sound banks use a separate layout. The packaged CLI extraction and Windows Explore checks are pending. [Standalone Nintendo PAK archives](development-status.md#standalone-nintendo-pak-archives)
 
 ### Build ratings
 
@@ -120,7 +121,7 @@ Media is pending for the April 17, 2000 Dreamcast Pro Skater disc and the four D
 | J2ME | 2007-9-9, Final; 1.0.2 | P | P | P | N/A | CLI | CLI | CLI | P | ? | ? |
 | J2ME | 2009-2-3, Final; 1.0.2 | P | P | P | N/A | CLI | CLI | CLI | P | ? | ? |
 | J2ME | Final; 1.0.2 | P | P | P | N/A | CLI | CLI | CLI | P | ? | ? |
-| Wii | 2006-11-19, Final | ? | P | P | P | P | ? | ? | P | P | ? |
+| Wii | 2006-11-19, Final | P | P | P | P | P | ? | ? | P | P | ? |
 
 </details>
 
