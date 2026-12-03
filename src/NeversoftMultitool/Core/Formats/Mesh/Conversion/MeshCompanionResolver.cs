@@ -970,9 +970,11 @@ internal static class MeshCompanionResolver
     internal static MeshChecksumTextureResolver? BuildNgcSceneTextureProvider(
         AssetSource source,
         string stem,
-        string? explicitTexturePath = null)
+        string? explicitTexturePath = null,
+        bool useArchiveTextureParent = false)
     {
-        var texBytes = ReadTextureCompanion(source, stem, NgcTexExtensions, XbxTexSubdirs, explicitTexturePath);
+        var texBytes = ReadTextureCompanion(source, stem, NgcTexExtensions, XbxTexSubdirs, explicitTexturePath,
+            useNintendoArchiveParent: useArchiveTextureParent);
         if (texBytes == null)
         {
             return null;
@@ -1512,7 +1514,8 @@ internal static class MeshCompanionResolver
         string[] extensions,
         string[] subdirs,
         string? explicitPath = null,
-        bool searchBuildTree = false)
+        bool searchBuildTree = false,
+        bool useNintendoArchiveParent = false)
     {
         if (source is MeshThumbnailIdentitySource observed)
         {
@@ -1522,6 +1525,18 @@ internal static class MeshCompanionResolver
         if (path != null)
         {
             return File.ReadAllBytes(path);
+        }
+
+        if (useNintendoArchiveParent)
+        {
+            if (source is ArchiveAssetSource archive && NintendoGeometryTextureParent.TrySelect(archive, out var texture))
+            {
+                return texture is null ? null : archive.Backend.ReadEntryBytes(texture);
+            }
+            if (source is MeshThumbnailIdentitySource identity && identity.TryReadNintendoGeometryTextureParent(out var parent))
+            {
+                return parent;
+            }
         }
 
         var bytes = source.TryReadCompanion(stem, extensions, subdirs);

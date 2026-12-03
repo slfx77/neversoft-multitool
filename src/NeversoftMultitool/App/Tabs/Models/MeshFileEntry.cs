@@ -183,6 +183,7 @@ public class MeshFileEntry : BaseFileEntry
 
     /// <summary>An original THAW Xbox 360 primary park scene with its own texture bank.</summary>
     internal bool IsThawXenPark { get; init; }
+    internal bool IsWiiZoneScene { get; init; }
     internal bool IsP8Ps3Park { get; init; }
 
     /// <summary>The collision capability resolved once during a GUI scan of this original PS3 scene.</summary>
@@ -264,6 +265,7 @@ public class MeshFileEntry : BaseFileEntry
         IsThug2XbxParkComponent = IsThug2XbxParkComponent,
         IsPspRemixParkComponent = IsPspRemixParkComponent,
         IsThawXenPark = IsThawXenPark,
+        IsWiiZoneScene = IsWiiZoneScene,
         IsP8Ps3Park = IsP8Ps3Park,
         IsP8XenPark = IsP8XenPark,
         IsProvingGroundPs3Park = IsProvingGroundPs3Park,

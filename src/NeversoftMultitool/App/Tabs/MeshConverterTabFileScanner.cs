@@ -1790,6 +1790,9 @@ internal static class MeshConverterTabFileScanner
                 return null;
             }
 
+            var wiiZoneName = format == XbxSceneFormatPolicy.WiiGxFormat && source is ArchiveAssetSource wiiArchive
+                ? MeshLevelPolicy.GetWiiZoneName(wiiArchive)
+                : null;
             XbxSkeletonSelection? pspSkeletonSelection = null;
             if (pspMesh != null && source is ArchiveAssetSource pspArchiveSource)
             {
@@ -1835,7 +1838,7 @@ internal static class MeshConverterTabFileScanner
                             ?? pspMesh?.Summary.PrimitiveCount
                             ?? (isThps4PcDat || isThawXenSkin || isThawXenPark || isP8Ps3Park || isP8XenPark ||
                                 isProvingGroundPs3Park || isProvingGroundPs3Prop || isProvingGroundXenPark || isProvingGroundXenProp ||
-                                isLaterXenSkin || isLaterPs3Skin
+                                isLaterXenSkin || isLaterPs3Skin || wiiZoneName is not null
                                 ? scene.Sectors.Sum(static sector => sector.Meshes.Length)
                                 : scene.Materials.Length),
                 Source = source,
@@ -1844,6 +1847,7 @@ internal static class MeshConverterTabFileScanner
                 XbxHasSkinnedSectors = scene.Sectors.Any(static sector => sector.IsSkinned),
                 IsThawXenSkin = isThawXenSkin,
                 IsThawXenPark = isThawXenPark,
+                IsWiiZoneScene = wiiZoneName is not null,
                 IsP8Ps3Park = isP8Ps3Park,
                 IsP8XenPark = isP8XenPark,
                 IsProvingGroundPs3Park = isProvingGroundPs3Park,
@@ -1852,7 +1856,7 @@ internal static class MeshConverterTabFileScanner
                 IsProvingGroundXenProp = isProvingGroundXenProp,
                 BrowserName = isProvingGroundXenPark ? ProvingGroundXenParkSource.Name :
                     p8XenParkName ?? nextGenRoute?.P8Ps3ParkName ?? nextGenRoute?.ProvingGroundPs3ParkName ??
-                    nextGenRoute?.ProvingGroundPs3PropName ?? nextGenRoute?.ProvingGroundXenPropName,
+                    nextGenRoute?.ProvingGroundPs3PropName ?? nextGenRoute?.ProvingGroundXenPropName ?? wiiZoneName,
                 IsLaterXenSkin = isLaterXenSkin,
                 IsLaterPs3Skin = isLaterPs3Skin,
                 XbxSkeletonSelection = pspSkeletonSelection

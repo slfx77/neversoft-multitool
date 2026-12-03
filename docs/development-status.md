@@ -1024,6 +1024,17 @@ The two saves for `BD2F466B` report `ambiguous` because the retail Rio script
 declares both `Load_Z_RIO` and `Load_Z_RIOMR1` for that event. Course playback
 through streamed zones remains open.
 
+The command also reports the authored reachability from each starting zone
+in `course.reachableZones`. The retail `SkateZones` table contains 474 node
+identities with 1,252 ordered links. The ordinary Hong Kong ghost reaches
+the headzone and 12 additional sections. Its first links are `Z_HK01`
+and `Z_HK02`. Alternate courses can link to different node IDs for the
+same physical scene. Both Hong Kong ghosts start above the same
+`Z_HK01` render triangle. The matching collision face uses the same three
+original vertex indices. The coordinates agree at the stored world scale.
+The authored graph gives course connectivity. Per-frame loading, visibility
+and world-frame replay preview still need verification.
+
 A source-level check read 137,284 keys and all 212 retail appearance
 structures. It exercised the CLI's JSON output for ordinary ghost and superghost
 `1059779E`. The pair contains 1,065 and 860 keys respectively. The retail DOL
@@ -1111,6 +1122,18 @@ Armando's `1734B387` replay resolved cue `F5D7B11B` to the original
 `Default` asset when the clock dispatched it.
 
 ## Downhill Jam and Proving Ground Wii meshes
+
+NMT now reads the Wii course files directly from their zone packages. The
+GX material reader accounts for extended color-key blocks and the variable
+word within the 44-byte pass records. Each original geometry record uses
+its typed texture-parent key to select the matching bank in the same PAK.
+Texture lookup stays tied to that same member for model thumbnails and
+when the output name changes. The Windows Levels scanner recognizes these
+zone scenes by their original GX layout and archive keys. A row covers the
+selected zone. Source-linked checks prepared all 13 original Hong Kong
+sections with the ordinary GX geometry writer. They produced 201,311
+triangles and 1,185 section-local image bindings. Live Levels browsing and
+course assembly are pending.
 
 NMT's Models and `mesh` routes recognize the Wii revision of the shared GX
 scene format. The reader checks the 40-byte texture directory records and
