@@ -711,6 +711,58 @@ proven size branch: per same-facing coplanar face pair from different pieces
 world units along its normal; near-equal pairs are left alone. The big levels
 lift 164–419 decal faces each.
 
+### Native frame swap
+
+The recurring frame path in each US retail revision 0 cartridge writes
+`0x00000003` to `SWAP_BUFFERS` at `0x04000540`.
+
+| Cartridge | Frame call to swap routine | Routine | Register store |
+|---|---:|---:|---:|
+| American Sk8land (`AH9E`) | `0x01FFC228` | `0x020BFA84` | `0x020BFA8C` |
+| Downhill Jam (`AWKE`) | `0x02000F1E` | `0x020B9CA8` | `0x020B9CAC` |
+| Proving Ground (`YT9E`) | `0x0204424C` | `0x0207A3CC` | `0x0207A3D0` |
+
+Sk8land's caller is in the code copied to ITCM by the Nitro ARM9 autoload
+table. The main loop calls it at `0x02000EDC`. Downhill Jam returns to its frame
+loop at `0x02000F8E`. Proving Ground calls its frame routine at `0x02000C8C`
+from a loop that branches back at `0x02000C9A`. These calls follow their
+respective draw callbacks and are separate from the display initialization
+writes.
+
+Bit 0 preserves submission order among translucent polygons. Bit 1 selects
+W-depth. The ordinary GX frame still draws opaque polygons first and sorts
+those by bottom screen Y and then top screen Y. Exact replay needs the
+game's traversal across display lists and the accepted fragment's polygon ID
+and depth rules. NMT preserves order within each list. Its current composed
+scene, including its camera-distance sorting, cannot establish that runtime
+sequence. [melonDS frame handling](https://github.com/melonDS-emu/melonDS/blob/master/src/GPU3D.cpp#L2237-L2272)
+
+### Downhill Jam construction barrels
+
+In the US revision 0 cartridge, overlay 10 dispatches type 5 to
+`0x021386E8`. The constructor reads signed Q12 translation from PRP tag
+10 and signed degrees from tag 19, with zero yaw when the tag is absent.
+Hoover Dam has twelve 90° barrels and eight at 0°. All 22 Rio barrels have
+0° yaw. The draw routine at `0x01FF956C` shifts each final translation word
+right by three before submitting the Q12 matrix.
+
+The constructor at `0x020A8048` calls the first collision tree with a
+vertical ray from 18 units above to 300 units below the authored Z. It
+retains the authored height on a miss. LWC version 3 points to the first
+`KDT\x01` section in header word 7. The node count is at byte 4 and the
+node words start at byte 32. An internal word's low signed 16 bits give
+the split in collision vertex units. Its high bits give the left child
+index and the following index is the right child. The axis cycles X, Y,
+Z. Leaf words set bit 31 and use the remaining bits as an index into the
+16-bit face lists after the nodes. Each list ends at `0xFFFF`. The ray
+includes both sides at a split boundary and tests front-facing terrain
+within the original initial group mask.
+
+Hoover Dam and Rio supply named `LOL\x02` rigs with empty point tables.
+The retail default routine at `0x020B2E18` adds white lights along
+positive source X and Z. NMT uses those vectors with the constructor's
+direction matrix to evaluate the display-list normals.
+
 ## Animation — decoded, and exported
 
 These files made up the container's largest unidentified mass — Sk8land ships

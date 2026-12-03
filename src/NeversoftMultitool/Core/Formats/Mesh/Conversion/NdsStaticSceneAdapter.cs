@@ -93,16 +93,20 @@ internal static class NdsStaticSceneAdapter
                     reason = "The DS surface has no corresponding GX draw or collision overlay.";
                     return false;
                 }
-                primitives.Add(new ScenePrimitive(p.Name, vertices, indices, p.MaterialIndex));
+                primitives.Add(new ScenePrimitive(p.Name, vertices, indices, p.MaterialIndex)
+                {
+                    Attributes = NdsPolygonMetadata.VertexOrdinals(p, token)
+                });
             }
             if (sky == true) skyMeshes.Add(meshes.Count);
             meshes.Add(new SceneMesh(mesh.Name, primitives));
         }
 
         var materials = new List<SceneMaterial>(document.Materials.Count);
-        foreach (var material in document.Materials)
+        for (var materialIndex = 0; materialIndex < document.Materials.Count; materialIndex++)
         {
             token.ThrowIfCancellationRequested();
+            var material = document.Materials[materialIndex];
             if ((!skater && !material.Unlit) || material.NativeMetadata.Count > 0 ||
                 material.TextureIndex is { } image && ((uint)image >= document.Textures.Count ||
                     document.Textures[image] is not { NearestFilter: true, PngBytes.Length: > 0 }))
@@ -117,9 +121,11 @@ internal static class NdsStaticSceneAdapter
                 ModelAlphaMode.Blend => SceneAlphaMode.Blend,
                 _ => throw new InvalidDataException("Unknown Nintendo DS level alpha mode.")
             };
+            var extras = !skater && surfaces.TryGetValue(materialIndex, out var original)
+                ? NdsPolygonMetadata.MaterialExtras(original) : null;
             materials.Add(new SceneMaterial(material.Name, material.BaseColor,
                 material.TextureIndex is { } index ? new SceneTextureBinding(index, index) : null,
-                alpha, material.AlphaCutoff, material.DoubleSided, unlit: material.Unlit));
+                alpha, material.AlphaCutoff, material.DoubleSided, unlit: material.Unlit, extrasJson: extras));
         }
         var nodes = new List<SceneNode>(document.Nodes.Count);
         foreach (var node in document.Nodes)

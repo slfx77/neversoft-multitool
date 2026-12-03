@@ -26,6 +26,7 @@ public sealed class ModelPrimitive
     internal bool HasGeneratedFaceNormals { get; init; }
     /// <summary>Original signed 1.9 GX NORMAL operands, in point order. A missing register is -1.</summary>
     internal int[]? NdsNormalWords { get; set; }
+    internal uint[]? NdsPolygonOrdinals { get; set; }
     /// <summary>Skeleton index of the joint active when GX latched each NORMAL, in point order.</summary>
     internal int[]? NdsNormalJoints { get; set; }
     public ModelSkinBinding? Skin { get; init; }

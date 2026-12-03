@@ -45,7 +45,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     private const string Thps2RosterRecipe = "nmt-gba-thps2-roster-v1;frame0;outfit0;portrait";
     private const string GbaMapRecipe = "nmt-gba-map-v2;surface;default-overlays;isometric";
     private const string DhjCourseRecipe = "nmt-gba-dhj-course-v2;polygons;palette;nearest-repeat;opening-perspective";
-    private const string NdsMapRecipe = "nmt-nds-level-v2;solid-collision-framing;isometric";
+    private const string NdsMapRecipe = "nmt-nds-level-v3;solid-collision-framing;isometric";
     private const string Thps3RestRecipe = "nmt-gba-thps3-native-parser-rest-first-body-deck-row0-choice0-prepared-page-declared-sampler-v4;rest-artwork-not-engine-idle;front:+Z;up:+Y;lower-left;transparent";
     private readonly ApplicationThumbnailCache? _cache;
     private NativeSceneThumbnailProducer _producer;

@@ -20,6 +20,7 @@ public sealed class NdsTextureLookup
 {
     private readonly List<IReadOnlyList<NdsTextureEntry>> _banks = [];
     private readonly Dictionary<uint, IReadOnlyList<NdsTextureEntry>> _banksByKey = [];
+    private readonly Dictionary<uint, ArchiveEntry?> _entriesByKey = [];
     private readonly IArchiveFileSystem _container;
     private readonly Dictionary<uint, ArchiveEntry> _texels = [];
 
@@ -36,6 +37,8 @@ public sealed class NdsTextureLookup
         foreach (var entry in container.Entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (!catalog._entriesByKey.TryAdd(entry.Crc, entry))
+                catalog._entriesByKey[entry.Crc] = null;
             var name = entry.Name;
             if (name.EndsWith(".texture.bin", StringComparison.OrdinalIgnoreCase)
                 && uint.TryParse(name.AsSpan(0, Math.Min(8, name.Length)),
@@ -82,23 +85,39 @@ public sealed class NdsTextureLookup
     /// </summary>
     public NdsTextureSource? For(ArchiveEntry entry, IReadOnlyList<NdsGeometryGroup> groups)
     {
-        if (NdsModelSet.TryParseGeometryName(GobNames.TryResolve(entry.Crc), out var idA, out _)
-            && _banksByKey.TryGetValue(NdsModelSet.TextureBankKey(idA), out var stated))
+        if (NdsModelSet.TryParseGeometryName(GobNames.TryResolve(entry.Crc), out var idA, out _))
         {
-            return new NdsTextureSource(stated, ReadTexels);
+            uint key = NdsModelSet.TextureBankKey(idA);
+            if (_banksByKey.TryGetValue(key, out var stated))
+                return new NdsTextureSource(stated, ReadTexels);
+
+            if (_entriesByKey.GetValueOrDefault(key) is { } bankEntry && ReadEntry(bankEntry) is { } data)
+            {
+                int[] referencedSlots = groups
+                    .Where(group => group.Indices.Count > 0 && group.Material.HasTexture)
+                    .Select(group => group.Material.TextureIndex)
+                    .Distinct()
+                    .ToArray();
+                return NdsTextureBank.TryParseNamedModelBank(data, referencedSlots,
+                    id => FindTexels(id)?.Size, out var named)
+                    ? new NdsTextureSource(named, ReadTexels)
+                    : null;
+            }
         }
 
         var joined = NdsTextureBankResolver.Resolve(groups, _banks);
         return joined == null ? null : new NdsTextureSource(joined, ReadTexels);
     }
 
-    private byte[]? ReadTexels(uint pixelId)
-    {
-        if (!_texels.TryGetValue(pixelId, out var entry))
-        {
-            return null;
-        }
+    private ArchiveEntry? FindTexels(uint pixelId)
+        => _texels.GetValueOrDefault(pixelId) ??
+           _entriesByKey.GetValueOrDefault(GobNames.Hash($".\\{pixelId:x8}.texture.bin"));
 
+    private byte[]? ReadTexels(uint pixelId)
+        => FindTexels(pixelId) is { } entry ? ReadEntry(entry) : null;
+
+    private byte[]? ReadEntry(ArchiveEntry entry)
+    {
         try
         {
             return _container.ReadEntry(entry);

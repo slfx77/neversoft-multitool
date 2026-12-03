@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Numerics;
+using System.Text.Json;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Nds;
@@ -13,15 +14,46 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Nds;
 
 public sealed class NdsLevelSceneAdapterTests
 {
+    [Theory]
+    [InlineData(1.9375f, true)]
+    [InlineData(2f, false)]
+    public void ShortTextureBindsOnlyWhenTheTriangleStaysInStoredRows(float lastT, bool binds)
+    {
+        const uint palette16 = (uint)NdsTextureFormat.Palette16 << 26;
+        var group = new NdsGeometryGroup { Material = new NdsMaterialKey(palette16, 0, 0x001F00C0, 0) };
+        group.Vertices.AddRange([
+            new(Vector3.Zero, Vector4.One, Vector2.Zero),
+            new(Vector3.UnitX, Vector4.One, Vector2.UnitX),
+            new(Vector3.UnitY, Vector4.One, new Vector2(0, lastT))
+        ]);
+        group.Indices.AddRange([0, 1, 2]);
+        var texels = new byte[] { 0x01, 0, 0, 0, 0x10, 0, 0, 0 };
+        var texture = new NdsTextureEntry(1, texels.Length, palette16, NdsTextureFormat.Palette16,
+            8, 8, false, [0x001F, 0x7C00]);
+        var document = ModelDocument.CreateNative("park", ModelSourceKind.NdsLevel, new NdsLevelNativeSource(1));
+
+        NdsGeometryWriter.PopulateNdsGeometry(document, EmptyGeometry(), [group], new NdsTextureSource([texture], _ => texels));
+
+        if (!binds)
+        {
+            Assert.Empty(document.Textures);
+            Assert.Null(Assert.Single(document.Materials).TextureIndex);
+            return;
+        }
+
+        var image = Assert.Single(document.Textures);
+        using var pixels = Image.Load<Rgba32>(image.PngBytes!);
+        Assert.True(image.NearestFilter);
+        Assert.Equal(8, pixels.Height);
+        Assert.Equal(new Rgba32(0, 0, 255, 255), pixels[0, 0]);
+        Assert.Equal(new Rgba32(0, 0, 255, 255), pixels[1, 1]);
+        Assert.Equal(new Rgba32(0, 0, 0, 0), pixels[0, 2]);
+    }
+
     [Fact]
     public void ModelTextureUsesTheBankColorZeroFlagAndKeepsNonzeroPaletteColors()
     {
-        var header = new byte[NdsGeometryFile.HeaderSize];
-        BinaryPrimitives.WriteUInt32LittleEndian(header, 4);
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(60), NdsGeometryFile.HeaderSize);
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(72), NdsGeometryFile.HeaderSize);
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(76), NdsGeometryFile.HeaderSize - 76);
-        Assert.True(NdsGeometryFile.TryParse(header, out var geometry));
+        var geometry = EmptyGeometry();
 
         const uint palette16 = (uint)NdsTextureFormat.Palette16 << 26;
         var group = new NdsGeometryGroup { Material = new NdsMaterialKey(palette16, 0, 0x001F00C0, 0) };
@@ -47,6 +79,60 @@ public sealed class NdsLevelSceneAdapterTests
         using var pixels = Image.Load<Rgba32>(Assert.Single(scene.Images).CopyContent());
         Assert.Equal(new Rgba32(255, 0, 255, 0), pixels[0, 0]);
         Assert.Equal(new Rgba32(255, 0, 255, 255), pixels[1, 0]);
+    }
+
+    [Fact]
+    public void KeepsReturningMaterialOrderAndBothTrianglesOfAQuadAfterGeometryFiltering()
+    {
+        const uint repeatMaterial = 0x1E0900C0;
+        const uint quadMaterial = 0x001F08C0;
+        var gx = new NdsGxInterpreter(null, retainPolygonOrder: true);
+
+        gx.Execute(NdsGxCommand.PolygonAttr, [repeatMaterial]);
+        AddPolygon(0, 0, 0, 0);
+        AddPolygon(0, 0, 64, 64u << 10);
+        gx.Execute(NdsGxCommand.PolygonAttr, [quadMaterial]);
+        AddPolygon(1, 0, 64, 64 | 64u << 10, 64u << 10);
+        gx.Execute(NdsGxCommand.PolygonAttr, [repeatMaterial]);
+        AddPolygon(0, 0, 64, 64u << 10);
+
+        var level = new NdsLevelNativeSource(17);
+        var document = ModelDocument.CreateNative("park", ModelSourceKind.NdsLevel, level);
+        document.NativeMetadata.Add(new NdsLevelCompositionMetadata(level.SetId));
+        NdsGeometryWriter.PopulateNdsGeometry(document, EmptyGeometry(), gx.Groups);
+        NdsGeometryWriter.PopulateNdsGeometry(document, EmptyGeometry(), gx.Groups, namePrefix: "second_");
+        var token = TestContext.Current.CancellationToken;
+        Assert.True(NdsLevelSceneAdapter.TryAdapt(document, "cart", out var scene, out var reason, token), reason);
+        Assert.Equal(4, scene.Meshes.Count);
+        Assert.Equal(new uint[] { 1, 1, 1, 3, 3, 3 }, ReadOrdinals(scene.Meshes[0]));
+        Assert.Equal(new uint[] { 2, 2, 2, 2, 2, 2 }, ReadOrdinals(scene.Meshes[1]));
+        Assert.Equal(ReadOrdinals(scene.Meshes[0]), ReadOrdinals(scene.Meshes[2]));
+        Assert.Equal(SceneAlphaMode.Blend, scene.Materials[0].AlphaMode);
+        for (var index = 0; index < scene.Materials.Count; index++)
+        {
+            using var extras = JsonDocument.Parse(scene.Materials[index].ExtrasJson!);
+            Assert.Equal(index / 2, extras.RootElement.GetProperty(NdsPolygonMetadata.DisplayListProperty).GetInt32());
+            Assert.Equal(index % 2 == 0 ? repeatMaterial : quadMaterial,
+                extras.RootElement.GetProperty(NdsPolygonMetadata.PolygonAttrProperty).GetUInt32());
+        }
+
+        void AddPolygon(uint topology, params uint[] vertices)
+        {
+            gx.Execute(NdsGxCommand.BeginVertices, [topology]);
+            foreach (var vertex in vertices)
+            {
+                gx.Execute(NdsGxCommand.Vertex10, [vertex]);
+            }
+            gx.Execute(NdsGxCommand.EndVertices, []);
+        }
+
+        static uint[] ReadOrdinals(SceneMesh mesh)
+        {
+            var stream = Assert.Single(Assert.Single(mesh.Primitives).Attributes);
+            Assert.Equal(NdsPolygonMetadata.OrdinalSemantic, stream.Semantic);
+            return Enumerable.Range(0, stream.Count)
+                .Select(index => BinaryPrimitives.ReadUInt32LittleEndian(stream.GetTupleBytes(index))).ToArray();
+        }
     }
 
     [Fact]
@@ -120,6 +206,17 @@ public sealed class NdsLevelSceneAdapterTests
     [InlineData("catraz", false)]
     public void CatalogMatchesTheWholeAuthoredOrDisplayedParkName(string selector, bool expected) =>
         Assert.Equal(expected, NdsLevelCatalog.MatchesName("Level_Alcatraz_Visual", selector));
+
+    private static NdsGeometryFile EmptyGeometry()
+    {
+        var header = new byte[NdsGeometryFile.HeaderSize];
+        BinaryPrimitives.WriteUInt32LittleEndian(header, 4);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(60), NdsGeometryFile.HeaderSize);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(72), NdsGeometryFile.HeaderSize);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(76), NdsGeometryFile.HeaderSize - 76);
+        Assert.True(NdsGeometryFile.TryParse(header, out var geometry));
+        return geometry;
+    }
 
     private static ModelDocument Level()
     {

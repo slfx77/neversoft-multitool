@@ -92,9 +92,35 @@ public static class NdsTextureBank
         return true;
     }
 
+    // The exact model-set filename identifies this bank. Only textures its
+    // display lists actually draw need texel payloads for model conversion.
+    internal static bool TryParseNamedModelBank(
+        ReadOnlySpan<byte> data,
+        IReadOnlyCollection<int> referencedSlots,
+        Func<uint, long?> pixelLength,
+        [NotNullWhen(true)] out IReadOnlyList<NdsTextureEntry>? entries)
+    {
+        if (!TryParse(data, true, out entries))
+            return false;
+
+        foreach (int slot in referencedSlots)
+        {
+            if ((uint)slot < (uint)entries.Count && pixelLength(entries[slot].PixelId) == entries[slot].PixelBytes)
+                continue;
+
+            entries = null;
+            return false;
+        }
+        return true;
+    }
+
     /// <summary>Parses a bank, or returns false when the data is not one.</summary>
     public static bool TryParse(
         ReadOnlySpan<byte> data, [NotNullWhen(true)] out IReadOnlyList<NdsTextureEntry>? entries)
+        => TryParse(data, false, out entries);
+
+    private static bool TryParse(
+        ReadOnlySpan<byte> data, bool allowShortRows, [NotNullWhen(true)] out IReadOnlyList<NdsTextureEntry>? entries)
     {
         entries = null;
         if (data.Length < HeaderSize + TextureRecordSize)
@@ -134,13 +160,22 @@ public static class NdsTextureBank
             var width = 8 << (int)((param >> 20) & 7);
             var height = 8 << (int)((param >> 23) & 7);
 
-            // The identity that stands in for a magic number.
-            if ((long)width * height * bpp / 8 != pixelBytes)
+            int rowBytes = width * bpp / 8;
+            int imageBytes = rowBytes * height;
+            // Proving Ground can reserve and upload only the referenced rows of
+            // a palette texture. Its absolute UVs still use the GX dimensions.
+            bool shortRows = allowShortRows && format == NdsTextureFormat.Palette16 &&
+                pixelBytes > 0 && pixelBytes < imageBytes && pixelBytes % rowBytes == 0;
+            if (imageBytes != pixelBytes && !shortRows)
             {
                 return false;
             }
 
             var palette = ReadPalette(data, paletteBase, dataBase, paletteCount, i);
+            if (shortRows && palette.Length == 0)
+            {
+                return false;
+            }
             result.Add(new NdsTextureEntry(
                 pixelId, checked((int)pixelBytes), param, format, width, height,
                 ((param >> 29) & 1) != 0, palette));

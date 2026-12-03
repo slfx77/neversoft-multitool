@@ -778,6 +778,38 @@ Opening a retail DS install folder exposes the same named levels as opening its 
 
 The native Windows renderer draws Alcatraz's terrain, sky and placed objects from the retail *American Sk8land* cartridge. Use `mesh-render "<game>.nds" --level Alcatraz -o "<directory>"`. Add `--no-level-objects` for terrain and sky alone, or clear **Include level objects** in Levels. Static NPCs and pickups use the game's ground query, rotation and level lights. The gallery and opening camera frame the park's solid collision surfaces. Overlapping translucent surfaces can blend twice where the DS would suppress a second blend with the same polygon ID.
 
+The native scene retains the original GX polygon attribute word and each
+display list's polygon ordinals. Both triangles of an authored quad carry the
+same ordinal. Material grouping can interleave the original submission order,
+so the renderer can recover the order within each display list from these
+attributes. The application still needs the original inter-list ordering and
+per-pixel polygon ID behavior before claiming translucent framebuffer parity.
+
+Retail *Proving Ground* Washington DC A now prepares its native terrain, sky
+and placed objects together. The five `start_sf` placements use a four-slot
+bank whose first texture uploads only two rows of an 8×8 GX image. The original
+ARM9 passes the recorded eight-byte length through allocation and upload. The
+ten triangles using that slot sample T in [0, 1.9375], entirely inside the
+uploaded rows. NMT binds this texture only when the referenced coordinates
+stay inside stored rows. Washington DC A prepares 581 draws, including all
+20 `start_sf` draws. A focused source run prepared all eight retail *Proving
+Ground* level entries with placed objects. Native GPU comparisons are pending.
+
+*American Sk8land* Downtown now prepares 510 native draws with placed
+objects. Its five `shoes` pickups draw slot 1 of their named bank. The cartridge
+blob for unused slot 0 is shorter than its bank declaration. NMT validates the
+slots used by a named model and retains the full bank checks for automatic
+texture discovery. East LA now prepares 460 native draws. The janitor and five
+crates use the game's type-10 pose, which probes the floor from the authored
+height, moves directly to the hit and uses the authored yaw when evaluating
+the level lights.
+
+*Downhill Jam* Hoover Dam and Rio now prepare 340 and 1,003 native draws,
+respectively. Their 42 construction barrels use the first KDT collision tree
+and the game's default level rig. All initial heights and authored yaws match
+the constructor and collision trace. Focused source checks prepare all 23 US
+retail DS level entries with objects. GPU image comparisons are pending.
+
 The Windows native capture command also accepts a DS install folder with
 `--level`. A source check selected Alcatraz from the folder and directly from
 the cartridge. Both resolved the same GOB geometry member and all 1,908 bytes
