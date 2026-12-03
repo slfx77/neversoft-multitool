@@ -5,29 +5,30 @@ using System.Text;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Qb;
+using Slfx77.Multitool.Core.IO;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
 /// <summary>Pairs a raw SFX bank with the exact script in the original extracted Nintendo game installation.</summary>
-/// <remarks>Export calls borrow the retained physical cursor and run serially.</remarks>
+/// <remarks>Sample sources borrow the retained bank handle through their enclosing source lifetime.</remarks>
 internal sealed class NintendoSfxBank : IDisposable
 {
     private const string Suffix = "_sfx.pak.ngc";
-    private const int RetailDefaultRate = 22050;
+    private const int RetailDefaultRate = 22_050;
     private readonly FileStream _payload;
-    private readonly int _defaultRate;
 
-    private NintendoSfxBank(FileStream payload, string name, int defaultRate, IReadOnlyList<NintendoSfxSample> samples,
+    private NintendoSfxBank(FileStream payload, string path, string name, IReadOnlyList<NintendoSfxSample> samples,
         IReadOnlyList<string?> protectedPaths)
     {
         _payload = payload;
+        BankPath = path;
         Name = name;
-        _defaultRate = defaultRate;
         Samples = samples;
         ProtectedPaths = protectedPaths;
     }
 
     internal string Name { get; }
+    internal string BankPath { get; }
     internal IReadOnlyList<NintendoSfxSample> Samples { get; }
     internal IReadOnlyList<string?> ProtectedPaths { get; }
 
@@ -56,15 +57,16 @@ internal sealed class NintendoSfxBank : IDisposable
         {
             if (raw.Length == 0)
             {
-                return new(raw, bankName, profile.DefaultRate, [], [path, profile.Witness]);
+                return new(raw, path, bankName, [], [path, profile.Witness]);
             }
 
-            var global = bankName == "global";
+            var central = bankName == "global" ||
+                          (profile.HasHeadzones && bankName.EndsWith("_headzone", StringComparison.Ordinal));
             var zone = $"worlds/worldzones/{bankName}";
-            var relativePackage = global ? "pak/qb.pak.ngc" : $"{zone}/{bankName}{profile.ZoneSuffix}";
+            var relativePackage = central ? "pak/qb.pak.ngc" : $"{zone}/{bankName}{profile.ZoneSuffix}";
             var dataPath = FileSystemAssetSource.FindRelativeFile(root.FullName, relativePackage)
                 ?? throw new InvalidDataException($"The sound bank's original metadata package '{relativePackage}' is missing.");
-            var script = $"{(global ? "scripts/game/sounds" : zone)}/{bankName}_sfx_dat_ngc.qb.ngc";
+            var script = $"{(central ? "scripts/game/sounds" : zone)}/{bankName}_sfx_dat_ngc.qb.ngc";
             using var archive = ArchiveFileSystem.TryOpen(dataPath)
                 ?? throw new InvalidDataException($"The sound metadata package '{relativePackage}' cannot be opened.");
             var entry = archive.FindByPath(script)
@@ -72,7 +74,7 @@ internal sealed class NintendoSfxBank : IDisposable
             using var metadata = archive.OpenRead(entry, token);
             var qb = QbFile.Parse(metadata, script, token);
             var samples = NintendoSfxBankMetadata.Read(qb, bankName, raw.Length, token);
-            return new(raw, bankName, profile.DefaultRate, samples,
+            return new(raw, path, bankName, samples,
                 [path, dataPath, PakArchive.FindCompanionData(dataPath), profile.Witness]);
         }
         catch
@@ -84,33 +86,41 @@ internal sealed class NintendoSfxBank : IDisposable
 
     internal AudioConvertResult Export(NintendoSfxSample sample, string stem, string outputDirectory, CancellationToken token)
     {
-        if (sample.Frequency is null && _defaultRate == 0)
-        {
-            return new AudioConvertResult { ErrorMessage = "The game's default rate for this sample is unverified." };
-        }
-        using var source = new NintendoSfxSampleStream(_payload, sample, sample.CreateDecoderHeader(_defaultRate));
+        token.ThrowIfCancellationRequested();
+        using var source = OpenSample(sample);
         return WiiDspAudio.ConvertBankSample(source, stem, outputDirectory, ProtectedPaths, token);
+    }
+
+    internal NintendoSfxSampleSource GetSampleSource(int index) => new(this, Samples[index], index);
+
+    internal static int ResolveRate(NintendoSfxSample sample) => sample.Frequency ?? RetailDefaultRate;
+
+    internal Stream OpenSample(NintendoSfxSample sample)
+    {
+        var header = sample.CreateDecoderHeader(ResolveRate(sample));
+        return new NintendoSfxSampleStream(
+            new ReadOnlyFileRangeStream(_payload.SafeFileHandle, sample.Offset, sample.EncodedLength), header);
     }
 
     public void Dispose() => _payload.Dispose();
 
-    private static (int DefaultRate, string ZoneSuffix, string Witness) GetProfile(string directory)
+    private static (bool HasHeadzones, string ZoneSuffix, string Witness) GetProfile(string directory)
     {
         if (FileSystemAssetSource.FindRelativeFile(directory, "System/boot.bin") is { } boot &&
             ReadGameCubeTitle(boot))
         {
-            return (RetailDefaultRate, ".apk.ngc", boot);
+            return (false, ".apk.ngc", boot);
         }
         if (FileSystemAssetSource.FindRelativeFile(directory, "opening.bnr") is { } banner)
         {
             var title = ReadWiiTitle(banner);
             if (title == "TH Proving Ground")
             {
-                return (RetailDefaultRate, ".pak.ngc", banner);
+                return (false, ".pak.ngc", banner);
             }
             if (title == "Downhill Jam")
             {
-                return (0, ".pak.ngc", banner);
+                return (true, ".pak.ngc", banner);
             }
         }
         throw new NotSupportedException("The selected bank is outside an identified Nintendo game installation.");

@@ -207,6 +207,10 @@ public static partial class WiiDspAudio
         {
             return stereo.Export(outputStem, outputDirectory, cancellationToken);
         }
+        if (source is NintendoSfxSampleSource sample)
+        {
+            return sample.Export(outputStem, outputDirectory, cancellationToken);
+        }
         if (source.FileSystemPath is { } path)
         {
             return ConvertToWav(path, outputStem, outputDirectory, cancellationToken);

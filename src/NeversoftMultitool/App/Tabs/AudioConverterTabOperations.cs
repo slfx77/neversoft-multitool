@@ -130,10 +130,10 @@ internal static partial class AudioConverterTabOperations
     /// <param name="inputDir">The original directory searched recursively.</param>
     /// <param name="latePlatformMetadata">Receives one completed probe per supported PS3 or Xbox 360 file.</param>
     /// <param name="cancellationToken">Cancels discovery and compound-audio metadata inspection.</param>
-    /// <returns>Loose audio candidates, DS cartridges and Wii stream archives to open separately.</returns>
+    /// <returns>Loose audio candidates, DS cartridges, Nintendo sound banks and Wii stream archives to open separately.</returns>
     /// <remarks>Malformed or ordinarily unreadable compound files remain excluded. Failed input retirement
     /// propagates with its existing owner marker rather than becoming an ordinary unsupported-file result.</remarks>
-    internal static (List<string> LooseFiles, List<string> DsCartridges, List<string> WiiStreamWads) FindAudioFiles(string inputDir,
+    internal static (List<string> LooseFiles, List<string> DsCartridges, List<string> NintendoSfxBanks, List<string> WiiStreamWads) FindAudioFiles(string inputDir,
         IDictionary<string, LatePlatformAudioProbeResult?>? latePlatformMetadata,
         CancellationToken cancellationToken)
     {
@@ -142,6 +142,7 @@ internal static partial class AudioConverterTabOperations
         cancellationToken.ThrowIfCancellationRequested();
         List<string> audioFiles = [];
         List<string> cartridges = [];
+        List<string> nintendoBanks = [];
         List<string> wiiStreamWads = [];
         foreach (var file in allFiles)
         {
@@ -149,6 +150,10 @@ internal static partial class AudioConverterTabOperations
             if (Path.GetExtension(file).Equals(".nds", StringComparison.OrdinalIgnoreCase))
             {
                 cartridges.Add(file);
+            }
+            else if (NintendoSfxAudioRows.IsBankCandidate(file))
+            {
+                nintendoBanks.Add(file);
             }
             else if (ProvingGroundWiiAudioRows.HasWadName(file))
             {
@@ -173,7 +178,7 @@ internal static partial class AudioConverterTabOperations
             .Where(static file => string.IsNullOrEmpty(Path.GetExtension(file)))
             .Where(file => IsSupportedHeaderlessAudioFile(file, cancellationToken)));
 
-        return (audioFiles, cartridges, wiiStreamWads);
+        return (audioFiles, cartridges, nintendoBanks, wiiStreamWads);
     }
 
     /// <summary>Inspects one original loose compound-audio source while preserving its admission failure policy.</summary>

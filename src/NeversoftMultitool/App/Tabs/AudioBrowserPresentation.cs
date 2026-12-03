@@ -373,6 +373,19 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
             }
             throw new ArgumentException("The Wii stereo cue does not belong to its retained stream archive.", nameof(entry));
         }
+        if (entry.Source is NintendoSfxSampleSource sample)
+        {
+            if (original is FolderAssetSource)
+            {
+                // The retained folder scan supplied the relative physical bank path and sample occurrence.
+                return new AssetReference(original.Id, entry.RelativePath);
+            }
+            if (original is ExploreArchiveSource && original.PathComparer.Equals(original.Id, new Uri(sample.BankPath).AbsoluteUri))
+            {
+                return new AssetReference(original.Id, Path.Combine(original.DisplayName, sample.EntryName));
+            }
+            throw new ArgumentException("The Nintendo sound sample does not belong to its retained bank.", nameof(entry));
+        }
         if (entry.Source is ArchiveAssetSource archive)
         {
             var occurrence = source.GetReference(archive);
