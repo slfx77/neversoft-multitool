@@ -44,6 +44,15 @@ this source-retirement checkpoint.
 
 ## THPS3 sprite clips and text
 
+Use `gbc-sprites` with `--character 0..14` and `--menu-level 0..8` to
+select the retail player palette for sprite group 0 or 1. Both options
+require an explicit `--context`. Add `--frame` to select a single PNG.
+The PNG path and manifest record the character and menu level.
+
+```powershell
+NeversoftMultitool gbc-sprites path/to/game.gbc --context 1 --frame 0 --character 7 --menu-level 3 -o TestOutput/gbc-player-palette
+```
+
 ```powershell
 NeversoftMultitool gbc-sprite-animation path/to/game.gbc --clip 0x4160 --context 0 --rate 256 --steps 120 -o TestOutput/gbc-animation
 NeversoftMultitool gbc-text path/to/game.gbc -o TestOutput/gbc-fonts

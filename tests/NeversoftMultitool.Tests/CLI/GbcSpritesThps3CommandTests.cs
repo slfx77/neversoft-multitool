@@ -1,4 +1,5 @@
 using NeversoftMultitool.Tests.Helpers;
+using System.CommandLine;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
@@ -39,6 +40,9 @@ public sealed class GbcSpritesThps3CommandTests(TestPaths paths)
             Assert.Equal(6, I(doc, "sourceContextCount"));
             Assert.Equal(3392, I(doc, "sourceBoundFrameCount"));
             Assert.Equal(imageCount, I(doc, "selectedRasterCount"));
+            var selection = doc.GetProperty("selection");
+            Assert.False(selection.TryGetProperty("characterIndex", out _));
+            Assert.False(selection.TryGetProperty("menuLevelIndex", out _));
             Assert.Equal(imageCount, doc.GetProperty("rasters").GetArrayLength());
             Assert.Equal(7, catalog.GetProperty("groups").GetArrayLength());
             Assert.Equal(3392, catalog.GetProperty("templates").GetArrayLength());
@@ -156,6 +160,70 @@ public sealed class GbcSpritesThps3CommandTests(TestPaths paths)
                 Assert.Equal(S(wanted, "sha256"), Hash(bytes));
             }
         });
+    }
+
+    [Fact]
+    public void PlayerPaletteSelectionExportsRetailFrameWithIndependentPixels()
+    {
+        WithSource((root, input, _) =>
+        {
+            var output = Path.Combine(root, "export");
+            Assert.Equal(0, GbcSpritesCommand.Create().Parse([
+                input, "-o", output, "--context", "1", "--frame", "0", "--character", "7", "--menu-level", "3"
+            ]).Invoke());
+
+            using var manifest = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "gbc-sprites-manifest.json")));
+            using var golden = Golden("GbcThps3Sprites.json");
+            var selection = manifest.RootElement.GetProperty("selection");
+            Assert.Equal(7, I(selection, "characterIndex"));
+            Assert.Equal(3, I(selection, "menuLevelIndex"));
+            var raster = Assert.Single(manifest.RootElement.GetProperty("rasters").EnumerateArray());
+            var path = S(raster, "path");
+            Assert.Equal("frames/group_01/player_palette/level_03/character_07/frame_0000.png", path);
+            Assert.Single(Directory.EnumerateFiles(output, "*.png", SearchOption.AllDirectories));
+
+            var variants = golden.RootElement.GetProperty("playerPaletteVariants").EnumerateArray();
+            var variant = variants.Single(row => I(row, "menuLevel") == 3 && I(row, "characterIndex") == 7);
+            var expected = variant.GetProperty("rasters").EnumerateArray().Single(row => I(row, "group") == 1);
+            using var image = Image.Load<Rgba32>(Path.Combine(output, path));
+            Assert.Equal(I(expected, "width"), image.Width);
+            Assert.Equal(I(expected, "height"), image.Height);
+            var rgba = new byte[image.Width * image.Height * 4];
+            image.CopyPixelDataTo(rgba);
+            Assert.Equal(S(expected, "rgbaSha256"), Hash(rgba));
+            Assert.Equal(S(expected, "rgbaSha256"), S(raster, "rgbaSha256"));
+        });
+    }
+
+    [Fact]
+    public void PlayerPaletteSelectorsRejectInvalidPairsDomainsAndGroupsBeforePublication()
+    {
+        WithSource((root, input, _) =>
+        {
+            var output = Path.Combine(root, "export");
+            foreach (var (context, character, menuLevel, clothing) in new (int?, int?, int?, int)[]
+                     {
+                         (0, 7, null, 0), (0, null, 3, 0), (null, 7, 3, 0), (2, 7, 3, 0),
+                         (0, -1, 3, 0), (0, 15, 3, 0), (0, 7, -1, 0), (0, 7, 9, 0), (0, 7, 3, 1)
+                     })
+            {
+                Assert.Equal(1, GbcSpritesCommand.Execute(input, output, context, clothingIndex: clothing,
+                    characterIndex: character, menuLevelIndex: menuLevel));
+            }
+            Assert.False(Directory.Exists(output));
+        });
+    }
+
+    [Theory]
+    [InlineData("Tony Hawk's Pro Skater (2000-3, GBC - Final)")]
+    [InlineData("Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)")]
+    public void PlayerPaletteSelectorsDoNotApplyToEarlierTitles(string build)
+    {
+        var input = paths.FindGbcRom(build);
+        Assert.SkipWhen(input == null, "GBC cartridge not available");
+        var output = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Assert.Equal(1, GbcSpritesCommand.Execute(input, output, 0, 0, characterIndex: 0, menuLevelIndex: 0));
+        Assert.False(Directory.Exists(output));
     }
 
     [Fact]

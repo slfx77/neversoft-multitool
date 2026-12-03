@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gbc;
@@ -31,6 +32,8 @@ public static class GbcSpritesCommand
         };
         var output = new Option<string?>("-o", "--output")
         { Description = CliHelp.Get("CLI.Help.GbcSpritesCommand.Create.output.Help") };
+        var character = new Option<int?>("--character") { Description = CliHelp.Get("CLI.Help.GbcSpritesCommand.Create.character.Help") };
+        var menuLevel = new Option<int?>("--menu-level") { Description = CliHelp.Get("CLI.Help.GbcSpritesCommand.Create.menuLevel.Help") };
         var command = new Command("gbc-sprites",
             CliHelp.Get("CLI.Help.GbcSpritesCommand.Create.command.Help"));
         command.Arguments.Add(input);
@@ -38,17 +41,21 @@ public static class GbcSpritesCommand
         command.Options.Add(frame);
         command.Options.Add(clothing);
         command.Options.Add(output);
+        command.Options.Add(character);
+        command.Options.Add(menuLevel);
         command.SetAction((result, token) =>
         {
             using var catalogScope = CliHelp.Use(strings);
             return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output),
-            result.GetValue(context), result.GetValue(frame), result.GetValue(clothing), token));
+                result.GetValue(context), result.GetValue(frame), result.GetValue(clothing),
+                result.GetValue(character), result.GetValue(menuLevel), token));
         });
         return command;
     }
 
     internal static int Execute(string input, string? outputDirectory, int? contextIndex = null,
-        int? frameIndex = null, int clothingIndex = 0, CancellationToken token = default)
+        int? frameIndex = null, int clothingIndex = 0, int? characterIndex = null, int? menuLevelIndex = null,
+        CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         try
@@ -73,11 +80,12 @@ public static class GbcSpritesCommand
             var rom = new byte[(int)inputStream.Length];
             inputStream.ReadExactly(rom);
             var header = GbcCartridgeHeader.Read(rom);
-            var selection = new Selection(contextIndex, frameIndex, clothingIndex);
+            var selection = new Selection(contextIndex, frameIndex, clothingIndex, characterIndex, menuLevelIndex);
             // Add subsequent verified titles here with their own title plan and
             // JsonContext; the common export and publication path stays shared.
             var plan = rom switch
             {
+                _ when characterIndex.HasValue || menuLevelIndex.HasValue => GbcSpritesThps3Export.Plan(rom, selection, token),
                 _ when GbcThps1SpriteCatalog.IsSupported(rom) => GbcSpritesThps1Export.Plan(rom, selection, token),
                 _ when GbcThps2SpriteCatalog.IsSupported(rom) => PlanThps2(rom, selection, token),
                 _ when GbcThps3SpriteCatalog.IsSupported(rom) => GbcSpritesThps3Export.Plan(rom, selection, token),
@@ -359,7 +367,9 @@ public static class GbcSpritesCommand
         return Convert.ToHexStringLower(SHA256.HashData(bytes));
     }
 
-    internal sealed record Selection(int? ContextIndex, int? FrameIndex, int ClothingIndex);
+    internal sealed record Selection(int? ContextIndex, int? FrameIndex, int ClothingIndex,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? CharacterIndex = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? MenuLevelIndex = null);
 
     internal sealed record Artifact(string Path, string Kind, int Bytes, string Sha256);
 
