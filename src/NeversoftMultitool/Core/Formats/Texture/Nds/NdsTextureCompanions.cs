@@ -6,8 +6,8 @@ namespace NeversoftMultitool.Core.Formats.Texture.Nds;
 ///     palettes, and each of its records names a separate pixel blob by id. The
 ///     loader spells that blob <c>.\%08x.texture.bin</c>, so the join needs no
 ///     content matching — but it does need the CONTAINER, because a bank on its own
-///     cannot be told from a look-alike: <see cref="NdsTextureBank.TryParse" /> is a
-///     size identity rather than a magic, and admits three Sk8land false positives
+///     cannot be told from a look-alike: the <see cref="NdsTextureBank" /> parser
+///     checks the bank size and admits three Sk8land false positives
 ///     until the texel blobs are checked to exist at exactly the declared length.
 ///     Reads are cached because both halves of that check want the same bytes: first
 ///     the length, to validate the bank, then the blob itself, to decode.

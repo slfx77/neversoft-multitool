@@ -378,7 +378,7 @@ public sealed class MeshModelParser : IModelParser
         }
 
         var container = archive.Backend.FileSystem;
-        var textures = NdsTextureLookup.Build(container, request.CancellationToken);
+        var textures = NdsTextureLookup.ForLevel(container, request.CancellationToken);
         request.CancellationToken.ThrowIfCancellationRequested();
         var naming = NdsModelNaming.For(container);
         request.CancellationToken.ThrowIfCancellationRequested();
