@@ -70,4 +70,8 @@ internal static class PspProject8SkaterPortraitModel
 }
 
 internal sealed record PspProject8SkaterPortraitMetadata(float IdleDurationSeconds)
-    : NativeRenderMetadata("p8_psp_skater_portrait");
+    : NativeRenderMetadata("p8_psp_skater_portrait")
+{
+    // Both retail Skinner prologs set automatic LOD with a bias of -0.5 levels.
+    internal const uint InheritedTextureLevel = 0xF80000;
+}
