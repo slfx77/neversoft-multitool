@@ -25,6 +25,9 @@ internal sealed class RenderSubmesh
     /// <summary>Whether this primitive's material is double-sided.</summary>
     public bool IsDoubleSided { get; init; }
 
+    /// <summary>Whether this primitive displays its base color without lighting.</summary>
+    public bool IsUnlit { get; init; }
+
     /// <summary>U, V per vertex (length = vertexCount * 2). Null if no UVs.</summary>
     public float[]? TexCoords { get; init; }
 

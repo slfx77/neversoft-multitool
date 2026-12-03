@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
-using NeversoftMultitool.Core.Formats.Texture.NextGen;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -33,28 +32,9 @@ internal sealed class ProvingGroundPs3ParkSource : IDisposable
     internal XbxScene.XbxScene Parse(byte[] data, CancellationToken token) =>
         Project8Ps3ParkSceneFile.ParseProvingGround(data, GeometryVram.ReadBytes(), token);
 
-    internal MeshChecksumTextureResolver LoadTextures(XbxScene.XbxScene scene, CancellationToken token)
-    {
-        var bank = NextGenSkinTextures.ReadPark(_resources.Textures, _resources.TextureVram, token);
-        var cubes = new Dictionary<uint, Ps3Bc1Cubemap?>();
-        foreach (var material in scene.Materials)
-        {
-            token.ThrowIfCancellationRequested();
-            // The default WaterCubeRefraction fragment program binds m_sampPass0Cube to sampler 3.
-            if (material.NextGenPs3?.ProvingGroundWater is not { } inputs)
-            {
-                continue;
-            }
-            var key = inputs.EnvironmentCube.Checksum;
-            if (!cubes.TryGetValue(key, out var cube))
-            {
-                cube = NextGenTexFile.ReadPs3Bc1Cubemap(bank.Dictionary, bank.Vram, key);
-                cubes.Add(key, cube);
-            }
-            material.ProvingGroundWaterReflection = cube;
-        }
-        return bank.Diffuse;
-    }
+    internal MeshChecksumTextureResolver LoadTextures(XbxScene.XbxScene scene, CancellationToken token) =>
+        NextGenSkinTextures.ReadParkWithWaterCubes(_resources.Textures, _resources.TextureVram, scene.Materials,
+            static material => material.NextGenPs3?.ProvingGroundWater?.EnvironmentCube.Checksum, token);
 
     internal static bool TryGetRegion(string fileName, out string name, out string zone)
     {

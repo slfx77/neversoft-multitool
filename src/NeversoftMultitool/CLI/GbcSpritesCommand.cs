@@ -64,7 +64,7 @@ public static class GbcSpritesCommand
                     "Context/frame IDs and clothing must be nonnegative");
             }
 
-            using var inputStream = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var inputStream = GbcCartridgeInput.Open(input, token);
             if (inputStream.Length is < 32768 or > GbcCartridgeHeader.MaximumRomBytes)
             {
                 throw new InvalidDataException("GBC cartridge exceeds its 8 MiB bound");

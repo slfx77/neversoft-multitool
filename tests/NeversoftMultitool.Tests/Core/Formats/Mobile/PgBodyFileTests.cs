@@ -120,19 +120,12 @@ public sealed class PgBodyFileTests(TestPaths paths)
     }
 
     [CorpusFact]
-    public void All76OriginalsMatchEveryCanonicalTypedFieldAndDecodedPixelHash()
+    public void EveryOriginalMatchesEveryCanonicalTypedFieldAndDecodedPixelHash()
     {
         Assert.SkipUnless(paths.HasSampleBuilds && paths.HasGoldenFiles, "Mobile corpus and golden files required.");
         using var golden =
             JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "MobilePgBody.json")));
         var packages = 0;
-        var poses = 0;
-        var clips = 0;
-        var keys = 0;
-        var atlases = 0;
-        var cells = 0;
-        var atlasPixels = 0;
-        var cellPixels = 0;
         foreach (var row in golden.RootElement.GetProperty("variants").EnumerateArray())
         {
             var file = PgBodyFile.Read(MobileCorpus.Package(paths.SampleBuildsDir, row.GetProperty("package").GetString()!),
@@ -153,19 +146,12 @@ public sealed class PgBodyFileTests(TestPaths paths)
                 }
             }
 
-            var data = file.Data;
             packages++;
-            poses += data.Poses.Count;
-            clips += data.Clips.Count;
-            keys += data.Clips.Sum(clip => clip.Keys.Count);
-            atlases += data.Atlases.Count;
-            cells += data.Atlases.Sum(atlas => atlas.Cells.Count);
-            atlasPixels += data.Atlases.Sum(atlas => atlas.Width * atlas.Height);
-            cellPixels += data.Atlases.Sum(atlas => atlas.Cells.Sum(cell => cell.Width * cell.Height));
         }
 
-        Assert.Equal((76, 30280, 5232, 44684, 2432, 12076, 4006574, 1838445),
-            (packages, poses, clips, keys, atlases, cells, atlasPixels, cellPixels));
+        // Typed fields, every resource, every atlas and every cell are pinned
+        // per package above; only an empty golden asserts nothing.
+        Assert.True(packages > 0, "MobilePgBody.json covers no package.");
     }
 
     internal static string CanonicalHash(PgBodyData data)

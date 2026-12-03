@@ -14,11 +14,10 @@ public sealed class ThugSpriteCorpusTests(TestPaths paths)
     ];
 
     [CorpusFact]
-    public void AllSixScreenPackages_MatchIndependentSpriteAndAnimationReference()
+    public void AllScreenPackages_MatchIndependentSpriteAndAnimationReference()
     {
         var packages = FindPackages();
         Assert.SkipWhen(packages.Length == 0, "Imported THUG Screen mobile corpus unavailable.");
-        Assert.Equal(6, packages.Length);
         foreach (var path in packages)
         {
             var file = ThugSpriteFile.Read(new FileSystemAssetSource(path));

@@ -82,6 +82,21 @@ internal readonly record struct Ps2GeomGsContextScan(Ps2GeomGsContext Context, G
             merged.Frame1 = Context.Frame1;
         }
 
+        if ((Present & GsRegisterMask.Dimx) != 0)
+        {
+            merged.Dimx = Context.Dimx;
+        }
+
+        if ((Present & GsRegisterMask.Dthe) != 0)
+        {
+            merged.Dthe = Context.Dthe;
+        }
+
+        if ((Present & GsRegisterMask.Fba1) != 0)
+        {
+            merged.Fba1 = Context.Fba1;
+        }
+
         return merged;
     }
 }

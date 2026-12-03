@@ -41,14 +41,22 @@ internal static class TextureSourceDecoding
     internal static IAsyncDisposable? GetInputRetirement(Exception failure) =>
         AssetInputRetirement.GetRetirement(failure, "TextureSourceDecoding.InputRetirement", InputRetirementStages, []);
 
+    internal static bool IsSingleImageFileName(string path) =>
+        StandardImageFile.IsCandidateFileName(path) || ParticleImageFile.IsCandidateFileName(path);
+
+    internal static Ps2TexResult ParseSingleImageInput(Stream input, string path, CancellationToken cancellationToken) =>
+        ParticleImageFile.IsCandidateFileName(path)
+            ? ParticleImageFile.ParseInput(input, cancellationToken)
+            : StandardImageFile.ParseInput(input, cancellationToken);
+
     /// <summary>Decodes one original image occurrence and retires its opened cursor before publishing pixels.</summary>
     /// <param name="source">The borrowed asset and source lease, retained by the caller through failed cleanup.</param>
     /// <param name="cancellationToken">Cancels opening, bounded capture, decoding and publication.</param>
-    /// <returns>The original strict PNG/BMP/static-GIF result with independent decoded pixels.</returns>
+    /// <returns>The strict PNG, BMP, static GIF or particle image result with independent decoded pixels.</returns>
     /// <exception cref="OperationCanceledException">The original request was canceled.</exception>
     /// <exception cref="IOException">Reading or cursor retirement fails; marked inputs remain retryable.</exception>
-    /// <remarks>Only the opened cursor is owned here. Seekable streams avoid a full encoded array; forward-only
-    /// streams use Shared's bounded disk snapshot. Legacy source adapters may still buffer inside OpenRead.
+    /// <remarks>Only the opened cursor is owned here. Standard images can avoid a full encoded array; particle
+    /// images use the existing byte-based texture readers. Legacy source adapters may buffer inside OpenRead.
     /// Original decode/read failures survive secondary cleanup failures, and failed cleanup is never retried here.</remarks>
     internal static Ps2TexResult ParseStandardImage(AssetSource source, CancellationToken cancellationToken = default)
     {
@@ -59,7 +67,7 @@ internal static class TextureSourceDecoding
         Ps2TexResult result;
         try
         {
-            result = StandardImageFile.ParseInput(input, cancellationToken);
+            result = ParseSingleImageInput(input, source.EntryName, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
         }
         catch (Exception error)

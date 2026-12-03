@@ -19,6 +19,7 @@ public sealed class ModelMorphChannel
     public required float[] Times { get; init; }
 
     public required float[] Weights { get; init; }
+    public ModelAnimationInterpolation Interpolation { get; init; } = ModelAnimationInterpolation.Linear;
 
     public int KeyCount => Times.Length;
 }

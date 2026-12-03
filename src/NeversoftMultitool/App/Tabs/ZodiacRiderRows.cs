@@ -8,23 +8,29 @@ internal static class ZodiacRiderRows
 {
     internal const string Format = "THPS4 Zodiac Rider";
 
-    internal static MeshFileEntry? Create(ArchiveAssetBackend archive, string? folder)
+    internal static IEnumerable<MeshFileEntry> Read(ArchiveAssetBackend archive, string? folder)
     {
         if (ZodiacRiderNativeSource.Find(archive) is not { } source)
         {
-            return null;
+            yield break;
         }
 
         var relativeArchive = folder is null ? archive.DisplayPath : Path.GetRelativePath(folder, archive.ArchivePath);
-        return new MeshFileEntry
+        var relativeMember = $"{relativeArchive}::{source.Entry.FullName}";
+        for (var outfit = 0; outfit < ZodiacRiderAppearance.OutfitCount; outfit++)
         {
-            FileName = "Tony Hawk",
-            FilePath = source.DisplayName,
-            RelativePath = $"{relativeArchive}::{source.Entry.FullName}",
-            Format = Format,
-            Source = source,
-            ObjectCount = 0,
-            MeshCount = 0
-        };
+            var modelName = ZodiacRiderNativeSource.DocumentName(outfit);
+            yield return new MeshFileEntry
+            {
+                FileName = outfit == 0 ? "Tony Hawk" : modelName,
+                FilePath = outfit == 0 ? source.DisplayName : $"{source.DisplayName}/{modelName}",
+                RelativePath = outfit == 0 ? relativeMember : $"{relativeMember}/{modelName}",
+                Format = Format,
+                Source = source,
+                ZodiacOutfitIndex = outfit,
+                ObjectCount = 0,
+                MeshCount = 0
+            };
+        }
     }
 }

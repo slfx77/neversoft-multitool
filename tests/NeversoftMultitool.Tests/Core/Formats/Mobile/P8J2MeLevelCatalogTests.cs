@@ -77,7 +77,7 @@ public sealed class P8J2MeLevelCatalogTests(TestPaths paths)
             Assert.NotNull(firstJar);
             var firstBackend = ArchiveAssetBackend.TryBorrowLegacy(firstJar);
             Assert.NotNull(firstBackend);
-            Assert.True(P8J2MeFolderLevels.HasSceneInputs(first, token));
+            Assert.True(HandsetLevelArchiveCatalog.HasSceneInputs(first, token));
             var originalRows = levels.ReadPacked(firstBackend, token);
             Assert.Equal(5, originalRows.Count);
             Assert.All(originalRows, row => Assert.Same(firstBackend, Assert.IsType<ArchiveAssetSource>(row.Member).Backend));

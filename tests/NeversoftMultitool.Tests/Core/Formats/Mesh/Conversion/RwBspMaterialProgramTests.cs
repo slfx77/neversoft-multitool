@@ -23,6 +23,9 @@ public sealed class RwBspMaterialProgramTests(TestPaths paths)
         Assert.Equal(64, programs.Count(p => p.Queue!.LatePhase));
         Assert.Equal(29, programs.Count(p => p.Queue!.MasksDepthWrites));
         Assert.All(programs, p => Assert.Null(p.UnsupportedReason));
+        var halfTintMaterial = programs.First(p =>
+            (p.Material.R, p.Material.G, p.Material.B, p.Material.A) == (128, 128, 128, 255));
+        Assert.Equal(new Vector4(0.501960814f, 0.501960814f, 0.501960814f, 0.502352953f), halfTintMaterial.VertexColorScale);
         Assert.All(source.World.Sections, sector => Assert.True(sector.UsesDefaultMaterialPipeline));
         var flagged = programs.Where(p => p.Material.NeversoftMaterial!.Slot0.Texture?.Flags0 == 1).ToArray();
         Assert.Equal([3, 46, 60, 181, 224], flagged.Select(p => p.MaterialIndex));
@@ -34,6 +37,17 @@ public sealed class RwBspMaterialProgramTests(TestPaths paths)
         });
         Assert.Equal([1, 241, 18], new byte[] { 1, 2, 6 }.Select(mode => programs.Count(p => p.Sampler?.FilterMode == mode)));
         Assert.All(programs.Where(p => p.MaximumMipLevel > 0), p => Assert.Equal(p.MaximumMipLevel + 1, p.Raster!.MipChain.Count));
+        Assert.All(programs.Where(p => p.Sampler is not null), p =>
+        {
+            var registers = Assert.IsType<RwBspSamplingRegisters>(p.SamplingRegisters);
+            Assert.Equal(0xFC0UL, registers.Tex1 >> 32); // Signed K = -4 in the retail header.
+            Assert.Equal(0UL, (registers.Tex1 >> 19) & 3);
+            Assert.Equal((ulong)p.MaximumMipLevel, (registers.Tex1 >> 2) & 7);
+            var filter = p.Sampler!.FilterMode switch { 1 => 0UL, 2 => 0x60UL, _ => 0x160UL };
+            Assert.Equal(filter, registers.Tex1 & 0x1E0UL);
+            Assert.Equal(p.Sampler.AddressU == 3 ? 1UL : 0UL, registers.Clamp & 3);
+            Assert.Equal(p.Sampler.AddressV == 3 ? 4UL : 0UL, registers.Clamp & 12);
+        });
         Assert.Equal(14, programs.Count(p => p.Uv?.Mode == RwBspUvMode.Clock));
         Assert.Equal(7, programs.Count(p => p.Uv?.Mode == RwBspUvMode.CameraOrientation));
         Assert.Equal(new Vector2(0, 0.25f), programs[83].Uv!.Evaluate(1250, Vector3.UnitZ));
@@ -64,6 +78,7 @@ public sealed class RwBspMaterialProgramTests(TestPaths paths)
         var refusal = Assert.Single(withOverride, p => p.UnsupportedReason is not null);
         Assert.Equal(3, refusal.MaterialIndex);
         Assert.Null(refusal.TextureCoordinateSet);
+        Assert.Null(refusal.SamplingRegisters);
         Assert.Contains("sector pipeline", refusal.UnsupportedReason);
     }
 

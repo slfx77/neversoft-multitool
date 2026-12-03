@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.CommandLine;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Gob;
@@ -81,6 +82,50 @@ public sealed class NdsTextureOutputTests : IDisposable
         Assert.Equal(2, Directory.GetFiles(guiOutput).Length);
         Assert.Equal(BankName, source.EntryName);
         Assert.NotEmpty(source.ReadBytes());
+    }
+
+    /// <summary>Ordinary image export resolves the same bank through a GOB/GFC pair or loose companion files.</summary>
+    [Fact]
+    public async Task OrdinaryImageExportsTheSameBankFromArchiveAndLooseFiles()
+    {
+        var input = CreateContainer();
+        var cliOutput = Path.Combine(_directory, "archive");
+        var selectedOutput = Path.Combine(_directory, "selected");
+        var looseOutput = Path.Combine(_directory, "loose");
+        var looseBank = Path.Combine(_directory, BankName);
+        var token = TestContext.Current.CancellationToken;
+
+        var backend = ArchiveAssetBackend.TryOpen(input);
+        Assert.NotNull(backend);
+        using (var owner = backend.FileSystem)
+        {
+            var bankEntry = Assert.Single(backend.Entries, entry => entry.Name == BankName);
+            await File.WriteAllBytesAsync(looseBank, new ArchiveAssetSource(backend, bankEntry).ReadBytes(), token);
+        }
+
+        var firstCompanion = Path.Combine(_directory, NdsTextureCompanions.TexelName(FirstPixelId));
+        await File.WriteAllBytesAsync(firstCompanion, CreatePixels(0x801f), token);
+        var secondCompanion = Path.Combine(_directory, NdsTextureCompanions.TexelName(SecondPixelId));
+        Assert.Equal(1, ImageCommand.Execute(looseBank, looseOutput, false, token));
+        Assert.False(Directory.Exists(looseOutput));
+        await File.WriteAllBytesAsync(secondCompanion, CreatePixels(0x83e0), token);
+
+        Assert.Equal(0, ImageCommand.Execute(input, cliOutput, false, token));
+        Assert.Equal(0, ImageCommand.Execute(looseBank, looseOutput, false, token));
+        var selected = ImageCommand.Create().Parse([input, "--entry", BankName.ToUpperInvariant(), "-o", selectedOutput]);
+        Assert.Empty(selected.Errors);
+        Assert.Equal(0, await selected.InvokeAsync(new InvocationConfiguration { EnableDefaultExceptionHandler = false }, token));
+
+        var bankDirectory = BankName + "_images";
+        var expectedNames = new[] { FirstOutput, SecondOutput };
+        Assert.Equal(expectedNames, Directory.GetFiles(cliOutput, "*.png", SearchOption.AllDirectories)
+            .Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        foreach (var name in expectedNames)
+        {
+            var png = await File.ReadAllBytesAsync(Path.Combine(cliOutput, "main.gob", bankDirectory, name), token);
+            Assert.Equal(png, await File.ReadAllBytesAsync(Path.Combine(selectedOutput, "main.gob", bankDirectory, name), token));
+            Assert.Equal(png, await File.ReadAllBytesAsync(Path.Combine(looseOutput, bankDirectory, name), token));
+        }
     }
 
     /// <summary>The CLI skips unsupported records while the GUI operation still throws after retaining prior output.</summary>

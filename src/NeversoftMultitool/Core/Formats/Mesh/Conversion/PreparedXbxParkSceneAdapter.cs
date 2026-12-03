@@ -11,12 +11,13 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// This is the existing portable material projection, not a reinterpretation of raw Xbox passes. Prepared PNGs,
 /// portable vertex colors and alpha modes are authoritative; raw effects remain in the retained NMT source document.
 /// Native callers use the ordinary linear-light program and encoded display blending for reachable Blend materials.
-/// The PS3 Skate Shop light and Slums sign use their source-specific alpha inputs.
+/// The PS3 Skate Shop light and single-layer terrain cutouts use their source-specific alpha inputs.
+/// A PS3 terrain-lighting consumer can request the two additional maps and UV streams on supported draws.
 /// The caller must retain an opaque backing and must not add a raw-source draw schedule to this projection.
 /// </remarks>
 internal static class PreparedXbxParkSceneAdapter
 {
-    /// <summary>Copies a complete supported main/sky document without reading, acquiring or retaining its input sources.</summary>
+    /// <summary>Copies a supported main/sky document into an owned scene snapshot.</summary>
     /// <param name="document">The stable prepared composition; the caller owns its source lifetime.</param>
     /// <param name="sourceIdentity">The exact retained source occurrence, independent of its display name.</param>
     /// <param name="sourceFormat">The independently admitted game profile.</param>
@@ -25,22 +26,24 @@ internal static class PreparedXbxParkSceneAdapter
     /// <param name="scene">The complete owned snapshot, or null after capability refusal.</param>
     /// <param name="reason">The unrepresented prepared behavior requiring the compatibility viewer.</param>
     /// <param name="token">Cancels admission and copying before result publication.</param>
+    /// <param name="terrainDraws">Optional native consumer of the original PS3 baked-light bindings.</param>
     /// <returns>Whether the entire visible prepared scene has an equivalent native representation.</returns>
     /// <exception cref="ArgumentNullException">The document is null.</exception>
     /// <exception cref="ArgumentException">The identity is empty.</exception>
     /// <exception cref="InvalidDataException">The prepared graph or geometry has invalid index domains.</exception>
     /// <exception cref="OperationCanceledException">Preparation is canceled.</exception>
-    /// <remarks>Time and owned space are linear in graph, geometry and encoded image bytes; no provider work occurs.</remarks>
+    /// <remarks>Only a consumer requesting baked lighting resolves its additional source images.</remarks>
     internal static bool TryAdapt(ModelDocument document, string sourceIdentity, string sourceFormat,
         NativeRenderMetadata? composition, Func<IReadOnlyList<bool>, string?>? validateLayers,
-        [NotNullWhen(true)] out SharedDocument? scene, out string? reason, CancellationToken token)
+        [NotNullWhen(true)] out SharedDocument? scene, out string? reason, CancellationToken token,
+        List<P8Ps3TerrainDraw>? terrainDraws = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceIdentity);
         token.ThrowIfCancellationRequested();
         scene = null;
         var scenes = NeutralSceneCopy.Scenes(document);
-        reason = Admit(document, scenes, sourceFormat, composition, validateLayers, out var skyMeshes, token);
+        reason = Admit(document, scenes, sourceFormat, composition, validateLayers, out var skyMeshes, out var usedMeshes, token);
         if (reason is not null)
         {
             return false;
@@ -49,31 +52,38 @@ internal static class PreparedXbxParkSceneAdapter
         var (images, samplers) = composition is PspLevelCompositionMetadata
             ? PspLevelSceneTextures.Copy(document, token)
             : NeutralSceneCopy.ImagesAndSamplers(document, true, token);
+        var terrain = terrainDraws is not null && sourceFormat == P8Ps3ParkSceneAdapter.SourceFormat &&
+                      document.NativeSource is XbxSceneNativeSource { IsP8Ps3Park: true, TextureProvider: { } textures } source
+            ? new P8Ps3NativeTerrainLighting(document, source, textures, images, samplers, terrainDraws)
+            : null;
         var materials = new List<SceneMaterial>(document.Materials.Count);
         foreach (var material in document.Materials)
         {
             token.ThrowIfCancellationRequested();
             SceneTextureBinding? binding = material.TextureIndex is { } image ? new SceneTextureBinding(image, image) : null;
             var alpha = NeutralSceneCopy.Alpha(material.AlphaMode);
-            var cutoff = material.AlphaCutoff;
             var maskEdge = SceneMaskEdge.Smoothed;
+            float? blendCutoff = null;
             if (sourceFormat == P8Ps3ParkSceneAdapter.SourceFormat)
             {
                 if (P8Ps3ParkSceneAdapter.IsSkateShopLight(material))
                 {
                     alpha = SceneAlphaMode.Additive;
                 }
-                else if (P8Ps3ParkSceneAdapter.GetSlumsSignCutoff(material) is { } signCutoff)
+                else if (P8Ps3ParkCoverage.UsesExactMask(material))
                 {
-                    alpha = SceneAlphaMode.Mask;
-                    cutoff = signCutoff;
                     maskEdge = SceneMaskEdge.Exact;
                 }
+                else
+                {
+                    blendCutoff = P8Ps3ParkCoverage.BlendCutoff(material);
+                }
             }
-            materials.Add(new SceneMaterial(material.Name, material.BaseColor, binding, alpha, cutoff,
+            materials.Add(new SceneMaterial(material.Name, material.BaseColor, binding, alpha, material.AlphaCutoff,
                 material.DoubleSided, material.Unlit)
             {
                 LightingModel = SceneLightingModel.MetallicRoughness,
+                BlendAlphaCutoff = blendCutoff,
                 MaskEdge = maskEdge
             });
         }
@@ -92,9 +102,19 @@ internal static class PreparedXbxParkSceneAdapter
                 }
                 SceneTextureCoordinates[]? secondary = primitive.SecondaryTexCoords is { } uv
                     ? [new SceneTextureCoordinates(uv.Select(PortableTexCoord), token)] : null;
-                primitives.Add(new ScenePrimitive(primitive.Name, Vertices(primitive, token),
-                    primitive.Indices, primitive.MaterialIndex < 0 ? null : primitive.MaterialIndex,
-                    additionalTextureCoordinates: secondary));
+                var vertices = Vertices(primitive, token);
+                int? materialIndex = primitive.MaterialIndex < 0 ? null : primitive.MaterialIndex;
+                if (terrain is not null && usedMeshes[meshes.Count] &&
+                    terrain.Copy(primitive, meshes.Count, primitives.Count, token) is { } attributes)
+                {
+                    primitives.Add(new ScenePrimitive(primitive.Name, vertices, primitive.Indices, materialIndex,
+                        additionalTextureCoordinates: secondary) { Attributes = attributes });
+                }
+                else
+                {
+                    primitives.Add(new ScenePrimitive(primitive.Name, vertices, primitive.Indices, materialIndex,
+                        additionalTextureCoordinates: secondary));
+                }
             }
             meshes.Add(new SceneMesh(mesh.Name, primitives));
         }
@@ -108,7 +128,14 @@ internal static class PreparedXbxParkSceneAdapter
         }
         var result = new SharedDocument(sourceFormat, document.Name, scenes, nodes,
             meshes, materials, images, samplers, sourceIdentity: sourceIdentity);
-        SceneValidation.Validate(result, token);
+        if (terrainDraws is { Count: > 0 })
+        {
+            SceneValidation.ValidateWithVertexAttributes(result, token);
+        }
+        else
+        {
+            SceneValidation.Validate(result, token);
+        }
         token.ThrowIfCancellationRequested();
         scene = result;
         return true;
@@ -121,12 +148,14 @@ internal static class PreparedXbxParkSceneAdapter
     /// <param name="composition">The profile declaration permitted by the game-specific gate.</param>
     /// <param name="validateLayers">The internal layer check, run only after ordinary draw admission.</param>
     /// <param name="skyMeshes">Mesh-indexed sky declarations, without changing node or primitive identities.</param>
+    /// <param name="usedMeshes">Meshes reachable from the selected scene roots.</param>
     /// <param name="token">Cancels between graph edges, draws and bounded vertex batches.</param>
     /// <returns>A concise refusal, or null for a complete supported composition.</returns>
     private static string? Admit(ModelDocument document, SceneDefinition[] scenes, string sourceFormat, NativeRenderMetadata? composition,
-        Func<IReadOnlyList<bool>, string?>? validateLayers, out bool[] skyMeshes, CancellationToken token)
+        Func<IReadOnlyList<bool>, string?>? validateLayers, out bool[] skyMeshes, out bool[] usedMeshes, CancellationToken token)
     {
         skyMeshes = new bool[document.Meshes.Count];
+        usedMeshes = new bool[document.Meshes.Count];
         if (composition is null && (document.NativeSource, sourceFormat) is not
             ((XbxSceneNativeSource { IsThawXenPark: true }, ThawXenParkSceneAdapter.SourceFormat) or
              (XbxSceneNativeSource { IsP8XenPark: true }, P8XenParkSceneAdapter.SourceFormat) or
@@ -146,7 +175,6 @@ internal static class PreparedXbxParkSceneAdapter
             return "The prepared park contains unsupported scene behavior.";
         }
 
-        var usedMeshes = new bool[document.Meshes.Count];
         var reached = new bool[document.Nodes.Count];
         var children = new bool[document.Nodes.Count];
         foreach (var node in document.Nodes)
@@ -291,6 +319,11 @@ internal static class PreparedXbxParkSceneAdapter
         var material = document.Materials[primitive.MaterialIndex];
         if (composition is null)
         {
+            if (document.NativeSource is XbxSceneNativeSource { IsP8Ps3Park: true } &&
+                P8Ps3HavokLevelCollision.IsOverlay(document, primitive, material))
+            {
+                return null;
+            }
             return document.NativeSource switch
             {
                 XbxSceneNativeSource { IsP8XenPark: true } => P8XenParkSceneAdapter.CheckMaterial(material),

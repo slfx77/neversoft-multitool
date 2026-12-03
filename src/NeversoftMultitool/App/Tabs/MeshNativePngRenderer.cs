@@ -22,11 +22,12 @@ internal static class MeshNativePngRenderer
     /// <param name="elevation">The captured single-view elevation.</param>
     /// <param name="objectReview">Whether to use the original five-view order and suffixes.</param>
     /// <param name="onPublished">Records a path immediately after complete PNG publication.</param>
+    /// <param name="nativeCamera">An explicit perspective camera in the prepared scene's coordinates.</param>
     /// <param name="cancellationToken">Cancels pose preparation, capture or the next view; an admitted PNG write finishes.</param>
     /// <returns>Completion after output receipts and native/source cleanup, retaining unresolved input on failure.</returns>
     internal static async Task RenderOwnedAsync(MeshNativePngCaptureSource source, string outputDir,
         string stem, int size, float? azimuth, float elevation, bool objectReview, Action<string> onPublished,
-        CancellationToken cancellationToken)
+        MeshNativePngCapturePlanResult? nativeCamera, CancellationToken cancellationToken)
     {
         var inputs = new MediaInputOwner(source);
         Exception? failure = null;
@@ -35,7 +36,8 @@ internal static class MeshNativePngRenderer
             cancellationToken.ThrowIfCancellationRequested();
             var capture = new NativeSceneCapture();
             inputs = new MediaInputOwner(capture, inputs);
-            var plans = PlanNativePngViews(source, size, azimuth, elevation, objectReview, cancellationToken);
+            var plans = PlanNativePngViews(source, size, azimuth, elevation, objectReview, nativeCamera,
+                cancellationToken);
             foreach (var (view, plan) in plans)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -113,8 +115,12 @@ internal static class MeshNativePngRenderer
     /// Ordinary scenes preserve strict pose admission; material and native capture admission remain independent.</remarks>
     private static (RenderView View, MeshNativePngCapturePlanResult? Plan)[] PlanNativePngViews(
         MeshNativePngCaptureSource source, int size, float? azimuth, float elevation, bool objectReview,
-        CancellationToken cancellationToken)
+        MeshNativePngCapturePlanResult? nativeCamera, CancellationToken cancellationToken)
     {
+        if (nativeCamera is not null)
+        {
+            return [(new RenderView("", 0, 0), nativeCamera)];
+        }
         // The PSP display is 480 by 272. Only the automatic inspection view uses the selected indoor restart.
         var height = Math.Max(1, (int)Math.Round(size * (272d / 480d)));
         if (!objectReview && azimuth is null && source.Project8Park?.OpeningCamera((float)size / height, elevation) is { } inside)

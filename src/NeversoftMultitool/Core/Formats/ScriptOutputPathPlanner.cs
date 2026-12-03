@@ -69,7 +69,7 @@ internal static class ScriptOutputPathPlanner
         {
             ScriptOutputKind.Qb => ".q",
             ScriptOutputKind.Trg => ".json",
-            ScriptOutputKind.GbcThps1 => ".txt",
+            ScriptOutputKind.GbcThps1 or ScriptOutputKind.GbcThps2 => ".txt",
             _ => throw new ArgumentOutOfRangeException(
                 nameof(input), input.Kind, "Unknown script output kind.")
         };

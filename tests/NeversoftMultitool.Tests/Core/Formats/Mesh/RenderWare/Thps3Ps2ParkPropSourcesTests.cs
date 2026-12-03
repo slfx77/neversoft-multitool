@@ -19,7 +19,7 @@ public sealed class Thps3Ps2ParkPropSourcesTests(TestPaths paths)
     private static readonly Thps3Ps2LevelManifest.Entry Level = new("Foundry", "Load_Foundry", Main, null, null, null);
 
     [CorpusFact]
-    public void OriginalExpandedPreAndWadShareNodesAndExactAdjacentDff()
+    public void OriginalExpandedPreAndWadShareNodesLightingAndExactAdjacentDff()
     {
         var expandedMain = new FileSystemAssetSource(Retail("SKATE3/pre/FounBSP/" + Main));
         Assert.True(Thps3Ps2LevelManifest.TryResolve(expandedMain.FileSystemPath, out var expanded));
@@ -29,6 +29,12 @@ public sealed class Thps3Ps2ParkPropSourcesTests(TestPaths paths)
         var restart = Thps3Ps2ParkRestart.Read(script, Token);
         Assert.NotNull(restart);
         Assert.Equal(Thps3Ps2ParkRestart.ReadExpanded(expanded, Token), restart);
+        var lighting = Thps3Ps2LevelPackages.ReadExpandedLighting(expanded, Token);
+        Assert.NotNull(lighting);
+        Assert.Equal(((byte)51, (byte)47, (byte)44), (lighting.Ambient.R, lighting.Ambient.G, lighting.Ambient.B));
+        Assert.Equal(0.1f, lighting.AmbientModulation);
+        Assert.Equal([(90f, 140f, 0.4f, true), (310f, 0f, 1f, true), (45f, 0f, 0.1f, true)],
+            lighting.Directions.Select(direction => (direction.Pitch, direction.Heading, direction.Modulation, direction.Active)));
         var loose = Thps3Ps2ParkPropSources.Find(expandedMain, expanded.ManifestEntry, Token);
         Assert.NotNull(loose);
         var expected = loose.ReadBytes();
@@ -53,15 +59,21 @@ public sealed class Thps3Ps2ParkPropSourcesTests(TestPaths paths)
             var source = new ArchiveAssetSource(backend, Thps3Ps2LevelPackages.FindUnique(backend.Entries, Main)!);
             QbFile? observed = null;
             Thps3Ps2ParkRestart? observedRestart = null;
+            Thps3Ps2ParkLighting? observedLighting = null;
             var calls = 0;
             var entry = Thps3Ps2LevelPackages.Read(source, _ => Assert.Fail("Foundry has no sky."), Token,
-                value => observedRestart = value, value => { observed = value; calls++; });
+                value => observedRestart = value, value => { observed = value; calls++; },
+                value => observedLighting = value);
             Assert.NotNull(entry);
             Assert.NotNull(observed);
             Assert.Equal(1, calls);
             Assert.Equal(script.Tokens.Count, observed.Tokens.Count);
             Assert.Equal(restart, observedRestart);
             Assert.Equal(observedRestart, Thps3Ps2ParkRestart.Read(observed, Token));
+            Assert.NotNull(observedLighting);
+            Assert.Equal(lighting.Ambient, observedLighting.Ambient);
+            Assert.Equal(lighting.AmbientModulation, observedLighting.AmbientModulation);
+            Assert.Equal(lighting.Directions.ToArray(), observedLighting.Directions.ToArray());
             var props = Assert.IsType<ArchiveAssetSource>(Thps3Ps2ParkPropSources.Find(source, entry, Token));
             Assert.Same(backend, props.Backend);
             Assert.Equal(Props, props.Entry.FullName, ignoreCase: true);

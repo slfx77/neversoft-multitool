@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.UI.Xaml.Media;
+using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.WinUI.Images;
 
@@ -19,6 +20,10 @@ internal sealed class MeshBrowserTile : ThumbnailItem<MeshFileEntry>, IListEntry
     {
         Reference = entry;
         DisplayName = entry.PsxSkater?.Name ?? entry.BrowserName ?? entry.FileName;
+        if (entry is { IsZodiacRider: true, ZodiacOutfitIndex: > 0 })
+        {
+            DisplayNameText = DocumentText.Resource("Models.Zodiac.Outfit", entry.ZodiacOutfitIndex);
+        }
         _catalog = catalog;
         entry.PropertyChanged += OnEntryChanged;
         RefreshMetadata(catalog);
@@ -33,8 +38,11 @@ internal sealed class MeshBrowserTile : ThumbnailItem<MeshFileEntry>, IListEntry
     /// <summary>The original physical or archive display path, never used as occurrence authority.</summary>
     public string FilePath => Entry.FilePath;
     /// <summary>The game name for registered parks and outfits, or the source-relative path.</summary>
-    public string RelativePath => Entry.ThpsPsxLevel?.Name ?? Entry.Thps3Ps2Park?.Name ?? Entry.Thps4PcPark?.Name ?? Entry.ThugPs2Park?.Name ??
-                                  Entry.Thug2XbxPark?.Name ?? Entry.PspRemixPark?.Name ?? Entry.PsxSkater?.Name ?? Entry.RelativePath;
+    public string RelativePath => Entry.IsZodiacRider ? DisplayName :
+        Entry.ThpsPsxLevel?.Name ?? Entry.Thps3Ps2Park?.Name ?? Entry.Thps4PcPark?.Name ?? Entry.ThugPs2Park?.Name ??
+        Entry.Thug2XbxPark?.Name ?? Entry.PspRemixPark?.Name ?? Entry.PsxSkater?.Name ?? Entry.RelativePath;
+    /// <summary>The named GBC level or the existing source-qualified level label.</summary>
+    public string LevelLabel => Entry.IsGbcLevel ? DisplayName : RelativePath;
     /// <summary>The original invariant format classifier used for sorting.</summary>
     public string Format => Entry.Format;
     /// <summary>The existing format display value.</summary>
@@ -85,6 +93,10 @@ internal sealed class MeshBrowserTile : ThumbnailItem<MeshFileEntry>, IListEntry
         _catalog = catalog;
         OnPropertyChanged(nameof(StatusDisplay));
         RefreshMetadata(catalog);
+        if (Entry.ZodiacOutfitIndex > 0)
+        {
+            OnPropertyChanged(nameof(RelativePath));
+        }
     }
 
     /// <summary>Forwards status, count, and check updates from the authoritative original row.</summary>

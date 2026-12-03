@@ -4,5 +4,6 @@ internal enum ScriptAssetKind
 {
     Qb,
     Trg,
-    GbcThps1
+    GbcThps1,
+    GbcThps2
 }

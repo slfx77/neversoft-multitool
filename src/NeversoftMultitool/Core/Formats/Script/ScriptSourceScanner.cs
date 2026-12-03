@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Gbc;
 using Slfx77.Multitool.Core.Assets;
 
 namespace NeversoftMultitool.Core.Formats.Script;
@@ -24,10 +25,17 @@ internal static class ScriptSourceScanner
         lifetime.ValidateScanSource(Path.GetDirectoryName(fullPath)!, directory: true);
         cancellationToken.ThrowIfCancellationRequested();
         var name = Path.GetFileName(fullPath);
-        var kind = ScriptAssetParser.ClassifyLooseFileName(name)
-            ?? throw new InvalidDataException($"'{name}' does not have a supported script suffix.");
-        return new ScriptScanAsset(new FileSystemAssetSource(fullPath), kind,
-            new AssetReference(lifetime.Snapshot.Source.Id, name), name) { ByteLength = CaptureFileLength(fullPath) };
+        var kind = ScriptAssetParser.ClassifyEntryName(name);
+        if (kind is null && !ScriptAssetParser.IsGbcFileName(name))
+        {
+            throw new InvalidDataException($"'{name}' does not have a supported script suffix.");
+        }
+        var source = new FileSystemAssetSource(fullPath);
+        var length = CaptureFileLength(fullPath);
+        var scriptKind = kind ?? ProbeGbcCartridge(source, length, cancellationToken)
+            ?? throw new InvalidDataException($"'{name}' is not a recognized THPS1 or THPS2 Game Boy Color cartridge.");
+        return new ScriptScanAsset(source, scriptKind,
+            new AssetReference(lifetime.Snapshot.Source.Id, name), name) { ByteLength = length };
     }
 
     /// <summary>Finds loose scripts recursively while preserving their original source-relative identity.</summary>
@@ -48,18 +56,24 @@ internal static class ScriptSourceScanner
         foreach (var path in Directory.EnumerateFiles(inputDirectory, "*", SearchOption.AllDirectories))
         {
             token.ThrowIfCancellationRequested();
-            if (ScriptAssetParser.ClassifyLooseFileName(path) is not { } kind)
+            var kind = ScriptAssetParser.ClassifyEntryName(path);
+            var isCartridge = kind is null && ScriptAssetParser.IsGbcFileName(path);
+            if (kind is null && !isCartridge)
             {
                 continue;
             }
             var source = new FileSystemAssetSource(path);
             var length = CaptureFileLength(path);
-            if (kind == ScriptAssetKind.GbcThps1 && (length != 1_048_576 || !HasThps1CartridgeHeader(source, token)))
+            if (isCartridge)
+            {
+                kind = ProbeGbcCartridge(source, length, token);
+            }
+            if (kind is not { } scriptKind)
             {
                 continue;
             }
             var relativePath = Path.GetRelativePath(inputDirectory, path);
-            assets.Add(new ScriptScanAsset(source, kind,
+            assets.Add(new ScriptScanAsset(source, scriptKind,
                 new AssetReference(lifetime.Snapshot.Source.Id, relativePath), relativePath) { ByteLength = length });
         }
         token.ThrowIfCancellationRequested();
@@ -67,21 +81,36 @@ internal static class ScriptSourceScanner
             .ThenBy(static asset => asset.DisplayName, StringComparer.Ordinal).ToArray());
     }
 
-    // The bounded folder probe identifies candidates. The parser verifies the whole retail ROM once.
-    private static bool HasThps1CartridgeHeader(FileSystemAssetSource source, CancellationToken token)
+    // The bounded header probe identifies candidates. The parser verifies the whole retail ROM once.
+    private static ScriptAssetKind? ProbeGbcCartridge(AssetSource source, long? length, CancellationToken token)
     {
+        const int thps1Length = 1_048_576;
+        if (length is not (thps1Length or GbcThps2FrameProgramCatalog.RomBytes))
+        {
+            return null;
+        }
         try
         {
             using var stream = source.OpenRead(token);
-            Span<byte> header = stackalloc byte[10];
-            stream.Position = 0x13F;
+            Span<byte> header = stackalloc byte[0x149];
             stream.ReadExactly(header);
             token.ThrowIfCancellationRequested();
-            return header[..4].SequenceEqual("BTFE"u8) && header[4] == 0xC0 && header[9] == 5;
+            if (header[0x143] != 0xC0)
+            {
+                return null;
+            }
+            var gameCode = header.Slice(0x13F, 4);
+            return length switch
+            {
+                thps1Length when gameCode.SequenceEqual("BTFE"u8) && header[0x148] == 5 => ScriptAssetKind.GbcThps1,
+                GbcThps2FrameProgramCatalog.RomBytes when gameCode.SequenceEqual("BTGE"u8) && header[0x148] == 6 =>
+                    ScriptAssetKind.GbcThps2,
+                _ => null
+            };
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            return false;
+            return null;
         }
     }
 
@@ -122,12 +151,21 @@ internal static class ScriptSourceScanner
                 var occurrence = rootReference?.OccurrenceId
                     ?? current.Occurrence + "/" + ordinal.ToString("x8", CultureInfo.InvariantCulture);
                 var path = current.Path.Length == 0 ? entry.FullName : current.Path + "::" + entry.FullName;
-                if (ScriptAssetParser.ClassifyEntryName(entry.Name) is { } kind)
+                var kind = ScriptAssetParser.ClassifyEntryName(entry.Name);
+                ScriptArchiveAssetSource? source = null;
+                if (kind is null && current.FileSystem.Type == ArchiveAssetType.Zip &&
+                    entry.CompressedSize <= int.MaxValue && ScriptAssetParser.IsGbcFileName(entry.Name))
                 {
-                    var source = new ScriptArchiveAssetSource(current.FileSystem, entry);
+                    source = new ScriptArchiveAssetSource(current.FileSystem, entry);
+                    kind = ProbeGbcCartridge(source, entry.Size, token);
+                }
+
+                if (kind is { } scriptKind)
+                {
+                    source ??= new ScriptArchiveAssetSource(current.FileSystem, entry);
                     var reference = rootReference ?? new AssetReference(root.Id, path,
                         "nmt-script-nested-v1:" + occurrence);
-                    assets.Add(new ScriptScanAsset(source, kind, reference, archiveName + "::" + path)
+                    assets.Add(new ScriptScanAsset(source, scriptKind, reference, archiveName + "::" + path)
                         { ByteLength = entry.Size >= 0 ? entry.Size : null });
                 }
 

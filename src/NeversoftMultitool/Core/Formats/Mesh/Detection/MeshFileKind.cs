@@ -58,5 +58,8 @@ public enum MeshFileKind
     RenderWareDff,
 
     /// <summary>RenderWare world (<c>.bsp</c>).</summary>
-    RenderWareBsp
+    RenderWareBsp,
+
+    /// <summary>Neversoft navigation geometry (<c>.nav</c> and platform-suffixed variants).</summary>
+    Navigation
 }

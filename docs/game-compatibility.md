@@ -19,10 +19,12 @@
 
 1. **American Sk8land, DS — Actors.** The US cartridge yields portraits for all 12 playable skaters. Tony’s full-body render includes his board and character-select pose. The direct Blender export reproduced his 88 selection poses. All 1,452 body and board corner normals stayed within 0.26° of the DS directions on every frame, including after reopening the file. His rig remains editable. The separate GLB carries the body and board animation. Live Models-tab playback still needs checking. [DS levels and actor placement](development-status.md#nintendo-ds-levels-from-install-folders)
 2. **Proving Ground, PS3 — Meshes and Levels.** Tony’s retail PS3 skin renders in the Windows viewer’s offscreen path. The Linux GLB export has 6,297 triangles and resolves all 13 base-color bindings from the local and global texture banks. Tony’s direct `.blend` export was reopened with all three original upper-body diffuse layers packed and their sampler bindings available on editable nodes. NMT's internal model retains all five packed vertex attribute pairs from Tony's torso in triangle-corner order. The original RSX vertex program packs five UV inputs into three interpolators. The runtime binding of four physical pairs, the layered composite, and combined hair alpha testing and blending in the viewer remain open. [Torso shader findings](#proving-ground-ps3-torso-shader). The retail material records give Tony’s hair cutoffs of 1/255 and 25/255. The RSX alpha-function command is still needed to establish how the game treats equality. BW Bridge renders with geometry and base textures. Its direct Blender export packs both normal inputs, the blend map and all six reflection cube faces. Live ripples and the authored blend and depth state remain open. Bedroom opens and renders from the retail park data, including the triangles with eight nonfinite source UV components. [Console format coverage](corpus-robustness.md#platform-and-engine-matrix)
-3. **American Wasteland, PS2 — Levels.** The CPU preview applies the corrected draw order for the reported grass, mud, street markings and facade, and the authored depth for the concrete shadow. Comparing the remaining appearance differences requires a matching retail multiplayer frame. The interactive Levels view still uses GLB materials. It needs an ordered framebuffer path to reproduce draws that read destination alpha. [WorldZone rendering](formats/thaw-worldzone-mdl.md) · [Santa Monica](development-status.md#american-wasteland-ps2-santa-monica-pier)
+3. **American Wasteland, PS2 — Levels.** The CPU preview applies the corrected draw order for the reported grass, mud, street markings and facade, and the authored depth for the concrete shadow. The candidate adds an ordered Direct3D 12 framebuffer for eligible scenes in the interactive Levels view. Offscreen WARP checks cover the reported window and asphalt views. The Windows app and portable CLI build with Full analyzers. The full-size window view failed on RTX 4080 with a Direct3D device hang. Interactive frame times and a comparison with the matching retail multiplayer frame remain pending. [WorldZone rendering](formats/thaw-worldzone-mdl.md) · [Santa Monica](development-status.md#american-wasteland-ps2-santa-monica-pier)
 4. **Handheld and mobile — Actors, Animation and Levels.** Bring verified source exports into the relevant galleries and exercise browse, playback and export. The DS roster, PSP menu art and J2ME sprite rigs need different handling. [Mobile feature evidence](formats/mobile-parity.md) · [GBA capability matrix](formats/gba-tony-hawk-support.md#capability-matrix)
 
 ### Build ratings
+
+The 52 catalogued Project 8 and 63 Proving Ground J2ME packages contain 2D scene, sprite and pose data. The bundled and loose resource audits found no separately authored 3D mesh assets in these packages. The 1,279 class files also contain no references to the scanned handset 3D APIs. [Project 8 resource audit](formats/mobile-p8-video-audit.md#complete-inventory) · [Proving Ground resource audit](formats/mobile-pg-animation.md#prerecorded-video-applicability)
 
 Media is pending for the April 17, 2000 Dreamcast Pro Skater disc and the four Disney’s Extreme Skate Adventure platform releases. The PS2 Pro Skater 4 demo is counted under its own title. The August 8, 2002 date identifies the Kelly Slater host disc. Its `THPS4` directory contains the demo executable `SLUS_205.04` and the recognized movie `MOVIES/NSLOGO.PSS`. [Mobile scope](formats/mobile-corpus-scope.md)
 
@@ -194,58 +196,58 @@ Media is pending for the April 17, 2000 Dreamcast Pro Skater disc and the four D
 
 | Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| J2ME | 2006-10-19, Final; 01.01.01-085129bd | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-10-19, Final; 01.01.01-eee58304 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-10-19, Final; 1.1.1-04668905 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-10-19, Final; 1.1.1-12668a82 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-10-19, Final; 1.1.1-27d10435 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-10-19, Final; 1.1.1-52f3c203 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-10-19, Final; 1.1.1-8d076e5b | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-10-19, Final; 1.1.1-a9652baf | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-10-19, Final; 1.1.1-c8579f60 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-10-19, Final; 1.1.1-e4ffc1b3 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-10, Final; 1.1.5-0e6c0d88 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-10, Final; 1.1.5-c80d5b8c | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-13, Final; 1.1.6 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-13, Final; 1.1.7 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-14, Final; 1.1.7 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-15, Final; 1.1.6 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-15, Final; 1.1.7 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-17, Final; 1.1.7 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-2, Final; 1.1.4 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-2, Final; 1.1.5-75045703 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-2, Final; 1.1.5-8b82fd1a | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-2, Final; 1.1.5-f65b6d14 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-21, Final; 1.1.8 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-21, Final; 1.1.9 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-24, Final; 1.2.0 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-28, Final; 1.2.0 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-29, Final; 1.1.9 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-3, Final; 01.01.02 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-3, Final; 1.1.2 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-3, Final; 1.1.5 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-30, Final; 1.1.6 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-30, Final; 1.1.9 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-30, Final; 1.2.0 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-30, Final; 1.2.1 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-30, Final; 1.2.2 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-8, Final; 1.1.5-9b76068d | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-11-8, Final; 1.1.5-c6eb8a3a | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-12-1, Final; 1.2.2 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-12-4, Final; 1.1.6-08741d4d | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-12-4, Final; 1.1.6-258fa2e0 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-12-4, Final; 1.2.2 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-12-5, Final; 1.2.4 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-12-6, Final; 1.1.7 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-12-6, Final; 1.2.2 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2006-12-7, Final; 1.1.7 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2007-2-21, Final; 1.2.6 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2007-2-23, Final; 1.2.9 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2007-2-7, Final; 1.1.7 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2007-3-1, Final; 1.2.9 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2007-3-18, Final; 1.1.7 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2008-11-28, Final; 1.1.1 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-12-15, Final; 1.0 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-10-19, Final; 01.01.01-085129bd | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-10-19, Final; 01.01.01-eee58304 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-10-19, Final; 1.1.1-04668905 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-10-19, Final; 1.1.1-12668a82 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-10-19, Final; 1.1.1-27d10435 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-10-19, Final; 1.1.1-52f3c203 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-10-19, Final; 1.1.1-8d076e5b | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-10-19, Final; 1.1.1-a9652baf | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-10-19, Final; 1.1.1-c8579f60 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-10-19, Final; 1.1.1-e4ffc1b3 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-10, Final; 1.1.5-0e6c0d88 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-10, Final; 1.1.5-c80d5b8c | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-13, Final; 1.1.6 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-13, Final; 1.1.7 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-14, Final; 1.1.7 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-15, Final; 1.1.6 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-15, Final; 1.1.7 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-17, Final; 1.1.7 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-2, Final; 1.1.4 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-2, Final; 1.1.5-75045703 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-2, Final; 1.1.5-8b82fd1a | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-2, Final; 1.1.5-f65b6d14 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-21, Final; 1.1.8 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-21, Final; 1.1.9 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-24, Final; 1.2.0 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-28, Final; 1.2.0 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-29, Final; 1.1.9 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-3, Final; 01.01.02 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-3, Final; 1.1.2 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-3, Final; 1.1.5 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-30, Final; 1.1.6 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-30, Final; 1.1.9 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-30, Final; 1.2.0 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-30, Final; 1.2.1 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-30, Final; 1.2.2 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-8, Final; 1.1.5-9b76068d | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-11-8, Final; 1.1.5-c6eb8a3a | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-12-1, Final; 1.2.2 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-12-4, Final; 1.1.6-08741d4d | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-12-4, Final; 1.1.6-258fa2e0 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-12-4, Final; 1.2.2 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-12-5, Final; 1.2.4 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-12-6, Final; 1.1.7 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-12-6, Final; 1.2.2 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2006-12-7, Final; 1.1.7 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2007-2-21, Final; 1.2.6 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2007-2-23, Final; 1.2.9 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2007-2-7, Final; 1.1.7 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2007-3-1, Final; 1.2.9 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2007-3-18, Final; 1.1.7 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-11-28, Final; 1.1.1 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-12-15, Final; 1.0 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
 | PS2 | 2006-9-22, Final | P | P | P | P | P | ? | P | P | P | ? |
 | PS3 | 2006-10-6, Final | P | P | P | P | P | P | P | P | ? | ? |
 | PSP | 2006-10-15, Final | P | P | P | P | P | CLI | P | P | P | ? |
@@ -260,69 +262,69 @@ Media is pending for the April 17, 2000 Dreamcast Pro Skater disc and the four D
 | Platform | Build | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | DS | 2007-8-13, Final | P | P | P | P | P | ? | P | P | P | ? |
-| J2ME | 2008-7-17, Final; 01.00.05 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2008-7-25, Final; 01.00.00 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2008-7-28, Final; 01.00.00 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2008-7-30, Final; 01.00.09-1768d8c6 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2008-7-30, Final; 01.00.09-4563f5ac | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2008-7-30, Final; 01.00.09-e208508b | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2008-7-30, Final; 01.00.09-f236c953 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2008-7-30, Final; 01.00.41 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2008-7-31, Final; 01.00.09-a08bf723 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2008-7-31, Final; 01.00.09-be22fd23 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2008-7-31, Final; 01.00.09-cbddc440 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2008-7-31, Final; 01.00.44 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2008-8-1, Final; 01.00.00 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2008-8-1, Final; 01.00.09-983ce532 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2008-8-1, Final; 01.00.09-b4ce2a6a | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2008-8-1, Final; 01.00.09-bb19ca3c | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2008-8-11, Final; 01.00.11-52bd9a17 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2008-8-11, Final; 01.00.11-808cfaf3 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2008-8-18, Final; 01.00.13 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2008-8-7, Final; 01.00.10 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2008-8-9, Final; 01.00.00 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2008-9-15, Final; 01.00.00 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2008-9-17, Final; 1.0 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.00-0d805183 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.00-2aea7e96 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.00-37627a79 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.00-5b2de420 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.00-71b8500e | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.00-74e0a898 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.00-7882f010 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.00-89b5e88f | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.00-aeab118a | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.00-b65b8330 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.00-bde808d5 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.01-20ecbf69 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.01-da886998 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.05 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.09-06fc12bb | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.09-10adc64b | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.09-15ad4b46 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.09-4d692454 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.09-5d860c0b | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.09-9918f84d | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.09-9e539a05 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.09-afb09d32 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.09-b71664a4 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.09-ccede1f4 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.09-cfd3cd49 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.09-ed8337e9 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.10-3d21d5de | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.10-7a90c4a5 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.10-c9ee04b5 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.10-d0b504e6 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.11-3b1ce2c7 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.11-43074a14 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.11-4454f88d | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.11-b9ebf58a | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.13 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.41 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.42 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.44 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-7-10, Final; 01.00.52 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
-| J2ME | 2009-8-4, Final; 01.00.11 | P | P | P | N/A | ? | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-7-17, Final; 01.00.05 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-7-25, Final; 01.00.00 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-7-28, Final; 01.00.00 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-7-30, Final; 01.00.09-1768d8c6 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-7-30, Final; 01.00.09-4563f5ac | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-7-30, Final; 01.00.09-e208508b | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-7-30, Final; 01.00.09-f236c953 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-7-30, Final; 01.00.41 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-7-31, Final; 01.00.09-a08bf723 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-7-31, Final; 01.00.09-be22fd23 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-7-31, Final; 01.00.09-cbddc440 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-7-31, Final; 01.00.44 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-8-1, Final; 01.00.00 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-8-1, Final; 01.00.09-983ce532 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-8-1, Final; 01.00.09-b4ce2a6a | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-8-1, Final; 01.00.09-bb19ca3c | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-8-11, Final; 01.00.11-52bd9a17 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-8-11, Final; 01.00.11-808cfaf3 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-8-18, Final; 01.00.13 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-8-7, Final; 01.00.10 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-8-9, Final; 01.00.00 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-9-15, Final; 01.00.00 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2008-9-17, Final; 1.0 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.00-0d805183 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.00-2aea7e96 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.00-37627a79 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.00-5b2de420 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.00-71b8500e | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.00-74e0a898 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.00-7882f010 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.00-89b5e88f | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.00-aeab118a | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.00-b65b8330 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.00-bde808d5 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.01-20ecbf69 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.01-da886998 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.05 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-06fc12bb | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-10adc64b | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-15ad4b46 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-4d692454 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-5d860c0b | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-9918f84d | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-9e539a05 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-afb09d32 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-b71664a4 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-ccede1f4 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-cfd3cd49 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.09-ed8337e9 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.10-3d21d5de | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.10-7a90c4a5 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.10-c9ee04b5 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.10-d0b504e6 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.11-3b1ce2c7 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.11-43074a14 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.11-4454f88d | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.11-b9ebf58a | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.13 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.41 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.42 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.44 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-7-10, Final; 01.00.52 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
+| J2ME | 2009-8-4, Final; 01.00.11 | P | P | P | N/A | N/A | CLI | CLI | CLI | ? | ? |
 | PS2 | 2007-9-2, Final | P | P | P | P | P | ? | P | P | P | ? |
 | PS3 | 2007-8-31, Final | ? | P | P | P | P | ? | ? | P | ? | ? |
 | Wii | 2007-10-16, Final | P | P | P | P | P | ? | ? | P | P | ? |
@@ -399,6 +401,8 @@ Media is pending for the April 17, 2000 Dreamcast Pro Skater disc and the four D
 - **Spider-Man and Enter Electro PS1 actors.** Models resolves authored character names from the retail biography table to the meshes shipped beside it in the loose CD directory or CD.WAD. The existing PSX model and numbered animation slots open from those original meshes. Dazzler’s named entry in Enter Electro uses the loose CD files because the archive contains two occurrences. The live gallery, authored portrait poses and costume model bindings still need verification.
 - **PlayStation and Xbox actors.** The four US PS1 games have retail roster captures. THPS3 PS2 has 21 skaters; Project 8 on PS3 and Xbox 360 currently has 17 fixed outfits out of 32 profile records. An editable Tony model or a correct hair material covers only part of the asset and animation cells. [Skater portraits](development-status.md#generating-skater-portraits) · [Project 8 actors](development-status.md#project-8-skaters-and-the-american-wasteland-xbox-360-roster)
 - **THPS4 PS2 collision.** The retail level script binds collision packages for all 13 authored main scenes and both editor shells. The viewer and actual Blender/GLB outputs were checked. The cell covers the authored collision geometry and overlay. Reconstructing a user-created park belongs in Levels. [Package ownership](formats/thps4-ps2-collision.md) · [Viewer and export checks](corpus-robustness.md#ordered-remaining-work)
+- **Downhill Jam and Proving Ground Wii meshes.** Source-level checks admitted all 1,591 scene, model, and skin files across the retail builds. The stock Wild body and default board exported with all companion textures. Retail rig playback and packaged app checks remain open. [Wii mesh checks](development-status.md#downhill-jam-and-proving-ground-wii-meshes)
+- **Downhill Jam Wii ghosts.** Source-level checks resolved the original body, board and rig in all 212 saves and decoded 10,326 of 10,371 cue entries. World-frame playback and packaged app checks remain open. [Replay inspection](development-status.md#downhill-jam-wii-ghosts)
 - **Wii, N64 and PS1 audio.** All 4,706 indexed Proving Ground Wii sources converted to the expected one-pass PCM and the Windows app passed browse, playback and seek checks. Authored loop behavior is still open. THPS2 N64 has live playback and exported effects with unresolved cue rows. Apocalypse has live SEQ playback and export; native SPU fidelity remains partial. [Audio checks](corpus-robustness.md#ordered-remaining-work)
 - **DS, PSP, GBA and GBC.** The three DS cartridges yield named parks and source-bound animation, with remaining material and pose limitations. PSP has scoped mesh, animation and movie paths. GBA records identify which rider and level features work per cartridge. GBC renders sourced sprites and levels; its mesh and movie applicability audit remains open. [DS assets](formats/ds-gob-gfc.md) · [PSP meshes](formats/psp-ge-mesh-textures.md) · [GBA](formats/gba-tony-hawk-support.md) · [GBC](formats/gbc-support.md)
 - **J2ME, N-Gage and Zodiac.** The current catalogue holds 135 native J2ME packages plus the separately carved Underground 2 demo. The curated 52 Project 8 and 63 Proving Ground JAR identities match their build-specific scene and pose fixtures. Earlier comparisons counted additional copies and variants. The demo has no inherited Level Pack ratings. The audited J2ME families, N-Gage and Zodiac have no prerecorded movies. The THPS4 handset package also has no authored audio or 3D mesh and uses painted backgrounds and sprites. [Mobile scope and workflows](formats/mobile-support.md) · [Media applicability](formats/mobile-media-inventory.md) · [Package-level comparisons](formats/mobile-parity.md)
@@ -429,6 +433,7 @@ vertex alpha. [RSX vertex instruction fields](https://github.com/RPCS3/rpcs3/blo
 
 The MATL property record at `0x57754` maps `m_psPass3Tiling` to
 pixel vector 12. The torso material stores `15` there. The compiled
-fragment default is `35`. A retail draw still needs to establish the
-active variant, original vertex-array bindings, and sampler and
-lighting state.
+fragment default is `35`. The direct Blender export exposes the scaled
+UV0 and pass 3 RGB modifier in an editable material frame. A retail draw
+still needs to establish the active variant, the other vertex-array
+bindings, and sampler and lighting state.

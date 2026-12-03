@@ -182,7 +182,7 @@ public sealed class NestedPakCapturedInputTests
         Assert.False(parent.WasDisposed);
     }
 
-    /// <summary>Existing empty and malformed rejection still returns null through a parent supporting the unchanged nonraw fallback.</summary>
+    /// <summary>Empty and malformed catalogs are rejected by the streaming reader.</summary>
     /// <param name="empty">Whether the original source is a valid zero-entry table rather than malformed data.</param>
     [Theory]
     [InlineData(false)]

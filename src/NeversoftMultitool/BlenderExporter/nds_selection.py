@@ -95,6 +95,7 @@ class SelectionRig:
         self.read = read
         self.normal_transport = _normal_transport()
         self.normal_joints = {}
+        self.static_normal_parts = set()
         self.parts = {}
         self.frames = None
         for entry in clips[0]["NdsSelectionSamples"]:
@@ -103,6 +104,11 @@ class SelectionRig:
             count = entry["FrameCount"]
             if owner in self.parts or entry["JointCount"] != len(bones) or count < 1:
                 raise ValueError("The DS selection palette does not match its rig.")
+            static_normals = entry.get("StaticGxNormals", False)
+            if not isinstance(static_normals, bool):
+                raise ValueError("StaticGxNormals must be a boolean.")
+            if static_normals:
+                self.static_normal_parts.add(owner)
             times = _float_buffer(read, entry["TimesBuffer"], count)
             # NMT's explicit presentation cadence is 30 Hz. Save integer frames for editing and stepping.
             frames = np.rint(times * 30).astype(np.float32)
@@ -143,8 +149,12 @@ class SelectionRig:
         mesh.loops.foreach_get("vertex_index", corners)
         source = mesh.attributes.new(self.normal_transport.SOURCE_ATTRIBUTE, 'FLOAT_VECTOR', 'CORNER')
         source.data.foreach_set("vector", np.array(normals, dtype="<f4")[corners].ravel())
-        # A NORMAL remains latched even if the position joint changes before the following VTX.
-        self.normal_joints[mesh.name] = words("NdsNormalJointsBuffer")[corners, None]
+        owner = (primitive.get("Skin") or {}).get("SkeletonIndex")
+        if owner in self.static_normal_parts:
+            self.normal_joints[mesh.name] = np.zeros((len(corners), 1), dtype="<i4")
+        else:
+            # A NORMAL remains latched even if the position joint changes before the following VTX.
+            self.normal_joints[mesh.name] = words("NdsNormalJointsBuffer")[corners, None]
         for face in mesh.polygons:
             face.use_smooth = True
         mesh.normals_split_custom_set_from_vertices(normals)
@@ -175,23 +185,24 @@ class SelectionRig:
         bpy.context.scene.render.fps_base = 1
         for owner, (matrices, inverses) in self.parts.items():
             arm, names = armatures[owner]
-            helpers = self._make_helpers(arm, names)
+            helpers, static_normal_bone = self._make_helpers(arm, names, owner in self.static_normal_parts)
             self._bind_deform_bones(objects, arm, names, helpers)
             for i, name in enumerate(names):
                 self._animate_joint(arm, target, name, helpers[i], matrices[i], inverses[i])
             stash(arm.animation_data_create(), [action])
-            deform_bones = [pair[1] for pair in helpers]
+            normal_bones = [static_normal_bone] if static_normal_bone is not None else [pair[1] for pair in helpers]
             for obj in objects:
                 if obj.find_armature() == arm:
                     joints = self.normal_joints[obj.data.name]
-                    self.normal_transport.install(obj, arm, deform_bones, joints, np.ones(joints.shape, dtype="<f4"))
+                    self.normal_transport.install(obj, arm, normal_bones, joints, np.ones(joints.shape, dtype="<f4"))
         configure_timeline({action}, {action})
 
     @staticmethod
-    def _make_helpers(arm, names):
+    def _make_helpers(arm, names, static_normals):
         bpy.context.view_layer.objects.active = arm
         bpy.ops.object.mode_set(mode='EDIT')
         helpers = []
+        static_normal_bone = None
         try:
             edit = arm.data.edit_bones
             for name in names:
@@ -207,13 +218,21 @@ class SelectionRig:
                     pair.append(helper.name)
                     parent = helper
                 helpers.append(pair)
+            if static_normals:
+                # Keep the authored direction in the actor's space through an unkeyed rest bone.
+                helper = edit.new("nds_gx_static_normal")
+                helper.head, helper.tail, helper.roll = (0, 0, 0), (0, 1, 0), 0
+                helper.use_deform = True
+                static_normal_bone = helper.name
         finally:
             bpy.ops.object.mode_set(mode='OBJECT')
         # The two compensating arms share their parent's edit frame. Only the original controls are shown.
         for pair in helpers:
             for name in pair:
                 arm.data.bones[name].hide = True
-        return helpers
+        if static_normal_bone is not None:
+            arm.data.bones[static_normal_bone].hide = True
+        return helpers, static_normal_bone
 
     @staticmethod
     def _bind_deform_bones(objects, arm, names, helpers):

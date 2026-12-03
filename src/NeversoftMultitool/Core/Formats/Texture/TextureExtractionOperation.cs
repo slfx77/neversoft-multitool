@@ -250,7 +250,7 @@ internal sealed class TextureExtractionOperation : IExecutableOperation<TextureE
 
         if (entry.Source is ArchiveAssetSource)
         {
-            var current = entry.Source.ReadBytes();
+            var current = GbcTextureSourceCache.ReadCartridge(entry.Source, token);
             if (Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(current)) != catalog.RomSha256)
             {
                 throw new InvalidDataException("Archived GBC cartridge changed after the texture source was read");

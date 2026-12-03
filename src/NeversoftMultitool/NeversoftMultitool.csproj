@@ -109,6 +109,12 @@
     <Content Include="BlenderExporter\nds_selection.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="BlenderExporter\park_view.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="BlenderExporter\proving_ground_materials.py" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="BlenderExporter\project8_shader_controls.py" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="BlenderExporter\project8_water.py" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="BlenderExporter\project8_wibbler.py" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="BlenderExporter\ps3_cube_sampler.py" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="BlenderExporter\rw_bsp_source_color.py" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="BlenderExporter\source_channel_image.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="BlenderExporter\standard_material.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="BlenderExporter\thug2_body_scale.py" CopyToOutputDirectory="PreserveNewest" />
 
@@ -210,6 +216,8 @@
 
   <!-- Windows GUI assets -->
   <ItemGroup Condition="$(TargetFramework.Contains('windows'))">
+    <EmbeddedResource Include="App\Rendering\ThawWorldzone*.hlsl"
+                      LogicalName="NeversoftMultitool.Rendering.%(Filename)%(Extension)" WithCulture="false" />
     <Content Update="Assets\AppIcon.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Update="Assets\mesh-viewer.html" CopyToOutputDirectory="PreserveNewest" />
     <Content Update="Assets\psx-park-ordering.js" CopyToOutputDirectory="PreserveNewest" />

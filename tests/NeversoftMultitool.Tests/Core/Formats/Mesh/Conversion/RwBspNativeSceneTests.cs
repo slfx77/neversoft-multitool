@@ -3,9 +3,11 @@ using System.Numerics;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
+using NeversoftMultitool.Core.Rendering;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Presentation;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
@@ -50,6 +52,42 @@ public sealed class RwBspNativeSceneTests(TestPaths paths)
             draw.Attributes[RwBspScenePrimitive.PackedNormalAttribute].CopyContent());
     }
 
+    [Fact]
+    public void FoundryVertexDepthUsesSavedPerspectiveCoefficientsAndTruncatesToGsInteger()
+    {
+        var clips = new Thps3Ps2ClipDistances(12, 20_000);
+        var depth = Assert.IsType<RwBspGsDepth>(RwBspGsDepth.FromFoundryClipDistances(clips));
+        Assert.Equal(65_528u, depth.ProjectVertex(clips.Near));
+        Assert.Equal(32_747u, depth.ProjectVertex(24));
+        Assert.Equal(18_699u, depth.ProjectVertex(42)); // Recomputing the offset with host rounding loses one unit.
+        Assert.Equal(7_834u, depth.ProjectVertex(100));
+        Assert.Equal(6u, depth.ProjectVertex(clips.Far));
+        Assert.Throws<ArgumentOutOfRangeException>(() => depth.ProjectVertex(10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => depth.ProjectVertex(20_001));
+        Assert.Null(RwBspGsDepth.FromFoundryClipDistances(new Thps3Ps2ClipDistances(12, 10_000)));
+    }
+
+    [Fact]
+    public void FoundryClipsNearIntersectionsBeforePerspectiveTextureAndColorPacking()
+    {
+        var depth = Assert.IsType<RwBspGsDepth>(RwBspGsDepth.FromFoundryClipDistances(new(12, 20_000)));
+        var camera = new RwBspRasterCamera(Matrix4x4.Identity, Vector3.UnitZ, 640, 448, new(1728, 1824));
+        var a = new RwBspClipVertex(new(1, 1, 6), Vector2.Zero, Vector4.Zero);
+        var b = new RwBspClipVertex(new(12, 3, 18), Vector2.UnitX, new(129));
+        var c = new RwBspClipVertex(new(6, 15, 18), Vector2.UnitY, new(63));
+        Span<ThawRasterVertex> polygon = stackalloc ThawRasterVertex[RwBspRasterCamera.MaximumPolygonVertices];
+        Assert.Equal(4, camera.ProjectTriangle(a, b, c, depth, polygon));
+
+        Assert.Equal(Vector2.UnitY / 2, polygon[0].UV);
+        Assert.Equal(Vector2.UnitX / 2, polygon[1].UV);
+        Assert.Equal(new Vector4(31), polygon[0].Color);
+        Assert.Equal(new Vector4(64), polygon[1].Color);
+        Assert.Equal(1f / 12, polygon[0].Q);
+        Assert.Equal(1f / 12, polygon[1].Q);
+        Assert.Equal(65_528d, polygon[0].Z);
+        Assert.Equal(65_528d, polygon[1].Z);
+    }
+
     [CorpusFact]
     public void FoundryPreservesOriginalBatchOrderCornerStreamsAndAuthoredMipPixels()
     {
@@ -65,11 +103,23 @@ public sealed class RwBspNativeSceneTests(TestPaths paths)
             CancellationToken = token
         });
         Assert.True(RwBspNativeScene.TryPrepare(doc, source.DisplayName, out var result, out var reason, token), reason);
-        var draws = Assert.Single(result.Scene.Meshes).Primitives;
+        Assert.Equal(new Thps3Ps2ClipDistances(12, 20_000), result.Depth.Clips);
+        var inspection = result.BuildInspectionScene(token);
+        var draws = Assert.Single(inspection.Meshes).Primitives;
         Assert.Equal(1143, draws.Count);
         Assert.Equal(39778, draws.Sum(p => p.Indices.Count / 3));
         Assert.Equal(264, result.Materials.Count);
         Assert.Equal(draws.Count, result.Batches.Count);
+        Assert.Equal([12, 36, 36, 36, 36, 36], result.StartupDraws.Select(draw => draw.TriangleIndices.Length / 3));
+        Assert.Equal(3, result.StartupDraws.Select(draw => draw.Raster).Distinct(ReferenceEqualityComparer.Instance).Count());
+        Assert.All(result.StartupDraws, draw =>
+        {
+            var lights = Assert.IsType<RwBspStartupLightSelection>(draw.Lights);
+            Assert.Equal(1 << 2, lights.DirectionalMask);
+            Assert.True(lights.AmbientEnabled);
+            var directional = lights.Setup.Directions[2].Color;
+            Assert.Equal(((byte)142, (byte)116, (byte)98), (directional.R, directional.G, directional.B));
+        });
         var last = result.Batches.Select(batch => batch.Source.MaterialIndex).Distinct().TakeLast(2).ToArray();
         Assert.Equal([261, 260], last);
         foreach (var group in result.Batches.GroupBy(batch => batch.Source.MaterialIndex))
@@ -106,10 +156,10 @@ public sealed class RwBspNativeSceneTests(TestPaths paths)
             Assert.Equal((n.X, n.Y, n.Z, n.FourthLane), (unchecked((sbyte)packed[4 * vertex]),
                 unchecked((sbyte)packed[4 * vertex + 1]), unchecked((sbyte)packed[4 * vertex + 2]), packed[4 * vertex + 3]));
         }
-        var grate = result.Scene.Materials.First(m => m.Name == "Foun_CG_floor_Grate_01.png");
+        var grate = inspection.Materials.First(m => m.Name == "Foun_CG_floor_Grate_01.png");
         var binding = grate.Texture!.Value;
-        Assert.Equal(SceneTextureFilter.LinearMipmapLinear, result.Scene.Samplers[binding.SamplerIndex].MinFilter);
-        var texture = result.Scene.Images[binding.ImageIndex];
+        Assert.Equal(SceneTextureFilter.LinearMipmapLinear, inspection.Samplers[binding.SamplerIndex].MinFilter);
+        var texture = inspection.Images[binding.ImageIndex];
         using var mip = Image.Load<Rgba32>(texture.MipLevels[^1].CopyContent());
         Assert.Equal((16, 16), (mip.Width, mip.Height));
         Assert.Equal(new Rgba32(53, 53, 53, 65), mip[8, 8]);
@@ -117,7 +167,7 @@ public sealed class RwBspNativeSceneTests(TestPaths paths)
         Assert.Equal(29, depthMasked.Length);
         Assert.All(result.Materials, program =>
         {
-            var state = result.Scene.Materials[program.MaterialIndex].RenderState;
+            var state = inspection.Materials[program.MaterialIndex].RenderState;
             Assert.NotNull(state);
             Assert.NotNull(state.AlphaTest);
             Assert.Equal(SceneCompareFunction.Greater, state.AlphaTest.Compare);
@@ -134,8 +184,83 @@ public sealed class RwBspNativeSceneTests(TestPaths paths)
         });
         Assert.Equal(187, result.Batches.Count(batch =>
             result.Materials[batch.Source.MaterialIndex].Rgb is not RwBspColorEquation.SourceColor &&
-            result.Scene.Materials[batch.Source.MaterialIndex].RenderState!.Depth!.Write));
+            inspection.Materials[batch.Source.MaterialIndex].RenderState!.Depth!.Write));
         Assert.All(result.Materials.Where(p => p.Rgb == RwBspColorEquation.SourceColor),
-            p => Assert.Equal(SceneAlphaMode.Mask, result.Scene.Materials[p.MaterialIndex].AlphaMode));
+            p => Assert.Equal(SceneAlphaMode.Mask, inspection.Materials[p.MaterialIndex].AlphaMode));
+
+        var geometry = Assert.IsType<RenderWareBspNativeSource>(doc.NativeSource).PrepareDrawGeometry(token);
+        AssertVisiblePrimitives(result, geometry, Vector3.UnitZ, 62, token);
+        AssertVisiblePrimitives(result, geometry, -Vector3.UnitZ, 100, token);
+    }
+
+    [CorpusFact]
+    public void FoundryRigidPropsSubmitBetweenTheTwoWorldFlushesAndAffectTheNativeFrame()
+    {
+        const string build = "Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)";
+        var path = paths.FindSampleFiles(build, "Foun.bsp").SingleOrDefault(p =>
+            p.Replace('\\', '/').EndsWith("/Levels/Foun/Foun.bsp", StringComparison.OrdinalIgnoreCase));
+        Assert.SkipWhen(path is null, "The retail THPS3 PS2 Foundry level is unavailable.");
+        var token = TestContext.Current.CancellationToken;
+        var input = new FileSystemAssetSource(path);
+        var plain = new RwBspGpuScene(Prepare(false), token);
+        var scene = Prepare(true);
+        var composed = RwBspGpuScene.PrepareComposedReference(scene, token);
+        var camera = RwBspRasterCamera.FromLookAt(new(-3860, -42, 535), new(-3530, -267, 785),
+            Vector3.UnitY, 58, null, 640, 448);
+        var terrainPixels = new ThawWorldzoneFrame(camera.Width, camera.Height);
+        var composedPixels = new ThawWorldzoneFrame(camera.Width, camera.Height);
+        var terrain = plain.BuildFrame(camera, 0, token: token, reference: terrainPixels);
+        var frame = composed.BuildFrame(camera, 0, token: token, reference: composedPixels);
+
+        const int ordinaryDrawCount = 142;
+        var expectedProps = scene.StartupDraws.Reverse().ToArray();
+        Assert.Equal(6, expectedProps.Length);
+        Assert.Equal(terrain.Draws.Length + expectedProps.Length, frame.Draws.Length);
+        Assert.True(terrain.Draws[..ordinaryDrawCount].SequenceEqual(frame.Draws[..ordinaryDrawCount]));
+        Assert.True(terrain.Draws[ordinaryDrawCount..].SequenceEqual(frame.Draws[(ordinaryDrawCount + expectedProps.Length)..]));
+        for (var i = 0; i < expectedProps.Length; i++)
+        {
+            var packet = frame.Draws[ordinaryDrawCount + i];
+            Assert.Equal((uint)(expectedProps[i].Raster.Tex0 >> 32), packet.Tex0High);
+            Assert.Equal((0x60u, 0xFC0u, 0u, 0u), (packet.Tex1Low, packet.Tex1High, packet.ClampLow, packet.ClampHigh));
+            Assert.Equal(0x5800Du, packet.Framebuffer.Test);
+        }
+
+        var before = terrainPixels.ReadDisplay();
+        var after = composedPixels.ReadDisplay();
+        var changedPixels = 0;
+        for (var i = 0; i < before.Length; i += 4)
+        {
+            if (!before.AsSpan(i, 4).SequenceEqual(after.AsSpan(i, 4)))
+            {
+                changedPixels++;
+            }
+        }
+        Assert.True(changedPixels > 500);
+
+        RwBspNativeScene Prepare(bool objects)
+        {
+            var document = new MeshModelParser().Parse(new MeshImportRequest
+            {
+                Source = input, FileName = input.EntryName, OutputStem = "Foun", SourceKind = ModelSourceKind.RenderWareBsp,
+                IncludeLevelObjects = objects, CancellationToken = token
+            });
+            Assert.True(RwBspNativeScene.TryPrepare(document, input.DisplayName, out var prepared, out var error, token), error);
+            return prepared;
+        }
+    }
+
+    private static void AssertVisiblePrimitives(RwBspNativeScene scene, RwBspDrawGeometry geometry, Vector3 direction,
+        int expectedDrawableSectors, CancellationToken token)
+    {
+        var eye = new Vector3(-4040, 0, 1500);
+        var camera = new CameraFrame(CameraPose.LookAt(eye, eye + direction, Vector3.UnitY),
+            CameraLens.Orthographic(1000, 10, 2600), 1);
+        var expected = geometry.OrderVisibleSectors(camera, token).SelectMany(bucket => bucket.Batches).ToArray();
+        var indices = scene.VisiblePrimitiveIndices(camera, token);
+        var submitted = indices.Select(index => scene.Batches[index]).ToArray();
+        Assert.Equal(expectedDrawableSectors, submitted.Select(batch => batch.SectorIndex).Distinct().Count());
+        Assert.Equal(expected.Select(batch => (batch.SectorIndex, batch.BatchIndex)),
+            submitted.Select(batch => (batch.SectorIndex, batch.BatchIndex)));
     }
 }

@@ -24,12 +24,7 @@ internal static class GbcThps1TerrainDiagnostic
                 var low = table[wordOffset];
                 var high = table[wordOffset + 1];
                 var pixel = tileIndex * 4;
-                // Recover the original bytes modulo 256 as low = (R - 38) * 87 and high = (G - 42) * 189.
-                // Blue separates nearby classes visually. The colors express no collision behavior.
-                pixels[pixel] = unchecked((byte)(low * 103 + 38));
-                pixels[pixel + 1] = unchecked((byte)(high * 149 + 42));
-                pixels[pixel + 2] = unchecked((byte)(low * 71 + high * 113 + 48));
-                pixels[pixel + 3] = 255;
+                GbcTerrainDiagnosticColor.Write(pixels.AsSpan(pixel, 4), low, high);
             }
         }
 

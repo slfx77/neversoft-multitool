@@ -24,12 +24,12 @@ internal static class NdsStaticSceneAdapter
             reason = "A sampled American Sk8land skater selection is required.";
             return false;
         }
-        return TryAdapt(document, identity, skater.Surfaces, true, false, out scene, out reason, token);
+        return TryAdapt(document, identity, skater.Surfaces, true, false, out scene, out reason, token, skater.SelectionClip);
     }
 
     internal static bool TryAdapt(ModelDocument document, string identity, IReadOnlyDictionary<int, NdsLevelSurface> surfaces,
         bool skater, bool hasOverlay, [NotNullWhen(true)] out SharedModelDocument? scene, out string? reason,
-        CancellationToken token)
+        CancellationToken token, NdsSkaterSelectionClip? skaterClip = null)
     {
         scene = null;
         reason = null;
@@ -73,7 +73,7 @@ internal static class NdsStaticSceneAdapter
                         for (var i = 0; i + 2 < indices.Length; i += 3)
                             (indices[i + 1], indices[i + 2]) = (indices[i + 2], indices[i + 1]);
                     }
-                    if (boardToon)
+                    if (boardToon && skaterClip?.UsesFragmentToon(meshes.Count) != true)
                     {
                         var shaded = vertices.Select(ApplySelectionToon).ToArray();
                         // Per-pixel lookup equals one constant vertex shade only when each triangle lies

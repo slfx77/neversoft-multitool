@@ -196,6 +196,31 @@ public sealed class Ps2WorldzoneNativePreparationTests(TestPaths paths)
     }
 
     [Fact]
+    public void FramebufferWritesRetainInheritedMatrixAndExplicitDisable()
+    {
+        const ulong matrix = 0x6071243571603524UL;
+        var inherited = new Ps2GeomGsContext();
+        Ps2GeomGsSource.Apply(ref inherited, 0x44, matrix);
+        Ps2GeomGsSource.Apply(ref inherited, 0x45, 1);
+        var overrides = new Ps2GeomGsContext();
+        Ps2GeomGsSource.Apply(ref overrides, 0x45, 0);
+        Ps2GeomGsSource.Apply(ref overrides, 0x4A, 1);
+        var merged = new Ps2GeomGsContextScan(overrides, overrides.Present).MergeWith(inherited);
+        var vertices = Leaf(0).Vertices;
+        var draws = Prepare([
+            new Ps2GeomLeaf { Vertices = vertices, SourceGsContext = inherited },
+            new Ps2GeomLeaf { Vertices = vertices, SourceGsContext = merged }
+        ]).Draws;
+
+        Assert.Equal(matrix, draws[0].State.Dimx);
+        Assert.Equal(1UL, draws[0].State.Dthe);
+        Assert.Null(draws[0].State.Fba);
+        Assert.Equal(matrix, draws[1].State.Dimx);
+        Assert.Equal(0UL, draws[1].State.Dthe);
+        Assert.Equal(1UL, draws[1].State.Fba);
+    }
+
+    [Fact]
     public void CancellationBeforePublicationCannotReturnPartiallyPreparedDraws()
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);

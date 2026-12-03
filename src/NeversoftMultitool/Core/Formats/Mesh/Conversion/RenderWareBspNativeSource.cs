@@ -15,6 +15,12 @@ public sealed record RenderWareBspNativeSource(
     /// <summary>All submitted batches in load order, shared by the editable document and native inspection scene.</summary>
     internal IReadOnlyList<RwBspMaterialBucket>? LoadedDraws { get; private init; }
 
+    /// <summary>Original rigid clumps and QB placements included by the selected park load, in node-array order.</summary>
+    internal IReadOnlyList<Thps3Ps2ParkProp> StartupProps { get; init; } = [];
+
+    /// <summary>The setup commands that supply the rigid clumps' ambient and directional lights.</summary>
+    internal Thps3Ps2ParkLighting? StartupLighting { get; init; }
+
     internal static bool IsFoundryLoad(string? levelPath, string? skyPath) => skyPath is null &&
         string.Equals(levelPath, "Levels/Foun/Foun.bsp", StringComparison.OrdinalIgnoreCase);
 

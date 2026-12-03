@@ -55,16 +55,26 @@ internal static class Project8Ps3ParkSceneFile
         // Bridge also has seven position/wibble streams. Their position is first, followed by the
         // extra vertex inputs, then the packed normal and RGBA at the declared offsets.
         var wibble = provingGround && tangentBytes == 16 && normalOffset == 24 && tangentOffset == 0 && colorOffset == 28;
+        var billboard = !provingGround && tangentBytes == 20 && normalOffset == 24 && tangentOffset == 28 &&
+            colorOffset == 32 && uvMask == 0x02AA;
+        var format = data[record + 0x1B];
+        var withoutUvs = !provingGround && format == 0x38 && uvMask == 0 && uvOffset == 0 && stride == colorOffset + 4;
+        var withUvs = format == 0x78 && uvOffset == colorOffset + 4 && uvMask != 0 &&
+            (uvMask & (provingGround ? 0xAAAA : 0x5555)) == 0 && uvOffset + 4 * BitOperations.PopCount((uint)uvMask) == stride;
         var uvBit = provingGround ? 1 : 2;
         var indexEnd = indexStart + (long)indexCount * sizeof(ushort);
         // Each PS3 draw owns adjacent vertex/index ranges in the single .vgeom allocation.
         // The separate skin position descriptor at +60 must be absent on this rigid route.
         if (ReadUInt32(data, record + 0x60) != uint.MaxValue || first < previousBufferEnd ||
             indexStart != first + (long)bytes || indexEnd > vram.Length || bytes != count * stride ||
-            (!standard && !wibble) || data[record + 0x1B] != 0x78 || uvOffset != colorOffset + 4 ||
-            uvMask == 0 || (uvMask & (provingGround ? 0xAAAA : 0x5555)) != 0 || uvOffset + 4 * BitOperations.PopCount((uint)uvMask) != stride)
+            (!standard && !wibble && !billboard) || (!withUvs && !withoutUvs))
         {
             throw new InvalidDataException("PS3 rigid draw has invalid stream ownership or vertex declarations.");
+        }
+        if (billboard)
+        {
+            // The School exterior repeats the authored center immediately after each position.
+            CheckBillboardCenters(vram, (int)first, stride, count, data.AsSpan(record, 12), token);
         }
         previousBufferEnd = indexEnd;
         var indices = NextGenLaterRevision.ReadIndices(data, scene, record, indexCount, count, vram);
@@ -80,17 +90,36 @@ internal static class Project8Ps3ParkSceneFile
         {
             throw new InvalidDataException("PS3 rigid draw fails its declared bounding sphere.");
         }
+        var material = ReadUInt32(data, record + 0x14);
+        var waterBasis = !provingGround && material == P8Ps3WaterBasis.Material &&
+            uvMask == 2 && tangentBytes == 4 && stride == 28 && count == 10
+                ? P8Ps3WaterBasis.Read(vram.AsSpan((int)first, (int)bytes))
+                : null;
         return new XbxMesh
         {
             BsphereCenter = centre,
             BsphereRadius = radius,
-            MaterialChecksum = ReadUInt32(data, record + 0x14),
+            MaterialChecksum = material,
             Vertices = vertices,
             ExtraTexCoords = extras,
+            P8Ps3WaterBasis = waterBasis,
             P8Ps3UvDeclarations = provingGround ? null : uvMask,
             ProvingGroundPs3UvDeclarations = provingGround ? uvMask : null,
             FaceIndices = indices,
             IsPreTriangulated = true
         };
+    }
+
+    private static void CheckBillboardCenters(byte[] vram, int start, int stride, int count, ReadOnlySpan<byte> center,
+        CancellationToken token)
+    {
+        for (var vertex = 0; vertex < count; vertex++)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!vram.AsSpan(start + vertex * stride + 12, 12).SequenceEqual(center))
+            {
+                throw new InvalidDataException("PS3 billboard vertex center differs from the draw's declared center.");
+            }
+        }
     }
 }

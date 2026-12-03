@@ -94,6 +94,7 @@ internal static class MeshBrowserThumbnailCapture
             {
                 DrawRouteFactory = drawRouteFactory,
                 ColorDomain = colorDomain,
+                ApplicationTextures = textures,
                 DisplayBlends = displayBlends
             };
         }

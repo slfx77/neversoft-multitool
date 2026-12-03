@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 using NeversoftMultitool.Core.Formats.GsDump;
 using NeversoftMultitool.Core.Rendering;
 
@@ -9,6 +11,23 @@ public sealed class ThawWorldzoneFragmentTests
     private const ulong DecalRgba = 3UL << 34;
     private const uint Source = 0x9A56_3412;
     private const uint Background = 0x1144_5566;
+
+    [Fact]
+    public void TextureUploadPreservesOriginalMipDimensionsAndCompleteTexels()
+    {
+        var texture = new GsTexture(3, 1, [1, 2, 3, 4, 0xff, 0xff, 0xff])
+        {
+            Mipmaps = [new GsTexture(1, 1, [5, 6, 7, 8])]
+        };
+        var upload = ThawWorldzoneTextureUpload.Pack(texture, TestContext.Current.CancellationToken);
+
+        uint[] header = [2, 3, 1, 1, 36, 1, 1, 1, 40];
+        for (var index = 0; index < header.Length; index++)
+        {
+            Assert.Equal(header[index], BinaryPrimitives.ReadUInt32LittleEndian(upload.AsSpan(index * sizeof(uint))));
+        }
+        Assert.Equal(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }, upload[36..]);
+    }
 
     [Theory]
     [InlineData(0, 0, Background, 50u)]
@@ -74,6 +93,75 @@ public sealed class ThawWorldzoneFragmentTests
         Assert.Equal(WorldzoneWrites.Rgb | WorldzoneWrites.Depth,
             draw.Shade(0, 0, 0x127F_FF07, 9, ref colour, ref z));
         Assert.Equal(0x8078_F8A8u, colour);
+    }
+
+    [Theory]
+    [InlineData(0, 0, 0x0000_0000u)] // -4
+    [InlineData(1, 0, 0x0008_0808u)] // +2
+    [InlineData(3, 2, 0x0008_0808u)] // +2, upper register word
+    [InlineData(5, 4, 0x0008_0808u)] // DIMX repeats every four pixels.
+    public void DitherUsesFoundryMatrixCoordinatesAndPreservesSourceAlpha(int x, int y, uint expected)
+    {
+        var draw = new ThawWorldzoneFragment(0, 0, 0, 0, DepthAlways, 0xAUL << 24, false, true, null,
+            dthe: 1, dimx: 0x6071243571603524UL);
+        uint colour = 0, z = 0;
+        draw.Shade(0, 0, 0x7F07_0707, 9, ref colour, ref z, pixelX: x, pixelY: y);
+        Assert.Equal(expected, colour);
+        Assert.Equal(9u, z);
+    }
+
+    [Fact]
+    public void DitherFollowsSubtractiveBlendingAndOnlyAffects16BitTargets()
+    {
+        const ulong subtract = (64UL << 32) | 0x62;
+        var draw = new ThawWorldzoneFragment(0, 0, 0, subtract, DepthAlways, 2UL << 24, true, true, null,
+            dthe: 1, dimx: 3);
+        uint colour = 0x0018_1818, z = 0;
+        // 24 + floor(-17 * 64/128) + 3 = 18, stored as 16 in each channel.
+        draw.Shade(0, 0, 0x4011_1111, 9, ref colour, ref z);
+        Assert.Equal(0x0010_1010u, colour);
+
+        var draw32 = new ThawWorldzoneFragment(0, 0, 0, 0, DepthAlways, 0, false, true, null, dthe: 1, dimx: 3);
+        draw32.Shade(0, 0, Source, 9, ref colour, ref z);
+        Assert.Equal(Source, colour);
+    }
+
+    [Fact]
+    public void ForcedAlphaIsAppliedOnlyAfterSourceAlphaTestAndRespectsWriteMask()
+    {
+        const ulong greaterThanZero = 0xD;
+        var draw = new ThawWorldzoneFragment(0, 0, 0, 0, DepthAlways | greaterThanZero, 2UL << 24,
+            false, true, null, fba: 1);
+        uint colour = 0, z = 0;
+        Assert.Equal(WorldzoneWrites.None, draw.Shade(0, 0, 0x0010_1010, 9, ref colour, ref z));
+        Assert.Equal(0u, colour);
+        Assert.Equal(0u, z);
+        draw.Shade(0, 0, 0x0110_1010, 9, ref colour, ref z);
+        Assert.Equal(0x8010_1010u, colour);
+
+        var masked = new ThawWorldzoneFragment(0, 0, 0, 0, DepthAlways, 0x8000_0000UL << 32,
+            false, true, null, fba: 1);
+        colour = 0;
+        Assert.Equal(WorldzoneWrites.Rgb | WorldzoneWrites.Alpha | WorldzoneWrites.Depth,
+            masked.Shade(0, 0, 0x0510_1010, 9, ref colour, ref z));
+        Assert.Equal(0x0510_1010u, colour);
+    }
+
+    [Fact]
+    public void NativeDrawRecordMatchesFramebufferAndShadingShaderOffsets()
+    {
+        Assert.Equal(24, Marshal.SizeOf<ThawWorldzoneFramebufferState>());
+        Assert.Equal(56, Marshal.SizeOf<ThawWorldzoneGpuDraw>());
+        var state = ThawWorldzoneFramebufferState.FromRegisters(0x44, 0x5800D, 0xAUL << 24, true, true,
+            fba: 1, dthe: 1, dimx: 0x6071243571603524UL);
+        var draw = new ThawWorldzoneGpuDraw(state, 71, 83, 0, 0, 89, 0, 0, 93);
+        var words = MemoryMarshal.Cast<ThawWorldzoneGpuDraw, uint>(MemoryMarshal.CreateReadOnlySpan(ref draw, 1));
+        Assert.Equal(0xF0Au, words[2]);
+        Assert.Equal(0x7160_3524u, words[4]);
+        Assert.Equal(0x6071_2435u, words[5]);
+        Assert.Equal(71u, words[6]);
+        Assert.Equal(89u, words[10]);
+        Assert.Equal(93u, words[13]);
     }
 
     [Fact]

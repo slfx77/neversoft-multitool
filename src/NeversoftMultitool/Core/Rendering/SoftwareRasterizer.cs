@@ -51,6 +51,10 @@ internal static class SoftwareRasterizer
         }
 
         var invDenom = 1f / denom;
+        var submesh = submeshes != null && (uint)tri.SubmeshIndex < (uint)submeshes.Count
+            ? submeshes[tri.SubmeshIndex] : null;
+        var unlit = submesh?.IsUnlit == true;
+        var useLinearBaseColor = unlit || submesh?.TextureData is not null;
 
         for (var py = minPy; py <= maxPy; py++)
         {
@@ -84,7 +88,11 @@ internal static class SoftwareRasterizer
 
                 // Compute shade
                 float shade;
-                if (tri.HasNormals)
+                if (unlit)
+                {
+                    shade = 1f;
+                }
+                else if (tri.HasNormals)
                 {
                     var nx = tri.Nx0 * w0 + tri.Nx1 * w1 + tri.Nx2 * w2;
                     var ny = tri.Ny0 * w0 + tri.Ny1 * w1 + tri.Ny2 * w2;
@@ -114,17 +122,8 @@ internal static class SoftwareRasterizer
 
                 // Sample texture if available
                 float texR = 255f, texG = 255f, texB = 255f, texA = 255f;
-                var hasTexture = false;
-                RenderSubmesh? submesh = null;
-
-                if (submeshes != null && tri.SubmeshIndex < submeshes.Count)
+                if (submesh is { TextureData: { } texture })
                 {
-                    submesh = submeshes[tri.SubmeshIndex];
-                }
-
-                if (submesh?.TextureData != null)
-                {
-                    hasTexture = true;
                     var u = tri.U0 * w0 + tri.U1 * w1 + tri.U2 * w2;
                     var v = tri.V0 * w0 + tri.V1 * w1 + tri.V2 * w2;
 
@@ -136,10 +135,10 @@ internal static class SoftwareRasterizer
                     var tx = Math.Clamp((int)(u * submesh.TextureWidth), 0, submesh.TextureWidth - 1);
                     var ty = Math.Clamp((int)(v * submesh.TextureHeight), 0, submesh.TextureHeight - 1);
                     var tIdx = (ty * submesh.TextureWidth + tx) * 4;
-                    texR = submesh.TextureData[tIdx];
-                    texG = submesh.TextureData[tIdx + 1];
-                    texB = submesh.TextureData[tIdx + 2];
-                    texA = submesh.TextureData[tIdx + 3];
+                    texR = texture[tIdx];
+                    texG = texture[tIdx + 1];
+                    texB = texture[tIdx + 2];
+                    texA = texture[tIdx + 3];
                 }
 
                 // MASK alpha test. glTF base-color alpha is the product of the
@@ -166,7 +165,7 @@ internal static class SoftwareRasterizer
                 var bcR = submesh?.BaseColorR ?? 1f;
                 var bcG = submesh?.BaseColorG ?? 1f;
                 var bcB = submesh?.BaseColorB ?? 1f;
-                if (hasTexture)
+                if (useLinearBaseColor)
                 {
                     var linearTexR = SrgbByteToLinear(texR);
                     var linearTexG = SrgbByteToLinear(texG);

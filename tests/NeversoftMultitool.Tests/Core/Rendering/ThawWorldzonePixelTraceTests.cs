@@ -53,6 +53,7 @@ public sealed class ThawWorldzonePixelTraceTests
         Assert.Equal(draws.Length, trace.SampleCount);
         Assert.Equal(draws.Select(draw => draw.Id), trace.Samples.Select(sample => sample.DrawId));
         Assert.Equal(draws.Select(draw => draw.DrawOrdinal), trace.Samples.Select(sample => sample.DrawOrdinal));
+        Assert.All(trace.Samples, sample => Assert.Equal(0, sample.SourceTriangleIndex));
         Assert.All(trace.Samples, sample => Assert.False(sample.IsSky));
 
         var background = trace.Samples[0];

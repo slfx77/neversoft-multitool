@@ -62,36 +62,22 @@ internal static class ThawWorldzoneRasterizer
             foreach (var draw in draws)
             {
                 token.ThrowIfCancellationRequested();
-                var state = draw.State;
-                var attributes = state.Prmodecont switch
-                {
-                    { } mode when (mode & 1) == 0 => state.Prmode,
-                    _ => state.Prim
-                };
-                // A level stream can omit state supplied by the game's render loop. Fall back to the
-                // retained texture binding, blend equation and inspection depth in that case.
-                var textured = attributes is { } prim ? (prim & 16) != 0 :
-                    draw.Texture != null || state.Tex0.HasValue || state.TextureChecksum is > 0;
-                if (textured && draw.Texture is null)
+                var state = ThawWorldzoneDrawState.FromDraw(draw);
+                if (state.Textured && draw.Texture is null)
                 {
                     frame.MissingTextureDraws++;
                     continue;
                 }
                 frame.BeginDraw(draw, skyColour.HasValue);
-                var texture = textured ? draw.Texture : null;
-                var blended = attributes is { } attrib ? (attrib & 64) != 0 : state.Alpha.HasValue;
-                var gouraud = attributes is not { } modeBits || (modeBits & 8) != 0;
+                var texture = state.Textured ? draw.Texture : null;
+                var gouraud = state.Gouraud;
                 var fog = camera?.ResolveFog(draw, sceneFog);
-                var shader = new ThawWorldzoneFragment(state.Tex0 ?? 0, state.Tex1 ?? 0, state.Clamp ?? 0,
-                    state.Alpha ?? 0, state.Test ?? 0x50000, state.Frame ?? 0, blended,
-                    ((state.Zbuf ?? 0) & (1UL << 32)) == 0, texture, fog?.Fog.Rgb);
+                var shader = new ThawWorldzoneFragment(state.Tex0, state.Tex1, state.Clamp, state.MakeFramebuffer(),
+                    texture, fog?.Fog.Rgb);
                 var placement = view.GetPlacement(draw);
                 var uvOffset = draw.UvMotion?.Sample(gameTimeMilliseconds) ?? Vector2.Zero;
                 var vertices = draw.Vertices.Span;
-                var tint = (skyColour ?? draw.SectorColour) is { } rgb
-                    ? Ps2WorldzoneVertexColour.FromSector(rgb)
-                    : Ps2WorldzoneVertexColour.FromNode((draw.NodeFlags & 16) != 0 ? draw.NodeColour : 0x80808080u,
-                        draw.Billboard is { HasRetailDispatch: true });
+                var tint = ThawWorldzoneDrawState.ResolveTint(draw, skyColour);
                 if (camera != null)
                 {
                     camera.Draw(frame, draw, placement, tint, view.CoordinateScale, shader, texture, gouraud, token, fog, uvOffset);
@@ -124,7 +110,7 @@ internal static class ThawWorldzoneRasterizer
                         continue;
                     }
                     frame.DrawTriangle(projected[indices[i]], projected[indices[i + 1]], projected[kick],
-                        shader, texture, gouraud, token);
+                        shader, texture, gouraud, token, i / 3);
                 }
             }
             token.ThrowIfCancellationRequested();
@@ -177,7 +163,8 @@ internal sealed class ThawWorldzoneFrame(int width, int height, ThawWorldzonePix
     }
 
     internal void DrawTriangle(ThawRasterVertex a, ThawRasterVertex b, ThawRasterVertex c,
-        ThawWorldzoneFragment shader, GsTexture? texture, bool gouraud, CancellationToken token)
+        ThawWorldzoneFragment shader, GsTexture? texture, bool gouraud, CancellationToken token,
+        int sourceTriangleIndex = -1)
     {
         var flat = Pack(c.Color);
         var area = Edge(a, b, c.X, c.Y);
@@ -272,8 +259,8 @@ internal sealed class ThawWorldzoneFrame(int width, int height, ThawWorldzonePix
                 var depth = (uint)Math.Round(a.Z + wb * (b.Z - a.Z) + wc * (c.Z - a.Z));
                 var fog = (float)(a.Fog + fogB * wb + fogC * wc);
                 var writes = trace is null
-                    ? shader.Shade(uv.X, uv.Y, color, depth, ref _color[index], ref _depth[index], minifying, q, fog)
-                    : TraceShade(trace, shader, uv, color, depth, minifying, q, fog);
+                    ? shader.Shade(uv.X, uv.Y, color, depth, ref _color[index], ref _depth[index], minifying, q, fog, x, y)
+                    : TraceShade(trace, shader, uv, color, depth, minifying, q, fog, sourceTriangleIndex);
                 if ((writes & WorldzoneWrites.Rgb) != 0)
                 {
                     _covered[index] = true;
@@ -283,15 +270,16 @@ internal sealed class ThawWorldzoneFrame(int width, int height, ThawWorldzonePix
     }
 
     private WorldzoneWrites TraceShade(ThawWorldzonePixelTrace pixel, ThawWorldzoneFragment shader, Vector2 uv,
-        uint color, uint depth, bool minifying, float q, float fog)
+        uint color, uint depth, bool minifying, float q, float fog, int sourceTriangleIndex)
     {
         var previousColor = _color[0];
         var previousDepth = _depth[0];
         var source = pixel.CanRetainSample
             ? shader.TraceSourceRgba(uv.X, uv.Y, color, depth, previousColor, previousDepth, minifying, q, fog)
             : null;
-        var writes = shader.Shade(uv.X, uv.Y, color, depth, ref _color[0], ref _depth[0], minifying, q, fog);
-        pixel.Record(uv, q, fog, color, source, depth, previousColor, previousDepth, _color[0], _depth[0], writes);
+        var writes = shader.Shade(uv.X, uv.Y, color, depth, ref _color[0], ref _depth[0], minifying, q, fog, pixel.X, pixel.Y);
+        pixel.Record(sourceTriangleIndex, uv, q, fog, color, source, depth, previousColor, previousDepth,
+            _color[0], _depth[0], writes);
         return writes;
     }
 

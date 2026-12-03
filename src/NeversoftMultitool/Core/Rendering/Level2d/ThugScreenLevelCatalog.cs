@@ -13,6 +13,9 @@ internal static class ThugScreenLevelCatalog
     private const int MaximumResourceBytes = 1024 * 1024;
     private static readonly string[] Packages = ["THUG", "THUG_LevelPack"];
 
+    internal static bool HasArchiveScreen(IReadOnlySet<string> names) =>
+        Packages.Any(package => names.Contains($"{package}/{ScreenClass}") && names.Contains($"{package}/{MapFile}"));
+
     internal static IReadOnlyList<HandsetLevel2DSource> ReadFolder(string path, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();

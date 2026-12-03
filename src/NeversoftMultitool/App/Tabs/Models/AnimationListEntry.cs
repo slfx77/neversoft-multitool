@@ -20,8 +20,9 @@ internal sealed class AnimationListEntry : INotifyPropertyChanged
     private bool _isChecked;
 
     public required AnimationProbe Probe { get; init; }
+    internal bool ExportActiveClipOnly { get; init; }
     public Visibility ExportCheckVisibility =>
-        Probe.Source is Thps4PcShopAnimationSource ? Visibility.Collapsed : Visibility.Visible;
+        ExportActiveClipOnly ? Visibility.Collapsed : Visibility.Visible;
 
     public string DisplayName => Probe.ResolvedDisplayName;
 

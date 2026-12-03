@@ -51,6 +51,24 @@ internal static class SkeletonAssetLoader
         return name.EndsWith(".ske", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>Reads a caller-selected v2 rig for a verified Wii GX mesh.</summary>
+    internal static Ps2Skeleton? TryLoadExplicitWiiMeshSkeleton(string? path)
+    {
+        if (path?.EndsWith(".ske.ngc", StringComparison.OrdinalIgnoreCase) != true || !File.Exists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            return ThawSkeletonFile.TryParseWii(File.ReadAllBytes(path));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     ///     Contextual exception for a caller that has already proven an exact THAW
     ///     Xbox 360 native skin. This deliberately does not widen the legacy mesh

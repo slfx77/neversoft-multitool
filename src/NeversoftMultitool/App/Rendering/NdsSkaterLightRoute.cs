@@ -42,7 +42,7 @@ internal sealed class NdsSkaterLightRoute : IDirect3D12NativeSceneDrawRoute
             var varying = false;
             for (var offset = first.Length; offset < values.Length && !varying; offset += first.Length)
                 varying = !first.SequenceEqual(values.AsSpan(offset, first.Length));
-            if (!varying) continue;
+            if (!varying && !clip.UsesFragmentToon(mesh)) continue;
             var material = scene.Materials[primitive.MaterialIndex!.Value];
             if (!material.Unlit || material.AlphaMode is not (SceneAlphaMode.Opaque or SceneAlphaMode.Mask) ||
                 material.BaseColor != System.Numerics.Vector4.One)
@@ -71,7 +71,7 @@ internal sealed class NdsSkaterLightRoute : IDirect3D12NativeSceneDrawRoute
         }
         RootParameter1[] roots =
         [
-            new(new RootConstants(0, 0, 20), ShaderVisibility.All),
+            new(new RootConstants(0, 0, 21), ShaderVisibility.All),
             new(new RootDescriptorTable1(new DescriptorRange1(DescriptorRangeType.ShaderResourceView, 1, 0)), ShaderVisibility.Pixel),
             new(new RootDescriptorTable1(new DescriptorRange1(DescriptorRangeType.Sampler, 1, 0)), ShaderVisibility.Pixel),
             new(RootParameterType.ShaderResourceView, new RootDescriptor1(1, 0, RootDescriptorFlags.DataStatic), ShaderVisibility.Vertex)
@@ -136,6 +136,7 @@ internal sealed class NdsSkaterLightRoute : IDirect3D12NativeSceneDrawRoute
         commands.SetGraphicsRoot32BitConstant(0, material.AlphaMode == SceneAlphaMode.Mask ? BitConverter.SingleToUInt32Bits(material.AlphaCutoff) : 0, 17);
         commands.SetGraphicsRoot32BitConstant(0, checked((uint)context.InstanceIndex + 1), 18);
         commands.SetGraphicsRoot32BitConstant(0, (uint)context.InspectionFaces, 19);
+        commands.SetGraphicsRoot32BitConstant(0, _clip.UsesFragmentToon(context.Instance.MeshIndex) ? 1u : 0u, 20);
         commands.SetGraphicsRootShaderResourceView(3, _buffer!.Resource.GPUVirtualAddress);
         context.BindTextureAndSampler(1, 2, material.Texture);
         commands.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
@@ -148,7 +149,7 @@ internal sealed class NdsSkaterLightRoute : IDirect3D12NativeSceneDrawRoute
     private const string Shader = """
         cbuffer Constants : register(b0) {
             row_major float4x4 ViewProjection;
-            uint ColorOffset; float Cutoff; uint InstanceWord; uint Faces;
+            uint ColorOffset; float Cutoff; uint InstanceWord; uint Faces; uint ToonRamp;
         };
         Texture2D<float4> Source : register(t0);
         SamplerState PointSampler : register(s0);
@@ -159,14 +160,23 @@ internal sealed class NdsSkaterLightRoute : IDirect3D12NativeSceneDrawRoute
             o.Position = mul(float4(position, 1), ViewProjection);
             uint index = ColorOffset + vertex;
             uint rgb = LightColors.Load((index >> 1) * 4) >> ((index & 1u) * 16);
-            o.Color = float3(rgb & 31u, (rgb >> 5) & 31u, (rgb >> 10) & 31u) / 31.0f;
+            uint red = rgb & 31u;
+            o.Color = float3(red, (rgb >> 5) & 31u, (rgb >> 10) & 31u) / 31.0f;
+            // Toon lookup uses the interpolated red intensity, with the GX expansion from five to six bits.
+            if (ToonRamp != 0u) o.Color.r = red * 2u + uint(red != 0u);
             o.Uv = uv;
             return o;
         }
         float4 ReadSurface(Varyings i) {
             float4 texel = Source.Sample(PointSampler, i.Uv);
             clip(texel.a - Cutoff);
-            return float4(texel.rgb * i.Color, 1.0f);
+            float3 light = i.Color;
+            if (ToonRamp != 0u) {
+                uint index = uint(i.Color.r) >> 1u;
+                float shade = (index < 16u ? 8.0f : (index < 28u ? 31.0f : 16.0f)) / 31.0f;
+                light = float3(shade, shade, shade);
+            }
+            return float4(texel.rgb * light, 1.0f);
         }
         float4 PSColor(Varyings i) : SV_Target { return ReadSurface(i); }
         uint4 PSInspection(Varyings i, uint primitive : SV_PrimitiveID, bool front : SV_IsFrontFace) : SV_Target {

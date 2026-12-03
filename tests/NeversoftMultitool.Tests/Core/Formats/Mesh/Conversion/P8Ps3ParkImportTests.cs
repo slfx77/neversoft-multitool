@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: 0BSD
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using SceneMaskEdge = Slfx77.Multitool.Core.Models.SceneMaskEdge;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 public sealed class P8Ps3ParkImportTests(TestPaths paths)
 {
+    private static readonly string[] CutoutMaterialNames = ["mat_E2962A3B", "mat_F8EF7FE6"];
+
     [CorpusFact]
     public void OriginalParkSuppliesTheSameGeometryAndDiffuseImagesToPreviewAndExport()
     {
@@ -36,6 +39,19 @@ public sealed class P8Ps3ParkImportTests(TestPaths paths)
         Assert.NotEmpty(preview.Images);
         Assert.Equal(document.Textures.Count, preview.Images.Count);
         Assert.Equal(document.Materials.Select(m => m.BaseColor), preview.Materials.Select(m => m.BaseColor));
+        var cutoutIndices = Enumerable.Range(0, document.Materials.Count)
+            .Where(index => document.Materials[index].AlphaMode == ModelAlphaMode.Mask).ToArray();
+        Assert.Equal(CutoutMaterialNames,
+            cutoutIndices.Select(index => document.Materials[index].Name).Order(StringComparer.Ordinal));
+        Assert.All(cutoutIndices, index =>
+        {
+            var cutoff = document.Materials[index].Name == "mat_E2962A3B" ? 10f / 255f : 45f / 255f;
+            Assert.Equal(cutoff, document.Materials[index].AlphaCutoff);
+            Assert.Equal(cutoff, preview.Materials[index].AlphaCutoff);
+            Assert.Equal(SceneMaskEdge.Exact, preview.Materials[index].MaskEdge);
+        });
+        Assert.Equal(16, preview.Meshes.SelectMany(mesh => mesh.Primitives)
+            .Count(primitive => primitive.MaterialIndex is { } index && cutoutIndices.Contains(index)));
         AssertPass0ColorExports(document, native);
 
         var material = document.Meshes.SelectMany(m => m.Primitives).Where(p => p.Indices.Length > 0)

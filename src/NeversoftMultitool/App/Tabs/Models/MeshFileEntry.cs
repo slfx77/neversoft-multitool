@@ -1,5 +1,6 @@
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Collision;
 using NeversoftMultitool.Core.Formats.Gbc;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh;
@@ -10,6 +11,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
+using NeversoftMultitool.Core.Formats.Script;
 using NeversoftMultitool.Core.Rendering.Level2d;
 
 namespace NeversoftMultitool;
@@ -83,6 +85,8 @@ public class MeshFileEntry : BaseFileEntry
 
     /// <summary>The playable profile referencing this exact DS cartridge geometry member.</summary>
     internal NdsSkaterCatalog.Entry? NdsSkater { get; init; }
+
+    internal bool HasIndexedNdsSkaterClips => NdsSkater?.IndexedFrameCounts is { Count: > 0 };
 
     /// <summary>The original Nintendo 64 outfit identifier on its model row.</summary>
     internal string? N64SkaterId { get; init; }
@@ -180,6 +184,10 @@ public class MeshFileEntry : BaseFileEntry
     /// <summary>An original THAW Xbox 360 primary park scene with its own texture bank.</summary>
     internal bool IsThawXenPark { get; init; }
     internal bool IsP8Ps3Park { get; init; }
+
+    /// <summary>The collision capability resolved once during a GUI scan of this original PS3 scene.</summary>
+    internal bool HasSupportedP8Ps3CollisionOverlay { private get; set; }
+
     internal bool IsP8XenPark { get; init; }
     internal bool IsProvingGroundPs3Park { get; init; }
     internal bool IsProvingGroundPs3Prop { get; init; }
@@ -277,12 +285,14 @@ public class MeshFileEntry : BaseFileEntry
     }
     internal bool IsZodiacLevel => Format == ZodiacLevelRows.Format;
     internal bool IsZodiacRider => Format == ZodiacRiderRows.Format;
+    internal int ZodiacOutfitIndex { get; init; }
     internal bool IsImageOnlyLevel => IsGbcLevel || IsZodiacLevel || HandsetLevel is not null;
     internal HandsetLevel2DSource? HandsetLevel { get; init; }
     internal DhjLevelRows.Selection? DhjLevel { get; init; }
     internal bool IsGbcLevel => GbcLevelSource != null;
     internal GbcLevel2DSource? GbcLevelSource { get; init; }
     internal bool IsGbaModel => Format == "GBA Character";
+    internal bool IsHandheldMorphCharacter => IsGbaModel || IsZodiacRider;
     internal bool IsNdsGeometry => Format == "DS";
 
     /// <summary>A content-validated native PSP static-world container.</summary>
@@ -299,7 +309,8 @@ public class MeshFileEntry : BaseFileEntry
 
     internal bool IsRwDff => Format == "RW DFF";
     internal bool IsRwBsp => Format == "RW BSP";
-    internal bool IsCol => Format == "COL";
+    internal bool IsCol => Format is "COL" or HavokCollisionFile.DisplayFormat;
+    internal bool IsNavigation => Format == QbNavigationMesh.DisplayFormat;
 
     internal bool IsPakWorldzone => Ps2SubFormat == Ps2SceneSubFormat.PakWorldzone;
 
@@ -310,7 +321,9 @@ public class MeshFileEntry : BaseFileEntry
     ///     measured world-scale role and complete active matrix ownership.
     /// </summary>
     internal bool HasSupportedCollisionOverlayCompanion =>
-        CollisionOverlayResolver.HasSupportedCompanion(Source, FileName, OverlaySourceKind);
+        IsP8Ps3Park
+            ? HasSupportedP8Ps3CollisionOverlay
+            : CollisionOverlayResolver.HasSupportedCompanion(Source, FileName, OverlaySourceKind);
 
     /// <summary>
     ///     The source kind the overlay resolver is asked about. First match wins, so
@@ -408,8 +421,9 @@ public class MeshFileEntry : BaseFileEntry
         // Every GBA character shares the one skater mesh, so the ROM's clips
         // always match the rig; discovery still fails closed on a ROM that
         // carries no model complex.
-        || IsGbaModel
+        || IsHandheldMorphCharacter
         || HasThps4PcShopClips
+        || HasIndexedNdsSkaterClips
         || (IsNdsGeometry && NdsHasClips)
         || HasExactXbxAnimationRig
         || HasAuthoredPspCutAnimationRig;

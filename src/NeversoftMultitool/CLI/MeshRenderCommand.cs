@@ -17,6 +17,8 @@ public static class MeshRenderCommand
     internal const string UnsupportedPlatformMessage =
         "Native mesh rendering requires the Windows build and Direct3D 12. " +
         "The portable build does not support this native capture operation.";
+    internal const string CollisionOverlayRequiresPs3Park =
+        "--collision-overlay requires a native Project 8 PS3 level with a resolved collision surface.";
 
     public static Command Create()
     {
@@ -48,6 +50,8 @@ public static class MeshRenderCommand
         {
             Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.noLevelObjects.Help")
         };
+        var collisionOverlay = MeshExportCliOptions.CreateCollisionOverlayOption();
+        collisionOverlay.Description = CliHelp.Get("UI.OverlayAProvenInlineOrExactOwnerCollisionSurface");
         var destination = new Option<string?>("-o", "--output")
         {
             Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.destination.Help")
@@ -141,6 +145,7 @@ public static class MeshRenderCommand
         command.Options.Add(entry);
         command.Options.Add(level);
         command.Options.Add(noLevelObjects);
+        command.Options.Add(collisionOverlay);
         command.Options.Add(destination);
         command.Options.Add(size);
         command.Options.Add(azimuth);
@@ -151,6 +156,7 @@ public static class MeshRenderCommand
         command.Options.Add(aspect);
         command.Options.Add(fov);
         command.Options.Add(cameraSize);
+        var (yaw, pitch) = MeshRenderPerspective.AddAngleOptions(command);
         command.Options.Add(preset);
         command.Options.Add(texture);
         command.Options.Add(ddx);
@@ -173,6 +179,7 @@ public static class MeshRenderCommand
                 EntryPath = parsed.GetValue(entry),
                 LevelName = parsed.GetValue(level),
                 IncludeLevelObjects = !parsed.GetValue(noLevelObjects),
+                IncludeCollisionOverlay = parsed.GetValue(collisionOverlay),
                 SkaterId = parsed.GetValue(skater),
                 AnimationPath = parsed.GetValue(animation),
                 WorldzoneTime = parsed.GetValue(worldzoneTime),
@@ -185,6 +192,7 @@ public static class MeshRenderCommand
                 CameraAspect = parsed.GetValue(aspect),
                 CameraFov = parsed.GetValue(fov),
                 CameraSize = parsed.GetValue(cameraSize),
+                CameraAngles = (parsed.GetValue(yaw), parsed.GetValue(pitch)),
                 ExplicitElevation = parsed.GetValue(elevation).HasValue,
                 AnimationTimeSeconds = parsed.GetValue(time)
             }, render, output, token)
@@ -198,34 +206,41 @@ public static class MeshRenderCommand
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var isWorldzone = options.IsWorldzone;
-        if (options.WorldzonePixel is not null && !isWorldzone)
-        {
-            await output.WriteLineAsync(CliHelp.Get("CLI.Console.MeshRender.WorldzonePixelOnly")).ConfigureAwait(false);
-            return 1;
-        }
-        if (options.WorldzoneStates.Length > 0 && !isWorldzone)
-        {
-            await output.WriteLineAsync(CliHelp.Get("CLI.Console.MeshRender.WorldzoneStateOnly")).ConfigureAwait(false);
-            return 1;
-        }
-        if (options.SkyBackground && !isWorldzone)
-        {
-            await output.WriteLineAsync(CliHelp.Get("CLI.Console.MeshRender.WorldzoneSkyOnly")).ConfigureAwait(false);
-            return 1;
-        }
-        if (render is null && !isWorldzone)
-        {
-            await output.WriteLineAsync(CliHelp.Format(CliHelp.Catalog,
-                "CLI.Console.MeshRender.NativeMeshRenderingRequiresTheWindows")).ConfigureAwait(false);
-            return 2;
-        }
         var published = 0;
         try
         {
-            Validate(options, cancellationToken);
-            if (isWorldzone)
+            options = ThawWorldzoneNamedInput.Resolve(options, cancellationToken);
+            var isWorldzone = options.IsWorldzone;
+            if (options.WorldzonePixel is not null && !isWorldzone)
             {
+                await output.WriteLineAsync(CliHelp.Get("CLI.Console.MeshRender.WorldzonePixelOnly")).ConfigureAwait(false);
+                return 1;
+            }
+            if (options.WorldzoneStates.Length > 0 && !isWorldzone)
+            {
+                await output.WriteLineAsync(CliHelp.Get("CLI.Console.MeshRender.WorldzoneStateOnly")).ConfigureAwait(false);
+                return 1;
+            }
+            if (options.SkyBackground && !isWorldzone)
+            {
+                await output.WriteLineAsync(CliHelp.Get("CLI.Console.MeshRender.WorldzoneSkyOnly")).ConfigureAwait(false);
+                return 1;
+            }
+            var foundry = isWorldzone ? null : FoundryCaptureCommand.Select(options, cancellationToken);
+            if (render is null && !isWorldzone && foundry is null)
+            {
+                await output.WriteLineAsync(CliHelp.Format(CliHelp.Catalog,
+                    "CLI.Console.MeshRender.NativeMeshRenderingRequiresTheWindows")).ConfigureAwait(false);
+                return 2;
+            }
+
+            if (foundry is not null)
+            {
+                FoundryCaptureCommand.Render(foundry, options, Published, cancellationToken);
+            }
+            else if (isWorldzone)
+            {
+                Validate(options, cancellationToken);
                 await ThawWorldzoneCaptureCommand.RenderAsync(options, Published, output, cancellationToken).ConfigureAwait(false);
                 if (options.WorldzonePixel is not null)
                 {
@@ -234,13 +249,14 @@ public static class MeshRenderCommand
             }
             else
             {
+                Validate(options, cancellationToken);
                 if (options.WorldzoneTime != null)
                 {
                     throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.WorldzoneTimeOnly"));
                 }
                 if (options.HasCamera)
                 {
-                    throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.WorldzoneCameraOnly"));
+                    options = options with { NativeCamera = MeshRenderPerspective.Parse(options) };
                 }
                 await render!(options, Published, cancellationToken).ConfigureAwait(false);
             }
@@ -289,14 +305,23 @@ public static class MeshRenderCommand
 
     internal static void Validate(MeshRenderOptions options, CancellationToken cancellationToken = default)
     {
-        var extension = Path.GetExtension(options.Input);
-        var isNds = extension.Equals(".nds", StringComparison.OrdinalIgnoreCase);
-        var selectsPark = options.LevelName is not null && !IsLevelCartridge(options.Input);
+        if (options.IncludeCollisionOverlay && (options.IsWorldzone || options.SkaterId is not null ||
+            options.AnimationPath is not null || options.TexturePath is not null || options.DdxPath is not null ||
+            options.DdmTexturePath is not null))
+        {
+            throw new ArgumentException(CollisionOverlayRequiresPs3Park, nameof(options));
+        }
+
+        var cartridge = IsLevelCartridge(options.Input);
+        var isNds = cartridge && Path.GetExtension(options.Input).Equals(".nds", StringComparison.OrdinalIgnoreCase);
+        var selectsPark = options.LevelName is not null && !cartridge;
         var existingPark = selectsPark && NamedParkRenderInput.IsCandidate(options.Input, cancellationToken);
         var pspPark = selectsPark && !existingPark && NamedParkRenderInput.IsPspCandidate(options.Input);
         using var handset = selectsPark && !existingPark && !pspPark
             ? DhjLevelCatalog.TryOpen(options.Input, cancellationToken) : null;
-        var isNamedPark = existingPark || pspPark || handset is not null;
+        var ndsFolder = selectsPark && !existingPark && !pspPark && handset is null &&
+            NamedParkRenderInput.IsNdsFolderCandidate(options.Input, cancellationToken);
+        var isNamedPark = existingPark || pspPark || handset is not null || ndsFolder;
         if (options.LevelName is null && options.EntryPath is null && options.SkaterId is null)
         {
             if (NamedParkRenderInput.IsScenePackage(options.Input, cancellationToken) || NamedParkRenderInput.IsThps4Scene(options.Input))
@@ -314,12 +339,12 @@ public static class MeshRenderCommand
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.SelectPark"), nameof(options));
             }
         }
-        if (!options.IncludeLevelObjects && (options.LevelName is null || !isNds && !pspPark))
+        if (!options.IncludeLevelObjects && (options.LevelName is null || !isNds && !ndsFolder && !pspPark))
         {
             throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.LevelObjectsNeedLevel"), nameof(options));
         }
         if (options.LevelName is { } level && (string.IsNullOrWhiteSpace(level) ||
-            (!IsLevelCartridge(options.Input) && !isNamedPark) ||
+            (!cartridge && !isNamedPark) ||
             options.EntryPath is not null || options.SkaterId is not null || options.TexturePath is not null ||
             options.DdxPath is not null || options.DdmTexturePath is not null || options.AnimationPath is not null))
             throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.LevelNeedsCart"), nameof(options));
@@ -331,6 +356,7 @@ public static class MeshRenderCommand
             if (!IsValidSkaterId(id))
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.InvalidSkaterId"), nameof(options));
             hasInstallRoster = SkaterMeshCommand.FindPlayStationRoster(options.Input) is not null ||
+                NgageSkaterCatalog.FindArchivePath(options.Input) is not null ||
                 Thps4Ps2ShopCatalog.FindSourcePath(options.Input) is not null ||
                 Thps4PcSkaterCatalog.FindProfilePath(options.Input) is not null ||
                 ThawXenSkaterCatalog.FindProfilePath(options.Input) is not null ||
@@ -365,16 +391,7 @@ public static class MeshRenderCommand
             if (options.TexturePath is not null || options.DdxPath is not null || options.DdmTexturePath is not null)
                 throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.SkaterOwnsTextures"), nameof(options));
         }
-        if (options.Size is < 16 or > 4096)
-        {
-            throw new ArgumentOutOfRangeException(nameof(options), CliHelp.Format(CliHelp.Catalog,
-                "CLI.Console.MeshRender.SizeMustBeBetween16And"));
-        }
-        if ((options.Azimuth is { } azimuth && !float.IsFinite(azimuth)) || !float.IsFinite(options.Elevation))
-        {
-            throw new ArgumentException(CliHelp.Format(CliHelp.Catalog,
-                "CLI.Console.MeshRender.AzimuthAndElevationMustBeFinite"), nameof(options));
-        }
+        MeshRenderPerspective.ValidateFraming(options);
         if (!string.IsNullOrWhiteSpace(options.Preset) && !options.ObjectReview)
         {
             throw new ArgumentException(CliHelp.Format(CliHelp.Catalog,
@@ -405,7 +422,8 @@ public static class MeshRenderCommand
     }
 
     internal static bool IsLevelCartridge(string path) =>
-        path.EndsWith(".nds", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".gba", StringComparison.OrdinalIgnoreCase);
+        !Directory.Exists(path) && (path.EndsWith(".nds", StringComparison.OrdinalIgnoreCase) ||
+                                   path.EndsWith(".gba", StringComparison.OrdinalIgnoreCase));
 
     internal static bool IsNdsRosterInput(string path, CancellationToken token) =>
         Path.GetExtension(path).Equals(".nds", StringComparison.OrdinalIgnoreCase) ||
@@ -435,6 +453,7 @@ internal sealed record MeshRenderOptions(string Input, string? Output, int Size,
     internal string? EntryPath { get; init; }
     internal string? LevelName { get; init; }
     internal bool IncludeLevelObjects { get; init; } = true;
+    internal bool IncludeCollisionOverlay { get; init; }
     internal string? SkaterId { get; init; }
     internal string? AnimationPath { get; init; }
     internal float? AnimationTimeSeconds { get; init; }
@@ -448,9 +467,12 @@ internal sealed record MeshRenderOptions(string Input, string? Output, int Size,
     internal float? CameraAspect { get; init; }
     internal float? CameraFov { get; init; }
     internal string? CameraSize { get; init; }
+    internal (float? Yaw, float? Pitch) CameraAngles { get; init; }
+    internal MeshRenderPerspective? NativeCamera { get; init; }
     internal bool ExplicitElevation { get; init; }
     internal bool HasCamera => CameraEye != null || CameraTarget != null || CameraUp != null || CameraAspect.HasValue ||
-        CameraFov.HasValue || CameraSize != null;
+        CameraFov.HasValue || CameraSize != null || HasCameraAngles;
+    internal bool HasCameraAngles => CameraAngles.Yaw.HasValue || CameraAngles.Pitch.HasValue;
     internal bool ObjectReview => string.Equals(Preset, "object-review", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Scopes a GBA park's table-index filename to the selected cartridge.</summary>

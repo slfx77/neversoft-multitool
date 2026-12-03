@@ -126,13 +126,14 @@ internal static class MeshConverterTabFileScanner
                 results.Add(row);
             }
             var hasThawLevels = ThawJ2MeLevelCatalog.ContainsScenes(package, ct);
-            if (!(hasThawLevels || P8J2MeFolderLevels.HasSceneInputs(package, ct)) ||
+            if (!(hasThawLevels || HandsetLevelArchiveCatalog.HasSceneInputs(package, ct)) ||
                 sourceOwner.OpenFolderArchive(package, ct, ".jar", ArchiveAssetType.Jar) is not { } jar)
             {
                 continue;
             }
 
-            foreach (var level in p8Levels.ReadPacked(jar, ct))
+            foreach (var level in HandsetLevelArchiveCatalog.ReadEarlyLevels(jar, ct)
+                         .Concat(p8Levels.ReadPacked(jar, ct)))
             {
                 results.Add(J2MeLevelRow(level, inputDir));
             }
@@ -281,7 +282,10 @@ internal static class MeshConverterTabFileScanner
         {
             if (ZodiacLevelCatalog.OpenFolderArchive(path, sourceOwner, ct) is { } archive)
             {
-                AddIfNotNull(results, ZodiacRiderRows.Create(archive, inputDir));
+                foreach (var rider in ZodiacRiderRows.Read(archive, inputDir))
+                {
+                    results.Add(rider);
+                }
                 foreach (var member in ZodiacLevelCatalog.ReadArchive(archive, ct))
                 {
                     results.Add(ZodiacLevelRows.Create(member, inputDir));
@@ -292,8 +296,17 @@ internal static class MeshConverterTabFileScanner
 
         foreach (var path in buckets.NgageArchives)
         {
-            foreach (var source in NgageLevelCatalog.ReadFolderArchive(path, sourceOwner, ct))
-                AddIfNotNull(results, ScanPsxFile(source, source.DisplayName, inputDir, isRegisteredNgageLevel: true));
+            if (sourceOwner.OpenFolderArchive(path, ct, ".dz", ArchiveAssetType.Dtrz) is { } archive)
+            {
+                foreach (var source in NgageLevelCatalog.ReadArchive(archive, ct))
+                {
+                    AddIfNotNull(results, ScanPsxFile(source, source.DisplayName, inputDir, isRegisteredNgageLevel: true));
+                }
+                foreach (var row in NgageSkaterRows.ReadArchive(archive, inputDir, ct))
+                {
+                    results.Add(row);
+                }
+            }
             Report();
         }
 
@@ -334,7 +347,14 @@ internal static class MeshConverterTabFileScanner
 
         Parallel.ForEach(buckets.ColFiles, parallelOptions, file =>
         {
-            AddIfNotNull(results, ScanColFile(new FileSystemAssetSource(file), file, inputDir));
+            AddIfNotNull(results, ScanColFile(new FileSystemAssetSource(file), file, inputDir, ct));
+            Report();
+        });
+
+        Parallel.ForEach(buckets.NavigationFiles, parallelOptions, file =>
+        {
+            AddIfNotNull(results, NavigationMeshRows.TryCreate(new FileSystemAssetSource(file), file,
+                MakeRelativePath(file, inputDir), ct));
             Report();
         });
 
@@ -571,6 +591,18 @@ internal static class MeshConverterTabFileScanner
             workItems.RemoveAll(item => ReferenceEquals(item.Backend, backend) && namedRows.ContainsKey(item.Entry));
             parkRows.AddRange(namedRows.Values);
         }
+        if (backend.Type == ArchiveAssetType.Dtrz)
+        {
+            foreach (var actor in NgageSkaterCatalog.ReadArchive(backend, ct))
+            {
+                if (NgageSkaterRows.Create(actor, "", ct) is not { } row)
+                {
+                    continue;
+                }
+                workItems.RemoveAll(item => ReferenceEquals(item.Backend, backend) && ReferenceEquals(item.Entry, actor.Source.Entry));
+                parkRows.Add(row);
+            }
+        }
 
         var remixRows = PspRemixLevelRows.FromArchive(backend, ct);
         if (remixRows.Count > 0)
@@ -630,7 +662,8 @@ internal static class MeshConverterTabFileScanner
         });
 
         var list = RemoveNestedRwDffCopiesThatMatchRoot(results.ToList(), ct);
-        if (backend.Type == ArchiveAssetType.Nds && backend.FindByPath("vvobj/generated/gob/main.gob") is { } gobEntry &&
+        if (backend.Type == ArchiveAssetType.Nds &&
+            (backend.FindByPath("vvobj/generated/gob/main.gob") ?? backend.FindByPath("gob/mainUS.gob")) is { } gobEntry &&
             children.TryGetValue((backend, gobEntry), out var gob) && gob is not null)
         {
             foreach (var actor in NdsSkaterCatalog.ReadCartridge(backend, sourceOwner, ct, gob))
@@ -708,6 +741,7 @@ internal static class MeshConverterTabFileScanner
         return new MeshFileEntry
         {
             FileName = NdsSetNames.ToStem(display),
+            BrowserName = display,
             FilePath = $"{path}::{level.Name}",
             RelativePath = folder is null ? display : $"{Path.GetRelativePath(folder, container.ArchivePath)}::{display}",
             Format = "DS Level",
@@ -724,7 +758,14 @@ internal static class MeshConverterTabFileScanner
     {
         var source = level.Member;
         var path = source.DisplayName;
-        var relative = folder is null ? path : Path.GetRelativePath(folder, path);
+        var relative = path;
+        if (folder is not null)
+        {
+            relative = source is ArchiveAssetSource packed
+                ? $"{Path.GetRelativePath(folder, packed.Backend.ArchivePath)}::{packed.Entry.FullName}"
+                : Path.GetRelativePath(folder, path);
+        }
+
         var selection = level.MemberSelection is { } key ? $"::{key}" : "";
         return new MeshFileEntry
         {
@@ -798,9 +839,7 @@ internal static class MeshConverterTabFileScanner
             var (backend, package) = pending.Dequeue();
             if (backend.Type == ArchiveAssetType.Jar)
             {
-                parkRows.AddRange(Thps4J2MeLevel2DSource.ReadArchive(backend, ct)
-                    .Concat(ThugGameMidletLevelCatalog.ReadArchive(backend, ct))
-                    .Concat(ThugScreenLevelCatalog.ReadArchive(backend, ct))
+                parkRows.AddRange(HandsetLevelArchiveCatalog.ReadEarlyLevels(backend, ct)
                     .Concat(p8Levels.ReadArchive(backend, ct))
                     .Select(level => J2MeLevelRow(level, null)));
                 if (package is not null)
@@ -808,10 +847,7 @@ internal static class MeshConverterTabFileScanner
             }
             if (backend.Type == ArchiveAssetType.Zodiac)
             {
-                if (ZodiacRiderRows.Create(backend, folder: null) is { } rider)
-                {
-                    parkRows.Add(rider);
-                }
+                parkRows.AddRange(ZodiacRiderRows.Read(backend, folder: null));
                 parkRows.AddRange(ZodiacLevelCatalog.ReadArchive(backend, ct)
                     .Select(member => ZodiacLevelRows.Create(member, "")));
             }
@@ -983,7 +1019,8 @@ internal static class MeshConverterTabFileScanner
             MeshFileKind.Ps2Geom => ScanPs2GeomFile(source, displayPath, rootDir),
             MeshFileKind.XbxScene => ScanXbxSceneFile(
                 source, displayPath, rootDir, pspCutRigMap, pspPakRigMap, preparedData, ct),
-            MeshFileKind.Collision => ScanColFile(source, displayPath, rootDir),
+            MeshFileKind.Collision => ScanColFile(source, displayPath, rootDir, ct),
+            MeshFileKind.Navigation => NavigationMeshRows.TryCreate(source, displayPath, MakeRelativePath(displayPath, rootDir), ct),
             MeshFileKind.RenderWareDff => ScanRwDffFile(source, displayPath, rootDir),
             MeshFileKind.RenderWareBsp => ScanRwBspFile(source, displayPath, rootDir),
             MeshFileKind.Ddm => ScanDdmFile(source, displayPath, rootDir),
@@ -1064,8 +1101,7 @@ internal static class MeshConverterTabFileScanner
                 buckets.Thug2Profiles.Add(file);
                 continue;
             }
-            if (fileName.Equals("qb.pak.psp", StringComparison.OrdinalIgnoreCase) ||
-                fileName.Equals("levels.qb.psp", StringComparison.OrdinalIgnoreCase))
+            if (PspProject8SkaterPortraits.IsInstallMarker(fileName))
             {
                 buckets.PspProject8ActorSources.Add(file);
             }
@@ -1153,6 +1189,9 @@ internal static class MeshConverterTabFileScanner
                     break;
                 case MeshFileKind.Collision:
                     buckets.ColFiles.Add(file);
+                    break;
+                case MeshFileKind.Navigation:
+                    buckets.NavigationFiles.Add(file);
                     break;
                 case MeshFileKind.Ps2Geom:
                     buckets.Ps2GeomFiles.Add(file);
@@ -1384,7 +1423,7 @@ internal static class MeshConverterTabFileScanner
     }
 
     internal static MeshFileEntry? ScanPsxFile(AssetSource source, string displayPath, string rootDir,
-        bool isRegisteredNgageLevel = false)
+        bool isRegisteredNgageLevel = false, string? browserName = null)
     {
         try
         {
@@ -1397,6 +1436,7 @@ internal static class MeshConverterTabFileScanner
             return new MeshFileEntry
             {
                 FileName = source.EntryName,
+                BrowserName = browserName,
                 FilePath = displayPath,
                 RelativePath = MakeRelativePath(displayPath, rootDir),
                 Format = "PSX",
@@ -1474,10 +1514,25 @@ internal static class MeshConverterTabFileScanner
         }
     }
 
-    private static MeshFileEntry? ScanColFile(AssetSource source, string displayPath, string rootDir)
+    private static MeshFileEntry? ScanColFile(AssetSource source, string displayPath, string rootDir, CancellationToken ct)
     {
         try
         {
+            if (HavokCollisionFile.IsName(source.EntryName))
+            {
+                var surfaces = HavokCollisionFile.Read(source, ct);
+                return new MeshFileEntry
+                {
+                    FileName = source.EntryName,
+                    FilePath = displayPath,
+                    RelativePath = MakeRelativePath(displayPath, rootDir),
+                    Format = HavokCollisionFile.DisplayFormat,
+                    ObjectCount = surfaces.Length,
+                    MeshCount = surfaces.Length,
+                    Source = source
+                };
+            }
+
             var data = source.ReadBytes();
             var route = MeshTypeDetector.DetectFromBytes(source.EntryName, data, data.Length);
             if (!route.IsSupported || route.Kind != MeshFileKind.Collision)
@@ -1526,7 +1581,7 @@ internal static class MeshConverterTabFileScanner
                 Source = source
             };
         }
-        catch
+        catch (Exception error) when (error is not OperationCanceledException)
         {
             return null;
         }
@@ -1713,8 +1768,8 @@ internal static class MeshConverterTabFileScanner
             }
             else if (NgcSceneFile.IsNgcScene(data))
             {
-                scene = NgcSceneFile.Parse(data);
-                format = "GameCube (THAW)";
+                scene = NgcSceneFile.Parse(data, out var wii);
+                format = wii ? XbxSceneFormatPolicy.WiiGxFormat : "GameCube (THAW)";
             }
             else if (ThawSceneFile.IsThawScene(data))
             {
@@ -1878,6 +1933,7 @@ internal static class MeshConverterTabFileScanner
     private sealed class MeshScanFileBuckets
     {
         public List<string> ColFiles { get; } = [];
+        public List<string> NavigationFiles { get; } = [];
         public List<string> DdmFiles { get; } = [];
         public HashSet<string> IskinStems { get; } = new(StringComparer.OrdinalIgnoreCase);
         public List<string> PakSceneFiles { get; } = [];

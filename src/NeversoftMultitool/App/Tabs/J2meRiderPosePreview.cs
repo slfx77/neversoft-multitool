@@ -141,6 +141,19 @@ internal sealed class J2meRiderPosePreview
     internal bool CanExport(MeshFileEntry? entry) => _preview.IsLoaded && _playback is null && _displayed is { } displayed &&
         ReferenceEquals(displayed.Selection.Entry, entry) && !displayed.Selection.Token.IsCancellationRequested;
 
+    internal (IJ2meRiderPoseSource Source, int ClipId, bool Mirror, CancellationToken Token)? CaptureClipExport(
+        MeshFileEntry? entry)
+    {
+        if (!_preview.IsLoaded || _playback is not null || _selection is not { Token.IsCancellationRequested: false } selection ||
+            !ReferenceEquals(selection.Entry, entry) || _clip.SelectedItem is not ComboBoxItem { IsEnabled: true, Tag: int clip } ||
+            !J2meRiderClipExporter.CanExport(selection.Rider, clip))
+        {
+            return null;
+        }
+
+        return (selection.Rider, clip, _mirror.IsChecked == true, selection.Token);
+    }
+
     internal async Task SaveDisplayedAsync(MeshFileEntry entry, ScopedWindowWorkflowServices status)
     {
         if (!CanExport(entry) || _displayed is not { } displayed || entry.J2meRider is not { } rider)

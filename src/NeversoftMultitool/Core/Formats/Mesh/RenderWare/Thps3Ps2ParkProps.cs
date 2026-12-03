@@ -6,7 +6,11 @@ using Key = NeversoftMultitool.Core.QbKey.QbKey;
 namespace NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 
 /// <summary>One rigid clump with its QB placement in BSP coordinates. The original atomic frame remains local.</summary>
-internal sealed record Thps3Ps2ParkProp(string Name, uint NameChecksum, Matrix4x4 Placement, RwDffClump Clump);
+internal sealed record Thps3Ps2ParkProp(string Name, uint NameChecksum, Matrix4x4 Placement, RwDffClump Clump)
+{
+    /// <summary>The original QB slot list, empty if omitted and null if the declared value is unreadable.</summary>
+    internal IReadOnlyList<int>? IgnoredLights { get; init; }
+}
 
 /// <summary>Joins Foundry's ordinary single-player startup bouncy objects to exact clump catalog keys.</summary>
 internal static class Thps3Ps2ParkProps
@@ -43,7 +47,10 @@ internal static class Thps3Ps2ParkProps
                 token.ThrowIfCancellationRequested();
                 if (clumps.TryGetValue(key, out var clump))
                 {
-                    result.Add(new Thps3Ps2ParkProp(node.Name, key, node.Placement, clump));
+                    result.Add(new Thps3Ps2ParkProp(node.Name, key, node.Placement, clump)
+                    {
+                        IgnoredLights = node.IgnoredLights
+                    });
                 }
             }
             return result;
@@ -54,9 +61,10 @@ internal static class Thps3Ps2ParkProps
         }
     }
 
-    private static Dictionary<uint, (string Name, Matrix4x4 Placement)> ReadNodes(Thps3ProQb script, CancellationToken token)
+    private static Dictionary<uint, (string Name, Matrix4x4 Placement, IReadOnlyList<int>? IgnoredLights)> ReadNodes(
+        Thps3ProQb script, CancellationToken token)
     {
-        var wanted = new Dictionary<uint, (string, Matrix4x4)>();
+        var wanted = new Dictionary<uint, (string, Matrix4x4, IReadOnlyList<int>?)>();
         var allNames = new HashSet<uint>();
         foreach (var node in script.RequireGlobal("NodeArray").Elements())
         {
@@ -86,8 +94,33 @@ internal static class Thps3Ps2ParkProps
             }
             var placement = Matrix4x4.CreateRotationY(angles.Y) *
                             Matrix4x4.CreateTranslation(position.X, position.Y, -position.Z);
-            wanted.Add(name.Key, (name.Name, placement));
+            wanted.Add(name.Key, (name.Name, placement, ReadIgnoredLights(node, token)));
         }
         return wanted;
+    }
+
+    private static IReadOnlyList<int>? ReadIgnoredLights(Thps3ProQb.Value node, CancellationToken token)
+    {
+        try
+        {
+            if (node.Field("IgnoredLights") is not { } array)
+            {
+                return [];
+            }
+
+            var slots = new List<int>();
+            foreach (var slot in array.Elements())
+            {
+                token.ThrowIfCancellationRequested();
+                slots.Add(slot.Integer);
+            }
+            return slots.AsReadOnly();
+        }
+        catch (InvalidDataException)
+        {
+            // Editable geometry only needs the clump placement. Keep a malformed light selection
+            // distinguishable from the omitted field so a renderer can decline its lighting.
+            return null;
+        }
     }
 }

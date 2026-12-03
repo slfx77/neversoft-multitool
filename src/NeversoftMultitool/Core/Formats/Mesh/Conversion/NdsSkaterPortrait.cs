@@ -7,15 +7,22 @@ using Slfx77.Multitool.Core.Presentation;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Frames the isolated head draw in American Sk8land's player selection pose.</summary>
+/// <summary>Frames the isolated head draw in the player's selection pose.</summary>
 internal sealed record NdsSkaterPortrait(int MeshIndex, Vector3 Forward)
 {
-    internal static NdsSkaterPortrait? FromBody(NdsGxInterpreter interpreter)
+    internal static NdsSkaterPortrait? FromBody(NdsGxInterpreter interpreter) => FromDraws(interpreter, 3);
+
+    internal static NdsSkaterPortrait? FromHead(NdsGxInterpreter interpreter) => FromDraws(interpreter, 1);
+
+    private static NdsSkaterPortrait? FromDraws(NdsGxInterpreter interpreter, int expectedDraws)
     {
         // Each retail player body has independently textured legs, torso and head. Their material
         // order differs by skater. The head draw's lowest vertex is highest in the selection pose.
         var draws = interpreter.Groups.Where(group => group.Indices.Count > 0).ToArray();
-        if (draws.Length != 3) return null;
+        if (draws.Length != expectedDraws)
+        {
+            return null;
+        }
         var head = draws.MaxBy(group => group.Vertices.Min(vertex => vertex.Position.Z))!;
         // Some collars use the neck joint. The head joint supplies the majority of the face draw.
         var joint = head.Vertices.GroupBy(vertex => vertex.Matrix).MaxBy(group => group.Count());

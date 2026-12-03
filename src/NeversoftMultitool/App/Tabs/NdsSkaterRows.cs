@@ -19,7 +19,7 @@ internal static class NdsSkaterRows
             Format = "DS Skater",
             Source = actor.Source,
             NdsSkater = actor,
-            ObjectCount = 2,
+            ObjectCount = actor.UncompressedParts?.Count ?? 2,
             MeshCount = 0,
             IsChecked = false
         };

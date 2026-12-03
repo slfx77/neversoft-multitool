@@ -1,7 +1,11 @@
+using System.Buffers.Binary;
 using System.Numerics;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Nds;
+using NeversoftMultitool.Core.Formats.Texture.Nds;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Core.Models;
 using ModelDocument = NeversoftMultitool.Core.Formats.Mesh.Conversion.ModelDocument;
 
@@ -9,6 +13,42 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Nds;
 
 public sealed class NdsLevelSceneAdapterTests
 {
+    [Fact]
+    public void ModelTextureUsesTheBankColorZeroFlagAndKeepsNonzeroPaletteColors()
+    {
+        var header = new byte[NdsGeometryFile.HeaderSize];
+        BinaryPrimitives.WriteUInt32LittleEndian(header, 4);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(60), NdsGeometryFile.HeaderSize);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(72), NdsGeometryFile.HeaderSize);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(76), NdsGeometryFile.HeaderSize - 76);
+        Assert.True(NdsGeometryFile.TryParse(header, out var geometry));
+
+        const uint palette16 = (uint)NdsTextureFormat.Palette16 << 26;
+        var group = new NdsGeometryGroup { Material = new NdsMaterialKey(palette16, 0, 0x001F00C0, 0) };
+        group.Vertices.AddRange([
+            new(Vector3.Zero, Vector4.One, Vector2.Zero),
+            new(Vector3.UnitX, Vector4.One, Vector2.UnitX),
+            new(Vector3.UnitY, Vector4.One, Vector2.UnitY)
+        ]);
+        group.Indices.AddRange([0, 1, 2]);
+        var texels = new byte[32];
+        texels[0] = 0x10;
+        var entry = new NdsTextureEntry(1, texels.Length, palette16 | 1u << 29,
+            NdsTextureFormat.Palette16, 8, 8, true, [0x7C1F, 0x7C1F]);
+        var textures = new NdsTextureSource([entry], id => id == entry.PixelId ? texels : null);
+        var native = new NdsLevelNativeSource(1);
+        var document = ModelDocument.CreateNative("park", ModelSourceKind.NdsLevel, native);
+        document.NativeMetadata.Add(new NdsLevelCompositionMetadata(native.SetId));
+
+        NdsGeometryWriter.PopulateNdsGeometry(document, geometry, [group], textures);
+        var token = TestContext.Current.CancellationToken;
+        Assert.True(NdsLevelSceneAdapter.TryAdapt(document, "cart", out var scene, out var reason, token), reason);
+        Assert.Equal(SceneAlphaMode.Mask, Assert.Single(scene.Materials).AlphaMode);
+        using var pixels = Image.Load<Rgba32>(Assert.Single(scene.Images).CopyContent());
+        Assert.Equal(new Rgba32(255, 0, 255, 0), pixels[0, 0]);
+        Assert.Equal(new Rgba32(255, 0, 255, 255), pixels[1, 0]);
+    }
+
     [Fact]
     public void KeepsTerrainSkySamplerAndOppositeCullingInTheOwnedScene()
     {

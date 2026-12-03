@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Diagnostics;
 using System.Globalization;
+using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats.Video;
 using Spectre.Console;
 using NeversoftMultitool.Core.Formats;
@@ -43,11 +44,17 @@ public static class SfdCommand
             Description = CliHelp.Get("CLI.Help.SfdCommand.Create.verboseOption.Help")
         };
 
+        var entryOption = new Option<string?>("--entry")
+        {
+            Description = CliHelp.Get("CLI.Help.SfdCommand.Create.entryOption.Help")
+        };
+
         var command = new Command("sfd",
             CliHelp.Get("CLI.Help.SfdCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
+        command.Options.Add(entryOption);
 
         var retirement = new VideoCommandRetirement(PendingRetirementDataKey);
         command.SetAction((parseResult, cancellationToken) => retirement.InvokeAsync(() =>
@@ -55,7 +62,8 @@ public static class SfdCommand
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption)!;
             var verbose = parseResult.GetValue(verboseOption);
-            return ExecuteCore(input, output, verbose, convertOverride, probeOverride, catalog, cancellationToken);
+            return ExecuteCore(input, output, verbose, convertOverride, probeOverride, catalog,
+                parseResult.GetValue(entryOption), cancellationToken);
         }, cancellationToken));
 
         return command;
@@ -77,7 +85,7 @@ public static class SfdCommand
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return ExecuteCore(input, output, verbose, convertOverride, null, CliHelp.Catalog, cancellationToken);
+        return ExecuteCore(input, output, verbose, convertOverride, null, CliHelp.Catalog, null, cancellationToken);
     }
 
     /// <summary>Preserves existing batch execution and includes verbose metadata callbacks inside the retirement boundary.</summary>
@@ -87,14 +95,38 @@ public static class SfdCommand
     /// <param name="convertOverride">Optional existing converter seam.</param>
     /// <param name="probeOverride">Optional completed-item probe seam; no format or playback policy is changed.</param>
     /// <param name="catalog">The human-output catalog captured when this command was constructed.</param>
+    /// <param name="entryPath">An exact Nintendo DS cartridge-relative Bink path, when selected.</param>
     /// <param name="cancellationToken">The exact invocation token checked before admission and after execution.</param>
     /// <returns>The original empty/success/failure exit convention.</returns>
     private static int ExecuteCore(string input, string output, bool verbose,
         Func<string, string, CancellationToken, SfdConvertResult>? convertOverride,
         Func<string, CancellationToken, SfdProbeResult?>? probeOverride, IStringCatalog catalog,
-        CancellationToken cancellationToken)
+        string? entryPath, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+
+        if (entryPath is not null || OrdinalFileName.HasExtension(input, ".nds") && File.Exists(input))
+        {
+            var cartridgeTimer = Stopwatch.StartNew();
+            var batch = SfdDsBinkInput.Export(input, entryPath, output, convertOverride, catalog,
+                ReportCartridgeMovie, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (batch.ErrorMessage is { } error)
+            {
+                WriteMessage("CLI.Video.Sfd.EntryFailed", Markup.Escape(error));
+                return 1;
+            }
+            if (batch.Found == 0)
+            {
+                WriteMessage("CLI.Video.Sfd.CartridgeNoFiles");
+                return 0;
+            }
+
+            var failures = batch.Found - batch.Converted;
+            WriteMessage(failures == 0 ? "CLI.Video.ConvertedSummary" : "CLI.Video.ConvertedFailedSummary",
+                batch.Converted, batch.Found, cartridgeTimer.Elapsed.TotalSeconds, failures);
+            return failures == 0 ? 0 : 1;
+        }
 
         if (!Directory.Exists(input))
         {
@@ -199,6 +231,22 @@ public static class SfdCommand
 
         cancellationToken.ThrowIfCancellationRequested();
         return totalFailed > 0 ? 1 : 0;
+
+        void ReportCartridgeMovie(string path, SfdConvertResult result)
+        {
+            if (result.Success)
+            {
+                if (verbose)
+                {
+                    WriteMessage("CLI.Video.Sfd.EntryConverted", Markup.Escape(entryPath ?? path));
+                }
+            }
+            else if (entryPath is not null || verbose)
+            {
+                WriteMessage("CLI.Video.Sfd.EntryFailed",
+                    Markup.Escape(result.ErrorMessage ?? catalog.GetString("CLI.Video.ConversionFailed")));
+            }
+        }
 
         string FormatMessage(string key, params object?[] arguments) =>
             string.Format(CultureInfo.CurrentCulture, catalog.GetString(key), arguments);

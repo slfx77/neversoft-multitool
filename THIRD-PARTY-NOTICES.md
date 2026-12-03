@@ -149,7 +149,7 @@ shared declarations saw one line of the old interpreter, the one that formats th
 register, and the new code uses a different label. The working descriptions and interface contract were
 retained locally. This notice and commit `0a71c71f` retain the method, exposure and source boundary in the
 repository. That revision built without errors. Its focused GS dump and PS2 texture tests recorded
-295 passed, 0 failed, and 33 skipped.
+317 passed, 0 failed, and 33 skipped.
 
 The replacement files are covered by the project's 0BSD grant like the rest of the source. The earlier
 files remain in the repository's history up to commit `84c4fd4d`; the earlier notice applies to those
@@ -161,3 +161,12 @@ format includes no PCSX2 code.
 
 This section records how the code was made. It is not legal advice and does not by itself qualify a
 distribution.
+
+## PS2 GS framebuffer cache replacement in December 2026
+
+`GsFramebufferStore.cs` replaces `GsRenderTargetCache.cs`, whose implementation origin remained
+unresolved in the ownership review. The replacement author worked from a description of the cache's
+observable behavior and NMT's existing callers and tests, without reading the prior implementation
+or PCSX2 source. A standalone component check matched the previous NMT binary on 12 deterministic
+scenes covering surface reads, scanout alpha, and framebuffer sampling. The new file carries the
+project's 0BSD license. Application build and retail capture verification are pending.

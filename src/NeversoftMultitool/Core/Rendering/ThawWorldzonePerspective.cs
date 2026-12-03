@@ -30,9 +30,22 @@ internal sealed class ThawWorldzonePerspective
 
     internal ThawWorldzonePerspective(Vector3 eye, Vector3 target, float verticalFov, int width, int height,
         float near = 1, Vector3? upHint = null, float? projectionAspect = null)
+        : this(eye, (target - eye, upHint), verticalFov, width, height, near, projectionAspect)
     {
-        var direction = target - eye;
-        if (!float.IsFinite(direction.LengthSquared()) || direction.LengthSquared() <= 0)
+    }
+
+    internal ThawWorldzonePerspective(ViewPose pose, float? projectionAspect = null)
+        : this(pose.Eye, GetOrientation(pose), pose.FovDegrees, pose.Width, pose.Height, 1, projectionAspect)
+    {
+    }
+
+    private ThawWorldzonePerspective(Vector3 eye, (Vector3 Direction, Vector3? UpHint) orientation,
+        float verticalFov, int width, int height, float near, float? projectionAspect)
+    {
+        var (direction, upHint) = orientation;
+        var directionLengthSquared = direction.LengthSquared();
+        if (!float.IsFinite(eye.X) || !float.IsFinite(eye.Y) || !float.IsFinite(eye.Z) ||
+            !float.IsFinite(directionLengthSquared) || directionLengthSquared <= 0)
         {
             throw new ArgumentException("Camera eye and target must be finite and distinct.");
         }
@@ -70,6 +83,12 @@ internal sealed class ThawWorldzonePerspective
 
     internal int Width { get; }
     internal int Height { get; }
+
+    private static (Vector3 Direction, Vector3 UpHint) GetOrientation(ViewPose pose)
+    {
+        var (_, up, forward) = pose.GetBasis();
+        return (forward, up);
+    }
 
     private static Vector3 FindRight(Vector3 forward, Vector3? upHint)
     {
@@ -120,6 +139,14 @@ internal sealed class ThawWorldzonePerspective
     internal void Draw(ThawWorldzoneFrame frame, Ps2WorldzonePreparedDraw draw, ThawWorldzonePlacement placement,
         Ps2WorldzoneVertexColour tint, float coordinateScale, ThawWorldzoneFragment shader, GsTexture? texture, bool gouraud,
         CancellationToken token, ThawWorldzoneFogProjection? fog = null, Vector2 uvOffset = default)
+        => EmitTriangles(draw, placement, tint, coordinateScale, gouraud,
+            new ThawWorldzoneRasterTarget(frame, shader, texture, gouraud), token, fog, uvOffset);
+
+    /// <summary>Emits the projected 1/16-pixel geometry for one ordered draw without retaining a triangle buffer.</summary>
+    internal void EmitTriangles<TTarget>(Ps2WorldzonePreparedDraw draw, ThawWorldzonePlacement placement,
+        Ps2WorldzoneVertexColour tint, float coordinateScale, bool gouraud, TTarget target,
+        CancellationToken token, ThawWorldzoneFogProjection? fog = null, Vector2 uvOffset = default)
+        where TTarget : IThawWorldzoneTriangleTarget
     {
         var vertices = draw.Vertices.Span;
         // SetupAsSky applies this basis scale after decoding the VU's fixed-point coordinates.
@@ -165,8 +192,8 @@ internal sealed class ThawWorldzonePerspective
                 {
                     continue;
                 }
-                DrawTriangle(frame, scratch[indices[i]], scratch[indices[i + 1]], scratch[kick],
-                    shader, texture, gouraud, depthTag, token, fog);
+                EmitTriangle(i / 3, scratch[indices[i]], scratch[indices[i + 1]], scratch[kick],
+                    gouraud, depthTag, target, token, fog);
             }
         }
         finally
@@ -175,10 +202,16 @@ internal sealed class ThawWorldzonePerspective
         }
     }
 
-    // Clipping in camera space also bounds the rasterizer's fixed-point edge arithmetic at the viewport.
     internal void DrawTriangle(ThawWorldzoneFrame frame, ClipVertex a, ClipVertex b, ClipVertex c,
         ThawWorldzoneFragment shader, GsTexture? texture, bool gouraud, float depthTag, CancellationToken token,
         ThawWorldzoneFogProjection? fog = null)
+        => EmitTriangle(0, a, b, c, gouraud, depthTag,
+            new ThawWorldzoneRasterTarget(frame, shader, texture, gouraud), token, fog);
+
+    // Clipping in camera space also bounds the rasterizer's fixed-point edge arithmetic at the viewport.
+    internal void EmitTriangle<TTarget>(int sourceTriangleIndex, ClipVertex a, ClipVertex b, ClipVertex c,
+        bool gouraud, float depthTag, TTarget target, CancellationToken token, ThawWorldzoneFogProjection? fog = null)
+        where TTarget : IThawWorldzoneTriangleTarget
     {
         var flagsA = Flags(a, fog);
         var flagsB = Flags(b, fog);
@@ -199,8 +232,8 @@ internal sealed class ThawWorldzonePerspective
         var depthNumerator = _worldDepthNumerator + depthTag * RetailTagScale;
         if (planes == 0)
         {
-            frame.DrawTriangle(Project(a, depthNumerator), Project(b, depthNumerator), Project(c, depthNumerator),
-                shader, texture, gouraud, token);
+            target.Emit(sourceTriangleIndex, Project(a, depthNumerator), Project(b, depthNumerator),
+                Project(c, depthNumerator), token);
             return;
         }
         const int capacity = 3 + SkyPlaneCount;
@@ -237,8 +270,7 @@ internal sealed class ThawWorldzonePerspective
         for (var i = 2; i < count; i++)
         {
             var current = Project(vertices[start + i], depthNumerator);
-            frame.DrawTriangle(first, previous, gouraud ? current : current with { Color = c.Color },
-                shader, texture, gouraud, token);
+            target.Emit(sourceTriangleIndex, first, previous, gouraud ? current : current with { Color = c.Color }, token);
             previous = current;
         }
     }
@@ -317,4 +349,18 @@ internal sealed class ThawWorldzonePerspective
     }
 
     internal readonly record struct ClipVertex(Vector3 Position, Vector2 UV, Vector4 Color, float Fog = 255);
+}
+
+/// <summary>Consumes projected triangles with their ordinal in the prepared leaf's index list.</summary>
+/// <remarks>Every triangle in a clipped fan retains the same source ordinal.</remarks>
+internal interface IThawWorldzoneTriangleTarget
+{
+    void Emit(int sourceTriangleIndex, ThawRasterVertex a, ThawRasterVertex b, ThawRasterVertex c, CancellationToken token);
+}
+
+internal readonly struct ThawWorldzoneRasterTarget(
+    ThawWorldzoneFrame frame, ThawWorldzoneFragment shader, GsTexture? texture, bool gouraud) : IThawWorldzoneTriangleTarget
+{
+    public void Emit(int sourceTriangleIndex, ThawRasterVertex a, ThawRasterVertex b, ThawRasterVertex c,
+        CancellationToken token) => frame.DrawTriangle(a, b, c, shader, texture, gouraud, token, sourceTriangleIndex);
 }

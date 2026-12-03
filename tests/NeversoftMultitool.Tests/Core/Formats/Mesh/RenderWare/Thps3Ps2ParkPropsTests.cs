@@ -24,6 +24,7 @@ public sealed class Thps3Ps2ParkPropsTests(TestPaths paths)
         {
             Assert.Equal(Key.HashLower(prop.Name), prop.NameChecksum);
             Assert.Equal(prop.NameChecksum, prop.Clump.FreshPs2Metadata?.CatalogKey);
+            Assert.Equal([0, 1], prop.IgnoredLights);
             Assert.Null(Assert.Single(prop.Clump.Atomics).SkinData);
             Assert.NotEmpty(Assert.Single(prop.Clump.Geometries).Triangles);
         });

@@ -170,9 +170,31 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
         {
             _preparingSources.Add(source);
             source.ValidateScanSource(path, directory: !archive);
-            var entries = await Task.Run(() => archive
-                ? MeshConverterTabFileScanner.ScanOwnedArchive(path, source, progress, token)
-                : MeshConverterTabFileScanner.ScanDirectory(path, source, progress, token), token);
+            var entries = await Task.Run(() =>
+            {
+                var scanned = archive
+                    ? MeshConverterTabFileScanner.ScanOwnedArchive(path, source, progress, token)
+                    : MeshConverterTabFileScanner.ScanDirectory(path, source, progress, token);
+                try
+                {
+                    foreach (var entry in scanned.Where(static entry => entry.IsP8Ps3Park))
+                    {
+                        entry.HasSupportedP8Ps3CollisionOverlay =
+                            P8Ps3HavokLevelCollision.HasSupportedCompanion(entry.Source, token);
+                    }
+                }
+                catch (Exception failure)
+                {
+                    if (DdxCompanionTextureCache.GetRetirement(failure) is { } pending)
+                    {
+                        source.RetainFailedInput(pending);
+                    }
+
+                    throw;
+                }
+
+                return scanned;
+            }, token);
             token.ThrowIfCancellationRequested();
             source.CompleteScan();
             foreach (var entry in entries)

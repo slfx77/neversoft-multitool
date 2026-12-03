@@ -94,6 +94,11 @@ internal sealed class Thps4Ps2ShopSources
         {
             return null;
         }
+        if (Names.Equals(Path.GetFileName(path), "pre") && Directory.GetParent(path) is { } parent
+            && Names.Equals(parent.Name, "SKATE4"))
+        {
+            return FindNonEmptyFile(path, "qb.pre");
+        }
         var data = Names.Equals(Path.GetFileName(path), "SKATE4") ? path :
             FindDirectory(path, "SKATE4");
         if (data is not null)

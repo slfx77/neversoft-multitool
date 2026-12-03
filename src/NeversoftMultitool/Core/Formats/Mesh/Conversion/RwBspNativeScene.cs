@@ -2,29 +2,59 @@ using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Presentation;
 using SharedDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Original Foundry WORLD draws, with the complete GS material program retained alongside each scene material.</summary>
+/// <summary>Original Foundry WORLD draws and GS material programs in source order.</summary>
 internal sealed class RwBspNativeScene
 {
     private static readonly SceneAlphaTest WorldAlphaTest = new(SceneCompareFunction.Greater, 0, rawReference: 0);
     private static readonly SceneDrawOrder WorldDrawOrder = new(0, SceneDrawSort.Authored);
+    private readonly RwBspStaticVisibility _visibility;
+    private readonly (string Name, string DisplayName, string SourceIdentity) _identity;
 
-    private RwBspNativeScene(SharedDocument scene, List<RwBspDrawBatch> batches,
-        IReadOnlyList<RwBspMaterialProgram> materials)
+    private RwBspNativeScene((string Name, string DisplayName, string SourceIdentity) identity, List<RwBspDrawBatch> batches,
+        IReadOnlyList<RwBspMaterialProgram> materials, RwBspStaticVisibility visibility, RwBspGsDepth depth,
+        IReadOnlyList<RwBspStartupDraw> startupDraws)
     {
-        Scene = scene;
+        _identity = identity;
         Batches = batches.AsReadOnly();
         Materials = materials;
+        StartupDraws = startupDraws;
+        _visibility = visibility;
+        Depth = depth;
     }
 
-    internal SharedDocument Scene { get; }
-    /// <summary>One sector/BinMesh command per primitive in the sole scene mesh, in original source submission order.</summary>
+    /// <summary>One sector/BinMesh command per draw, in original source submission order.</summary>
     internal IReadOnlyList<RwBspDrawBatch> Batches { get; }
     /// <summary>Exact AF01 state in material index order, with every program qualified for the WORLD pipeline.</summary>
     internal IReadOnlyList<RwBspMaterialProgram> Materials { get; }
+    internal IReadOnlyList<RwBspStartupDraw> StartupDraws { get; }
+    internal RwBspGsDepth Depth { get; }
+
+    /// <summary>Indices into the prepared mesh for one camera in the original WORLD coordinates.</summary>
+    internal IReadOnlyList<int> VisiblePrimitiveIndices(CameraFrame camera, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(camera);
+        return VisiblePrimitiveIndices(camera.ViewProjection, token);
+    }
+
+    internal IReadOnlyList<int> VisiblePrimitiveIndices(Matrix4x4 viewProjection, CancellationToken token)
+    {
+        var visibleSectors = _visibility.VisibleSectors(viewProjection, token).ToHashSet();
+        var indices = new List<int>();
+        // The chain always calls its visible leaves in source order. Filtering the full material flush
+        // therefore preserves both material phases and sector FIFO without rebuilding the uploaded mesh.
+        for (var index = 0; index < Batches.Count; index++)
+        {
+            if (visibleSectors.Contains(Batches[index].SectorIndex))
+                indices.Add(index);
+        }
+
+        return indices.AsReadOnly();
+    }
 
     internal static bool TryPrepare(ModelDocument document, string sourceIdentity,
         [NotNullWhen(true)] out RwBspNativeScene? prepared, out string? reason, CancellationToken token)
@@ -45,36 +75,47 @@ internal sealed class RwBspNativeScene
             reason = "The original Foundry sector callback order is unavailable.";
             return false;
         }
+
+        if (RwBspGsDepth.FromFoundryClipDistances(level.ClipDistances) is not { } depth)
+        {
+            reason = "The original Foundry camera's 16-bit depth projection requires the scripted clipping distances.";
+            return false;
+        }
+
         try
         {
             var buckets = source.LoadedDraws ?? source.PrepareDrawGeometry(token)
                 .OrderVisibleSectors(Enumerable.Range(0, visibility.SectorCount), token);
             var programs = RwBspMaterialProgram.Prepare(source, token);
-            var textures = new RwBspSceneTextures();
-            var materials = new SceneMaterial[programs.Count];
-            for (var i = 0; i < programs.Count; i++)
+            foreach (var program in programs)
             {
                 token.ThrowIfCancellationRequested();
-                materials[i] = MakeMaterial(programs[i], textures, token);
+                if (program.UnsupportedReason is not null || program.Queue is null)
+                    throw new InvalidDataException(program.UnsupportedReason ?? $"Missing WORLD draw state at material {program.MaterialIndex}.");
             }
             var batches = new List<RwBspDrawBatch>();
-            var primitives = new List<ScenePrimitive>();
+            var validatedSectors = new HashSet<int>();
             foreach (var bucket in buckets)
             {
                 foreach (var batch in bucket.Batches)
                 {
+                    token.ThrowIfCancellationRequested();
                     if (batch.TriangleCorners.IsEmpty)
                         throw new InvalidDataException($"Foundry sector {batch.SectorIndex}, batch {batch.BatchIndex} has no drawable triangles.");
-                    primitives.Add(RwBspScenePrimitive.Create(batch, token));
+                    if (validatedSectors.Add(batch.SectorIndex))
+                    {
+                        if (!batch.Sector.UsesDefaultMaterialPipeline || batch.Sector.MatListWindowBase != 0)
+                            throw new InvalidDataException($"Foundry sector {batch.SectorIndex} uses an unsupported material pipeline.");
+                        RwBspScenePrimitive.ValidateChannels(batch);
+                    }
                     batches.Add(batch);
                 }
             }
-            var scene = new SharedDocument("BSP", document.Name, [new SceneDefinition(level.DisplayName, [0])],
-                [new SceneNode(level.DisplayName, Matrix4x4.Identity, meshIndex: 0)],
-                [new SceneMesh(level.DisplayName, primitives)], materials, textures.Images, textures.Samplers,
-                sourceIdentity: sourceIdentity);
-            SceneValidation.ValidateStructure(scene, token);
-            prepared = new RwBspNativeScene(scene, batches, programs);
+            if (batches.Count == 0)
+                throw new InvalidDataException("The selected Foundry WORLD has no drawable batches.");
+
+            prepared = new RwBspNativeScene((document.Name, level.DisplayName, sourceIdentity), batches, programs,
+                visibility, depth, RwBspStartupDraw.Prepare(source, token));
             reason = null;
             return true;
         }
@@ -85,12 +126,26 @@ internal sealed class RwBspNativeScene
         }
     }
 
+    /// <summary>Copies the original vertex streams into a Shared inspection document on request.</summary>
+    internal SharedDocument BuildInspectionScene(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var textures = new RwBspSceneTextures();
+        var materials = Materials.Select(program => MakeMaterial(program, textures, token)).ToArray();
+        var primitives = Batches.Select(batch => RwBspScenePrimitive.Create(batch, token)).ToArray();
+        var (name, display, identity) = _identity;
+        var scene = new SharedDocument("BSP", name, [new SceneDefinition(display, [0])],
+            [new SceneNode(display, Matrix4x4.Identity, meshIndex: 0)],
+            [new SceneMesh(display, primitives)], materials, textures.Images, textures.Samplers,
+            sourceIdentity: identity);
+        SceneValidation.ValidateStructure(scene, token);
+        return scene;
+    }
+
     private static SceneMaterial MakeMaterial(RwBspMaterialProgram program, RwBspSceneTextures textures, CancellationToken token)
     {
-        if (program.UnsupportedReason is not null || program.Queue is not { } queue)
-        {
-            throw new InvalidDataException(program.UnsupportedReason ?? $"Missing WORLD draw state at material {program.MaterialIndex}.");
-        }
+        token.ThrowIfCancellationRequested();
+        var queue = program.Queue!;
         var original = program.Material;
         // The portable alpha classification cannot represent the original integer GS blend equation.
         var alpha = program.Rgb switch

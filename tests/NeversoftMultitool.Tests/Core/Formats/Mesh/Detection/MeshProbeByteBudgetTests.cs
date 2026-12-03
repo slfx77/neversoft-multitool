@@ -65,7 +65,7 @@ public class MeshProbeByteBudgetTests(TestPaths paths)
     [InlineData("a.skin.ngc")]
     [InlineData("a.mdl.ngc")]
     [InlineData("a.scn.ngc")]
-    public void NgcSceneBudget_CoversTheCompletePayloadNeededToRejectWiiLayouts(string fileName)
+    public void NgcSceneBudget_CoversTheCompletePayloadNeededToDistinguishGxLayouts(string fileName)
     {
         Assert.Equal(int.MaxValue, MeshTypeDetector.GetProbeByteBudget(fileName));
     }
@@ -174,24 +174,40 @@ public class MeshProbeByteBudgetTests(TestPaths paths)
         {
             var route = MeshTypeDetector.Detect(file);
             Assert.True(route.IsSupported, $"{file}: {route.UnsupportedReason}");
+            Assert.Equal(MeshFileKind.XbxScene, route.Kind);
+            Assert.Equal("GameCube Scene (THAW layout)", route.DisplayFormat);
         });
     }
 
     [CorpusTheory]
-    [InlineData("Tony Hawk's Downhill Jam (2006-11-19, Wii - Final)", 392, 11)]
-    [InlineData("Tony Hawk's Proving Ground (2007-10-16, Wii - Final)", 1199, 56)]
-    public void WiiSentinelScenes_AreAcceptedOnlyWhenTheThawLayoutIsActuallyCompatible(
+    [InlineData("Tony Hawk's Downhill Jam (2006-11-19, Wii - Final)", 392, 382)]
+    [InlineData("Tony Hawk's Proving Ground (2007-10-16, Wii - Final)", 1199, 1165)]
+    public void WiiSentinelScenes_RouteThroughTheirValidatedGxLayout(
         string build,
         int expectedFiles,
-        int expectedCompatible)
+        int expectedWiiLayout)
     {
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
         var files = FindNgcScenes(build);
         Assert.Equal(expectedFiles, files.Length);
 
-        var supported = files.Count(file => MeshTypeDetector.Detect(file).IsSupported);
+        var wiiLayoutCount = 0;
+        foreach (var file in files)
+        {
+            var route = MeshTypeDetector.Detect(file);
+            Assert.True(route.IsSupported, $"{file}: {route.UnsupportedReason}");
+            Assert.Equal(MeshFileKind.XbxScene, route.Kind);
+            if (route.DisplayFormat == "Wii Scene (GX layout)")
+            {
+                wiiLayoutCount++;
+            }
+            else
+            {
+                Assert.Equal("GameCube Scene (THAW layout)", route.DisplayFormat);
+            }
+        }
 
-        Assert.Equal(expectedCompatible, supported);
+        Assert.Equal(expectedWiiLayout, wiiLayoutCount);
     }
 
     private string[] FindNgcScenes(string build)

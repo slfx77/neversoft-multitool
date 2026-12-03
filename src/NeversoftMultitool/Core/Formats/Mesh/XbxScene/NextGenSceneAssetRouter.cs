@@ -71,7 +71,7 @@ internal static class NextGenSceneAssetRouter
             return new NextGenSceneAssetRoute(scene, "PS3 (Project 8 park)", false, false, false)
             {
                 P8Ps3ParkName = park.ParkName,
-                P8Ps3ParkTextures = loadParkTextures ? NextGenSkinTextures.FromPark(park, cancellationToken) : null
+                P8Ps3ParkTextures = loadParkTextures ? park.LoadTextures(scene, cancellationToken) : null
             };
         }
         using var region = ProvingGroundPs3ParkSource.TryOpen(source, cancellationToken);

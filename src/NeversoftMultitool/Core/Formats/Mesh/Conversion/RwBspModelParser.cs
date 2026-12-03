@@ -8,11 +8,17 @@ internal static class RwBspModelParser
 {
     internal static ModelDocument Parse(MeshImportRequest request)
     {
-        var (entry, skyWorld, nodes) = ReadComposition(request.Source, request.CancellationToken);
+        var (entry, skyWorld, nodes, lighting) = ReadComposition(request.Source, request.IncludeLevelObjects,
+            request.CancellationToken);
         var source = entry is not null && request.Source is ArchiveAssetSource archived
             ? new MeshCompanionResolver.SameDirectoryArchiveAssetSource(archived) : request.Source;
         var main = ReadWorld(source, request.FileName, request.TexturePath, request.CancellationToken) with { Sky = skyWorld };
         main = main.PrepareStaticLoad(entry, request.CancellationToken);
+        var startupProps = ReadStartupProps(request, main.World, entry, nodes);
+        if (startupProps is not null)
+        {
+            main = main with { StartupProps = startupProps, StartupLighting = lighting };
+        }
 
         var document = ModelDocument.CreateNative(request.OutputStem, ModelSourceKind.RenderWareBsp, main);
         if (main.Sky is { } sky)
@@ -41,36 +47,44 @@ internal static class RwBspModelParser
             {
                 document.NativeMetadata.Add(new PsxSkyBackdropMetadata(backdrop));
             }
-            if (request.IncludeLevelObjects && nodes is not null &&
-                RenderWareBspNativeSource.IsFoundryLoad(entry.LevelAssetPath, entry.SkyAssetPath))
+            if (startupProps is not null)
             {
-                AppendStartupProps(document, main, request.Source, entry, nodes, request.CancellationToken);
+                foreach (var prop in startupProps)
+                {
+                    request.CancellationToken.ThrowIfCancellationRequested();
+                    RwGeometryWriter.AppendParkProp(document, prop, main.TextureProvider);
+                }
+                ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
             }
         }
         return document;
     }
 
-    private static void AppendStartupProps(ModelDocument document, RenderWareBspNativeSource main, AssetSource source,
-        Thps3Ps2LevelManifest.Entry entry, QbFile nodes, CancellationToken token)
+    private static IReadOnlyList<Thps3Ps2ParkProp>? ReadStartupProps(MeshImportRequest request, RwBspWorld world,
+        Thps3Ps2LevelManifest.Entry? entry, QbFile? nodes)
     {
-        if (Thps3Ps2ParkPropSources.Find(source, entry, token) is not { } dff)
+        var token = request.CancellationToken;
+        if (!request.IncludeLevelObjects || entry is null || nodes is null ||
+            !RenderWareBspNativeSource.IsFoundryLoad(entry.LevelAssetPath, entry.SkyAssetPath) ||
+            Thps3Ps2ParkPropSources.Find(request.Source, entry, token) is not { } dff)
         {
-            return;
+            return null;
         }
 
+        var selected = new List<Thps3Ps2ParkProp>();
         foreach (var prop in Thps3Ps2ParkProps.Read(nodes, dff, token))
         {
             token.ThrowIfCancellationRequested();
-            if (!main.World.Sections.Any(sector => sector.RenderInfo?.SectorKey == prop.NameChecksum))
+            if (!world.Sections.Any(sector => sector.RenderInfo?.SectorKey == prop.NameChecksum))
             {
-                RwGeometryWriter.AppendParkProp(document, prop, main.TextureProvider);
+                selected.Add(prop);
             }
         }
-        ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
+        return Array.AsReadOnly(selected.ToArray());
     }
 
-    private static (Thps3Ps2LevelManifest.Entry? Entry, RenderWareBspNativeSource? Sky, QbFile? Nodes)
-        ReadComposition(AssetSource source, CancellationToken token)
+    private static (Thps3Ps2LevelManifest.Entry? Entry, RenderWareBspNativeSource? Sky, QbFile? Nodes,
+        Thps3Ps2ParkLighting? Lighting) ReadComposition(AssetSource source, bool includeLevelObjects, CancellationToken token)
     {
         try
         {
@@ -79,24 +93,27 @@ internal static class RwBspModelParser
             {
                 RenderWareBspNativeSource? sky = null;
                 QbFile? nodes = null;
+                Thps3Ps2ParkLighting? lighting = null;
                 var entry = Thps3Ps2LevelPackages.Read(archive, skySource =>
                     sky = ReadWorld(new MeshCompanionResolver.SameDirectoryArchiveAssetSource(skySource),
-                        skySource.EntryName, null, token), token, readNodes: file => nodes = file);
-                return (entry, sky, nodes);
+                        skySource.EntryName, null, token), token, readNodes: file => nodes = file,
+                    readLighting: includeLevelObjects ? value => lighting = value : null);
+                return (entry, sky, nodes, lighting);
             }
             if (source.FileSystemPath is { } path && Thps3Ps2LevelManifest.TryResolve(path, out var loose)
                 && loose is not null)
             {
                 var sky = loose.SkyBspPath is { } skyPath ? new FileSystemAssetSource(skyPath) : null;
                 return (loose.ManifestEntry, sky is null ? null : ReadWorld(sky, sky.EntryName, null, token),
-                    Thps3Ps2ParkRestart.ReadExpandedScript(loose, token));
+                    Thps3Ps2ParkRestart.ReadExpandedScript(loose, token),
+                    includeLevelObjects ? Thps3Ps2LevelPackages.ReadExpandedLighting(loose, token) : null);
             }
         }
         catch (Exception ex) when (Thps3Ps2ParkCatalog.OptionalFailure(ex))
         {
             // Optional composition failures leave the selected BSP available on its own.
         }
-        return (null, null, null);
+        return (null, null, null, null);
     }
 
     private static RenderWareBspNativeSource ReadWorld(AssetSource source, string fileName, string? texturePath,

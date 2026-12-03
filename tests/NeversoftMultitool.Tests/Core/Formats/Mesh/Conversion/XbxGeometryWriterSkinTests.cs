@@ -100,6 +100,7 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
     [InlineData("PS3 (Project 8/Proving Ground)", true)]
     [InlineData("PC (THAW)", true)]
     [InlineData("GameCube (THAW)", true)]
+    [InlineData(XbxSceneFormatPolicy.WiiGxFormat, true)]
     [InlineData("PSP (Project 8)", true)]
     [InlineData("PSP Level (static world; objects omitted)", true)]
     [InlineData("PS2 (THAW)", false)]

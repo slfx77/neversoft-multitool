@@ -339,6 +339,7 @@ internal static class GlbModelLoader
             Normals = normals,
             VertexColors = vertexColors,
             IsDoubleSided = isDoubleSided,
+            IsUnlit = material?.Unlit == true,
             TexCoords = texCoords,
             TextureData = textureData,
             TextureWidth = textureWidth,

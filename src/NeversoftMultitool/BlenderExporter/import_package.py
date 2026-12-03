@@ -1423,7 +1423,12 @@ def _make_materials(manifest, package, package_dir):
     materials = []
     p8_xen_images = {}
     p8_ps3_terrain_images = {}
+    p8_ps3_wibbler_images = {}
+    p8_ps3_water_images = {}
+    build_wibbler = None
+    build_project8_water = None
     source_material_helpers = None
+    rw_world_materials = None
 
     def read_source_image(path):
         return _read_package_bytes(package, package_dir, path)
@@ -1444,6 +1449,11 @@ def _make_materials(manifest, package, package_dir):
         # Its retained v3 shader inputs describe the original, not a Blender recipe.
         xen_park_alpha = (is_xbx_scene and unlit and alpha_mode in ("mask", "blend")
                           and len(metadata) == 1 and metadata[0].get("kind") == "thaw_xen_v3_material")
+        ps3_park = (is_xbx_scene and unlit and len(metadata) == 1
+                    and metadata[0].get("kind") == "p8_ps3_park_material")
+        ps3_park_mask = ps3_park and alpha_mode == "mask"
+        ps3_park_decal = (ps3_park and alpha_mode == "blend"
+                          and metadata[0].get("inspectionBlend") == "source_alpha")
         skin_alpha = next((item for item in metadata if item.get("kind") in
                            ("p8_ps3_skin_alpha", "p8_xen_skin_alpha", "pg_ps3_hair_alpha")), None)
         blend_cutoff = None
@@ -1453,9 +1463,14 @@ def _make_materials(manifest, package, package_dir):
                 raise ValueError("Skin alpha reference must be a byte")
             if reference > 0:
                 blend_cutoff = reference / 255
+        elif ps3_park_decal:
+            reference = metadata[0]["alphaReference"]
+            if type(reference) is not int or not 0 < reference <= 255:
+                raise ValueError("Project 8 decal alpha reference must be a positive byte")
+            blend_cutoff = reference / 255
         # DHJ's lit masonry uses the same authored indexed atlas and nearest/clamp
         # sampler as its unlit pieces. Its texture brightness does not encode opacity.
-        is_standard = (xen_park_alpha or skin_alpha is not None
+        is_standard = (xen_park_alpha or ps3_park_mask or ps3_park_decal or skin_alpha is not None
                        or (not has_native_recipe and not psx_additive and (unlit or is_dhj_course)))
         ge_state = next((item for item in metadata if item.get("kind") == "psp_ge_material"), None)
         is_psp_ge = ge_state is not None
@@ -1469,7 +1484,8 @@ def _make_materials(manifest, package, package_dir):
         wrap_v = "Repeat"
         nearest = False
         texture_index = entry.get("TextureIndex")
-        if texture_index is not None and 0 <= texture_index < len(textures):
+        rw_world = entry.get("RwBspSourceColor")
+        if rw_world is None and texture_index is not None and 0 <= texture_index < len(textures):
             tex_entry = textures[texture_index]
             if texture_index in psp_mip_images:
                 image, mapping = psp_mip_images[texture_index]
@@ -1538,7 +1554,39 @@ def _make_materials(manifest, package, package_dir):
         # PS2 game textures bake their own lighting; the IR flags this with Unlit=true.
         # Use Emission shader for unlit materials so Blender doesn't apply its own
         # specular/roughness that would wash everything out with a hazy overlay.
-        if is_standard:
+        ps3_light = ps3_park and image is not None and metadata[0].get("inspectionBlend") == "source_alpha_additive"
+        water = entry.get("ProvingGroundWater")
+        skin_layers = entry.get("ProvingGroundSkinLayers")
+        p8_xen = entry.get("P8XenVertexColor")
+        p8_ps3_terrain = entry.get("P8Ps3TerrainLighting")
+        p8_ps3_wibbler = entry.get("P8Ps3Wibbler")
+        p8_ps3_water = entry.get("P8Ps3Water")
+        if source_material_helpers is None and (ps3_light or any(
+                layer is not None for layer in (water, skin_layers, p8_xen, p8_ps3_terrain, p8_ps3_water))):
+            source_material_helpers = runpy.run_path(
+                os.path.join(os.path.dirname(__file__), "proving_ground_materials.py"))
+
+        if p8_ps3_wibbler is not None:
+            if build_wibbler is None:
+                build_wibbler = runpy.run_path(
+                    os.path.join(os.path.dirname(__file__), "project8_wibbler.py"))["apply"]
+            build_wibbler(material, p8_ps3_wibbler, read_source_image, p8_ps3_wibbler_images,
+                          _VERTEX_COLOR_LAYER, bool(entry.get("DoubleSided", True)))
+        elif rw_world is not None:
+            if rw_world_materials is None:
+                helper = runpy.run_path(os.path.join(os.path.dirname(__file__), "rw_bsp_source_color.py"))
+                rw_world_materials = helper["Materials"](read_source_image, _VERTEX_COLOR_LAYER)
+            rw_world_materials.apply(material, rw_world, bool(entry.get("DoubleSided", True)))
+        elif ps3_light:
+            tree = _clear_default_nodes(material)
+            texture = _new_image_node(tree, image, label="Light diffuse", wrap_u=wrap_u, wrap_v=wrap_v)
+            if nearest:
+                texture.interpolation = "Closest"
+            source_material_helpers["apply_p8_ps3_light"](tree, texture, base_color, _VERTEX_COLOR_LAYER)
+            _set_blend_method(material, "BLEND")
+            material.use_backface_culling = not bool(entry.get("DoubleSided", True))
+            material["neversoft_viewport_blend_hint"] = "additive"
+        elif is_standard:
             _build_standard_shader(
                 material, base_color, image, alpha_mode, entry.get("AlphaCutoff", 0.5),
                 wrap_u, wrap_v, nearest, unlit, _VERTEX_COLOR_LAYER,
@@ -1555,8 +1603,7 @@ def _make_materials(manifest, package, package_dir):
             # unresolved GE culling deliberately remains double-sided.
             material.use_backface_culling = not bool(entry.get("DoubleSided", True))
         else:
-            park_pass0_color = (is_xbx_scene and unlit and alpha_mode == "opaque" and len(metadata) == 1
-                                and metadata[0].get("kind") == "p8_ps3_park_material"
+            park_pass0_color = (ps3_park and alpha_mode == "opaque"
                                 and metadata[0].get("pass0ColorProjected") is True)
             _apply_recipe(
                 material,
@@ -1572,7 +1619,7 @@ def _make_materials(manifest, package, package_dir):
                 additive_uses_texture_alpha=psx_additive or xbx_baked_additive,
                 use_vertex_alpha=not is_xbx_scene,
             )
-            if is_psx and nearest and image is not None:
+            if (is_psx or ps3_park) and nearest and image is not None:
                 for node in material.node_tree.nodes:
                     if node.bl_idname == "ShaderNodeTexImage" and node.image == image:
                         node.interpolation = "Closest"
@@ -1583,9 +1630,15 @@ def _make_materials(manifest, package, package_dir):
                                            for m in metadata):
                 _multiply_textured_color(material, base_color, unlit, "Skater skin tone")
         material["neversoft_native_metadata"] = _json(metadata)
-        material["neversoft_alpha_mode"] = entry.get("AlphaMode", "Opaque")
-        material["neversoft_alpha_cutoff"] = entry.get("AlphaCutoff", 0.5)
-        if texture_index is not None and 0 <= texture_index < len(textures):
+        if p8_ps3_wibbler is not None:
+            material["neversoft_alpha_mode"] = "Blend" if p8_ps3_wibbler.get("SourceAlpha", True) else "Mask"
+            reference = p8_ps3_wibbler.get("AlphaReference", 0)
+            if reference:
+                material["neversoft_alpha_cutoff"] = reference / 255
+        else:
+            material["neversoft_alpha_mode"] = entry.get("AlphaMode", "Opaque")
+            material["neversoft_alpha_cutoff"] = entry.get("AlphaCutoff", 0.5)
+        if rw_world is None and texture_index is not None and 0 <= texture_index < len(textures):
             tex = textures[texture_index]
             material["neversoft_texture_name"] = tex.get("Name", "")
             material["neversoft_texture_wrap_u"] = tex.get("WrapU", "")
@@ -1596,16 +1649,17 @@ def _make_materials(manifest, package, package_dir):
                 # (e.g. 0xCCAA1B47) overflow. Store as hex string so callers can parse it.
                 material["neversoft_texture_checksum"] = f"0x{int(checksum) & 0xFFFFFFFF:08X}"
 
-        water = entry.get("ProvingGroundWater")
-        skin_layers = entry.get("ProvingGroundSkinLayers")
-        p8_xen = entry.get("P8XenVertexColor")
-        p8_ps3_terrain = entry.get("P8Ps3TerrainLighting")
-        if water is not None or skin_layers is not None or p8_xen is not None or p8_ps3_terrain is not None:
-            if source_material_helpers is None:
-                source_material_helpers = runpy.run_path(
-                    os.path.join(os.path.dirname(__file__), "proving_ground_materials.py"))
+        if source_material_helpers is not None:
             if water is not None:
                 source_material_helpers["retain_water_inputs"](material, water, read_source_image)
+            if p8_ps3_water is not None:
+                water_frame = source_material_helpers["retain_project8_water_inputs"](
+                    material, p8_ps3_water, read_source_image, p8_ps3_water_images)
+                if p8_ps3_water.get("InspectionBasis") is not None:
+                    if build_project8_water is None:
+                        build_project8_water = runpy.run_path(
+                            os.path.join(os.path.dirname(__file__), "project8_water.py"))["apply"]
+                    build_project8_water(material, p8_ps3_water, water_frame)
             if skin_layers is not None:
                 source_material_helpers["retain_skin_layers"](material, skin_layers, read_source_image)
             if p8_xen is not None:
@@ -1710,14 +1764,15 @@ def _read_secondary_uvs(package, package_dir, primitive, vertex_count):
     return _read_uv_buffer(package, package_dir, path, vertex_count, "Secondary UV")
 
 
-def _read_p8_ps3_terrain_uvs(package, package_dir, primitive, vertex_count):
-    coordinates = primitive.get("P8Ps3TerrainCoordinates")
-    if coordinates is None:
-        return ()
-    return tuple(
-        (uv_name, _read_uv_buffer(package, package_dir, coordinates[buffer_name], vertex_count, uv_name))
-        for uv_name, buffer_name in (("UV5", "Uv5Buffer"), ("UV6", "Uv6Buffer"))
-    )
+def _read_p8_ps3_uvs(package, package_dir, primitive, vertex_count):
+    for field, lanes in (
+        ("P8Ps3TerrainCoordinates", (("UV5", "Uv5Buffer"), ("UV6", "Uv6Buffer"))),
+        ("P8Ps3WibblerCoordinates", (("Wibbler UV1", "DiffuseBuffer"), ("Wibbler UV2", "MaskBuffer"))),
+    ):
+        coordinates = primitive.get(field)
+        if coordinates is not None:
+            for uv_name, buffer_name in lanes:
+                yield uv_name, _read_uv_buffer(package, package_dir, coordinates[buffer_name], vertex_count, uv_name)
 
 
 def _read_uv_buffer(package, package_dir, path, vertex_count, label):
@@ -3027,7 +3082,7 @@ def _make_objects(
     for node_index, node, mesh_entry, prim_index, primitive, leaf_meta in _object_build_items(manifest):
         vertices, normals, colors, uvs = _read_vertices(package, package_dir, primitive)
         secondary_uvs = _read_secondary_uvs(package, package_dir, primitive, len(vertices))
-        terrain_uvs = _read_p8_ps3_terrain_uvs(package, package_dir, primitive, len(vertices))
+        p8_uvs = list(_read_p8_ps3_uvs(package, package_dir, primitive, len(vertices)))
         faces = _read_faces(package, package_dir, primitive)
         if not vertices or not faces:
             continue
@@ -3048,9 +3103,9 @@ def _make_objects(
         _assign_uvs(mesh, uvs)
         if secondary_uvs is not None:
             _assign_uvs(mesh, secondary_uvs, "UVMap.001")
-        for uv_name, uv_coords in terrain_uvs:
+        for uv_name, uv_coords in p8_uvs:
             _assign_uvs(mesh, uv_coords, uv_name)
-        if secondary_uvs is not None or terrain_uvs:
+        if secondary_uvs is not None or p8_uvs:
             mesh.uv_layers.active_index = 0
             mesh.uv_layers[0].active_render = True
         wibbles = _read_texture_wibbles(package, package_dir, primitive)
@@ -3440,6 +3495,7 @@ def _make_morph_animations(animations, package, package_dir, scene_fps):
     for animation, channel in channels:
         target_count = channel.get("TargetCount", 0)
         key_count = channel.get("KeyCount", 0)
+        interpolation = 'CONSTANT' if channel.get("Interpolation") == "Step" else 'LINEAR'
         objects = objects_by_mesh.get(channel.get("MeshIndex", -1), [])
         if not objects or target_count <= 0 or key_count <= 0:
             continue
@@ -3478,7 +3534,7 @@ def _make_morph_animations(animations, package, package_dir, scene_fps):
                         times[key_i] * scene_fps,
                         weights[key_i * target_count + target_index],
                     )
-                    point.interpolation = 'LINEAR'
+                    point.interpolation = interpolation
                 fcurve.update()
 
             actions_per_key.setdefault(shape_keys.name, (shape_keys, []))[1].append(action)

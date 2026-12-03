@@ -31,6 +31,7 @@ internal sealed class P8RiderPoseSource : IJ2meRiderPoseSource
     public IReadOnlyList<int> ClipIds { get; }
     public int DefaultClipId => 3;
     public int DefaultPhase => 0;
+    public IReadOnlyList<string?> ClipExportSourcePaths => _file.SourcePaths;
 
     public J2meRiderClipTiming? GetClipTiming(int clipId) =>
         _clips.TryGetValue(clipId, out var clip) && clip.DefaultDurationMilliseconds == clip.DurationUnits50Ms * 50
@@ -85,6 +86,6 @@ internal sealed class P8RiderPoseSource : IJ2meRiderPoseSource
     }
 
     public void SavePng(string path, DecodedImage image, CancellationToken token = default) =>
-        TransactionalOutputFile.WriteTransactionally(path, _file.SourcePaths,
+        TransactionalOutputFile.WriteTransactionally(path, ClipExportSourcePaths,
             temporary => File.WriteAllBytes(temporary, PngExporter.Encode(image, token)), token);
 }

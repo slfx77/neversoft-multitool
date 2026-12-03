@@ -70,7 +70,7 @@ objects are deliberately the last layer, after dependable scene composition and 
 | Texture and bitmap viewing | **Complete for the audited fifty-build baseline** | PS1/DC/N64/PS2/Xbox/PC/DS/GC/Wii/PSP/X360/PS3 texture families, including all 880 THPS4 PC `*img.dat`, all 668 PSP level containers, and all 3,570 non-empty PS3 `FACECAA7` dictionaries; RLE/BMR/ZLB and standard bitmap families | No baseline decoder-coverage gap; new mobile variants are outside this gate, and authored material/texture binding on late scenes is tracked under meshes and levels |
 | Video viewing | **Corpus-wide recognition/routing; representative playback/conversion verification** | STR, SFD, PSS, Bink, `.bik.xen`, PMF video and authored ATRAC3+ audio, VID1, TGR, and SMO share preview/conversion paths; one aggregate recognition gate pins 3,969 accepted inputs, with representative conversion tests | The aggregate is not exhaustive playback/transcoding validation; ffmpeg-backed playback/conversion remains environment-dependent; five suffix lookalikes reject and 19 foreign demo-disc PPV/VLC files are explicitly excluded |
 | Audio extraction/conversion | **Broad direct-file support; some archive discovery and runtime fidelity remain partial** | XA/VAB/VAG/ADX/KAT/SFX/PCM/SND/PSS/VID, WAV/WMA, DS SWAV/STRM/HWAS, PSP AT3 and PMF ATRAC3+, 11,284 Wii DSP streams with exact one-pass PCM parity against a pinned independent decoder and automatic PG five-HED WAD discovery, DEE/SMO Bink-DCT, FSB3 MP3/XMA1, THAW paired XMA banks, late `.wav.ps3/.wav.xen` carriers, source-derived stereo N64 BFX envelope/volume/pan rendering with finite hard stops and loop materialization, executable-pinned THPS2/3/Spider-Man cue→BFX maps/reference WAVs with exact bank provenance, and the two context-independent Spider-Man zero-volume cues | Wii DSP loop playback, buffered archive reads and live GUI cancellation timing remain open; real PMF conversions cover representatives, not every soundtrack. N64 route-class voice management, positional falloff, nonzero Spider-Man cue-volume scaling, caller volume, and handle controls require runtime context and are excluded from the isolated reference render; static pitch is WAV-rate metadata rather than native RSP resampling, unknown absolute mixer-microframe phase is normalized to effect start, repeat callback jitter is approximated by a stable cycle, and 80 THPS2/3 records (48/32) require live runtime state |
-| Static meshes | **Broad, uneven on late ports** | PS1, N64, DDM, RenderWare, native PS2/Xbox/PC (including every THPS4 delimiter-free scene/model DAT), THAW GC, DS, PSP GE embedded T4/T8 textures with authored mip images in the native-aware viewer plus native skins with fully parsed 1–8 declared widths, lossless four-lane export under a caller-selected plain rig, and automatic binding for all 561 proven physical Remix CUT owners and three authored P8 pairs per revision, all 668 PSP static worlds, native weighted THAW and P8/PG X360 skins, exact weighted P8 PS3 scene/VRAM pairs, later descriptor UV0/vertex colours, and proof-bound THAW X360 v3 base materials/textures for 2,350 exact skin owners | Native PSP GE RGB doubling, generated environment mapping, native LOD/quantized filtering and remaining material-state fidelity; most DHJ/PG Wii scenes; PSP level dynamic-object records; PG PS3 topology; descriptor-less later level attributes, extra UV sets, P8/PG authored materials, and the still-unproved THAW v3 secondary-pass blend/color/cutoff semantics |
+| Static meshes | **Broad, uneven on late ports** | PS1, N64, DDM, RenderWare, native PS2/Xbox/PC (including every THPS4 delimiter-free scene/model DAT), THAW GC, DS, PSP GE embedded T4/T8 textures with authored mip images in the native-aware viewer plus native skins with fully parsed 1–8 declared widths, lossless four-lane export under a caller-selected plain rig, and automatic binding for all 561 proven physical Remix CUT owners and three authored P8 pairs per revision, all 668 PSP static worlds, native weighted THAW and P8/PG X360 skins, weighted P8 and PG PS3 skin/VRAM pairs, PG PS3 v4 base diffuse inputs on seven character shaders, later descriptor UV0/vertex colours, and proof-bound THAW X360 v3 base materials/textures for 2,350 exact skin owners | Native PSP GE RGB doubling, generated environment mapping, native LOD/quantized filtering and remaining material-state fidelity; most DHJ/PG Wii scenes; PSP level dynamic-object records; PG PS3 rigid levels and layered skin materials; descriptor-less later level attributes, extra UV sets, P8/PG authored materials, and the still-unproved THAW v3 secondary-pass blend/color/cutoff semantics |
 | Skeletal animation | **Broad through THAW; one exact P8 native route, PG/PSP still partial** | PS1 lineage, runtime-proven THPS3 composition, THPS4 (including PC `*ska.dat`)/THUG/THUG2/THAW, conservative N64 and DS clips, native THAW X360 rig/animation export, explicit P8 v0x28 source/target-rig binding on later-native targets, complete P8/PG bounded key streams, and exact Remix CUT segment ownership with body OBA/head-neck placement, PSP-specific neutral binds, and native-aware CPU/browser full-matrix source-key playback | Portable Q/T still loses PSP non-unit endpoint scale/shear; affine Blender playback/neutral binds, full cinematic playback, P8 PSP character attachment, PG v0x48 native attachment, automatic later ownership, and broader dynamic visual validation remain open |
 | WGT scaling metadata | **Inspect / I** | Exact compiled PS2 v1/v2 and Xbox v1 cutscene-head weight maps export as deterministic schema-v1 JSON; v2's extra per-vertex word remains opaque and raw | Applying weights requires caller-selected profile bone scales and an authoritative WGT-to-companion-skin vertex-order binding; Xbox v2, bare authoring WGT, and NGC remain rejected |
 | Levels and sky/background | **Mixed** | PS1 composition, complete Spider-Man Windows environment/sky/backdrop composition, N64 static worlds, authored THPS2X DDM sky composition, authored THPS3 PS2 BSP main/sky/backdrop composition, strict THPS4 PS2/PC, THUG PS2 extracted/raw-PRE or direct `SKATE5.WAD` composition, 2004-08-22 final THUG2 PS2 composition from extracted files or direct `DATAP.WAD`, all 60 exact THUG2 Xbox/Windows final-build scene owners across extracted-PRE and direct layouts, THAW PS2 worldzones/TOD/sky, all named DS levels and their exact authored skies, THAW GC, strict Remix/P8 PSP runtime-manifest subsets, and small proven Wii subsets | Full Wii scenes; ambiguous PSP editor/mission/global layers; PG PS3 topology; systematic sky/background composition outside proven families |
@@ -250,9 +250,10 @@ Notes:
    See the [Blender integration evidence](../TestOutput/nds-blend-int-20260906-f183d04e/README.md).
    Native timing, between-key interpolation, live GUI verification and native
    shading remain open; finite placeholder normals are not a lighting-fidelity proof.
-8. The THAW GameCube layout safely covers only **11/392** DHJ Wii and **56/1,199** Proving Ground
-   Wii scene candidates. Those subsets are useful, but full Wii scene and sky support remains
-   partial.
+8. With the Wii GX directory and pass layout, a source-level probe admitted **392/392**
+   Downhill Jam and **1,199/1,199** Proving Ground Wii scene, model, and skin files.
+   Full level and sky composition and packaged app verification remain open.
+   [Wii mesh checks](development-status.md#downhill-jam-and-proving-ground-wii-meshes)
 9. PSP GE parsing exports 9,509 base meshes. A dedicated native-character audit accepts
    **5,198/5,200 skins** (Remix 3,316; P8 Final 941; P8 Rev1 941), covering **98,718 draw groups and
    6,038,438 weighted vertices**. Every group has `BONEMATRIXNUMBER 0`, exactly the declared 1–8
@@ -541,7 +542,7 @@ Notes:
     **44,649/44,649 files**: P8 X360 9,467, P8 PS3 9,467, PG X360 8,641, and PG PS3 17,074.
     PG PS3's partial animation status includes skeleton-only export with an explicit rig and
     flat-rig PLATFORM exports; it does not imply PG native character attachment or proven
-    dynamic playback fidelity. Its mesh and level routes remain open, not partial rendering.
+    dynamic playback fidelity. Its weighted skin route now restores the GPU vertex order. Rigid levels and native PG animation attachment remain open.
     All **735** matching later-layout `.ske.xen`/`.ske.ps3` files / 6,393,196 bytes pass their own
     exact big-endian gate (280 unique payloads, 56,248 bones, 2–123 per file) and work as
     caller-explicit animation source/target rigs. A real P8 101-bone/101-track default clip exports
@@ -582,7 +583,7 @@ Notes:
     short for palette index 104 on 11 vertices / 65 emitted corners, so it falls back wholly to rigid,
     while an explicit 105+-bone later rig is in range. P8 v0x28 discovery, preview, and export are
     enabled only under the explicit two-rig/full-map gate above; P8 PS3 uses the distinct exact mesh
-    binding in note 13. PG v0x48 attachment, automatic ownership, PG PS3 topology, and visual motion
+    binding in note 13. PG v0x48 attachment, automatic ownership, PG PS3 rigid levels, and visual motion
     fidelity beyond the default-pose oracle remain unproved.
     Separately, all **348** THAW X360 `.ske.xen`
     files / 1,239,748 bytes pass the earlier exact THAW layout (230 unique payloads, 11,785 bones,
@@ -627,8 +628,13 @@ Notes:
     entry and preflights every positive influence across the complete decoded source before emitting
     any skin. It never infers ownership from basename, directory, proximity, or bone count: 96 of the
     161 PS3 rigs are large enough for the corpus-wide maximum, so a merely in-range rig is not an
-    identity proof. Proving Ground PS3 topology remains intentionally rejected after locality tests
-    proved that superficially validator-clean output rendered as shattered triangles. The explicit
+    identity proof. Proving Ground PS3 skins store a destination vertex slot at +0x1C of each 32-byte
+    CPU skin vertex. NMT scatters positions, normals and weights to these slots before applying VRAM
+    attributes and strip indices. The original Tony Hawk mesh matches every one of its 6,297
+    oriented Xbox 360 triangles, including its 13 material groups, normals, UVs, RGBA colors and
+    weights. The retail v4 shader library identifies the base diffuse sampler for Tony’s seven
+    shader templates. His local texture dictionary supplies 11 of the 13 material references.
+    Layered effects, shared texture bindings, PG native animation and rigid levels remain open. The explicit
     P8 v0x28 two-rig/full-map animation route in note 12 covers this P8 PS3 skin subset; automatic
     owner selection, PG animation attachment, and visual-motion validation beyond the default pose
     remain open.
@@ -987,8 +993,8 @@ reproducible coverage audit are in `TestOutput/media-conversion-robustness-17886
   maximum is 88. It binds only a caller-selected exact `.ske.ps3`, with the same complete-source
   preflight and no inferred rig. Its 161 exact PS3 rigs have 142 unique payloads, exactly the
   same unique hash set as Project 8 X360, while the platform domains remain distinct. Same-stem/
-  directory inference, automatic animation ownership, Proving Ground v0x48 native attachment and PS3
-  topology, authored materials, descriptor-less level attributes, extra UV sets, and visual animation
+  directory inference, automatic animation ownership, Proving Ground v0x48 native attachment and rigid PS3 levels,
+  layered materials, descriptor-less level attributes, extra UV sets, and visual animation
   fidelity beyond the P8 default-pose oracle remain unproved and disabled.
 - **THAW X360 native skin + explicit animation rigs:** all 2,386 `.skin.xen` files pass the strict
   THAW layout and retain 7,136 meshes, 1,188,075 vertices, 110,481 position/weight batches, exact

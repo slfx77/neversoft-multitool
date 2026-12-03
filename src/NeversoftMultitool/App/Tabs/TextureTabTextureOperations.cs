@@ -54,7 +54,7 @@ internal static class TextureTabTextureOperations
             return true;
         }
 
-        if (StandardImageFile.IsCandidateFileName(name))
+        if (TextureSourceDecoding.IsSingleImageFileName(name))
         {
             return true;
         }
@@ -97,7 +97,7 @@ internal static class TextureTabTextureOperations
             return TextureFileFormat.InfospaceImages;
         }
 
-        if (StandardImageFile.IsCandidateFileName(fileName))
+        if (TextureSourceDecoding.IsSingleImageFileName(fileName))
         {
             return TextureFileFormat.StandardImage;
         }

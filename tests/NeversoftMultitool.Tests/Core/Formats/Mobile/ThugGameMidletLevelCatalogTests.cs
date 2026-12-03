@@ -17,6 +17,7 @@ public sealed class ThugGameMidletLevelCatalogTests(TestPaths paths)
         var install = Path.Combine(paths.SampleBuildsDir ?? "", build);
         var jar = MobileCorpus.PackageIn(install);
         Assert.SkipWhen(!Directory.Exists(install) || !File.Exists(jar), "Original Underground handset build unavailable.");
+        Assert.True(HandsetLevelArchiveCatalog.HasSceneInputs(jar, token));
         var directoryLevels = ThugGameMidletLevelCatalog.ReadFolder(install, token);
         Assert.Equal(["l0", "l1", "l2", "l3", "l4", "l5", "l6"], directoryLevels.Select(level => level.DisplayName));
         Assert.Throws<InvalidDataException>(() => directoryLevels[0].ExportPng(
@@ -28,7 +29,7 @@ public sealed class ThugGameMidletLevelCatalogTests(TestPaths paths)
             Assert.NotNull(fileSystem);
             var archive = ArchiveAssetBackend.TryBorrowLegacy(fileSystem);
             Assert.NotNull(archive);
-            archiveLevels = ThugGameMidletLevelCatalog.ReadArchive(archive, token);
+            archiveLevels = HandsetLevelArchiveCatalog.ReadEarlyLevels(archive, token).ToArray();
             Assert.Equal(directoryLevels.Count, archiveLevels.Count);
         }
 

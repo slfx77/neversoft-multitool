@@ -43,6 +43,13 @@ internal static class MeshNativeRenderService
             source = track.Source;
             inputs = new MediaInputOwner(new ExploreArchiveOwner(source.OpenRead(cancellationToken)));
         }
+        else if (options.LevelName is { } folderLevel && NamedParkRenderInput.IsNdsFolderCandidate(path, cancellationToken) &&
+                 !NamedParkRenderInput.IsCandidate(path, cancellationToken) && !NamedParkRenderInput.IsPspCandidate(path))
+        {
+            (selected, inputs) = await CartridgeLevelRenderInput.OpenAsync(path, folderLevel, cancellationToken)
+                .ConfigureAwait(false);
+            source = selected.Source;
+        }
         else if (options.LevelName is not null || (options.EntryPath is null && options.SkaterId is null
             && NamedParkRenderInput.IsScenePackage(path, cancellationToken)))
         {
@@ -51,6 +58,11 @@ internal static class MeshNativeRenderService
         else if (options.SkaterId is { } id && SkaterMeshCommand.FindPlayStationRoster(path) is { } executable)
         {
             (selected, inputs) = await PsxSkaterRenderInput.OpenAsync(executable, id, cancellationToken).ConfigureAwait(false);
+            source = selected.Source;
+        }
+        else if (options.SkaterId is { } ngageId && NgageSkaterCatalog.FindArchivePath(path) is { } ngageArchive)
+        {
+            (selected, inputs) = NgageSkaterRows.OpenForCapture(ngageArchive, ngageId, cancellationToken);
             source = selected.Source;
         }
         else if (options.SkaterId is { } shopId && FindShopSkater(path, shopId, cancellationToken) is { } shopSkater)
@@ -156,10 +168,11 @@ internal static class MeshNativeRenderService
                 : await PrepareEntryAsync(selected, inputs.AcquireLease, options, cancellationToken).ConfigureAwait(false);
 #pragma warning restore CA2000
             cancellationToken.ThrowIfCancellationRequested();
+            var nativeCamera = options.NativeCamera?.PrepareNativeLevel(pendingCapture.Document.SourceFormat);
             Directory.CreateDirectory(outputDirectory);
             var rendering = MeshNativePngRenderer.RenderOwnedAsync(pendingCapture, outputDirectory,
                 options.GetOutputStem(pendingCapture.Name), options.Size,
-                options.Azimuth, options.Elevation, options.ObjectReview, onPublished, cancellationToken);
+                options.Azimuth, options.Elevation, options.ObjectReview, onPublished, nativeCamera, cancellationToken);
             pendingCapture = null; // RenderOwnedAsync now retires native capture before this source.
             await rendering.ConfigureAwait(false);
         }
@@ -234,7 +247,7 @@ internal static class MeshNativeRenderService
             || NextGenSceneFile.IsThawXenSkinFileName(source.EntryName));
         if (options.SkaterId is null && !rigidSceneCandidate && !skinCandidate
             && kind is not (MeshFileKind.Ddm or MeshFileKind.RenderWareDff or MeshFileKind.Psx or MeshFileKind.N64Model
-                or MeshFileKind.GbaModel or MeshFileKind.GbaLevel))
+                or MeshFileKind.GbaModel or MeshFileKind.GbaLevel or MeshFileKind.Navigation))
         {
             throw new NotSupportedException("Native PNG rendering does not support this mesh format.");
         }
@@ -308,6 +321,10 @@ internal static class MeshNativeRenderService
         Func<MediaInputLease> acquireSourceLease, MeshRenderOptions options, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (options.IncludeCollisionOverlay && !entry.IsP8Ps3Park)
+        {
+            throw new NotSupportedException(MeshRenderCommand.CollisionOverlayRequiresPs3Park);
+        }
         var placedDdm = entry.HasPlacedPsxCompanion && MeshTypeDetector.DetectByName(entry.Source.EntryName).Kind == MeshFileKind.Ddm;
         if (!entry.IsNdsLevel && entry.DhjLevel is null && !entry.IsNativeXboxOrPs3Park &&
             entry.PspRemixPark is null && entry.Thug2XbxPark is null && entry.Thps4PcPark is null &&
@@ -321,10 +338,15 @@ internal static class MeshNativeRenderService
             ? PrepareAnimation(entry, options, cancellationToken)
             : MeshConverterTabFileConverter.PreparePreview(entry, preferNative: true,
                 includeLevelObjects: options.IncludeLevelObjects,
+                includeCollisionOverlay: options.IncludeCollisionOverlay,
                 encodeCompatibility: false, preferNativeWorld: placedDdm, texturePath: options.TexturePath,
                 ddxPath: options.DdxPath, ddmTexturePath: options.DdmTexturePath,
                 gbaInspectionLight: options.ObjectReview ? MeshPreviewLighting.SkaterKey : null, cancellationToken: cancellationToken,
                 animateNdsSelection: entry.NdsSkater is not null && options.AnimationTimeSeconds > 0);
+        if (options.IncludeCollisionOverlay && !MeshNativePreviewPreparation.HasPreparedCollisionOverlay(result))
+        {
+            throw new NotSupportedException(result.UnsupportedReason ?? MeshRenderCommand.CollisionOverlayRequiresPs3Park);
+        }
         return await CreateCaptureAsync(entry, result, acquireSourceLease, options, cancellationToken).ConfigureAwait(false);
     }
 

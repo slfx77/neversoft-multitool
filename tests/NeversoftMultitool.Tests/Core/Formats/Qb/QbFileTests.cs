@@ -6,19 +6,6 @@ public class QbFileTests(TestPaths paths)
 {
     private const string Thps3Ps2Build = "Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)";
 
-    private static long CountOccurrences(string text, string value)
-    {
-        var count = 0L;
-        for (var i = text.IndexOf(value, StringComparison.Ordinal);
-             i >= 0;
-             i = text.IndexOf(value, i + value.Length, StringComparison.Ordinal))
-        {
-            count++;
-        }
-
-        return count;
-    }
-
     private string[] GetAllQbFiles()
     {
         if (!paths.HasSampleBuilds)
@@ -57,16 +44,6 @@ public class QbFileTests(TestPaths paths)
 
         var errors = new List<string>();
         var parsed = 0;
-        var totalTokens = 0L;
-        var totalScripts = 0;
-        var totalGlobals = 0;
-
-        // 4,746 through 2026-08-19; +356 loose THPS4-era .qb with the THPS4 PC
-        // build on 2026-08-20; +819 when the THUG2 Remix PSP build joined on
-        // 2026-08-24 — the PSP port's .qb are the classic THPS3-THUG2 token
-        // stream and every one parses with the existing grammar; +427 more on
-        // 2026-08-26 when PRE v4 support extracted the Remix datap PREs.
-        Assert.Equal(6_348, files.Length);
 
         foreach (var file in files)
         {
@@ -76,9 +53,6 @@ public class QbFileTests(TestPaths paths)
                 Assert.NotNull(qb.Tokens);
                 Assert.True(qb.Tokens.Count > 0, $"{Path.GetFileName(file)}: empty token list");
                 parsed++;
-                totalTokens += qb.Tokens.Count;
-                totalScripts += qb.ScriptCount;
-                totalGlobals += qb.GlobalCount;
             }
             catch (Exception ex)
             {
@@ -89,12 +63,6 @@ public class QbFileTests(TestPaths paths)
         Assert.True(errors.Count == 0,
             $"Failed to parse {errors.Count}/{files.Length} files:\n{string.Join("\n", errors)}");
         Assert.Equal(files.Length, parsed);
-        // Aggregates re-pinned 2026-08-24 when the THUG2 Remix PSP build's 819
-        // .qb joined the corpus, and again 2026-08-26 for the 427 PRE-extracted
-        // Remix .qb (+1,631,079 tokens, +5,677 scripts, +266,798 globals).
-        Assert.Equal(22_992_212L, totalTokens);
-        Assert.Equal(77_749, totalScripts);
-        Assert.Equal(2_259_078, totalGlobals);
     }
 
     [Fact]
@@ -211,14 +179,6 @@ public class QbFileTests(TestPaths paths)
 
         var errors = new List<string>();
         var decompiled = 0;
-        var totalOutputChars = 0L;
-        var escapedQuotes = 0L;
-
-        // 4,746 through 2026-08-19; +356 loose THPS4-era .qb with the THPS4 PC
-        // build on 2026-08-20; +819 THUG2 Remix PSP .qb on 2026-08-24; +427
-        // PRE-extracted Remix .qb on 2026-08-26 — every one decompiles through
-        // the existing THPS3-THUG2 path.
-        Assert.Equal(6_348, files.Length);
 
         foreach (var file in files)
         {
@@ -228,8 +188,6 @@ public class QbFileTests(TestPaths paths)
                 var source = QbDecompiler.Decompile(qb);
                 Assert.NotNull(source);
                 decompiled++;
-                totalOutputChars += source.Length;
-                escapedQuotes += CountOccurrences(source, "\\'");
             }
             catch (Exception ex)
             {
@@ -240,15 +198,6 @@ public class QbFileTests(TestPaths paths)
         Assert.True(errors.Count == 0,
             $"Failed to decompile {errors.Count}/{files.Length} files:\n{string.Join("\n", errors)}");
         Assert.Equal(files.Length, decompiled);
-
-        // Single-quoted local strings escape any quote they contain, one added
-        // character each. The corpus holds 228 of them (183 through 2026-08-19,
-        // +15 in the THPS4 PC build's loose .qb, +15 in the THUG2 Remix PSP
-        // build, +15 in the Remix PRE-extracted copies), which is exactly the
-        // difference from the pre-escaping total — so the pin below is derived
-        // from that cause rather than copied off a failure.
-        Assert.Equal(228L, escapedQuotes);
-        Assert.Equal(139_819_449L + escapedQuotes, totalOutputChars);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Gba;
+using NeversoftMultitool.Core.Formats.Mobile;
 using Slfx77.Multitool.Media.Models;
 using Slfx77.Multitool.Core.Operations;
 
@@ -65,16 +66,18 @@ internal sealed class GbaClipExportOperation : IExecutableOperation<GbaClipExpor
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
         var document = BuildDocument(request.Source, request.FileName, request.DocumentStem,
-            request.ClipIndex, cancellationToken);
+            request.ClipIndex, cancellationToken, request.SourceKind, request.ZodiacOutfitIndex);
         if (request.Intent == GltfExportIntent.Viewer && document.Animations.Count == 0 &&
-            document.NativeSource is not GbaDhjRiderNativeSource)
+            document.NativeSource is not (GbaDhjRiderNativeSource or ZodiacRiderNativeSource))
         {
             return new(MeshExportResult.Empty, "The selected GBA animation clip did not decode.");
         }
 
         var clipName = document.Animations.Count > 0
             ? document.Animations[0].Name
-            : FallbackClipName(request.Source, request.ClipIndex);
+            : document.NativeSource is ZodiacRiderNativeSource
+                ? GbaThps4RiderAnimatedWriter.ClipName(request.ClipIndex)
+                : FallbackClipName(request.Source, request.ClipIndex);
         var stem = $"{request.OutputStem ?? document.Name}__{SanitizeClipName(clipName)}";
         cancellationToken.ThrowIfCancellationRequested();
         if (request.ProtectedSourcePath is { } protectedSource)
@@ -98,7 +101,16 @@ internal sealed class GbaClipExportOperation : IExecutableOperation<GbaClipExpor
             }
             cancellationToken.ThrowIfCancellationRequested();
             var outputPath = Path.Combine(request.OutputDirectory, stem + ".glb");
-            await _publish(outputPath, glb, cancellationToken).ConfigureAwait(false);
+            if (request.SourceKind == ModelSourceKind.ZodiacRider && request.ProtectedSourcePath is { } archive)
+            {
+                await ModelExportService.PublishGlbBytesAsync(outputPath, glb,
+                    () => TransactionalOutputFile.RejectSourceAliases(outputPath, archive), cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            else
+            {
+                await _publish(outputPath, glb, cancellationToken).ConfigureAwait(false);
+            }
             var published = new MeshExportResult { OutputPaths = [outputPath], Triangles = triangles };
             onPublished?.Invoke(published);
             return new(published, null);
@@ -111,6 +123,8 @@ internal sealed class GbaClipExportOperation : IExecutableOperation<GbaClipExpor
             OutputStem = stem,
             Format = request.Format,
             BlenderHelperPath = request.BlenderHelperPath,
+            ProtectedSourcePaths = request.SourceKind == ModelSourceKind.ZodiacRider &&
+                                   request.ProtectedSourcePath is { } sourceArchive ? [sourceArchive] : [],
             CancellationToken = cancellationToken
         }, onPublished);
         return new(exported, exported.OutputPaths.Count == 0
@@ -151,16 +165,22 @@ internal sealed class GbaClipExportOperation : IExecutableOperation<GbaClipExpor
     /// <param name="stem">Original import stem.</param>
     /// <param name="clipIndex">Exact native clip index.</param>
     /// <param name="token">Existing processing token forwarded to the parser.</param>
+    /// <param name="sourceKind">The original rider format.</param>
+    /// <param name="zodiacOutfitIndex">The original Zodiac outfit index, when the source is Zodiac.</param>
     /// <returns>The complete original game document; animation admission remains with the caller's export intent.</returns>
     /// <exception cref="Exception">The original parser failure propagates.</exception>
     internal static ModelDocument BuildDocument(AssetSource source, string fileName, string stem,
-        int clipIndex, CancellationToken token = default) => new MeshModelParser().Parse(new MeshImportRequest
+        int clipIndex, CancellationToken token = default, ModelSourceKind sourceKind = ModelSourceKind.GbaModel,
+        int zodiacOutfitIndex = 0) =>
+        new MeshModelParser().Parse(new MeshImportRequest
         {
             Source = source,
             FileName = fileName,
             OutputStem = stem,
-            SourceKind = ModelSourceKind.GbaModel,
-            GbaAnimationIndices = [clipIndex],
+            SourceKind = sourceKind,
+            GbaAnimationIndices = sourceKind == ModelSourceKind.GbaModel ? [clipIndex] : null,
+            ZodiacAnimationIndex = sourceKind == ModelSourceKind.ZodiacRider ? clipIndex : null,
+            ZodiacOutfitIndex = zodiacOutfitIndex,
             CancellationToken = token
         });
 

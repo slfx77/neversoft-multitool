@@ -7,12 +7,9 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>
 ///     Builds an animated, skinned DS model the way the hardware animates it: each
 ///     frame is produced by scattering the clip's pose into a copy of the display
-///     list (<see cref="NdsPoseScatter" />) and re-running the interpreter, and each
-///     "bone" is one of the matrices the list transformed vertices with, identified
-///     by provenance. The engine has no runtime skeleton — the hierarchy lives in
-///     the list's PUSH/MULT/POP nesting — so the bones here are flat, carrying their
-///     measured GLOBAL transform per frame. Portable TRS channels can still lose
-///     non-TRS affine detail; quaternion normalization is not a fidelity proof.
+///     list (<see cref="NdsPoseScatter" />) and re-running the interpreter. Each flat
+///     bone carries a measured global transform from a stored bone or a draw.
+///     Portable TRS channels approximate affine transforms that contain shear.
 ///     Fail-closed: a clip that cannot be applied (channel counts disagreeing with
 ///     the geometry's flag census), fails to decompose, or changes the set of
 ///     vertex-transforming matrices is skipped whole. If no clip survives, the
@@ -47,37 +44,57 @@ internal static class NdsAnimatedModelWriter
         ReadOnlySpan<byte> data,
         NdsGeometryFile file,
         IReadOnlyList<(string Name, NdsAnimationFile Clip)> clips,
-        NdsTextureSource? textures, string partPrefix = "", CancellationToken token = default, int? sampleCount = null)
+        NdsTextureSource? textures, string partPrefix = "", int? sampleCount = null,
+        ReadOnlySpan<byte> boneData = default, NdsGeometryFile? boneFile = null, CancellationToken token = default)
     {
-        var applicable = clips.Where(c => NdsPoseScatter.CanApply(file, c.Clip)).ToList();
+        var drawing = new NdsAnimatedDrawing(data, file, boneData, boneFile);
+        var rig = drawing.Rig;
+        var applicable = clips.Where(c => NdsPoseScatter.CanApply(rig, c.Clip)).ToList();
         if (applicable.Count == 0)
         {
             return 0;
         }
 
-        var bind = document.NativeSource is NdsSkaterNativeSource
-            ? NdsGxInterpreter.RunBindWithNormals(data, file)
-            : NdsGxInterpreter.RunInterpreter(data, file);
+        var retainSelection = document.NativeSource is NdsSkaterNativeSource;
+        var bind = drawing.ReadBind(retainSelection);
         if (bind.UsedMatrices.Count == 0)
         {
             return 0;
         }
 
+        if (applicable.Count == 1 && NdsCompactRig.TryCreate(bind) is { } compact)
+        {
+            var count = Populate(document, drawing, bind, applicable, textures, partPrefix,
+                sampleCount, retainSelection, compact, token);
+            if (count > 0)
+            {
+                return count;
+            }
+        }
+        return Populate(document, drawing, bind, applicable, textures, partPrefix, sampleCount, retainSelection, null, token);
+    }
+
+    private static int Populate(ModelDocument document, NdsAnimatedDrawing drawing, NdsGxInterpreter bind,
+        IReadOnlyList<(string Name, NdsAnimationFile Clip)> applicable, NdsTextureSource? textures, string partPrefix,
+        int? sampleCount, bool retainSelection, NdsCompactRig? compact, CancellationToken token)
+    {
+        var bindMatrices = compact?.BindMatrices ?? bind.UsedMatrices;
         // Bones in deterministic order; provenance -1 (the initial identity) too,
         // so unposed vertices still bind to a real joint.
-        var provenances = bind.UsedMatrices.Keys.Order().ToArray();
-        var boneOf = new Dictionary<int, int>(provenances.Length);
+        var provenances = bindMatrices.Keys.Order().ToArray();
+        var boneIndices = new Dictionary<int, int>(provenances.Length);
         for (var i = 0; i < provenances.Length; i++)
         {
-            boneOf[provenances[i]] = i;
+            boneIndices[provenances[i]] = i;
         }
+        var boneOf = bind.UsedMatrices.Keys.ToDictionary(draw => draw, draw => boneIndices[compact?.OwnerOf(draw) ?? draw]);
 
         // Ordinary models keep their existing posed vertices and inverse binds.
         // If any bind is singular, retain every vertex in its original joint
         // frame instead; identity inverse binds then apply the authored matrices
         // directly, including their zero scales, without ever inverting them.
         var useLocalPositions = provenances.Any(p =>
-            !TryInvertBind(Convert(bind.UsedMatrices[p]), out _));
+            !TryInvertBind(Convert(bindMatrices[p]), out _));
         var skeleton = new ModelSkeleton
         {
             Name = partPrefix + "skeleton",
@@ -87,7 +104,7 @@ internal static class NdsAnimatedModelWriter
         };
         foreach (var provenance in provenances)
         {
-            var global = Convert(bind.UsedMatrices[provenance]);
+            var global = Convert(bindMatrices[provenance]);
             var inverse = Matrix4x4.Identity;
             if (useLocalPositions)
             {
@@ -120,9 +137,12 @@ internal static class NdsAnimatedModelWriter
         foreach (var (name, clip) in applicable)
         {
             var clipTriangles = useLocalPositions ? CreateTriangleSelection(bind.Groups) : null;
-            var animation = BakeClip(name, data, file, clip, provenances, skeletonIndex,
-                useLocalPositions ? bind : null, clipTriangles, token, sampleCount ?? clip.Frames,
-                document.NativeSource is NdsSkaterNativeSource);
+            var staticNormalCandidate = retainSelection && drawing.UsesSeparateBones && !useLocalPositions
+                ? bind.Groups
+                : null;
+            var animation = BakeClip(name, drawing, clip, provenances, skeletonIndex,
+                useLocalPositions ? bind : null, clipTriangles, sampleCount ?? clip.Frames,
+                retainSelection, bind.UsedMatrices.Count, compact, staticNormalCandidate, token);
             if (animation != null)
             {
                 animations.Add(animation);
@@ -145,7 +165,7 @@ internal static class NdsAnimatedModelWriter
         }
 
         document.Skeletons.Add(skeleton);
-        NdsGeometryWriter.PopulateNdsGeometry(document, file, bind.Groups, textures,
+        NdsGeometryWriter.PopulateNdsGeometry(document, drawing.Geometry, bind.Groups, textures,
             new NdsSkinAssignment
             {
                 SkeletonIndex = skeletonIndex,
@@ -165,9 +185,11 @@ internal static class NdsAnimatedModelWriter
     ///     bone's measured global transform. Null when any frame fails.
     /// </summary>
     private static ModelAnimation? BakeClip(
-        string name, ReadOnlySpan<byte> data, NdsGeometryFile file,
+        string name, NdsAnimatedDrawing drawing,
         NdsAnimationFile clip, int[] provenances, int skeletonIndex,
-        NdsGxInterpreter? localBind, bool[][]? drawableTriangles, CancellationToken token, int frames, bool retainSelection)
+        NdsGxInterpreter? localBind, bool[][]? drawableTriangles, int frames, bool retainSelection,
+        int drawMatrixCount, NdsCompactRig? compact, IReadOnlyList<NdsGeometryGroup>? staticNormalCandidate,
+        CancellationToken token)
     {
         var times = new float[frames];
         var original = retainSelection ? provenances.Select(_ => new Matrix4x4[frames]).ToArray() : null;
@@ -186,12 +208,16 @@ internal static class NdsAnimatedModelWriter
         {
             token.ThrowIfCancellationRequested();
             times[f] = f / FramesPerSecond;
-            var patched = NdsPoseScatter.Apply(data, file, clip, f);
-            var posed = NdsGxInterpreter.RunInterpreter(patched, file);
-            if (posed.UsedMatrices.Count != provenances.Length ||
+            var posed = drawing.ReadPose(clip, f, bindNormals: staticNormalCandidate is not null);
+            if (posed.UsedMatrices.Count != drawMatrixCount || compact?.MatchesPose(posed) == false ||
                 (localBind != null && !HasSameLocalGeometry(localBind.Groups, posed.Groups)))
             {
                 return null;
+            }
+
+            if (staticNormalCandidate is not null && !HasSameAuthoredNormals(staticNormalCandidate, posed.Groups))
+            {
+                staticNormalCandidate = null;
             }
 
             if (drawableTriangles != null)
@@ -201,7 +227,10 @@ internal static class NdsAnimatedModelWriter
 
             for (var b = 0; b < provenances.Length; b++)
             {
-                if (!posed.UsedMatrices.TryGetValue(provenances[b], out var native))
+                var joint = provenances[b];
+                var found = compact is null ? posed.UsedMatrices.TryGetValue(joint, out var native)
+                    : NdsCompactRig.TryGetMatrix(posed, joint, out native);
+                if (!found)
                 {
                     return null;
                 }
@@ -250,7 +279,8 @@ internal static class NdsAnimatedModelWriter
         var animation = new ModelAnimation { Name = name };
         if (original is not null)
         {
-            animation.NdsSelectionSamples.Add(new ModelJointMatrixSamples(skeletonIndex, times, original));
+            animation.NdsSelectionSamples.Add(new ModelJointMatrixSamples(skeletonIndex, times, original,
+                StaticGxNormals: staticNormalCandidate is not null));
         }
         // The skater selection holds each displayed pose until the next 30 Hz frame.
         var interpolation = retainSelection ? ModelAnimationInterpolation.Step : ModelAnimationInterpolation.Linear;
@@ -291,6 +321,26 @@ internal static class NdsAnimatedModelWriter
     private static bool[][] CreateTriangleSelection(IReadOnlyList<NdsGeometryGroup> groups)
     {
         return groups.Select(group => new bool[group.Indices.Count / 3]).ToArray();
+    }
+
+    private static bool HasSameAuthoredNormals(IReadOnlyList<NdsGeometryGroup> bind,
+        IReadOnlyList<NdsGeometryGroup> posed)
+    {
+        if (bind.Count != posed.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < bind.Count; i++)
+        {
+            var reference = bind[i].BindNormals;
+            var sample = posed[i].BindNormals;
+            if (reference is null ? sample is not null : sample is null || !reference.SequenceEqual(sample))
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     internal static bool TryInvertBind(Matrix4x4 bind, out Matrix4x4 inverse)

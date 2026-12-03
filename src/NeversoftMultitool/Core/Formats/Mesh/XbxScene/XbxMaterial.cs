@@ -33,8 +33,8 @@ public sealed class XbxMaterial
     /// <summary>Original PS3 shader inputs behind the portable diffuse projection.</summary>
     public NextGenPs3MaterialInfo? NextGenPs3 { get; init; }
 
-    /// <summary>Original m_sampPass0Cube binding of the Proving Ground PS3 WaterCubeRefraction material.</summary>
-    internal Ps3Bc1Cubemap? ProvingGroundWaterReflection { get; set; }
+    /// <summary>Original m_sampPass0Cube binding of a supported PS3 water material.</summary>
+    internal Ps3Bc1Cubemap? Ps3WaterReflection { get; set; }
 
     /// <summary>Original Xbox 360 shader inputs and state words for the source material version.</summary>
     public NextGenXenMaterialInfo? NextGenXen { get; init; }

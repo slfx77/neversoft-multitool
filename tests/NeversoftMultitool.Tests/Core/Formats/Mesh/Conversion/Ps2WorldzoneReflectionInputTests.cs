@@ -3,6 +3,7 @@ using System.Numerics;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
+using NeversoftMultitool.Core.Rendering;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
@@ -20,6 +21,10 @@ public sealed class Ps2WorldzoneReflectionInputTests(TestPaths paths)
         Assert.Equal(0x3566E2E7u, facade.TextureResolution.Checksum);
         Assert.Equal(62, facade.DrawDispatch);
         Assert.Equal(0x4183u, facade.NodeFlags);
+        const int alphaWrite = 0x5848E8;
+        Assert.Equal(0x42u, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(alphaWrite + 8)));
+        Assert.Equal(0x54UL, BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(alphaWrite)));
+        Assert.Equal(0x54UL, facade.State.Alpha);
         var reflection = facade.Reflection;
         Assert.NotNull(reflection);
         Assert.Equal(0x03000300u, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(0x6554D4)));
@@ -41,6 +46,25 @@ public sealed class Ps2WorldzoneReflectionInputTests(TestPaths paths)
             Assert.Equal(expected.X / 4096f, facade.Vertices.Span[i].U);
             Assert.Equal(0f, facade.Vertices.Span[i].V);
         }
+
+        // The first V4_16 position is (2880, -7690, 6720) in sixteenths relative to the leaf center.
+        Assert.Equal(0x6D108009u, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(0x5849E8)));
+        var position = facade.Vertices.Span[0].Position;
+        Assert.Equal(new Vector3(-9840, -119.53125f, 17040), position);
+        // After STROW truncation the two camera-space positions are (-100, 0, -1000) and
+        // (100, 0, -1000). The second camera rotates the source normal into its negative X axis.
+        var cameras = new[]
+        {
+            (new Vector3(-9740, -119.5625f, 18040), Vector3.UnitX, Vector3.UnitZ, new Vector2(0.39285714f, 0.5f)),
+            (new Vector3(-8840, -119.5625f, 17140), -Vector3.UnitZ, Vector3.UnitX, new Vector2(-0.8927656f, 0.5f))
+        };
+        foreach (var (eye, right, back, expected) in cameras)
+        {
+            var projection = ThawWorldzoneReflection.For(facade, eye, right, Vector3.UnitY, back);
+            Assert.True(projection.HasValue);
+            Assert.InRange(Vector2.Distance(expected, projection.Value.Coordinates(position, 0)), 0f, 0.000001f);
+        }
+
         foreach (var index in new[] { 187, 2860, 2373 })
         {
             var sibling = Assert.Single(scene.Draws, d => d.Id.MdlName == "003A11E0" && d.Id.LeafIndex == index);

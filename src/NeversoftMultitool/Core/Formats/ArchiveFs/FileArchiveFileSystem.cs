@@ -181,14 +181,14 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
                 primary.CopyTo(Stream.Null, 64 * 1024);
             }
 
-            var companionPath = PakArchive.GetPabPath(path);
-            var candidate = File.Exists(companionPath) && new FileInfo(companionPath).Length > 32;
+            var companionPath = PakArchive.FindCompanionData(path);
+            var candidate = companionPath is not null;
             // The original raw route parses metadata before its optional companion opens.
             var entries = codec == PakArchive.PakWrapperCodec.None
                 ? PakArchive.GetFileList(prepared, candidate) : null;
             SafeFileHandle? companionHandle = null;
             long companionLength = 0;
-            if (candidate)
+            if (companionPath is not null)
             {
                 var captured = openCompanion is null ? OpenPrimary(companionPath) : openCompanion(companionPath);
                 ArgumentNullException.ThrowIfNull(captured);

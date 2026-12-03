@@ -48,7 +48,7 @@ internal sealed class GsReplayState
     internal Ps2GsVram Vram { get; } = new();
 
     /// <summary>What each frame buffer shows, kept apart by base, width and format.</summary>
-    internal GsRenderTargetCache Targets { get; } = new();
+    internal GsFramebufferStore Targets { get; } = new();
 
     /// <summary>The vertices of the primitive being assembled.</summary>
     internal List<GsVertex> Queue { get; } = [];

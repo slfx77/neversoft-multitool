@@ -7,6 +7,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skin;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
+using NeversoftMultitool.Core.Formats.Script;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Detection;
 
@@ -25,6 +26,9 @@ internal static class MeshContentProbe
             MeshFileKind.XbxScene => ResolveXbxScene(route, data, fileSize),
             MeshFileKind.Ps2Scene => ResolveSuffixedPs2Scene(route, data, fileSize),
             MeshFileKind.Collision => ResolveCollision(route, data, fileSize),
+            MeshFileKind.Navigation => QbNavigationMesh.TryInspectGeometryHeader(data, fileSize, out _)
+                ? route with { RequiresContentProbe = false }
+                : MeshFileRoute.Rejected(route.Suffix, QbNavigationMesh.DisplayFormat, "Invalid or empty NAV geometry header"),
             MeshFileKind.Psx => ResolvePsx(route, data),
             MeshFileKind.RenderWareDff => ResolveChunk(route, data, fileSize, 0x0010, "RW DFF Mesh", "DFF"),
             MeshFileKind.RenderWareBsp => ResolveChunk(route, data, fileSize, 0x000B, "RW BSP Level", "BSP"),
@@ -110,12 +114,7 @@ internal static class MeshContentProbe
 
         if (NgcSceneFile.IsNgcScene(data))
         {
-            return NgcSceneFile.TryParse(data, out _)
-                ? route with { RequiresContentProbe = false, DisplayFormat = "GameCube Scene (THAW layout)" }
-                : MeshFileRoute.Rejected(
-                    route.Suffix,
-                    "GameCube/Wii Scene",
-                    "0xAAFFEEFF scene uses a layout this THAW GameCube parser does not support");
+            return ProbeNgcScene(route, data);
         }
 
         if (ThawSceneFile.IsThawScene(data))
@@ -213,12 +212,7 @@ internal static class MeshContentProbe
 
         if (NgcSceneFile.IsNgcScene(data))
         {
-            return NgcSceneFile.TryParse(data, out _)
-                ? Scene(route, "GameCube Scene (THAW layout)")
-                : MeshFileRoute.Rejected(
-                    route.Suffix,
-                    "GameCube/Wii Scene",
-                    "0xAAFFEEFF scene uses a layout this THAW GameCube parser does not support");
+            return ProbeNgcScene(route, data);
         }
 
         if (ThawSceneFile.IsThawScene(data))
@@ -286,8 +280,31 @@ internal static class MeshContentProbe
         }
     }
 
+    private static MeshFileRoute ProbeNgcScene(MeshFileRoute route, byte[] data)
+    {
+        if (!NgcSceneFile.TryParse(data, out _, out var wii))
+        {
+            return MeshFileRoute.Rejected(route.Suffix, "GameCube/Wii Scene",
+                "0xAAFFEEFF scene does not match a supported GameCube or Wii layout");
+        }
+        return route with
+        {
+            Kind = MeshFileKind.XbxScene,
+            RequiresContentProbe = false,
+            DisplayFormat = wii ? "Wii Scene (GX layout)" : "GameCube Scene (THAW layout)"
+        };
+    }
+
     private static MeshFileRoute ResolveCollision(MeshFileRoute route, byte[] data, long fileSize)
     {
+        if (HavokCollisionFile.Suffixes.Contains(route.Suffix))
+        {
+            return HavokCollisionPackfile.HasSupportedProfile(data)
+                ? route with { RequiresContentProbe = false, DisplayFormat = HavokCollisionFile.DisplayFormat }
+                : MeshFileRoute.Rejected(route.Suffix, HavokCollisionFile.DisplayFormat,
+                    "Expected a supported console Havok collision packfile");
+        }
+
         if (data.Length < 4)
         {
             return TooSmall(route);

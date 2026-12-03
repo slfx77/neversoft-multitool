@@ -1,10 +1,11 @@
 using System.Buffers.Binary;
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
 /// <summary>
-///     Parser for THAW GameCube scene files (.skin.ngc, .mdl.ngc, .scn.ngc).
+///     Parser for THAW GameCube scenes and the Wii revision of the same GX scene family.
 ///     All fields big-endian. The container follows THUG GC (Gfx/NGC/p_nx.cpp
 ///     s_plat_load_scene_guts + p_nxsector.cpp LoadFromFile) with a 64-byte
 ///     extended scene header (THUG's 32-byte sSceneHeader + a 32-byte THAW
@@ -37,36 +38,34 @@ public static class NgcSceneFile
     }
 
     /// <summary>
-    ///     Returns true only when the complete payload is compatible with the
-    ///     THAW GameCube layout this parser implements. Later Wii games retained
-    ///     the same <c>0xAAFFEEFF</c> sentinel while changing records after the
-    ///     header, so <see cref="IsNgcScene" /> alone is only a family signature
-    ///     and must not be used as a support verdict.
+    ///     Returns true only when the complete payload matches an implemented GX
+    ///     layout. GameCube and Wii share the <c>0xAAFFEEFF</c> family marker.
     /// </summary>
-    public static bool TryParse(byte[] data, out XbxScene? scene)
+    public static bool TryParse(byte[] data, [NotNullWhen(true)] out XbxScene? scene) =>
+        TryParse(data, out scene, out _);
+
+    internal static bool TryParse(byte[] data, [NotNullWhen(true)] out XbxScene? scene, out bool wii)
     {
         try
         {
-            scene = Parse(data);
+            scene = Parse(data, out wii);
             return true;
         }
-        catch (InvalidDataException)
+        catch (Exception error) when (error is InvalidDataException or OverflowException)
         {
             scene = null;
-            return false;
-        }
-        catch (OverflowException)
-        {
-            scene = null;
+            wii = false;
             return false;
         }
     }
 
-    public static XbxScene Parse(byte[] data)
+    public static XbxScene Parse(byte[] data) => Parse(data, out _);
+
+    internal static XbxScene Parse(byte[] data, out bool wii)
     {
         if (!IsNgcScene(data))
         {
-            throw new InvalidDataException("Not a THAW GameCube scene file (missing 0xAAFFEEFF sentinel)");
+            throw new InvalidDataException("NGC scene is missing the 0xAAFFEEFF sentinel");
         }
 
         var span = data.AsSpan();
@@ -84,37 +83,11 @@ public static class NgcSceneFile
         var numUvWibbles = (int)BinaryPrimitives.ReadUInt16BigEndian(span[0x1C..]);
         var numPassItems = (int)BinaryPrimitives.ReadUInt16BigEndian(span[0x1E..]);
 
-        // sMaterialDL (8B) + sTextureDL (24B) tables, padded together to 32.
-        // Validate their complete framing before reading individual entries.
-        var tableBytes = (long)numBlendDls * 8 + (long)numMaterials * 24;
-        var paddedTableBytes = tableBytes + (32 - tableBytes % 32) % 32;
-        RequireRange(span.Length, HeaderSize, paddedTableBytes,
-            "NGC scene material display-list tables");
-
-        var offset = HeaderSize;
-        long blendDlBytes = 0;
-        for (var i = 0; i < numBlendDls; i++)
-        {
-            blendDlBytes += BinaryPrimitives.ReadUInt32BigEndian(span[offset..]);
-            offset += 8;
-        }
-
-        long textureDlBytes = 0;
-        var materialTextured = new bool[numMaterials];
-        for (var i = 0; i < numMaterials; i++)
-        {
-            textureDlBytes += BinaryPrimitives.ReadUInt32BigEndian(span[offset..]);
-            // m_tex_offset[0] >= 0 means the DL contains a texture address to patch.
-            materialTextured[i] = BinaryPrimitives.ReadInt16BigEndian(span[(offset + 8)..]) >= 0;
-            offset += 24;
-        }
-
-        offset = checked(HeaderSize + (int)paddedTableBytes);
-        RequireRange(span.Length, offset, blendDlBytes + textureDlBytes,
-            "NGC scene material display-list data");
-        offset = checked(offset + (int)(blendDlBytes + textureDlBytes));
-
-        var poolStart = offset;
+        var layout = NgcMaterialLayout.Read(span, numBlendDls, numMaterials, numVcWibbles, numUvWibbles,
+            numPassItems, numPoolBytesRaw);
+        wii = layout.IsWii;
+        var poolStart = layout.PoolStart;
+        var offset = poolStart;
 
         // The declared pool length can run a little past the physical end,
         // because it counts the region's own trailing alignment: 26 of the 1,612
@@ -150,9 +123,9 @@ public static class NgcSceneFile
             offset += (int)wibbleBytes;
         }
 
-        var fixedPoolBytes = (long)numMaterials * 32
+        var fixedPoolBytes = (long)numMaterials * NgcMaterialLayout.MaterialRecordSize
                              + (long)numUvWibbles * 32
-                             + (long)numPassItems * 32
+                             + (long)numPassItems * layout.PassSize
                              + (long)numPosRaw * 12
                              + (long)numCol * 4
                              + (long)numTex * 4
@@ -175,10 +148,10 @@ public static class NgcSceneFile
 
         var numPos = checked((int)numPosRaw);
         var materialOffsets = offset;
-        offset += numMaterials * 32;
+        offset += numMaterials * NgcMaterialLayout.MaterialRecordSize;
         offset += numUvWibbles * 32;
         var passOffsets = offset;
-        offset += numPassItems * 32;
+        offset += numPassItems * layout.PassSize;
 
         var posPoolOffset = offset;
         offset += numPos * 12;
@@ -195,7 +168,7 @@ public static class NgcSceneFile
             nrmPoolOffset, effectiveNumNrm);
 
         var materials = ReadMaterials(
-            span, materialOffsets, numMaterials, passOffsets, numPassItems, materialTextured);
+            span, materialOffsets, numMaterials, passOffsets, numPassItems, layout);
 
         // Objects follow the DECLARED pool region. A scene with no objects never
         // addresses it, so only require it to be in bounds when there is
@@ -217,6 +190,14 @@ public static class NgcSceneFile
             offset = poolEnd;
         }
 
+        if (layout.IsWii)
+        {
+            var materialKeys = materials.Select(static material => material.Checksum).ToHashSet();
+            if (sectors.Any(sector => sector.Meshes.Any(mesh => !materialKeys.Contains(mesh.MaterialChecksum))))
+            {
+                throw new InvalidDataException("A Wii GX draw refers to a missing material.");
+            }
+        }
         var links = ReadHierarchy(span, offset);
 
         return new XbxScene
@@ -253,12 +234,12 @@ public static class NgcSceneFile
         int numMaterials,
         int passOffset,
         int numPassItems,
-        bool[] materialTextured)
+        NgcMaterialLayout layout)
     {
         var materials = new XbxMaterial[numMaterials];
         for (var i = 0; i < numMaterials; i++)
         {
-            var mo = materialOffset + i * 32;
+            var mo = materialOffset + i * NgcMaterialLayout.MaterialRecordSize;
             var checksum = BinaryPrimitives.ReadUInt32BigEndian(span[mo..]);
             var numPasses = span[mo + 4];
             var alphaCutoff = (int)span[mo + 5];
@@ -272,10 +253,10 @@ public static class NgcSceneFile
             var passes = new List<XbxPass>(numPasses);
             for (var p = 0; p < numPasses && passItem + p < numPassItems; p++)
             {
-                var po = passOffset + (passItem + p) * 32;
+                var po = passOffset + (passItem + p) * layout.PassSize;
                 var textureIndex = BinaryPrimitives.ReadUInt32BigEndian(span[po..]);
                 var blendMode = (uint)span[po + 6];
-                var textured = p == 0 ? materialTextured[i] : textureIndex != 0;
+                var textured = p == 0 ? layout.Textured[i] : textureIndex != 0;
                 passes.Add(new XbxPass
                 {
                     // Texture INDEX into the companion .tex.ngc, +1 so 0 = none.

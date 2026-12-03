@@ -28,10 +28,11 @@ internal sealed class Ps3ParkPackage : IDisposable
     private const uint TextureType = 0x8BFA5E8E;
     private readonly MediaInputOwner _owner;
 
-    private Ps3ParkPackage(AssetSource main, AssetSource geometryVram, AssetSource textures,
+    private Ps3ParkPackage(AssetSource main, ArchiveAssetSource originalMain, AssetSource geometryVram, AssetSource textures,
         AssetSource? textureVram, IAsyncDisposable[] owners)
     {
         Main = main;
+        OriginalMain = originalMain;
         GeometryVram = geometryVram;
         Textures = textures;
         TextureVram = textureVram;
@@ -39,6 +40,7 @@ internal sealed class Ps3ParkPackage : IDisposable
     }
 
     internal AssetSource Main { get; }
+    internal ArchiveAssetSource OriginalMain { get; }
     internal AssetSource GeometryVram { get; }
     internal AssetSource Textures { get; }
     internal AssetSource? TextureVram { get; }
@@ -194,7 +196,8 @@ internal sealed class Ps3ParkPackage : IDisposable
             var primary = borrowed?.Backend ?? OpenPackage(package, owners, token, folder);
             var mainEntry = FindMain(profile, primary.Entries, token)
                 ?? throw new InvalidDataException("The PS3 park has no unique original main scene.");
-            AssetSource main = borrowed ?? new ArchiveAssetSource(primary, mainEntry);
+            var originalMain = borrowed ?? new ArchiveAssetSource(primary, mainEntry);
+            AssetSource main = originalMain;
             if (selected is not null)
             {
                 var expected = ExpandedPath(primary, mainEntry);
@@ -254,7 +257,7 @@ internal sealed class Ps3ParkPackage : IDisposable
             var textures = Source(primary, textureEntry, selected is not null, owners, token);
             var textureVram = textureVramEntry is null ? null : Source(vram, textureVramEntry, selected is not null, owners, token);
             token.ThrowIfCancellationRequested();
-            return new Ps3ParkPackage(main, geometry, textures, textureVram, owners.ToArray());
+            return new Ps3ParkPackage(main, originalMain, geometry, textures, textureVram, owners.ToArray());
         }
         catch (Exception failure)
         {

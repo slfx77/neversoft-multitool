@@ -98,6 +98,50 @@ public sealed class NdsAudioCommandStreamingTests(ITestOutputHelper output)
     }
 
     [Theory]
+    [InlineData("main.gob::STRM\\CS01SOUND.HWAS", "cs01sound.wav", null)]
+    [InlineData("sound_stream.sdat::strm/music.strm", "music.wav", null)]
+    [InlineData("main.gob::strm/missing.hwas", null, "No Nintendo DS archive member matches")]
+    [InlineData("sound_stream.sdat::strm/duplicate.strm", null, "Multiple Nintendo DS archive members match")]
+    [InlineData("main.gob::../cs01sound.hwas", null, "cannot traverse")]
+    public async Task CartridgeEntrySelectionWritesOnlyTheExactOccurrence(string selector, string? waveName,
+        string? error)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var source = Path.Combine(directory.Path, "original.nds");
+        var destination = Path.Combine(directory.Path, "output");
+        var effect = NdsAudioCommandStreamingFixtures.Create("HWAS");
+        var music = NdsAudioCommandStreamingFixtures.Create("STRM");
+        var sdat = SdatRetainedFixture.Create([music.Input, music.Input, music.Input],
+            [(7, 0, "music"), (7, 1, "duplicate"), (7, 2, "duplicate")]);
+        var rom = CreateAudioCartridge(effect.Input, sdat.Bytes);
+        await File.WriteAllBytesAsync(source, rom, token);
+
+        var command = Program.BuildRootCommand().Parse(["audio", source, "--entry", selector, "-o", destination]);
+        Assert.Empty(command.Errors);
+        var result = -1;
+        var text = CliConsoleCapture.Run(() => result = command.Invoke(new InvocationConfiguration
+        {
+            EnableDefaultExceptionHandler = false
+        }));
+
+        AssertOriginal(source, rom);
+        if (waveName is null)
+        {
+            Assert.Equal(1, result);
+            Assert.Contains(error!, text, StringComparison.Ordinal);
+            Assert.False(Directory.Exists(destination));
+            return;
+        }
+
+        Assert.Equal(0, result);
+        var wavePath = Assert.Single(Directory.EnumerateFiles(destination, "*", SearchOption.AllDirectories));
+        Assert.Equal(Path.Combine(destination, waveName), wavePath);
+        Assert.Equal(waveName == "music.wav" ? music.Wave : effect.Wave,
+            await File.ReadAllBytesAsync(wavePath, token));
+    }
+
+    [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]

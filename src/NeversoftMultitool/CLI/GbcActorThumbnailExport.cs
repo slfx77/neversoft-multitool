@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: 0BSD
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Gbc;
+#if !WINDOWS_GUI
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+#endif
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mobile;
+#if !WINDOWS_GUI
+using Slfx77.Multitool.Core.Assets;
+#endif
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.CLI;
@@ -21,16 +28,26 @@ internal static class GbcActorThumbnailExport
             }
         }
 
+#if !WINDOWS_GUI
+        if (cards.Count == 0 && PspRemixSkaterPortraits.ReadInstall(install, token) is { } remix)
+        {
+            foreach (var actor in remix)
+            {
+                token.ThrowIfCancellationRequested();
+                cards.Add((actor.Id, PspRemixSkaterPortraits.ReadImage(actor.Artwork, token)));
+            }
+        }
+#endif
+
         if (cards.Count == 0)
         {
             var target = Path.Combine(directory, "rider.png");
-            if (PgRiderThumbnailExport.TryOpen(install, token) is { } provingGround)
+            IJ2meRiderPoseSource? rider = PgRiderThumbnailExport.TryOpen(install, token);
+            rider ??= P8RiderThumbnailSource.TryOpen(install, token);
+            rider ??= ThawRiderThumbnailSource.TryOpen(install, token);
+            if (rider is not null)
             {
-                provingGround.SavePng(target, ImageThumbnailFitter.Fit(provingGround.RenderDefault(token), size, token), token);
-            }
-            else if (P8RiderThumbnailSource.TryOpen(install, token) is { } project8)
-            {
-                project8.SavePng(target, ImageThumbnailFitter.Fit(project8.RenderDefault(token), size, token), token);
+                rider.SavePng(target, ImageThumbnailFitter.Fit(rider.RenderDefault(token), size, token), token);
             }
             else
             {
@@ -38,6 +55,10 @@ internal static class GbcActorThumbnailExport
                 return await ActorThumbnailExport.RunAsync(install, directory, size, output, error, token)
                     .ConfigureAwait(false);
 #else
+                if (await TryWriteProject8CollectionAsync(install, directory, size, output, token).ConfigureAwait(false))
+                {
+                    return 0;
+                }
                 await error.WriteLineAsync(CliHelp.Get("CLI.ActorThumbnails.Unsupported")).ConfigureAwait(false);
                 return 2;
 #endif
@@ -53,12 +74,67 @@ internal static class GbcActorThumbnailExport
         {
             token.ThrowIfCancellationRequested();
             var target = Path.Combine(directory, card.Id + ".png");
-            var image = ImageThumbnailFitter.Fit(card.Image, size, token);
-            await PngExporter.SavePngAsync(image, target, cancellationToken: token).ConfigureAwait(false);
-            output.WriteLine(target);
+            await WriteCardAsync(card.Image, target, size, output, token).ConfigureAwait(false);
         }
         output.WriteLine(CliHelp.Format("CLI.ActorThumbnails.Summary", cards.Count, cards.Count));
         return 0;
+    }
+
+#if !WINDOWS_GUI
+    private static async Task<bool> TryWriteProject8CollectionAsync(string install, string directory, int size,
+        TextWriter output, CancellationToken token)
+    {
+        if (!Directory.Exists(install) || PspRemixParkPaths.FindLooseSource(install) is not null ||
+            PspRemixParkPaths.FindDisc(install) is not null)
+        {
+            return false;
+        }
+
+        await using var folder = new FolderAssetSource(install);
+        var owners = new HashSet<string>(folder.PathComparer);
+        var cards = new Dictionary<string, PspRemixSkaterPortraits.Actor>(folder.PathComparer);
+        await foreach (var file in folder.EnumerateAsync(cancellationToken: token).ConfigureAwait(false))
+        {
+            if (!PspProject8SkaterPortraits.IsInstallMarker(Path.GetFileName(file.Reference.Path)) ||
+                PspProject8SkaterPortraits.FindData(Path.Combine(install, file.Reference.Path)) is not { } data ||
+                !owners.Add(data))
+            {
+                continue;
+            }
+
+            foreach (var actor in PspProject8SkaterPortraits.ReadInstall(data, token))
+            {
+                cards.Add(Path.Combine(data, actor.Id), actor);
+            }
+        }
+
+        if (cards.Count == 0)
+        {
+            return false;
+        }
+
+        var sources = cards.Keys.Order(StringComparer.Ordinal).ToArray();
+        var plans = MeshOutputPathPlanner.Plan(sources, path => cards[path].Id, install);
+        foreach (var plan in plans)
+        {
+            token.ThrowIfCancellationRequested();
+            var actor = cards[plan.File];
+            var image = PspProject8SkaterPortraits.ReadImage(actor.Artwork, token);
+            var target = Path.Combine(directory, plan.Subdirectory, plan.Stem + ".png");
+            await WriteCardAsync(image, target, size, output, token).ConfigureAwait(false);
+        }
+
+        await output.WriteLineAsync(CliHelp.Format("CLI.ActorThumbnails.Summary", cards.Count, cards.Count)).ConfigureAwait(false);
+        return true;
+    }
+#endif
+
+    private static async Task WriteCardAsync(DecodedImage image, string path, int size, TextWriter output,
+        CancellationToken token)
+    {
+        var fitted = ImageThumbnailFitter.Fit(image, size, token);
+        await PngExporter.SavePngAsync(fitted, path, cancellationToken: token).ConfigureAwait(false);
+        await output.WriteLineAsync(path).ConfigureAwait(false);
     }
 
     private static IReadOnlyList<GbcSkaterCards.Actor> Read(string input, CancellationToken token)

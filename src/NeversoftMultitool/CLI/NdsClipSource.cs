@@ -9,16 +9,16 @@ namespace NeversoftMultitool.CLI;
 /// <summary>
 ///     Finds a model's animation clips by the loader's own naming: model
 ///     <c>.\&lt;idA&gt;.&lt;idB&gt;.geometry.bin</c> owns clips
-///     <c>.\&lt;idA&gt;.&lt;idB&gt;.&lt;n&gt;.animation.bin</c>, contiguous from 0.
+///     <c>.\&lt;idA&gt;.&lt;idB&gt;.&lt;n&gt;.animation.bin</c>, with original index gaps retained.
 ///     Only models whose name was recovered can reach their clips — the ids are
 ///     unrecoverable from content alone.
 /// </summary>
 internal sealed class NdsClipSource
 {
-    private readonly Dictionary<uint, ArchiveEntry> _byKey;
+    private readonly Dictionary<uint, ArchiveEntry?> _byKey;
     private readonly IArchiveFileSystem _container;
 
-    private NdsClipSource(IArchiveFileSystem container, Dictionary<uint, ArchiveEntry> byKey)
+    private NdsClipSource(IArchiveFileSystem container, Dictionary<uint, ArchiveEntry?> byKey)
     {
         _container = container;
         _byKey = byKey;
@@ -26,10 +26,13 @@ internal sealed class NdsClipSource
 
     public static NdsClipSource Build(IArchiveFileSystem container)
     {
-        var byKey = new Dictionary<uint, ArchiveEntry>(container.Entries.Count);
+        var byKey = new Dictionary<uint, ArchiveEntry?>(container.Entries.Count);
         foreach (var entry in container.Entries)
         {
-            byKey[entry.Crc] = entry;
+            if (!byKey.TryAdd(entry.Crc, entry))
+            {
+                byKey[entry.Crc] = null;
+            }
         }
 
         return new NdsClipSource(container, byKey);
@@ -44,8 +47,15 @@ internal sealed class NdsClipSource
             return clips;
         }
 
-        for (var n = 0; _byKey.TryGetValue(NdsModelSet.ClipKey(idA, idB, n), out var entry); n++)
+        for (var n = 0; n < NdsModelCompanions.IndexedClipLimit; n++)
         {
+            var name = NdsModelSet.ClipName(idA, idB, n);
+            if (!_byKey.TryGetValue(GobNames.Hash(name), out var entry) ||
+                entry is null || !entry.Name.Equals(name[2..], StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             byte[] data;
             try
             {

@@ -64,7 +64,7 @@ public static class Ps2TexFile
             }
 
             // Version 4 is shared between THUG TEX dictionaries and THAW IMG files.
-            if (version == 4 && IsThawImg(data))
+            if (IsThawImg(data))
             {
                 return ParseThawImg(data);
             }
@@ -120,12 +120,13 @@ public static class Ps2TexFile
     }
 
     /// <summary>
-    ///     Detects THAW .img.ps2 format (version 4) by checking for the constant 97 at offset 0x38
+    ///     Detects the THAW IMG format by checking version 4 and the constant 97 at offset 0x38
     ///     and minimum file size of 96 bytes (the fixed header size).
     /// </summary>
-    private static bool IsThawImg(byte[] data)
+    internal static bool IsThawImg(byte[] data)
     {
-        return data.Length >= 96 && BitConverter.ToUInt32(data, 0x38) == 97;
+        return data.Length >= 96 && BitConverter.ToUInt32(data, 0) == 4
+                                 && BitConverter.ToUInt32(data, 0x38) == 97;
     }
 
     /// <summary>

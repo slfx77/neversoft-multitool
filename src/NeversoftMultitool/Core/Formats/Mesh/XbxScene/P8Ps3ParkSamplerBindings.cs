@@ -2,6 +2,7 @@
 using System.Collections.Frozen;
 using System.Collections.ObjectModel;
 using System.Numerics;
+using static NeversoftMultitool.Core.Formats.Mesh.XbxScene.P8Ps3WaterInputs;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
@@ -20,6 +21,7 @@ internal static class P8Ps3ParkSamplerBindings
     private const uint NormalMapTerrain4 = 0xE0D1E55B;
     private const uint NormalMapSeparateChannels = 0x43A2DD72;
     private const uint VertexColorOnly = 0xA61354DB;
+    internal const uint Wibbler = 0x0FC2292C;
 
     private const string NormalSampler = "m_NormalSampler";
     private const string SpecularSampler = "m_SpecularSampler";
@@ -39,6 +41,8 @@ internal static class P8Ps3ParkSamplerBindings
     private const string Pass3Diffuse = "m_sampPass3Diffuse";
     private const string Pass3Mask = "m_sampPass3Mask";
     private const string ShadowMap = "m_sampShadowMap";
+    internal const string WibblerDiffuse = "m_sampPassWibbleDiffuse";
+    internal const string WibblerMask = "m_sampPassWibbleMask";
 
     // The MATL technique sampler binding stores the RSX unit at +0 and the scene texture slot at +8.
     // Order by the scene slot, including ambient, shadow, normal and specular roles retained for authoring.
@@ -123,6 +127,10 @@ internal static class P8Ps3ParkSamplerBindings
             [(NormalMapSeparateChannels, 10)] = Slots(TopSampler, AmbientMap, ShadowMap),
             [(NormalMapSeparateChannels, 16)] = Slots(TopSampler, AmbientMap, ShadowMap),
             [(VertexColorOnly, 1)] = Slots(Pass0Diffuse),
+            [(Wibbler, 2)] = Slots(WibblerDiffuse, WibblerMask),
+            [(Water, 1)] = Slots(WaterNormal, NoisyNormal, LerpMap, EnvironmentCube),
+            [(WaterCubeRefraction, 1)] = Slots(WaterNormal, NoisyNormal, LerpMap, EnvironmentCube),
+            [(WaterCubeRefractionInteractive, 1)] = Slots(WaterNormal, NoisyNormal, LerpMap, EnvironmentCube),
         }.ToFrozenDictionary();
 
     internal static IReadOnlyList<string> Find(uint shader, uint technique, int textureCount)

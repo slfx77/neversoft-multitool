@@ -7,6 +7,15 @@ internal readonly record struct NdsGxDirectionMatrix(
 {
     internal static readonly NdsGxDirectionMatrix Identity = new(4096, 0, 0, 0, 4096, 0, 0, 0, 4096);
 
+    internal static NdsGxDirectionMatrix FromYaw(int degrees)
+    {
+        var step = (int)((long)degrees * 4096 / 360) & 4095;
+        var radians = step * (Math.Tau / 4096);
+        var sin = (int)Math.Round(4096 * Math.Sin(radians));
+        var cos = (int)Math.Round(4096 * Math.Cos(radians));
+        return new(cos, sin, 0, -sin, cos, 0, 0, 0, 4096);
+    }
+
     internal static NdsGxDirectionMatrix? Read(ReadOnlySpan<uint> words, bool fourColumns)
     {
         // Projection terms would couple the fourth component to the normal basis on a

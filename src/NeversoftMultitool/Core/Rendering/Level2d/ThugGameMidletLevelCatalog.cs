@@ -8,7 +8,7 @@ namespace NeversoftMultitool.Core.Rendering.Level2d;
 /// <summary>Opens the seven Underground GameMIDlet levels at their authored reset state.</summary>
 internal static class ThugGameMidletLevelCatalog
 {
-    private const string EntryPoint = "jamdat/GameMIDlet.class";
+    internal const string EntryPoint = "jamdat/GameMIDlet.class";
     private const string BoxName = "s.box";
     private const string SequenceName = "s.seq";
     private const int LevelCount = 7;

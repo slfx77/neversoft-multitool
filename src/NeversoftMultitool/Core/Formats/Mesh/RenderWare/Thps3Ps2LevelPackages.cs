@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Qb;
 using NeversoftMultitool.Core.Formats.Script;
 
@@ -8,13 +9,15 @@ namespace NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 internal static class Thps3Ps2LevelPackages
 {
     private const string ManifestPath = "Scripts/levels.qb";
+    private const string LightsPath = "Scripts/lights.qb";
 
     /// <summary>
     ///     Borrows the selected package and reads optional nodes once for both callbacks.
     ///     Parsed nodes are detached; sky sources are borrowed only during their callback.
     /// </summary>
     internal static Thps3Ps2LevelManifest.Entry? Read(ArchiveAssetSource source, Action<ArchiveAssetSource> readSky,
-        CancellationToken token, Action<Thps3Ps2ParkRestart>? readRestart = null, Action<QbFile>? readNodes = null)
+        CancellationToken token, Action<Thps3Ps2ParkRestart>? readRestart = null, Action<QbFile>? readNodes = null,
+        Action<Thps3Ps2ParkLighting>? readLighting = null)
     {
         token.ThrowIfCancellationRequested();
         var memberPath = Normalize(source.Entry.FullName);
@@ -27,7 +30,7 @@ internal static class Thps3Ps2LevelPackages
         if (FindInstall(source.Backend, token) is not { } install) return null;
         var mainPackage = install.Packages.Where(p => Same(p.Name, install.SelectedName)).Take(2).ToArray();
         if (mainPackage.Length != 1) return null;
-        var qb = ReadManifest(install, token);
+        var qb = ReadRuntimeScript(install, ManifestPath, token);
         if (qb is null || !Thps3Ps2LevelManifest.TryParse(qb, out var levels)) return null;
         var level = levels.FirstOrDefault(entry => Same(entry.LevelAssetPath, memberPath));
         if (level is null) return null; // Includes a sky selected directly and editor-only levels.
@@ -96,8 +99,68 @@ internal static class Thps3Ps2LevelPackages
             token.ThrowIfCancellationRequested();
             readNodes?.Invoke(nodes);
         }
+        if (readLighting is not null && RenderWareBspNativeSource.IsFoundryLoad(level.LevelAssetPath, level.SkyAssetPath))
+        {
+            var lighting = ReadLighting(install, level, qb, token);
+            if (lighting is not null)
+            {
+                readLighting(lighting);
+            }
+        }
         token.ThrowIfCancellationRequested();
         return level;
+    }
+
+    private static Thps3Ps2ParkLighting? ReadLighting(Install install, Thps3Ps2LevelManifest.Entry level,
+        QbFile manifest, CancellationToken token)
+    {
+        try
+        {
+            return ReadRuntimeScript(install, LightsPath, token) is { } lights
+                ? Thps3Ps2ParkLighting.Read(manifest, level.LoadScriptName, lights, token) : null;
+        }
+        catch (Exception failure) when (Thps3Ps2ParkCatalog.OptionalFailure(failure))
+        {
+            return null;
+        }
+    }
+
+    internal static Thps3Ps2ParkLighting? ReadExpandedLighting(Thps3Ps2LevelManifest.Resolved resolved,
+        CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var level = resolved.ManifestEntry;
+        if (!RenderWareBspNativeSource.IsFoundryLoad(level.LevelAssetPath, level.SkyAssetPath) ||
+            Thps3Ps2ParkPaths.DataForAsset(resolved.ManifestPath) is not { } data)
+        {
+            return null;
+        }
+        try
+        {
+            var source = FindExpandedScript(data, LightsPath);
+            var lights = source is not null ? ScriptAssetParser.ParseQb(source, token) :
+                ReadPhysicalScriptPackage(data, LightsPath, token);
+            if (lights is null)
+            {
+                return null;
+            }
+            var manifest = ScriptAssetParser.ParseQb(new FileSystemAssetSource(resolved.ManifestPath), token);
+            return Thps3Ps2ParkLighting.Read(manifest, level.LoadScriptName, lights, token);
+        }
+        catch (Exception failure) when (Thps3Ps2ParkCatalog.OptionalFailure(failure))
+        {
+            return null;
+        }
+    }
+
+    private static QbFile? ReadPhysicalScriptPackage(string data, string member, CancellationToken token)
+    {
+        if (FileSystemAssetSource.FindRelativeFile(data, Thps3Ps2ParkPaths.PackedManifest) is not { } path)
+        {
+            return null;
+        }
+
+        return Thps3Ps2ParkCatalog.ReadOwnedScript(ArchiveAssetBackend.TryOpen(path), member, ScriptAssetParser.ParseQb, token);
     }
 
     /// <summary>Parses the optional owned node script once; callbacks receive detached parsed data.</summary>
@@ -130,8 +193,8 @@ internal static class Thps3Ps2LevelPackages
             var packages = wad.Entries.Where(entry => IsPackagedPre(Normalize(entry.FullName)))
                 .Select(entry => new Package(Normalize(entry.FullName)[4..], () => parent.OpenRead(entry, token),
                     () => wad.TryOpenNested(entry, token))).ToArray();
-            var manifest = FindUnique(wad.Entries, ManifestPath);
-            return new Install(selectedPath[4..], packages, manifest is null ? null : new ArchiveAssetSource(wad, manifest));
+            return new Install(selectedPath[4..], packages, member => FindUnique(wad.Entries, member) is { } original
+                ? new ArchiveAssetSource(wad, original) : null);
         }
         var pre = new FileInfo(selected.ArchivePath).Directory;
         if (selected.FileSystem.Parent is not null || pre?.Parent is not { } data ||
@@ -139,20 +202,24 @@ internal static class Thps3Ps2LevelPackages
         var files = pre.EnumerateFiles().Where(file => Same(file.Extension, ".pre") &&
                                                         (file.Attributes & FileAttributes.ReparsePoint) == 0)
             .Select(file => new Package(file.Name, file.OpenRead, () => ArchiveAssetBackend.TryOpen(file.FullName))).ToArray();
-        var path = FileSystemAssetSource.FindRelativeFile(data.FullName, ManifestPath)
-            ?? FileSystemAssetSource.FindRelativeFile(data.FullName, "pre/qb/scripts/levels.qb");
-        return new Install(Path.GetFileName(selected.ArchivePath), files, path is null ? null : new FileSystemAssetSource(path));
+        return new Install(Path.GetFileName(selected.ArchivePath), files,
+            member => FindExpandedScript(data.FullName, member));
     }
 
-    private static QbFile? ReadManifest(Install install, CancellationToken token)
+    private static AssetSource? FindExpandedScript(string data, string path)
     {
-        if (install.Manifest is { } source) return ScriptAssetParser.ParseQb(source, token);
+        var file = FileSystemAssetSource.FindRelativeFile(data, path)
+            ?? FileSystemAssetSource.FindRelativeFile(data, $"pre/qb/{path}");
+        return file is null ? null : new FileSystemAssetSource(file);
+    }
+
+    private static QbFile? ReadRuntimeScript(Install install, string path, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (install.FindScript(path) is { } source) return ScriptAssetParser.ParseQb(source, token);
         var candidates = install.Packages.Where(package => Same(package.Name, "qb.pre")).Take(2).ToArray();
         if (candidates.Length != 1) return null;
-        var qb = candidates[0].OpenArchive();
-        using var owner = qb?.FileSystem;
-        return qb is not null && FindUnique(qb.Entries, ManifestPath) is { } member
-            ? ScriptAssetParser.ParseQb(new ArchiveAssetSource(qb, member), token) : null;
+        return Thps3Ps2ParkCatalog.ReadOwnedScript(candidates[0].OpenArchive(), path, ScriptAssetParser.ParseQb, token);
     }
 
     private static IReadOnlyList<ArchiveEntry> ReadTable(Package package) => ReadTable(package.OpenTable);
@@ -181,6 +248,6 @@ internal static class Thps3Ps2LevelPackages
 
     private static string Normalize(string path) => path.Replace('\\', '/').TrimStart('/');
     private static bool Same(string left, string right) => left.Equals(right, StringComparison.OrdinalIgnoreCase);
-    private sealed record Install(string SelectedName, Package[] Packages, AssetSource? Manifest);
+    private sealed record Install(string SelectedName, Package[] Packages, Func<string, AssetSource?> FindScript);
     private sealed record Package(string Name, Func<Stream> OpenTable, Func<ArchiveAssetBackend?> OpenArchive);
 }

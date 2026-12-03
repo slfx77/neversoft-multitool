@@ -69,9 +69,14 @@ internal sealed class RwBspStaticVisibility
     internal IReadOnlyList<int> VisibleSectors(CameraFrame camera, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(camera);
+        return VisibleSectors(camera.ViewProjection, cancellationToken);
+    }
+
+    internal IReadOnlyList<int> VisibleSectors(Matrix4x4 viewProjection, CancellationToken cancellationToken = default)
+    {
         cancellationToken.ThrowIfCancellationRequested();
         // Row-vector Direct3D homogeneous clip volume: -w <= x,y <= w, 0 <= z <= w.
-        var m = camera.ViewProjection;
+        var m = viewProjection;
         var x = new Vector4(m.M11, m.M21, m.M31, m.M41);
         var y = new Vector4(m.M12, m.M22, m.M32, m.M42);
         var z = new Vector4(m.M13, m.M23, m.M33, m.M43);

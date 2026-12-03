@@ -16,5 +16,8 @@ internal enum GsRegisterMask
     Prim = 1 << 9,
     Prmodecont = 1 << 10,
     Prmode = 1 << 11,
-    Zbuf1 = 1 << 12
+    Zbuf1 = 1 << 12,
+    Dimx = 1 << 13,
+    Dthe = 1 << 14,
+    Fba1 = 1 << 15
 }

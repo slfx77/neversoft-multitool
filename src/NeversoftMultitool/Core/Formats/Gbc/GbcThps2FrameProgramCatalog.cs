@@ -8,6 +8,7 @@ public sealed class GbcThps2FrameProgramCatalog
 {
     public const int ProgramCount = 8;
     public const string SupportedSha256 = GbcThps2SpriteCatalog.SupportedSha256;
+    internal const int RomBytes = 2_097_152;
     private readonly Dictionary<Source, byte[]> _sources = [];
 
     private GbcThps2FrameProgramCatalog(ReadOnlySpan<byte> rom)
@@ -60,17 +61,45 @@ public sealed class GbcThps2FrameProgramCatalog
     public static GbcThps2FrameProgramCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (rom.Length != 2097152)
+        if (rom.Length != RomBytes)
         {
             throw new InvalidDataException("Unverified THPS2 GBC cartridge identity");
         }
 
-        var owned = rom.ToArray();
+        return VerifyAndParse(rom.ToArray(), token);
+    }
+
+    internal static GbcThps2FrameProgramCatalog LoadFrom(Stream rom, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(rom);
+        token.ThrowIfCancellationRequested();
+        if (rom.CanSeek && rom.Length - rom.Position != RomBytes)
+        {
+            throw new InvalidDataException("Unverified THPS2 GBC cartridge identity");
+        }
+        var owned = new byte[RomBytes];
+        const int chunkBytes = 32 * 1024;
+        for (var offset = 0; offset < owned.Length; offset += chunkBytes)
+        {
+            token.ThrowIfCancellationRequested();
+            rom.ReadExactly(owned.AsSpan(offset, Math.Min(chunkBytes, owned.Length - offset)));
+        }
+        token.ThrowIfCancellationRequested();
+        if (rom.ReadByte() != -1)
+        {
+            throw new InvalidDataException("Unverified THPS2 GBC cartridge identity");
+        }
+        return VerifyAndParse(owned, token);
+    }
+
+    private static GbcThps2FrameProgramCatalog VerifyAndParse(byte[] owned, CancellationToken token)
+    {
         if (Convert.ToHexStringLower(SHA256.HashData(owned)) != SupportedSha256)
         {
             throw new InvalidDataException("Unverified THPS2 GBC cartridge identity");
         }
 
+        token.ThrowIfCancellationRequested();
         return new GbcThps2FrameProgramCatalog(owned);
     }
 

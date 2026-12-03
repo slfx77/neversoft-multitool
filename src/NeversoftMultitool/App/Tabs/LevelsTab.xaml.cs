@@ -1093,7 +1093,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         {
             if (_preview?.IsWorldPreview == true)
             {
-                NativeLevelHost.Focus(FocusState.Programmatic);
+                if (!_preview.FocusThawViewport())
+                {
+                    NativeLevelHost.Focus(FocusState.Programmatic);
+                }
             }
             else if (_preview?.IsNativeMeshPreview == true)
             {
@@ -2075,7 +2078,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
         var stem = MeshConverterTabFileScanner.StripCompoundExtension(entry.FileName)
                    + view.StemSuffix;
-        var requiresEntryRebuild = MeshGuiRenderPolicy.RequiresEntryRebuild(
+        var requiresEntryRebuild = (entry.IsRwBsp && !includeLevelObjects) || MeshGuiRenderPolicy.RequiresEntryRebuild(
             entry.IsPakWorldzone, entry.HasSupportedLevelObjectCompanion,
             entry.SupportsExplicitXbxSkeleton, entry.HasSupportedCollisionOverlayCompanion);
         var previewGlb = !requiresEntryRebuild && !entry.IsDownhillJamCourse &&

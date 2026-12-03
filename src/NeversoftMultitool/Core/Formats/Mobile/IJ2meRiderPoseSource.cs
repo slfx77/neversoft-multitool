@@ -9,6 +9,13 @@ internal interface IJ2meRiderPoseSource
     int DefaultClipId { get; }
     int DefaultPhase { get; }
     bool UsesMilliseconds => false;
+
+    /// <summary>Original paths protected by fixed-view clip export, or null when that export is unavailable.</summary>
+    IReadOnlyList<string?>? ClipExportSourcePaths => null;
+
+    /// <summary>Authored key times for a millisecond clip whose pose holds between keys.</summary>
+    IReadOnlyList<int>? GetClipExportStepMilliseconds(int clipId) => null;
+
     J2meRiderClipTiming? GetClipTiming(int clipId);
     int? GetInitialPhase(int clipId);
     IEnumerable<(int Index, int Phase)> GetKeys(int clipId);

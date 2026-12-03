@@ -8,6 +8,32 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 public sealed class ProvingGroundPs3ParkTests(TestPaths paths)
 {
+    [CorpusFact]
+    public void WarehouseDecalUsesItsDeclaredEnvironmentBase()
+    {
+        var root = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Proving Ground (2007-8-31, PS3 - Final)");
+        var profile = new Ps3ParkPackage.Profile("Warehouse", "z_crib_default", 0x2C3B5ADC, 0x8864B978,
+            0, 0x3F57C28A, 0xEA151F1C, ".scn.ps3");
+        Assert.SkipWhen(Ps3ParkPackage.FindPrimaryPackage(profile, root) is null, "Retail Warehouse PS3 zone unavailable.");
+        var token = TestContext.Current.CancellationToken;
+        using var package = Ps3ParkPackage.TryOpen(profile, root, token);
+        Assert.NotNull(package);
+        var scene = Project8Ps3ParkSceneFile.ParseProvingGround(package.Main.ReadBytes(), package.GeometryVram.ReadBytes(), token);
+        var material = Assert.Single(scene.Materials, item => item.Checksum == 0xA6FE10BD);
+        var shader = Assert.IsType<NextGenPs3MaterialInfo>(material.NextGenPs3);
+        Assert.Equal(0x2269508Bu, shader.ShaderChecksum);
+        Assert.Equal(0, shader.DiffuseTextureIndex);
+        Assert.Equal(0, material.ProvingGroundDiffuseUv);
+        Assert.Equal(1f, material.ProvingGroundDiffuseTiling);
+        var pass = Assert.Single(material.Passes);
+        Assert.Equal(0x07DAA5F7u, pass.TextureChecksum);
+        Assert.Equal(new System.Numerics.Vector3(0.78039223f, 0.82745105f, 0.81960791f), pass.Color);
+        var draw = Assert.Single(scene.Sectors.SelectMany(sector => sector.Meshes),
+            mesh => mesh.MaterialChecksum == material.Checksum);
+        Assert.Equal(136, draw.TriangleCount);
+        Assert.Null(P8Ps3ParkUvs.Select(draw, material).Diffuse);
+    }
+
     [CorpusTheory]
     [InlineData("Bedroom", "z_bedroom", 20, 72, 2779)]
     [InlineData("BW Bridge", "z_bw_bridge", 363, 698, 50388)]
@@ -143,7 +169,7 @@ public sealed class ProvingGroundPs3ParkTests(TestPaths paths)
         var shader = Assert.IsType<NextGenPs3MaterialInfo>(water.NextGenPs3);
         Assert.Null(shader.DiffuseTextureIndex);
         Assert.Equal(0xF85AE576u, shader.TextureChecksums[3]);
-        var cube = Assert.IsType<Ps3Bc1Cubemap>(water.ProvingGroundWaterReflection);
+        var cube = Assert.IsType<Ps3Bc1Cubemap>(water.Ps3WaterReflection);
         Assert.Equal((0xF85AE576u, 128, 0xAAE4u), (cube.Checksum, cube.Size, cube.ChannelRemap));
 
         // Independent offsets in the original PS3 release packages: dictionary member, TVX member,

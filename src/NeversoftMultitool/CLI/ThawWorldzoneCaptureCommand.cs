@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: 0BSD
 using System.Globalization;
-using System.Numerics;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Rendering;
@@ -43,37 +42,14 @@ internal static class ThawWorldzoneCaptureCommand
             }
             return null;
         }
-        if (options.Azimuth.HasValue || options.ExplicitElevation || options.ObjectReview)
+        if (options.HasCameraAngles)
         {
-            throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.WorldzoneCameraOrbit"));
+            var pose = MeshRenderPerspective.ParseClipboardPose(options);
+            return new ThawWorldzonePerspective(pose, options.CameraAspect);
         }
-        if (options.CameraEye == null || options.CameraTarget == null)
-        {
-            throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.WorldzoneCameraPair"));
-        }
-        if (!ViewPose.TryParseEye(options.CameraEye, out var eye, out var error))
-        {
-            throw new ArgumentException(error);
-        }
-        if (!ViewPose.TryParseEye(options.CameraTarget, out var target, out _))
-        {
-            throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.WorldzoneCameraTarget"));
-        }
-        if (!ViewPose.TryParseSize(options.CameraSize, options.Size, out var width, out var height, out error))
-        {
-            throw new ArgumentException(error);
-        }
-        Vector3? up = null;
-        if (options.CameraUp is { } hint)
-        {
-            if (!ViewPose.TryParseEye(hint, out var parsed, out _))
-            {
-                throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.WorldzoneCameraUp"));
-            }
-            up = parsed;
-        }
-        return new ThawWorldzonePerspective(eye, target, options.CameraFov ?? ViewPose.DefaultFovDegrees,
-            width, height, upHint: up, projectionAspect: options.CameraAspect);
+        var camera = MeshRenderPerspective.Parse(options);
+        return new ThawWorldzonePerspective(camera.Eye, camera.Target, camera.Fov, camera.Width, camera.Height,
+            upHint: camera.Up, projectionAspect: camera.Aspect);
     }
 
     private static (int X, int Y)? GetPixel(MeshRenderOptions options, ThawWorldzonePerspective? camera)
@@ -209,7 +185,7 @@ internal static class ThawWorldzoneCaptureCommand
             $"final_rgba={trace.FinalRgba:X8} final_depth={trace.FinalDepth:X8}"));
         output.WriteLine("draw\tmdl\tleaf\tspace\tplacement\tsky\ttexture\ttex0\ttex1\tclamp\talpha\ttest\tframe\tzbuf\t" +
             "prim\tprmodecont\tprmode\tdepth_tag\tu\tv\tq\tfog\tvertex_rgba\t" +
-            "source_rgba\tdepth\tprevious_rgba\tprevious_depth\tresult_rgba\tresult_depth\twrites");
+            "source_rgba\tdepth\tprevious_rgba\tprevious_depth\tresult_rgba\tresult_depth\twrites\tsource_triangle");
         foreach (var sample in trace.Samples)
         {
             token.ThrowIfCancellationRequested();
@@ -223,7 +199,8 @@ internal static class ThawWorldzoneCaptureCommand
                 $"{Hex(state.Prim, "X16")}\t{Hex(state.Prmodecont, "X16")}\t{Hex(state.Prmode, "X16")}\t{depthTag}\t" +
                 $"{sample.Uv.X:R}\t{sample.Uv.Y:R}\t{sample.TextureQ:R}\t" +
                 $"{sample.Fog:R}\t{sample.VertexRgba:X8}\t{Hex(sample.SourceRgba, "X8")}\t{sample.Depth:X8}\t" +
-                $"{sample.PreviousRgba:X8}\t{sample.PreviousDepth:X8}\t{sample.ResultRgba:X8}\t{sample.ResultDepth:X8}\t{sample.Writes}"));
+                $"{sample.PreviousRgba:X8}\t{sample.PreviousDepth:X8}\t{sample.ResultRgba:X8}\t{sample.ResultDepth:X8}\t" +
+                $"{sample.Writes}\t{sample.SourceTriangleIndex}"));
         }
 
         static string Hex(ulong? value, string format) => value?.ToString(format, CultureInfo.InvariantCulture) ?? "-";

@@ -1,10 +1,12 @@
 # Development status (unreleased)
 
-The [game compatibility matrix](game-compatibility.md) tracks NMT's remaining work by build and media type alongside the framework milestones. Edit ratings there, then run `python tools/scripts/sync-game-compatibility.py` to refresh the README table.
+The [game compatibility matrix](game-compatibility.md) tracks NMT's remaining work by build and media type alongside the framework milestones. Edit ratings there. Run `python tools/scripts/sync-game-compatibility.py --stdout` to preview the README with one J2ME row per game. Follow the [release documentation policy](release-policy.md) when updating the root README for a stable release.
 
 ## Project 8 skaters and the American Wasteland Xbox 360 roster
 
-Opening a Project 8 PS3 skin uses its matching geometry and texture files. For Tony, keep `pro_hawk.skin.ps3`, `pro_hawk.skiv.ps3`, `pro_hawk.tex.ps3` and `pro_hawk.tvx.ps3` together. Use `mesh pro_hawk.skin.ps3 --format blend -o out` for a static Blender model. The ordinary mesh and skinned-animation exports use the diffuse texture and color declared by each supported skin shader. The original normal maps, specular response and character customization layers still need shader support. The default PS3 SkinShader takes alpha from the diffuse texture. Nyjah’s hair discards samples below 20/255 and Bob Burnquist’s glasses use straight-alpha blending. The editable Blender shader also handles the ten `pro_adams` draws that test alpha before blending. The stock native preview and standard glTF viewers blend those ten draws without the additional cutoff. NMT preserves their original cutoff in the exported material metadata.
+Opening a Project 8 PS3 skin uses its matching geometry and texture files. For Tony, keep `pro_hawk.skin.ps3`, `pro_hawk.skiv.ps3`, `pro_hawk.tex.ps3` and `pro_hawk.tvx.ps3` together. Use `mesh pro_hawk.skin.ps3 --format blend -o out` for a static Blender model. The ordinary mesh and skinned-animation exports use the diffuse texture and color declared by each supported skin shader. The original normal maps, specular response and character customization layers still need shader support. The default PS3 SkinShader takes alpha from the diffuse texture. Nyjah’s hair discards samples below 20/255 and Bob Burnquist’s glasses use straight-alpha blending. The editable Blender shader handles the ten `pro_adams` draws that test alpha before blending. Standard glTF retains their blend and NMT records the original cutoff in the exported metadata.
+
+The native static and posed skin adapters now carry the PS3 SkinShader’s inclusive alpha test to Shared. For Nyjah’s hair, pixels at or above 20/255 retain every raster-covered sample. For Lyn-z Adams Hawkins, three blended draws retain their 16/255 cutoff and seven retain 32/255. An enabled test applies to color and inspection. The Xbox 360 skin and Skate Park records still need independent confirmation of the comparison function before using the same native rule. Windows color and inspection checks are pending.
 
 Use the PS3 install folder or its `DATA/PAK/qb.pak.ps3` to list 17 supported fixed outfits from the 32 original profile records. These include the twelve standard pros, Travis Barker, Christian Hosoi, Kevin Staab, Officer Dick and Jason Lee. For Tony, his profile selects the outfit and the `Pro_Hawk` model record supplies the `PedM_Idle00_xx` standing action. These are character models. Project 8 defines boards separately.
 
@@ -34,7 +36,7 @@ On Windows, `mesh-render pro_hawk.skin.ps3 -o previews` renders the Project 8 sk
 
 ## Project 8 PlayStation 3 Skate Park
 
-The PS3 level script names `Z_Cretepark` “Skate Park” and `Z_Ghetto` “Slums” and lists `Z_Skateshop` by its internal name. Run `mesh level "<PS3 install>"` to list these three scenes. NMT reads each main scene and texture dictionary from its own primary package and the associated geometry and texture pixels from its sibling VRAM package under `DATA/ZONES`. It also accepts each primary package directly.
+The PS3 level script names `Z_Cretepark` “Skate Park” and `Z_Ghetto` “Slums” and lists `Z_Skateshop` by its internal name. Run `mesh level "<PS3 install>"` to list the available scenes. NMT reads each main scene and texture dictionary from its own primary package and the associated geometry and texture pixels from its sibling VRAM package under `DATA/ZONES`. It also accepts each primary package directly.
 
 ```powershell
 NeversoftMultitool mesh level "<PS3 install>" "Skate Park" --format blend -o out
@@ -44,19 +46,77 @@ NeversoftMultitool mesh-render "<PS3 install>" --level "Skate Park" --azimuth 35
 
 The Windows PNG preview, Blender export and GLB export use the terrain’s original geometry, vertex colors and primary diffuse textures. The park has 30,143 exported triangles. Reading the scene texture slot separately from the RSX sampler unit corrects two bindings that selected normal maps as diffuse and brings the source diffuse count to 106. The corrected preview awaits a fresh render. The `.blend` opens with the neighborhood and concrete park framed together. Terrain layer blending, foliage transparency, console lighting, sky and gameplay objects remain open. The material metadata preserves the other source samplers.
 
+The catalog source also adds Cartoon, Capitol, Factory, Funpark and Suburbia
+with their retail names and exact package keys. The existing readers decoded
+each scene and resolved every diffuse texture used by the material passes they
+can project. Cartoon has 53,430 source triangles and 147 such textures.
+Some shaders lack a qualified diffuse projection, and the new catalog entries
+still need the rebuilt CLI and desktop checks.
+
+The retail Decal technique 1 routes vertex color to RGB and calculates
+alpha as diffuse texture alpha times `m_psPass0Color.a`. The four Skate Park
+draws for `6F4873C4` use diffuse texture `4B15D406` and an authored alpha
+multiplier of about 0.669. The scoped straight-alpha projection covers
+27 source draws in Skate Park and 22 in Slums. The native preview and direct
+Blender material apply the recorded 3/255 cutoff to filtered alpha. GLB
+uses standard `BLEND` and carries the raw reference and raster state in
+material extras. A same-camera software GLB check verified the visible
+change on the selected Skate Park decal. Retail RSX alpha comparison, depth
+bias, and submission order still need a matching capture.
+
+City Park and the School exterior now have catalog entries. City Park's two
+draws with no UV stream retain their geometry and source material. The School
+exterior keeps nine billboard quads and verifies that each stored pivot matches
+the draw center. The texture bindings and camera-facing behavior still need a
+matching render check. Bedroom and Training declare no UV stream on draws with
+a diffuse binding. The School interior, Hilltop and Main Street store nonfinite
+UV words for some textured triangles. Their mapping remains open.
+
 ## Project 8 PlayStation 3 Slums
 
 `mesh level "<PS3 install>" "Slums" --format glb -o out` selects the original `z_ghetto` scene. Four techniques verified against the retail PS3 material library and shader instructions supply the original diffuse sampler, UVs and tiling for 11 Slums materials. The Windows offscreen renderer produced a base-diffuse preview from the original package. Layered terrain, reflections, lighting and shadows still need renderer support.
+
+Slums and Skate Park share the cutout projection for the original
+`DiffuseTerrain3` technique 8. In the PS3 material library, `0x15706C`
+samples the diffuse RGBA, `0x15707C` multiplies it by the material color, and
+`0x1570CC` writes that alpha to the output. The vertex color contributes
+RGB at `0x15709C`. The [RSX operand layout](https://github.com/RPCS3/rpcs3/blob/master/rpcs3/Emu/RSX/Program/RSXFragmentProgram.h)
+identifies the output masks and swizzles.
+
+The importer retains the authored vertex bytes in the original mesh and
+uses unit vertex alpha in the projected material shared by the native
+viewer, GLB, and direct Blender export. The original 99/255 cutoff on Slums
+material `77D0D7C5` now applies to all three storefront draws. The third
+draw retains its zero-alpha source vertex, which is used by two triangles.
+The focused retail check prepared 44 Slums cutoff draws and the existing 16
+Skate Park draws. The game's RSX comparison and depth state still need a
+matching capture.
+
+Direct Blender export applies the cutoff to filtered alpha and keeps the
+authored RGB tint on the projected masks. A Blender 5.1.1 save-and-reopen
+check covered the Slums material `407CD7F7` at `50/255` and verified that its
+texture remained packed. An inside-level visual check is pending.
 
 ## Project 8 PlayStation 3 Skate Shop
 
 `mesh level "<PS3 install>" Z_Skateshop --format glb -o out` selects the scene named in the retail level script. Its 929 source draws use 42 distinct primary diffuse textures from the paired packages. Fifteen additional techniques have verified diffuse slots, UV sets and tiling. The Windows offscreen renderer opened the scene. Khronos glTF Validator reported zero errors and zero warnings for its GLB. Layered materials, reflections, lighting and shadows remain open.
 
+On Windows, use the native renderer to capture a view inside the shop:
+
+```powershell
+NeversoftMultitool mesh-render "<PS3 install>" --level Z_Skateshop --camera-eye=13.65,1.58,-2.15 --camera-target=11.25,1.35,3.35 --camera-fov=60 --camera-size=960x540 -o previews
+```
+
+The eye and target use the original Y-up level coordinates. The explicit
+camera uses a near plane at 0.06 level units and an infinite far plane. Both
+are inspection settings. When a projection aspect is supplied, the native
+camera crops to fill the output without stretching it.
+
 The base-color projection for `DiffuseTerrain3` techniques 8 and 15 now
 multiplies the original diffuse texture and vertex color by the authored
 `m_psPass0MaterialColor` RGB. The opaque path accepts authored alpha 1.
 This covers 428 nonwhite source draws across Skate Park, Slums and Skate Shop.
-Updated previews and exports await the grouped build.
+The Windows development build passed the focused park tests.
 
 Skate Shop's direct Blender export also retains technique 15 ambient and
 shadow inputs. They use physical UV5 and UV6 respectively. The source maps
@@ -64,6 +124,34 @@ cover 642 draws, with ten draws lacking an authored shadow checksum excluded.
 The editable layer contains the packed source images and multiplies ambient
 RGB by shadow RGB with a floor of 0.3 per channel. The active surface uses
 the portable base color while the console sampler behavior is investigated.
+Blender 5.3 reopened the exported rows with both UV sets and all four packed
+images.
+
+NMT's native D3D12 inspection program now binds technique 15's diffuse,
+ambient and shadow textures on UV0, UV5 and UV6. The retail fragment program
+multiplies diffuse, material color, vertex color and ambient RGB by twice the
+filtered shadow RGB, with a floor of 0.3 per shadow channel. The Windows Models
+preview, gallery thumbnails and `mesh-render` use the same application draw
+route on the Shared renderer for admitted opaque draws. Draws without both
+lighting textures keep the base-diffuse path. A CPU check using the retail
+Skate Shop package confirmed 642 routed draws, four unique light-map images
+and ten draws that retain base diffuse. The inspection program uses NMT's sRGB
+diffuse and repeat-linear level-zero light maps read as raw channel factors.
+Windows rendering and comparison against the console's runtime sampler and
+color-transfer state are pending.
+
+A street-level Slums capture and an interior Skate Shop capture use the native
+Windows renderer. In the shop, the opaque preview drew solid black borders on
+11 cone and shelf light draws using material `F9067CA7`. The native preview
+uses source-alpha additive blending for that material. A same-camera capture
+shows the boards and shelves through the light. The retail RSX blend state,
+depth behavior, and remaining effect materials still need verification.
+The direct Blender recipe now carries that same inspection choice as editable
+texture, vertex color, alpha, and additive emission nodes. Opaque park materials
+also use the prepared diffuse filter already used by the Windows viewer. The
+saved Blender file and interior pixels still need checking.
+
+## Project 8 PlayStation 3 Cartoon and Funpark
 
 Cartoon and Funpark still need water and animated materials. The retail shader and
 material tables leave 32 Cartoon draws and 10 Funpark draws outside the
@@ -78,6 +166,49 @@ sample uses that result. Its mask uses UV2 and multiplies the vertex-modulated
 alpha by the mask's red channel. The PS3 shader reads `t` from `g_Time.x`.
 The game clock upload still needs verification. As a signed-wrap check, supplied
 shader time 4.25 gives Funpark material `FC80E803` a V offset of −0.5.
+
+The direct Blender export builds editable graphs for eight straight-alpha
+draws and six cutout draws in Cartoon, plus two straight-alpha draws in
+Funpark. It packs both source images and retains both original UV sets and
+source vertex RGBA. Cartoon materials `C41A9233` and `6F25A10B` use
+coverage `diffuse alpha × vertex alpha × mask red` with a 50/255 cutoff.
+Funpark's `FC80E803` uses a 1/255 cutoff and blends surviving fractional
+alpha. The preview applies an inclusive edge. The exact retail comparison,
+depth state, and Cartoon's additional packed `0x100` flag remain open.
+
+In Scene Properties, set or keyframe **Project 8 Shader Time** to inspect
+the effect at a supplied time. The graph starts at time zero and uses
+repeating, linear texture sampling for inspection. The original clock and
+sampler register writes remain unverified. Other Wibbler techniques and
+blend states, water materials, native viewer animation, and GLB animation
+remain open.
+
+Cartoon has nine water draws and Funpark has seven. The material library
+binds two normal maps, a blend map, and a reflection cube. Fifteen draws
+also sample a runtime ripple texture on RSX unit 12. That texture and its
+update are unresolved. Cartoon draw 1037 uses the separate `Water`
+program, which depends on the four authored textures, time, view, and
+lighting. Across both maps, material `9056FB00` selects different shader
+templates despite retaining the same four texture keys.
+
+Direct Blender export retains the original sampler inputs for all 16 draws
+in the Shader Editor. It packs the two normal bindings, blend map, six
+reflection cube faces at mip 0, and the named material vectors from each
+park's own texture bank. Cubemap `02360408` has five mips per face. The reader
+uses the verified face stride to extract the base levels. The water frames
+show the missing runtime ripple input where it applies.
+
+Cartoon draw 1037 has an editable inspection surface in the direct Blender
+export. It uses the original uniform normal and binormal, samples the
+scrolling normal maps on UV0, and mixes reflections and refractions from the
+six packed cube faces. The user can set **Project 8 Shader Time** and
+**Project 8 Water Shader Set** in Scene Properties. The supplied view and
+time drive the export from the program's embedded ShaderSet default of 0.
+Blender 5.3 reopened the isolated ten-vertex draw and rendered it at times 0
+and 4.25. ShaderSet 2 rendered opaque black as it does in the shader.
+The inspection surface uses linear filtering, repeating 2D textures and
+clamped cube faces. The original runtime inputs, mip choice, depth and blend
+state, and RSX half-precision rounding still need comparison.
 
 ## Project 8 Xbox 360 Skate Park
 
@@ -112,7 +243,9 @@ override words for inspection. Reopening the graphs in Blender is queued.
 For the 13 `VertexColorOnly` materials in the main scene, the Xbox shader
 samples the original diffuse image using UV0 and multiplies it by vertex
 color and `m_psPass0Color`. These draws sample mixed alpha and carry nonzero
-alpha references. The effective comparison and sampler state remain open.
+alpha references. The shader uses the bound sampler's filters. The texture
+bank supplies the original fetch descriptor. The game’s final bound sampler
+state and alpha comparison remain open.
 
 ## Proving Ground PlayStation 3 BW Bridge water
 
@@ -126,6 +259,55 @@ The named park route resolves its original geometry and VRAM packages.
 rendered the base scene on Windows. It uses 1,315 triangles and 18 of the 21
 base images declared by the scene's materials. The separately packaged lounge
 themes and the desktop check remain open.
+
+The retail PS3 script `crib_get_default_settings` selects `Z_Crib_Default`,
+shown in the theme menu as **Warehouse**. The game ships this theme in a
+separate scene with 6,099 triangles. A separate script restores 43 objects
+using eight models from `RIGGER_PIECES.PAK.PS3` and `CRIB_OBJECTS.PAK.PS3`.
+The PS3 and Xbox 360 scripts contain the same 43 placements. The restore path
+reads `crib_default_pieces` in `67A113DD.qb`, calls
+`cap_restore_pieces_from_array` in `Cap.qb`, and forwards the stored `quat`
+to `CreateCompositeObject` as `Params.orientation` in `16CC6FFB.qb`.
+The three stored values contain only a Y component throughout this layout.
+For the two pairs of Slums Dumpsters, a quaternion half-angle predicts a
+yaw magnitude of 0.813°, close to the 0.806° and 0.776° angles between the
+instance positions. Their X-aligned mesh supplies a sign check. The older
+Underground engine reconstructs a positive scalar and would turn that axis
+opposite to the slope of the placement lines. Proving Ground's native
+matrix and any model-facing adjustment still need a direct check.
+The PS3 material reader now selects the original base
+texture for 34 of its 59 draws, including the layered decal. The other draws
+use 24 billboards and a depth-softened edge effect.
+
+All 24 billboard draws use material `8A94610F` and have an authored quad
+with a separate center pivot. Its `Billboard_Fast` shader (`A17D40ED`)
+offers ScreenAligned, UpAxisAligned, and RollConstrainedScreenAligned. The
+three variants accept the same vertex inputs and sample texture `45E6A153`
+through UV0. The material's first state word is 1 here and 0 on PB Bridge's
+material for the same shader. Project 8 used this word as a zero-based
+technique index, which would select UpAxisAligned for Warehouse. A retail
+draw trace can verify that selection by the 17-, 40-, or 32-instruction vertex
+programs, respectively, in `MATERIALLIBRARY.BIN.PS3` at `0x293D88`,
+`0x294598`, and `0x294F48` (starts of the instruction streams).
+The 40-instruction `UpAxisAligned` program rotates each world-space offset
+around its authored pivot. It locks up to world Y and takes its horizontal
+facing direction from the XZ projection of `g_InvView[2]`. When that projection
+is zero, it uses positive Z. The pinned Shared evaluator supports a camera-plane
+aim with a locked axis and requires a nonzero projection. Matching the retail
+program would also require its vertical-view fallback. A retail draw trace is
+still needed to confirm that Warehouse selects this program.
+[RSX vertex instruction fields](https://github.com/RPCS3/rpcs3/blob/5e3a745c470ca58f9f83e79adaaea6a322d2dc77/rpcs3/Emu/RSX/Program/RSXVertexProgram.h#L64-L196)
+
+Warehouse's 32-triangle soft-edge draw uses material `A9B46BC4` in
+scene `8864B978`. `EnvSoftEdge_pass1` samples projected screen depth on
+texture unit 12, reconstructs both depths with `g_invProjMat`, and scales
+opacity by the clamped absolute difference divided by the material's fade
+distance of 2. The fragment program starts at `0x3E69D8` in
+`MATERIALLIBRARY.BIN.PS3`. Its texture fetch is at `+0x110` and the
+absolute value and clamp are at `+0x270`. The packaged material leaves slot
+12 empty. A retail draw trace still needs to identify the bound depth
+surface, its format, and when the game populates it.
+[RSX fragment instruction fields](https://github.com/RPCS3/rpcs3/blob/5e3a745c470ca58f9f83e79adaaea6a322d2dc77/rpcs3/Emu/RSX/Program/RSXFragmentProgram.h#L26-L84)
 
 Models lists all eight Warehouse props from the retail install or the original
 `CRIB_OBJECTS.PAK.PS3` and `RIGGER_PIECES.PAK.PS3` archives. For CLI export, use
@@ -193,11 +375,169 @@ alpha one. The native materials retain the authored 1.4 and 1.5 factors.
 The Windows rendering and export checks, Linux export, layered effects, and
 runtime blend and depth behavior remain open.
 
+## Your Skate Lounge on Proving Ground Xbox 360
+
+Open the retail install, its `DATA/COMPRESSED` folder, or the original
+`DATA/COMPRESSED/ZONES/z_crib.pak.xen`. Use
+`mesh level "<install>"` to list the park,
+`mesh level "<install>" "Your Skate Lounge" --format glb -o "<output>"`
+to export it, or
+`mesh-render "<install>" --level "Your Skate Lounge" -o "<output>"`
+to render the base environment on Windows.
+
+The original base scene rendered offscreen with 1,315 triangles and all 18
+diffuse textures used by its draws. Its GLB has the same triangle count and
+all 18 images embedded. The Khronos validator reported zero errors and zero
+warnings. This package supplies the surrounding streets and buildings. The
+separate lounge theme and placed props are still open on Xbox 360.
+
+The default **Warehouse** theme ships in `z_crib_Default.pak.xen`. Its main
+scene `8864B978` names its texture dictionary `2FA5BD2A` in the archive.
+The geometry reader decodes all 37 sectors, 59 draws and 6,099 triangles.
+The soft-edge draw's 32 triangles use a reordered allocation header. The
+reader preserves its three UV sets. Its shader reads the original depth
+buffer on sampler 12. The layered decal also needs the authored masks and
+lighting.
+
+The other 24 draws are camera-facing quads. Each 36-byte vertex stores a
+position, a second position, the raw word `7FC00000`, ARGB and a half-float
+UV pair. The second position is shared by all four vertices of each quad.
+It differs from the bounds center by up to 0.000031 game units. The material
+library supplies three alignment techniques. The live technique selection
+still needs verification.
+
+The retail restore script supplies 43 ordered placements. Each keeps a
+piece type, an index within that type, a position and the original
+three-component orientation. The eight named prop models each point to
+their own texture record in `rigger_pieces.pak.xen` or
+`crib_objects.pak.xen`. `ConstructionTypes` in `EDF534BF.qb.xen` links the
+ramps catalog in `D75DBED6.qb.xen` and carries the Special array. Its first
+ramp is the Small Kicker used by 19 placements. Its first Special entry is
+the Camera Stand used by one. The bling catalog in `8C45B2F7.qb.xen`
+supplies six models for the other 23 placements. The loader filters that
+list by piece type in its original order before resolving each index. The
+native orientation conversion still needs verification before composing
+the placements.
+
+The eight prop models contain 17 draws and 1,240 triangles. Every nonzero
+texture identifier used by those draws resolves from its prop's dictionary
+or the original `global_env_tex.pak.xen`. The Xbox material reader resolves
+the base texture and UV settings for all 17 draws. Three draws use sampler 3
+and UV1. The Slums Dumpster record preserves the authored alpha reference
+of 90. PB Natas's `C73EA4C2` omits the UV annotations. The Xbox vertex
+program exports UV0 in `o0.xy` at `0x6BFD88` of `MaterialLibrary.bin.xen`.
+The pixel program multiplies those coordinates by `c2.x` at `0x6C04F4`
+and samples the local texture `9B78A861` through sampler 0 at `0x6C0548`.
+The layered prop materials still need their native shader behavior for full
+rendering.
+
+## Proving Ground Xbox 360 Bedroom
+
+The original `z_bedroom.pak.xen` contains scene `AB0B6E29`, bound to texture
+dictionary `0CCA6A7B`. It has 20 sectors, 72 draws and all 35 base textures in
+its local and environment dictionaries. The same eight malformed UV0 pairs
+as on PS3 occur on draws 54 and 55. Each pair is `(0x7FFF, 0x3C00)` and the
+surrounding U coordinates encode zero or the smallest positive half.
+
+`D_N_S_Prop_ChkBox` covers nine draws. Its Xbox default pass samples diffuse
+unit 0 at `UV0 × c2.x` and multiplies by the color in `c1`. All five materials
+use tiling 1. The pass also uses the normal, specular and projected shadow
+inputs. The diffuse fetch is at `0x6B3BA8` in `MaterialLibrary.bin.xen`.
+
+`Wibble` covers four draws with different nonzero vertical velocities. The
+vertex program keeps U and adds `fmod(g_Time.x × velocityV, 8)` to V on UV1 for
+these four materials. The stored amplitudes and horizontal velocities are
+zero. The pixel program reads the resulting coordinates at texture unit 0.
+It multiplies diffuse alpha by the mask's red channel and vertex alpha. The
+room's original mask `D729D3B1` has red 255 on every texel. The signed wrap
+ends at `0x384D40` and the diffuse fetch is at `0x385270`. The animated
+material still needs an exact scene-clock binding and rendering check.
+[Xenos instruction fields](https://github.com/xenia-project/xenia/blob/53f98d1fe6e6d2b52b9a1f741f83ec5f6856e146/src/xenia/gpu/ucode.h)
+
+The Xbox diffuse texture's packaged fetch constant specifies repeat
+addressing. The pass declares filter settings. A draw trace still needs to
+confirm the effective U and V address modes. The PS3 stores the same four
+vertical velocities, but its texture descriptor leaves addressing to the
+RSX state. Both vertex programs read `g_Time` from slot 155.
+
+One Shared `LayerOffsetV` track per material can carry the independent
+phases. An unrestricted timeline avoids resetting the tracks at a shared
+clip duration. A test of the pinned D3D12 path's CPU coordinate sampler matched
+fixed-time and timeline samples at 60 material/time combinations. The
+maximum difference from a single-precision multiply and wrap was
+`0.000029563904` UV units. The original clock's units and origin still
+need a runtime check before wiring this to playback.
+
 ## American Wasteland PS2 Santa Monica pier
 
 The native WorldZone preview renders the pier deck selected by the original career startup flags. It now uses the PS2 single-sided triangle rule for supported static geometry in both perspective and fitted views. This fixes the dotted band across the solid wall at the pier. The WorldZone PNG command uses the CPU rasterizer on Windows and Linux. Its result is independent of the Direct3D feature level. The direct Blender export includes the deck and uses Blender materials.
 
-When a texture declares only its base level (`TEX1.MXL=0`), the WorldZone preview uses the original magnification filter at every distance. This makes the wood grain on the Santa Monica pier deck slightly sharper in the view below.
+The Levels gallery now produces a fitted daytime thumbnail from the original
+WorldZone draws and authored startup flags. It uses the same ordered texture,
+depth and framebuffer rules as the PNG command. The gallery build and retail
+desktop check are pending.
+
+The new `mesh-render` source accepts the yaw and pitch copied by Levels for a
+THAW PS2 WorldZone. It preserves the supplied eye, field of view and viewport.
+The existing eye/target/up form remains available for field comparisons. The
+copied Santa Monica mud camera is covered by a pending retail regression.
+
+Levels source now mounts an interactive Direct3D 12 WorldZone preview for
+admitted THAW PS2 levels. It prepares the original PAK directly and
+defers compatibility parsing and GLB encoding until fallback is needed. Fly,
+Orbit, Frame and Copy View use Shared's viewport input in original game units.
+The tiled compute pass keeps texture sampling, depth and framebuffer blending
+in source draw order. Offscreen WARP output matched the CPU rasterizer at all
+603,840 pixels of the retail pier view, including the authored sky. Four of
+1,366,885 pixels differed by one channel value in the retail concrete-shadow
+view. The mud probe matched the raw framebuffer color and depth. Application
+build, interactive frame times, and matching original-game captures are pending.
+The embedded production shaders initialized together on WARP. A separate
+scanout check verified every pixel of a 29 by 21 BGRA8 render target.
+The renderer now uploads immutable textures to the device-local buffer once.
+The Shared recorder discarded an abandoned initial copy and verified the
+same 1,024 bytes on each of two subsequent offscreen frames.
+
+On discrete GPUs the candidate stages the per-frame triangle, draw and tile
+records in device-local buffers. Each retired frame slot owns both the upload
+and the shader input. The compute pass reads the same ordered records. RTX
+timings and pixel comparisons for this change are pending.
+
+The candidate compute shader also skips fog and texture work for draws that
+disable those effects. It only evaluates texture gradients when the original
+filter can use them. The retail window, shadow and mud views prepared no draws
+that needed the gradient test. GPU timings and pixels still need checking.
+
+A 24-view 1080p pier probe measured 7,346,016 bytes per frame with fresh CPU
+staging buffers and 552 bytes per frame with the viewport's two reusable
+buffers. Median CPU preparation was 15.4 ms and 15.6 ms respectively. These
+numbers cover camera projection and tile lists before GPU work.
+
+Tile preparation now drops references when an edge excludes every pixel
+center in the tile. At the reported Santa Monica window camera it reduces the
+shader's candidate references from 647,793 to 272,611. Both the window and
+asphalt views matched the CPU renderer over all 1,366,885 pixels on WARP
+after the change. The window trace shows four writing passes. The bare road
+sample changes from RGB (196, 174, 141) to (75, 69, 55) under the authored
+darkening pass, and the separate lettering pass uses the darkened road.
+The production renderer completed the pier on an RTX 4080
+with 23 of 603,840 pixels differing from the CPU reference by up to three
+channel values. The original-size window's first hardware run, before the
+tile change, could not confirm retirement within the recorder's wait. The
+same 1237 × 1105 view later reported `DXGI_ERROR_DEVICE_HUNG` using the built
+Windows application's embedded shaders. Splitting the dispatch into smaller
+tile rectangles also hung. The hardware issue and interactive frame times
+remain open.
+
+The NVIDIA driver recorded GPU memory-access faults near both failed runs.
+The candidate now binds sized raw-buffer views from each retired frame slot.
+The display shader keeps helper-lane reads inside the framebuffer on odd-sized
+viewports, and the texture sampler keeps its second tap inside the available
+mip levels. The raster and display shaders compile and both Direct3D 12 root
+signatures serialize. The faulting instruction and the result on the original
+1237 × 1105 hardware case remain unverified.
+
+When a texture declares only its base level (`TEX1.MXL=0`), the WorldZone preview uses the original magnification filter at every distance. This makes the wood grain on the Santa Monica pier deck slightly sharper in the view below. The GS dump replay uses the same rule for its captured sampler state.
 
 To reproduce the pier view, run this command from the game’s `DATAP/worlds/worldzones/z_sm` directory.
 
@@ -218,6 +558,8 @@ NeversoftMultitool mesh-render z_sm.pak.xen --entry worlds/worldzones/z_sm/z_sm_
 For an editable Blender scene, run `NeversoftMultitool mesh z_sm.pak/worlds/worldzones/z_sm/z_sm_sfx_01D7F000.scn.mdl.xen --scale 0.01 --format blend -o out` from the same directory. Santa Monica has 48,083 exported triangles and 481 distinct base diffuse textures. The Ferris wheel eye uses the same texture in two materials. One cuts out the transparent background and the other blends it. For supported cutouts the preview uses the threshold matched to the PC version. Additional passes, additive effects, gameplay objects, sky and Xbox lighting still need support.
 
 ## THPS1 through THPS4 PlayStation parks
+
+Blender exports of named PlayStation parks save an opening view framed around the level geometry.
 
 Open the US game folder containing `SLUS_008.60` (THPS1), `SLUS_010.66` (THPS2), `SLUS_014.19` (THPS3) or `SLUS_014.85` (THPS4). Levels shows each fixed park's original menu photograph and location. The CLI lists the parks in the game's menu order. THPS1 has nine parks. THPS2 has ten, including Chopper Drop and Skate Heaven. Skate Heaven has no location caption in the original menu. THPS3 has nine parks from Foundry through Downhill. Airport, Canada and Downhill have empty location captions. Downhill shares Suburbia’s menu photograph. THPS4 has eight fixed parks from California College through Little Big World. Its level selector skips image slot 4. The gallery reads the original 156 × 150 photographs from the disc or an extraction, including older copies that retain their hexadecimal `.dat` filenames. Select a park to open its 3D geometry. The scanner reads extracted assets under `CD` or the paired `CD.WAD` and `CD.HED` alongside the executable.
 
@@ -347,7 +689,9 @@ Opening the THPS2 Game Boy Advance cartridge or its install folder exposes the s
 
 The Windows gallery renderer produced all 15 portraits at 96×96 from the retail install folder offscreen. To inspect a full model from the cartridge at the command line, use `mesh-render "<game>.gba" --entry models/00_tony_hawk.chr.gba --azimuth 90 --size 96 --output "<directory>"`.
 
-THPS3 on Game Boy Advance includes 16 named skaters, including Wolverine, Shaun Palmer and Mindy. Each uses the outfit and deck selected by a fresh career in the USA/Europe cartridge. Faces hidden by that outfit are omitted. To render Elissa, use `mesh-render "<game>.gba" --entry models/11_elissa_steamer.chr.gba -o "<directory>"`.
+THPS3 on Game Boy Advance includes 16 named skaters, including Wolverine, Shaun Palmer and Mindy. Each uses the outfit and deck selected by a fresh career in the USA/Europe cartridge. Faces hidden by that outfit are omitted. Run `mesh skater "<cartridge or install folder>"` to list the roster. To export Elissa, run `mesh skater "<cartridge or install folder>" 11_elissa_steamer --format blend -o "<directory>"`. Use `--format glb` for GLB. On Windows, `mesh-render "<cartridge or install folder>" --skater 11_elissa_steamer -o "<directory>"` saves a PNG of the full model in its rest pose.
+
+The same commands accept the supported THPS2, THPS4, Underground, Underground 2, American Sk8land and Downhill Jam GBA cartridges. The current source was checked against all seven retail cartridges by comparing the direct and folder listings, exporting one GLB per title, and resolving the corresponding native preview input. [GBA cartridge coverage and commands](formats/gba-tony-hawk-support.md#practical-routes)
 
 THPS4 on Game Boy Advance exposes its 18 named skaters alongside the six model records. Each skater uses the starting outfit, visible face groups and deck art from the cartridge. Mindy's outfit also changes the deck mesh. To render her full model, use `mesh-render "<game>.gba" --entry models/14_mindy.chr.gba -o "<directory>"`. The portraits use pose frame 0.
 
@@ -369,6 +713,15 @@ This covers ordinary Remix props that the level script creates at startup. Scrip
 
 The Remix **Models** gallery reads the fixed skaters’ original player-select icons. They are white, full-body silhouettes on transparent backgrounds. Select one to inspect or export the artwork. On Windows, `generate-actor-thumbnails "<install or datap.wad>" -o "<directory>" --size 96` exported all 21 icons from the retail install at their original 32×64 resolution. The Windows CLI can request posed head-and-shoulders portraits with `generate-actor-thumbnails "<install or datap.wad>" --rendered-portraits --size 192 -o "<directory>"`. The renderer samples the original `Ped_M_Idle1` at 0.5 seconds and writes `<id>-portrait.png`. The existing `<id>.png` files still hold the original player-select art. The outfit reader admits the neutral board scaling declared by Surfer Dude and Voltraman. DJ Skater uses separate head, torso and leg skins in the original part order. The Windows CLI wrote all 21 original icons and all 21 posed portraits from the retail `datap.wad`. Both modes wrote their own files in the same output directory. The posed images are 192 × 192.
 
+For the posed model, the native Remix adapter keeps the authored normal on both raster sides when the original GE draw writes culling off and supplies normals for all vertices. The original PSP lights its vertices before classifying triangle faces. Windows `mesh-render` rendered Tony's posed model from the retail install with this rule. The preview still uses its own light, and original GE lighting and pixel arithmetic remain open.
+
+The portable CLI can now export the same original Remix icons from the install
+folder or `datap.wad`. The Linux build and export check are pending.
+
+Named skater commands and posed portrait export now retry the install's
+original `datap.wad` and `datap.hed` when a loose extraction yields no roster.
+Selecting a loose `datap` directory or profile directly reads that source alone.
+
 ## Project 8 PSP parks
 
 Open the game folder or `PSP_GAME/USRDIR/datap.wad` in **Levels** to browse the eight career parks and seven classic parks from the retail level selector. The gallery uses the game's level-select poster when present and the park's own loading picture when its poster is unavailable. Both PSP retail revisions use these menus.
@@ -376,6 +729,38 @@ Open the game folder or `PSP_GAME/USRDIR/datap.wad` in **Levels** to browse the 
 `mesh level "<game folder>"` lists the parks in menu order. Use `mesh level "<datap.wad>" Chicago --format glb -o "<output>"` to export Chicago with its sky, or `mesh-render "<datap.wad>" --level Chicago -o "<output>"` for a Windows PNG. Chicago's default inspection view looks across the warehouse from the original player-one restart at NMT's walk eye height. An explicit azimuth selects an orbit view. Use `Z_CH_net` with `mesh level` to export multiplayer Chicago with its original sky. The Windows CLI capture opened the network park inside the warehouse at the restart tagged for multiplayer in the original package. Training has no authored sky. The game marks Marseilles as a developer-only menu entry. Its scene file remains available directly.
 
 In **Levels**, open Marseilles (`z_ms.psp_level`) and toggle **Include Level Objects** to show or hide its original startup object. The park's node script places the object at its initial position. Its 106 triangles use two materials from the park. The network variant (`z_ms_net.psp_level`) uses the same starting placement. The terrain and sky come from the original `datap.wad` or its extracted files. The later rotation triggered during play remains open.
+
+## Project 8 PSP portraits
+
+An install-folder selection can recover the 17 original roster portraits from
+its `DATAP.WAD` when the loose extraction yields no roster. Selecting the
+extracted `datap` folder or a loose script package keeps that source scoped.
+
+Native portraits retain authored texture mips when every draw sharing a texture
+slot requests linear magnification and trilinear minification. The GE alpha test
+still runs before blending. The Windows CLI rendered all 17 stock portraits at
+192 × 192 from the retail Rev1 `datap.wad`. Same-pose portraits of Nyjah and Lyn-Z
+show changes along hair and clothing edges. Their appearance still needs a
+comparison with the original game.
+
+Nyjah's two hair textures peak at 252/255 and 254/255 alpha. The current
+preview's alpha-one depth-write rule leaves both draws out of the depth
+buffer. Both retail executables set a −0.5 mip bias for the skinned-model
+pass. The Shared renderer currently uses zero bias, so the native preview
+still needs that sampler input. Depth remains inherited and needs a matching
+retail portrait capture. [PSP hair material evidence](formats/psp-ge-mesh-textures.md#project-8-portrait-hair)
+
+## Game Boy Color terrain diagnostics
+
+THPS2's Levels tab and `gbc-levels --level N --collision-diagnostic` now expose
+the cartridge's 512 × 32 terrain lookup for levels 1, 3, and 5. Each pixel encodes
+one raw lookup word. The diagnostic uses the lookup's own coordinate frame.
+An independent cartridge read matched all 49,152 words in the existing fixture.
+The rebuilt CLI and Levels checks are pending. [GBC terrain diagnostics](formats/gbc-support.md#initial-level-export)
+
+`gbc-levels` also accepts a ZIP containing one `.gbc` cartridge. A source-level
+check exported THPS3 level 2, map copy 20, from the loose ROM and the ZIP. Both
+PNGs matched byte for byte. A ZIP with two cartridge members produced no output.
 
 ## Game Boy Advance maps
 
@@ -392,6 +777,48 @@ Opening a retail DS install folder exposes the same named levels as opening its 
 `mesh level "<game>.nds"` lists parks. For example, `mesh level "<American Sk8land>.nds" Alcatraz --format blend -o "<directory>"` writes the editable park. The same command accepts the install folder and supports `--format glb` or `both`.
 
 The native Windows renderer draws Alcatraz's terrain, sky and placed objects from the retail *American Sk8land* cartridge. Use `mesh-render "<game>.nds" --level Alcatraz -o "<directory>"`. Add `--no-level-objects` for terrain and sky alone, or clear **Include level objects** in Levels. Static NPCs and pickups use the game's ground query, rotation and level lights. The gallery and opening camera frame the park's solid collision surfaces. Overlapping translucent surfaces can blend twice where the DS would suppress a second blend with the same polygon ID.
+
+The Windows native capture command also accepts a DS install folder with
+`--level`. A source check selected Alcatraz from the folder and directly from
+the cartridge. Both resolved the same GOB geometry member and all 1,908 bytes
+matched. The rebuilt command still needs an end-to-end PNG check.
+
+The Images folder scan now opens Nintendo DS cartridges through the same
+archive reader as direct cartridge selection. Each texture bank retains its
+original pixel companion for preview and PNG export. A headless check of the
+updated scanner found the same ordered source identities through both routes
+for 196 American Sk8land banks, 115 Downhill Jam banks, and 151 Proving Ground
+banks. One preview per cartridge matched byte for byte. The rebuilt Windows
+application still needs checking.
+
+## Downhill Jam and Proving Ground Nintendo DS skater actions
+
+The named skater picker can list the original action indices and select an
+action for preview or export. For a retail cartridge, run
+`mesh skater "<game>.nds" hawk --list-nds-animations`. Choose an index with
+`--nds-animation 7` and the normal GLB or Blender output option. The roster
+still opens on its character-select action by default.
+
+The original North American Downhill Jam banks carry 231 actions. Its clock
+holds the final stored pose for one extra sample in each action, including
+the board. The Proving Ground banks carry 214 actions with one stored pose
+per clock sample. Head, torso, legs and board share the selected action clock.
+Exports use NMT's existing 30 fps sample spacing. The original gameplay
+speed changes and looping rules still need runtime verification.
+
+A source-linked check listed every index for all seven Downhill Jam and
+15 Proving Ground skaters. Tony's clip 7 reopened as a single GLB action
+with 57 samples on each body and board track in both games. The Windows
+Models picker and packaged CLI checks remain in the grouped rehearsal.
+
+## Nintendo DS texture export
+
+The `image` command accepts original DS cartridges, GOB/GFC pairs, and loose
+`.textureinfo.bin` banks with their texel companions. For a single bank in a
+cartridge, pass `--entry "gob-path::bank-path"`. For a loose GOB/GFC pair, pass
+the bank path by itself. Cartridge fixtures for American Sk8land, Downhill Jam
+and Proving Ground pin the original member, PNG dimensions, and a decoded
+pixel. The rebuilt command checks are pending.
 
 ## Nintendo DS cartridge audio
 
@@ -413,6 +840,38 @@ interviews. Folder rows resolve to the original cartridge members for posters,
 playback and conversion. An accepted conversion keeps its input if you switch
 to another source.
 
+The current CLI source also accepts `sfd "<original.nds>" -o "<directory>"`
+to export the cartridge's Bink movies. `--entry` selects a single ROM member.
+Retail batch conversion from the rebuilt executable is pending.
+
+An individual DS model can be selected with `mesh "<original.nds>" --entry
+"<GOB path>::<geometry member>"`. It keeps the original texture companions.
+Use `--nds-animation` to attach a specific source clip. Static export from the
+rebuilt executable is pending.
+
+For named American Sk8land DS skaters, `mesh skater "<cartridge.nds>" hawk
+--list-nds-animations` lists the indices with a synchronized body and board.
+Use `--nds-animation 7 --format glb -o exports` in place of the list option to
+save `hawk_clip_007.glb`. The regular named export still opens the original
+character-select clip. Both components follow the executable's sample count,
+written at the existing 30 Hz export cadence.
+
+The original cartridge contains 225 synchronized clips for Tony Hawk. Daewon
+Song's body has no member at index 140. The list skips that index and retains
+the applicable later clips through 224. A source-level GLB check of Tony's clip
+7 matched sampled body and board vertices against the original GX poses at
+frames 0, 28 and 56. The direct Blender package for clip 7 also contains both
+57-sample matrix tracks.
+
+Models lists the same source clips in its Animations pane and opens on the
+character-select action. The Play and seek controls operate on the selected
+body and board together. Export buttons in that pane use the action accepted
+by the viewport. Gameplay actions can interpolate across a skateboard toon
+ramp boundary. The renderer now looks up the ramp per pixel on those draws.
+CPU preparation passed Tony's clips 0, 7, 42 and 66 and Daewon Song's clip
+224. The grouped build, desktop playback, pixel comparison and Blender
+readback remain pending.
+
 ## J2ME levels
 
 Project 8's five original levels can be discovered from the JAR, its containing
@@ -423,6 +882,11 @@ with different level inputs and compared overview pixels across original and
 extracted files. Live Levels folder browsing awaits a GUI check.
 
 The THPS4 handset release has two 176×208 scenes. Open its JAR or extracted install folder in **Levels** to view the original rider at the reset position and export the composite as a PNG. The rows use the source names `alc` and `cal`.
+
+The current Levels scanner uses the same scene catalogs when browsing a folder
+containing original THPS4, Underground, or Underground Level Pack JARs. Each
+row retains the package and member that supplied it. The grouped build and a
+desktop check of folder browsing are pending.
 
 In **Images**, select a THPS4 handset sprite sequence and choose **Save
 sequence as ZIP** to export its numbered PNG frames. Every frame uses the
@@ -448,11 +912,268 @@ phase calculation. It keeps the handset canvas fixed as the rider moves. Pause
 to export the frame on screen as a PNG. The grouped build and desktop checks
 are pending.
 
+## American Wasteland J2ME rider clips
+
+`generate-actor-thumbnails "<original JAR or extracted install>" -o portraits`
+exports `rider.png` using the same source pose as the Models gallery. The
+extracted `game.0` file also works when its original companion files are present.
+Source-level command checks produced the same 96 × 75 PNG through all four input
+routes for each of the seven available original builds. The grouped build and
+Linux checks are pending.
+
+Use `rider-clip "<original JAR>" --clip 2 -o rider.zip` or **Save clip as ZIP**
+in Models. The ZIP records each frame's authored time and whether the sequence
+loops or holds the final frame. It preserves the 140 × 110 viewport and the
+selected facing. Sequence 2 has five keys in a 700 ms loop.
+
+The existing renderer checked all 32 sequences, in both facings, for each of
+the audited 1.2.67 and 1.0.83 releases. Pixels held between authored keys and
+after the final key of non-looping sequences. The rebuilt ZIP and desktop
+checks are pending. [Rider export usage](formats/mobile-parity.md#export-a-j2me-rider-clip)
+
+## Project 8 and Proving Ground console collision
+
+The mesh workflow reads supported Havok collision files from Project 8 and Proving Ground on PS3 and Xbox 360. Project 8's Bedroom sample contains nine rigid-body subparts, 945 positions, and 1,635 triangles. Another Bedroom file contains two rotated box triggers. The same mission file on both consoles combines a rigid triangle mesh and a trigger box. The original Project 8 PS3 PAK/PAB also contains a two-box model companion accessible through `mesh --entry`.
+
+Proving Ground's Bell files contain twelve oriented trigger boxes on both consoles.
+A second Bell file contains four triangles and two rotated boxes in one extended
+mesh. The Anim zone supplies a triangle-only fixture with 56 positions and
+30 triangles. The matching console files decode to the same geometry. The reader
+applies each serialized child transform and accepts lists with all children
+enabled. The Windows and Ubuntu CLI checks exported the loose Bedroom mesh and
+the two-box model from its original PS3 archive.
+
+The next source batch adds the packed Project 8 cylinder companion and the
+Proving Ground Bell cylinder on both consoles. The model retains the endpoints,
+radial axes, radius, and stored convex margin in collision coordinates. The
+preview and exported mesh use a capped, 32-sided base cylinder. GLB and Blender
+receive the cylinder parameters as metadata. The build and export checks are
+pending.
+
+The Project 8 PS3 Skate Shop overlay resolves the Havok child of the original
+main scene. All 4,090 collision positions also occur in the render geometry.
+The model uses the same scene scale for the collision and render layers. The
+overlay contains 5,150 triangles from 129 collision surfaces. The Levels
+checkbox and `mesh level "<PS3 install>" Z_Skateshop --collision-overlay`
+use the same composition. On Windows, `mesh-render "<PS3 install>" --level
+Z_Skateshop --collision-overlay -o previews` requires the overlay in the
+prepared scene before writing a PNG. Rebuilt capture, export and desktop
+checks are pending.
+
+City Park's owned collider also uses Havok trees that point to compound lists.
+The reader follows those lists and keeps their nested meshes, box transforms,
+and cylinder parameters. The source check decoded 395 surfaces and found
+6,517 exact position matches with the render geometry.
+
+The source batch also handles translated spheres in the original Project 8 PS3
+Skate Park and Slums collision. The retail files contain one and two spheres,
+respectively. The overlay, GLB and Blender paths keep the original center and
+radius and use a triangulated sphere for display. The following source batch
+handles the rotated capsule owned by the School exterior. It preserves the
+transformed end centers and original radius for export. Product checks for
+both batches remain pending.
+
+## Particle images
+
+The Images tab and `image` command now recognize original particle images in
+loose files and archives. The source checks identified supported layouts in
+American Wasteland on PS2, PC, GameCube and Xbox 360 and both retail Project 8 PSP
+revisions. Preview and PNG export use the existing platform image decoders,
+including their alpha channels. The rebuilt preview and export checks remain
+pending.
+
+## PS2-layout shadow packets
+
+Use `mesh shadow-packet "<file.shd>"` to list the original VIF batches.
+For a PAK or APK, add `--entry "<exact member path>"`. The optional
+`--records` flag includes the four raw lanes for each record.
+The source check covered 179 retail THAW and Proving Ground files across
+PS2 and Wii, including both 16-bit and 32-bit lanes. This exposes the packet
+data for analysis. The original volume draw and receiver state still need
+to be established before rendering these effects. Command verification is
+pending.
+
+## Downhill Jam Wii ghosts
+
+Use `qb ghost "<original Ghost_ file>"` to inspect its QB metadata and the
+offset and length of the stored replay. `-o <path.json>` saves the result.
+Add `--frames` to export the replay header and its stored keys. The header
+declares the number of 40-byte keys. Each key carries its original simulation
+tick, accumulated time in seconds, ghost distance, animation checksum, XYZ
+position and Euler angles in radians. A zero animation checksum means there
+is no new animation at that key. The JSON preserves the recorded values
+without resampling.
+
+Pass `--appearance-source "<Wii install>/pak/qb.pak.ngc"` to include the
+saved character and board appearance. The original script package supplies
+the compact QB name table. The export keeps the stored appearance separate
+from the replay frames and retains both when the options are combined.
+
+A source-level check read 137,284 keys and all 212 retail appearance
+structures. It exercised the CLI's JSON output for ordinary ghost and superghost
+`1059779E`. The pair contains 1,065 and 860 keys respectively. The retail DOL
+copies keys with a 40-byte stride at `8020754C`, stops at the header's
+exclusive end tick and builds keyed poses at `80207C88`. In row-vector order,
+the keyed rotation is `Rx(-x) * Ry(y) * Rz(-z)`, followed by translation from
+the stored position. Between keys, the game mixes positions and ghost
+distance linearly. At angles under two degrees it mixes and normalizes the
+basis rows. At larger angles it scales an axis-angle rotation from the start
+pose.
+
+Use `--sample-times 0 0.09166667 0.18333334` to export poses at three
+consecutive simulation updates. Supply accumulated seconds starting at zero.
+The cursor emits the position, orientation basis, ghost distance and animation
+cue for each update. Large time jumps advance the original key cache one step
+per update until the endpoint. Use `--frames` alongside it when the stored
+keys are also needed. A focused CLI check compared both retail rotation
+branches against poses derived from the original executable and replay.
+Packaged CLI qualification and in-app playback remain open.
+
+Add `--animation-clips` with `--appearance-source` pointing at the game's
+original `pak/qb.pak.ngc`. The report follows the saved creation profile to
+the target and reference skeletons, then resolves each distinct recorded
+cue by its 32-bit sum with the reference checksum. It gives the original
+archive, decoded track count and duration for each resolved clip. The
+saved body and creation profile can differ. The ordinary `1059779E` ghost
+has Kevin's body but uses Tony's rig and records `tony_dip`. Its superghost
+counterpart carries Wild's rig and records `Wild_dip`.
+
+The source-level check decoded 10,326 of 10,371 distinct-per-replay cue
+entries across all 212 originals, including every cue in the ordinary
+ghosts. The 45 unavailable entries use 11 Armando cue checksums across
+13 superghosts. The report retains each cue as `missing` and identifies the
+same `Default` animation the original Source node selects after a failed
+lookup. It resolves to asset `56357C76` in the permanent animation bank.
+
+Add `--appearance-assets` to resolve the saved body and board through
+the original pedestrian appearance tables and text dictionary. The
+command loads their paired mesh and texture files, binds both to the
+saved actor's rig and reports the individual triangle counts. All 212
+saves resolved to 23 body descriptors and 17 board descriptors. The
+source check composed all 79 distinct combinations of body, board,
+and rig without a missing asset or an unbound draw.
+
+Both `1059779E` saves select the Goddess of Speed low-resolution skin.
+Its 206 triangles share the actor rig with Kevin's 4,086 or Wild's 3,318
+body triangles. The board's GX weights address the board root, nose,
+tail and two trucks. The original `Wild_boost` action has rotation
+keys for the board root and both trucks.
+
+With `--appearance-assets --sample-times ...`, each requested update
+also reports the model's `actorBindBounds` after Shared's pose evaluator
+places both parts in replay world coordinates. The evaluator retains the
+original elapsed seconds even for consecutive updates at the same time.
+All 79 distinct appearances passed the Shared evaluator at their opening update.
+Across six updates of each `1059779E` save, all 140,688 vertex samples
+agreed within three float rounding steps per component with applying
+the replay transform once to the assembled actor in bind pose.
+
+The original `playGhost` sender creates a `Ghost_AnimBranch_Standard`
+branch for each emitted nonzero cue, including a repeat of the same cue.
+It requests a 0.1-second blend. With `--frame-deltas`, each supplied
+interval advances the ghost and then its animation tree. Each branch
+times a nominal second and maps that progress onto the selected clip's
+own duration. The blend updater decays older branches before advancing
+surviving timers. The last replay update retains the preceding evaluated
+animation pose when the game suspends the tree.
+
+With `--appearance-assets --frame-deltas ...`, `actorPoseBounds` covers
+the skinned body and board together once a branch has evaluated. The nine
+original profiles share the reference's 52 joint indices. Each uses its own
+serialized neutral joint translations, and the sampler follows the original rotation key
+selection and shortest-hemisphere normalized linear blend. The additional
+actor joints use their serialized neutral physics inputs. Wild's ten hair and
+shirt joints can then move under live physics in the game. That simulation and
+original-game pose comparison are pending. The existing
+`--sample-times` path continues to report placement and `actorBindBounds`.
+
+A source-linked CLI check sampled both original `1059779E` files
+and preserved their opening world transforms. Each resolved a different
+clip and produced different skinned bounds. At update 12 of the Wild
+Superghost, a CPU preview drew the recorded cue with original body and
+board textures at the same scale as the bind pose. A separate check of
+Armando's `1734B387` replay resolved cue `F5D7B11B` to the original
+`Default` asset when the clock dispatched it.
+
+## Downhill Jam and Proving Ground Wii meshes
+
+NMT's Models and `mesh` routes recognize the Wii revision of the shared GX
+scene format. The reader checks the 40-byte texture directory records and
+44-byte material passes before using their offsets. It binds the original
+vertex normals and texture ordinals from the companion `.tex.ngc`. A
+source-level scan admitted all 392 retail Downhill Jam scene, model, and skin
+files and all 1,199 Proving Ground files. The Wii-specific layout accounted
+for 382 and 1,165 of those files respectively, with the remainder using the
+common layout. The matching American Wasteland GameCube and Downhill Jam Wii
+pigeons each yielded 45 triangles and material `86402E3D`.
+
+Wild's stock body exported 3,318 triangles and 11 embedded images from its own
+texture bank. The independent `default_hirez` board exported 1,464 triangles
+and five images. Both GLBs passed Khronos validation with zero errors or
+warnings. The verified files show the source rest geometry. Wild's retail
+profile binds the 62-bone Wii `th_wild` rig and uses the 52-bone
+`thps7_human` reference rig for animation. For the verified Wii GX models,
+`mesh --ske <rig.ske.ngc>` accepts an explicitly selected Wii v2 bind pose.
+The source-level check decoded all 17 rigs in Downhill Jam's retail global PAK
+(792 bones), preserved 62 joints and weights on all 11 Wild draws in GLB,
+and mapped all 52 reference bones by checksum and parent. Proving Ground's
+four v1 global rigs still parse through the existing reader. A CPU
+preview sampled the original `Wild_dip` at 0.35 seconds with all 52
+reference tracks mapped to Wild's rig. The assembled replay model
+now includes the saved body and board. Replay clock integration and
+packaged Windows and Linux CLI and desktop checks are pending.
+
+## QB node-prefix lookup tables
+
+`qb prefixes <file.pfx>` reads the original table and node indices. For an archive, pass `qb prefixes <file.pak.ps2> --entry <member.pfx>`. Use `--resolve-names` to annotate recognized QB keys and `-o <file.json>` to save the result. The reader preserves encoded subsets even when an original prefix also matches other nodes in the companion QB. Command validation is pending.
+
+## QB rail-node tables
+
+Use `qb rails "<loose RNB file>"` or `qb rails "<PAK or APK>" --entry
+"<member>"` to inspect authored rail nodes. The JSON contains raw coordinates,
+directed links within the table and the undecoded trailer. Add
+`--resolve-names` to annotate known checksums or `-o <path.json>` to save the
+result. Retail tables contain both reciprocal and one-way links, including a
+link to node zero. Command validation and rail-geometry interpretation remain
+pending.
+
+## Navigation geometry
+
+Use `qb nav "<file.nav>"` to inspect the stored positions, triangles, centers,
+edge neighbors, and spatial ranges. Use `--entry "<exact member path>"` to read
+from an original PAK or APK. All seven sections of American Wasteland's
+`z_at` asset agree across the PS2, GameCube, and Xbox 360 editions. JSON
+retains unknown fields for comparison. The rebuilt command and in-game
+navigation behavior remain unverified.
+
+The standalone Models entry and `mesh` export use the same reader. The native
+preview, GLB and direct Blender paths retain the source coordinates and
+triangle winding. The `z_at` reference has 250 triangles facing +Y at
+Y = 390.625. It has no verified alignment with a rendered level. Empty NAV
+tables are available through the JSON inspection command. The rebuilt Models
+and export workflows still need runtime checks.
+
+## PlayStation 3 PAK companions
+
+The case-sensitive archive routes now look for the uppercase PAB used by
+retail Proving Ground, with a lowercase extension fallback. The verified
+`DBGQ.PAK.PS3` lists one 1,612-byte QB stored in `DBGQ.PAB.PS3`.
+Linux regression execution is pending.
+
 ## Tony Hawk's Pro Skater on N-Gage
 
 The Levels folder scan now looks for the original `game_data.dz` and lists the geometry regions registered by the supplied game’s trigger scripts. Preview and export use the original archive entries. For Roswell’s two-player geometry, the ordinary object-bank preview can now resolve textures from `SkRos_L.psx`, the library that the original startup script loads.
 
+The ordinary `mesh level` command now uses the same catalog. Point it at the N-Gage install folder or `game_data.dz`, then pass a listed region such as `SkRos_2` to export it through the standard GLB or Blender writer. Validation of the new CLI route is pending.
+
 The browser retains its existing region defaults. Use `ngage-scene` with `--players` and `--mode` to select explicit startup inputs independently of the geometry. Runtime visibility and motion still need separate validation. [N-Gage startup and original mesh bindings](formats/mobile-ngage-scene.md)
+
+The named character source now reads all eleven N-Gage front-end outfits
+directly from `game_data.dz`. Folder and archive selectors returned the same
+roster in the source replay. All eleven in-memory GLBs contained textured
+geometry, 19 joints and one 29-sample selection action. Tony's had 542
+triangles and 11 textures. The grouped app build and visual gallery checks
+are pending. [N-Gage character export](formats/mobile-ngage-assets.md#geometry-and-animation)
 
 ## THPS3 PlayStation 2 parks
 
@@ -468,13 +1189,45 @@ The level's GLB scene extras and Blender scene metadata include the selected loa
 
 Foundry exports its five cooling-vat barrels and one crate as individually named, textured objects at their original single-player starting positions. Both the Blender scene and the GLB include them by default. For the terrain alone, add `--no-level-objects` to `mesh level "<install>/SKATE3.WAD" Foundry`. In Levels, use **Include level objects**.
 
+Foundry's Blender export saves a level overview with clipping distances fitted to the scene. Loose RenderWare BSP exports also frame the level when the companion scripts and objects are unavailable.
+
 Named THPS3 PS2 parks open in Blender with the view centered on the playable geometry. The orbit distance and clipping range scale with the park. Blender displays metric dimensions using one inch per source unit.
 
 Foundry's terrain contains 39,778 triangles from the game's sector and material batches. The second UV set is present on the 37,242 terrain triangles where it contains finite coordinates. The six startup objects add 192 triangles. Their placement describes the start of play, before collisions move them.
 
-Single-player Foundry opens with fog disabled. Its load script sets a black background and near and far clipping distances of 12 and 20,000. The engine clears the world fog flag on unload, and neither Foundry's load script nor its startup script enables it. Native display and PNG capture still need the original sector draw order, framebuffer blending and depth behavior.
+Single-player Foundry opens with fog disabled. Its load script sets a black background and near and far clipping distances of 12 and 20,000. The engine clears the world fog flag on unload, and neither Foundry's load script nor its startup script enables it.
 
-The retail PS2 executable (`SLUS_200.13`) maps those clip planes to about 65,528 and 6.55 in a reversed 16-bit depth buffer. Depth between them varies with the reciprocal of camera-space Z (`0x22CD50–0x22CDC0`). The world VU emits X and Y in sixteenths of a pixel and truncates vertex depth to an integer through packed XYZF2 (`0x305390–0x305408`). World draws accept equal or greater depth (`0x17B718–0x17B748`, `0x24C498–0x24C4D0`). Material flag `0x10` suppresses depth writes independently of the sector draw queue (`0x25BA08–0x25BA54`).
+The retail PS2 executable (`SLUS_200.13`) computes reversed 16-bit depth as a scaled reciprocal of camera-space Z plus an offset (`0x22CD50–0x22CDC0`). The active camera from the retail save stores 786734.6875 and −32.779296875 for the scripted 12 and 20,000 clip distances. The prepared scene uses those saved terms, which preserve a one-unit depth difference that host rounding can lose. The world VU emits X and Y in sixteenths of a pixel and truncates vertex depth to an integer through packed XYZF2 (`0x305390–0x305408`). Projected vertex depth is 65,528 at the near plane and 6 at the far plane. World draws accept equal or greater depth (`0x17B718–0x17B748`, `0x24C498–0x24C4D0`). Material flag `0x10` suppresses depth writes independently of the sector draw queue (`0x25BA08–0x25BA54`).
+
+The GS packet builder writes `FRAME_1` and `ZBUF_1` from the selected draw
+environment (`0x24E3C8–0x24E3EC`, `0x253B44–0x253B4C`). The executable also
+supports a wider depth path (`0x24D230–0x24D280`). A playable Foundry save state
+of the retail PS2 build (`SLUS-20013`, disc CRC `F77E2FB5`) records context-one
+`FRAME=0x0A0A0046` (PSMCT16S, zero write mask), `ZBUF=0x3A00008C` (PSMZ16S,
+depth writes enabled), `TEST=0x5800D`, `FBA=0`, and `DTHE=1` with
+`DIMX=0x6071243571603524`. The game's saved EE cache agrees on the formats,
+mask, and depth test. These values describe the saved instant. A frame dump
+is still needed to track register changes between draws and compare pixels.
+
+The saved WORLD viewport points to the gameplay camera at EE `0x0052EC70`.
+Its eye is approximately `(-4846.329, -6.637, -1725.380)` and its view window
+is `(0.979588, 0.514286)`. Forward is `(0.978213, -0.178871, -0.105374)` and up
+is `(0.177860, 0.983873, -0.018996)`. VU1 slots 1015–1017 retain the viewport
+scale, depth coefficients, and GS coordinate offsets. The source raster
+is 640 × 448. The embedded PCSX2 screenshot presents that raster at 640 × 360
+inside a 640 × 480 letterbox. The ordinary WORLD program emits `U/W`, `V/W`
+and `1/W` for perspective texture sampling (`0x305340–0x3053F0`).
+
+Foundry's material preparation rebuilds `TEX1` and `CLAMP` from the authored
+sampler and raster header. All 260 textured materials keep their original
+filter and wrap modes. The 18 mipmapped materials use their authored levels
+and the original LOD bias of −4.
+
+NMT's PS2 framebuffer code now applies the signed `DIMX` offset after blending
+and before storing 16-bit RGB. It applies the forced alpha bit after the source
+alpha test and honors the framebuffer write mask. The WorldZone reader passes
+through these settings when it finds them in bounded register writes. Focused
+CPU checks used Foundry's matrix, and the production compute shader compiled.
 
 The original Foundry BSP contains 1,231 nonempty BinMesh commands. Its material flags hide 88, leaving 1,143 draws across all sectors. Of those, 284 use source-over, fixed subtract, or fixed add. In the same order, 96, 3, and 88 of those batches also write depth, for 187 in total. The WORLD hook keeps the old depth when the source alpha test fails. A native renderer needs to preserve that rule for blended draws as well as for opaque draws.
 
@@ -482,13 +1235,98 @@ The prepared terrain carries the strict zero-reference alpha comparison,
 reversed depth comparison, depth-write flag, and original submission order.
 Preparation rejects any material whose original WORLD program it cannot
 resolve. The integer GS blend equation stays with each material program.
+Camera traversal selects indices into the prepared mesh in the original draw
+order. On the retail BSP, two opposing views selected 135 and 236 draws and
+matched the original sector and material traversal in both views.
 
-The current Shared D3D12 route splits opaque and blended draws and cannot
-preserve the WORLD order across those passes. Foundry needs a renderer that
-can apply its integer blend against the previous pixel while honoring the
-independent depth-write flag. The review site's Workbench texture view used
-studio lighting and skipped the exported material graph and baked vertex
-colors.
+The Foundry frame builder uses the original GS texture levels and the WORLD
+material equations. Its color input uses the authored prelight bytes and the
+ordinary material RGBA multiplier written at `0x25BB0C–0x25BBC4`. The saved VU
+route clips near, far, Y−, Y+, X−, X+ in that order and interpolates UV and RGBA
+before projection (`0x32D6C8–0x32DFA8`). At the saved camera, the main terrain
+produced 230 draws and 3,638 projected triangles. The software reference uses
+the same vertices and register state as the packed GPU frame.
+
+Levels now routes Foundry's terrain-only view to the PS2 framebuffer renderer
+when the selected source is admitted and no collision overlay is requested.
+**Export Render as PNG** uses the software PS2 renderer with the selected
+direction and image size. The portable CLI takes a retail install directory
+or `SKATE3.WAD` with `--level Foundry --no-level-objects`. A loose `Foun.bsp`
+with its original manifest and textures takes `--no-level-objects` directly.
+Use `--camera-eye` with `--camera-target` or a copied yaw and pitch to capture
+a particular interior view.
+
+```text
+mesh-render "<THPS3 PS2 install>/SKATE3.WAD" --level Foundry --no-level-objects -o "<output>"
+```
+
+With **Include level objects** on, the parsed scene retains the six original
+clumps and their placements, and the composed view uses the compatibility
+renderer. The Windows viewport check, native startup prop rendering, and
+the GPU comparison against a matching retail packet capture remain open.
+
+Native preparation keeps the original terrain batches and texture data in
+memory. The Shared inspection scene, including its PNG textures, is built
+only when requested. Startup object preparation retains 192 triangles in the
+original DFF strip order and resolves their three original rasters.
+
+The original frame flushes the ordinary WORLD materials, traverses ordinary
+clump atomics, flushes the late WORLD materials, then calls the separate
+atomic pass (`0x10DE08`). The six retained props all select the ordinary atomic
+pass in the retail save. The clump list visits barrels 06, 04, 03, 02 and 01,
+then the crate. The crate's material flag `0x08` does not move it into the late
+WORLD queue. `Load_Foun` calls `SetUpFoundryLights` in the owning
+`Scripts/lights.qb` before loading the geometry. The composed importer reads
+that setup from the expanded install or its original PRE/WAD. It retains all
+three directional definitions and the separate ambient. All six clumps'
+`IgnoredLights=[0,1]` leaves directional slot 2 and ambient at the atomic draw.
+Slot 2 has RGB bytes `(142,116,98)`, pitch 45°, and heading 0°. Its saved
+frame `At` is `(0,-0.707107,0.707107)`. The executable applies pitch about X
+before heading about Y in row-vector order (`0x17DFE8–0x17E194`). Ambient
+uses RGB bytes `(51,47,44)`. The saved clumps have no per-object strength
+override, so the authored dynamic modulation factors do not scale these
+draws. The final vertex colors and inherited GS registers still need a
+matching retail frame with the props visible.
+
+The rigid instancer converts the source normals to signed bytes at
+`0x26E3B0–0x26E464`. VU1 interprets each byte in units of 1/128 and uses
+the dot product with the negated local light direction. It adds the
+positive directional term and ambient to the original prelight, using the
+material's diffuse and ambient coefficients. It clamps the accumulated
+color before applying the material RGBA multiplier.
+
+The offscreen composed reference now submits the rigid draws in the same
+frame as the WORLD. It uses the original raster sampler with alpha blending
+enabled, a source-color ALPHA equation, writable depth, and no backface cull
+for the saved stock mode. A 640 × 448 view of the cooling vat at
+`(-3860,-42,535)` inserts all six prop draws after 142 ordinary WORLD draws
+and before the remaining 29 late draws. The terrain-only frame at the saved
+camera still matches its previous software reference pixel for pixel.
+The composed frame is available for comparison with a prop-visible retail
+capture. Levels continues to use the compatibility view for composed scenes.
+
+Shared `3964042e` schedules supported blended placements after opaque draws
+and sorts those placements by camera depth. Foundry needs its original mixed
+WORLD order, the previous pixel for the integer blend, and independent depth
+writes. The existing source preparation retains those draw identities and
+states.
+
+The Levels PNG software fallback honors the export's unlit material flag.
+It uses the vertex and texture colors without adding the software renderer's
+inspection light. This path still approximates the original WORLD blend and
+depth behavior.
+
+The review site's Foundry image used Workbench with studio lighting. That
+view skipped the exported material graph and baked vertex colors. For a
+material preview, run `tools/validation/mesh/render_blend.py` with
+`--material-graph`. It uses Eevee and the Standard view transform with the
+same fitted camera. The resulting image is a preview of the Blender material.
+
+The direct Blender exporter now packs the original raster for qualifying
+opaque Foundry materials and applies GS byte modulation to the editable
+prelight layer. A prelight byte of 128 preserves the texture byte. Blender
+supplies texture filtering and vertex interpolation for this material. A
+retail comparison render is pending.
 
 ## THPS3 PlayStation 2 playable profiles
 
@@ -515,6 +1353,11 @@ NeversoftMultitool generate-actor-thumbnails "C:\Games\THPS3" -o "C:\Portraits\T
 ```
 
 The default size is 96 × 96 pixels. Use `--size 256` for larger portraits. The command prints the paths it writes. If an actor cannot be rendered, it reports the actor and reason, continues with the roster, and returns exit code 1.
+
+The command also accepts a selected THPS1–4 PlayStation executable. It uses
+that executable's roster and the models from its installation. A US retail
+THPS2 regression compares the 16 portrait filenames from an executable passed
+by basename and from its install folder. The Windows render check is pending.
 
 The Windows command wrote all 16 THPS3 portraits from the original GBA
 cartridge. It wrote all 33 US retail THPS2 N64 outfit portraits using their

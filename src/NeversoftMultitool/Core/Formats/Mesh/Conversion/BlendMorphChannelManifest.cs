@@ -13,4 +13,5 @@ internal sealed class BlendMorphChannelManifest
     public required string TimesBuffer { get; init; }
     public required string WeightsBuffer { get; init; }
     public required int KeyCount { get; init; }
+    public string? Interpolation { get; init; }
 }

@@ -27,7 +27,7 @@ internal sealed class ThawWorldzonePixelTrace(int x, int y)
         _isSky = isSky;
     }
 
-    internal void Record(Vector2 uv, float textureQ, float fog, uint vertexRgba, uint? sourceRgba, uint depth,
+    internal void Record(int sourceTriangleIndex, Vector2 uv, float textureQ, float fog, uint vertexRgba, uint? sourceRgba, uint depth,
         uint previousRgba, uint previousDepth, uint resultRgba, uint resultDepth, WorldzoneWrites writes)
     {
         SampleCount++;
@@ -37,7 +37,7 @@ internal sealed class ThawWorldzonePixelTrace(int x, int y)
         }
 
         var draw = _draw ?? throw new InvalidOperationException("A pixel trace requires its source draw.");
-        _samples.Add(new ThawWorldzonePixelSample(draw.Id, draw.DrawOrdinal, _isSky, draw.State, draw.DepthTag,
+        _samples.Add(new ThawWorldzonePixelSample(draw.Id, draw.DrawOrdinal, sourceTriangleIndex, _isSky, draw.State, draw.DepthTag,
             uv, textureQ, fog, vertexRgba, sourceRgba, depth,
             previousRgba, previousDepth, resultRgba, resultDepth, writes));
     }
@@ -54,7 +54,7 @@ internal sealed class ThawWorldzonePixelTrace(int x, int y)
 /// <summary>One geometrically covered sample. RGB occupies the low three bytes of each color word.</summary>
 /// <remarks>SourceRgba is absent if frame format, DATE or depth rejects the sample before texture and fog.</remarks>
 internal readonly record struct ThawWorldzonePixelSample(
-    Ps2WorldzoneDrawId DrawId, int DrawOrdinal, bool IsSky, Ps2GsRenderMetadata State, float? DepthTag,
+    Ps2WorldzoneDrawId DrawId, int DrawOrdinal, int SourceTriangleIndex, bool IsSky, Ps2GsRenderMetadata State, float? DepthTag,
     Vector2 Uv, float TextureQ, float Fog,
     uint VertexRgba, uint? SourceRgba, uint Depth, uint PreviousRgba, uint PreviousDepth,
     uint ResultRgba, uint ResultDepth, WorldzoneWrites Writes);

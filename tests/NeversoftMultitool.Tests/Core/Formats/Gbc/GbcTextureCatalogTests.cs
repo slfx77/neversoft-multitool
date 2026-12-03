@@ -1,6 +1,8 @@
 using NeversoftMultitool.Tests.Helpers;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
+using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Gbc;
 using SixLabors.ImageSharp;
@@ -136,25 +138,38 @@ public sealed class GbcTextureCatalogTests(TestPaths paths)
         Assert.Throws<OperationCanceledException>(() => catalog.Render(52, cancelled.Token));
     }
 
-    [Fact]
-    public void CombinedPngOutputMatchesIndependentImagesAndKeepsSourceUnchanged()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ImageCommandExportsOriginalCartridgeWithIndependentPixelsAndKeepsSourceUnchanged(bool archived)
     {
         WithOutput((root, input, rom) =>
         {
-            var catalog = GbcTextureCatalog.Load(rom);
-            var output = GbcTextureOutput.GetOutputDirectory(root, "nested/game.gbc", true, catalog);
-            Assert.Equal(446, GbcTextureOutput.WritePngs(catalog, output, [input]));
-            using var golden = Golden(1);
-            foreach (var entry in catalog.Entries)
+            var token = TestContext.Current.CancellationToken;
+            var source = input;
+            var exportRoot = Path.Combine(root, "export");
+            var output = Path.Combine(exportRoot, "source.gbc-images", "thps-gbc");
+            if (archived)
             {
-                using var image = Image.Load<Rgba32>(Path.Combine(output, entry.RelativePngPath));
+                source = Path.Combine(root, "retail.zip");
+                using var zip = ZipFile.Open(source, ZipArchiveMode.Create);
+                zip.CreateEntryFromFile(input, "rom/source.gbc", CompressionLevel.Fastest);
+                output = Path.Combine(exportRoot, "retail.zip", "rom", "source.gbc-images", "thps-gbc");
+            }
+
+            var originalSource = archived ? File.ReadAllBytes(source) : rom;
+            Assert.Equal(0, ImageCommand.Execute(source, exportRoot, verbose: false, token));
+            using var golden = Golden(1);
+            foreach (var expected in golden.RootElement.GetProperty("entries").EnumerateArray())
+            {
+                using var image = Image.Load<Rgba32>(Path.Combine(output, S(expected, "relativePngPath")));
                 var rgba = new byte[image.Width * image.Height * 4];
                 image.CopyPixelDataTo(rgba);
-                Assert.Equal(S(golden.RootElement.GetProperty("entries")[entry.Index], "rgbaSha256"), Hash(rgba));
+                Assert.Equal(S(expected, "rgbaSha256"), Hash(rgba));
             }
 
             Assert.Equal(446, Directory.GetFiles(output, "*.png", SearchOption.AllDirectories).Length);
-            Assert.Equal(rom, File.ReadAllBytes(input));
+            Assert.Equal(originalSource, File.ReadAllBytes(source));
         });
     }
 

@@ -140,6 +140,7 @@ public sealed class ProvingGroundPs3SkinLayerTests(TestPaths paths)
 
         var layers = material.GetProperty("ProvingGroundSkinLayers");
         Assert.Equal("15AA8666", layers.GetProperty("MaterialChecksum").GetString());
+        Assert.Equal(15f, layers.GetProperty("Pass3Tiling").GetSingle());
         var samplers = layers.GetProperty("Samplers").EnumerateArray().ToArray();
         Assert.Equal(3, samplers.Length);
         CheckSampler("m_sampPass1Diffuse", 3, 3, 0x10A0EDE3, 128, local);

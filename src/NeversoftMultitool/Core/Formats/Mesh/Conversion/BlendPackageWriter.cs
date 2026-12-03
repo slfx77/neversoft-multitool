@@ -7,7 +7,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 internal static class BlendPackageWriter
 {
-    public static void Write(ModelDocument document, Stream packageStream, string blendPath)
+    public static void Write(ModelDocument document, Stream packageStream, string blendPath,
+        CancellationToken cancellationToken = default)
     {
         var hasGeometry = document.Nodes.Any(static node => node.MeshIndex.HasValue) &&
                           document.Meshes.Any(static mesh => mesh.Primitives.Count > 0);
@@ -70,6 +71,9 @@ internal static class BlendPackageWriter
             }
         }
         BlendP8Ps3TerrainLighting.WriteMaterials(archive, document, manifest.Materials);
+        BlendP8Ps3Wibbler.WriteMaterials(archive, document, manifest.Materials);
+        BlendP8Ps3Water.WriteMaterials(archive, document, manifest.Materials, cancellationToken);
+        BlendRwBspSourceColor.WriteMaterials(archive, document, manifest.Materials, cancellationToken);
         var manifestEntry = archive.CreateEntry("manifest.json", CompressionLevel.Fastest);
         using var manifestStream = manifestEntry.Open();
         JsonSerializer.Serialize(manifestStream, manifest, BlendPackageManifest.TypeInfo);
@@ -92,6 +96,11 @@ internal static class BlendPackageWriter
             (lighting.Uv5.Length != primitive.Vertices.Length || lighting.Uv6.Length != primitive.Vertices.Length))
         {
             throw new InvalidDataException($"Primitive '{primitive.Name}' has misaligned terrain lighting UVs.");
+        }
+        if (primitive.P8Ps3Wibbler is { } wibbler &&
+            (wibbler.DiffuseUvs.Length != primitive.Vertices.Length || wibbler.MaskUvs.Length != primitive.Vertices.Length))
+        {
+            throw new InvalidDataException($"Primitive '{primitive.Name}' has misaligned Wibbler UVs.");
         }
     }
 
@@ -292,6 +301,9 @@ internal static class BlendPackageWriter
                     P8Ps3TerrainCoordinates = primitive.P8Ps3TerrainLighting is { } lighting
                         ? new(WriteUvBuffer(archive, meshIndex, primitiveIndex, 5, lighting.Uv5),
                             WriteUvBuffer(archive, meshIndex, primitiveIndex, 6, lighting.Uv6)) : null,
+                    P8Ps3WibblerCoordinates = primitive.P8Ps3Wibbler is { } wibbler
+                        ? new(WriteUvBuffer(archive, meshIndex, primitiveIndex, 2, wibbler.DiffuseUvs),
+                            WriteUvBuffer(archive, meshIndex, primitiveIndex, 3, wibbler.MaskUvs)) : null,
                     IndexBuffer = indexPath,
                     IndexCount = primitive.Indices.Length,
                     TriangleCount = primitive.TriangleCount,

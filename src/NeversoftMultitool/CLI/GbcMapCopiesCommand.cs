@@ -47,7 +47,7 @@ public static class GbcMapCopiesCommand
         {
             if (context is < 0 or >= ContextCount) throw new ArgumentOutOfRangeException(nameof(context));
             input = Path.GetFullPath(input);
-            using var handle = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var handle = GbcCartridgeInput.Open(input, token, static length => length == 1_048_576);
             if (handle.Length != 1048576) throw new InvalidDataException("Unsupported map-copy cartridge extent");
             var rom = new byte[(int)handle.Length];
             handle.ReadExactly(rom);

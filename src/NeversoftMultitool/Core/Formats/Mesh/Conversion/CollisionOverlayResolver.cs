@@ -64,6 +64,11 @@ internal static partial class CollisionOverlayResolver
             return HasSupportedNdsLevelCompanion(source, cancellationToken);
         }
 
+        if (sourceKind == ModelSourceKind.XbxScene && P8Ps3HavokLevelCollision.IsCandidate(source))
+        {
+            return P8Ps3HavokLevelCollision.HasSupportedCompanion(source, cancellationToken);
+        }
+
         if (IsProject8PspWorldzoneCandidate(source, sceneFileName, sourceKind))
         {
             return TryReadProject8PspPackageCollision(
@@ -172,6 +177,11 @@ internal static partial class CollisionOverlayResolver
         if (sourceKind == ModelSourceKind.NdsLevel)
         {
             return TryPopulateNdsLevel(document, source, cancellationToken);
+        }
+
+        if (document.NativeSource is XbxSceneNativeSource { IsP8Ps3Park: true })
+        {
+            return P8Ps3HavokLevelCollision.TryPopulate(document, source, xbxCoordinateScale, cancellationToken);
         }
 
         if (IsProject8PspWorldzoneCandidate(source, sceneFileName, sourceKind))
@@ -2432,7 +2442,7 @@ internal static partial class CollisionOverlayResolver
         }
     }
 
-    private static bool IsOptionalCollisionFailure(Exception exception)
+    internal static bool IsOptionalCollisionFailure(Exception exception)
     {
         return exception is InvalidDataException
             or IOException

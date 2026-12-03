@@ -5,8 +5,14 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 public sealed class ModelPrimitive
 {
+    private int _materialIndex = -1;
+
     public required string Name { get; init; }
-    public int MaterialIndex { get; init; } = -1;
+    public int MaterialIndex
+    {
+        get => _materialIndex;
+        init => _materialIndex = value;
+    }
     public ModelPrimitiveTopology Topology { get; init; } = ModelPrimitiveTopology.Triangles;
     public required ModelVertex[] Vertices { get; init; }
     /// <summary>Authored second UV set, in the same vertex order as the primary UVs.</summary>
@@ -14,6 +20,7 @@ public sealed class ModelPrimitive
     /// <summary>Physical source vertex attributes whose placement is not represented by a standard model field.</summary>
     internal IReadOnlyList<SceneAttributeStream> NativeVertexAttributes { get; set; } = [];
     internal P8Ps3TerrainLighting? P8Ps3TerrainLighting { get; set; }
+    internal P8Ps3Wibbler? P8Ps3Wibbler { get; set; }
     public required int[] Indices { get; init; }
     /// <summary>Normals were derived from the primitive's source winding.</summary>
     internal bool HasGeneratedFaceNormals { get; init; }
@@ -32,4 +39,12 @@ public sealed class ModelPrimitive
 
     public List<NativeRenderMetadata> NativeMetadata { get; } = [];
     public int TriangleCount => Topology == ModelPrimitiveTopology.Triangles ? Indices.Length / 3 : 0;
+
+    /// <summary>Rebinds a draw while retaining its geometry and source attributes.</summary>
+    internal ModelPrimitive WithMaterialIndex(int materialIndex)
+    {
+        var draw = (ModelPrimitive)MemberwiseClone();
+        draw._materialIndex = materialIndex;
+        return draw;
+    }
 }

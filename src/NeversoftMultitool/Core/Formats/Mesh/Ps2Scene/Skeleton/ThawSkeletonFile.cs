@@ -31,6 +31,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 public static class ThawSkeletonFile
 {
     private const int HeaderSize = 0x30;
+    private const int WiiHeaderSize = 0x40;
     private const int MaxBones = 256;
     private const uint TailFill = 0x7F7FC99E;
     private const float TranslationTolerance = 0.001f;
@@ -61,6 +62,44 @@ public static class ThawSkeletonFile
     public static bool IsExactLittleEndianThawSkeleton(byte[] data)
     {
         return IsExactThawSkeleton(data, false);
+    }
+
+    /// <summary>Reads the big-endian Wii extension to the THAW bind tables.</summary>
+    internal static Ps2Skeleton? TryParseWii(byte[] data)
+        => TryReadWii(data, out var reader) ? ReadBindPose(reader) : null;
+
+    /// <summary>Also returns the serialized neutral transforms used by the Wii animation tree.</summary>
+    internal static Ps2Skeleton? TryParseWii(byte[] data, out Matrix4x4[] neutralTransforms)
+    {
+        neutralTransforms = [];
+        if (!TryReadWii(data, out var reader))
+        {
+            return null;
+        }
+
+        var pose = ReadBindPose(reader);
+        var translations = (int)reader.U32(0x2C);
+        var rotations = (int)reader.U32(0x30);
+        neutralTransforms = new Matrix4x4[pose.Bones.Length];
+        for (var index = 0; index < neutralTransforms.Length; index++)
+        {
+            var transform = Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(ReadWiiRotation(reader, rotations + index * 16)));
+            transform.Translation = ReadTranslation(reader, translations + index * 16);
+            neutralTransforms[index] = transform;
+        }
+        return pose;
+    }
+
+    private static bool TryReadWii(byte[] data, out EndianSpanReader reader)
+    {
+        reader = new EndianSpanReader(data, bigEndian: true);
+        // The Wii header adds the quaternion table address at 0x30.
+        return reader.Length >= WiiHeaderSize
+               && reader.U16(0) == 2 && reader.U16(2) == WiiHeaderSize
+               && reader.U32(4) is > 0 and <= MaxBones
+               && reader.U32(8) == 0 && reader.U32(0x0C) == 0
+               && reader.U32(0x34) == 0 && reader.U32(0x38) == 0 && reader.U32(0x3C) == 0
+               && IsSemanticallyValid(reader, wii: true);
     }
 
     private static bool IsExactThawSkeleton(byte[] data, bool bigEndian)
@@ -154,11 +193,13 @@ public static class ThawSkeletonFile
         return (long)r.U32(0x24) + 128 == r.Length;
     }
 
-    private static bool IsSemanticallyValid(EndianSpanReader reader)
+    private static bool IsSemanticallyValid(EndianSpanReader reader, bool wii = false)
     {
         var numBones = checked((int)reader.U32(4));
-        var matrixOffset = checked(HeaderSize + numBones * 16);
-        var namesOffset = checked(matrixOffset + numBones * 64);
+        var headerSize = wii ? WiiHeaderSize : HeaderSize;
+        var matrixOffset = checked(headerSize + numBones * 16);
+        var quaternionOffset = checked(matrixOffset + numBones * 64);
+        var namesOffset = wii ? quaternionOffset + numBones * 16 : quaternionOffset;
         var parentsOffset = checked(namesOffset + numBones * 4);
         var flipsOffset = checked(parentsOffset + numBones * 4);
         var flipIndicesOffset = checked(flipsOffset + numBones * 4);
@@ -172,7 +213,8 @@ public static class ThawSkeletonFile
             || reader.U32(0x20) != flagsOffset
             || reader.U32(0x24) != trailerOffset
             || reader.U32(0x28) != matrixOffset
-            || reader.U32(0x2C) != HeaderSize
+            || reader.U32(0x2C) != headerSize
+            || (wii && reader.U32(0x30) != quaternionOffset)
             || trailerOffset + 128 != reader.Length)
         {
             return false;
@@ -189,7 +231,7 @@ public static class ThawSkeletonFile
                 return false;
             }
 
-            var vectorOffset = HeaderSize + index * 16;
+            var vectorOffset = headerSize + index * 16;
             var serializedRotationW = reader.F32(vectorOffset + 12);
             if (!IsFinite(
                     reader.F32(vectorOffset),
@@ -290,13 +332,11 @@ public static class ThawSkeletonFile
             var local = parents[index] >= 0
                 ? world * inverseBinds[parents[index]]
                 : world;
-            var serializedTranslation = new Vector3(
-                reader.F32(HeaderSize + index * 16),
-                reader.F32(HeaderSize + index * 16 + 4),
-                reader.F32(HeaderSize + index * 16 + 8));
+            var serializedTranslation = ReadTranslation(reader, headerSize + index * 16);
             if (!IsFinite(local)
                 || Vector3.Distance(local.Translation, serializedTranslation)
-                > TranslationTolerance)
+                > TranslationTolerance
+                || (wii && !MatchesWiiRotation(reader, quaternionOffset + index * 16, local)))
             {
                 return false;
             }
@@ -313,6 +353,30 @@ public static class ThawSkeletonFile
         return true;
     }
 
+    private static bool MatchesWiiRotation(EndianSpanReader reader, int offset, Matrix4x4 local)
+    {
+        var stored = ReadWiiRotation(reader, offset);
+        var lengthSquared = stored.LengthSquared();
+        const float tolerance = 0.00001f;
+        if (!float.IsFinite(lengthSquared) || MathF.Abs(lengthSquared - 1f) > tolerance)
+        {
+            return false;
+        }
+
+        var expected = Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(stored));
+        return Vector3.Distance(new(local.M11, local.M12, local.M13), new(expected.M11, expected.M12, expected.M13))
+               <= tolerance
+               && Vector3.Distance(new(local.M21, local.M22, local.M23), new(expected.M21, expected.M22, expected.M23))
+               <= tolerance
+               && Vector3.Distance(new(local.M31, local.M32, local.M33), new(expected.M31, expected.M32, expected.M33))
+               <= tolerance;
+    }
+
+    // The serialized quaternion uses the transposed rotation convention.
+    private static Quaternion ReadWiiRotation(EndianSpanReader reader, int offset)
+        => Quaternion.Conjugate(new Quaternion(reader.F32(offset), reader.F32(offset + 4),
+            reader.F32(offset + 8), reader.F32(offset + 12)));
+
     private static Matrix4x4 ReadMatrix(EndianSpanReader reader, int offset)
     {
         return new Matrix4x4(
@@ -325,6 +389,9 @@ public static class ThawSkeletonFile
             reader.F32(offset + 48), reader.F32(offset + 52),
             reader.F32(offset + 56), reader.F32(offset + 60));
     }
+
+    private static Vector3 ReadTranslation(EndianSpanReader reader, int offset)
+        => new(reader.F32(offset), reader.F32(offset + 4), reader.F32(offset + 8));
 
     private static bool IsFinite(float x, float y, float z, float w)
     {
@@ -347,7 +414,11 @@ public static class ThawSkeletonFile
             throw new InvalidDataException("Not a THAW skeleton (header gate failed)");
         }
 
-        var r = new EndianSpanReader(data, bigEndian);
+        return ReadBindPose(new EndianSpanReader(data, bigEndian));
+    }
+
+    private static Ps2Skeleton ReadBindPose(EndianSpanReader r)
+    {
         var numBones = (int)r.U32(4);
         var namesOff = (int)r.U32(0x10);
         var parentsOff = (int)r.U32(0x14);
@@ -365,12 +436,7 @@ public static class ThawSkeletonFile
         var inverseBinds = new Matrix4x4[numBones];
         for (var i = 0; i < numBones; i++)
         {
-            var b = matrixOff + i * 64;
-            inverseBinds[i] = new Matrix4x4(
-                r.F32(b), r.F32(b + 4), r.F32(b + 8), r.F32(b + 12),
-                r.F32(b + 16), r.F32(b + 20), r.F32(b + 24), r.F32(b + 28),
-                r.F32(b + 32), r.F32(b + 36), r.F32(b + 40), r.F32(b + 44),
-                r.F32(b + 48), r.F32(b + 52), r.F32(b + 56), r.F32(b + 60));
+            inverseBinds[i] = ReadMatrix(r, matrixOff + i * 64);
         }
 
         var bones = new Ps2Bone[numBones];
@@ -401,11 +467,7 @@ public static class ThawSkeletonFile
 
         return new Ps2Skeleton
         {
-            // The file's own version field is 1, but Ps2Skeleton.Version uses
-            // the THUG scheme where 1 means "THPS4, no bind pose" (triggering
-            // default-anim enrichment and identity-pose fallbacks). THAW
-            // skeletons carry full bind poses, so report the "has neutral
-            // poses" tier.
+            // Ps2Skeleton version 2 denotes a rig with a complete bind pose.
             Version = 2,
             Flags = 0,
             Bones = bones

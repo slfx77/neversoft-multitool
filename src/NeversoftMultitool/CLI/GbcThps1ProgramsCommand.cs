@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: 0BSD
 using System.CommandLine;
-using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Gbc;
 
 namespace NeversoftMultitool.CLI;
 
-/// <summary>Writes the source listing for one or all original THPS1 object programs.</summary>
+/// <summary>Lists original THPS1 object programs and THPS2 short frame programs.</summary>
 internal static class GbcThps1ProgramsCommand
 {
     internal const string CommandName = "gbc-programs";
@@ -28,8 +27,20 @@ internal static class GbcThps1ProgramsCommand
             try
             {
                 var path = Path.GetFullPath(result.GetValue(input)!);
-                var catalog = GbcThps1ProgramListing.Read(new FileSystemAssetSource(path), token);
-                GbcThps1ProgramListing.Write(result.InvocationConfiguration.Output, catalog, result.GetValue(program), token);
+                using var cartridge = GbcCartridgeInput.Open(path, token,
+                    static length => length is 1_048_576 or GbcThps2FrameProgramCatalog.RomBytes);
+                var output = result.InvocationConfiguration.Output;
+                var selector = result.GetValue(program);
+                if (cartridge.Length == GbcThps2FrameProgramCatalog.RomBytes)
+                {
+                    var framePrograms = GbcThps2FrameProgramCatalog.LoadFrom(cartridge, token);
+                    GbcThps2FrameProgramListing.Write(output, framePrograms, selector, token);
+                }
+                else
+                {
+                    var objectPrograms = GbcThps1SpriteProgramCatalog.LoadFrom(cartridge, token);
+                    GbcThps1ProgramListing.Write(output, objectPrograms, selector, token);
+                }
                 return 0;
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)

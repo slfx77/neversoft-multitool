@@ -62,11 +62,11 @@ resource-class index. Level MDL gets **case 3**, distinct from object MDL
 | 5 | `0x72A6D78C` | (unmapped) |
 | 6 | `0x9BCC234D`, `0x9DE9087F`, `0x745DCD45` (`.ska`) | **Object MDL + animation** |
 | 7 | `0x7330095C` | (unmapped) |
-| 10 | `0x2F1A6A09` | (unmapped) |
+| 10 | `0x2F1A6A09` | `.shd` shadow-volume resource |
 | 12 | `0x4BC1E85E` | (unmapped) |
 | 13 | `0x49875607` | (unmapped) |
 | 14 | `0x5D796624`, `0xA7F505C4` | (unmapped) |
-| 15 | `0x91E1028D` | (unmapped) |
+| 15 | `0x91E1028D` | `.rnb` rail-node resource |
 | 16 | `0xFF2D0E91` | (unmapped) |
 | 17 | `0x199F902B` | (unmapped) |
 | 18 | `0x7E1ABC70` | (unmapped) |
@@ -196,12 +196,14 @@ quadword 11. On Santa Monica, one screen billboard contains text in this
 unused axis field. Its original per-corner ST and RGBA arrive in separate
 UNPACK commands. [Billboard decoder](../../src/NeversoftMultitool/Core/Formats/Mesh/Ps2Scene/Geom/Ps2GeomBillboardDecoder.cs)
 
-To inspect Santa Monica directly from its retail WorldZone, run the CLI from
-the park directory. This example uses a perspective camera in source units
-and writes a 640 × 400 PNG.
+To capture Santa Monica from the retail PS2 install, pass the install root,
+its extracted `DATAP` directory, or the original `DATAP.WAD`. Choose
+`--level "Santa Monica"` or `--level z_sm` for the career scene and
+`--level z_sm_net` for multiplayer. The CLI uses a perspective camera in
+source units and writes a 640 × 400 PNG on Windows and Linux.
 
 ```powershell
-NeversoftMultitool mesh-render z_sm.pak.ps2 --camera-eye=-6000,3300,24500 --camera-target=-11300,-200,17700 --camera-fov=36.61694 --camera-size=640x400 -o previews
+NeversoftMultitool mesh-render "<THAW PS2 install>" --level "Santa Monica" --camera-eye=-6000,3300,24500 --camera-target=-11300,-200,17700 --camera-fov=36.61694 --camera-size=640x400 -o previews
 ```
 
 The CPU renderer reads the PAK’s draw packets, texture dictionaries and

@@ -11,6 +11,55 @@ namespace NeversoftMultitool.CLI;
 
 internal static class NdsSkaterExportCommand
 {
+    internal static void RunAnimation(string path, string? id, int? clipIndex, bool list,
+        bool otherAnimationOptions, TextWriter output, Action<MeshImportRequest> write, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (otherAnimationOptions || clipIndex.HasValue && list)
+        {
+            throw new ArgumentException(CliHelp.Get("CLI.MeshSkater.NdsAnimationSelectionConflict"));
+        }
+        if (id is null)
+        {
+            throw new ArgumentException(CliHelp.Get("CLI.MeshSkater.NdsAnimationRequiresId"));
+        }
+        if (clipIndex is < 0)
+        {
+            throw new ArgumentException(CliHelp.Format("CLI.MeshSkater.NdsAnimationInvalidIndex", clipIndex.Value, id));
+        }
+        NdsCartridgeInputs.Run(inputs =>
+        {
+            var roster = NdsSkaterRoster.Open(path, inputs, token)
+                ?? throw new InvalidDataException(CliHelp.Get("CLI.MeshSkater.NdsAnimationRequiresCartridge"));
+            var actor = roster.Select(id);
+            if (clipIndex is { } index)
+            {
+                write(new MeshImportRequest
+                {
+                    Source = actor.Source, FileName = actor.Source.EntryName,
+                    OutputStem = FormattableString.Invariant($"{actor.Id}_clip_{index:D3}"),
+                    SourceKind = ModelSourceKind.NdsModel,
+                    NdsSkater = actor, NdsSkaterClipIndex = index,
+                    CancellationToken = token
+                });
+            }
+            else
+            {
+                var clips = NdsSkaterModel.ListIndexedClips(actor, token);
+                if (clips.Count == 0)
+                {
+                    throw new InvalidDataException(CliHelp.Format("CLI.MeshSkater.NdsAnimationUnavailable", actor.Id));
+                }
+                foreach (var clip in clips)
+                {
+                    token.ThrowIfCancellationRequested();
+                    output.WriteLine(FormattableString.Invariant($"{clip}"));
+                }
+            }
+            return true;
+        });
+    }
+
     internal static bool TryRun(string path, string? id, TextWriter output, Action<MeshImportRequest> write,
         CancellationToken token)
     {

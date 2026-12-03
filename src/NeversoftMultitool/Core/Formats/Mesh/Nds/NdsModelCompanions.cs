@@ -22,6 +22,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 /// </summary>
 public static class NdsModelCompanions
 {
+    internal const int IndexedClipLimit = 512;
+
     /// <summary>
     ///     The model's texture bank plus a reader for its texel blobs, or null when
     ///     the entry has no recovered name, names no bank, or the bank does not
@@ -69,10 +71,8 @@ public static class NdsModelCompanions
     ///     The model's clips. The three carts spell animation two different ways and
     ///     both are read here.
     ///     Sk8land names an indexed library
-    ///     <c>.\&lt;idA&gt;.&lt;idB&gt;.&lt;n&gt;.animation.bin</c>, CONTIGUOUS from 0,
-    ///     so enumeration is asking for the next one until it is not there — no
-    ///     container index, and a hole cannot silently truncate a library because
-    ///     there are none.
+    ///     <c>.\&lt;idA&gt;.&lt;idB&gt;.&lt;n&gt;.animation.bin</c>. Enumeration
+    ///     preserves original indices when a slot is missing or unreadable.
     ///     Downhill Jam and Proving Ground give a model ONE clip under a single
     ///     opaque id, and that id is not derivable from anything the model itself
     ///     carries: those ids hash onto no authored name and coincide with no
@@ -81,42 +81,65 @@ public static class NdsModelCompanions
     ///     nothing rather than a wrong clip.
     /// </summary>
     public static IReadOnlyList<(int Index, NdsAnimationFile Clip)> ReadClips(
-        AssetSource source, int limit = 512)
+        AssetSource source, int limit = IndexedClipLimit, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(source);
+        token.ThrowIfCancellationRequested();
+        if (!TryReadSetIds(source, out var idA, out var idB))
+        {
+            return [];
+        }
+
+        var archiveNames = source is ArchiveAssetSource archive
+            ? archive.Backend.Entries.Select(static entry => Path.GetFileName(entry.Name.Replace('\\', '/')))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : null;
+        var clips = new List<(int, NdsAnimationFile)>();
+        for (var n = 0; n < limit; n++)
+        {
+            token.ThrowIfCancellationRequested();
+            var name = NdsModelSet.ClipName(idA, idB, n)[2..];
+            if ((archiveNames is null || archiveNames.Contains(name)) && ReadClip(source, name) is { } clip)
+            {
+                clips.Add((n, clip));
+            }
+        }
+
+        token.ThrowIfCancellationRequested();
+        return clips.Count > 0 ? clips : ReadStatedClip(source, idA, idB);
+    }
+
+    /// <summary>Reads only the requested source indexes, including entries after a sparse slot.</summary>
+    internal static IReadOnlyList<(int Index, NdsAnimationFile Clip)> ReadSelectedClips(
+        AssetSource source, IReadOnlyList<int> selection, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
         if (!TryReadSetIds(source, out var idA, out var idB))
         {
             return [];
         }
 
         var clips = new List<(int, NdsAnimationFile)>();
-        for (var n = 0; n < limit; n++)
+        foreach (var index in selection.Distinct().Order())
         {
-            byte[]? data;
-            try
+            token.ThrowIfCancellationRequested();
+            if ((uint)index >= IndexedClipLimit)
             {
-                data = source.TryReadCompanion(NdsModelSet.ClipName(idA, idB, n)[2..]);
-            }
-            catch (Exception ex) when (ex is InvalidDataException or IOException
-                                           or EndOfStreamException or NotSupportedException)
-            {
-                break;
+                continue;
             }
 
-            if (data == null)
+            if (ReadClip(source, NdsModelSet.ClipName(idA, idB, index)[2..]) is { } clip)
             {
-                break;
+                clips.Add((index, clip));
             }
-
-            if (!NdsAnimationFile.TryParse(data, out var clip))
+            else if (index == 0)
             {
-                break;
+                clips.AddRange(ReadStatedClip(source, idA, idB));
             }
-
-            clips.Add((n, clip));
         }
 
-        return clips.Count > 0 ? clips : ReadStatedClip(source, idA, idB);
+        token.ThrowIfCancellationRequested();
+        return clips;
     }
 
     /// <summary>
@@ -138,20 +161,20 @@ public static class NdsModelCompanions
             return [];
         }
 
-        byte[]? data;
+        return ReadClip(source, $"{animationId:x8}.animation.bin") is { } clip ? [(0, clip)] : [];
+    }
+
+    private static NdsAnimationFile? ReadClip(AssetSource source, string companion)
+    {
         try
         {
-            data = source.TryReadCompanion($"{animationId:x8}.animation.bin");
+            var data = source.TryReadCompanion(companion);
+            return data is not null && NdsAnimationFile.TryParse(data, out var clip) ? clip : null;
         }
-        catch (Exception ex) when (ex is InvalidDataException or IOException
-                                       or EndOfStreamException or NotSupportedException)
+        catch (Exception ex) when (ex is InvalidDataException or IOException or NotSupportedException)
         {
-            return [];
+            return null;
         }
-
-        return data != null && NdsAnimationFile.TryParse(data, out var clip)
-            ? [(0, clip)]
-            : [];
     }
 
     private static string NameOf(AssetSource source)

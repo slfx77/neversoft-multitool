@@ -37,6 +37,62 @@ Use the recorded SDK and recursive submodule commits. The November 15 checkpoint
 used SDK 10.0.401. Current NMT source also pins the SDK through its root
 `global.json`. Keep the delivered selection file with its matching source.
 
+### PS2 graphics source in a release candidate
+
+The November 23 PS2 graphics-memory and GIF interpreter replacement landed in
+`0a71c71f`. The local `v1.3.4` tag resolves to `d5e6ddae`, which predates the
+replacement. Use the prepared candidate commit to build each deliverable and
+check its source boundary with `git merge-base --is-ancestor 0a71c71f HEAD`.
+[Third-party notices](../THIRD-PARTY-NOTICES.md#ps2-gs-source-replaced-in-november-2026)
+record the replacement and its focused verification.
+
+The December 2 source replaces `GsRenderTargetCache.cs` with `GsFramebufferStore.cs`.
+Use a candidate that includes the replacement and run the GS replay, display
+composition, and capture-based tests against that commit before packaging it.
+The [third-party notices](../THIRD-PARTY-NOTICES.md#ps2-gs-framebuffer-cache-replacement-in-december-2026)
+record how the new cache was authored.
+
+### Bind the native image materials to the local candidate
+
+Stage the verified Magick material set once, in `native-image-source` under
+the delivery root. Publish all three targets from the same clean NMT
+commit and check that their `BUILD-RECEIPT.json` files identify that commit,
+its recursive submodule pins, and the pinned SDK.
+
+| Publish target | Directory under the delivery root | Executable |
+| --- | --- | --- |
+| `WindowsGui` | `NeversoftMultitool/win-x64` | `NeversoftMultitool.exe` |
+| `WindowsCli` | `NeversoftMultitoolCLI/win-x64` | `NeversoftMultitool.exe` |
+| `LinuxCli` | `NeversoftMultitoolCLI/linux-x64` | `NeversoftMultitool` |
+
+Keep each target's original `notices/Magick.NET/Notice.txt`. Bind the three
+outputs together with the [Shared native image binder](../shared/Multitool.Shared/docs/image-native-relink.md).
+Set each native library argument to its actual path under the delivery root,
+using forward slashes. Supply the trusted digest of the unbound inventory and
+use the exact NMT commit as the checkpoint.
+
+The local publisher passes `AnalyzerProfile=Full` to both locked restore and
+publication. This keeps both commands on the same intermediate assets directory
+and records the selected profile in the build receipt.
+
+```powershell
+$binder = 'shared/Multitool.Shared/tools/validation/native_image_delivery.py'
+$gui = 'NeversoftMultitool/win-x64'
+$winCli = 'NeversoftMultitoolCLI/win-x64'
+$linuxCli = 'NeversoftMultitoolCLI/linux-x64'
+python $binder bind --root $deliveryRoot --inventory-sha256 $trustedInventorySha `
+    --application NeversoftMultitool win-x64 $nmtCommit "$gui/NeversoftMultitool.exe" $guiNative `
+    --application NeversoftMultitoolCLI win-x64 $nmtCommit "$winCli/NeversoftMultitool.exe" $winCliNative `
+    --application NeversoftMultitoolCLI linux-x64 $nmtCommit "$linuxCli/NeversoftMultitool" $linuxCliNative
+if ($LASTEXITCODE -ne 0) { throw 'Native image binding failed.' }
+python $binder check --root $deliveryRoot
+if ($LASTEXITCODE -ne 0) { throw 'Native image delivery verification failed.' }
+```
+
+The check verifies the material files and every executable, stock native
+library, original notice and source sidecar in the binding. Verify startup
+and the relevant application workflows on each target before release.
+
 ### Windows-hosted Full Linux publication
 
 Run from the NMT source root in PowerShell 7. This is the sequence used by

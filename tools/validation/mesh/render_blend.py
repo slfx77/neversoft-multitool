@@ -4,8 +4,13 @@
 # rig needed. Camera auto-frames the deformed bounds so before (huge) and after
 # (metres) both fill the frame.
 #
-# Run: blender -b --factory-startup --python render_blend.py -- <blend> <clip_substr> <frame> <out.png>
-import bpy, sys, os
+# Run: blender -b --factory-startup --python render_blend.py -- <blend> <clip_substr> <frame> <out.png> [--material-graph]
+# Use --material-graph for prelit levels so the renderer evaluates the exported vertex colors and textures.
+import argparse
+import os
+import sys
+
+import bpy
 from mathutils import Vector
 
 
@@ -26,13 +31,42 @@ def deformed_bounds():
     return lo, hi
 
 
+def configure_preview(scene, material_graph):
+    if material_graph:
+        for engine in ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT"):
+            try:
+                scene.render.engine = engine
+                break
+            except TypeError:
+                continue
+        else:
+            raise RuntimeError("Eevee is required to review the exported material graph.")
+        scene.view_settings.view_transform = "Standard"
+        scene.view_settings.look = "None"
+        scene.view_settings.exposure = 0.0
+        scene.view_settings.gamma = 1.0
+        return
+
+    scene.render.engine = "BLENDER_WORKBENCH"
+    shading = scene.display.shading
+    shading.light = "STUDIO"
+    shading.color_type = "TEXTURE"
+    shading.show_shadows = False
+
+
 def main():
-    argv = sys.argv[sys.argv.index("--") + 1:]
-    path, clip_sub, frame_s, out = argv[0], argv[1], int(argv[2]), argv[3]
-    bpy.ops.wm.open_mainfile(filepath=path)
+    parser = argparse.ArgumentParser(description="Render an exported Blender scene from a fitted review camera.")
+    parser.add_argument("blend")
+    parser.add_argument("clip_substring")
+    parser.add_argument("frame", type=int)
+    parser.add_argument("output")
+    parser.add_argument("--material-graph", action="store_true",
+                        help="Use Eevee to display the original vertex colors and evaluated material nodes.")
+    arguments = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
+    bpy.ops.wm.open_mainfile(filepath=arguments.blend)
     scene = bpy.context.scene
     arm = next((o for o in scene.objects if o.type == "ARMATURE"), None)
-    act = next((a for a in bpy.data.actions if clip_sub.lower() in a.name.lower()), None)
+    act = next((a for a in bpy.data.actions if arguments.clip_substring.lower() in a.name.lower()), None)
     if arm and act:
         ad = arm.animation_data or arm.animation_data_create()
         ad.action = act
@@ -41,7 +75,7 @@ def main():
                 ad.action_slot = act.slots[0]
         except Exception:
             pass
-    scene.frame_set(frame_s)
+    scene.frame_set(arguments.frame)
 
     lo, hi = deformed_bounds()
     center = (lo + hi) / 2.0
@@ -57,16 +91,12 @@ def main():
     cam_data.clip_start = max(size / 1000.0, 1e-4)
     cam_data.clip_end = d * 20.0
 
-    scene.render.engine = "BLENDER_WORKBENCH"
-    sh = scene.display.shading
-    sh.light = "STUDIO"
-    sh.color_type = "TEXTURE"
-    sh.show_shadows = False
+    configure_preview(scene, arguments.material_graph)
     scene.render.resolution_x = 760
     scene.render.resolution_y = 900
-    scene.render.filepath = out
+    scene.render.filepath = arguments.output
     bpy.ops.render.render(write_still=True)
-    print(f"RENDERED {os.path.basename(out)} size={size:.2f} center=({center.x:.2f},{center.y:.2f},{center.z:.2f})")
+    print(f"RENDERED {os.path.basename(arguments.output)} size={size:.2f} center=({center.x:.2f},{center.y:.2f},{center.z:.2f})")
 
 
 main()

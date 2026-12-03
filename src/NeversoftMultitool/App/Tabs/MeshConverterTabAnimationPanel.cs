@@ -97,22 +97,30 @@ internal sealed class MeshConverterTabAnimationPanel(
             Character.ExactXbxAnimationTarget)
         || SourceRig != null;
 
-    /// <summary>Requires a resolved target rig without treating unknown animation counts as discovery failures.</summary>
-    public bool CanPreviewAnimation => AnimationPanelOperationControlState.CanPreviewAnimation(
-        Character?.SkeletonBoneCount, HasRequiredSourceRig);
+    /// <summary>Requires an admitted indexed actor or resolved target rig before previewing a clip.</summary>
+    public bool CanPreviewAnimation => Character?.HasIndexedNdsSkaterClips == true
+        ? _characterReady
+        : AnimationPanelOperationControlState.CanPreviewAnimation(Character?.SkeletonBoneCount, HasRequiredSourceRig);
 
     /// <summary>The animation to auto-preview after discovery and target-rig admission, or null for static fallback.</summary>
     public AnimationListEntry? FirstMatch =>
         CanPreviewAnimation
-            ? Animations.FirstOrDefault(a => a.MatchesSkeleton &&
-                (Character?.HasThps4PcShopClips != true ||
-                 a.Probe.Source is Thps4PcShopAnimationSource { IsDefault: true }))
+            ? Animations.FirstOrDefault(entry => entry.MatchesSkeleton && (Character switch
+            {
+                { HasIndexedNdsSkaterClips: true, NdsSkater: { } actor } =>
+                    entry.Probe.Source is NdsAnimationSource source && ReferenceEquals(source.ModelSource, actor.Source) &&
+                    source.ClipIndex == actor.PoseClipIndex,
+                { HasThps4PcShopClips: true } => entry.Probe.Source is Thps4PcShopAnimationSource { IsDefault: true },
+                _ => true
+            }))
             : null;
 
     public AnimationListEntry? ActiveEntry => Animations.FirstOrDefault(a => a.IsActive);
 
+    private bool UsesActiveClipExport => Character is { HasThps4PcShopClips: true } or { HasIndexedNdsSkaterClips: true };
+
     /// <summary>Filter combo index 1 = hide single-frame pose slots.</summary>
-    private bool HideSinglePoses => Character?.HasThps4PcShopClips != true && filterCombo.SelectedIndex == 1;
+    private bool HideSinglePoses => !UsesActiveClipExport && filterCombo.SelectedIndex == 1;
 
     /// <summary>Starts observed retirement for legacy callers; window shutdown awaits <see cref="DisposeAsync"/>.</summary>
     public void Dispose() => _ = ObserveDisposalAsync();
@@ -273,6 +281,20 @@ internal sealed class MeshConverterTabAnimationPanel(
                 {
                     var shop = Thps4PcShopAnimationSource.Discover(entry, actor, token);
                     return ((int?)shop.BoneCount, shop.Probes);
+                }
+
+                if (entry.NdsSkater is { IndexedFrameCounts: { Count: > 0 } frameCounts } dsActor)
+                {
+                    IReadOnlyList<AnimationProbe> indexed = NdsSkaterModel.ListIndexedClips(dsActor, token)
+                        .Select(index =>
+                        {
+                            var frameCount = frameCounts[index];
+                            var name = NdsSkaterModel.ActionName(dsActor, index);
+                            return new AnimationProbe(new NdsAnimationSource(dsActor.Source, index), name,
+                                (frameCount - 1) / NdsAnimatedModelWriter.FramesPerSecond,
+                                BoneCount: null, MatchesSkeleton: true, FrameCount: frameCount);
+                        }).ToArray();
+                    return ((int?)null, indexed);
                 }
 
                 var bc = entry.SkeletonProbed
@@ -702,7 +724,7 @@ internal sealed class MeshConverterTabAnimationPanel(
 
     public void SetAllChecked(bool isChecked)
     {
-        if (Character?.HasThps4PcShopClips == true)
+        if (UsesActiveClipExport)
         {
             return;
         }
@@ -728,7 +750,7 @@ internal sealed class MeshConverterTabAnimationPanel(
             return;
         }
 
-        if (Character.HasThps4PcShopClips)
+        if (UsesActiveClipExport)
         {
             RefreshExportActions();
             return;
@@ -745,7 +767,7 @@ internal sealed class MeshConverterTabAnimationPanel(
             return [];
         }
 
-        if (Character?.HasThps4PcShopClips == true)
+        if (UsesActiveClipExport)
         {
             return ActiveEntry is { MatchesSkeleton: true } active ? [active.Probe] : [];
         }
@@ -902,6 +924,7 @@ internal sealed class MeshConverterTabAnimationPanel(
             Animations.Add(new AnimationListEntry
             {
                 Probe = probe,
+                ExportActiveClipOnly = UsesActiveClipExport,
                 IsChecked = previouslyChecked.Contains(probe.Source.DisplayName)
             });
         }
@@ -909,9 +932,9 @@ internal sealed class MeshConverterTabAnimationPanel(
         RefreshExportActions();
     }
 
-    internal void RefreshShopExportActions()
+    internal void RefreshActiveClipExportActions()
     {
-        if (Character?.HasThps4PcShopClips == true)
+        if (UsesActiveClipExport)
         {
             RefreshExportActions();
         }
@@ -919,7 +942,7 @@ internal sealed class MeshConverterTabAnimationPanel(
 
     private void RefreshExportActions()
     {
-        var hasMatching = Character?.HasThps4PcShopClips == true
+        var hasMatching = UsesActiveClipExport
             ? ActiveEntry is { MatchesSkeleton: true }
             : Animations.Any(a => a.MatchesSkeleton);
         exportGlbButton.IsEnabled = hasMatching && HasRequiredSourceRig;
@@ -1155,7 +1178,7 @@ internal sealed class MeshConverterTabAnimationPanel(
     // A DS model's clips are container files the loader names from the model's own
     // two ids, so like the N64 and GBA routes there is no external bank to add.
     private static bool IsEmbeddedOnly(MeshFileEntry character)
-        => character.IsN64Model || character.IsGbaModel || character.IsNdsGeometry
+        => character.IsN64Model || character.IsHandheldMorphCharacter || character.IsNdsGeometry || character.HasIndexedNdsSkaterClips
            || character.HasAuthoredPspCutAnimationRig || character.HasThps4PcShopClips;
 
     private void ApplyOperationControlState(bool operationActive)
@@ -1172,7 +1195,7 @@ internal sealed class MeshConverterTabAnimationPanel(
         chooseSourceRigButton.IsEnabled = state.ChooseSourceRigEnabled;
         chooseArchiveSourceRigButton.IsEnabled = state.ChooseArchiveSourceRigEnabled;
         clearSourceRigButton.IsEnabled = state.ClearSourceRigEnabled;
-        var bulkVisibility = Character?.HasThps4PcShopClips == true
+        var bulkVisibility = UsesActiveClipExport
             ? Visibility.Collapsed
             : Visibility.Visible;
         bankControls.Visibility = bulkVisibility;

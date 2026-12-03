@@ -133,7 +133,9 @@ public sealed class P8AnimationTimelineCorpusTests(TestPaths paths)
             pathsChecked++;
         }
 
-        Assert.Equal((88, 440, 8, 1107, 824807), (variantsChecked, bindings, pathsChecked, segments, sampleCount));
+        // Five bindings per package; the eight reference paths and their timing are golden-internal.
+        Assert.Equal(variantsChecked * 5, bindings);
+        Assert.Equal((8, 1107, 824807), (pathsChecked, segments, sampleCount));
     }
 
     private Dictionary<string, string> Packages()

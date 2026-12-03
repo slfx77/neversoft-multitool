@@ -7,7 +7,7 @@ internal static class Ps2GeomGsSource
 {
     internal const GsRegisterMask LegacyRegisters = (GsRegisterMask)((1 << 9) - 1);
 
-    /// <summary>Applies one recognized context-one A+D register write.</summary>
+    /// <summary>Applies one recognized global or context-one A+D register write.</summary>
     internal static void Apply(ref Ps2GeomGsContext context, uint register, ulong value)
     {
         var present = register switch
@@ -19,7 +19,10 @@ internal static class Ps2GeomGsSource
             0x36 => GsRegisterMask.MipTbp2,
             0x08 => GsRegisterMask.Clamp1,
             0x42 => GsRegisterMask.Alpha1,
+            0x44 => GsRegisterMask.Dimx,
+            0x45 => GsRegisterMask.Dthe,
             0x47 => GsRegisterMask.Test1,
+            0x4A => GsRegisterMask.Fba1,
             0x3B => GsRegisterMask.Texa,
             0x4C => GsRegisterMask.Frame1,
             0x1A => GsRegisterMask.Prmodecont,
@@ -36,7 +39,10 @@ internal static class Ps2GeomGsSource
             case 0x36: context.MipTbp2 = value; break;
             case 0x08: context.Clamp1 = value; break;
             case 0x42: context.Alpha1 = value; break;
+            case 0x44: context.Dimx = value; break;
+            case 0x45: context.Dthe = value; break;
             case 0x47: context.Test1 = value; break;
+            case 0x4A: context.Fba1 = value; break;
             case 0x3B: context.Texa = value; break;
             case 0x4C: context.Frame1 = value; break;
             case 0x1A: context.Prmodecont = value; break;

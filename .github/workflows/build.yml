@@ -8,7 +8,11 @@ on:
     branches: [main]
 
 env:
-  PROJECT_PATH: src/NeversoftMultitool/NeversoftMultitool.csproj
+  GIT_CONFIG_COUNT: '2'
+  GIT_CONFIG_KEY_0: core.autocrlf
+  GIT_CONFIG_VALUE_0: 'false'
+  GIT_CONFIG_KEY_1: core.eol
+  GIT_CONFIG_VALUE_1: lf
 
 jobs:
   build-windows-gui:
@@ -24,17 +28,16 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Restore locked dependencies
-        run: dotnet restore ${{ env.PROJECT_PATH }} --locked-mode --configfile NuGet.Config -p:Configuration=Release
-
       - name: Build and Publish Windows GUI
-        run: dotnet publish ${{ env.PROJECT_PATH }} --no-restore -c Release -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained -o publish/win-gui
+        shell: pwsh
+        run: ./tools/validation/release/publish-candidate.ps1 -Target WindowsGui -OutputDirectory publish/win-gui
 
       - name: Upload Windows GUI artifact
         uses: actions/upload-artifact@v6
         with:
           name: NeversoftMultitool-Windows-GUI-x64
           path: publish/win-gui/
+          if-no-files-found: error
           retention-days: 30
 
   build-windows-cli:
@@ -50,17 +53,16 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Restore locked dependencies
-        run: dotnet restore ${{ env.PROJECT_PATH }} --locked-mode --configfile NuGet.Config -p:Configuration=Release
-
       - name: Build and Publish Windows CLI
-        run: dotnet publish ${{ env.PROJECT_PATH }} --no-restore -c Release -f net10.0 -r win-x64 --self-contained -o publish/win-cli
+        shell: pwsh
+        run: ./tools/validation/release/publish-candidate.ps1 -Target WindowsCli -OutputDirectory publish/win-cli
 
       - name: Upload Windows CLI artifact
         uses: actions/upload-artifact@v6
         with:
           name: NeversoftMultitool-Windows-CLI-x64
           path: publish/win-cli/
+          if-no-files-found: error
           retention-days: 30
 
   build-linux-cli:
@@ -76,11 +78,9 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Restore locked dependencies
-        run: dotnet restore ${{ env.PROJECT_PATH }} --locked-mode --configfile NuGet.Config -p:EnableWindowsTargeting=true -p:Configuration=Release
-
       - name: Build and Publish Linux CLI
-        run: dotnet publish ${{ env.PROJECT_PATH }} --no-restore -c Release -f net10.0 -r linux-x64 --self-contained -o publish/NeversoftMultitool-Linux-CLI-x64
+        shell: pwsh
+        run: ./tools/validation/release/publish-candidate.ps1 -Target LinuxCli -OutputDirectory publish/NeversoftMultitool-Linux-CLI-x64
 
       # Artifact upload normalizes file modes. Archive on the publishing host to preserve executables.
       - name: Archive Linux CLI
@@ -92,16 +92,26 @@ jobs:
           name: NeversoftMultitool-Linux-CLI-x64
           path: NeversoftMultitool-Linux-CLI-x64.tar.gz
           compression-level: 0
+          if-no-files-found: error
           retention-days: 30
 
   release:
-    name: Create Release
+    name: Prepare Release Draft
     needs: [build-windows-gui, build-windows-cli, build-linux-cli]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Collect matching source
+        env:
+          RELEASE_SOURCE_COMMIT: ${{ github.sha }}
+        run: python3 tools/validation/release/archive-candidate-source.py candidate-source --commit "$RELEASE_SOURCE_COMMIT"
+
       - name: Download all artifacts
         uses: actions/download-artifact@v7
         with:
@@ -114,12 +124,16 @@ jobs:
           zip -r ../NeversoftMultitool-Windows-CLI-x64.zip NeversoftMultitool-Windows-CLI-x64/
           mv NeversoftMultitool-Linux-CLI-x64/NeversoftMultitool-Linux-CLI-x64.tar.gz ../
 
-      - name: Create GitHub Release
+      - name: Create GitHub Release Draft
         uses: softprops/action-gh-release@v3
         with:
+          draft: true
+          fail_on_unmatched_files: true
           files: |
             NeversoftMultitool-Windows-GUI-x64.zip
             NeversoftMultitool-Windows-CLI-x64.zip
             NeversoftMultitool-Linux-CLI-x64.tar.gz
+            candidate-source/*.tar.gz
+            candidate-source/SOURCE-REVISIONS.json
           generate_release_notes: true
           prerelease: ${{ contains(github.ref, 'alpha') || contains(github.ref, 'beta') || contains(github.ref, 'rc') || contains(github.ref, 'pre') }}

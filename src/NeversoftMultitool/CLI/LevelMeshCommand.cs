@@ -93,6 +93,10 @@ internal static class LevelMeshCommand
             {
                 return 0;
             }
+            if (NgageLevelExportCommand.TryRun(path, name, options, invocation, token))
+            {
+                return 0;
+            }
             if (NdsLevelExportCommand.TryRun(path, name, options, invocation, token))
             {
                 return 0;
@@ -248,7 +252,7 @@ internal static class LevelMeshCommand
         }
     }
 
-    private static Park[]? FindThps3Ps2Parks(string path, CancellationToken token)
+    internal static Park[]? FindThps3Ps2Parks(string path, CancellationToken token)
     {
         var authoredCount = 0;
         var loose = MeshExportCliOptions.ExecuteWithInputRetirement(() =>
@@ -339,7 +343,8 @@ internal static class LevelMeshCommand
     }
 
     internal static void RunNamed(Park[] levels, ModelSourceKind kind, string? name,
-        ExportOptions options, InvocationConfiguration invocation, CancellationToken token)
+        ExportOptions options, InvocationConfiguration invocation, CancellationToken token,
+        IReadOnlyList<string?>? protectedSources = null)
     {
         if (levels.Length == 0)
         {
@@ -354,7 +359,21 @@ internal static class LevelMeshCommand
 
         var selected = ParseFormat(options.Format);
         var park = SelectPark(levels, name);
+        WithScene(park, token, scene => Export(new MeshImportRequest
+        {
+            Source = scene,
+            FileName = scene.EntryName,
+            SourceKind = kind,
+            OutputStem = park.Stem,
+            IncludeLevelObjects = options.IncludeLevelObjects,
+            IncludeCollisionOverlay = options.IncludeCollisionOverlay,
+            CancellationToken = token
+        }, options.Directory, selected, options.BlenderHelper, invocation, token, protectedSources));
+    }
 
+    /// <summary>Retains the selected scene's exact archive chain through the callback and any failed retirement.</summary>
+    internal static void WithScene(Park park, CancellationToken token, Action<AssetSource> read)
+    {
         ArchiveAssetBackend? backend = null;
         ArchiveAssetBackend? nested = null;
         try
@@ -378,16 +397,7 @@ internal static class LevelMeshCommand
             {
                 throw new FileNotFoundException(CliHelp.Format("CLI.MeshLevel.MissingGeometry", park.FileName));
             }
-            Export(new MeshImportRequest
-            {
-                Source = scene,
-                FileName = scene.EntryName,
-                SourceKind = kind,
-                OutputStem = park.Stem,
-                IncludeLevelObjects = options.IncludeLevelObjects,
-                IncludeCollisionOverlay = options.IncludeCollisionOverlay,
-                CancellationToken = token
-            }, options.Directory, selected, options.BlenderHelper, invocation, token);
+            read(scene);
         }
         catch (Exception failure) when (backend != null && MeshExportCliOptions.HasPendingRetirement(failure))
         {
@@ -482,9 +492,9 @@ internal static class LevelMeshCommand
     }
 
     private static void Export(MeshImportRequest request, string output, MeshOutputFormat format, string? blender,
-        InvocationConfiguration invocation, CancellationToken token)
+        InvocationConfiguration invocation, CancellationToken token, IReadOnlyList<string?>? protectedSources = null)
     {
-        MeshExportCliOptions.ExportRequest(request, output, format, blender, token, onPublished: result =>
+        MeshExportCliOptions.ExportRequest(request, output, format, blender, token, protectedSourcePaths: protectedSources, onPublished: result =>
         {
             foreach (var file in result.OutputPaths) invocation.Output.WriteLine(file);
             foreach (var warning in result.Warnings) invocation.Error.WriteLine(warning);

@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: 0BSD
 using System.Buffers.Binary;
+using System.CommandLine;
+using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Texture.Psp;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psp;
 
@@ -20,7 +23,7 @@ public sealed class PspRemixSkaterPortraitTests(TestPaths paths)
     [CorpusTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public void BothOriginalLayoutsHaveTheFixedMenuAndExactHawkArt(bool packed)
+    public async Task BothOriginalLayoutsHaveTheFixedMenuAndExportExactHawkArt(bool packed)
     {
         Assert.SkipWhen(paths.SampleBuildsDir is null, "Remix PSP samples unavailable.");
         var install = Path.Combine(paths.SampleBuildsDir!, paths.ResolveBuildName(Game));
@@ -57,6 +60,26 @@ public sealed class PspRemixSkaterPortraitTests(TestPaths paths)
         Assert.Equal(32, actual.Width);
         Assert.Equal(64, actual.Height);
         Assert.Equal(expected.Pixels, actual.Pixels.ToArray());
+
+        const string prefix = "nmt-remix-actor-cli-";
+        var directory = Directory.CreateTempSubdirectory(prefix);
+        try
+        {
+            var command = ActorThumbnailsCommand.Create().Parse(
+                [packed ? wad : install, "-o", directory.FullName, "--size", "64"]);
+            Assert.Empty(command.Errors);
+            Assert.Equal(0, await command.InvokeAsync(new InvocationConfiguration(), token));
+            Assert.Equal(entries.Select(actor => actor.Id + ".png").Order(),
+                directory.EnumerateFiles("*.png").Select(file => file.Name).Order());
+            using var png = File.OpenRead(Path.Combine(directory.FullName, "hawk.png"));
+            var exported = ImageFrameDecoder.DecodeFirstFrame(png, "PNG", validateCompleteImage: true, skipMetadata: false);
+            Assert.Equal((32, 64), (exported.Width, exported.Height));
+            Assert.Equal(expected.Pixels, exported.Pixels.ToArray());
+        }
+        finally
+        {
+            TestDirectoryCleanup.Delete(directory.FullName, Path.GetTempPath(), prefix);
+        }
     }
 
     [CorpusFact]

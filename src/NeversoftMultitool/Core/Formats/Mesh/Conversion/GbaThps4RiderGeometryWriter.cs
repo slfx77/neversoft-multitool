@@ -1,6 +1,7 @@
 using System.Numerics;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Gba;
+using NeversoftMultitool.Core.Formats.Mobile;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -96,7 +97,8 @@ internal static class GbaThps4RiderGeometryWriter
             foreach (var face in group)
             {
                 var before = vertices.Count;
-                AppendFace(vertices, indices, sources, pose, normals, bases, face, pro is null ? null : morphTargets);
+                AppendFace(vertices, indices, sources, pose, normals, bases, face,
+                    pro is not null || document.NativeSource is ZodiacRiderNativeSource ? morphTargets : null);
                 if (vertices.Count > before)
                     portrait?.Record(face.Part, face.V0, face.V1, face.V2, mesh.Primitives.Count, before);
             }

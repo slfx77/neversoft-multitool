@@ -1,3 +1,4 @@
+using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Texture.RenderWare;
 
@@ -5,9 +6,15 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 internal enum RwBspColorEquation { SourceColor, SourceOver, AddFixed, SubtractFixed }
 
+internal readonly record struct RwBspSamplingRegisters(ulong Tex1, ulong Clamp);
+
 /// <summary>Slot-zero WORLD draw state in original material-index order. A refusal retains its material and raster.</summary>
 internal sealed record RwBspMaterialProgram(int MaterialIndex, RwMaterial Material)
 {
+    private const uint ModulateMaterialColor = 0x40;
+    private static readonly float GsMaterialRgbScale = BitConverter.UInt32BitsToSingle(0x3B808081);
+    private static readonly float GsMaterialAlphaScale = BitConverter.UInt32BitsToSingle(0x3B011B50);
+
     internal RwBspDrawMaterial? Queue { get; private init; }
     internal RwBspColorEquation? Rgb { get; private init; }
     internal byte Fixed { get; private init; }
@@ -15,6 +22,8 @@ internal sealed record RwBspMaterialProgram(int MaterialIndex, RwMaterial Materi
     internal RwTextureSampler? Sampler { get; private init; }
     internal RwBspUvMotion? Uv { get; private init; }
     internal int? TextureCoordinateSet { get; private init; }
+    internal RwBspSamplingRegisters? SamplingRegisters { get; private init; }
+    internal Vector4 VertexColorScale { get; private init; }
     internal string? UnsupportedReason { get; private init; }
     internal int MaximumMipLevel => Raster is null ? 0 : (int)((Raster.Tex1Low >> 2) & 7);
 
@@ -43,11 +52,13 @@ internal sealed record RwBspMaterialProgram(int MaterialIndex, RwMaterial Materi
         var names = rasters.ToLookup(texture => texture.Name, StringComparer.OrdinalIgnoreCase);
         var materials = source.World.Materials;
         var normalPipelineMaterials = FindNormalPipelineMaterials(source.World, token);
+        var modulateMaterialColor = (source.World.FormatFlags & ModulateMaterialColor) != 0;
         var programs = new RwBspMaterialProgram[materials.Length];
         for (var index = 0; index < programs.Length; index++)
         {
             token.ThrowIfCancellationRequested();
-            programs[index] = Read(index, materials[index], names, dictionaryReason, normalPipelineMaterials.Contains(index));
+            programs[index] = Read(index, materials[index], names, dictionaryReason,
+                normalPipelineMaterials.Contains(index), modulateMaterialColor);
         }
         return Array.AsReadOnly(programs);
     }
@@ -73,9 +84,14 @@ internal sealed record RwBspMaterialProgram(int MaterialIndex, RwMaterial Materi
     }
 
     private static RwBspMaterialProgram Read(int index, RwMaterial material, ILookup<string, RwPs2NativeTexture> rasters,
-        string? dictionaryReason, bool usesNormalSectorPipeline)
+        string? dictionaryReason, bool usesNormalSectorPipeline, bool modulateMaterialColor)
     {
-        var result = new RwBspMaterialProgram(index, material);
+        // 25BB0C–25BBC4 uploads the material multiplier used by VU1's WORLD color lane.
+        var rgba = modulateMaterialColor ? new Vector4(material.R, material.G, material.B, material.A) : new Vector4(255);
+        var result = new RwBspMaterialProgram(index, material)
+        {
+            VertexColorScale = ColorScale(rgba)
+        };
         if (material.NeversoftMaterial is not { } declarations)
             return result with { UnsupportedReason = "Missing complete WORLD AF01 material program." };
 
@@ -117,16 +133,49 @@ internal sealed record RwBspMaterialProgram(int MaterialIndex, RwMaterial Materi
         if (result.TextureCoordinateSet is null || result.Uv is null)
             return result with { UnsupportedReason = $"Unresolved WORLD UV flags {texture.Flags0:X2}/{texture.Flags1:X2}/{texture.AnimationFlags:X2}." };
 
-        // 23FC34 only writes the material sampler for newly created textures. 25B940 reads the
-        // resolved dictionary texture's filter; 25B98C/90 read its address modes.
         var sampler = result.Sampler!;
-        if (sampler.FilterMode is not (1 or 2 or 6) || sampler.AddressU is not (1 or 3) || sampler.AddressV is not (1 or 3) ||
-            (sampler.RawWord & 0xFFFF0000) != 0 || ((raster.Tex0 >> 34) & 7) != 1 ||
-            (sampler.FilterMode == 6 ? raster.MipChain.Count != result.MaximumMipLevel + 1 : result.MaximumMipLevel != 0))
+        if (!TryGetSamplingRegisters(raster, sampler, out var sampling))
             return result with { UnsupportedReason = "Unresolved WORLD sampler, GS modulation or authored mip chain." };
         if (result.Uv.Mode == RwBspUvMode.Clock && (sampler.AddressU != 1 || sampler.AddressV != 1))
             return result with { UnsupportedReason = "Clock-animated WORLD texture requires original wrap evaluation." };
-        return result;
+        return result with { SamplingRegisters = sampling };
+    }
+
+    /// <summary>The normal textured WORLD and atomic callbacks read the resident render dictionary's sampler.</summary>
+    internal static bool TryGetSamplingRegisters(RwPs2NativeTexture raster, RwTextureSampler sampler,
+        out RwBspSamplingRegisters sampling)
+    {
+        sampling = default;
+        var maxMipLevel = (int)((raster.Tex1Low >> 2) & 7);
+        // 23FC34 writes the material sampler for new textures. 25B940 and 25B98C/90 read the one resolved here.
+        if (sampler.FilterMode is not (1 or 2 or 6) || sampler.AddressU is not (1 or 3) || sampler.AddressV is not (1 or 3) ||
+            (sampler.RawWord & 0xFFFF0000) != 0 || ((raster.Tex0 >> 34) & 7) != 1 ||
+            (sampler.FilterMode == 6 ? raster.MipChain.Count != maxMipLevel + 1 : maxMipLevel != 0))
+        {
+            return false;
+        }
+
+        // 251FF4/25203C load these bytes into the PS2 raster extension. 26AB70–BC expands K/L into TEX1.
+        // 25B938–25B9C8 replaces the filter bits and constructs CLAMP from the RW sampler.
+        var lod = raster.HeaderWord60;
+        var filterBits = sampler.FilterMode switch { 2 => 0x60UL, 6 => 0x160UL, _ => 0UL };
+        var tex1 = (raster.Tex1Low & 0x1FUL) | filterBits | ((ulong)((lod >> 12) & 3) << 19) |
+                   ((ulong)(lod & 0xFFF) << 32);
+        var clamp = (sampler.AddressU == 3 ? 1UL : 0UL) | (sampler.AddressV == 3 ? 4UL : 0UL);
+        sampling = new RwBspSamplingRegisters(tex1, clamp);
+        return true;
+    }
+
+    internal static Vector4 ColorScale(Vector4 rgba) => new(MaterialProduct(rgba.X, GsMaterialRgbScale),
+        MaterialProduct(rgba.Y, GsMaterialRgbScale), MaterialProduct(rgba.Z, GsMaterialRgbScale),
+        MaterialProduct(rgba.W, GsMaterialAlphaScale));
+
+    private static float MaterialProduct(float component, float scale)
+    {
+        // The game's positive EE MUL.S coefficient products truncate to single precision.
+        var exact = (double)component * scale;
+        var rounded = (float)exact;
+        return rounded > exact ? MathF.BitDecrement(rounded) : rounded;
     }
 
     private static RwBspColorEquation? Decode(ulong alpha) => (alpha & ~0xFF00000000UL) switch

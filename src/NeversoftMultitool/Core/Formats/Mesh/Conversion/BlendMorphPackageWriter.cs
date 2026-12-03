@@ -127,7 +127,8 @@ internal static class BlendMorphPackageWriter
             TargetCount = channel.TargetCount,
             TimesBuffer = timesPath,
             WeightsBuffer = weightsPath,
-            KeyCount = channel.KeyCount
+            KeyCount = channel.KeyCount,
+            Interpolation = channel.Interpolation == ModelAnimationInterpolation.Step ? "Step" : null
         };
     }
 }

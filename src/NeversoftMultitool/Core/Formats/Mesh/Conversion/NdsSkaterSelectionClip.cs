@@ -8,13 +8,15 @@ using SharedDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>One set of rigid GX vertices, the original matrix palette per frame, and the resulting RGB555 light samples.</summary>
-internal sealed class NdsSkaterSelectionClip(int frameCount)
+internal sealed class NdsSkaterSelectionClip(int frameCount, string actionName)
 {
     private readonly List<Part> _parts = [];
     private readonly List<short[]> _colors = [];
+    private readonly HashSet<int> _fragmentToonMeshes = [];
 
     internal int Frames { get; } = frameCount;
     internal IReadOnlyList<short[]> Colors => _colors;
+    internal bool UsesFragmentToon(int mesh) => _fragmentToonMeshes.Contains(mesh);
     internal float[] Times { get; } = Enumerable.Range(0, frameCount)
         .Select(index => index / NdsAnimatedModelWriter.FramesPerSecond).ToArray();
 
@@ -36,19 +38,20 @@ internal sealed class NdsSkaterSelectionClip(int frameCount)
         };
     }
 
-    internal void AddPart(string prefix, byte[] bytes, NdsGeometryFile geometry, NdsAnimationFile clip,
-        NdsGxLight[] lights, NdsGxInterpreter first, CancellationToken token)
+    internal void AddPart(string prefix, NdsAnimatedDrawing drawing, NdsAnimationFile clip,
+        NdsGxLight[] lights, NdsGxDirectionMatrix basis, NdsGxInterpreter first, CancellationToken token)
     {
         var keys = first.UsedMatrices.Keys.Order().ToArray();
         var matrices = keys.Select(_ => new Matrix4x4[Frames]).ToArray();
         var groups = first.Groups.Where(group => group.Indices.Count > 0).ToArray();
         var colors = groups.Select(group => new short[checked(group.Vertices.Count * Frames)]).ToArray();
+        var toonMeshes = groups.Select(group => (group.Material.PolygonAttr >> 4 & 3) == 2).ToArray();
+        var crossesBand = new bool[groups.Length];
         for (var frame = 0; frame < Frames; frame++)
         {
             token.ThrowIfCancellationRequested();
-            var pose = frame == 0 ? first : NdsGxInterpreter.RunPlacedInterpreter(
-                NdsPoseScatter.Apply(bytes, geometry, clip, frame), geometry,
-                new NdsGxPlacedLighting(lights, NdsGxDirectionMatrix.Identity));
+            var pose = frame == 0 ? first : drawing.ReadPose(clip, frame,
+                new NdsGxPlacedLighting(lights, basis));
             for (var joint = 0; joint < keys.Length; joint++)
                 matrices[joint][frame] = NdsAnimatedModelWriter.Convert(pose.UsedMatrices[keys[joint]]);
             var visible = pose.Groups.Where(group => group.Indices.Count > 0).ToArray();
@@ -70,9 +73,17 @@ internal sealed class NdsSkaterSelectionClip(int frameCount)
                         throw new InvalidDataException("The DS selection changed its joint-local geometry.");
                     target[i] = Pack(vertex.Color);
                 }
-                if ((draw.Material.PolygonAttr >> 4 & 3) == 2)
-                    ApplyDeckToon(target, draw.Indices);
+                if (toonMeshes[mesh] && !crossesBand[mesh])
+                    crossesBand[mesh] = CrossesToonBand(target, draw.Indices);
             }
+        }
+        for (var mesh = 0; mesh < groups.Length; mesh++)
+        {
+            if (!toonMeshes[mesh]) continue;
+            if (crossesBand[mesh])
+                _fragmentToonMeshes.Add(_colors.Count + mesh);
+            else
+                ApplyDeckToon(colors[mesh]);
         }
         _parts.Add(new Part(prefix, keys, matrices, groups));
         _colors.AddRange(colors);
@@ -116,7 +127,7 @@ internal sealed class NdsSkaterSelectionClip(int frameCount)
                 if ((state.PolygonAttr >> 6 & 3) == 1)
                     for (var i = 0; i < indices.Length; i += 3)
                         (indices[i + 1], indices[i + 2]) = (indices[i + 2], indices[i + 1]);
-                if ((state.PolygonAttr >> 4 & 3) == 2)
+                if ((state.PolygonAttr >> 4 & 3) == 2 && !UsesFragmentToon(mesh))
                     for (var i = 0; i < vertices.Length; i++)
                         vertices[i] = vertices[i] with { Color = new Vector4(new Vector3((_colors[mesh][i] & 31) / 31f), 1f) };
                 var primitive = new ScenePrimitive(openingMesh.Name, vertices, indices, material, skinInfluences: influences);
@@ -124,7 +135,7 @@ internal sealed class NdsSkaterSelectionClip(int frameCount)
                 nodes.Add(new SceneNode(openingMesh.Name, Matrix4x4.Identity, meshIndex: mesh, skinIndex: skin));
             }
         }
-        var animation = new SceneAnimation(NdsSkaterModel.SelectionAction, [], durationSeconds: Times[^1], matrixTracks: tracks);
+        var animation = new SceneAnimation(actionName, [], durationSeconds: Times[^1], matrixTracks: tracks);
         nodes[0] = new SceneNode(opening.Name, Matrix4x4.Identity, Enumerable.Range(1, nodes.Count - 1));
         var scene = new SharedDocument(opening.SourceFormat, opening.Name, [new SceneDefinition(opening.Name, [0])],
             nodes, meshes, opening.Materials, opening.Images, opening.Samplers,
@@ -136,16 +147,20 @@ internal sealed class NdsSkaterSelectionClip(int frameCount)
     private static short Pack(Vector4 rgb) => (short)((int)MathF.Round(rgb.X * 31) |
         (int)MathF.Round(rgb.Y * 31) << 5 | (int)MathF.Round(rgb.Z * 31) << 10);
 
-    private static void ApplyDeckToon(Span<short> colors, IReadOnlyList<int> indices)
+    private static bool CrossesToonBand(ReadOnlySpan<short> colors, IReadOnlyList<int> indices)
     {
-        // The GX indexes this ramp after interpolation. A lookup per vertex gives the same result only
-        // if all three corners lie in one band. Verify this on every source frame.
         for (var i = 0; i < indices.Count; i += 3)
         {
             var shade = Toon(colors[indices[i]]);
             if (Toon(colors[indices[i + 1]]) != shade || Toon(colors[indices[i + 2]]) != shade)
-                throw new InvalidDataException("A DS deck crosses a toon ramp band within a triangle.");
+                return true;
         }
+        return false;
+    }
+
+    private static void ApplyDeckToon(Span<short> colors)
+    {
+        // A per-vertex lookup is equivalent only when every triangle stays inside a single band.
         for (var i = 0; i < colors.Length; i++) colors[i] = (short)(Toon(colors[i]) * 1057);
     }
 

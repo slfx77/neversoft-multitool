@@ -17,6 +17,10 @@ internal static class PspProject8SkaterPortraits
     private const string Zone = "worlds/worldzones/z_mainmenu/z_mainmenu.pak.psp";
     private const int IconBytes = 32 + 128 * 64 * 4;
 
+    internal static bool IsInstallMarker(string fileName) =>
+        fileName.Equals("qb.pak.psp", StringComparison.OrdinalIgnoreCase) ||
+        fileName.Equals("levels.qb.psp", StringComparison.OrdinalIgnoreCase);
+
     internal static string? FindData(string input)
     {
         var script = PspRemixParkPaths.FindLooseSource(input);
@@ -33,9 +37,14 @@ internal static class PspProject8SkaterPortraits
         token.ThrowIfCancellationRequested();
         if (FindData(input) is { } data)
         {
-            return Read(new PspRemixParkSources(data), data, token, includePosedPortrait ? data : null);
+            var actors = Read(new PspRemixParkSources(data), data, token, includePosedPortrait ? data : null);
+            if (actors.Count != 0)
+            {
+                return actors;
+            }
         }
 
+        // Retry the whole disc owner only where the original input permits it; explicit loose selections stay scoped.
         if (PspRemixParkPaths.FindDisc(input) is not { } disc ||
             ArchiveAssetBackend.TryOpen(disc) is not { } archive)
         {
@@ -77,6 +86,7 @@ internal static class PspProject8SkaterPortraits
             var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var imageType = Key.HashLower(".img");
             var generic = Key.HashLower("sel_secskater");
+            var readModel = modelOwner is null ? null : PspProject8SkaterSelection.Reader(sources, modelOwner, token);
             return PspProject8ParkPackage.ReadPackage(zone, package =>
             {
                 var images = package.Entries.ToLookup(entry => entry.PakAssetChecksum);
@@ -124,7 +134,7 @@ internal static class PspProject8SkaterPortraits
 
                     var art = new BufferedAssetSource($"{zone.DisplayName}::{image.FullName} [0x{icon.Key:X8}]",
                         image.Name, bytes);
-                    var model = modelOwner is null ? null : PspProject8SkaterSelection.TryRead(sources, modelOwner, identity.Key, token);
+                    var model = readModel?.Invoke(identity.Key);
                     rows.Add(new Actor(id, name, art, data) { IsProject8 = true, Project8PortraitModel = model });
                 }
 

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
+using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.Gbc;
 
@@ -18,7 +19,7 @@ public sealed class GbcThps2HeightProfiles
 
     private readonly Dictionary<Source, byte[]> _sources = [];
 
-    private GbcThps2HeightProfiles(byte[] rom, CancellationToken token)
+    private GbcThps2HeightProfiles(ReadOnlySpan<byte> rom, CancellationToken token)
     {
         Consumer = Add(rom, 0, 0x2E71, 0x3B);
         Wrapper = Add(rom, 0, 0x2E64, 13);
@@ -104,7 +105,39 @@ public sealed class GbcThps2HeightProfiles
             throw new InvalidDataException("Unverified THPS2 height-profile cartridge identity");
         }
 
-        return new GbcThps2HeightProfiles(owned, token);
+        return FromVerifiedCartridge(owned, token);
+    }
+
+    /// <summary>Builds profile metadata from the level catalog's already verified cartridge snapshot.</summary>
+    internal static GbcThps2HeightProfiles FromVerifiedCartridge(ReadOnlySpan<byte> rom,
+        CancellationToken token = default) => new(rom, token);
+
+    /// <summary>Plots the original profile with one opaque pixel at each X index and its stored Y.</summary>
+    internal DecodedImage RenderDiagnostic(int globalLevel, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var level = GetLevel(globalLevel);
+        var data = _sources[level.Data];
+        var width = level.WordCount;
+        var height = 1;
+        for (var x = 0; x < width; x++)
+        {
+            token.ThrowIfCancellationRequested();
+            height = Math.Max(height, ReadHeight(x) + 1);
+        }
+
+        // The exact supported profiles reach at most 4,304 columns and 528 rows.
+        var pixels = new byte[checked(width * height * 4)];
+        ReadOnlySpan<byte> marker = [255, 192, 64, 255];
+        for (var x = 0; x < width; x++)
+        {
+            token.ThrowIfCancellationRequested();
+            var pixel = (ReadHeight(x) * width + x) * 4;
+            marker.CopyTo(pixels.AsSpan(pixel, 4));
+        }
+        return new DecodedImage(width, height, pixels);
+
+        ushort ReadHeight(int x) => BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(x * sizeof(ushort), sizeof(ushort)));
     }
 
     public byte[] ReadSource(Source source)
@@ -118,8 +151,7 @@ public sealed class GbcThps2HeightProfiles
     public Sample Query(int globalLevel, int index, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        var level = Levels.FirstOrDefault(value => value.GlobalLevel == globalLevel)
-            ?? throw new ArgumentOutOfRangeException(nameof(globalLevel), "Height-profile levels are global IDs 0, 2, 4 and 6");
+        var level = GetLevel(globalLevel);
         if (index < 0 || index >= level.WordCount)
         {
             throw new ArgumentOutOfRangeException(nameof(index), "Index must select an owned height word");
@@ -127,6 +159,9 @@ public sealed class GbcThps2HeightProfiles
 
         return ReadSample(level, (ushort)index);
     }
+
+    private Level GetLevel(int globalLevel) => Levels.FirstOrDefault(value => value.GlobalLevel == globalLevel)
+        ?? throw new ArgumentOutOfRangeException(nameof(globalLevel), "Height-profile levels are global IDs 0, 2, 4 and 6");
 
     /// <summary>
     ///     Projects direct entry 2E71. The five bytes are C008/C009, C021,
@@ -216,7 +251,7 @@ public sealed class GbcThps2HeightProfiles
             BinaryPrimitives.ReadUInt16LittleEndian(_sources[level.Data].AsSpan(offset, 2)));
     }
 
-    private Source Add(byte[] rom, int bank, int address, int count)
+    private Source Add(ReadOnlySpan<byte> rom, int bank, int address, int count)
     {
         var minimum = bank == 0 ? 0 : 0x4000;
         var maximum = bank == 0 ? 0x4000 : 0x8000;
@@ -226,7 +261,7 @@ public sealed class GbcThps2HeightProfiles
         }
 
         var offset = bank == 0 ? address : bank * 16384 + address - 0x4000;
-        var data = rom.AsSpan(offset, count).ToArray();
+        var data = rom.Slice(offset, count).ToArray();
         var source = new Source(bank, (ushort)address, offset, count,
             Convert.ToHexStringLower(SHA256.HashData(data)));
         _sources[source] = data;

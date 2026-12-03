@@ -27,6 +27,9 @@ internal static class ActorThumbnailExport
         var selectedDs = selectedFile && Path.GetExtension(install).Equals(".nds", StringComparison.OrdinalIgnoreCase);
         var selectedGba = selectedFile && Path.GetExtension(install).Equals(".gba", StringComparison.OrdinalIgnoreCase);
         var selectedN64 = selectedFile && Path.GetExtension(install).Equals(".z64", StringComparison.OrdinalIgnoreCase);
+        var selectedNgage = selectedFile && NgageLevelCatalog.IsArchiveName(Path.GetFileName(install));
+        var selectedPsxExecutable = selectedFile && SkaterMeshCommand.FindPlayStationRoster(install) is { } executable
+            ? Path.GetFullPath(executable) : null;
         var wasteland = ThawXenSkaterCatalog.Find(install, token);
         var project8 = P8SkaterCatalog.Find(install, token);
         var underground = Thug2XbxSkaterCatalog.Read(install, token);
@@ -34,18 +37,22 @@ internal static class ActorThumbnailExport
         var remixData = PspRemixSkaterPortraits.FindData(install);
         var remixDisc = PspRemixParkPaths.FindDisc(install);
         string? selectedProfile = null;
-        if (selectedDs || selectedGba || selectedN64)
+        if (selectedDs || selectedGba || selectedN64 || selectedNgage)
+        {
             selectedProfile = Path.GetFullPath(install);
+        }
         else if (selectedFile)
-            selectedProfile = project8?.ProfilePath ?? wasteland?.ProfilePath ?? underground?.PhysicalSource
+        {
+            selectedProfile = selectedPsxExecutable ?? project8?.ProfilePath ?? wasteland?.ProfilePath ?? underground?.PhysicalSource
                 ?? ps2Shop ?? Thps3SkaterInstall.FindRosterPath(install) ?? remixDisc ?? (remixData is null ? null : install);
+        }
         if (selectedFile && selectedProfile is null)
         {
             await error.WriteLineAsync(CliHelp.Format("CLI.ActorThumbnails.Empty", install)).ConfigureAwait(false);
             return 1;
         }
         var folderPath = selectedProfile is null ? install : Path.GetDirectoryName(selectedProfile)!;
-        if (selectedFile && !selectedDs && !selectedGba && !selectedN64 && ps2Shop is not null &&
+        if (selectedFile && !selectedDs && !selectedGba && !selectedN64 && selectedPsxExecutable is null && ps2Shop is not null &&
             Thps3SkaterRows.Classify(ps2Shop, Path.GetFileName(ps2Shop)) is { Layout: not Thps3SkaterRows.Layout.Disc } ps2Candidate)
         {
             folderPath = ps2Candidate.Installation;
@@ -68,6 +75,22 @@ internal static class ActorThumbnailExport
         else if (selectedN64)
         {
             rows = N64SkaterRows.ReadCartridge(selectedProfile!, folderPath, owner, token).ToList();
+        }
+        else if (selectedNgage)
+        {
+            rows = NgageSkaterRows.ReadFolder(selectedProfile!, folderPath, owner, token).ToList();
+        }
+        else if (selectedPsxExecutable is not null)
+        {
+            rows = [];
+            var discs = new ThpsPsxInstallDiscs(owner, token);
+            foreach (var skater in ThpsPsxInstall.ReadRoster(selectedPsxExecutable, token))
+            {
+                if (ThpsPsxSkaterRows.Resolve(folderPath, folderPath, skater, discs, token) is { } row)
+                {
+                    rows.Add(row);
+                }
+            }
         }
         else if ((remixData is not null || remixDisc is not null) &&
             RemixPortraits(remixData, remixDisc, owner, token) is { Count: > 0 } portraits)
@@ -116,9 +139,8 @@ internal static class ActorThumbnailExport
         TextWriter output, TextWriter error, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var actors = PspRemixSkaterPortraits.FindOwner(install) is { } remixOwner
-            ? PspRemixSkaterPortraits.ReadOwner(remixOwner, token).Where(static actor => !actor.IsProject8).ToArray()
-            : PspProject8SkaterPortraits.ReadInstall(install, token, includePosedPortrait: true);
+        var actors = PspRemixSkaterPortraits.ReadInstall(install, token) ??
+            PspProject8SkaterPortraits.ReadInstall(install, token, includePosedPortrait: true);
         var posed = actors.Where(static actor => actor.ModelOwner is not null).ToArray();
         if (posed is not [var first, ..])
         {
@@ -226,6 +248,7 @@ internal static class ActorThumbnailExport
         var undergroundSources = new List<string>();
         var wastelandSources = new List<string>();
         var project8Sources = new List<string>();
+        var project8PspSources = new List<string>();
         var cartridges = new List<string>();
         var playstation = new Dictionary<string, AssetSource>(folder.PathComparer);
         var discs = new List<string>();
@@ -249,6 +272,11 @@ internal static class ActorThumbnailExport
                 rows.AddRange(N64SkaterRows.ReadCartridge(path, install, owner, token));
                 continue;
             }
+            if (NgageLevelCatalog.IsArchiveName(name))
+            {
+                rows.AddRange(NgageSkaterRows.ReadFolder(path, install, owner, token));
+                continue;
+            }
             if (name.Equals("qb.pak.xen", StringComparison.OrdinalIgnoreCase))
             {
                 wastelandSources.Add(path);
@@ -256,6 +284,10 @@ internal static class ActorThumbnailExport
             if (P8SkaterRows.IsProfilePackage(name))
             {
                 project8Sources.Add(path);
+            }
+            if (PspProject8SkaterPortraits.IsInstallMarker(name))
+            {
+                project8PspSources.Add(path);
             }
             if (Thug2XbxSkaterRows.IsPackage(path) || Thug2XbxSkaterRows.IsLooseProfile(path, name))
             {
@@ -318,7 +350,7 @@ internal static class ActorThumbnailExport
             ThpsPsxSkaterRows.ApplyDisc(discRows.Key, discRows, token);
         rows.AddRange(GbaMeshRows.ScanFolderCartridges(cartridges, install, owner, static () => { }, token, namedSkatersOnly: true));
         rows.AddRange(Thug2XbxSkaterRows.Scan(undergroundSources, install, token));
-        rows.AddRange(PspRemixSkaterRows.Scan(undergroundSources, token));
+        rows.AddRange(PspRemixSkaterRows.Scan(undergroundSources.Concat(project8PspSources), token));
         rows.AddRange(ThawXenSkaterRows.Scan(wastelandSources, install, token));
         rows.AddRange(P8SkaterRows.Scan(project8Sources, install, token));
         rows.AddRange(Thps3SkaterRows.ScanFolder(profiles, install, owner, token));

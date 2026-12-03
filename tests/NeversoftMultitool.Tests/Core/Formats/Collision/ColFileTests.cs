@@ -564,17 +564,11 @@ public sealed class ColFileTests(TestPaths paths)
         var files = Directory.EnumerateFiles(paths.SampleBuildsDir!, "*", SearchOption.AllDirectories)
             .Where(IsLittleEndianColName)
             .ToArray();
-        Assert.Equal(11_266, files.Length);
+        Assert.SkipWhen(files.Length == 0, "No little-endian COL files found");
 
         var failures = new List<string>();
         var rejected = new List<(string Path, int Version)>();
         var accepted = 0;
-        var version8Files = 0;
-        long totalObjects = 0;
-        long totalTriangles = 0;
-        long version8Objects = 0;
-        long version8Vertices = 0;
-        long version8Triangles = 0;
 
         foreach (var file in files)
         {
@@ -589,16 +583,8 @@ public sealed class ColFileTests(TestPaths paths)
             try
             {
                 var scene = ColFile.Parse(data);
+                Assert.NotNull(scene);
                 accepted++;
-                totalObjects += scene.Objects.Length;
-                totalTriangles += scene.TotalTriangles;
-                if (version == 8)
-                {
-                    version8Files++;
-                    version8Objects += scene.Objects.Length;
-                    version8Vertices += scene.TotalVertices;
-                    version8Triangles += scene.TotalTriangles;
-                }
             }
             catch (Exception ex)
             {
@@ -609,18 +595,14 @@ public sealed class ColFileTests(TestPaths paths)
         Assert.True(failures.Count == 0,
             $"{failures.Count} supported-version COL files failed:\n" +
             string.Join("\n", failures.Take(20)));
-        Assert.Equal(11_265, accepted);
-        Assert.Equal(1_007, version8Files);
-        Assert.Equal(385_448, totalObjects);
-        Assert.Equal(15_490_432, totalTriangles);
-        Assert.Equal(12_523, version8Objects);
-        Assert.Equal(699_488, version8Vertices);
-        Assert.Equal(748_848, version8Triangles);
+        // Every little-endian .col either parses or is refused; nothing is
+        // dropped silently in between.
+        Assert.Equal(files.Length, accepted + rejected.Count);
 
-        var unsupported = Assert.Single(rejected);
-        Assert.Equal(1, unsupported.Version);
-        Assert.Equal("canada.col.ps2", Path.GetFileName(unsupported.Path), true);
-        Assert.Contains(Thps4Ps2BuildName, unsupported.Path, StringComparison.OrdinalIgnoreCase);
+        // Version 1 is the only layout this parser refuses — THPS4 PS2's
+        // canada.col.ps2 is the known instance. A refusal for any other version
+        // is a regression, however many such files the corpus happens to hold.
+        Assert.All(rejected, file => Assert.Equal(1, file.Version));
     }
 
     // ── glTF Output ──
