@@ -106,6 +106,26 @@ public static partial class WiiDspAudio
         return ConvertBytesToWav(data, outputStem, outputDirectory, [], cancellationToken);
     }
 
+    /// <summary>Reads table metadata from a bounded cursor. Decoder admission still checks every frame.</summary>
+    internal static WiiDspAudioProbeResult ReadProfileHeader(Stream input, CancellationToken token)
+    {
+        var available = input.Length - input.Position;
+        Span<byte> raw = stackalloc byte[HeaderSize + 1];
+        ReadExactlyCancellable(input, raw, token);
+        if (!TryReadStreamHeader(raw[..HeaderSize], available, out var header) ||
+            raw[HeaderSize] != raw[InitialPredictorScaleOffset + 1] || raw[HeaderSize] >> 4 > 7)
+        {
+            throw new InvalidDataException(InvalidStreamMessage);
+        }
+
+        return ToProbe(header);
+    }
+
+    internal static bool IsPlainOutputStem(string stem)
+        => !string.IsNullOrWhiteSpace(stem) && stem is not ("." or "..") &&
+           stem.IndexOfAny(['/', '\\', ':', '"', '<', '>', '|', '*', '?']) < 0 &&
+           stem.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+
     private static bool TryReadHeader(ReadOnlySpan<byte> data, out DspHeader header)
     {
         header = default;

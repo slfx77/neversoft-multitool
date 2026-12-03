@@ -8,6 +8,15 @@ internal static class WiiDspStereoWave
 {
     private const int FramesPerBlock = 1024;
 
+    internal static WiiDspAudioProbeResult ReadChannelHeaders(Stream left, Stream right, CancellationToken token)
+    {
+        var leftHeader = WiiDspAudio.ReadProfileHeader(left, token);
+        var rightHeader = WiiDspAudio.ReadProfileHeader(right, token);
+        RequireMatchingChannels(leftHeader.SampleRate, leftHeader.SampleCount, rightHeader.SampleRate,
+            rightHeader.SampleCount);
+        return leftHeader;
+    }
+
     /// <summary>Validates both seekable inputs before writing and leaves all three streams open.</summary>
     internal static void Write(Stream destination, Stream left, Stream right, CancellationToken token)
     {
@@ -26,10 +35,7 @@ internal static class WiiDspStereoWave
             try
             {
                 var frames = leftSource.FrameCount!.Value;
-                if (rightSource.FrameCount != frames || leftSource.SampleRate != rightSource.SampleRate)
-                {
-                    throw new InvalidDataException("The original DSP channels disagree on sample rate or frame count.");
-                }
+                RequireMatchingChannels(leftSource.SampleRate, frames, rightSource.SampleRate, rightSource.FrameCount);
 
                 token.ThrowIfCancellationRequested();
                 WavWriter.WritePcm16Header(destination, leftSource.SampleRate, 2, frames);
@@ -43,6 +49,14 @@ internal static class WiiDspStereoWave
         finally
         {
             leftSource.DisposeAsync().GetAwaiter().GetResult();
+        }
+    }
+
+    private static void RequireMatchingChannels(int leftRate, long leftFrames, int rightRate, long? rightFrames)
+    {
+        if (leftRate != rightRate || leftFrames != rightFrames)
+        {
+            throw new InvalidDataException("The original DSP channels disagree on sample rate or frame count.");
         }
     }
 
