@@ -7,7 +7,7 @@ using NeversoftMultitool.Core.Formats.Texture.Ps2;
 namespace NeversoftMultitool.Core.Formats.GsDump;
 
 /// <summary>
-///     The per-pixel pipeline: depth test, texture sampling, texture function, fog, alpha test, depth write, alpha
+///     The per-pixel pipeline: depth and destination alpha tests, texture sampling, fog, source alpha test, depth write, alpha
 ///     blending and the frame write, followed by texture-cache invalidation and pixel probes. The texture lookup,
 ///     the alpha test and the blend are pure functions of <see cref="GsTextureSampler" />,
 ///     <see cref="GsAlphaTest" /> and <see cref="GsAlphaBlend" />.
@@ -34,8 +34,8 @@ internal sealed class GsPixelPipeline
     }
 
     /// <summary>
-    ///     Runs one covered pixel through the pipeline, in this replay's order: depth test, texture lookup, texture
-    ///     function, fog, alpha test, depth write, blending and the frame write. Returns true when the pixel reached
+    ///     Runs one covered pixel through the depth and destination alpha tests, shading, source alpha test,
+    ///     depth write, blending and the frame write. Returns true when the pixel reached
     ///     the colour write stage (a pass, or an alpha fail that still writes colour).
     /// </summary>
     internal bool ShadePixel(
@@ -58,6 +58,18 @@ internal sealed class GsPixelPipeline
         {
             _state.Render.DepthRejectedPixels++;
             return false;
+        }
+
+        var hasDestination = false;
+        var destination = (R: (byte)0, G: (byte)0, B: (byte)0, A: (byte)255);
+        if (test.Date)
+        {
+            hasDestination = TryReadDestination(pass.Target, x, y, out destination);
+            if (!hasDestination || !GsAlphaTest.PassesDestination(test, pass.Target.Psm, destination.A))
+            {
+                _state.Render.DestinationAlphaRejectedPixels++;
+                return false;
+            }
         }
 
         var sample = (R: 255f, G: 255f, B: 255f, A: 255f);
@@ -127,15 +139,17 @@ internal sealed class GsPixelPipeline
             }
         }
 
-        var hasDestination = false;
-        var destination = (R: (byte)0, G: (byte)0, B: (byte)0, A: (byte)255);
         (byte R, byte G, byte B, byte A) colour;
         var blend = pass.BlendEnabled && (!_state.Regs.PixelAlphaBlend || source.A >= 128f);
         var colorClamp = _state.Regs.ColorClamp;
         var dither = GetFrameDither(pass.Target, x, y);
         if (blend)
         {
-            hasDestination = TryReadDestination(pass.Target, x, y, out destination);
+            if (!hasDestination)
+            {
+                hasDestination = TryReadDestination(pass.Target, x, y, out destination);
+            }
+
             colour = GsAlphaBlend.Blend(new GsAlpha(context.Alpha), source, destination, dither, colorClamp);
         }
         else
@@ -304,9 +318,8 @@ internal sealed class GsPixelPipeline
     }
 
     /// <summary>
-    ///     Reads the blend destination from local memory with the current TEXA when FRAME.FBW is not zero and the
-    ///     format is one this replay draws in. Otherwise the destination is opaque black and false is returned; this
-    ///     replay has no fallback to the render-target cache, which failed under the same conditions.
+    ///     Reads framebuffer channels for blending and DATE. TEXA expands texture samples only.
+    ///     Undrawable targets return opaque black and false.
     /// </summary>
     private bool TryReadDestination(
         GsFrameTarget target,
@@ -320,7 +333,14 @@ internal sealed class GsPixelPipeline
             return false;
         }
 
-        destination = _state.Vram.ReadPixelRgba(target.Fbp, target.Fbw, target.Psm, x, y, _state.Regs.Texa);
+        var (red, green, blue, alpha) = _state.Vram.ReadPixelRgba(target.Fbp, target.Fbw, target.Psm, x, y);
+        destination = (target.Psm & 0xF) switch
+        {
+            Ps2GsVram.PSMCT24 => (red, green, blue, (byte)128),
+            Ps2GsVram.PSMCT16 or Ps2GsVram.PSMCT16S =>
+                ((byte)(red & 0xF8), (byte)(green & 0xF8), (byte)(blue & 0xF8), (byte)(alpha & 0x80)),
+            _ => (red, green, blue, alpha)
+        };
         return true;
     }
 

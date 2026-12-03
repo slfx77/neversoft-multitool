@@ -75,13 +75,25 @@ public sealed class ThawWorldzoneFragmentTests
     }
 
     [Fact]
-    public void Frame24PassesDateAndReadsDestinationAlphaAsUnity()
+    public void Frame24ReadsDestinationAlphaAsUnityForBlending()
     {
-        var draw = Make(frame: 1UL << 24, alpha: 0x54, blend: true, test: DepthAlways | (3UL << 14));
+        var draw = Make(frame: 1UL << 24, alpha: 0x54, blend: true, test: DepthAlways);
         uint colour = 0x1255_5555, z = 0;
         Assert.Equal(WorldzoneWrites.Rgb | WorldzoneWrites.Depth,
             draw.Shade(0, 0, Source, 4, ref colour, ref z));
         Assert.Equal(0x1256_3412u, colour);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void Frame24RejectsColorAndDepthWhenDateIsEnabled(int datm)
+    {
+        var draw = Make(frame: 1UL << 24, test: DepthAlways | (1UL << 14) | ((ulong)datm << 15));
+        uint colour = Background, z = 20;
+        Assert.Equal(WorldzoneWrites.None, draw.Shade(0, 0, Source, 70, ref colour, ref z));
+        Assert.Equal(Background, colour);
+        Assert.Equal(20u, z);
     }
 
     [Fact]

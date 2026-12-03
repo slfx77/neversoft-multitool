@@ -256,6 +256,21 @@ RGB result applies signed dither before saturation or byte wrapping. Packet
 and snapshot tests cover the 127/128 alpha boundary, signed overflow, and the
 16-bit framebuffer's dither. [PCSX2 state format](https://github.com/PCSX2/pcsx2/blob/master/pcsx2/GS/GSState.cpp#L3346-L3363) · [Software pixel pipeline](https://github.com/PCSX2/pcsx2/blob/master/pcsx2/GS/Renderers/SW/GSDrawScanline.cpp#L1430-L1527)
 
+The replay and both THAW WorldZone raster paths agree on the GS destination
+alpha test (DATE). The stored alpha bit selects the 32-bit or 16-bit
+fragments that may write color and depth. On 24-bit targets, enabling DATE
+suppresses both writes for either DATM value. Destination-alpha blending
+uses a factor of 128 for 24-bit targets and the stored bit as 0 or 128 for
+16-bit targets. It uses the stored five-bit RGB fields with the low bits
+zero-filled. TEXA still applies to texture samples.
+[PCSX2 24-bit hardware test](https://github.com/PCSX2/pcsx2/blob/master/pcsx2/GS/Renderers/SW/GSRendererSW.cpp#L893-L903) · [Software pixel pipeline](https://github.com/PCSX2/pcsx2/blob/master/pcsx2/GS/Renderers/SW/GSDrawScanline.cpp#L1251-L1276)
+
+The retail SLUS-21295 executable clears PABE in calls to the GIF A+D writer
+at `0x1C35C8` and writes both COLCLAMP values along the same code path. The
+Santa Monica main MDLs leave those registers to the game. A matching
+multiplayer dump is still needed to resolve the effective state at the
+concrete-shadow and window pixels.
+
 Sampled historical captures from the user-supplied PCSX2 snaps directory:
 
 | Capture | XYZ writes | Unique runtime TEX0 | Exact TEX0 overlap with `z_sm` export |
