@@ -62,7 +62,7 @@ internal sealed record Ps2LevelPreviewSource(Ps2RasterFrameSource Scene, Bounds3
     internal static MeshPreviewResult? TryPrepareFoundry(MeshFileEntry entry, ModelDocument document,
         string sourceIdentity, CancellationToken token)
     {
-        if (document.NativeSource is not RenderWareBspNativeSource { StartupProps.Count: 0 })
+        if (document.NativeSource is not RenderWareBspNativeSource)
             return null;
 
         try
@@ -78,7 +78,8 @@ internal sealed record Ps2LevelPreviewSource(Ps2RasterFrameSource Scene, Bounds3
                 return null;
 
             var source = new Ps2RasterFrameSource(scene);
-            var triangles = prepared.Batches.Sum(static batch => batch.TriangleCorners.Length / 3);
+            var triangles = prepared.Batches.Sum(static batch => batch.TriangleCorners.Length / 3)
+                            + prepared.StartupDraws.Sum(static draw => draw.TriangleIndices.Length / 3);
             return new MeshPreviewResult(null, triangles, document.VisibilityGroups.ToArray(), null,
                 $"{entry.FormatDisplay} | {triangles:N0} triangles")
             {

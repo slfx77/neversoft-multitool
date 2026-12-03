@@ -8,7 +8,7 @@ using Slfx77.Multitool.Core.Presentation;
 
 namespace NeversoftMultitool.Core.Rendering;
 
-/// <summary>Builds the ordered PS2 raster input for the admitted Foundry main WORLD.</summary>
+/// <summary>Builds the ordered PS2 raster input for Foundry's WORLD and admitted startup atomics.</summary>
 internal sealed class RwBspGpuScene
 {
     // Main WORLD target observed in the retail save. FRAME's VRAM address is not used by the tile rasterizer.
@@ -20,22 +20,9 @@ internal sealed class RwBspGpuScene
     private readonly StartupPacket[] _startupPackets;
 
     internal RwBspGpuScene(RwBspNativeScene source, CancellationToken token = default)
-        : this(source, allowStartupProps: false, token)
-    {
-    }
-
-    /// <summary>Prepares the composed scene for comparison against the original rigid and WORLD draws.</summary>
-    internal static RwBspGpuScene PrepareComposedReference(RwBspNativeScene source, CancellationToken token) =>
-        new(source, allowStartupProps: true, token);
-
-    private RwBspGpuScene(RwBspNativeScene source, bool allowStartupProps, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(source);
         token.ThrowIfCancellationRequested();
-        if (!allowStartupProps && source.StartupDraws.Count != 0)
-        {
-            throw new InvalidDataException("The WORLD raster route cannot yet preserve the composed startup objects.");
-        }
         _source = source;
         Bounds = MeasureBounds(source, token);
         _startupPackets = PrepareStartupPackets(source.StartupDraws, token);
