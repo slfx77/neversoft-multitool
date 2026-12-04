@@ -30,6 +30,43 @@ function Get-SourceIdentity {
     return [ordered]@{ commit = $commit; submodules = $pins }
 }
 
+function Get-SharedRendererShaderPack {
+    param([Parameter(Mandatory)][string] $Application)
+
+    $renderer = 'Slfx77.Multitool.WinUI.Direct3D12.dll'
+    $namespace = 'Slfx77.Multitool.WinUI.Direct3D12.Scenes'
+    $resource = "$namespace.shared-stock-scene.shaderpack"
+    $compiler = 'shared/Multitool.Shared/tools/Slfx77.Multitool.ShaderPack/Slfx77.Multitool.ShaderPack.csproj'
+    $reader = Join-Path $PSScriptRoot 'read_dotnet_assembly.py'
+    $stage = [IO.Directory]::CreateTempSubdirectory('nmt-renderer-')
+    $assembly = Join-Path $stage.FullName $renderer
+    try {
+        $null = python -B $reader $Application $renderer $assembly
+        $verification = dotnet run --project $compiler --configuration Release --no-build --no-launch-profile -- check-embedded-consumer $assembly $resource $namespace StockSceneShaderPackManifest
+        $result = [regex]::Match(($verification -join "`n").Trim(),
+            '^' + [regex]::Escape($resource) + ': (?<bytes>[0-9]+) bytes, SHA-256 (?<sha>[0-9a-f]{64}), inventory (?<inventory>[0-9a-f]{64})\.$')
+        if (!$result.Success) {
+            throw 'The Shared shader verifier did not describe the published renderer pack.'
+        }
+
+        return [ordered]@{
+            assembly = $renderer
+            assemblyBytes = (Get-Item -LiteralPath $assembly).Length
+            assemblySha256 = (Get-FileHash -LiteralPath $assembly -Algorithm SHA256).Hash.ToLowerInvariant()
+            resource = $resource
+            bytes = [long]$result.Groups['bytes'].Value
+            sha256 = $result.Groups['sha'].Value
+            fingerprint = $result.Groups['inventory'].Value
+        }
+    }
+    finally {
+        if (Test-Path -LiteralPath $assembly) {
+            Remove-Item -LiteralPath $assembly
+        }
+        $stage.Delete()
+    }
+}
+
 $outputPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
 if (Test-Path -LiteralPath $outputPath) {
     throw "Choose a new candidate output directory: $outputPath"
@@ -104,6 +141,7 @@ try {
             bytes = $shaderPack.Length
             sha256 = (Get-FileHash -LiteralPath $shaderPack.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
         }
+        $receipt.sharedRendererShaderPack = Get-SharedRendererShaderPack -Application $binary.FullName
     }
     elseif (Test-Path -LiteralPath $shaderPackPath) {
         throw "The Windows GUI shader pack entered a CLI candidate: $shaderPackPath"

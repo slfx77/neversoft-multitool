@@ -34,6 +34,13 @@ SHADER_NOTICES = "notices/Slfx77.Multitool.WinUI.Direct3D12.Shaders/"
 SHADER_NOTICE_FILES = ("NOTICE.md", "LICENSE.SharpGen.txt", "LICENSE.Vortice.txt",
                        "LICENSE.Vortice.Mathematics.txt")
 SHADER_PACK_VERIFIER = SHADER_TOOL + "ShaderConsumerPackVerifier.cs"
+SHADER_PACK_TOOL = SHADER_TOOL + "Program.cs"
+PUBLISH_TOOL = "tools/validation/release/publish-candidate.ps1"
+BUNDLE_READER = "tools/validation/release/read_dotnet_assembly.py"
+EMBEDDED_CHECK_COMMAND = b"check-embedded-consumer"
+RENDERER_ASSEMBLY = "Slfx77.Multitool.WinUI.Direct3D12.dll"
+STOCK_PACK_NAME = "shared-stock-scene.shaderpack"
+STOCK_RESOURCE = "Slfx77.Multitool.WinUI.Direct3D12.Scenes." + STOCK_PACK_NAME
 SHADER_SHARED_INPUTS = {
     "LICENSE", "global.json", "NuGet.Config", "Directory.Build.props", "Directory.Packages.props",
     "build/Multitool.Analyzers.props",
@@ -64,7 +71,7 @@ STOCK_PASS_INPUTS = STOCK_PASS_SOURCES | STOCK_PASS_ROUTES | {
     STOCK_RENDERER + "Scenes/ScenePaletteLightInputLayout.cs",
 }
 STOCK_MARKERS = {STOCK_TARGETS, STOCK_LOADER, STOCK_DECLARATIONS}
-STOCK_DOCUMENTS = {STOCK_PROJECT, STOCK_TARGETS, STOCK_DECLARATIONS, STOCK_PIPELINES} | STOCK_PASS_ROUTES
+STOCK_DOCUMENTS = {STOCK_PROJECT, STOCK_TARGETS, STOCK_DECLARATIONS, STOCK_PIPELINES, SHADER_PACK_TOOL} | STOCK_PASS_ROUTES
 STOCK_TARGET_SUPPORT = {
     "src/Slfx77.Multitool.Core/Slfx77.Multitool.Core.csproj",
     "src/Slfx77.Multitool.Core/packages.lock.json",
@@ -222,8 +229,7 @@ def check_stock_source(members, documents):
     if not any("-- compile-consumer " in command and "StockSceneShaderPackManifest" in command
                for command in commands):
         raise ValueError("The archived Shared renderer must build its declared stock shader pack.")
-    resource_name = "Slfx77.Multitool.WinUI.Direct3D12.Scenes.shared-stock-scene.shaderpack"
-    if (not any(node.get("LogicalName") == resource_name for node in targets.iter("EmbeddedResource"))
+    if (not any(node.get("LogicalName") == STOCK_RESOURCE for node in targets.iter("EmbeddedResource"))
             or b"/Scenes/Shaders/stock-scene-shaders.json" not in documents[STOCK_TARGETS]
             or b"/Scenes/Shaders/Scene.hlsl" not in documents[STOCK_TARGETS]):
         raise ValueError("The Shared stock shader build must bind its stock inputs and embedded resource.")
@@ -277,11 +283,16 @@ def read_application_metadata(archive, extract_root):
     members = {}
     shader_declaration = None
     shader_targets = None
+    publisher = b""
     for member in archive:
         relative = member.name.removeprefix(prefix)
         if relative == member.name:
             continue
         record_shader_member(members, relative, member)
+        if relative == PUBLISH_TOOL and members[relative]:
+            with archive.extractfile(member) as publish:
+                publisher = read_bounded(publish, member.name)
+            continue
         if relative == SHADER_DECLARATIONS and members[relative]:
             with archive.extractfile(member) as metadata:
                 shader_declaration, _ = read_metadata(metadata, member.name)
@@ -333,10 +344,16 @@ def read_application_metadata(archive, extract_root):
             raise ValueError(f"Application source is missing a required dependency notice: {path}")
         notices[path] = dependency_notices[path]
     shader_inputs = shader_shared_inputs(build_inputs[APP_PROJECT], shader_declaration, shader_targets, members)
-    return sdk, notices, shader_inputs
+    require_embedded = EMBEDDED_CHECK_COMMAND in publisher or BUNDLE_READER in members
+    if require_embedded:
+        require_shader_members(members, {PUBLISH_TOOL, BUNDLE_READER}, "Application embedded shader validation")
+        if (EMBEDDED_CHECK_COMMAND not in publisher or b"read_dotnet_assembly.py" not in publisher
+                or b"sharedRendererShaderPack" not in publisher):
+            raise ValueError("The archived publisher must bind the embedded Shared pack to the GUI executable.")
+    return sdk, notices, shader_inputs, require_embedded
 
 
-def read_blender_workers(archive, extract_root, required_shaders=(), shader_notices=None):
+def read_blender_workers(archive, extract_root, required_shaders=(), shader_notices=None, *, require_embedded=False):
     """Read published worker sources from the verified pin, including the importer modules."""
     prefix = f"{extract_root}/{SHARED}/{BLENDER_PROJECT}"
     shared_prefix = f"{extract_root}/{SHARED}/"
@@ -400,6 +417,9 @@ def read_blender_workers(archive, extract_root, required_shaders=(), shader_noti
         raise ValueError("The pinned Shared project does not publish blender/import_model.py.")
     require_shader_members(shader_members, required_shaders, "Shared source")
     check_stock_source(shader_members, stock_documents)
+    if require_embedded and (STOCK_DECLARATIONS not in stock_documents or
+            EMBEDDED_CHECK_COMMAND not in stock_documents.get(SHADER_PACK_TOOL, b"")):
+        raise ValueError("The archived Shared pin must support embedded shader pack validation.")
     return workers
 
 
@@ -419,7 +439,7 @@ def check_archive(directory, record, expected_name, read_archive):
             return read_archive(archive)
 
 
-def check_source_bundle(directory):
+def check_source_bundle(directory, *, pack_policy=None):
     receipt_path = directory / "SOURCE-REVISIONS.json"
     with receipt_path.open("rb") as stream:
         receipt, _ = read_metadata(stream, receipt_path)
@@ -435,12 +455,15 @@ def check_source_bundle(directory):
     name = f"NeversoftMultitool-{commit[:8]}"
     if receipt["extractRoot"] != name:
         raise ValueError(f"The source receipt must use extraction root {name}.")
-    sdk, notices, shader_inputs = check_archive(directory, application, f"{name}.tar.gz",
-                                                lambda archive: read_application_metadata(archive, name))
+    sdk, notices, shader_inputs, embedded = check_archive(
+        directory, application, f"{name}.tar.gz", lambda archive: read_application_metadata(archive, name))
     shader_notices = {}
     workers = check_archive(directory, shared, f"{name}.shared-{pin[:8]}.tar.gz",
-                            lambda archive: read_blender_workers(archive, name, shader_inputs, shader_notices))
+                            lambda archive: read_blender_workers(
+                                archive, name, shader_inputs, shader_notices, require_embedded=embedded))
     notices.update(shader_notices)
+    if pack_policy is not None:
+        pack_policy["sharedEmbedded"] = embedded
     return commit, pin, sdk, notices, workers
 
 
@@ -493,8 +516,38 @@ def check_target_shader_pack(target, framework, receipt, *, required=True):
         raise ValueError(f"Windows GUI shader pack differs from its publish receipt: {path}")
 
 
+def check_embedded_shader_pack(target, binary, framework, receipt, *, required):
+    recorded = receipt.get("sharedRendererShaderPack")
+    gui = "-windows" in framework
+    if (not required or not gui) and recorded is not None:
+        raise ValueError(f"Unexpected embedded Shared shader pack receipt: {target}")
+    if not required:
+        return
+
+    from read_dotnet_assembly import read_bundled_assembly
+
+    for name in (RENDERER_ASSEMBLY, STOCK_PACK_NAME):
+        unexpected = target / name
+        if unexpected.exists() or unexpected.is_symlink():
+            raise ValueError(f"The Shared shader pack and renderer must ship inside the Windows GUI: {unexpected}")
+    renderer = read_bundled_assembly(target / binary, RENDERER_ASSEMBLY)
+    if not gui:
+        if renderer is not None:
+            raise ValueError(f"The Shared Windows renderer entered a command line candidate: {target}")
+        return
+    if renderer is None or not isinstance(recorded, dict):
+        raise ValueError(f"Missing bundled Shared renderer or shader pack receipt: {target}")
+    if (recorded.get("assembly") != RENDERER_ASSEMBLY or recorded.get("assemblyBytes") != len(renderer)
+            or recorded.get("assemblySha256") != hashlib.sha256(renderer).hexdigest()
+            or recorded.get("resource") != STOCK_RESOURCE or type(recorded.get("bytes")) is not int
+            or recorded["bytes"] < 48 or any(not isinstance(recorded.get(field), str)
+                or not re.fullmatch(r"[0-9a-f]{64}", recorded[field]) for field in ("sha256", "fingerprint"))):
+        raise ValueError(f"The bundled Shared renderer differs from its shader pack publish receipt: {target}")
+
+
 def check_delivery(delivery_root, source_bundle):
-    commit, pin, sdk, notices, workers = check_source_bundle(source_bundle)
+    pack_policy = {}
+    commit, pin, sdk, notices, workers = check_source_bundle(source_bundle, pack_policy=pack_policy)
     shader_pack = SHADER_NOTICES + "NOTICE.md" in notices
     inventory_path = delivery_root / INVENTORY
     with inventory_path.open("rb") as stream:
@@ -531,6 +584,7 @@ def check_delivery(delivery_root, source_bundle):
             raise ValueError(f"The build receipt does not match the bound executable: {receipt_path}")
         target = delivery_root / directory
         check_target_shader_pack(target, framework, receipt, required=shader_pack)
+        check_embedded_shader_pack(target, executable, framework, receipt, required=pack_policy["sharedEmbedded"])
         check_target_notices(target, framework, platform, notices)
         root = target.resolve(strict=True)
         for relative, archived in workers.items():
