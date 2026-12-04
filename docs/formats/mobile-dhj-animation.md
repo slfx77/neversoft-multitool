@@ -146,9 +146,10 @@ still uses `DhjAnimationTimeline`.
 The original-data regression compares all five rigs at the existing
 independent pose samples for both clocks, including the hold between keys.
 It checks deformed positions and source forward-transformed normals.
-The normal comparison uses the source joint matrix directly. The GLB writer
-measures the original MBAC forward normal rule after saving. The Models tab
-and the default named mesh export use the static rider document.
+The normal comparison uses the source joint matrix directly. Independent
+GLB readback measures inverse-transpose transport against the original
+MBAC forward normal rule. The Models tab and the default named mesh
+export use the static rider document.
 
 For animated GLB, select the original rider ID and simulation loop.
 
