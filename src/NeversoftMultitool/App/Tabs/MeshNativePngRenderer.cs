@@ -165,7 +165,8 @@ internal static class MeshNativePngRenderer
         if (source.DrawRouteFactory is not null)
             return ScenePoseEvaluator.CreateRetainingSourceGeometry(source.Document, source.UsesSourceCoordinates, token);
         if (source.HasPsxCharacterSelectPose || source.Document.SourceFormat == N64StaticSceneAdapter.SourceFormat ||
-            XbxShopSkaterSceneAdapter.RetainsSourceMaterials(source.Document))
+            XbxShopSkaterSceneAdapter.RetainsSourceMaterials(source.Document) ||
+            P8Ps3ParkSceneAdapter.RequiresOpaqueCapture(source.Document))
         {
             return ScenePoseEvaluator.CreateRetainingSourceMaterials(source.Document, token);
         }

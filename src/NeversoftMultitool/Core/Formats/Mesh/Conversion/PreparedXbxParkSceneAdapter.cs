@@ -134,7 +134,12 @@ internal static class PreparedXbxParkSceneAdapter
         }
         var result = new SharedDocument(sourceFormat, document.Name, scenes, nodes,
             meshes, materials, images, samplers, sourceIdentity: sourceIdentity);
-        if (terrainDraws is { Count: > 0 })
+        if (P8Ps3ParkSceneAdapter.RequiresOpaqueCapture(result))
+        {
+            // Native capability admission checks the retained light state before drawing.
+            SceneValidation.ValidateStructure(result, token);
+        }
+        else if (terrainDraws is { Count: > 0 })
         {
             SceneValidation.ValidateWithVertexAttributes(result, token);
         }
