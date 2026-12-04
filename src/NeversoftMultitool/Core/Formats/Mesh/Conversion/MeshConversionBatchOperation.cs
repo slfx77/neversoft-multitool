@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -48,6 +49,7 @@ internal sealed class MeshConversionBatchOperation : IExecutableOperation<int, M
     /// <param name="cancellationToken">The owning job token passed unchanged to the original converter.</param>
     /// <returns>Confirmed paths, diagnostics and triangle accounting, including earlier publications before per-item failure.</returns>
     /// <exception cref="OperationCanceledException">The job is canceled before admission or its converter is interrupted.</exception>
+    /// <exception cref="Exception">A native process still owns prerequisites and prevents the next conversion.</exception>
     public Task<MeshConversionItemResult> ExecuteAsync(int index, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -82,12 +84,14 @@ internal sealed class MeshConversionBatchOperation : IExecutableOperation<int, M
                 OutputPaths = SnapshotStrings(publishedPaths),
                 Warnings = SnapshotStrings(publishedWarnings)
             };
-            if (publishedPaths.Count > 0)
+            var canceled = error is OperationCanceledException && cancellationToken.IsCancellationRequested;
+            var pendingWorker = error.Data[MediaInputRetirement.ProcessRetirementDataKey] is IAsyncDisposable;
+            if (publishedPaths.Count > 0 || pendingWorker && !canceled)
             {
                 _results[index] = new(index, index, result);
             }
             _captureInputFailure?.Invoke(error);
-            if (error is OperationCanceledException && cancellationToken.IsCancellationRequested)
+            if (canceled || pendingWorker)
             {
                 throw;
             }

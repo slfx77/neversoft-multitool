@@ -23,20 +23,25 @@
       <_NmtShaderBuildDirectory>$([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'shader-pack'))</_NmtShaderBuildDirectory>
       <_NmtBuiltShaderPack>$(_NmtShaderBuildDirectory)/$(_NmtShaderPackFileName)</_NmtBuiltShaderPack>
       <_NmtEmbeddedShaderManifest>$(_NmtShaderBuildDirectory)/NmtShaderPackManifest.g.cs</_NmtEmbeddedShaderManifest>
+      <_NmtShaderCompletionStamp>$(_NmtShaderBuildDirectory)/completed.stamp</_NmtShaderCompletionStamp>
     </PropertyGroup>
+    <Delete Files="$(_NmtShaderCompletionStamp)"
+            Condition="!Exists('$(_NmtBuiltShaderPack)') Or !Exists('$(_NmtEmbeddedShaderManifest)')" />
   </Target>
   <Target Name="GenerateNmtShaderPack" DependsOnTargets="_ResolveNmtShaderOutputs"
-          Inputs="@(_NmtShaderInput)" Outputs="$(_NmtBuiltShaderPack);$(_NmtEmbeddedShaderManifest)"
+          Inputs="@(_NmtShaderInput)" Outputs="$(_NmtShaderCompletionStamp)"
           Condition="'$(DesignTimeBuild)' != 'true'">
     <Error Condition="!$([MSBuild]::IsOSPlatform('Windows'))" Text="Generating the Neversoft GUI shader pack requires Windows FXC." />
+    <Delete Files="$(_NmtShaderCompletionStamp)" />
     <Exec WorkingDirectory="$(MSBuildProjectDirectory)"
           Command="&quot;$(_NmtShaderDotnet)&quot; run --project &quot;$(_NmtShaderCompilerProject)&quot; --configuration &quot;$(Configuration)&quot; --no-launch-profile --property:RestoreLockedMode=true -- compile-consumer &quot;$(_NmtShaderDeclarations)&quot; &quot;$(_NmtShaderSourceRoot)&quot; &quot;$(_NmtBuiltShaderPack)&quot; &quot;$(_NmtEmbeddedShaderManifest)&quot; NeversoftMultitool.Rendering NmtShaderPackManifest" />
+    <Touch Files="$(_NmtShaderCompletionStamp)" AlwaysCreate="true" />
   </Target>
   <Target Name="IncludeNmtShaderManifest" BeforeTargets="CoreCompile" DependsOnTargets="GenerateNmtShaderPack"
           Condition="'$(DesignTimeBuild)' != 'true'">
     <ItemGroup>
       <Compile Include="$(_NmtEmbeddedShaderManifest)" />
-      <FileWrites Include="$(_NmtBuiltShaderPack);$(_NmtEmbeddedShaderManifest)" />
+      <FileWrites Include="$(_NmtBuiltShaderPack);$(_NmtEmbeddedShaderManifest);$(_NmtShaderCompletionStamp)" />
     </ItemGroup>
   </Target>
   <Target Name="CopyNmtShaderPack" AfterTargets="CopyFilesToOutputDirectory" DependsOnTargets="_ResolveNmtShaderOutputs"
@@ -50,6 +55,8 @@
           Condition="'$(DesignTimeBuild)' != 'true'">
     <Error Condition="!Exists('$(TargetDir)$(_NmtShaderPackFileName)')"
            Text="Neversoft GUI must be built with its matching shader pack before publishing." />
+    <Exec WorkingDirectory="$(MSBuildProjectDirectory)"
+          Command="&quot;$(_NmtShaderDotnet)&quot; run --project &quot;$(_NmtShaderCompilerProject)&quot; --configuration &quot;$(Configuration)&quot; --no-launch-profile --property:RestoreLockedMode=true -- check-consumer &quot;$(TargetPath)&quot; &quot;$(TargetDir)$(_NmtShaderPackFileName)&quot; NeversoftMultitool.Rendering NmtShaderPackManifest" />
     <ItemGroup>
       <ResolvedFileToPublish Include="$(TargetDir)$(_NmtShaderPackFileName)">
         <RelativePath>$(_NmtShaderPackFileName)</RelativePath>
