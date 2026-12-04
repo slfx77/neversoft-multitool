@@ -146,7 +146,10 @@ internal static class SkaterMeshCommand
                 DhjHandsetSkaterExportCommand.RunAnimation(profile, id, dhjAnimationLoop, otherAnimation,
                     invocation.Output, new MeshExportRequest
                     {
-                        OutputDirectory = destination, Format = selected, CancellationToken = token
+                        OutputDirectory = destination,
+                        Format = selected,
+                        BlenderHelperPath = blender,
+                        CancellationToken = token
                     }, ReportPublished);
                 return 0;
             }

@@ -160,7 +160,13 @@ NeversoftMultitool mesh skater <original-jar-or-install> tony --dhj-animation-lo
 This writes one STEP animation in `tony-race.glb`. The tutorial clock writes
 `tony-tutorial.glb`. The GLB contains the original mesh, embedded atlas and skin
 with editable joint transform tracks. The source point identities remain in
-the internal model. Animated Blender export still needs separate qualification.
+the internal model.
+
+Choose `--format blend` to write `tony-race.blend` with editable pose-bone actions.
+Choose `--format both` to write each format from the internal rig. Blender can be
+selected with `--blender-helper <path>`. Blender export requires the direct-action
+writer and publishes only after the saved file's sampled positions and normal
+directions satisfy the writer's playback bounds for every action.
 
 ## Prerecorded-video applicability
 

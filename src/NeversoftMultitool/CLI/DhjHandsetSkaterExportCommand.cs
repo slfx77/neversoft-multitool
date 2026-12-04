@@ -30,10 +30,6 @@ internal static class DhjHandsetSkaterExportCommand
         {
             throw new ArgumentException(CliHelp.Get("CLI.MeshSkater.ShopAnimationSelectionConflict"));
         }
-        if (request.Format != MeshOutputFormat.Glb)
-        {
-            throw new ArgumentException(CliHelp.Get("CLI.MeshSkater.DhjAnimationFormat"));
-        }
         if (!TryRun(input, id, output, request, onPublished, loop))
         {
             throw new InvalidDataException(CliHelp.Get("CLI.MeshSkater.DhjAnimationRequiresHandset"));
