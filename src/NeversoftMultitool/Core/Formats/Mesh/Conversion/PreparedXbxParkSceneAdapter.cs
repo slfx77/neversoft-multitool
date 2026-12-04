@@ -49,9 +49,11 @@ internal static class PreparedXbxParkSceneAdapter
             return false;
         }
 
+        var ps3MipChains = sourceFormat == P8Ps3ParkSceneAdapter.SourceFormat
+            ? (document.NativeSource as XbxSceneNativeSource)?.P8Ps3ParkTextures?.MipChains : null;
         var (images, samplers) = composition is PspLevelCompositionMetadata
             ? PspLevelSceneTextures.Copy(document, token)
-            : NeutralSceneCopy.ImagesAndSamplers(document, true, token);
+            : NeutralSceneCopy.ImagesAndSamplers(document, true, token, ps3MipChains);
         var terrain = terrainDraws is not null && sourceFormat == P8Ps3ParkSceneAdapter.SourceFormat &&
                       document.NativeSource is XbxSceneNativeSource { IsP8Ps3Park: true, TextureProvider: { } textures } source
             ? new P8Ps3NativeTerrainLighting(document, source, textures, images, samplers, terrainDraws)

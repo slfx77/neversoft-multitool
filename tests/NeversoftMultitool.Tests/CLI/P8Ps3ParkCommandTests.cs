@@ -362,10 +362,31 @@ public sealed class P8Ps3ParkCommandTests(TestPaths paths)
         Assert.True(P8Ps3ParkSceneAdapter.TryAdapt(document, source.DisplayName, out var preview, out var reason, token), reason);
         Assert.True(P8Ps3ParkSceneAdapter.RequiresOpaqueCapture(preview));
         Assert.Equal(42, preview.Images.Count);
+
+        var mask = native.P8Ps3ParkTextures!.MipChains[0xDC1D1D9E].Decode(token);
+        Assert.Equal([64, 32, 16, 8, 4], mask.Select(level => level.Width));
+        Assert.Equal([64, 32, 16, 8, 4], mask.Select(level => level.Height));
+        using var firstLower = Image.Load<Rgba32>(mask[0].CopyContent());
+        var minRed = byte.MaxValue;
+        firstLower.ProcessPixelRows(accessor =>
+        {
+            for (var y = 0; y < accessor.Height; y++)
+            {
+                foreach (var pixel in accessor.GetRowSpan(y))
+                {
+                    minRed = Math.Min(minRed, pixel.R);
+                }
+            }
+        });
+        Assert.Equal((byte)16, minRed);
+
+        var diffuseIndex = Assert.Single(document.Textures.Select((texture, index) => (texture, index))
+            .Where(item => item.texture.NativeChecksum == 0xDE1246D4)).index;
+        Assert.Equal([32, 16, 8, 4], preview.Images[diffuseIndex].MipLevels.Select(level => level.Width));
         Assert.Equal(document.TriangleCount, preview.Meshes.Sum(mesh => mesh.Primitives.Sum(primitive => primitive.Indices.Count / 3)));
 
-        var cones = CheckLight(0xF9067CA7, 0xE893F0D3, 11, 0, 0x3F6, doubleSided: false);
-        var lamps = CheckLight(0xB6541A1D, 0x636679FA, 5, 50, 0x300, doubleSided: true);
+        var cones = CheckLight(0xF9067CA7, 0xE893F0D3, 11, 0, 0x3F6, doubleSided: true);
+        var lamps = CheckLight(0xB6541A1D, 0x636679FA, 5, 50, 0x300, doubleSided: false);
         Assert.All(preview.Materials.Where((_, index) => index != cones.Index && index != lamps.Index), material =>
         {
             Assert.Equal(SceneAlphaMode.Opaque, material.AlphaMode);
@@ -425,6 +446,7 @@ public sealed class P8Ps3ParkCommandTests(TestPaths paths)
             var original = document.Materials[index];
             var sourceState = Assert.IsType<P8Ps3ParkMaterialRenderMetadata>(Assert.Single(original.NativeMetadata));
             Assert.Equal(1u, sourceState.Shader!.RenderState[4]);
+            Assert.Equal(doubleSided ? 8u : 0u, sourceState.Shader.RenderState[1]);
             Assert.Equal(0, sourceState.Source.DiffuseUvSet);
             Assert.Equal(1f, sourceState.Source.DiffuseUvScale);
             Assert.Equal("m_sampPass0Diffuse", Assert.Single(sourceState.Source.SamplerRoles));

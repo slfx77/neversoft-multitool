@@ -11,6 +11,7 @@ public sealed record XbxSceneNativeSource(
     internal bool IsProvingGroundXenProp { get; init; }
     internal ProvingGroundWarehousePlacements? WarehousePlacements { get; init; }
     internal bool IsP8Ps3Park { get; init; }
+    internal P8Ps3ParkTextureBank? P8Ps3ParkTextures { get; init; }
     internal bool IsP8XenRigid { get; init; }
     internal bool IsP8XenPark { get; init; }
     internal bool IsThawXenPark { get; init; }

@@ -113,12 +113,15 @@ internal sealed class P8Ps3TerrainLightRoute : IDirect3D12NativeSceneDrawRoute
     private GraphicsPipelineStateDescription Pipeline(byte[] vertex, byte[] pixel, int variant, uint samples, bool inspection)
     {
         var wireframe = (variant & 4) != 0;
+        var blend = BlendDescription.Opaque;
+        // Inspection stores integer IDs and depth bits in a nonblending target.
+        blend.RenderTarget[0].BlendEnable = false;
         return new GraphicsPipelineStateDescription
         {
             RootSignature = _pipelines!.RootSignature,
             VertexShader = vertex,
             PixelShader = pixel,
-            BlendState = BlendDescription.Opaque,
+            BlendState = blend,
             RasterizerState = new RasterizerDescription
             {
                 FillMode = wireframe ? FillMode.Wireframe : FillMode.Solid,

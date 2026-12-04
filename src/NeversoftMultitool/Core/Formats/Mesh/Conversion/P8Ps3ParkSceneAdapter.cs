@@ -48,7 +48,8 @@ internal static class P8Ps3ParkSceneAdapter
             alphaTest: new SceneAlphaTest(SceneCompareFunction.Greater, cutoff, rawReference),
             depth: new SceneDepthState(test: true, write: true, compare: SceneCompareFunction.LessEqual),
             drawOrder: new SceneDrawOrder(0x300 + order, SceneDrawSort.BackToFront));
-        return (renderState, cutoff, (state[1] & 8) == 0);
+        // The retail state binder inverts bit 3 before writing RSX cull enable.
+        return (renderState, cutoff, (state[1] & 8) != 0);
     }
 
     private static readonly SceneBlendState SkateShopLightBlend = new(

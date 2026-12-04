@@ -2673,7 +2673,7 @@ public sealed class MeshModelParser : IModelParser
                     request.Source, request.FileName),
                 { IsProvingGroundPs3Park: true } or { IsProvingGroundPs3Prop: true } => nextGenRoute.ProvingGroundPs3BaseTextures,
                 { IsProvingGroundXenPark: true } or { IsProvingGroundXenProp: true } => nextGenRoute.ProvingGroundXenBaseTextures,
-                { IsP8Ps3Park: true } => nextGenRoute.P8Ps3ParkTextures,
+                { IsP8Ps3Park: true } => nextGenRoute.P8Ps3ParkTextures?.Diffuse,
                 { IsP8XenRigid: true } => null,
                 { IsExactLaterXenSkin: true } => NextGenSkinTextures.FromXenSkin(request.Source, request.FileName),
                 { IsExactLaterPs3Skin: true, Scene.NativeSkinProfile: XbxNativeSkinProfile.ProvingGroundPs3 } =>
@@ -2739,7 +2739,8 @@ public sealed class MeshModelParser : IModelParser
                 IsProvingGroundXenPark = nextGenRoute?.IsProvingGroundXenPark == true,
                 IsProvingGroundXenProp = nextGenRoute?.IsProvingGroundXenProp == true,
                 WarehousePlacements = warehousePlacements,
-                IsP8Ps3Park = nextGenRoute?.IsP8Ps3Park == true
+                IsP8Ps3Park = nextGenRoute?.IsP8Ps3Park == true,
+                P8Ps3ParkTextures = nextGenRoute?.P8Ps3ParkTextures
             }
         };
 

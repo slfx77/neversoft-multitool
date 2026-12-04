@@ -290,6 +290,38 @@ public static class NextGenTexFile
         return cube;
     }
 
+    internal static IReadOnlyDictionary<uint, Ps3BcMipChain> ReadPs3BcMipChains(byte[] dictionary,
+        ReadOnlySpan<byte> vram, IReadOnlySet<uint> requested, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!TryReadDictionary(dictionary, out var body, out var header, out var error) || header.Platform != 2)
+        {
+            throw new InvalidDataException($"Expected an original PS3 texture dictionary. {error}");
+        }
+
+        var chains = new Dictionary<uint, Ps3BcMipChain>();
+        for (var index = 0; index < header.Count; index++)
+        {
+            token.ThrowIfCancellationRequested();
+            var record = ReadRecord(body, header, index);
+            if (!requested.Contains(record.Checksum))
+            {
+                continue;
+            }
+
+            var row = header.TableOffset + index * header.RecordSize;
+            var auxiliary = header.AuxOffset(index);
+            if (BinaryPrimitives.ReadUInt32BigEndian(body.AsSpan(row + 0x28)) == (uint)auxiliary
+                && Ps3BcMipChain.Read(record.Width, record.Height, body[row + 0x14], record.PayloadOffset,
+                    record.PayloadLength, body.AsSpan(auxiliary, header.AuxStride), vram) is { } chain)
+            {
+                chains.Add(record.Checksum, chain);
+            }
+        }
+
+        return chains;
+    }
+
     private static Ps2Texture ReadTexture(byte[] body, Header header, int index, byte[]? vramPayload)
     {
         var record = ReadRecord(body, header, index);
@@ -465,7 +497,7 @@ public static class NextGenTexFile
     ///     a "KEEP OUT / NO TRESPASSING" sign that only reads correctly after a
     ///     vertical flip — to catch it.
     /// </remarks>
-    private static byte[] FlipRows(byte[] rgba, int width, int height)
+    internal static byte[] FlipRows(byte[] rgba, int width, int height)
     {
         var stride = checked(width * 4);
         var flipped = new byte[rgba.Length];

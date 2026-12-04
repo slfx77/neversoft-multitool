@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 
 using System.Text.Json.Nodes;
+using NeversoftMultitool.Core.Formats.Texture.NextGen;
 using Slfx77.Multitool.Core.Models;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -46,9 +47,11 @@ internal static class NeutralSceneCopy
     /// <param name="document">The borrowed document whose image order and checksums remain authoritative.</param>
     /// <param name="includeSamplers">False when a format supplies separate per-material sampler declarations.</param>
     /// <param name="token">Cancels between original texture occurrences.</param>
+    /// <param name="authoredMips">Optional original mip data from the same owner as the base texture.</param>
     /// <returns>Independent image and sampler lists preserving the existing image-to-sampler index relation.</returns>
     internal static (List<SceneImage> Images, List<SceneSampler> Samplers) ImagesAndSamplers(
-        ModelDocument document, bool includeSamplers, CancellationToken token)
+        ModelDocument document, bool includeSamplers, CancellationToken token,
+        IReadOnlyDictionary<uint, Ps3BcMipChain>? authoredMips = null)
     {
         var images = new List<SceneImage>(document.Textures.Count);
         var samplers = new List<SceneSampler>(document.Textures.Count);
@@ -57,7 +60,9 @@ internal static class NeutralSceneCopy
             token.ThrowIfCancellationRequested();
             var extras = texture.NativeChecksum is { } checksum
                 ? SceneJson.Serialize(new JsonObject { ["neversoftNativeChecksum"] = checksum }) : null;
-            images.Add(new SceneImage(texture.Name, texture.PngBytes, extras));
+            var lowerMips = texture.NativeChecksum is { } key && texture.PngBytes is { Length: > 0 }
+                ? authoredMips?.GetValueOrDefault(key)?.Decode(token) : null;
+            images.Add(new SceneImage(texture.Name, texture.PngBytes, extras, lowerMips));
             if (includeSamplers)
             {
                 var filter = texture.NearestFilter ? SceneTextureFilter.Nearest : SceneTextureFilter.Automatic;

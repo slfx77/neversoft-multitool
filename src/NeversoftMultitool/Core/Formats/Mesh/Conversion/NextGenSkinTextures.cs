@@ -97,7 +97,7 @@ internal static class NextGenSkinTextures
         _ => null
     };
 
-    internal static MeshChecksumTextureResolver ReadParkWithWaterCubes(AssetSource textures, AssetSource? vram,
+    internal static (MeshChecksumTextureResolver Diffuse, byte[] Dictionary, byte[] Vram) ReadParkWithWaterCubes(AssetSource textures, AssetSource? vram,
         IEnumerable<XbxMaterial> materials, Func<XbxMaterial, uint?> selectCube, CancellationToken token)
     {
         var bank = ReadPark(textures, vram, token);
@@ -116,7 +116,7 @@ internal static class NextGenSkinTextures
             }
             material.Ps3WaterReflection = cube;
         }
-        return bank.Diffuse;
+        return bank;
     }
 
     internal static (MeshChecksumTextureResolver Diffuse, byte[] Dictionary, byte[] Vram) ReadPark(

@@ -34,7 +34,7 @@ internal sealed class ProvingGroundPs3ParkSource : IDisposable
 
     internal MeshChecksumTextureResolver LoadTextures(XbxScene.XbxScene scene, CancellationToken token) =>
         NextGenSkinTextures.ReadParkWithWaterCubes(_resources.Textures, _resources.TextureVram, scene.Materials,
-            static material => material.NextGenPs3?.ProvingGroundWater?.EnvironmentCube.Checksum, token);
+            static material => material.NextGenPs3?.ProvingGroundWater?.EnvironmentCube.Checksum, token).Diffuse;
 
     internal static bool TryGetRegion(string fileName, out string name, out string zone)
     {

@@ -1,3 +1,5 @@
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
 internal sealed record NextGenSceneAssetRoute(
@@ -19,6 +21,6 @@ internal sealed record NextGenSceneAssetRoute(
     internal string? P8Ps3ParkName { get; init; }
     internal bool IsP8Ps3Park => P8Ps3ParkName is not null;
     internal bool IsP8XenRigid { get; init; }
-    internal MeshChecksumTextureResolver? P8Ps3ParkTextures { get; init; }
+    internal P8Ps3ParkTextureBank? P8Ps3ParkTextures { get; init; }
     internal AssetSource? ThawXenParkTextureBank { get; init; }
 }
