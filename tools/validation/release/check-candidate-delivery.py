@@ -45,6 +45,35 @@ SHADER_SHARED_INPUTS = {
         "ShaderPermutationKey.cs", "ShaderSource.cs", "Slfx77.Multitool.WinUI.Direct3D12.Shaders.csproj",
         "packages.lock.json", *SHADER_NOTICE_FILES)),
 }
+STOCK_RENDERER = "src/Slfx77.Multitool.WinUI.Direct3D12/"
+STOCK_PROJECT = STOCK_RENDERER + "Slfx77.Multitool.WinUI.Direct3D12.csproj"
+STOCK_TARGETS = "build/Multitool.StockSceneShaderPack.targets"
+STOCK_LOADER = STOCK_RENDERER + "Scenes/StockSceneShaders.cs"
+STOCK_PIPELINES = STOCK_RENDERER + "Scenes/ScenePipelineResources.cs"
+STOCK_DECLARATIONS = STOCK_RENDERER + "Scenes/Shaders/stock-scene-shaders.json"
+STOCK_HLSL = STOCK_RENDERER + "Scenes/Shaders/Scene.hlsl"
+STOCK_MARKERS = {STOCK_TARGETS, STOCK_LOADER, STOCK_DECLARATIONS}
+STOCK_DOCUMENTS = {STOCK_PROJECT, STOCK_TARGETS, STOCK_DECLARATIONS, STOCK_PIPELINES}
+STOCK_TARGET_SUPPORT = {
+    "src/Slfx77.Multitool.Core/Slfx77.Multitool.Core.csproj",
+    "src/Slfx77.Multitool.Core/packages.lock.json",
+    "build/Multitool.Analyzers.Versions.props",
+    "build/Multitool.Dependencies.props",
+    "build/Multitool.Quality.globalconfig",
+}
+STOCK_INPUTS = (STOCK_MARKERS | STOCK_DOCUMENTS | {STOCK_HLSL, SHADER_PACK_VERIFIER}
+                | SHADER_SHARED_INPUTS | STOCK_TARGET_SUPPORT)
+STOCK_VARIANTS = {
+    "stock": ((), {"VSMain", "VSSelection", "PSSelection", "VSFullscreen", "PSDownsample", "PSInspection"}),
+    "visible-1x": (("SCENE_SAMPLE_COUNT 1",), {"PSMain"}),
+    "visible-4x": (("SCENE_SAMPLE_COUNT 4",), {"PSMain"}),
+    "encoded-1x": (("SCENE_DISPLAY_BLEND 1", "SCENE_SAMPLE_COUNT 1"), {"PSMain"}),
+    "encoded-4x": (("SCENE_DISPLAY_BLEND 1", "SCENE_SAMPLE_COUNT 4"), {"PSMain"}),
+    "transmission-4x": (("SCENE_SAMPLE_COUNT 4", "SCENE_TRANSMISSION_SAMPLES 1"), {"PSMain"}),
+    "depth-offset-1x": (("SCENE_VIEW_DEPTH_OFFSET 1", "SCENE_SAMPLE_COUNT 1"), {"PSMain"}),
+    "depth-offset-4x": (("SCENE_VIEW_DEPTH_OFFSET 1", "SCENE_SAMPLE_COUNT 4"), {"PSMain"}),
+    "inspection-offset": (("SCENE_VIEW_DEPTH_OFFSET 1",), {"VSMain", "PSInspection"}),
+}
 PFIM = "LICENSES/nuget/pfim/"
 RUNTIME = "LICENSES/nuget/microsoft.netcore.app.runtime."
 RUNTIME_FILES = ("LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT")
@@ -103,6 +132,66 @@ def require_shader_members(members, paths, scope):
     missing = sorted(path for path in paths if not members.get(path))
     if missing:
         raise ValueError(f"{scope} is missing unique regular shader inputs: {', '.join(missing)}")
+
+
+def unique_stock_json_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("The Shared stock declaration repeats a JSON field.")
+    return fields
+
+
+def check_stock_declaration(payload):
+    declaration = json.loads(payload, object_pairs_hook=unique_stock_json_fields)
+    compiler = {"family": "FXC", "flags1": 0x4A800, "flags2": 0, "optimizationLevel": 3,
+                "definitions": [], "sourceEncoding": "UTF-8"}
+    if (not isinstance(declaration, dict) or declaration.get("inventory") != "shared-stock-scene"
+            or declaration.get("compiler") != compiler):
+        raise ValueError("The Shared stock inventory must use its exact strict FXC policy.")
+    seen = set()
+    for variant in declaration["variants"]:
+        name = variant["id"]
+        if name in seen or name not in STOCK_VARIANTS:
+            raise ValueError(f"Invalid or duplicate Shared stock variant {name}.")
+        seen.add(name)
+        macros, entry_points = STOCK_VARIANTS[name]
+        source = [{"text": "".join(f"#define {macro}\n" for macro in macros)}] if macros else []
+        source.append({"path": STOCK_HLSL})
+        if (variant["file"] != STOCK_HLSL or variant["source"] != source or variant["includes"] != {}
+                or variant["diagnosticSourceName"] != "Slfx77.Multitool.WinUI.Direct3D12.Scenes.Scene.hlsl"):
+            raise ValueError(f"The Shared stock variant {name} has a different source or preamble.")
+        entries = variant["entries"]
+        keys = {(entry["entryPoint"], entry["profile"]) for entry in entries}
+        expected = {(entry, "vs_5_1" if entry.startswith("VS") else "ps_5_1") for entry in entry_points}
+        if len(entries) != len(keys) or keys != expected:
+            raise ValueError(f"The Shared stock variant {name} has different shader entries.")
+    if seen != STOCK_VARIANTS.keys():
+        raise ValueError("The Shared stock inventory omits a required production variant.")
+
+
+def check_stock_source(members, documents):
+    stock_import = Path(STOCK_TARGETS).name.encode() in documents.get(STOCK_PROJECT, b"")
+    stock_runtime = b"StockSceneShaders" in documents.get(STOCK_PIPELINES, b"")
+    if not (stock_import or stock_runtime or STOCK_MARKERS.intersection(members)):
+        return
+
+    require_shader_members(members, STOCK_INPUTS, "Shared stock renderer source")
+    project = ElementTree.fromstring(documents[STOCK_PROJECT])
+    stock_import = [item for item in project.iter("Import")
+                    if item.get("Project", "").replace("\\", "/").endswith("/" + STOCK_TARGETS)]
+    if len(stock_import) != 1 or not stock_runtime:
+        raise ValueError("The archived Shared renderer must import and use its stock shader pack.")
+    targets = ElementTree.fromstring(documents[STOCK_TARGETS])
+    commands = [node.get("Command", "") for node in targets.iter("Exec")]
+    if not any("-- compile-consumer " in command and "StockSceneShaderPackManifest" in command
+               for command in commands):
+        raise ValueError("The archived Shared renderer must build its declared stock shader pack.")
+    resource_name = "Slfx77.Multitool.WinUI.Direct3D12.Scenes.shared-stock-scene.shaderpack"
+    if (not any(node.get("LogicalName") == resource_name for node in targets.iter("EmbeddedResource"))
+            or b"/Scenes/Shaders/stock-scene-shaders.json" not in documents[STOCK_TARGETS]
+            or b"/Scenes/Shaders/Scene.hlsl" not in documents[STOCK_TARGETS]):
+        raise ValueError("The Shared stock shader build must bind its stock inputs and embedded resource.")
+    check_stock_declaration(documents[STOCK_DECLARATIONS])
 
 
 def shader_shared_inputs(project_bytes, declaration, targets, members):
@@ -209,15 +298,24 @@ def read_blender_workers(archive, extract_root, required_shaders=(), shader_noti
     shared_prefix = f"{extract_root}/{SHARED}/"
     sources = {}
     shader_members = {}
+    stock_documents = {}
+    tracked_shaders = {path.casefold(): path for path in set(required_shaders) | STOCK_INPUTS}
     for member in archive:
-        if required_shaders and member.name.startswith(shared_prefix):
+        if member.name.startswith(shared_prefix):
             relative = member.name.removeprefix(shared_prefix)
-            if relative in required_shaders:
+            expected = tracked_shaders.get(relative.casefold())
+            if expected and relative != expected:
+                shader_members[expected] = False
+            elif expected:
                 record_shader_member(shader_members, relative, member)
                 name = relative.removeprefix(SHADER_PROJECT)
-                if shader_members[relative] and name in SHADER_NOTICE_FILES:
-                    with archive.extractfile(member) as notice:
-                        shader_notices[SHADER_NOTICES + name] = read_bounded(notice, member.name)
+                if shader_members[relative]:
+                    if relative in required_shaders and name in SHADER_NOTICE_FILES:
+                        with archive.extractfile(member) as notice:
+                            shader_notices[SHADER_NOTICES + name] = read_bounded(notice, member.name)
+                    if relative in STOCK_DOCUMENTS:
+                        with archive.extractfile(member) as document:
+                            stock_documents[relative] = read_bounded(document, member.name)
         if not member.name.startswith(prefix):
             continue
         relative = member.name.removeprefix(prefix)
@@ -257,6 +355,7 @@ def read_blender_workers(archive, extract_root, required_shaders=(), shader_noti
     if "blender/import_model.py" not in workers:
         raise ValueError("The pinned Shared project does not publish blender/import_model.py.")
     require_shader_members(shader_members, required_shaders, "Shared source")
+    check_stock_source(shader_members, stock_documents)
     return workers
 
 
