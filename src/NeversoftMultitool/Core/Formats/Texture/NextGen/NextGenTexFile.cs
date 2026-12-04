@@ -328,7 +328,7 @@ public static class NextGenTexFile
         var xenonPayloadLength = header.Platform == 1
             ? GetXenonPayloadLength(body, header, index, record.PayloadOffset)
             : 0;
-        var pixels = DecodePixels(body, header, record, vramPayload, xenonPayloadLength);
+        var pixels = DecodePixels(body, header, index, record, vramPayload, xenonPayloadLength);
         return new Ps2Texture(record.Checksum, record.Width, record.Height,
             record.Format, 0, pixels);
     }
@@ -336,6 +336,7 @@ public static class NextGenTexFile
     private static byte[]? DecodePixels(
         byte[] body,
         Header header,
+        int index,
         Record record,
         byte[]? vramPayload,
         int xenonPayloadLength)
@@ -388,6 +389,13 @@ public static class NextGenTexFile
             }
 
             source = vramPayload.AsSpan(record.PayloadOffset, record.PayloadLength);
+        }
+
+        if (!isXenon && record.Format == GcmFormatArgb8888 &&
+            Ps3SwizzledArgbTexture.TryDecode(source, body.AsSpan(header.AuxOffset(index), header.AuxStride),
+                record.Width, record.Height, record.PayloadOffset) is { } ps3Rgba)
+        {
+            return FlipRows(ps3Rgba, record.Width, record.Height);
         }
 
         // ARGB8888 tiles per TEXEL; the block-compressed formats tile per 4x4
