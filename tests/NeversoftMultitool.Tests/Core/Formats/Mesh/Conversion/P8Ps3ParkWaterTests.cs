@@ -22,7 +22,7 @@ public sealed class P8Ps3ParkWaterTests(TestPaths paths)
         using var park = P8Ps3ParkSource.TryOpen(package!, token);
         Assert.NotNull(park);
         var original = Project8Ps3ParkSceneFile.Parse(park.Main.ReadBytes(), park.GeometryVram.ReadBytes(), token);
-        var textures = park.LoadTextures(original, token);
+        var textures = park.LoadTextures(original, token).Diffuse;
         var water = original.Materials.Where(material => P8Ps3WaterInputs.From(material) is not null)
             .ToDictionary(material => material.Checksum);
         var draws = original.Sectors.SelectMany(sector => sector.Meshes)

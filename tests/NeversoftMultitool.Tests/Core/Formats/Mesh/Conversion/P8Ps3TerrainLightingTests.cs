@@ -97,7 +97,7 @@ public sealed class P8Ps3TerrainLightingTests(TestPaths paths)
         using var park = P8Ps3ParkSource.TryOpen(primary, token);
         Assert.NotNull(park);
         var original = Project8Ps3ParkSceneFile.Parse(park.Main.ReadBytes(), park.GeometryVram.ReadBytes(), token);
-        var textures = park.LoadTextures(original, token);
+        var textures = park.LoadTextures(original, token).Diffuse;
 
         // Keep three original eligible draws for all four images and one original zero-shadow draw.
         var cases = new (uint Material, uint Ambient, uint Shadow)[]
