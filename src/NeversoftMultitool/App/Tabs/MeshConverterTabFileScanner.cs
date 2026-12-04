@@ -105,14 +105,14 @@ internal static class MeshConverterTabFileScanner
         var thawLevels = new ThawJ2MeLevelCatalog();
         foreach (var root in buckets.DhjHandsetRoots)
         {
-            foreach (var row in DhjLevelRows.Read(root, inputDir, ct))
+            foreach (var row in DhjLevelRows.Read(root, inputDir, ct, includeRiders: true))
             {
                 results.Add(row);
             }
         }
         foreach (var package in buckets.HandsetJarFiles)
         {
-            if (DhjLevelRows.Read(package, inputDir, ct) is { Count: > 0 } downhillJam)
+            if (DhjLevelRows.Read(package, inputDir, ct, includeRiders: true) is { Count: > 0 } downhillJam)
             {
                 foreach (var row in downhillJam)
                 {
@@ -680,7 +680,7 @@ internal static class MeshConverterTabFileScanner
         list.AddRange(parkRows);
         if (backend.Type == ArchiveAssetType.Jar)
         {
-            list.AddRange(DhjLevelRows.Read(archivePath, null, ct));
+            list.AddRange(DhjLevelRows.Read(archivePath, null, ct, includeRiders: true));
         }
         list.AddRange(PspRemixSkaterPortraits.ReadArchive(backend, ct).Select(PspRemixSkaterRows.Create));
         if (P8SkaterRows.IsProfilePackage(Path.GetFileName(archivePath)) &&

@@ -931,6 +931,27 @@ CPU preparation passed Tony's clips 0, 7, 42 and 66 and Daewon Song's clip
 224. The grouped build, desktop playback, pixel comparison and Blender
 readback remain pending.
 
+## Downhill Jam J2ME riders
+
+Open an original Downhill Jam JAR or its extracted install in Models to find
+Tony Hawk, Ammon, Gunnar, Kyla and Mackenzie. The Models rows use each rider's
+original mesh, normals, shared indexed texture and stored static pose. The
+Levels catalog continues to use the ten authored tracks.
+
+Run `mesh skater "<original JAR or extracted install>"` to list the roster.
+Use `mesh skater "<input>" tony --format blend -o "<directory>"` for the
+editable mesh or choose `--format glb` for the separate glTF export.
+
+A source-linked check listed all five riders through the ordinary command
+on eight original JARs. The install, its `Contents` folder, and the original
+JAR produced matching Models rows. Tony's GLB reopened with the shared
+texture, and the ordinary Blender command wrote his static model. All five
+rest meshes passed the Shared native material checks with the original
+nearest/clamp sampler and portable lighting for Models and gallery tiles.
+Live Models checks, original runtime lighting, and editable animated
+exports remain pending. The existing `dhj-animation` command exports
+explicit source-tick poses.
+
 ## J2ME levels
 
 Project 8's five original levels can be discovered from the JAR, its containing

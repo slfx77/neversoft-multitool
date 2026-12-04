@@ -47,6 +47,7 @@ internal static class SkaterMeshCommand
         {
             Description = CliHelp.Get("CLI.MeshSkater.ListShopAnimations")
         };
+        var dhjAnimationLoop = DhjHandsetSkaterExportCommand.CreateAnimationLoopOption();
         var destination = new Option<string>("-o", "--output")
         {
             Description = CliHelp.Get("CLI.Help.MeshCommand.Create.outputOption.Help"),
@@ -64,13 +65,14 @@ internal static class SkaterMeshCommand
         command.Options.Add(listNdsAnimations);
         command.Options.Add(shopAnimation);
         command.Options.Add(listShopAnimations);
+        command.Options.Add(dhjAnimationLoop);
         command.SetAction((parsed, token) =>
         {
             using var localization = CliHelp.Use(catalog);
             var options = new ExportOptions(parsed.GetValue(destination)!, parsed.GetValue(format),
                 parsed.GetValue(blender), parsed.GetValue(gbaAnimation), parsed.GetValue(listGbaAnimations),
                 parsed.GetValue(shopAnimation), parsed.GetValue(listShopAnimations),
-                parsed.GetValue(ndsAnimation), parsed.GetValue(listNdsAnimations));
+                parsed.GetValue(ndsAnimation), parsed.GetValue(listNdsAnimations), parsed.GetValue(dhjAnimationLoop));
             return Task.FromResult(Export(parsed.GetValue(profile)!, parsed.GetValue(id), options,
                 parsed.InvocationConfiguration, token));
         });
@@ -117,13 +119,13 @@ internal static class SkaterMeshCommand
 
     private sealed record ExportOptions(string Destination, string? Format, string? Blender,
         int? GbaAnimation, bool ListGbaAnimations, string? ShopAnimation, bool ListShopAnimations,
-        int? NdsAnimation, bool ListNdsAnimations);
+        int? NdsAnimation, bool ListNdsAnimations, string? DhjAnimationLoop);
 
     private static int Export(string profile, string? id, ExportOptions options,
         InvocationConfiguration invocation, CancellationToken token)
     {
         var (destination, format, blender, gbaAnimation, listGbaAnimations, shopAnimation, listShopAnimations,
-            ndsAnimation, listNdsAnimations) = options;
+            ndsAnimation, listNdsAnimations, dhjAnimationLoop) = options;
         if (id is not null && !MeshRenderCommand.IsValidSkaterId(id))
         {
             invocation.Error.WriteLine(CliHelp.Get("CLI.Console.MeshRender.InvalidSkaterId"));
@@ -137,6 +139,17 @@ internal static class SkaterMeshCommand
         try
         {
             token.ThrowIfCancellationRequested();
+            if (dhjAnimationLoop is not null)
+            {
+                var otherAnimation = gbaAnimation.HasValue || listGbaAnimations || ndsAnimation.HasValue ||
+                    listNdsAnimations || shopAnimation is not null || listShopAnimations;
+                DhjHandsetSkaterExportCommand.RunAnimation(profile, id, dhjAnimationLoop, otherAnimation,
+                    invocation.Output, new MeshExportRequest
+                    {
+                        OutputDirectory = destination, Format = selected, CancellationToken = token
+                    }, ReportPublished);
+                return 0;
+            }
             if (ndsAnimation.HasValue || listNdsAnimations)
             {
                 NdsSkaterExportCommand.RunAnimation(profile, id, ndsAnimation, listNdsAnimations,
@@ -189,7 +202,7 @@ internal static class SkaterMeshCommand
                     throw new InvalidDataException(CliHelp.Format("CLI.MeshSkater.UnknownPsxId", id));
                 ExportPlayStation(executable, skater, id, Write, token);
             }
-            else if (TryExportThps4Ps2(profile, id, invocation.Output, Write, token))
+            else if (Thps4Ps2SkaterExportCommand.TryRun(profile, id, invocation.Output, Write, token))
             {
                 return 0;
             }
@@ -310,7 +323,14 @@ internal static class SkaterMeshCommand
                     CancellationToken = token
                 });
             }
-            else if (NgageSkaterExportCommand.TryRun(profile, id, invocation.Output, WriteExport, token) ||
+            else if (DhjHandsetSkaterExportCommand.TryRun(profile, id, invocation.Output, new MeshExportRequest
+                     {
+                         OutputDirectory = destination,
+                         Format = selected,
+                         BlenderHelperPath = blender,
+                         CancellationToken = token
+                     }, ReportPublished) ||
+                     NgageSkaterExportCommand.TryRun(profile, id, invocation.Output, WriteExport, token) ||
                      NdsSkaterExportCommand.TryRun(profile, id, invocation.Output, Write, token) ||
                      GbaSkaterExportCommand.TryRun(profile, id, invocation.Output, Write, token))
             {
@@ -366,55 +386,6 @@ internal static class SkaterMeshCommand
             {
                 invocation.Error.WriteLine(warning);
             }
-        }
-    }
-
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000",
-        Justification = "The finally block disposes the catalog unless a pending writer has taken ownership.")]
-    private static bool TryExportThps4Ps2(string input, string? id, TextWriter output,
-        Action<MeshImportRequest> write, CancellationToken token)
-    {
-        var shop = MeshExportCliOptions.ExecuteWithInputRetirement(() => Thps4Ps2ShopCatalog.TryOpen(input, token));
-        if (shop is null)
-        {
-            return false;
-        }
-        try
-        {
-            if (shop.Entries.Count == 0)
-            {
-                throw new InvalidDataException(CliHelp.Get("CLI.MeshSkater.MissingPs2Outfits"));
-            }
-            if (id is null)
-            {
-                foreach (var entry in shop.Entries)
-                {
-                    output.WriteLine($"{entry.Id}\t{entry.DisplayName}");
-                }
-                return true;
-            }
-            var selected = shop.Find(id)
-                ?? throw new InvalidDataException(CliHelp.Format("CLI.Console.MeshRender.UnknownSkaterId", id));
-            write(new MeshImportRequest
-            {
-                Source = shop.ProfileSource,
-                FileName = shop.ProfileSource.EntryName,
-                OutputStem = selected.Id,
-                SourceKind = ModelSourceKind.Ps2Scene,
-                Thps4Ps2Skater = new(shop, selected),
-                CancellationToken = token
-            });
-            return true;
-        }
-        catch (Exception failure) when (MeshExportCliOptions.HasPendingRetirement(failure))
-        {
-            MeshExportCliOptions.RetainSourceBehindPending(failure, shop);
-            shop = null;
-            throw;
-        }
-        finally
-        {
-            shop?.Dispose();
         }
     }
 

@@ -284,12 +284,7 @@ public sealed class MascotCapsuleModel
         var result = new Matrix4x4[Bones.Length];
         for (var i = 0; i < Bones.Length; i++)
         {
-            var raw = Bones[i].AffineRaw;
-            // Source matrices use column vectors; System.Numerics uses rows.
-            var local = new Matrix4x4(raw[0] / 4096f, raw[4] / 4096f, raw[8] / 4096f, 0,
-                raw[1] / 4096f, raw[5] / 4096f, raw[9] / 4096f, 0,
-                raw[2] / 4096f, raw[6] / 4096f, raw[10] / 4096f, 0,
-                raw[3], raw[7], raw[11], 1);
+            var local = Bones[i].ToLocalTransform();
             if (!actionTransforms.IsEmpty)
             {
                 local = actionTransforms[i] * local;
@@ -323,7 +318,18 @@ public sealed class MascotCapsuleModel
         int PatternIndex,
         int TextureIndex);
 
-    public sealed record Bone(int Offset, int VertexStart, int VertexCount, int Parent, short[] AffineRaw);
+    public sealed record Bone(int Offset, int VertexStart, int VertexCount, int Parent, short[] AffineRaw)
+    {
+        internal Matrix4x4 ToLocalTransform()
+        {
+            // Source matrices use column vectors; System.Numerics uses rows.
+            var raw = AffineRaw;
+            return new Matrix4x4(raw[0] / 4096f, raw[4] / 4096f, raw[8] / 4096f, 0,
+                raw[1] / 4096f, raw[5] / 4096f, raw[9] / 4096f, 0,
+                raw[2] / 4096f, raw[6] / 4096f, raw[10] / 4096f, 0,
+                raw[3], raw[7], raw[11], 1);
+        }
+    }
 
     private ref struct BitReader(ReadOnlySpan<byte> bytes)
     {

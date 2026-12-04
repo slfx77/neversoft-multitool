@@ -25,6 +25,10 @@ internal static class MeshNativePreviewPreparation
 
     internal static string? GetSourceIdentity(MeshFileEntry entry)
     {
+        if (entry.DhjHandsetRider is { } handsetRider)
+        {
+            return handsetRider.Identity;
+        }
         if (entry.DhjLevel is { } handsetTrack)
         {
             return handsetTrack.Identity;
@@ -65,6 +69,16 @@ internal static class MeshNativePreviewPreparation
         out string? unsupportedReason, CancellationToken cancellationToken)
     {
         unsupportedReason = null;
+        if (!skaterPngOnly && entry.DhjHandsetRider is { } handsetRider &&
+            DhjLevelSceneAdapter.TryAdaptRider(document, handsetRider.Identity, out var riderScene,
+                out unsupportedReason, cancellationToken))
+        {
+            return new MeshPreviewResult(null, document.TriangleCount, groups, null, riderScene.SourceFormat)
+            {
+                SourceDocument = document,
+                SharedScene = riderScene
+            };
+        }
         if (!skaterPngOnly && document.SourceKind == ModelSourceKind.Navigation &&
             MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } navigationIdentity)
         {

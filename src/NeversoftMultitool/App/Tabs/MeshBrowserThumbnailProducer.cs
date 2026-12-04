@@ -226,6 +226,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
             var n64Skater = entry.N64SkaterId is not null;
             if (!entry.IsShopSkater && entry.NdsSkater is null && !n64Skater && !isDffModel && !staticPsxCandidate &&
                 !PsxSkaterPreview.IsCandidate(entry) && !gbaCandidate && !entry.IsNdsLevel && entry.DhjLevel is null &&
+                entry.DhjHandsetRider is null &&
                 (entry.Format is not ("DDM" or "DDM (placed)") || entry.IsAnimatableCharacter))
             {
                 return Diagnostic(DocumentText.Resource("Models.Thumbnail.UnsupportedFormat"));
@@ -241,7 +242,8 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
             var nativePending = false;
             try
             {
-                using var observed = posedPsp || entry.IsZodiacRider ? null : new MeshThumbnailIdentitySource(entry.Source, token);
+                using var observed = posedPsp || entry.IsZodiacRider || entry.DhjHandsetRider is not null
+                    ? null : new MeshThumbnailIdentitySource(entry.Source, token);
                 var reference = observed is not null && entry.DhjLevel is null ? GetReference(entry, owner) : null;
                 var idleSource = entry.IsRwDff
                     ? Thps3SkaterIdleSource.Resolve(entry.Source, entry.Thps3IdleSource, token)

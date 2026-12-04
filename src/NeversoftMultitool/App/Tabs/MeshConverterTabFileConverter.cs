@@ -109,8 +109,8 @@ internal static class MeshConverterTabFileConverter
             return thaw;
         }
 
-        var document = entry.NdsSkater is { } skater
-            ? NdsSkaterModel.BuildSelectionPose(skater, cancellationToken, animateNdsSelection)
+        var document = entry.DhjHandsetRider is { } rider ? rider.Build(cancellationToken)
+            : entry.NdsSkater is { } skater ? NdsSkaterModel.BuildSelectionPose(skater, cancellationToken, animateNdsSelection)
             : ReadDocument(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (preferNativePs2Level && entry.IsRwBsp && !(includeCollisionOverlay && entry.HasSupportedCollisionOverlayCompanion) &&
@@ -204,6 +204,18 @@ internal static class MeshConverterTabFileConverter
         if (entry.DhjLevel is { } handsetTrack)
         {
             return handsetTrack.Export(new MeshExportRequest
+            {
+                OutputDirectory = outputDir,
+                OutputStem = outputStem,
+                Format = outputFormat,
+                BlenderHelperPath = blenderHelperPath,
+                CancellationToken = cancellationToken
+            }, onPublished);
+        }
+
+        if (entry.DhjHandsetRider is { } rider)
+        {
+            return rider.Export(new MeshExportRequest
             {
                 OutputDirectory = outputDir,
                 OutputStem = outputStem,
