@@ -86,7 +86,7 @@ internal static class DhjRiderRigAnimation
             {
                 throw Invalid("Every source bone must retain a supported original transform type");
             }
-            types.Add((int)bone.Type);
+            types.Add(JsonValue.Create((int)bone.Type));
         }
 
         var times = new float[sampleCount];
