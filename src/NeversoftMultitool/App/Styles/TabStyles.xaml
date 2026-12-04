@@ -15,17 +15,7 @@
   </Style>
 
   <!-- Column header container style -->
-  <Style x:Key="ColumnHeaderGridStyle"
-         TargetType="Grid">
-    <Setter Property="Margin"
-            Value="0,0,0,4" />
-    <Setter Property="Padding"
-            Value="8,4" />
-    <Setter Property="Background"
-            Value="{ThemeResource SystemControlBackgroundListLowBrush}" />
-    <Setter Property="CornerRadius"
-            Value="4" />
-  </Style>
+  <Style x:Key="ColumnHeaderGridStyle" TargetType="Grid" BasedOn="{StaticResource MultitoolColumnHeaderGridStyle}" />
 
   <!-- Sortable column header button style. The transparent template root keeps
        the whole column width clickable while the hover/pressed highlight is
@@ -136,22 +126,10 @@
   </Style>
 
   <!-- I/O section container style -->
-  <Style x:Key="IoSectionGridStyle"
-         TargetType="Grid">
-    <Setter Property="Margin"
-            Value="0,16,0,0" />
-    <Setter Property="RowSpacing"
-            Value="8" />
-  </Style>
+  <Style x:Key="IoSectionGridStyle" TargetType="Grid" BasedOn="{StaticResource MultitoolIoSectionGridStyle}" />
 
   <!-- I/O label style -->
-  <Style x:Key="IoLabelStyle"
-         TargetType="TextBlock">
-    <Setter Property="Margin"
-            Value="0,0,12,0" />
-    <Setter Property="VerticalAlignment"
-            Value="Center" />
-  </Style>
+  <Style x:Key="IoLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource MultitoolIoLabelStyle}" />
 
   <!-- I/O text box style -->
   <Style x:Key="IoTextBoxStyle"
@@ -181,31 +159,13 @@
        their default templates within the same resource dictionary. -->
 
   <!-- Tab header with title and subtitle -->
-  <Style x:Key="TabHeaderStackPanelStyle"
-         TargetType="StackPanel">
-    <Setter Property="VerticalAlignment"
-            Value="Bottom" />
-  </Style>
+  <Style x:Key="TabHeaderStackPanelStyle" TargetType="StackPanel" BasedOn="{StaticResource MultitoolTabHeaderStackPanelStyle}" />
 
   <!-- Tab subtitle style -->
-  <Style x:Key="TabSubtitleStyle"
-         TargetType="TextBlock">
-    <Setter Property="Margin"
-            Value="0,4,0,0" />
-    <Setter Property="Foreground"
-            Value="{ThemeResource TextFillColorSecondaryBrush}" />
-  </Style>
+  <Style x:Key="TabSubtitleStyle" TargetType="TextBlock" BasedOn="{StaticResource MultitoolTabSubtitleStyle}" />
 
   <!-- Select All/None button panel style -->
-  <Style x:Key="SelectButtonsPanelStyle"
-         TargetType="StackPanel">
-    <Setter Property="VerticalAlignment"
-            Value="Bottom" />
-    <Setter Property="Orientation"
-            Value="Horizontal" />
-    <Setter Property="Spacing"
-            Value="8" />
-  </Style>
+  <Style x:Key="SelectButtonsPanelStyle" TargetType="StackPanel" BasedOn="{StaticResource MultitoolSelectButtonsPanelStyle}" />
 
   <!-- ListView with virtualization for file lists -->
   <Style x:Key="FileListViewStyle"
@@ -222,10 +182,6 @@
   </Style>
 
   <!-- Standard list item row style -->
-  <Style x:Key="ListItemRowGridStyle"
-         TargetType="Grid">
-    <Setter Property="Margin"
-            Value="0,2" />
-  </Style>
+  <Style x:Key="ListItemRowGridStyle" TargetType="Grid" BasedOn="{StaticResource MultitoolListItemRowGridStyle}" />
 
 </ResourceDictionary>
