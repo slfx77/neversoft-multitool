@@ -25,6 +25,26 @@ APP_PROJECT = PROJECT + "NeversoftMultitool.csproj"
 APP_LOCK = PROJECT + "packages.lock.json"
 BLENDER_PROJECT = "src/Slfx77.Multitool.Media.Blender/"
 BLENDER_PROJECT_FILE = "Slfx77.Multitool.Media.Blender.csproj"
+SHADER_TARGETS = "build/Neversoft.ShaderPack.targets"
+SHADER_DECLARATIONS = "tools/validation/rendering/nmt-routes-shaders.json"
+SHADER_CONSUMER = PROJECT + "App/Rendering/NmtShaderPack.cs"
+SHADER_TOOL = "tools/Slfx77.Multitool.ShaderPack/"
+SHADER_PROJECT = "src/Slfx77.Multitool.WinUI.Direct3D12.Shaders/"
+SHADER_NOTICES = "notices/Slfx77.Multitool.WinUI.Direct3D12.Shaders/"
+SHADER_NOTICE_FILES = ("NOTICE.md", "LICENSE.SharpGen.txt", "LICENSE.Vortice.txt",
+                       "LICENSE.Vortice.Mathematics.txt")
+SHADER_PACK_VERIFIER = SHADER_TOOL + "ShaderConsumerPackVerifier.cs"
+SHADER_SHARED_INPUTS = {
+    "LICENSE", "global.json", "NuGet.Config", "Directory.Build.props", "Directory.Packages.props",
+    "build/Multitool.Analyzers.props",
+    *(SHADER_TOOL + name for name in (
+        "Program.cs", "ShaderConsumerManifest.cs", "ShaderWorkList.cs",
+        "ShaderWorkListExpansion.cs", "Slfx77.Multitool.ShaderPack.csproj", "packages.lock.json")),
+    *(SHADER_PROJECT + name for name in (
+        "ShaderBytecodePack.cs", "ShaderCompiler.cs", "ShaderIncludeResolver.cs", "ShaderInventory.cs", "ShaderInventoryPack.cs",
+        "ShaderPermutationKey.cs", "ShaderSource.cs", "Slfx77.Multitool.WinUI.Direct3D12.Shaders.csproj",
+        "packages.lock.json", *SHADER_NOTICE_FILES)),
+}
 PFIM = "LICENSES/nuget/pfim/"
 RUNTIME = "LICENSES/nuget/microsoft.netcore.app.runtime."
 RUNTIME_FILES = ("LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT")
@@ -75,6 +95,44 @@ def required_dependency_notices(project_bytes, lock_bytes):
     return required
 
 
+def record_shader_member(members, relative, member):
+    members[relative] = relative not in members and member.isfile() and member.size > 0
+
+
+def require_shader_members(members, paths, scope):
+    missing = sorted(path for path in paths if not members.get(path))
+    if missing:
+        raise ValueError(f"{scope} is missing unique regular shader inputs: {', '.join(missing)}")
+
+
+def shader_shared_inputs(project_bytes, declaration, targets, members):
+    project = ElementTree.fromstring(project_bytes)
+    imported = any(node.get("Project") == "../../" + SHADER_TARGETS for node in project.iter("Import"))
+    pack_files = {SHADER_TARGETS, SHADER_DECLARATIONS, SHADER_CONSUMER}
+    if not imported and pack_files.isdisjoint(members):
+        return ()
+    if not imported:
+        raise ValueError("The archived application does not import its shader pack build targets.")
+    require_shader_members(members, pack_files, "Application source")
+    if b"-- compile-consumer " not in targets:
+        raise ValueError("The archived application does not generate its declared shader pack.")
+    variants = declaration["variants"]
+    if not variants:
+        raise ValueError("The archived shader declaration has no variants.")
+    for variant in variants:
+        fragments = variant["source"]
+        if not fragments or fragments[-1].get("path") != variant["file"] or not variant["entries"]:
+            raise ValueError(f"The shader variant {variant['id']} lacks its declared root file.")
+        paths = {fragment["path"] for fragment in fragments if "path" in fragment}
+        paths.update(variant["includes"].values())
+        if any(":" in path or "\\" in path or
+               any(part in ("", ".", "..") for part in path.split("/")) for path in paths):
+            raise ValueError(f"The shader variant {variant['id']} declares a path outside application source.")
+        require_shader_members(members, paths, "Application source")
+    return (SHADER_SHARED_INPUTS | {SHADER_PACK_VERIFIER}
+            if b"-- check-consumer " in targets else SHADER_SHARED_INPUTS)
+
+
 def read_application_metadata(archive, extract_root):
     prefix = extract_root + "/"
     source_methods = PROJECT + "Core/"
@@ -83,9 +141,21 @@ def read_application_metadata(archive, extract_root):
     notices = {}
     build_inputs = {}
     dependency_notices = {}
+    members = {}
+    shader_declaration = None
+    shader_targets = None
     for member in archive:
         relative = member.name.removeprefix(prefix)
         if relative == member.name:
+            continue
+        record_shader_member(members, relative, member)
+        if relative == SHADER_DECLARATIONS and members[relative]:
+            with archive.extractfile(member) as metadata:
+                shader_declaration, _ = read_metadata(metadata, member.name)
+            continue
+        if relative == SHADER_TARGETS and members[relative]:
+            with archive.extractfile(member) as targets:
+                shader_targets = read_bounded(targets, member.name)
             continue
         if relative == "global.json":
             if sdk is not None or not member.isfile():
@@ -129,14 +199,25 @@ def read_application_metadata(archive, extract_root):
         if path not in dependency_notices:
             raise ValueError(f"Application source is missing a required dependency notice: {path}")
         notices[path] = dependency_notices[path]
-    return sdk, notices
+    shader_inputs = shader_shared_inputs(build_inputs[APP_PROJECT], shader_declaration, shader_targets, members)
+    return sdk, notices, shader_inputs
 
 
-def read_blender_workers(archive, extract_root):
+def read_blender_workers(archive, extract_root, required_shaders=(), shader_notices=None):
     """Read published worker sources from the verified pin, including the importer modules."""
     prefix = f"{extract_root}/{SHARED}/{BLENDER_PROJECT}"
+    shared_prefix = f"{extract_root}/{SHARED}/"
     sources = {}
+    shader_members = {}
     for member in archive:
+        if required_shaders and member.name.startswith(shared_prefix):
+            relative = member.name.removeprefix(shared_prefix)
+            if relative in required_shaders:
+                record_shader_member(shader_members, relative, member)
+                name = relative.removeprefix(SHADER_PROJECT)
+                if shader_members[relative] and name in SHADER_NOTICE_FILES:
+                    with archive.extractfile(member) as notice:
+                        shader_notices[SHADER_NOTICES + name] = read_bounded(notice, member.name)
         if not member.name.startswith(prefix):
             continue
         relative = member.name.removeprefix(prefix)
@@ -175,6 +256,7 @@ def read_blender_workers(archive, extract_root):
             workers[path] = contents
     if "blender/import_model.py" not in workers:
         raise ValueError("The pinned Shared project does not publish blender/import_model.py.")
+    require_shader_members(shader_members, required_shaders, "Shared source")
     return workers
 
 
@@ -210,17 +292,19 @@ def check_source_bundle(directory):
     name = f"NeversoftMultitool-{commit[:8]}"
     if receipt["extractRoot"] != name:
         raise ValueError(f"The source receipt must use extraction root {name}.")
-    sdk, notices = check_archive(directory, application, f"{name}.tar.gz",
-                                 lambda archive: read_application_metadata(archive, name))
+    sdk, notices, shader_inputs = check_archive(directory, application, f"{name}.tar.gz",
+                                                lambda archive: read_application_metadata(archive, name))
+    shader_notices = {}
     workers = check_archive(directory, shared, f"{name}.shared-{pin[:8]}.tar.gz",
-                            lambda archive: read_blender_workers(archive, name))
+                            lambda archive: read_blender_workers(archive, name, shader_inputs, shader_notices))
+    notices.update(shader_notices)
     return commit, pin, sdk, notices, workers
 
 
 def check_target_notices(directory, framework, platform, notices):
     root = directory.resolve(strict=True)
     for relative, archived in notices.items():
-        if relative == GUI_NOTICE and "-windows" not in framework:
+        if (relative == GUI_NOTICE or relative.startswith(SHADER_NOTICES)) and "-windows" not in framework:
             continue
         if relative.startswith(RUNTIME) and not relative.startswith(f"{RUNTIME}{platform}/"):
             continue
@@ -242,12 +326,16 @@ def check_target_file(path, root, archived, label, *, normalize_line_endings=Fal
         raise ValueError(f"Candidate {label} differs from archived source: {path}")
 
 
-def check_target_shader_pack(target, framework, receipt):
+def check_target_shader_pack(target, framework, receipt, *, required=True):
     path = target / "nmt-routes.shaderpack"
     recorded = receipt.get("shaderPack")
     if "-windows" not in framework:
         if recorded is not None or path.exists() or path.is_symlink():
             raise ValueError(f"Windows GUI shader pack entered a command line candidate: {target}")
+        return
+    if not required:
+        if recorded is not None or path.exists() or path.is_symlink():
+            raise ValueError(f"Unexpected shader pack for a pre-pack GUI candidate: {target}")
         return
     if (not isinstance(recorded, dict) or recorded.get("path") != path.name
             or not path.is_file() or path.is_symlink() or not path.resolve().is_relative_to(target.resolve())):
@@ -264,6 +352,7 @@ def check_target_shader_pack(target, framework, receipt):
 
 def check_delivery(delivery_root, source_bundle):
     commit, pin, sdk, notices, workers = check_source_bundle(source_bundle)
+    shader_pack = SHADER_NOTICES + "NOTICE.md" in notices
     inventory_path = delivery_root / INVENTORY
     with inventory_path.open("rb") as stream:
         inventory, inventory_bytes = read_metadata(stream, inventory_path)
@@ -298,7 +387,7 @@ def check_delivery(delivery_root, source_bundle):
                 binary["bytes"] != bound_binary["bytes"] or binary["sha256"] != bound_binary["sha256"]):
             raise ValueError(f"The build receipt does not match the bound executable: {receipt_path}")
         target = delivery_root / directory
-        check_target_shader_pack(target, framework, receipt)
+        check_target_shader_pack(target, framework, receipt, required=shader_pack)
         check_target_notices(target, framework, platform, notices)
         root = target.resolve(strict=True)
         for relative, archived in workers.items():
@@ -323,7 +412,7 @@ def main():
     args = parser.parse_args()
     try:
         commit, sdk = check_delivery(args.delivery_root.absolute(), args.source_bundle.resolve(strict=True))
-    except (OSError, ValueError, TypeError, KeyError, tarfile.TarError) as error:
+    except (OSError, ValueError, TypeError, KeyError, tarfile.TarError, ElementTree.ParseError) as error:
         parser.exit(1, f"Candidate delivery check failed: {error}\n")
     print(f"Verified three NMT targets at {commit} with SDK {sdk}.")
 
