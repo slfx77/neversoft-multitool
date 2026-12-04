@@ -52,8 +52,19 @@ STOCK_LOADER = STOCK_RENDERER + "Scenes/StockSceneShaders.cs"
 STOCK_PIPELINES = STOCK_RENDERER + "Scenes/ScenePipelineResources.cs"
 STOCK_DECLARATIONS = STOCK_RENDERER + "Scenes/Shaders/stock-scene-shaders.json"
 STOCK_HLSL = STOCK_RENDERER + "Scenes/Shaders/Scene.hlsl"
+SCREEN_BACKGROUND_PASS = STOCK_RENDERER + "Scenes/SceneScreenBackgroundPass.cs"
+SCREEN_BACKGROUND_HLSL = STOCK_RENDERER + "Scenes/Shaders/SceneScreenBackground.hlsl"
+PALETTE_LIGHT_ROUTE = STOCK_RENDERER + "Scenes/ScenePaletteLightRoute.cs"
+PALETTE_LIGHT_HLSL = STOCK_RENDERER + "Scenes/Shaders/ScenePaletteLight.hlsl"
+STOCK_PASS_SOURCES = {SCREEN_BACKGROUND_HLSL, PALETTE_LIGHT_HLSL}
+STOCK_PASS_ROUTES = {SCREEN_BACKGROUND_PASS, PALETTE_LIGHT_ROUTE}
+STOCK_PASS_INPUTS = STOCK_PASS_SOURCES | STOCK_PASS_ROUTES | {
+    STOCK_RENDERER + "Scenes/SceneScreenBackgroundPipeline.cs",
+    STOCK_RENDERER + "Scenes/ScenePaletteLightPipelines.cs",
+    STOCK_RENDERER + "Scenes/ScenePaletteLightInputLayout.cs",
+}
 STOCK_MARKERS = {STOCK_TARGETS, STOCK_LOADER, STOCK_DECLARATIONS}
-STOCK_DOCUMENTS = {STOCK_PROJECT, STOCK_TARGETS, STOCK_DECLARATIONS, STOCK_PIPELINES}
+STOCK_DOCUMENTS = {STOCK_PROJECT, STOCK_TARGETS, STOCK_DECLARATIONS, STOCK_PIPELINES} | STOCK_PASS_ROUTES
 STOCK_TARGET_SUPPORT = {
     "src/Slfx77.Multitool.Core/Slfx77.Multitool.Core.csproj",
     "src/Slfx77.Multitool.Core/packages.lock.json",
@@ -73,6 +84,18 @@ STOCK_VARIANTS = {
     "depth-offset-1x": (("SCENE_VIEW_DEPTH_OFFSET 1", "SCENE_SAMPLE_COUNT 1"), {"PSMain"}),
     "depth-offset-4x": (("SCENE_VIEW_DEPTH_OFFSET 1", "SCENE_SAMPLE_COUNT 4"), {"PSMain"}),
     "inspection-offset": (("SCENE_VIEW_DEPTH_OFFSET 1",), {"VSMain", "PSInspection"}),
+}
+PALETTE_MACROS = ("PL_INT0", "PL_INT1", "PL_POSITION")
+STOCK_PASS_VARIANTS = {
+    "screen-background": (SCREEN_BACKGROUND_HLSL, [], {"VSScreenBackground", "PSScreenBackground"}),
+    **{
+        f"palette-light-{presence}": (
+            PALETTE_LIGHT_HLSL,
+            [{"name": name, "value": value} for name, value in zip(PALETTE_MACROS, presence, strict=True)],
+            {"VSPaletteLight", "PSPaletteLight", "PSPaletteLightInspection"} if presence == "000" else {"VSPaletteLight"},
+        )
+        for presence in ("000", "100", "110", "001", "101", "111")
+    },
 }
 PFIM = "LICENSES/nuget/pfim/"
 RUNTIME = "LICENSES/nuget/microsoft.netcore.app.runtime."
@@ -151,28 +174,41 @@ def check_stock_declaration(payload):
     seen = set()
     for variant in declaration["variants"]:
         name = variant["id"]
-        if name in seen or name not in STOCK_VARIANTS:
+        if name in seen or name not in STOCK_VARIANTS and name not in STOCK_PASS_VARIANTS:
             raise ValueError(f"Invalid or duplicate Shared stock variant {name}.")
         seen.add(name)
-        macros, entry_points = STOCK_VARIANTS[name]
-        source = [{"text": "".join(f"#define {macro}\n" for macro in macros)}] if macros else []
-        source.append({"path": STOCK_HLSL})
-        if (variant["file"] != STOCK_HLSL or variant["source"] != source or variant["includes"] != {}
-                or variant["diagnosticSourceName"] != "Slfx77.Multitool.WinUI.Direct3D12.Scenes.Scene.hlsl"):
+        if name in STOCK_PASS_VARIANTS:
+            hlsl, definitions, entry_points = STOCK_PASS_VARIANTS[name]
+            preamble = []
+        else:
+            macros, entry_points = STOCK_VARIANTS[name]
+            hlsl, definitions = STOCK_HLSL, []
+            preamble = [{"text": "".join(f"#define {macro}\n" for macro in macros)}] if macros else []
+        source = [*preamble, {"path": hlsl}]
+        diagnostic = f"Slfx77.Multitool.WinUI.Direct3D12.Scenes.{Path(hlsl).name}"
+        if (variant["file"] != hlsl or variant["source"] != source or variant["includes"] != {}
+                or variant["diagnosticSourceName"] != diagnostic):
             raise ValueError(f"The Shared stock variant {name} has a different source or preamble.")
+        if variant.get("definitions", []) != definitions:
+            raise ValueError(f"The Shared stock variant {name} has different shader definitions.")
         entries = variant["entries"]
         keys = {(entry["entryPoint"], entry["profile"]) for entry in entries}
         expected = {(entry, "vs_5_1" if entry.startswith("VS") else "ps_5_1") for entry in entry_points}
         if len(entries) != len(keys) or keys != expected:
             raise ValueError(f"The Shared stock variant {name} has different shader entries.")
-    if seen != STOCK_VARIANTS.keys():
+    if not STOCK_VARIANTS.keys() <= seen:
         raise ValueError("The Shared stock inventory omits a required production variant.")
+    stock_passes = seen & STOCK_PASS_VARIANTS.keys()
+    if stock_passes and stock_passes != STOCK_PASS_VARIANTS.keys():
+        raise ValueError("The Shared stock inventory omits a required screen background or palette light variant.")
+    return bool(stock_passes)
 
 
 def check_stock_source(members, documents):
     stock_import = Path(STOCK_TARGETS).name.encode() in documents.get(STOCK_PROJECT, b"")
     stock_runtime = b"StockSceneShaders" in documents.get(STOCK_PIPELINES, b"")
-    if not (stock_import or stock_runtime or STOCK_MARKERS.intersection(members)):
+    pass_routes = {path for path in STOCK_PASS_ROUTES if b"StockSceneShaders.Get" in documents.get(path, b"")}
+    if not (stock_import or stock_runtime or STOCK_MARKERS.intersection(members) or pass_routes):
         return
 
     require_shader_members(members, STOCK_INPUTS, "Shared stock renderer source")
@@ -191,7 +227,15 @@ def check_stock_source(members, documents):
             or b"/Scenes/Shaders/stock-scene-shaders.json" not in documents[STOCK_TARGETS]
             or b"/Scenes/Shaders/Scene.hlsl" not in documents[STOCK_TARGETS]):
         raise ValueError("The Shared stock shader build must bind its stock inputs and embedded resource.")
-    check_stock_declaration(documents[STOCK_DECLARATIONS])
+    pass_inventory = check_stock_declaration(documents[STOCK_DECLARATIONS])
+    shader_inputs = {path for item in targets.iter("_StockSceneShaderInput")
+                     for path in item.get("Include", "").replace("\\", "/").split(";")}
+    pass_inputs = {path for path in STOCK_PASS_SOURCES if any(
+        item.endswith("/" + path.removeprefix(STOCK_RENDERER)) for item in shader_inputs)}
+    if pass_inventory or pass_routes or pass_inputs:
+        require_shader_members(members, STOCK_PASS_INPUTS, "Shared stock screen background and palette light source")
+        if not pass_inventory or pass_routes != STOCK_PASS_ROUTES or pass_inputs != STOCK_PASS_SOURCES:
+            raise ValueError("The archived Shared stock pack must declare, build and use both screen background and palette light.")
 
 
 def shader_shared_inputs(project_bytes, declaration, targets, members):
@@ -299,7 +343,7 @@ def read_blender_workers(archive, extract_root, required_shaders=(), shader_noti
     sources = {}
     shader_members = {}
     stock_documents = {}
-    tracked_shaders = {path.casefold(): path for path in set(required_shaders) | STOCK_INPUTS}
+    tracked_shaders = {path.casefold(): path for path in set(required_shaders) | STOCK_INPUTS | STOCK_PASS_INPUTS}
     for member in archive:
         if member.name.startswith(shared_prefix):
             relative = member.name.removeprefix(shared_prefix)
