@@ -60,7 +60,8 @@ internal static class DhjRiderRig
             NeutralSceneCopy.Alpha(material.AlphaMode), material.AlphaCutoff, material.DoubleSided, material.Unlit));
 
         // Joint-local vertices use the full sampled joint matrix. No bind inverse is present in the MBAC source.
-        var skin = new SceneSkin(name, joints, [], roots.Count == 1 ? roots[0] : null)
+        var skin = new SceneSkin(name, joints, [], roots.Count == 1 ? roots[0] : null,
+            extrasJson: """{"mbacNormalTransform":"forward"}""")
         {
             BindMode = SceneSkinBindMode.JointLocalIdentity,
             NormalTransport = SceneSkinNormalTransport.ForwardLinear
