@@ -105,7 +105,7 @@ internal static class DhjHandsetRiderExport
             }
             if (blender)
             {
-                RequireMeasuredPlayback(document, result.Fidelity);
+                RequireMeasuredPlayback(document, result.Fidelity, token);
             }
             warnings = result.Fidelity.Rows
                 .Where(static row => row.Outcome is ModelFidelityOutcome.Degraded or ModelFidelityOutcome.Dropped)
@@ -115,28 +115,42 @@ internal static class DhjHandsetRiderExport
         return warnings;
     }
 
-    /// <summary>Requires saved-file position and normal measurements for every source action before publication.</summary>
-    private static void RequireMeasuredPlayback(SharedModelDocument document, ModelFidelityReport fidelity)
+    /// <summary>Requires completed saved-file measurements for both playback channels of every source action.</summary>
+    internal static void RequireMeasuredPlayback(SharedModelDocument document, ModelFidelityReport fidelity,
+        CancellationToken token)
     {
-        for (var clip = 0; clip < document.Animations.Count; clip++)
+        token.ThrowIfCancellationRequested();
+        if (document.Animations.Count == 0)
         {
-            RequireMeasured("geometry/native-position", "direct-geometry-position-sampled", "position", clip);
-            RequireMeasured("geometry/native-normal", "direct-geometry-normal-sampled", "normal direction", clip);
+            throw new InvalidDataException("The Downhill Jam rider document has no source action to measure.");
         }
 
-        void RequireMeasured(string feature, string reason, string quantity, int clip)
+        for (var clip = 0; clip < document.Animations.Count; clip++)
+        {
+            token.ThrowIfCancellationRequested();
+            RequireMeasured("geometry/native-position", "direct-geometry-position-sampled",
+                "direct-geometry-saved-position-exceeded", "position", ("position", "m"), clip);
+            RequireMeasured("geometry/native-normal", "direct-geometry-normal-sampled",
+                "direct-geometry-saved-normal-exceeded", "normal direction", ("angle", "deg"), clip);
+        }
+
+        void RequireMeasured(string feature, string sampled, string exceeded, string quantity,
+            (string Domain, string Unit) dimension, int clip)
         {
             var row = fidelity.Rows.SingleOrDefault(row =>
                 row.Target.Kind == SceneElementKind.Animation && row.Target.Index == clip && row.FeatureId == feature);
-            if (row?.ReasonCode == reason && row.Outcome is ModelFidelityOutcome.Exact or ModelFidelityOutcome.Approximated &&
-                row.Bounds is { IsWithinLimit: true })
+            if (row?.Bounds is { ObservedError: not null, MaximumError: > 0 } bounds &&
+                (bounds.Domain, bounds.Unit) == dimension &&
+                (bounds.IsWithinLimit && row.ReasonCode == sampled &&
+                     row.Outcome is (ModelFidelityOutcome.Exact or ModelFidelityOutcome.Approximated) ||
+                 !bounds.IsWithinLimit && row.ReasonCode == exceeded && row.Outcome == ModelFidelityOutcome.Degraded))
             {
                 return;
             }
 
             var detail = row is null ? "" : " " + row.Description;
             throw new InvalidDataException(
-                $"Blender playback did not establish the saved {quantity} bound for action '{document.Animations[clip].Name}'." +
+                $"Blender playback did not establish the saved {quantity} measurement for action '{document.Animations[clip].Name}'." +
                 detail);
         }
     }

@@ -165,8 +165,12 @@ the internal model.
 Choose `--format blend` to write `tony-race.blend` with editable pose-bone actions.
 Choose `--format both` to write each format from the internal rig. Blender can be
 selected with `--blender-helper <path>`. Blender export requires the direct-action
-writer and publishes only after the saved file's sampled positions and normal
-directions satisfy the writer's playback bounds for every action.
+writer and a completed saved-file comparison of positions and corner normal
+directions for every action. The writer tries equivalent factorizations to meet
+its playback bounds. If the full comparison finds a deviation above the bound,
+the export is published as Degraded and the command reports the measured worst
+sample, including its action, time and vertex or corner. An incomplete comparison
+or a canceled export leaves any previous output in place.
 
 ## Prerecorded-video applicability
 
