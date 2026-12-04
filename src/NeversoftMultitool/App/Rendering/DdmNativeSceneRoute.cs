@@ -22,47 +22,7 @@ internal sealed class DdmNativeSceneRoute : IDirect3D12NativeSceneDrawRoute
     private const int Variants = 8;
     private const int Modes = 4;
     private const int Words = 20;
-    internal const string ShaderText = """
-        cbuffer DdmConstants : register(b0)
-        {
-            row_major float4x4 ViewProjection;
-            uint InstanceWord;
-            uint InspectionFaces;
-            uint AlphaMode;
-            float DetailScale;
-        };
-        Texture2D<float4> BaseTexture : register(t0);
-        Texture2D<float4> DetailTexture : register(t1);
-        SamplerState BaseSampler : register(s0);
-        SamplerState DetailSampler : register(s1);
-        struct VertexInput { float3 Position : POSITION0; float4 Color : COLOR0; float2 UV : TEXCOORD0; };
-        struct PixelInput { float4 Position : SV_Position; float4 Color : COLOR0; float2 UV : TEXCOORD0; };
-        PixelInput VSMain(VertexInput input)
-        {
-            PixelInput output;
-            output.Position = mul(float4(input.Position, 1), ViewProjection);
-            output.Color = input.Color;
-            output.UV = input.UV;
-            return output;
-        }
-        float4 Surface(PixelInput input)
-        {
-            float4 value = saturate(input.Color * BaseTexture.Sample(BaseSampler, input.UV));
-            if ((AlphaMode & 256u) != 0)
-                value.rgb = saturate(2 * value.rgb * DetailTexture.Sample(DetailSampler, input.UV * DetailScale).rgb);
-            if ((AlphaMode & 255u) == 2 && value.a <= 149.0 / 255.0) discard;
-            if ((AlphaMode & 255u) == 3 && value.a <= 0) discard;
-            return value;
-        }
-        float4 PSColor(PixelInput input) : SV_Target { return Surface(input); }
-        uint4 PSInspection(PixelInput input, uint primitiveId : SV_PrimitiveID, bool frontFace : SV_IsFrontFace) : SV_Target
-        {
-            Surface(input);
-            if ((InspectionFaces == 1 && !frontFace) || (InspectionFaces == 2 && frontFace)) discard;
-            uint depth = asuint(input.Position.z);
-            return uint4(InstanceWord, primitiveId + 1u, depth, depth);
-        }
-        """;
+
     private static readonly InputElementDescription[] InputElements =
     [
         new("POSITION", 0, Format.R32G32B32_Float, NativeSceneVertexLayout.PositionOffset, 0),
@@ -117,6 +77,9 @@ internal sealed class DdmNativeSceneRoute : IDirect3D12NativeSceneDrawRoute
         _thread = Environment.CurrentManagedThreadId;
         _samples = sampleCount;
         var hasBackground = Document.Nodes.Any(static node => node.Presentation?.IsSky == true);
+        var vertex = NmtShaderPack.GetBytecode("ddm", "VSMain");
+        var color = NmtShaderPack.GetBytecode("ddm", "PSColor");
+        var pick = NmtShaderPack.GetBytecode("ddm", "PSInspection");
         _pipelines = new ShaderPipelineResources(context.Device, Variants * Modes * (hasBackground ? 8 : 4));
         _pipelines.Initialize(new VersionedRootSignatureDescription(new RootSignatureDescription1(
             RootSignatureFlags.AllowInputAssemblerInputLayout,
@@ -125,10 +88,6 @@ internal sealed class DdmNativeSceneRoute : IDirect3D12NativeSceneDrawRoute
                 Table(DescriptorRangeType.ShaderResourceView, 0), Table(DescriptorRangeType.Sampler, 0),
                 Table(DescriptorRangeType.ShaderResourceView, 1), Table(DescriptorRangeType.Sampler, 1)
             ], [])));
-        var source = new ShaderSource("nmt-ddm-source.hlsl", ShaderText);
-        var vertex = ShaderCompiler.CompileSource(source, "VSMain", "vs_5_1");
-        var color = ShaderCompiler.CompileSource(source, "PSColor", "ps_5_1");
-        var pick = ShaderCompiler.CompileSource(source, "PSInspection", "ps_5_1");
         for (var mode = 0; mode < Modes; mode++)
         {
             for (var variant = 0; variant < Variants * (hasBackground ? 2 : 1); variant++)
@@ -180,7 +139,7 @@ internal sealed class DdmNativeSceneRoute : IDirect3D12NativeSceneDrawRoute
         mode * Variants + (variant & 7) + (bias ? Modes * Variants : 0) + (inspection ? Modes * Variants * 2 : 0) +
         ((variant & 8) != 0 ? Modes * Variants * 4 : 0);
 
-    private GraphicsPipelineStateDescription Pipeline(byte[] vertex, byte[] pixel, int mode, int variant,
+    private GraphicsPipelineStateDescription Pipeline(ReadOnlyMemory<byte> vertex, ReadOnlyMemory<byte> pixel, int mode, int variant,
         bool bias, uint samples, bool inspection)
     {
         var blend = BlendDescription.Opaque;

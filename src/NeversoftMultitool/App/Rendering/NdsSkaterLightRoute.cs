@@ -57,6 +57,9 @@ internal sealed class NdsSkaterLightRoute : IDirect3D12NativeSceneDrawRoute
     public void Initialize(in Direct3D12PreparationContext context, uint sampleCount)
     {
         if (_colorCount == 0) return;
+        var vertex = NmtShaderPack.GetBytecode("nds-skater", "VSMain");
+        var pixel = NmtShaderPack.GetBytecode("nds-skater", "PSColor");
+        var inspect = NmtShaderPack.GetBytecode("nds-skater", "PSInspection");
         var count = checked((_colorCount * 2 + 3) & ~3);
         _pipelines = new ShaderPipelineResources(context.Device, Variants * 2);
         _resources.Add(_pipelines, "DS skater lighting pipelines");
@@ -78,10 +81,6 @@ internal sealed class NdsSkaterLightRoute : IDirect3D12NativeSceneDrawRoute
         ];
         _pipelines.Initialize(new VersionedRootSignatureDescription(new RootSignatureDescription1(
             RootSignatureFlags.AllowInputAssemblerInputLayout, roots, [])));
-        var source = new ShaderSource("nmt-ds-skater-colors.hlsl", Shader);
-        var vertex = ShaderCompiler.CompileSource(source, "VSMain", "vs_5_1");
-        var pixel = ShaderCompiler.CompileSource(source, "PSColor", "ps_5_1");
-        var inspect = ShaderCompiler.CompileSource(source, "PSInspection", "ps_5_1");
         for (var i = 0; i < Variants; i++)
         {
             _pipelines.CreateGraphics(i, Pipeline(vertex, pixel, i, sampleCount, false));
@@ -89,7 +88,7 @@ internal sealed class NdsSkaterLightRoute : IDirect3D12NativeSceneDrawRoute
         }
     }
 
-    private GraphicsPipelineStateDescription Pipeline(byte[] vertex, byte[] pixel, int variant, uint samples, bool inspection)
+    private GraphicsPipelineStateDescription Pipeline(ReadOnlyMemory<byte> vertex, ReadOnlyMemory<byte> pixel, int variant, uint samples, bool inspection)
     {
         var blend = BlendDescription.Opaque;
         blend.RenderTarget[0].BlendEnable = false;
@@ -145,45 +144,5 @@ internal sealed class NdsSkaterLightRoute : IDirect3D12NativeSceneDrawRoute
     }
 
     public void Dispose() => _resources.Dispose();
-
-    private const string Shader = """
-        cbuffer Constants : register(b0) {
-            row_major float4x4 ViewProjection;
-            uint ColorOffset; float Cutoff; uint InstanceWord; uint Faces; uint ToonRamp;
-        };
-        Texture2D<float4> Source : register(t0);
-        SamplerState PointSampler : register(s0);
-        ByteAddressBuffer LightColors : register(t1);
-        struct Varyings { float4 Position : SV_Position; float3 Color : COLOR0; float2 Uv : TEXCOORD0; };
-        Varyings VSMain(float3 position : POSITION, float2 uv : TEXCOORD0, uint vertex : SV_VertexID) {
-            Varyings o;
-            o.Position = mul(float4(position, 1), ViewProjection);
-            uint index = ColorOffset + vertex;
-            uint rgb = LightColors.Load((index >> 1) * 4) >> ((index & 1u) * 16);
-            uint red = rgb & 31u;
-            o.Color = float3(red, (rgb >> 5) & 31u, (rgb >> 10) & 31u) / 31.0f;
-            // Toon lookup uses the interpolated red intensity, with the GX expansion from five to six bits.
-            if (ToonRamp != 0u) o.Color.r = red * 2u + uint(red != 0u);
-            o.Uv = uv;
-            return o;
-        }
-        float4 ReadSurface(Varyings i) {
-            float4 texel = Source.Sample(PointSampler, i.Uv);
-            clip(texel.a - Cutoff);
-            float3 light = i.Color;
-            if (ToonRamp != 0u) {
-                uint index = uint(i.Color.r) >> 1u;
-                float shade = (index < 16u ? 8.0f : (index < 28u ? 31.0f : 16.0f)) / 31.0f;
-                light = float3(shade, shade, shade);
-            }
-            return float4(texel.rgb * light, 1.0f);
-        }
-        float4 PSColor(Varyings i) : SV_Target { return ReadSurface(i); }
-        uint4 PSInspection(Varyings i, uint primitive : SV_PrimitiveID, bool front : SV_IsFrontFace) : SV_Target {
-            ReadSurface(i);
-            if ((Faces == 1 && !front) || (Faces == 2 && front)) discard;
-            return uint4(InstanceWord, primitive+1u, asuint(i.Position.z), asuint(i.Position.z));
-        }
-        """;
 }
 #endif

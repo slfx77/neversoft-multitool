@@ -242,6 +242,26 @@ def check_target_file(path, root, archived, label, *, normalize_line_endings=Fal
         raise ValueError(f"Candidate {label} differs from archived source: {path}")
 
 
+def check_target_shader_pack(target, framework, receipt):
+    path = target / "nmt-routes.shaderpack"
+    recorded = receipt.get("shaderPack")
+    if "-windows" not in framework:
+        if recorded is not None or path.exists() or path.is_symlink():
+            raise ValueError(f"Windows GUI shader pack entered a command line candidate: {target}")
+        return
+    if (not isinstance(recorded, dict) or recorded.get("path") != path.name
+            or not path.is_file() or path.is_symlink() or not path.resolve().is_relative_to(target.resolve())):
+        raise ValueError(f"Missing Windows GUI shader pack or receipt: {target}")
+    with path.open("rb") as stream:
+        header = stream.read(48)
+        if len(header) != 48 or header[:8] != b"MTSHPACK" or int.from_bytes(header[8:12], "little") != 2:
+            raise ValueError(f"Unexpected Windows GUI shader pack format: {path}")
+        stream.seek(0)
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    if path.stat().st_size != recorded.get("bytes") or digest != recorded.get("sha256"):
+        raise ValueError(f"Windows GUI shader pack differs from its publish receipt: {path}")
+
+
 def check_delivery(delivery_root, source_bundle):
     commit, pin, sdk, notices, workers = check_source_bundle(source_bundle)
     inventory_path = delivery_root / INVENTORY
@@ -278,6 +298,7 @@ def check_delivery(delivery_root, source_bundle):
                 binary["bytes"] != bound_binary["bytes"] or binary["sha256"] != bound_binary["sha256"]):
             raise ValueError(f"The build receipt does not match the bound executable: {receipt_path}")
         target = delivery_root / directory
+        check_target_shader_pack(target, framework, receipt)
         check_target_notices(target, framework, platform, notices)
         root = target.resolve(strict=True)
         for relative, archived in workers.items():

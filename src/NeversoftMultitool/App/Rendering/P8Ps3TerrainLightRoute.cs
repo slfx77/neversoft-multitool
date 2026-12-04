@@ -80,6 +80,9 @@ internal sealed class P8Ps3TerrainLightRoute : IDirect3D12NativeSceneDrawRoute
 
     public void Initialize(in Direct3D12PreparationContext context, uint sampleCount)
     {
+        var vertex = NmtShaderPack.GetBytecode("p8-ps3-terrain", "VSMain");
+        var color = NmtShaderPack.GetBytecode("p8-ps3-terrain", "PSColor");
+        var inspection = NmtShaderPack.GetBytecode("p8-ps3-terrain", "PSInspection");
         _pipelines = new ShaderPipelineResources(context.Device, Variants * 2);
         _pipelines.Initialize(new VersionedRootSignatureDescription(new RootSignatureDescription1(
             RootSignatureFlags.AllowInputAssemblerInputLayout,
@@ -90,10 +93,6 @@ internal sealed class P8Ps3TerrainLightRoute : IDirect3D12NativeSceneDrawRoute
                 Table(DescriptorRangeType.ShaderResourceView, 2), Table(DescriptorRangeType.Sampler, 2)
             ], [])));
 
-        var source = new ShaderSource("nmt-p8-ps3-terrain-light.hlsl", ShaderText);
-        var vertex = ShaderCompiler.CompileSource(source, "VSMain", "vs_5_1");
-        var color = ShaderCompiler.CompileSource(source, "PSColor", "ps_5_1");
-        var inspection = ShaderCompiler.CompileSource(source, "PSInspection", "ps_5_1");
         for (var variant = 0; variant < Variants; variant++)
         {
             _pipelines.CreateGraphics(variant, Pipeline(vertex, color, variant, sampleCount, inspection: false));
@@ -110,7 +109,7 @@ internal sealed class P8Ps3TerrainLightRoute : IDirect3D12NativeSceneDrawRoute
     private static RootParameter1 Table(DescriptorRangeType type, uint register) =>
         new(new RootDescriptorTable1(new DescriptorRange1(type, 1, register)), ShaderVisibility.Pixel);
 
-    private GraphicsPipelineStateDescription Pipeline(byte[] vertex, byte[] pixel, int variant, uint samples, bool inspection)
+    private GraphicsPipelineStateDescription Pipeline(ReadOnlyMemory<byte> vertex, ReadOnlyMemory<byte> pixel, int variant, uint samples, bool inspection)
     {
         var wireframe = (variant & 4) != 0;
         var blend = BlendDescription.Opaque;
@@ -175,59 +174,5 @@ internal sealed class P8Ps3TerrainLightRoute : IDirect3D12NativeSceneDrawRoute
 
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct TerrainConstants(Matrix4x4 ViewProjection, Vector4 BaseColor, uint Instance, uint Faces);
-
-    internal const string ShaderText = """
-        cbuffer Terrain : register(b0)
-        {
-            row_major float4x4 ViewProjection;
-            float4 BaseColor;
-            uint InstanceWord;
-            uint Faces;
-        };
-        Texture2D<float4> Diffuse : register(t0);
-        Texture2D<float4> AmbientMap : register(t1);
-        Texture2D<float4> ShadowMap : register(t2);
-        SamplerState DiffuseSampler : register(s0);
-        SamplerState AmbientSampler : register(s1);
-        SamplerState ShadowSampler : register(s2);
-
-        struct Varyings
-        {
-            float4 Position : SV_Position;
-            float3 Color : COLOR0;
-            float2 Uv : TEXCOORD0;
-            float2 AmbientUv : TEXCOORD5;
-            float2 ShadowUv : TEXCOORD6;
-        };
-
-        Varyings VSMain(float3 position : POSITION, float4 color : COLOR0, float2 uv : TEXCOORD0,
-                        float2 ambientUv : TEXCOORD5, float2 shadowUv : TEXCOORD6)
-        {
-            Varyings output;
-            output.Position = mul(float4(position, 1), ViewProjection);
-            output.Color = color.rgb;
-            output.Uv = uv;
-            output.AmbientUv = ambientUv;
-            output.ShadowUv = shadowUv;
-            return output;
-        }
-
-        float4 PSColor(Varyings input) : SV_Target
-        {
-            float3 diffuse = Diffuse.Sample(DiffuseSampler, input.Uv).rgb;
-            float3 ambient = AmbientMap.Sample(AmbientSampler, input.AmbientUv).rgb;
-            float3 shadow = max(ShadowMap.Sample(ShadowSampler, input.ShadowUv).rgb, 0.3f);
-            float3 lit = 2.0f * BaseColor.rgb * input.Color * diffuse * ambient * shadow;
-            // Opaque admission retains the host's full coverage independently of stored alpha.
-            return float4(lit, 1.0f);
-        }
-
-        uint4 PSInspection(Varyings input, uint primitive : SV_PrimitiveID, bool front : SV_IsFrontFace) : SV_Target
-        {
-            if ((Faces == 1 && !front) || (Faces == 2 && front)) discard;
-            uint depth = asuint(input.Position.z);
-            return uint4(InstanceWord, primitive + 1u, depth, depth);
-        }
-        """;
 }
 #endif

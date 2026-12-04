@@ -8,6 +8,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Nds;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Rendering;
+using NeversoftMultitool.Rendering;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Lifetime;
@@ -863,7 +864,10 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                             RecordNativeFailure(request, error);
                             await _thaw.ClearAsync();
                             RequireCurrent(request, token);
-                            await ShowCompatibilityAsync(request, token);
+                            if (!await ShowCompatibilityAsync(request, token))
+                            {
+                                return null;
+                            }
                         }
                     }
                     else if (result.NativeWorldCandidate && _world is not null && snapshot is not null)
@@ -880,7 +884,10 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                             RecordNativeFailure(request, error);
                             await _world.ClearAsync();
                             RequireCurrent(request, token);
-                            await ShowCompatibilityAsync(request, token);
+                            if (!await ShowCompatibilityAsync(request, token))
+                            {
+                                return null;
+                            }
                         }
                     }
                     else if (result.SharedScene is { } scene && _native is not null && snapshot is not null)
@@ -930,7 +937,10 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                             RequireCurrent(request, token);
                             await _native.ClearAsync();
                             RequireCurrent(request, token);
-                            await ShowCompatibilityAsync(request, token);
+                            if (!await ShowCompatibilityAsync(request, token))
+                            {
+                                return null;
+                            }
                         }
                     }
                     else
@@ -1066,7 +1076,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Encodes only on compatibility demand and submits under the same source and request authority.</summary>
-    private async Task ShowCompatibilityAsync(PreviewRequest request, CancellationToken token)
+    private async Task<bool> ShowCompatibilityAsync(PreviewRequest request, CancellationToken token)
     {
         RequireCurrent(request, token);
         request.NativeShown = false;
@@ -1078,6 +1088,15 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             _nativeHost.Visibility = Visibility.Collapsed;
         }
         _viewer.Visibility = Visibility.Visible;
+        if (NmtShaderPackException.Find(request.NativeFailure) is { } packError)
+        {
+            request.Published = false;
+            await _viewer.ClearAsync();
+            RequireCurrent(request, token);
+            _viewer.SetInfo(string.Empty);
+            _viewer.SetError(packError.Message);
+            return false;
+        }
         var bytes = await EncodeCompatibilityAsync(request, token);
         RequireCurrent(request, token);
         if (bytes is not { Length: > 0 })
@@ -1086,7 +1105,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             RequireCurrent(request, token);
             _viewer.SetInfo("No geometry in this file");
             _viewer.SetError(request.Result?.Error ?? request.NativeFailure?.Message);
-            return;
+            return true;
         }
         await _viewer.InitializeAsync();
         RequireCurrent(request, token);
@@ -1098,6 +1117,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         {
             _viewer.SetError($"Native preview failed: {error.Message}");
         }
+        return true;
     }
 
     /// <summary>Creates the compatibility payload from the original source inside the sole worker slot.</summary>
@@ -1176,12 +1196,13 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                 await fallback;
             }
             byte[]? bytes = null;
-            if (IsCurrent(request))
+            if (IsCurrent(request) && request.Published)
             {
-                await _preparation.RunOnContextAsync(token => EncodeCompatibilityAsync(request, token),
-                    result => bytes = result, request.Lifetime.Token);
+                await _preparation.RunOnContextAsync(token => request.Published
+                        ? EncodeCompatibilityAsync(request, token)
+                        : Task.FromResult<byte[]?>(null), result => bytes = result, request.Lifetime.Token);
             }
-            completion.TrySetResult(IsCurrent(request) ? bytes : null);
+            completion.TrySetResult(IsCurrent(request) && request.Published ? bytes : null);
         }
         catch (Exception error) { completion.TrySetException(error); }
     }
@@ -1223,6 +1244,10 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         request.FallbackTask = completion.Task;
+        if (NmtShaderPackException.Find(error) is not null)
+        {
+            request.Published = false;
+        }
         Track(completion.Task);
         _ = CompleteFallbackAsync(request, nativeRequest, error, completion);
     }
@@ -1291,9 +1316,9 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                     await _native!.ClearAsync();
                 }
                 RequireCurrent(request, token);
-                await ShowCompatibilityAsync(request, token);
+                var showedCompatibility = await ShowCompatibilityAsync(request, token);
                 RequireCurrent(request, token);
-                request.Published = request.GlbBytes is { Length: > 0 };
+                request.Published = showedCompatibility && request.GlbBytes is { Length: > 0 };
                 PreviewChanged?.Invoke(this, EventArgs.Empty);
                 return true;
             }, static _ => { }, request.Lifetime.Token);

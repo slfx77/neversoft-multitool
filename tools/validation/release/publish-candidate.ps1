@@ -96,6 +96,18 @@ try {
             sha256 = (Get-FileHash -LiteralPath $binary.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
         }
     }
+    $shaderPackPath = Join-Path $outputPath 'nmt-routes.shaderpack'
+    if ($Target -eq 'WindowsGui') {
+        $shaderPack = Get-Item -LiteralPath $shaderPackPath
+        $receipt.shaderPack = [ordered]@{
+            path = $shaderPack.Name
+            bytes = $shaderPack.Length
+            sha256 = (Get-FileHash -LiteralPath $shaderPack.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+    }
+    elseif (Test-Path -LiteralPath $shaderPackPath) {
+        throw "The Windows GUI shader pack entered a CLI candidate: $shaderPackPath"
+    }
     $receipt | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $outputPath 'BUILD-RECEIPT.json') -Encoding utf8
 }
 finally {

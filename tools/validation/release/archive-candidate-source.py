@@ -27,6 +27,7 @@ SHARED_INPUTS = (
     "src/Slfx77.Multitool.WinUI", "src/Slfx77.Multitool.WinUI.Direct3D12",
     "src/Slfx77.Multitool.WinUI.Direct3D12.Shaders",
     "third_party/SharpGLTF", "third_party/Win2D",
+    "tools/Slfx77.Multitool.ShaderPack",
     "tools/validation/native_image_delivery.py",
     "tools/vendor/gltf-validator/gltf-validator.json",
     "tools/scripts/Multitool.Build.psm1", "tools/scripts/NOTICE.md",

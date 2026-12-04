@@ -1,0 +1,61 @@
+<Project>
+  <PropertyGroup>
+    <_NmtShaderTargets>$(MSBuildThisFileFullPath)</_NmtShaderTargets>
+    <_NmtShaderSourceRoot>$(MSBuildThisFileDirectory)..</_NmtShaderSourceRoot>
+    <_NmtSharedRoot>$(MSBuildThisFileDirectory)../shared/Multitool.Shared</_NmtSharedRoot>
+    <_NmtShaderCompilerDirectory>$(_NmtSharedRoot)/tools/Slfx77.Multitool.ShaderPack</_NmtShaderCompilerDirectory>
+    <_NmtShaderCompilerProject>$(_NmtShaderCompilerDirectory)/Slfx77.Multitool.ShaderPack.csproj</_NmtShaderCompilerProject>
+    <_NmtShaderDeclarations>$(_NmtShaderSourceRoot)/tools/validation/rendering/nmt-routes-shaders.json</_NmtShaderDeclarations>
+    <_NmtShaderDotnet Condition="'$(DotNetHostPath)' != ''">$(DotNetHostPath)</_NmtShaderDotnet>
+    <_NmtShaderDotnet Condition="'$(_NmtShaderDotnet)' == ''">dotnet</_NmtShaderDotnet>
+    <_NmtShaderPackFileName>nmt-routes.shaderpack</_NmtShaderPackFileName>
+  </PropertyGroup>
+  <ItemGroup>
+    <_NmtShaderInput Include="$(_NmtShaderDeclarations);$(_NmtShaderTargets);$(MSBuildProjectFullPath)" />
+    <_NmtShaderInput Include="$(MSBuildProjectDirectory)/App/Rendering/ThawWorldzone*.hlsl;$(MSBuildProjectDirectory)/App/Rendering/Shaders/**/*.hlsl" />
+    <_NmtShaderInput Include="$(_NmtShaderCompilerDirectory)/*.cs;$(_NmtShaderCompilerProject);$(_NmtShaderCompilerDirectory)/packages.lock.json" />
+    <_NmtShaderInput Include="$(_NmtSharedRoot)/src/Slfx77.Multitool.WinUI.Direct3D12.Shaders/*.cs;$(_NmtSharedRoot)/src/Slfx77.Multitool.WinUI.Direct3D12.Shaders/*.csproj;$(_NmtSharedRoot)/src/Slfx77.Multitool.WinUI.Direct3D12.Shaders/packages.lock.json" />
+    <_NmtShaderInput Include="$(_NmtSharedRoot)/Directory.Build.props;$(_NmtSharedRoot)/Directory.Packages.props;$(_NmtSharedRoot)/global.json;$(_NmtSharedRoot)/NuGet.Config" />
+    <_NmtShaderInput Include="$(SystemRoot)/System32/d3dcompiler_47.dll" Condition="'$(SystemRoot)' != ''" />
+  </ItemGroup>
+  <Target Name="_ResolveNmtShaderOutputs">
+    <PropertyGroup>
+      <_NmtShaderBuildDirectory>$([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'shader-pack'))</_NmtShaderBuildDirectory>
+      <_NmtBuiltShaderPack>$(_NmtShaderBuildDirectory)/$(_NmtShaderPackFileName)</_NmtBuiltShaderPack>
+      <_NmtEmbeddedShaderManifest>$(_NmtShaderBuildDirectory)/NmtShaderPackManifest.g.cs</_NmtEmbeddedShaderManifest>
+    </PropertyGroup>
+  </Target>
+  <Target Name="GenerateNmtShaderPack" DependsOnTargets="_ResolveNmtShaderOutputs"
+          Inputs="@(_NmtShaderInput)" Outputs="$(_NmtBuiltShaderPack);$(_NmtEmbeddedShaderManifest)"
+          Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="!$([MSBuild]::IsOSPlatform('Windows'))" Text="Generating the Neversoft GUI shader pack requires Windows FXC." />
+    <Exec WorkingDirectory="$(MSBuildProjectDirectory)"
+          Command="&quot;$(_NmtShaderDotnet)&quot; run --project &quot;$(_NmtShaderCompilerProject)&quot; --configuration &quot;$(Configuration)&quot; --no-launch-profile --property:RestoreLockedMode=true -- compile-consumer &quot;$(_NmtShaderDeclarations)&quot; &quot;$(_NmtShaderSourceRoot)&quot; &quot;$(_NmtBuiltShaderPack)&quot; &quot;$(_NmtEmbeddedShaderManifest)&quot; NeversoftMultitool.Rendering NmtShaderPackManifest" />
+  </Target>
+  <Target Name="IncludeNmtShaderManifest" BeforeTargets="CoreCompile" DependsOnTargets="GenerateNmtShaderPack"
+          Condition="'$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <Compile Include="$(_NmtEmbeddedShaderManifest)" />
+      <FileWrites Include="$(_NmtBuiltShaderPack);$(_NmtEmbeddedShaderManifest)" />
+    </ItemGroup>
+  </Target>
+  <Target Name="CopyNmtShaderPack" AfterTargets="CopyFilesToOutputDirectory" DependsOnTargets="_ResolveNmtShaderOutputs"
+          Condition="'$(DesignTimeBuild)' != 'true'">
+    <Copy SourceFiles="$(_NmtBuiltShaderPack)" DestinationFiles="$(TargetDir)$(_NmtShaderPackFileName)" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <FileWrites Include="$(TargetDir)$(_NmtShaderPackFileName)" />
+    </ItemGroup>
+  </Target>
+  <Target Name="PublishNmtShaderPack" BeforeTargets="ComputeFilesToPublish"
+          Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="!Exists('$(TargetDir)$(_NmtShaderPackFileName)')"
+           Text="Neversoft GUI must be built with its matching shader pack before publishing." />
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(TargetDir)$(_NmtShaderPackFileName)">
+        <RelativePath>$(_NmtShaderPackFileName)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+</Project>

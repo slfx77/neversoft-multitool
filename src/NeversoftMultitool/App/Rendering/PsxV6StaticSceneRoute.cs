@@ -25,73 +25,6 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
 {
     private const int VariantCount = 8;
     private const int ConstantWordCount = 20;
-    private const string ShaderText = """
-        cbuffer SourceConstants : register(b0)
-        {
-            row_major float4x4 ViewProjection;
-            uint InstanceWord;
-            uint InspectionFaces;
-            uint SurfaceFlags;
-            float AlphaCutoff;
-            #ifdef PSX_COLOUR_PULSE
-            uint SurfaceFrame;
-            #endif
-        };
-        Texture2D<float4> SourceTexture : register(t0);
-        SamplerState SourceSampler : register(s0);
-        struct VertexInput
-        {
-            float3 Position : POSITION0; float4 Color : COLOR0; float2 TexCoord : TEXCOORD0;
-            #ifdef PSX_COLOUR_PULSE
-            uint PulseCode : COLOR2;
-            #endif
-        };
-        struct PixelInput { float4 Position : SV_Position; float3 DisplayColor : COLOR0; float2 TexCoord : TEXCOORD0; };
-        float ToDisplay(float value)
-        {
-            return value <= 0.0031308 ? 12.92 * value : 1.055 * pow(value, 1.0 / 2.4) - 0.055;
-        }
-        float ToLinear(float value)
-        {
-            return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4);
-        }
-        PixelInput VSMain(VertexInput input)
-        {
-            PixelInput output;
-            output.Position = mul(float4(input.Position, 1), ViewProjection);
-            // The parser's portable color was linearized per source corner. Undo that before interpolation.
-            float4 color = input.Color;
-            #ifdef PSX_COLOUR_PULSE
-            color = SamplePulse(color, input.PulseCode, SurfaceFrame);
-            #endif
-            output.DisplayColor = float3(ToDisplay(color.r), ToDisplay(color.g), ToDisplay(color.b));
-            output.TexCoord = input.TexCoord;
-            return output;
-        }
-        float4 SampleSurface(PixelInput input)
-        {
-            // v6 PC/DC modulation uses ordinary display components, not PS1's 128-neutral packet scale.
-            float4 texel = (SurfaceFlags & 1u) != 0u
-                ? SourceTexture.Sample(SourceSampler, input.TexCoord) : float4(1, 1, 1, 1);
-            if ((SurfaceFlags & 2u) != 0u) clip(texel.a - AlphaCutoff);
-            return texel;
-        }
-        float4 PSColor(PixelInput input) : SV_Target
-        {
-            float4 texel = SampleSurface(input);
-            // Shared's sRGB target performs the final encoding after display-domain modulation.
-            float3 color = saturate(texel.rgb * saturate(input.DisplayColor));
-            return float4(ToLinear(color.r), ToLinear(color.g), ToLinear(color.b), 1);
-        }
-        uint4 PSInspection(PixelInput input, uint primitiveId : SV_PrimitiveID, bool frontFace : SV_IsFrontFace) : SV_Target
-        {
-            // The same texture, sampler and cutoff leave holes out of both color depth and picking.
-            SampleSurface(input);
-            if ((InspectionFaces == 1 && !frontFace) || (InspectionFaces == 2 && frontFace)) discard;
-            uint depth = asuint(input.Position.z);
-            return uint4(InstanceWord, primitiveId + 1u, depth, depth);
-        }
-        """;
 
     private static readonly InputElementDescription[] InputElements =
     [
@@ -178,6 +111,15 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         _initializationAttempted = true;
         _threadId = Environment.CurrentManagedThreadId;
         _sampleCount = sampleCount;
+        var shaderVariant = _revision switch
+        {
+            3 => "psx-v3",
+            4 => _inspectionFill ? "psx-v4-inspection-fill" : "psx-v4-affine",
+            _ => _pulseBytes is null ? "psx-v6" : "psx-v6-colour-pulse"
+        };
+        var vertex = NmtShaderPack.GetBytecode(shaderVariant, "VSMain");
+        var color = NmtShaderPack.GetBytecode(shaderVariant, "PSColor");
+        var inspection = NmtShaderPack.GetBytecode(shaderVariant, "PSInspection");
         _pipelines = new ShaderPipelineResources(context.Device, VariantCount * 2);
         _resources.Add(_pipelines, "PSX shader pipelines");
         var extraConstants = _inspectionFill ? 4 : _pulseBytes is null ? 0 : 1;
@@ -198,17 +140,6 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         }
         _pipelines.Initialize(new VersionedRootSignatureDescription(new RootSignatureDescription1(
             RootSignatureFlags.AllowInputAssemblerInputLayout, roots.ToArray(), [])));
-        var source = _revision switch
-        {
-            3 => new ShaderSource("nmt-psx-v3-static.hlsl", PsxV3StaticShader.Source),
-            4 => new ShaderSource("nmt-psx-v4-static.hlsl", "#define PSX_AFFINE_UV\n" +
-                (_inspectionFill ? "#define PSX_INSPECTION_FILL\n" : string.Empty) + PsxV3StaticShader.Source),
-            _ => new ShaderSource("nmt-psx-v6-static.hlsl", _pulseBytes is null ? ShaderText
-                : "#define PSX_COLOUR_PULSE\n" + PsxNativeColourPulseShader.Source + "\n" + ShaderText)
-        };
-        var vertex = ShaderCompiler.CompileSource(source, "VSMain", "vs_5_1");
-        var color = ShaderCompiler.CompileSource(source, "PSColor", "ps_5_1");
-        var inspection = ShaderCompiler.CompileSource(source, "PSInspection", "ps_5_1");
         for (var variant = 0; variant < VariantCount; variant++)
         {
             _pipelines.CreateGraphics(variant, Pipeline(vertex, color, variant, sampleCount, false));
@@ -256,7 +187,7 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
     /// <param name="samples">The actual target sample count.</param>
     /// <param name="inspection">Whether the target stores integer inspection identities.</param>
     /// <returns>A complete state description without creating or submitting a pipeline.</returns>
-    private GraphicsPipelineStateDescription Pipeline(byte[] vertex, byte[] pixel, int variant, uint samples,
+    private GraphicsPipelineStateDescription Pipeline(ReadOnlyMemory<byte> vertex, ReadOnlyMemory<byte> pixel, int variant, uint samples,
         bool inspection)
     {
         var wireframe = (variant & 4) != 0;

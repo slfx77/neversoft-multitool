@@ -17,8 +17,6 @@ namespace NeversoftMultitool.Rendering;
 /// <summary>Owns the compute rasterizer and the opaque, one-to-one display pass.</summary>
 internal sealed class ThawWorldzoneNativePipelines : IDisposable
 {
-    private const string RasterSource = "ThawWorldzoneRaster.hlsl";
-    private const string PresentSource = "ThawWorldzonePresent.hlsl";
     private const Format TargetFormat = Format.B8G8R8A8_UNorm;
     private const uint ConstantsParameter = 0;
     private const uint BufferTableParameter = 1;
@@ -58,13 +56,9 @@ internal sealed class ThawWorldzoneNativePipelines : IDisposable
         }
 
         _initializationAttempted = true;
-        var source = new EmbeddedShaders();
-        var compute = ShaderCompiler.Compile(source, RasterSource, "RasterizeWorldzone", "cs_5_1",
-            cancellationToken: token);
-        var vertex = ShaderCompiler.Compile(source, PresentSource, "WorldzonePresentVertex", "vs_5_1",
-            cancellationToken: token);
-        var pixel = ShaderCompiler.Compile(source, PresentSource, "WorldzonePresentPixel", "ps_5_1",
-            cancellationToken: token);
+        var compute = NmtShaderPack.GetBytecode("thaw-worldzone-raster", "RasterizeWorldzone");
+        var vertex = NmtShaderPack.GetBytecode("thaw-worldzone-present", "WorldzonePresentVertex");
+        var pixel = NmtShaderPack.GetBytecode("thaw-worldzone-present", "WorldzonePresentPixel");
 
         _raster = new ShaderPipelineResources(device, 1);
         _raster.Initialize(RasterSignature(), cancellationToken: token);
@@ -293,24 +287,6 @@ internal sealed class ThawWorldzoneNativePipelines : IDisposable
         {
             _range?.Dispose();
             _heap.Dispose();
-        }
-    }
-
-    private sealed class EmbeddedShaders : IShaderSourceProvider
-    {
-        public ShaderSource Load(string name, string? includingSource)
-        {
-            if (name is not (RasterSource or PresentSource or "ThawWorldzoneCoverage.hlsl" or
-                "ThawWorldzoneFragment.hlsl" or "ThawWorldzoneFramebuffer.hlsl" or "ThawWorldzoneTexture.hlsl"))
-            {
-                throw new FileNotFoundException("Unexpected WorldZone shader source.", name);
-            }
-
-            var resource = "NeversoftMultitool.Rendering." + name;
-            using var stream = typeof(ThawWorldzoneNativePipelines).Assembly.GetManifestResourceStream(resource)
-                               ?? throw new FileNotFoundException("Missing embedded WorldZone shader source.", resource);
-            using var reader = new StreamReader(stream);
-            return new ShaderSource(name, reader.ReadToEnd());
         }
     }
 }

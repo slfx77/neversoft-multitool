@@ -1,0 +1,353 @@
+{
+  "inventory": "nmt-routes",
+  "compiler": {
+    "family": "FXC",
+    "flags1": 1048576,
+    "flags2": 0,
+    "optimizationLevel": 1,
+    "definitions": [],
+    "sourceEncoding": "UTF-8"
+  },
+  "variants": [
+    {
+      "id": "ddm",
+      "originalVariant": "ddm",
+      "route": "DdmNativeSceneRoute",
+      "file": "src/NeversoftMultitool/App/Rendering/Shaders/nmt-ddm-source.hlsl",
+      "diagnosticSourceName": "nmt-ddm-source.hlsl",
+      "source": [
+        {
+          "path": "src/NeversoftMultitool/App/Rendering/Shaders/nmt-ddm-source.hlsl"
+        }
+      ],
+      "includes": {},
+      "entries": [
+        {
+          "entryPoint": "VSMain",
+          "profile": "vs_5_1",
+          "purpose": "vertex"
+        },
+        {
+          "entryPoint": "PSColor",
+          "profile": "ps_5_1",
+          "purpose": "color"
+        },
+        {
+          "entryPoint": "PSInspection",
+          "profile": "ps_5_1",
+          "purpose": "inspection"
+        }
+      ]
+    },
+    {
+      "id": "dff-ps2-skin",
+      "originalVariant": "dff",
+      "route": "DffPs2SkinSceneRoute",
+      "file": "src/NeversoftMultitool/App/Rendering/Shaders/nmt-dff-ps2-skin.hlsl",
+      "diagnosticSourceName": "nmt-dff-ps2-skin.hlsl",
+      "source": [
+        {
+          "path": "src/NeversoftMultitool/App/Rendering/Shaders/nmt-dff-ps2-skin.hlsl"
+        }
+      ],
+      "includes": {},
+      "entries": [
+        {
+          "entryPoint": "VSMain",
+          "profile": "vs_5_1",
+          "purpose": "vertex"
+        },
+        {
+          "entryPoint": "PSColor",
+          "profile": "ps_5_1",
+          "purpose": "color"
+        },
+        {
+          "entryPoint": "PSInspection",
+          "profile": "ps_5_1",
+          "purpose": "inspection"
+        },
+        {
+          "entryPoint": "PSDecal",
+          "profile": "ps_5_1",
+          "purpose": "decal for blended materials"
+        }
+      ]
+    },
+    {
+      "id": "nds-skater",
+      "originalVariant": "nds",
+      "route": "NdsSkaterLightRoute",
+      "file": "src/NeversoftMultitool/App/Rendering/Shaders/nmt-ds-skater-colors.hlsl",
+      "diagnosticSourceName": "nmt-ds-skater-colors.hlsl",
+      "source": [
+        {
+          "path": "src/NeversoftMultitool/App/Rendering/Shaders/nmt-ds-skater-colors.hlsl"
+        }
+      ],
+      "includes": {},
+      "entries": [
+        {
+          "entryPoint": "VSMain",
+          "profile": "vs_5_1",
+          "purpose": "vertex"
+        },
+        {
+          "entryPoint": "PSColor",
+          "profile": "ps_5_1",
+          "purpose": "color"
+        },
+        {
+          "entryPoint": "PSInspection",
+          "profile": "ps_5_1",
+          "purpose": "inspection"
+        }
+      ]
+    },
+    {
+      "id": "psx-v3",
+      "originalVariant": "psx-v3",
+      "route": "PsxV6StaticSceneRoute",
+      "file": "src/NeversoftMultitool/App/Rendering/Shaders/nmt-psx-v3-static.hlsl",
+      "diagnosticSourceName": "nmt-psx-v3-static.hlsl",
+      "source": [
+        {
+          "path": "src/NeversoftMultitool/App/Rendering/Shaders/nmt-psx-v3-static.hlsl"
+        }
+      ],
+      "includes": {},
+      "entries": [
+        {
+          "entryPoint": "VSMain",
+          "profile": "vs_5_1",
+          "purpose": "vertex"
+        },
+        {
+          "entryPoint": "PSColor",
+          "profile": "ps_5_1",
+          "purpose": "color"
+        },
+        {
+          "entryPoint": "PSInspection",
+          "profile": "ps_5_1",
+          "purpose": "inspection"
+        }
+      ]
+    },
+    {
+      "id": "psx-v4-affine",
+      "originalVariant": "psx-v4",
+      "route": "PsxV6StaticSceneRoute",
+      "file": "src/NeversoftMultitool/App/Rendering/Shaders/nmt-psx-v3-static.hlsl",
+      "diagnosticSourceName": "nmt-psx-v4-static.hlsl",
+      "source": [
+        {
+          "text": "#define PSX_AFFINE_UV\n"
+        },
+        {
+          "path": "src/NeversoftMultitool/App/Rendering/Shaders/nmt-psx-v3-static.hlsl"
+        }
+      ],
+      "includes": {},
+      "entries": [
+        {
+          "entryPoint": "VSMain",
+          "profile": "vs_5_1",
+          "purpose": "vertex"
+        },
+        {
+          "entryPoint": "PSColor",
+          "profile": "ps_5_1",
+          "purpose": "color"
+        },
+        {
+          "entryPoint": "PSInspection",
+          "profile": "ps_5_1",
+          "purpose": "inspection"
+        }
+      ]
+    },
+    {
+      "id": "psx-v4-inspection-fill",
+      "originalVariant": "psx-v4-inspection-fill",
+      "route": "PsxV6StaticSceneRoute",
+      "file": "src/NeversoftMultitool/App/Rendering/Shaders/nmt-psx-v3-static.hlsl",
+      "diagnosticSourceName": "nmt-psx-v4-static.hlsl",
+      "source": [
+        {
+          "text": "#define PSX_AFFINE_UV\n#define PSX_INSPECTION_FILL\n"
+        },
+        {
+          "path": "src/NeversoftMultitool/App/Rendering/Shaders/nmt-psx-v3-static.hlsl"
+        }
+      ],
+      "includes": {},
+      "entries": [
+        {
+          "entryPoint": "VSMain",
+          "profile": "vs_5_1",
+          "purpose": "vertex"
+        },
+        {
+          "entryPoint": "PSColor",
+          "profile": "ps_5_1",
+          "purpose": "color"
+        },
+        {
+          "entryPoint": "PSInspection",
+          "profile": "ps_5_1",
+          "purpose": "inspection"
+        }
+      ]
+    },
+    {
+      "id": "psx-v6",
+      "originalVariant": "psx-v6",
+      "route": "PsxV6StaticSceneRoute",
+      "file": "src/NeversoftMultitool/App/Rendering/Shaders/nmt-psx-v6-static.hlsl",
+      "diagnosticSourceName": "nmt-psx-v6-static.hlsl",
+      "source": [
+        {
+          "path": "src/NeversoftMultitool/App/Rendering/Shaders/nmt-psx-v6-static.hlsl"
+        }
+      ],
+      "includes": {},
+      "entries": [
+        {
+          "entryPoint": "VSMain",
+          "profile": "vs_5_1",
+          "purpose": "vertex"
+        },
+        {
+          "entryPoint": "PSColor",
+          "profile": "ps_5_1",
+          "purpose": "color"
+        },
+        {
+          "entryPoint": "PSInspection",
+          "profile": "ps_5_1",
+          "purpose": "inspection"
+        }
+      ]
+    },
+    {
+      "id": "psx-v6-colour-pulse",
+      "originalVariant": "psx-v6-colour-pulse",
+      "route": "PsxV6StaticSceneRoute",
+      "file": "src/NeversoftMultitool/App/Rendering/Shaders/nmt-psx-v6-static.hlsl",
+      "diagnosticSourceName": "nmt-psx-v6-static.hlsl",
+      "source": [
+        {
+          "text": "#define PSX_COLOUR_PULSE\n"
+        },
+        {
+          "path": "src/NeversoftMultitool/App/Rendering/Shaders/nmt-psx-colour-pulse.hlsl"
+        },
+        {
+          "text": "\n"
+        },
+        {
+          "path": "src/NeversoftMultitool/App/Rendering/Shaders/nmt-psx-v6-static.hlsl"
+        }
+      ],
+      "includes": {},
+      "entries": [
+        {
+          "entryPoint": "VSMain",
+          "profile": "vs_5_1",
+          "purpose": "vertex"
+        },
+        {
+          "entryPoint": "PSColor",
+          "profile": "ps_5_1",
+          "purpose": "color"
+        },
+        {
+          "entryPoint": "PSInspection",
+          "profile": "ps_5_1",
+          "purpose": "inspection"
+        }
+      ]
+    },
+    {
+      "id": "p8-ps3-terrain",
+      "originalVariant": "p8-ps3-terrain",
+      "route": "P8Ps3TerrainLightRoute",
+      "file": "src/NeversoftMultitool/App/Rendering/Shaders/nmt-p8-ps3-terrain-light.hlsl",
+      "diagnosticSourceName": "nmt-p8-ps3-terrain-light.hlsl",
+      "source": [
+        {
+          "path": "src/NeversoftMultitool/App/Rendering/Shaders/nmt-p8-ps3-terrain-light.hlsl"
+        }
+      ],
+      "includes": {},
+      "entries": [
+        {
+          "entryPoint": "VSMain",
+          "profile": "vs_5_1",
+          "purpose": "vertex"
+        },
+        {
+          "entryPoint": "PSColor",
+          "profile": "ps_5_1",
+          "purpose": "color"
+        },
+        {
+          "entryPoint": "PSInspection",
+          "profile": "ps_5_1",
+          "purpose": "inspection"
+        }
+      ]
+    },
+    {
+      "id": "thaw-worldzone-raster",
+      "originalVariant": "worldzone-raster",
+      "route": "ThawWorldzoneNativePipelines",
+      "file": "src/NeversoftMultitool/App/Rendering/ThawWorldzoneRaster.hlsl",
+      "diagnosticSourceName": "ThawWorldzoneRaster.hlsl",
+      "source": [
+        {
+          "path": "src/NeversoftMultitool/App/Rendering/ThawWorldzoneRaster.hlsl"
+        }
+      ],
+      "includes": {
+        "ThawWorldzoneCoverage.hlsl": "src/NeversoftMultitool/App/Rendering/ThawWorldzoneCoverage.hlsl",
+        "ThawWorldzoneFragment.hlsl": "src/NeversoftMultitool/App/Rendering/ThawWorldzoneFragment.hlsl",
+        "ThawWorldzoneFramebuffer.hlsl": "src/NeversoftMultitool/App/Rendering/ThawWorldzoneFramebuffer.hlsl",
+        "ThawWorldzoneTexture.hlsl": "src/NeversoftMultitool/App/Rendering/ThawWorldzoneTexture.hlsl"
+      },
+      "entries": [
+        {
+          "entryPoint": "RasterizeWorldzone",
+          "profile": "cs_5_1",
+          "purpose": "compute raster"
+        }
+      ]
+    },
+    {
+      "id": "thaw-worldzone-present",
+      "originalVariant": "worldzone-present",
+      "route": "ThawWorldzoneNativePipelines",
+      "file": "src/NeversoftMultitool/App/Rendering/ThawWorldzonePresent.hlsl",
+      "diagnosticSourceName": "ThawWorldzonePresent.hlsl",
+      "source": [
+        {
+          "path": "src/NeversoftMultitool/App/Rendering/ThawWorldzonePresent.hlsl"
+        }
+      ],
+      "includes": {},
+      "entries": [
+        {
+          "entryPoint": "WorldzonePresentVertex",
+          "profile": "vs_5_1",
+          "purpose": "present vertex"
+        },
+        {
+          "entryPoint": "WorldzonePresentPixel",
+          "profile": "ps_5_1",
+          "purpose": "present color"
+        }
+      ]
+    }
+  ]
+}
