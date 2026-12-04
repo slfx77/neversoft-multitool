@@ -4,7 +4,7 @@ using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Uses the shared Blender writer for admitted DDM and retains game-specific packages for other sources.</summary>
+/// <summary>Uses the shared Blender writer for admitted DDM and THPS3 skaters and the game-specific exporter elsewhere.</summary>
 public sealed class BlendModelExporter : IModelExporter
 {
     /// <summary>An optional borrowed legacy runner; null selects production shared admission before compatibility export.</summary>
@@ -13,7 +13,10 @@ public sealed class BlendModelExporter : IModelExporter
     /// <summary>Adapts only source-complete static DDM to the maintained shared Blender writer.</summary>
     private readonly SharedDdmBlendExporter _sharedDdmExporter = new();
 
-    /// <summary>Uses existing helper discovery, shared DDM admission and the game-specific compatibility importer.</summary>
+    /// <summary>Opts admitted THPS3 roster skins into shared editable bone actions.</summary>
+    private readonly SharedThps3SkinBlendExporter _sharedThps3SkinExporter = new();
+
+    /// <summary>Uses existing helper discovery, shared source admission and the game-specific compatibility importer.</summary>
     public BlendModelExporter()
     {
     }
@@ -42,6 +45,10 @@ public sealed class BlendModelExporter : IModelExporter
         var helperPath = BlenderLocator.Resolve(request.BlenderHelperPath, out var failureReason)
                          ?? throw new InvalidOperationException(failureReason);
         if (_runHelper is null && _sharedDdmExporter.TryExport(document, request, helperPath, out var sharedResult))
+        {
+            return sharedResult;
+        }
+        if (_runHelper is null && _sharedThps3SkinExporter.TryExport(document, request, helperPath, out sharedResult))
         {
             return sharedResult;
         }

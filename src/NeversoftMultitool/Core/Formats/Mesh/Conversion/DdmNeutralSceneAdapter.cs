@@ -79,6 +79,25 @@ internal static class DdmNeutralSceneAdapter
             dffPreview: kind, forDffExport: true);
     }
 
+    /// <summary>Copies the prepared interchange surface and original animation of a complete THPS3 PS2 roster skin.</summary>
+    internal static bool TryAdaptAnimatedThps3ForExport(ModelDocument document,
+        [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        cancellationToken.ThrowIfCancellationRequested();
+        scene = null;
+        if (document.SourceKind != ModelSourceKind.RenderWareDff || document.Animations.Count == 0 ||
+            document.NativeSource is not RenderWareDffNativeSource { GeometryTextures: not null })
+        {
+            unsupportedReason = "A composed original PS2 roster actor with its animation is required.";
+            return false;
+        }
+
+        return TryAdapt(document, out scene, out unsupportedReason, false, null, cancellationToken,
+            dffPreview: DffNativePreviewKind.SkinnedRest, forDffExport: true, forAnimatedThps3Export: true);
+    }
+
     /// <summary>Prepares ordinary opaque DDM geometry for direct native rendering, including the existing normal treatment.</summary>
     /// <param name="document">The stable parsed source; its vertices and materials remain unchanged.</param>
     /// <param name="scene">An owned neutral snapshot when both geometry and preview capabilities are supported.</param>
@@ -177,21 +196,25 @@ internal static class DdmNeutralSceneAdapter
     /// <param name="forPlacedWorld">Selects the existing placed-DDM policy.</param>
     /// <param name="dffPreview">Selects the existing DFF static or complete rest-skin source profile.</param>
     /// <param name="forDffExport">Validates exact prepared source corners and applies export normal votes once, retaining prepared order.</param>
+    /// <param name="forAnimatedThps3Export">Uses exact roster-skin admission with the existing portable material projection.</param>
     /// <returns>True only after the complete source snapshot passes its selected policy.</returns>
     /// <exception cref="ArgumentNullException">The source is null.</exception>
     /// <exception cref="InvalidDataException">Mapped source data is malformed.</exception>
     /// <exception cref="OperationCanceledException">Preparation is canceled without publishing a partial snapshot.</exception>
     private static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SharedModelDocument? scene,
         out string? unsupportedReason, bool forNativePreview, string? sourceIdentity, CancellationToken cancellationToken,
-        bool forPlacedWorld = false, DffNativePreviewKind dffPreview = DffNativePreviewKind.None, bool forDffExport = false)
+        bool forPlacedWorld = false, DffNativePreviewKind dffPreview = DffNativePreviewKind.None, bool forDffExport = false,
+        bool forAnimatedThps3Export = false)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
         scene = null;
         var forStaticDff = dffPreview != DffNativePreviewKind.None;
         var skinned = dffPreview == DffNativePreviewKind.SkinnedRest;
-        unsupportedReason = skinned ? DffSkinnedSceneAdapter.UnsupportedReason(document, cancellationToken) : null;
-        unsupportedReason ??= UnsupportedReason(document, forPlacedWorld, cancellationToken, dffPreview, forDffExport);
+        unsupportedReason = skinned ? DffSkinnedSceneAdapter.UnsupportedReason(document, cancellationToken,
+            sourceCoordinateRoot: forAnimatedThps3Export) : null;
+        unsupportedReason ??= UnsupportedReason(document, forPlacedWorld, cancellationToken, dffPreview, forDffExport,
+            allowDffAnimation: forAnimatedThps3Export);
         cancellationToken.ThrowIfCancellationRequested();
         if (unsupportedReason is not null)
         {
@@ -199,7 +222,27 @@ internal static class DdmNeutralSceneAdapter
         }
         RwMaterial[]? dffTextureMaterials = null;
         (int PrimitiveIndex, int[] Indices)[][]? dffOrders = null;
-        if (forNativePreview || forDffExport)
+        if (forAnimatedThps3Export)
+        {
+            if (document.Meshes.SelectMany(static mesh => mesh.Primitives)
+                .Any(static primitive => primitive.Skin?.InverseBindMatrices is not null))
+            {
+                unsupportedReason = "An alternate costume bind palette requires a separate interchange admission.";
+                return false;
+            }
+
+            var source = (RenderWareDffNativeSource)document.NativeSource!;
+            unsupportedReason = DffPs2SkinMaterialAdmission.Check(document, source, out var originals, out _,
+                cancellationToken);
+            if (unsupportedReason is not null || !DffBinMeshPrimitiveOrder.TryCreate(document, true, out _,
+                out unsupportedReason, cancellationToken, validateWithoutBinMesh: true, sourceOpaqueProgram: true))
+            {
+                return false;
+            }
+
+            dffTextureMaterials = originals.Select(static item => item.Material).ToArray();
+        }
+        else if (forNativePreview || forDffExport)
         {
             unsupportedReason = forStaticDff
                 ? StaticDffUnsupportedReason(document, out dffTextureMaterials, skinned, cancellationToken)
@@ -220,7 +263,7 @@ internal static class DdmNeutralSceneAdapter
             }
         }
 
-        var (images, samplers) = NeutralSceneCopy.ImagesAndSamplers(document, !forStaticDff, cancellationToken);
+        var (images, samplers) = NeutralSceneCopy.ImagesAndSamplers(document, !forStaticDff || forAnimatedThps3Export, cancellationToken);
         var materials = new List<SceneMaterial>(document.Materials.Count);
         for (var materialIndex = 0; materialIndex < document.Materials.Count; materialIndex++)
         {
@@ -230,7 +273,7 @@ internal static class DdmNeutralSceneAdapter
             if (material.TextureIndex is { } image && (uint)image < (uint)images.Count)
             {
                 var samplerIndex = image;
-                if (forStaticDff)
+                if (forStaticDff && !forAnimatedThps3Export)
                 {
                     samplerIndex = samplers.Count;
                     samplers.Add(DffSampler(dffTextureMaterials![materialIndex].TextureSampler!));
@@ -601,11 +644,13 @@ internal static class DdmNeutralSceneAdapter
     /// <param name="cancellationToken">Cancels metadata, vertex and triangle traversal.</param>
     /// <param name="dffPreview">Selects existing static/rest-skin DFF admission.</param>
     /// <param name="forDffExport">Requires real material occurrences rather than merging compatibility fallback normal groups.</param>
+    /// <param name="allowDffAnimation">The dedicated roster-skin gate validates the exact original animation.</param>
     /// <returns>The first capability requiring compatibility, or null for a complete supported domain.</returns>
     /// <exception cref="InvalidDataException">A primitive has incomplete or invalid triangle indices.</exception>
     /// <exception cref="OperationCanceledException">Source-domain inspection is canceled.</exception>
     private static string? UnsupportedReason(ModelDocument document, bool forPlacedWorld, CancellationToken cancellationToken,
-        DffNativePreviewKind dffPreview = DffNativePreviewKind.None, bool forDffExport = false, bool allowDdmBackground = false)
+        DffNativePreviewKind dffPreview = DffNativePreviewKind.None, bool forDffExport = false, bool allowDdmBackground = false,
+        bool allowDffAnimation = false)
     {
         var forStaticDff = dffPreview != DffNativePreviewKind.None;
         var skinned = dffPreview == DffNativePreviewKind.SkinnedRest;
@@ -627,7 +672,7 @@ internal static class DdmNeutralSceneAdapter
             return forPlacedWorld ? "Only placed DDM documents use this world adapter." : "Only ordinary DDM documents use this pilot.";
         }
         if ((!skinned && (document.Skeletons.Count > 0 || document.Animations.Count > 0)) ||
-            (forDffExport && document.Animations.Count > 0) || document.PerspectiveCameras.Count > 0)
+            (forDffExport && !allowDffAnimation && document.Animations.Count > 0) || document.PerspectiveCameras.Count > 0)
         {
             return "Skin, animation and camera domains retain the native exporter.";
         }

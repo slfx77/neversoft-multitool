@@ -33,6 +33,11 @@ public sealed class GltfModelExporter : IModelExporter
     public MeshExportResult Export(ModelDocument document, MeshExportRequest request)
     {
         request.CancellationToken.ThrowIfCancellationRequested();
+        if (document.SourceKind == ModelSourceKind.RenderWareDff &&
+            SharedThps3SkinGlbExporter.TryExport(document, request, out var shared))
+        {
+            return shared;
+        }
         return ExportGeneric(document, request);
     }
 
