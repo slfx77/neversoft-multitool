@@ -1,6 +1,7 @@
 """Check that the three local NMT targets share one source, notices and relink delivery."""
 
 import argparse
+from fnmatch import fnmatchcase
 import hashlib
 import json
 from pathlib import Path
@@ -22,6 +23,8 @@ PROJECT = "src/NeversoftMultitool/"
 METHOD_NOTICES = "notices/NeversoftMultitool/"
 APP_PROJECT = PROJECT + "NeversoftMultitool.csproj"
 APP_LOCK = PROJECT + "packages.lock.json"
+BLENDER_PROJECT = "src/Slfx77.Multitool.Media.Blender/"
+BLENDER_PROJECT_FILE = "Slfx77.Multitool.Media.Blender.csproj"
 PFIM = "LICENSES/nuget/pfim/"
 RUNTIME = "LICENSES/nuget/microsoft.netcore.app.runtime."
 RUNTIME_FILES = ("LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT")
@@ -129,7 +132,53 @@ def read_application_metadata(archive, extract_root):
     return sdk, notices
 
 
-def check_archive(directory, record, expected_name, extract_root=None):
+def read_blender_workers(archive, extract_root):
+    """Read published worker sources from the verified pin, including the importer modules."""
+    prefix = f"{extract_root}/{SHARED}/{BLENDER_PROJECT}"
+    sources = {}
+    for member in archive:
+        if not member.name.startswith(prefix):
+            continue
+        relative = member.name.removeprefix(prefix)
+        if relative != BLENDER_PROJECT_FILE and not (relative.startswith("Python/") and relative.endswith(".py")):
+            continue
+        if (not member.isfile() or relative in sources or "\\" in relative or
+                any(part in ("", ".", "..") for part in relative.split("/"))):
+            raise ValueError(f"Invalid or duplicate Blender source member: {member.name}")
+        with archive.extractfile(member) as stream:
+            sources[relative] = read_bounded(stream, member.name)
+
+    if BLENDER_PROJECT_FILE not in sources:
+        raise ValueError(f"Shared source is missing {BLENDER_PROJECT}{BLENDER_PROJECT_FILE}.")
+    try:
+        project = ElementTree.fromstring(sources.pop(BLENDER_PROJECT_FILE))
+    except ElementTree.ParseError as error:
+        raise ValueError(f"Invalid archived {BLENDER_PROJECT_FILE}: {error}") from error
+
+    workers = {}
+    for item in project.iter("None"):
+        destination = item.get("TargetPath", "").replace("\\", "/")
+        if not destination.startswith("blender/") or item.get("CopyToPublishDirectory") in (None, "Never"):
+            continue
+        source_directory, _, pattern = item.get("Update", "").replace("\\", "/").rpartition("/")
+        matches = {}
+        for name, contents in sources.items():
+            directory, _, filename = name.rpartition("/")
+            if directory == source_directory and fnmatchcase(filename, pattern):
+                matches[filename] = contents
+        if not matches:
+            raise ValueError(f"Shared source is missing Blender workers for {item.get('Update')}.")
+        for filename, contents in matches.items():
+            path = destination.replace("%(Filename)%(Extension)", filename)
+            if not re.fullmatch(r"blender/(?:[\w-]+/)*[\w-]+\.py", path) or path in workers:
+                raise ValueError(f"Invalid or duplicate published Blender worker: {path}")
+            workers[path] = contents
+    if "blender/import_model.py" not in workers:
+        raise ValueError("The pinned Shared project does not publish blender/import_model.py.")
+    return workers
+
+
+def check_archive(directory, record, expected_name, read_archive):
     if record["archive"] != expected_name:
         raise ValueError(f"Expected source archive {expected_name}.")
     path = directory / expected_name
@@ -142,9 +191,7 @@ def check_archive(directory, record, expected_name, extract_root=None):
         with tarfile.open(fileobj=stream, mode="r|gz") as archive:
             if archive.pax_headers.get("comment") != record["commit"]:
                 raise ValueError(f"Git archive revision differs from its receipt: {path}")
-            if extract_root is not None:
-                return read_application_metadata(archive, extract_root)
-    return None
+            return read_archive(archive)
 
 
 def check_source_bundle(directory):
@@ -163,9 +210,11 @@ def check_source_bundle(directory):
     name = f"NeversoftMultitool-{commit[:8]}"
     if receipt["extractRoot"] != name:
         raise ValueError(f"The source receipt must use extraction root {name}.")
-    sdk, notices = check_archive(directory, application, f"{name}.tar.gz", name)
-    check_archive(directory, shared, f"{name}.shared-{pin[:8]}.tar.gz")
-    return commit, pin, sdk, notices
+    sdk, notices = check_archive(directory, application, f"{name}.tar.gz",
+                                 lambda archive: read_application_metadata(archive, name))
+    workers = check_archive(directory, shared, f"{name}.shared-{pin[:8]}.tar.gz",
+                            lambda archive: read_blender_workers(archive, name))
+    return commit, pin, sdk, notices, workers
 
 
 def check_target_notices(directory, framework, platform, notices):
@@ -175,23 +224,26 @@ def check_target_notices(directory, framework, platform, notices):
             continue
         if relative.startswith(RUNTIME) and not relative.startswith(f"{RUNTIME}{platform}/"):
             continue
-        path = directory / relative
-        if (not path.is_file() or path.is_symlink() or
-                not path.resolve().is_relative_to(root)):
-            raise ValueError(f"Candidate notice is missing or is not a regular delivery file: {path}")
-        with path.open("rb") as stream:
-            published = read_bounded(stream, path)
         # Runtime pack texts use -text in .gitattributes. Checkout newline conversion
         # remains admissible for the repository's other texts, including Pfim.
-        if not relative.startswith(RUNTIME):
-            published = published.replace(b"\r\n", b"\n")
-            archived = archived.replace(b"\r\n", b"\n")
-        if published != archived:
-            raise ValueError(f"Candidate notice differs from archived source: {path}")
+        check_target_file(directory / relative, root, archived, "notice",
+                          normalize_line_endings=not relative.startswith(RUNTIME))
+
+
+def check_target_file(path, root, archived, label, *, normalize_line_endings=False):
+    if not path.is_file() or path.is_symlink() or not path.resolve().is_relative_to(root):
+        raise ValueError(f"Candidate {label} is missing or is not a regular delivery file: {path}")
+    with path.open("rb") as stream:
+        published = read_bounded(stream, path)
+    if normalize_line_endings:
+        published = published.replace(b"\r\n", b"\n")
+        archived = archived.replace(b"\r\n", b"\n")
+    if published != archived:
+        raise ValueError(f"Candidate {label} differs from archived source: {path}")
 
 
 def check_delivery(delivery_root, source_bundle):
-    commit, pin, sdk, notices = check_source_bundle(source_bundle)
+    commit, pin, sdk, notices, workers = check_source_bundle(source_bundle)
     inventory_path = delivery_root / INVENTORY
     with inventory_path.open("rb") as stream:
         inventory, inventory_bytes = read_metadata(stream, inventory_path)
@@ -225,7 +277,11 @@ def check_delivery(delivery_root, source_bundle):
         if (binary["path"] != executable or type(binary["bytes"]) is not int or binary["bytes"] <= 0 or
                 binary["bytes"] != bound_binary["bytes"] or binary["sha256"] != bound_binary["sha256"]):
             raise ValueError(f"The build receipt does not match the bound executable: {receipt_path}")
-        check_target_notices(delivery_root / directory, framework, platform, notices)
+        target = delivery_root / directory
+        check_target_notices(target, framework, platform, notices)
+        root = target.resolve(strict=True)
+        for relative, archived in workers.items():
+            check_target_file(target / relative, root, archived, "loose Blender worker")
 
     # Recheck the very inventory used for the receipt comparisons, along with its actual files.
     result = subprocess.run(
