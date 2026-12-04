@@ -28,7 +28,7 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
     {
         if (command is not (0x17 or 0x1D or 0x1E or 0x21 or 0x22 or 0x57 or 0x5B or 0x9B
             or >= 0xA0 and <= 0xB1 or >= 0xB8 and <= 0xC9
-            or 0xDB or 0xDF or 0xE0 or 0xE1))
+            or 0x23 or 0xDB or 0xDE or 0xDF or 0xE0 or 0xE1 or 0xE7))
         {
             return;
         }
@@ -114,7 +114,13 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
             _registers[0xDF], _registers[0xE0], _registers[0xE1],
             _registers[0xC0], _registers[0xC1], _registers[0x9B],
             replacement?.TextureMode ?? _registers[0xC2], _registers[0x17],
-            _registers[0x57], _registers[0x5B]);
+            _registers[0x57], _registers[0x5B])
+        {
+            TextureLevel = _registers[0xC8],
+            DepthTestEnable = _registers[0x23],
+            DepthFunction = _registers[0xDE],
+            DepthWriteDisable = _registers[0xE7]
+        };
         var materialKey = new MaterialKey(checksum, info);
         if (_materialByKey.TryGetValue(materialKey, out var materialChecksum))
         {

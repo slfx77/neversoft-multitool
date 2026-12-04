@@ -253,6 +253,7 @@ public sealed class P8Ps3ParkCommandTests(TestPaths paths)
         });
         Assert.True(P8Ps3ParkSceneAdapter.TryAdapt(document, source.DisplayName, out var preview, out var reason, token), reason);
         Assert.Equal(document.Materials.Count, preview.Materials.Count);
+        Assert.False(P8Ps3ParkSceneAdapter.RequiresOpaqueCapture(preview));
         var expected = new Dictionary<string, (byte Reference, uint Texture)>(StringComparer.Ordinal)
         {
             ["mat_03B9CE6F"] = (190, 0x7F826052),
@@ -359,13 +360,17 @@ public sealed class P8Ps3ParkCommandTests(TestPaths paths)
         var native = Assert.IsType<XbxSceneNativeSource>(document.NativeSource);
         Assert.Equal(929, native.Scene.Sectors.Sum(sector => sector.Meshes.Length));
         Assert.True(P8Ps3ParkSceneAdapter.TryAdapt(document, source.DisplayName, out var preview, out var reason, token), reason);
+        Assert.True(P8Ps3ParkSceneAdapter.RequiresOpaqueCapture(preview));
         Assert.Equal(42, preview.Images.Count);
         Assert.Equal(document.TriangleCount, preview.Meshes.Sum(mesh => mesh.Primitives.Sum(primitive => primitive.Indices.Count / 3)));
 
-        var cones = CheckLight(0xF9067CA7, 0xE893F0D3, 11);
-        var lamps = CheckLight(0xB6541A1D, 0x636679FA, 5);
-        Assert.All(preview.Materials.Where((_, index) => index != cones.Index && index != lamps.Index),
-            material => Assert.Equal(SceneAlphaMode.Opaque, material.AlphaMode));
+        var cones = CheckLight(0xF9067CA7, 0xE893F0D3, 11, 0, 0x3F6, doubleSided: false);
+        var lamps = CheckLight(0xB6541A1D, 0x636679FA, 5, 50, 0x300, doubleSided: true);
+        Assert.All(preview.Materials.Where((_, index) => index != cones.Index && index != lamps.Index), material =>
+        {
+            Assert.Equal(SceneAlphaMode.Opaque, material.AlphaMode);
+            Assert.Null(material.RenderState);
+        });
 
         Assert.Equal(Vector4.One, document.Materials[lamps.Index].BaseColor);
         var lampDraws = native.Scene.Sectors.SelectMany(sector => sector.Meshes)
@@ -410,23 +415,50 @@ public sealed class P8Ps3ParkCommandTests(TestPaths paths)
             Assert.Equal(order, coverage.GetProperty("authoredSortOrder").GetSingle());
         }
 
-        (int Index, int Image) CheckLight(uint materialChecksum, uint textureChecksum, int drawCount)
+        (int Index, int Image) CheckLight(uint materialChecksum, uint textureChecksum, int drawCount,
+            byte rawReference, int priority, bool doubleSided)
         {
             var index = document.Materials.FindIndex(material =>
                 material.NativeMetadata is [P8Ps3ParkMaterialRenderMetadata sourceMaterial] &&
                 sourceMaterial.Checksum == materialChecksum);
             Assert.True(index >= 0);
             var original = document.Materials[index];
-            Assert.True(P8Ps3ParkSceneAdapter.IsSkateShopLight(original));
-            var state = Assert.IsType<P8Ps3ParkMaterialRenderMetadata>(Assert.Single(original.NativeMetadata));
-            Assert.Equal(1u, state.Shader!.RenderState[4]);
+            var sourceState = Assert.IsType<P8Ps3ParkMaterialRenderMetadata>(Assert.Single(original.NativeMetadata));
+            Assert.Equal(1u, sourceState.Shader!.RenderState[4]);
+            Assert.Equal(0, sourceState.Source.DiffuseUvSet);
+            Assert.Equal(1f, sourceState.Source.DiffuseUvScale);
+            Assert.Equal("m_sampPass0Diffuse", Assert.Single(sourceState.Source.SamplerRoles));
             var light = preview.Materials[index];
             Assert.Equal(SceneAlphaMode.Additive, light.AlphaMode);
+            Assert.True(light.Unlit);
+            Assert.Equal(doubleSided, light.DoubleSided);
             Assert.Equal(original.BaseColor, light.BaseColor);
             var binding = Assert.IsType<SceneTextureBinding>(light.Texture);
             Assert.Equal(original.TextureIndex, binding.ImageIndex);
             Assert.Equal(textureChecksum, document.Textures[binding.ImageIndex].NativeChecksum);
-            Assert.Null(light.BlendAlphaCutoff);
+            var cutoff = rawReference / 255f;
+            Assert.Equal(cutoff, light.BlendAlphaCutoff);
+            var state = Assert.IsType<SceneRenderState>(light.RenderState);
+            var blend = Assert.IsType<SceneBlendState>(state.Blend);
+            Assert.True(blend.Enabled);
+            Assert.Equal(new Vector4(0.5f, 0.25f, 0.5f, 0.5f),
+                blend.Evaluate(new Vector4(0.5f, 0f, 0.5f, 0.5f), new Vector4(0.25f, 0.25f, 0.25f, 0.75f)));
+            var alphaTest = Assert.IsType<SceneAlphaTest>(state.AlphaTest);
+            Assert.True(alphaTest.Enabled);
+            Assert.Equal(SceneCompareFunction.Greater, alphaTest.Compare);
+            Assert.Equal((ulong?)rawReference, alphaTest.RawReference);
+            Assert.Equal((double)cutoff, alphaTest.Reference);
+            Assert.False(alphaTest.Evaluate(cutoff));
+            Assert.True(alphaTest.Evaluate(1f));
+            var depth = Assert.IsType<SceneDepthState>(state.Depth);
+            Assert.True(depth.Test);
+            Assert.True(depth.Write);
+            Assert.Equal(SceneCompareFunction.LessEqual, depth.Compare);
+            Assert.Equal(0d, depth.ConstantBias);
+            Assert.Equal(0d, depth.SlopeBias);
+            var order = Assert.IsType<SceneDrawOrder>(state.DrawOrder);
+            Assert.Equal(priority, order.Priority);
+            Assert.Equal(SceneDrawSort.BackToFront, order.Sort);
             Assert.Equal(drawCount, preview.Meshes.SelectMany(mesh => mesh.Primitives)
                 .Count(primitive => primitive.MaterialIndex == index));
             return (index, binding.ImageIndex);

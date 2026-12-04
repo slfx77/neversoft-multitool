@@ -62,13 +62,18 @@ internal static class PreparedXbxParkSceneAdapter
             token.ThrowIfCancellationRequested();
             SceneTextureBinding? binding = material.TextureIndex is { } image ? new SceneTextureBinding(image, image) : null;
             var alpha = NeutralSceneCopy.Alpha(material.AlphaMode);
+            var doubleSided = material.DoubleSided;
             var maskEdge = SceneMaskEdge.Smoothed;
             float? blendCutoff = null;
+            SceneRenderState? renderState = null;
             if (sourceFormat == P8Ps3ParkSceneAdapter.SourceFormat)
             {
-                if (P8Ps3ParkSceneAdapter.IsSkateShopLight(material))
+                if (P8Ps3ParkSceneAdapter.GetSkateShopLightState(material) is { } light)
                 {
                     alpha = SceneAlphaMode.Additive;
+                    doubleSided = light.DoubleSided;
+                    blendCutoff = light.Cutoff;
+                    renderState = light.State;
                 }
                 else if (P8Ps3ParkCoverage.UsesExactMask(material))
                 {
@@ -80,11 +85,12 @@ internal static class PreparedXbxParkSceneAdapter
                 }
             }
             materials.Add(new SceneMaterial(material.Name, material.BaseColor, binding, alpha, material.AlphaCutoff,
-                material.DoubleSided, material.Unlit)
+                doubleSided, material.Unlit)
             {
                 LightingModel = SceneLightingModel.MetallicRoughness,
                 BlendAlphaCutoff = blendCutoff,
-                MaskEdge = maskEdge
+                MaskEdge = maskEdge,
+                RenderState = renderState
             });
         }
         var meshes = new List<SceneMesh>(document.Meshes.Count);
@@ -128,7 +134,12 @@ internal static class PreparedXbxParkSceneAdapter
         }
         var result = new SharedDocument(sourceFormat, document.Name, scenes, nodes,
             meshes, materials, images, samplers, sourceIdentity: sourceIdentity);
-        if (terrainDraws is { Count: > 0 })
+        if (P8Ps3ParkSceneAdapter.RequiresOpaqueCapture(result))
+        {
+            // Native capability admission checks the retained light state before drawing.
+            SceneValidation.ValidateStructure(result, token);
+        }
+        else if (terrainDraws is { Count: > 0 })
         {
             SceneValidation.ValidateWithVertexAttributes(result, token);
         }

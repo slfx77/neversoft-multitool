@@ -121,12 +121,17 @@ internal static class MeshBrowserThumbnailCapture
     /// <param name="displayBlendsDigest">Identity of the materials using display-space blending.</param>
     /// <param name="background">Retained authored linear framebuffer clear, or the existing artwork background.</param>
     /// <param name="requireHeadFrame">Requires a camera fitted to the sampled skater head.</param>
+    /// <param name="scene">The prepared scene whose material states determine readback alpha.</param>
     /// <returns>A square model-artwork request framed at the sampled pose.</returns>
     internal static NativeSceneCaptureRequest CreateRequest(int pixels, Vector3 front, double? clipTime,
         TryFramePortrait? framePortrait, bool levelOverview, GbaDhjCourseGalleryFrame? courseOpening,
         NdsLevelNativeSource? ndsLevel, NativeSceneColorDomain colorDomain, bool sourceDdm,
-        string? scheduleDigest, string? textureDigest, string? displayBlendsDigest, Vector3? background, bool requireHeadFrame)
+        string? scheduleDigest, string? textureDigest, string? displayBlendsDigest, Vector3? background, bool requireHeadFrame,
+        SharedModelDocument scene)
     {
+        var opaque = colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque ||
+                     P8Ps3ParkSceneAdapter.RequiresOpaqueCapture(scene) ||
+                     XbxShopSkaterSceneAdapter.RequiresOpaqueCapture(scene);
         CameraFrame? skaterFrame = null;
         var portrait = framePortrait is not null;
         var appearance = new NativeSceneAppearance(new CameraPose(new(0, 0, -5), Vector3.UnitZ, Vector3.UnitY),
@@ -156,8 +161,8 @@ internal static class MeshBrowserThumbnailCapture
         }
         return new NativeSceneCaptureRequest(pixels, pixels, appearance)
         {
-            BackgroundAlpha = portrait || colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque ? 1 : 0,
-            IgnoreOutputAlpha = colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque || displayBlendsDigest is not null,
+            BackgroundAlpha = portrait || opaque ? 1 : 0,
+            IgnoreOutputAlpha = opaque || displayBlendsDigest is not null,
             ColorDomain = colorDomain,
             DepthFormat = sourceDdm ? NativeSceneDepthFormat.D24UnormS8 : NativeSceneDepthFormat.D32Float,
             DrawScheduleDigest = scheduleDigest,

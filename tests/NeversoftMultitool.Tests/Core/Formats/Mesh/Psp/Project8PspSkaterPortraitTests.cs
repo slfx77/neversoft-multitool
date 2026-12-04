@@ -119,12 +119,16 @@ public sealed class Project8PspSkaterPortraitTests(TestPaths paths)
         Assert.Equal(XbxShopSkaterSceneAdapter.P8PspFormat, scene.SourceFormat);
         if (actor.Id is "adams" or "huston" or "hawk")
         {
-            CheckBlendedTextureSampling(document, scene);
+            CheckBlendedTextureSampling(document, scene, actor.Id is "adams" or "huston");
         }
+        Assert.Equal(document.Meshes.SelectMany(mesh => mesh.Primitives).Select(draw => (int?)draw.MaterialIndex),
+            scene.Meshes.SelectMany(mesh => mesh.Primitives).Select(draw => draw.MaterialIndex));
+        Assert.Equal(document.Meshes.SelectMany(mesh => mesh.Primitives).Select(draw => draw.Indices.Length),
+            scene.Meshes.SelectMany(mesh => mesh.Primitives).Select(draw => draw.Indices.Count));
         var idle = Assert.Single(scene.Animations);
         Assert.Equal("Pro_Idle04a", idle.Name);
         Assert.InRange(idle.DurationSeconds.GetValueOrDefault(), 3.1666f, 3.1667f);
-        var evaluator = XbxShopSkaterSceneAdapter.KeepsAuthoredBackFaceNormals(scene)
+        var evaluator = XbxShopSkaterSceneAdapter.RetainsSourceMaterials(scene)
             ? ScenePoseEvaluator.CreateRetainingSourceMaterials(scene, token)
             : new ScenePoseEvaluator(scene, token);
         var pose = evaluator.CreateWorkspace(0, token);
@@ -142,7 +146,8 @@ public sealed class Project8PspSkaterPortraitTests(TestPaths paths)
         Assert.True(Vector3.Dot(-frame.Pose.Forward, front) > .85f);
     }
 
-    private static void CheckBlendedTextureSampling(SourceDocument document, SceneDocument scene)
+    private static void CheckBlendedTextureSampling(SourceDocument document, SceneDocument scene,
+        bool verifyInheritedBias)
     {
         Assert.Contains(document.Materials, static material => material.AlphaMode == ModelAlphaMode.Blend);
         for (var index = 0; index < document.Materials.Count; index++)
@@ -158,11 +163,34 @@ public sealed class Project8PspSkaterPortraitTests(TestPaths paths)
             var material = scene.Materials[index];
             Assert.Equal(SceneAlphaMode.Blend, material.AlphaMode);
             Assert.Equal(2f / 255f, material.BlendAlphaCutoff);
+            var raster = Assert.IsType<SceneRenderState>(material.RenderState);
+            var depth = Assert.IsType<SceneDepthState>(raster.Depth);
+            Assert.True(depth.Test && depth.Write);
+            Assert.Equal(SceneCompareFunction.LessEqual, depth.Compare);
+            var order = Assert.IsType<SceneDrawOrder>(raster.DrawOrder);
+            Assert.Equal(0, order.Priority);
+            Assert.Equal(SceneDrawSort.Authored, order.Sort);
+            var alpha = Assert.IsType<SceneAlphaTest>(raster.AlphaTest);
+            Assert.Equal(SceneCompareFunction.GreaterEqual, alpha.Compare);
+            Assert.Equal((double)(2f / 255f), alpha.Reference);
+            Assert.Equal(2UL, alpha.RawReference);
+            Assert.True(alpha.Evaluate(2f / 255f));
+            Assert.False(alpha.Evaluate(float.BitDecrement(2f / 255f)));
+            Assert.Equal(source.BaseColor, material.BaseColor);
+            Assert.True(XbxShopSkaterSceneAdapter.RequiresOpaqueCapture(scene));
             var binding = Assert.IsType<SceneTextureBinding>(material.Texture);
             Assert.Equal(source.TextureIndex, binding.ImageIndex);
             var sampler = scene.Samplers[binding.SamplerIndex];
             Assert.Equal(SceneTextureFilter.LinearMipmapLinear, sampler.MinFilter);
             Assert.Equal(SceneTextureFilter.Linear, sampler.MagFilter);
+            var bias = ge.AutomaticMipBias(PspProject8SkaterPortraitMetadata.InheritedTextureLevel);
+            if (verifyInheritedBias)
+            {
+                Assert.Null(ge.State.TextureLevel);
+                Assert.Equal(-0.5f, bias);
+            }
+
+            Assert.Equal(bias.GetValueOrDefault(), sampler.MipLodBias);
 
             var levels = document.Textures[binding.ImageIndex].NativePspMipLevels;
             Assert.NotNull(levels);

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
+using Slfx77.Multitool.Core.Models;
 using SharedDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -23,9 +25,45 @@ internal static class P8Ps3ParkSceneAdapter
         return admitted;
     }
 
-    internal static bool IsSkateShopLight(RenderMaterial material) =>
-        material.TextureIndex.HasValue &&
-        material.NativeMetadata is [P8Ps3ParkMaterialRenderMetadata { UsesAdditiveInspection: true }];
+    internal static (SceneRenderState State, float Cutoff, bool DoubleSided)? GetSkateShopLightState(
+        RenderMaterial material)
+    {
+        if (!material.Unlit || !material.TextureIndex.HasValue ||
+            material.NativeMetadata is not [P8Ps3ParkMaterialRenderMetadata
+            {
+                UsesAdditiveInspection: true,
+                Source: { DiffuseUvSet: 0, DiffuseUvScale: 1f, SamplerRoles: ["m_sampPass0Diffuse"] },
+                Shader: { PixelProperties: [var color], RenderState: var state }
+            }] || color != material.BaseColor)
+        {
+            return null;
+        }
+
+        var rawReference = (byte)(state[5] >> 24);
+        var cutoff = rawReference / 255f;
+        var order = (int)BitConverter.UInt32BitsToSingle(state[3]);
+        // The PS3 key prefix orders the two materials. Back-to-front approximates the quantized distance within each.
+        var renderState = new SceneRenderState(
+            blend: SkateShopLightBlend,
+            alphaTest: new SceneAlphaTest(SceneCompareFunction.Greater, cutoff, rawReference),
+            depth: new SceneDepthState(test: true, write: true, compare: SceneCompareFunction.LessEqual),
+            drawOrder: new SceneDrawOrder(0x300 + order, SceneDrawSort.BackToFront));
+        return (renderState, cutoff, (state[1] & 8) == 0);
+    }
+
+    private static readonly SceneBlendState SkateShopLightBlend = new(
+        new SceneBlendEquation(new SceneBlendTerm(Vector4.Zero, Vector4.One, SceneBlendInput.SourceAlpha),
+            SceneBlendTerm.One),
+        new SceneBlendEquation(SceneBlendTerm.One, SceneBlendTerm.Zero));
+
+    internal static bool RequiresOpaqueCapture(SharedDocument scene) =>
+        scene.SourceFormat == SourceFormat && scene.Materials.Any(static material =>
+            material is
+            {
+                Unlit: true,
+                AlphaMode: SceneAlphaMode.Additive,
+                RenderState: { Blend: var blend, Depth: { Write: true } }
+            } && blend == SkateShopLightBlend);
 
     internal static string? CheckBaseMaterial(ModelDocument document, int index)
     {
