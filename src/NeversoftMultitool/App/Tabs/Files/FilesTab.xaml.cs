@@ -1,0 +1,466 @@
+// SPDX-License-Identifier: 0BSD
+
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using NeversoftMultitool.Core.Browse;
+using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.WinUI.Localization;
+using Slfx77.Multitool.WinUI.Workflows;
+
+namespace NeversoftMultitool;
+
+/// <summary>
+///     Files: everything of the opened source in its original folder structure, with Up and the current location,
+///     Include subfolders, search, the type filter, list and thumbnail modes, Contents and Details. The work is in
+///     the collaborators; this view connects them to Explore's source and to each other.
+/// </summary>
+public sealed partial class FilesTab : UserControl, IAsyncDisposable
+{
+    private readonly FilesBrowserPresentation _browser;
+    private readonly BrowseClassifier _classifier = new([TextureRule]);
+    private readonly FilesNavigation _navigation;
+    private readonly FilesPreviewHost _preview;
+    private readonly long _visibilityCallback;
+    private Task? _disposal;
+    private bool _disposed;
+    private BrowseNode? _focused;
+    private CancellationTokenSource? _load;
+    private LocalizationController? _localization;
+    private ScopedWindowWorkflowServices? _paneStatus;
+    private Task? _reset;
+    private long _revision;
+    private ScopedWindowWorkflowServices? _status;
+    private BrowseTree? _tree;
+
+    /// <summary>Creates the view and its collaborators; nothing is listed until Explore loads a source.</summary>
+    public FilesTab()
+    {
+        InitializeComponent();
+        _browser = new FilesBrowserPresentation(FilesGallery, FilesToolbar, FilesTableHost, FilesStatus,
+            new FilesFolderColumn(FilesFolderColumnDefinition, FilesFolderHeader));
+        _navigation = new FilesNavigation(FilesLocation);
+        _preview = new FilesPreviewHost(FilesPlaceholder, FilesContents, FilesDetails);
+        _browser.FocusChanged += OnFocusChanged;
+        _browser.Activated += OnActivated;
+        _browser.Failed += OnSettingsFailed;
+        _browser.SelectionMissed += OnSelectionMissed;
+        _navigation.LevelChanged += OnLevelChanged;
+        _navigation.IncludeSubfoldersChanged += OnIncludeSubfoldersChanged;
+        _navigation.Opening += OnOpening;
+        _preview.Failed += OnPreviewFailed;
+        _visibilityCallback = RegisterPropertyChangedCallback(VisibilityProperty, OnVisibilityChanged);
+    }
+
+    /// <summary>Keeps the window's status for this pane: the first for settings, the newest for the source.</summary>
+    /// <param name="status">The pane's status service.</param>
+    internal void ConfigureStatus(ScopedWindowWorkflowServices status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+        _paneStatus ??= status;
+        _status = status;
+    }
+
+    /// <summary>Connects the window's language and restores the saved view mode and Include subfolders choice.</summary>
+    /// <param name="localization">The window's language owner.</param>
+    /// <returns>Completion after the settings are read.</returns>
+    internal async Task InitializeBrowserAsync(LocalizationController localization)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        if (_disposed || _localization is not null)
+        {
+            return;
+        }
+
+        _localization = localization;
+        FilesWorkspace.Initialize(localization, "Explore.Files", "UI.Properties", "Files");
+        _preview.Initialize(localization);
+        _navigation.Initialize(localization, FilesBrowserColumn);
+        var include = await _browser.InitializeAsync(localization);
+        if (_disposed)
+        {
+            return;
+        }
+
+        _navigation.IncludeSubfolders = include;
+        if (_tree is { } tree && _navigation.Current is { } level)
+        {
+            // A source listed before the setting was read is listed again, once, with the saved choice.
+            await _browser.ShowLevelAsync(tree, level, null, !ReferenceEquals(level, _browser.Level));
+        }
+    }
+
+    /// <summary>Path-only dispatch is not used: Files reads the window's leased source.</summary>
+    /// <param name="path">The folder path.</param>
+    /// <returns>A completed task.</returns>
+    internal Task LoadExploreFolderAsync(string path) => LoadExploreFolderAsync(path, null);
+
+    /// <summary>Lists the window's current folder source.</summary>
+    /// <param name="path">The folder path, also the source's name.</param>
+    /// <param name="snapshot">The window's leased source generation.</param>
+    /// <returns>Completion after the root level is shown.</returns>
+    internal Task LoadExploreFolderAsync(string path, BrowserSnapshot? snapshot) => LoadAsync(snapshot, false);
+
+    /// <summary>Path-only dispatch is not used: Files reads the window's leased source.</summary>
+    /// <param name="path">The archive path.</param>
+    /// <returns>A completed task.</returns>
+    internal Task LoadExploreArchiveAsync(string path) => LoadExploreArchiveAsync(path, null);
+
+    /// <summary>Lists the window's current archive source, or the single file opened as the source.</summary>
+    /// <param name="path">The archive path.</param>
+    /// <param name="snapshot">The window's leased source generation.</param>
+    /// <returns>Completion after the root level is shown.</returns>
+    internal Task LoadExploreArchiveAsync(string path, BrowserSnapshot? snapshot) => LoadAsync(snapshot, true);
+
+    /// <summary>Stops listing and previewing the old source before Explore replaces it.</summary>
+    /// <returns>Completion after the preview's reader is retired; concurrent calls share one reset.</returns>
+    internal Task ResetExploreAsync()
+    {
+        if (_reset is { IsCompleted: false } running)
+        {
+            return running;
+        }
+
+        _reset = ResetCoreAsync();
+        return _reset;
+    }
+
+    /// <summary>Retires the view: listing, preview, browser and navigation, in that order.</summary>
+    /// <returns>The same task on every call.</returns>
+    public ValueTask DisposeAsync() => new(_disposal ??= DisposeCoreAsync());
+
+    /// <summary>The texture name rule, whose code lives in the Textures view.</summary>
+    /// <param name="fileName">A file name.</param>
+    /// <returns>Texture when the Textures view claims the name.</returns>
+    private static BrowseMedia TextureRule(string fileName) =>
+        TextureTabTextureOperations.IsTextureFile(fileName) ? BrowseMedia.Texture : BrowseMedia.None;
+
+    /// <summary>Lists a source on a worker, then shows its root; a raw file source selects its one entry.</summary>
+    /// <param name="snapshot">The source generation.</param>
+    /// <param name="archive">Whether the source is an archive or single file.</param>
+    /// <returns>Completion after the root is shown, or after a newer source replaced this one.</returns>
+    private async Task LoadAsync(BrowserSnapshot? snapshot, bool archive)
+    {
+        if (_disposed || snapshot is null)
+        {
+            return;
+        }
+
+        await ResetExploreAsync();
+        if (_disposed || snapshot.CancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        var revision = ++_revision;
+        var load = new CancellationTokenSource();
+        _load = load;
+        _browser.ShowNote(DocumentText.Resource("Files.Status.Listing", snapshot.Source.DisplayName));
+        BrowseTree tree;
+        try
+        {
+            tree = archive
+                ? await BrowseTree.LoadArchiveAsync(snapshot, _classifier, load.Token)
+                : await BrowseTree.LoadFolderAsync(snapshot, _classifier, load.Token);
+        }
+        catch (Exception error) when (error is OperationCanceledException ||
+                                      snapshot.CancellationToken.IsCancellationRequested || revision != _revision)
+        {
+            return;
+        }
+        catch (Exception error)
+        {
+            // The note said "Listing..."; it now says why nothing is listed.
+            _browser.ShowNote(DocumentText.Resource("Files.Status.ListFailed", snapshot.Source.DisplayName,
+                error.Message));
+            ReportStatus("Files.Status.ListFailed", snapshot.Source.DisplayName, error.Message);
+            return;
+        }
+        finally
+        {
+            if (ReferenceEquals(_load, load))
+            {
+                _load = null;
+            }
+
+            load.Dispose();
+        }
+
+        if (_disposed || revision != _revision)
+        {
+            await tree.DisposeAsync();
+            return;
+        }
+
+        _tree = tree;
+        _navigation.Attach(tree);
+        var root = tree.Root;
+        var single = archive && root.Children.Count == 1 && !root.Children[0].IsFolder ? root.Children[0] : null;
+        await ShowLevelAsync(root, single);
+    }
+
+    /// <summary>
+    ///     Shows the level navigation shows: its rows, and the level placeholder unless a row is selected. The rows
+    ///     are listed at once, in navigation order, while the preview may still wait for a page being read.
+    /// </summary>
+    /// <param name="level">The level; a level navigation has already left is not shown.</param>
+    /// <param name="select">A row to select, or null.</param>
+    /// <returns>Completion after the rows and the placeholder are shown.</returns>
+    private async Task ShowLevelAsync(BrowseNode level, BrowseNode? select)
+    {
+        if (_disposed || _tree is not { } tree || !ReferenceEquals(_navigation.Current, level))
+        {
+            return;
+        }
+
+        // The old row's preview is stale; selecting the row (or missing it) replaces it.
+        _focused = null;
+        var placeholder = select is null ? _preview.ShowLevelAsync(level, tree) : Task.CompletedTask;
+        await Task.WhenAll(_browser.ShowLevelAsync(tree, level, select, true), placeholder);
+    }
+
+    /// <summary>Cancels the listing, forgets the tree and retires the preview's reader.</summary>
+    /// <returns>Completion; collected failures are rethrown together.</returns>
+    private async Task ResetCoreAsync()
+    {
+        _revision++;
+        CancelLoad();
+        var tree = _tree;
+        _tree = null;
+        _focused = null;
+        _navigation.Detach();
+        var cleanup = new FilesCleanup();
+        cleanup.Run(_browser.Clear);
+        await cleanup.RunAsync(_preview.ClearAsync);
+        if (tree is not null)
+        {
+            await cleanup.RunAsync(() => tree.DisposeAsync().AsTask());
+        }
+
+        cleanup.ThrowIfFailed("Files could not release the previous source.");
+    }
+
+    /// <summary>Cancels a listing in progress; its own call disposes it.</summary>
+    private void CancelLoad()
+    {
+        var load = _load;
+        _load = null;
+        load?.Cancel();
+    }
+
+    /// <summary>Previews the selected row.</summary>
+    /// <param name="sender">The browser.</param>
+    /// <param name="node">The selected node.</param>
+    private void OnFocusChanged(object? sender, BrowseNode node)
+    {
+        if (!_disposed && _tree is { } tree)
+        {
+            _focused = node;
+            _ = _preview.ShowAsync(node, tree);
+        }
+    }
+
+    /// <summary>
+    ///     Enters a folder, or opens an archive and enters it, on double-click, double-tap or Enter. An archive that
+    ///     does not open shows its new kind and the reason, and is previewed again as the file it is; a texture or
+    ///     model whose archive name did not open stays as it was, without a note.
+    /// </summary>
+    /// <param name="sender">The browser.</param>
+    /// <param name="node">The activated node.</param>
+    private async void OnActivated(object? sender, BrowseNode node)
+    {
+        var tree = _tree;
+        try
+        {
+            var outcome = await _navigation.ActivateAsync(node);
+            if (_disposed || !ReferenceEquals(_tree, tree))
+            {
+                // The source was replaced meanwhile; its status belongs to the new listing.
+                return;
+            }
+
+            if (outcome == BrowserActivationOutcome.Declined && BrowseNavigation.ReportsFailure(node) &&
+                node.FailureReason is { } reason)
+            {
+                await ShowOpenFailureAsync(node, reason);
+            }
+            else if (outcome == BrowserActivationOutcome.Entered)
+            {
+                // The entered row may have become an archive; it shows again after Up.
+                _browser.RefreshRow(node);
+            }
+            else if (!_navigation.IsOpening)
+            {
+                _browser.ShowNote(null);
+            }
+        }
+        catch (Exception error)
+        {
+            if (ReferenceEquals(_tree, tree) && !_navigation.IsOpening)
+            {
+                _browser.ShowNote(null);
+            }
+
+            ReportStatus("Files.Status.PreviewFailed", error.Message);
+        }
+    }
+
+    /// <summary>Shows an archive that did not open: its row and the type options again, the reason, and its preview.</summary>
+    /// <param name="node">The node, now Failed with a reason.</param>
+    /// <param name="reason">Why it did not open.</param>
+    /// <returns>Completion after the level is listed again.</returns>
+    private async Task ShowOpenFailureAsync(BrowseNode node, DocumentText reason)
+    {
+        _browser.RefreshRow(node);
+        if (_tree is not { } tree)
+        {
+            return;
+        }
+
+        if (_navigation.Current is { } level)
+        {
+            await _browser.ShowLevelAsync(tree, level, null, !ReferenceEquals(level, _browser.Level));
+        }
+
+        if (_disposed || !ReferenceEquals(_tree, tree))
+        {
+            return;
+        }
+
+        _browser.ShowNote(DocumentText.Resource("Files.Status.OpenFailed", node.Name, reason));
+        if (ReferenceEquals(_focused, node))
+        {
+            _ = _preview.ShowAsync(node, tree);
+        }
+    }
+
+    /// <summary>Shows which archive is being opened in place of the count.</summary>
+    /// <param name="sender">The navigation.</param>
+    /// <param name="name">The archive's name, or the nested archive being opened.</param>
+    private void OnOpening(object? sender, string name)
+    {
+        if (!_disposed)
+        {
+            _browser.ShowNote(DocumentText.Resource("Files.Status.Opening", name));
+        }
+    }
+
+    /// <summary>Cancels an archive open when Files is no longer shown; the archive can be opened again.</summary>
+    /// <param name="sender">This view.</param>
+    /// <param name="property">The Visibility property.</param>
+    private void OnVisibilityChanged(DependencyObject sender, DependencyProperty property)
+    {
+        if (Visibility != Visibility.Visible)
+        {
+            _navigation.CancelOpen();
+        }
+    }
+
+    /// <summary>Shows the level entered or returned to; after Up the level left is selected.</summary>
+    /// <param name="sender">The navigation.</param>
+    /// <param name="change">The new level and the row to select.</param>
+    private async void OnLevelChanged(object? sender, FilesLevelChange change)
+    {
+        try
+        {
+            await ShowLevelAsync(change.Level, change.Select);
+        }
+        catch (Exception error)
+        {
+            ReportStatus("Files.Status.PreviewFailed", error.Message);
+        }
+    }
+
+    /// <summary>
+    ///     Lists the level navigation shows again with the person's Include subfolders choice, and saves it. A selected
+    ///     row the new listing leaves out gives way to the level's placeholder.
+    /// </summary>
+    /// <param name="sender">The navigation.</param>
+    /// <param name="args">Unused.</param>
+    private async void OnIncludeSubfoldersChanged(object? sender, EventArgs args)
+    {
+        try
+        {
+            var include = _navigation.IncludeSubfolders;
+            var level = _navigation.Current;
+            await _browser.SetIncludeSubfoldersAsync(include, level);
+            if (!_disposed && _tree is { } tree && level is not null &&
+                ReferenceEquals(_navigation.Current, level) && _focused is { } focused &&
+                !FilesListing.IsListed(level, focused, include))
+            {
+                _focused = null;
+                await _preview.ShowLevelAsync(level, tree);
+            }
+        }
+        catch (Exception error)
+        {
+            ReportStatus("Files.Status.PreviewFailed", error.Message);
+        }
+    }
+
+    /// <summary>
+    ///     Shows the level's placeholder when the row to select after Up is not shown, for example one the type filter
+    ///     hides, unless the person selected a row meanwhile.
+    /// </summary>
+    /// <param name="sender">The browser.</param>
+    /// <param name="node">The row that was not selected.</param>
+    private void OnSelectionMissed(object? sender, BrowseNode node)
+    {
+        if (!_disposed && _focused is null && _tree is { } tree && _navigation.Current is { } level)
+        {
+            _ = _preview.ShowLevelAsync(level, tree);
+        }
+    }
+
+    /// <summary>Reports a preview failure in the window status.</summary>
+    /// <param name="sender">The preview.</param>
+    /// <param name="error">The failure.</param>
+    private void OnPreviewFailed(object? sender, Exception error) =>
+        ReportStatus("Files.Status.PreviewFailed", error.Message);
+
+    /// <summary>Reports a settings failure in the window status.</summary>
+    /// <param name="sender">The browser.</param>
+    /// <param name="error">The failure.</param>
+    private void OnSettingsFailed(object? sender, Exception error)
+    {
+        System.Diagnostics.Trace.TraceError("Files view settings failed: {0}", error);
+        (_paneStatus ?? _status)?.SetStatusResource("Files.Status.SettingsFailed", error.Message);
+    }
+
+    /// <summary>Writes a message to the window status for this pane.</summary>
+    /// <param name="key">The catalog key.</param>
+    /// <param name="arguments">The message's values.</param>
+    private void ReportStatus(string key, params object?[] arguments)
+    {
+        if (!_disposed)
+        {
+            _status?.SetStatusResource(key, arguments);
+        }
+    }
+
+    /// <summary>Retires the listing, preview, browser and navigation; collected failures are rethrown together.</summary>
+    /// <returns>Completion after every collaborator was visited.</returns>
+    private async Task DisposeCoreAsync()
+    {
+        var cleanup = new FilesCleanup();
+        await cleanup.RunAsync(ResetExploreAsync);
+        _disposed = true;
+        _browser.FocusChanged -= OnFocusChanged;
+        _browser.Activated -= OnActivated;
+        _browser.Failed -= OnSettingsFailed;
+        _browser.SelectionMissed -= OnSelectionMissed;
+        _navigation.LevelChanged -= OnLevelChanged;
+        _navigation.IncludeSubfoldersChanged -= OnIncludeSubfoldersChanged;
+        _navigation.Opening -= OnOpening;
+        _preview.Failed -= OnPreviewFailed;
+        UnregisterPropertyChangedCallback(VisibilityProperty, _visibilityCallback);
+        await cleanup.RunAsync(() => _preview.DisposeAsync().AsTask());
+        await cleanup.RunAsync(() => _browser.DisposeAsync().AsTask());
+        cleanup.Run(() =>
+        {
+            _navigation.Dispose();
+            FilesWorkspace.Dispose();
+        });
+        cleanup.ThrowIfFailed("The Files view could not be retired.");
+    }
+}

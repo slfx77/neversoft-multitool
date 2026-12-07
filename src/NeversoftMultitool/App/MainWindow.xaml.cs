@@ -69,7 +69,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         Localization = new LocalizationController(DisplayLanguage);
         InitializeComponent();
         _workflowStatus = new WorkflowStatusController(
-            ["Textures", "RleBitmaps", "MeshConverter", "AudioConverter", "VideoConverter", "Levels",
+            ["Files", "Textures", "RleBitmaps", "MeshConverter", "AudioConverter", "VideoConverter", "Levels",
                 "ScriptDecompiler", "Archives", "Unpack", "HashReviewer"],
             DispatchStatus, PresentStatus, () => _windowLifetime?.IsClosing == true);
         _windowProgress = new WindowProgressController(action => DispatcherQueue.TryEnqueue(() => action()),
@@ -91,6 +91,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         UnpackTabContent.StatusAuthorityChanged = RefreshWorkflowStatus;
         HashReviewerTabContent.StatusAuthorityChanged = RefreshWorkflowStatus;
         TextureTabContent.ConfigureStatus(CreateWorkflowServices("Textures"));
+        FilesTabContent.ConfigureStatus(CreateWorkflowServices("Files"));
         RleBitmapTabContent.ConfigureStatus(CreateWorkflowServices("RleBitmaps"));
         AudioConverterTabContent.ConfigureStatus(CreateWorkflowServices("AudioConverter"));
         VideoConverterTabContent.ConfigureStatus(CreateWorkflowServices("VideoConverter"));
@@ -166,6 +167,10 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         VideoConverterTabContent.ConfigureThumbnailCache(_thumbnailCache);
         _exploreWorkspace = new ExploreWorkspace(this, NativeContentGrid, _thumbnailCache, new Dictionary<string, ExploreView>
         {
+            ["Files"] = new(FilesTabContent, FilesTabContent.LoadExploreFolderAsync,
+                FilesTabContent.LoadExploreArchiveAsync, FilesTabContent.ResetExploreAsync,
+                FilesTabContent.LoadExploreFolderAsync, FilesTabContent.LoadExploreArchiveAsync)
+                { BindStatus = FilesTabContent.ConfigureStatus },
             ["Textures"] = new(TextureTabContent, TextureTabContent.LoadExploreFolderAsync,
                 TextureTabContent.LoadExploreArchiveAsync, TextureTabContent.ResetExploreAsync,
                 TextureTabContent.LoadExploreFolderAsync, TextureTabContent.LoadExploreArchiveAsync)
@@ -221,6 +226,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         {
             await _exploreWorkspace.InitializeAsync();
             if (_windowLifetime?.IsClosing == true) { return; }
+            await FilesTabContent.InitializeBrowserAsync(Localization);
+            if (_windowLifetime?.IsClosing == true) { return; }
             await MeshConverterTabContent.InitializeBrowserAsync(Localization);
             if (_windowLifetime?.IsClosing == true) { return; }
             await LevelsTabContent.InitializeBrowserAsync(Localization);
@@ -261,6 +268,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         var workspaceDisposal = _exploreWorkspace?.DisposeAsync() ?? ValueTask.CompletedTask;
         var videoDisposal = VideoConverterTabContent.DisposeAsync();
         var textureDisposal = TextureTabContent.DisposeAsync();
+        var filesDisposal = FilesTabContent.DisposeAsync();
         var audioDisposal = AudioConverterTabContent.DisposeAsync();
         var bitmapDisposal = RleBitmapTabContent.DisposeAsync();
         var scriptDisposal = ScriptDecompilerTabContent.DisposeAsync();
@@ -310,6 +318,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         {
             failures.Add(exception);
         }
+        try { await filesDisposal; }
+        catch (Exception exception) { failures.Add(exception); }
         try { await scanDisposal; }
         catch (Exception exception) { failures.Add(exception); }
         try { await hashReviewerDisposal; }

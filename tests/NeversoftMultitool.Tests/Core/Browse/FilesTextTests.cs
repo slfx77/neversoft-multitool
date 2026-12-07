@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: 0BSD
+
+using System.Globalization;
+using NeversoftMultitool.Core.Browse;
+using NeversoftMultitool.Core.Settings;
+using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Localization;
+
+namespace NeversoftMultitool.Tests.Core.Browse;
+
+/// <summary>Every Files string comes from the catalog, and the texts Files shows read as intended in English.</summary>
+public sealed class FilesTextTests
+{
+    /// <summary>The keys the Files view's GUI code and XAML use, which the GUI-free test build cannot list itself.</summary>
+    private static readonly string[] ViewKeys =
+    [
+        "Explore.Files", "Files.Status.Count", "Files.Status.Filtered", "Files.Status.Listing",
+        "Files.Status.ListFailed", "Files.Status.PreviewFailed", "Files.Status.SettingsFailed",
+        "Files.Status.Opening", "Files.Status.OpenFailed", "Files.Reason.NotArchive", "Files.Reason.DiscImage",
+        "Files.Placeholder.Level", "Files.Placeholder.Item", "Files.Placeholder.None", "Files.Panel.Details",
+        "Files.Column.Type", "UI.FileName", "UI.Size", "UI.Folder", "UI.Properties"
+    ];
+
+    private static readonly IStringCatalog English = ExploreStrings.Create(CultureInfo.GetCultureInfo("en-US"));
+
+    [Fact]
+    public void EveryKeyResolves()
+    {
+        foreach (var key in FilesDisplayText.Keys.Concat(FilesDetailsDocument.Keys).Concat(ViewKeys))
+        {
+            Assert.NotEqual(key, English.GetString(key));
+        }
+    }
+
+    [Fact]
+    public void KindsReadAsNames()
+    {
+        Assert.Equal(["Folder", "Archive", "Container", "File", "Member"],
+            new[]
+            {
+                BrowseNodeKind.Folder, BrowseNodeKind.Archive, BrowseNodeKind.Container, BrowseNodeKind.File,
+                BrowseNodeKind.Member
+            }.Select(static kind => FilesDisplayText.Kind(kind).Resolve(English)));
+    }
+
+    /// <summary>Several media read as one list in a fixed order; none gives no text.</summary>
+    [Fact]
+    public void MediaReadAsOneList()
+    {
+        Assert.Equal("Model, Texture",
+            FilesDisplayText.Media(BrowseMedia.Texture | BrowseMedia.Model)!.Resolve(English));
+        Assert.Equal("Image", FilesDisplayText.Media(BrowseMedia.Bitmap)!.Resolve(English));
+        Assert.Null(FilesDisplayText.Media(BrowseMedia.None));
+    }
+
+    /// <summary>The Type column shows the media, or the kind when the name claims none; a folder is always "Folder".</summary>
+    [Fact]
+    public async Task TypeColumnShowsMediaOrKind()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var folder = BrowseTestFolder.Create(BrowseTestFolder.Standard);
+        await using var tree = await folder.LoadFolderTreeAsync(BrowseClassifierTests.WithTextureRule, token);
+        Assert.Equal("Model, Texture", FilesDisplayText.Type(tree.Find("Psx/Ps1/bits.psx")!).Resolve(English));
+        Assert.Equal("Archive", FilesDisplayText.Type(tree.Find("Archives/CD.WAD")!).Resolve(English));
+        Assert.Equal("File", FilesDisplayText.Type(tree.Find("readme.txt")!).Resolve(English));
+        Assert.Equal("Folder", FilesDisplayText.Type(tree.Find("Psx")!).Resolve(English));
+    }
+
+    [Fact]
+    public void SizesReadInBytesThenUnits()
+    {
+        Assert.Equal("512 bytes", FilesDisplayText.Size(512)!.Resolve(English));
+        Assert.Equal("1,023 bytes", FilesDisplayText.Size(1023)!.Resolve(English));
+        Assert.Equal("2.0 KB", FilesDisplayText.Size(2048)!.Resolve(English));
+        Assert.Equal("5.0 MB", FilesDisplayText.Size(5L * 1024 * 1024)!.Resolve(English));
+        Assert.Equal("3.00 GB", FilesDisplayText.Size(3L * 1024 * 1024 * 1024)!.Resolve(English));
+        Assert.Null(FilesDisplayText.Size(null));
+        Assert.Null(FilesDisplayText.Size(-1));
+    }
+
+    /// <summary>A file's details: name, path from the source root, kind, media and size.</summary>
+    [Fact]
+    public async Task FileDetailsListItsFacts()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var folder = BrowseTestFolder.Create(BrowseTestFolder.Standard);
+        await using var tree = await folder.LoadFolderTreeAsync(token);
+        var document = FilesDetailsDocument.Create(tree.Find("Psx/Ps1/bits.psx")!, tree.Snapshot.Source,
+            tree.Snapshot.Generation);
+        Assert.Equal("bits.psx", document.Title.Resolve(English));
+        Assert.Equal(
+            [
+                ("Name", "bits.psx"), ("Path", folder.Name + "/Psx/Ps1/bits.psx"), ("Kind", "File"),
+                ("Media", "Model"), ("Size", "5 bytes")
+            ],
+            document.Facts.Select(static fact => (fact.Name.Resolve(English), fact.Value.Resolve(English))));
+    }
+
+    /// <summary>A loaded level's details also say how many items it holds; a folder has no media or size.</summary>
+    [Fact]
+    public async Task LevelDetailsCountItsItems()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var folder = BrowseTestFolder.Create(BrowseTestFolder.Standard);
+        await using var tree = await folder.LoadFolderTreeAsync(token);
+        var document = FilesDetailsDocument.Create(tree.Find("Psx/Ps1")!, tree.Snapshot.Source,
+            tree.Snapshot.Generation);
+        Assert.Equal(
+            [("Name", "Ps1"), ("Path", folder.Name + "/Psx/Ps1"), ("Kind", "Folder"), ("Contains", "3 items")],
+            document.Facts.Select(static fact => (fact.Name.Resolve(English), fact.Value.Resolve(English))));
+        Assert.Equal(folder.Name, FilesDetailsDocument.PathOf(tree.Root));
+    }
+
+    /// <summary>The status line, placeholder and failure texts format their arguments.</summary>
+    [Fact]
+    public void ViewTextsFormatTheirArguments()
+    {
+        Assert.Equal("1,234 items", English.Format("Files.Status.Count", 1234));
+        Assert.Equal("2 of 9 items", English.Format("Files.Status.Filtered", 2, 9));
+        Assert.Equal("Listing Sample...", English.Format("Files.Status.Listing", "Sample"));
+        Assert.Equal("Ps1: 3 items", English.Format("Files.Placeholder.Level", "Ps1", 3));
+        Assert.Equal("bits.psx: Model", English.Format("Files.Placeholder.Item", "bits.psx", "Model"));
+        Assert.Equal("Files", English.GetString("Explore.Files"));
+    }
+
+    /// <summary>Opening an archive names it, then the nested archive being opened; a failed open says why.</summary>
+    [Fact]
+    public void ArchiveOpenTextsFormatTheirArguments()
+    {
+        Assert.Equal("Opening CD.WAD...", English.Format("Files.Status.Opening", "CD.WAD"));
+        Assert.Equal("Opening CD.WAD::pre/Ap.pre...", English.Format("Files.Status.Opening", "CD.WAD::pre/Ap.pre"));
+        Assert.Equal("CD.WAD could not be opened: it is not an archive this tool can open",
+            DocumentText.Resource("Files.Status.OpenFailed", "CD.WAD", BrowseTree.NotAnArchive).Resolve(English));
+    }
+
+    /// <summary>An archive name that did not open is a file whose details say why.</summary>
+    [Fact]
+    public async Task FailedArchiveDetailsSayWhy()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var folder = BrowseTestFolder.Create(BrowseTestFolder.Standard);
+        await using var tree = await folder.LoadFolderTreeAsync(token);
+        var wad = tree.Find("Archives/CD.WAD")!;
+        await tree.EnterArchiveAsync(wad, null, token);
+        var document = FilesDetailsDocument.Create(wad, tree.Snapshot.Source, tree.Snapshot.Generation);
+        Assert.Equal(
+            [
+                ("Name", "CD.WAD"), ("Path", folder.Name + "/Archives/CD.WAD"), ("Kind", "File"),
+                ("Size", "4 bytes"), ("Not opened", "it is not an archive this tool can open")
+            ],
+            document.Facts.Select(static fact => (fact.Name.Resolve(English), fact.Value.Resolve(English))));
+    }
+
+    /// <summary>A texture whose archive name did not open shows no failure: it is still the texture it was.</summary>
+    [Fact]
+    public async Task MediaFileThatDidNotOpenShowsNoFailure()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var folder = BrowseTestFolder.Create(BrowseTestFolder.Standard);
+        await using var tree = await folder.LoadFolderTreeAsync(new BrowseClassifier([
+            static name => name.EndsWith(".wad", StringComparison.OrdinalIgnoreCase) ? BrowseMedia.Texture : BrowseMedia.None
+        ]), token);
+        var wad = tree.Find("Archives/CD.WAD")!;
+        await tree.EnterArchiveAsync(wad, null, token);
+        Assert.Equal(BrowseChildState.Failed, wad.ChildState);
+        var document = FilesDetailsDocument.Create(wad, tree.Snapshot.Source, tree.Snapshot.Generation);
+        Assert.DoesNotContain("Not opened", document.Facts.Select(static fact => fact.Name.Resolve(English)));
+    }
+
+    /// <summary>A disc image says where it can be read instead of claiming the tool cannot open it.</summary>
+    [Fact]
+    public void DiscImageReasonPointsToArchiveExtractor()
+    {
+        Assert.Equal("GAME.ISO could not be opened: disc images open in Archive Extractor under Tools, not yet in Files",
+            DocumentText.Resource("Files.Status.OpenFailed", "GAME.ISO", BrowseTree.DiscImageNotListed)
+                .Resolve(English));
+    }
+
+    /// <summary>Two rows with one name get different automation identifiers, from their paths.</summary>
+    [Fact]
+    public async Task RowsWithOneNameHaveDistinctAutomationIds()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var folder = BrowseTestFolder.Create(("Psx/Ps1/bits.psx", 5), ("Psx/Xbox/bits.psx", 5));
+        await using var tree = await folder.LoadFolderTreeAsync(token);
+        Assert.Equal("Files.Item.Psx/Ps1/bits.psx", FilesDisplayText.ItemAutomationId(tree.Find("Psx/Ps1/bits.psx")!));
+        Assert.Equal("Files.Item.Psx/Xbox/bits.psx",
+            FilesDisplayText.ItemAutomationId(tree.Find("Psx/Xbox/bits.psx")!));
+    }
+}
