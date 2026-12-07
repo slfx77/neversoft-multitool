@@ -48,13 +48,13 @@ internal sealed class PsxRestTextureWibble
     /// <summary>Evaluates every wibbled face of the drawn meshes at clock zero.</summary>
     /// <param name="document">The parser's output, whose textures give each face's window.</param>
     /// <param name="file">The parsed PlayStation file the document was emitted from.</param>
-    /// <param name="lowerDetail">Meshes that are never drawn.</param>
+    /// <param name="notDrawn">Meshes that are not drawn: lower levels of detail and the parts the writer leaves out.</param>
     /// <param name="sineGate">The gate the writer emitted the document with, the import's profile's.</param>
     /// <param name="wibbles">The time-zero coordinates of every wibbled triangle.</param>
     /// <param name="reason">Why the rest picture cannot be given exactly.</param>
     /// <param name="token">Cancels between meshes and faces.</param>
     /// <returns>Whether every wibbled face was evaluated.</returns>
-    internal static bool TryCreate(ModelDocument document, PsxMeshFile file, IReadOnlySet<int> lowerDetail, int? sineGate,
+    internal static bool TryCreate(ModelDocument document, PsxMeshFile file, IReadOnlySet<int> notDrawn, int? sineGate,
         [NotNullWhen(true)] out PsxRestTextureWibble? wibbles, out string? reason, CancellationToken token)
     {
         wibbles = null;
@@ -71,7 +71,7 @@ internal sealed class PsxRestTextureWibble
         for (var meshIndex = 0; meshIndex < file.Meshes.Count; meshIndex++)
         {
             token.ThrowIfCancellationRequested();
-            if (lowerDetail.Contains(meshIndex))
+            if (notDrawn.Contains(meshIndex))
             {
                 continue;
             }

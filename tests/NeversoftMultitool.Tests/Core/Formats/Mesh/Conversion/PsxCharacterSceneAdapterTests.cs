@@ -23,7 +23,7 @@ public sealed class PsxCharacterSceneAdapterTests(TestPaths paths)
     {
         var document = Parse(SpiderMan, stem, out var path);
         var token = TestContext.Current.CancellationToken;
-        Assert.True(PsxCharacterSceneAdapter.TryAdaptRest(document, path, out var scene, out var reason, token), reason);
+        Assert.True(PsxCharacterSceneAdapter.TryAdaptRest(document, path, Path.GetFileName(path), out var scene, out var reason, token), reason);
 
         var skeleton = Assert.Single(document.Skeletons);
         var skin = Assert.Single(scene.Skins);
@@ -41,7 +41,6 @@ public sealed class PsxCharacterSceneAdapterTests(TestPaths paths)
                 part.SkinInfluences.JointIndices.Where((_, i) => i % part.SkinInfluences.InfluencesPerVertex == 0));
         }
         Assert.Equal(document.Textures.Count, scene.Images.Count);
-        Assert.All(scene.Materials, material => Assert.False(material.Unlit));
         Assert.All(scene.Samplers, sampler => Assert.Equal(SceneTextureFilter.Nearest, sampler.MagFilter));
 
         var evaluator = ScenePoseEvaluator.CreateRetainingSourceMaterials(scene, token);
@@ -50,34 +49,146 @@ public sealed class PsxCharacterSceneAdapterTests(TestPaths paths)
         Assert.NotNull(ScenePoseBounds.Measure(pose, token));
     }
 
-    /// <summary>A part that adds or subtracts its face is refused, naming each equation the stock scene cannot draw.</summary>
+    /// <summary>
+    ///     The final's character viewer lights a figure only when one of its faces is lit. These figures have such faces,
+    ///     so they keep their light.
+    /// </summary>
+    [Theory]
+    [InlineData("blackcat")]
+    [InlineData("carnage")]
+    public void AFigureWithALitFaceKeepsItsLight(string stem)
+    {
+        var document = Parse(SpiderMan, stem, out var path);
+        var token = TestContext.Current.CancellationToken;
+        var native = Assert.IsType<PsxNativeSource>(document.NativeSource);
+        Assert.True(native.SpiderManShell is { ViewerLightsOnlyFiguresWithALitFace: true },
+            "The final's shell.bin carries the viewer's lit-face rule.");
+        Assert.True(PsxCharacterSceneAdapter.HasALitFace(native.File));
+        Assert.False(PsxCharacterSceneAdapter.DrawsUnlit(native, Path.GetFileName(path)));
+
+        Assert.True(PsxCharacterSceneAdapter.TryAdaptRest(document, path, Path.GetFileName(path), out var scene, out var reason, token), reason);
+        Assert.All(scene.Materials, material => Assert.False(material.Unlit));
+    }
+
+    /// <summary>
+    ///     A figure without a lit face, lower levels of detail included, is drawn at its stored colours, as the final's
+    ///     viewer draws it: without the item light and flags 0x480, ProcessPolys draws each of its faces unlit.
+    /// </summary>
+    [Theory]
+    // henchman, henchngt, thug and lizman also hold lower levels of detail, which the walk reads too.
+    [InlineData("henchman")]
+    [InlineData("henchngt")]
+    [InlineData("thug")]
+    [InlineData("police")]
+    [InlineData("swat")]
+    [InlineData("lizman")]
+    public void AFigureWithoutALitFaceIsDrawnUnlit(string stem)
+    {
+        var document = Parse(SpiderMan, stem, out var path);
+        var token = TestContext.Current.CancellationToken;
+        var native = Assert.IsType<PsxNativeSource>(document.NativeSource);
+        Assert.True(native.SpiderManShell is { ViewerLightsOnlyFiguresWithALitFace: true },
+            "The final's shell.bin carries the viewer's lit-face rule.");
+        Assert.False(PsxCharacterSceneAdapter.HasALitFace(native.File));
+        Assert.True(PsxCharacterSceneAdapter.DrawsUnlit(native, Path.GetFileName(path)));
+
+        Assert.True(PsxCharacterSceneAdapter.TryAdaptRest(document, path, Path.GetFileName(path), out var scene, out var reason, token), reason);
+        Assert.NotEmpty(scene.Materials);
+        Assert.All(scene.Materials, material => Assert.True(material.Unlit));
+    }
+
+    /// <summary>
+    ///     The file alone cannot prove that a figure is drawn unlit, so without the shell's rule the same figure keeps its
+    ///     light; so does the skater route, which builds through <see cref="PsxCharacterSceneAdapter.TryBuild" />.
+    /// </summary>
+    [Fact]
+    public void AFigureKeepsItsLightWhereTheBuildDoesNotProveTheRule()
+    {
+        var parsed = Parse(SpiderMan, "henchman", out var path);
+        var token = TestContext.Current.CancellationToken;
+        var document = WithoutTheShell(parsed);
+        var native = Assert.IsType<PsxNativeSource>(document.NativeSource);
+        Assert.Null(native.SpiderManShell);
+        Assert.False(PsxCharacterSceneAdapter.HasALitFace(native.File));
+        Assert.False(PsxCharacterSceneAdapter.DrawsUnlit(native, Path.GetFileName(path)));
+
+        Assert.True(PsxCharacterSceneAdapter.TryAdaptRest(document, path, Path.GetFileName(path), out var scene, out var reason, token), reason);
+        Assert.All(scene.Materials, material => Assert.False(material.Unlit));
+
+        var withShell = Assert.IsType<PsxNativeSource>(parsed.NativeSource);
+        Assert.True(PsxCharacterSceneAdapter.DrawsUnlit(withShell, Path.GetFileName(path)));
+        Assert.True(PsxCharacterSceneAdapter.TryBuild(parsed, withShell, path, withClips: false, out var built, out reason,
+            token), reason);
+        Assert.All(built.Materials, material => Assert.False(material.Unlit));
+    }
+
+    /// <summary>
+    ///     Enter Electro's viewer lights the mercenary whatever its faces: after the lit-face walk its type switch sets
+    ///     flags 0x480 for type 334 with no test (final: shell.bin 0x372C-0x374C). mercthug has no lit face and keeps
+    ///     its light; the build's other figures without a lit face are drawn unlit.
+    /// </summary>
+    /// <param name="stem">The model file's name without extension.</param>
+    /// <param name="unlit">Whether the figure is drawn without light.</param>
+    [Theory]
+    [InlineData("mercthug", false)]
+    [InlineData("hostage", true)]
+    [InlineData("thug", true)]
+    [InlineData("lizman", true)]
+    public void EnterElectroLightsTheMercenaryWhateverItsFaces(string stem, bool unlit)
+    {
+        var document = Parse(SpiderMan2, stem, out var path);
+        var native = Assert.IsType<PsxNativeSource>(document.NativeSource);
+        var shell = native.SpiderManShell;
+        Assert.NotNull(shell);
+        Assert.True(shell.ViewerLightsOnlyFiguresWithALitFace, "Enter Electro's shell.bin carries the viewer's lit-face rule.");
+        Assert.Equal(new[] { 334 }, shell.ViewerAlwaysLitTypes);
+        Assert.False(PsxCharacterSceneAdapter.HasALitFace(native.File));
+
+        Assert.Equal(unlit, PsxCharacterSceneAdapter.DrawsUnlit(native, Path.GetFileName(path)));
+    }
+
+    /// <summary>
+    ///     A part that adds or takes away its face draws by its equation: rate 1 adds the face at weight 1, rate 2 takes
+    ///     it away at weight 1, and each such material is drawn with display-domain blending.
+    /// </summary>
     /// <remarks>
-    ///     chopper also holds rate-0 textures with solid and STP texels and untextured rate-0 faces, which are drawn;
-    ///     torch and fire also hold texture wibbles, which do not decide the reason.
+    ///     Besides the key, the textures of these faces hold only STP texels (chopper's slot 18, torch's slot 5, fire's
+    ///     slots 0 and 1, each 64 by 64 texels), so each draws in one blended pass. chopper also holds rate-0 textures
+    ///     with solid and STP texels and untextured rate-0 faces; torch and fire also hold texture wibbles, which show
+    ///     their clock-zero texels at rest.
     /// </remarks>
     [Theory]
     [InlineData("chopper", new[] { 1 })]
     [InlineData("torch", new[] { 1 })]
     [InlineData("fire", new[] { 1, 2 })]
-    public void AddingOrSubtractingTheFaceIsRefusedByEquation(string stem, int[] rates)
+    public void AddingOrSubtractingTheFaceIsDrawnByItsEquation(string stem, int[] rates)
     {
         var document = Parse(SpiderMan, stem, out var path);
-        Assert.False(PsxCharacterSceneAdapter.TryAdaptRest(document, path, out var scene, out var reason,
-            TestContext.Current.CancellationToken));
-        Assert.Null(scene);
-        Assert.NotNull(reason);
+        var token = TestContext.Current.CancellationToken;
+        Assert.True(PsxCharacterSceneAdapter.TryAdaptRest(document, path, Path.GetFileName(path), out var scene, out var reason, token), reason);
+
+        var drawn = scene.Meshes.SelectMany(static mesh => mesh.Primitives)
+            .Select(static primitive => primitive.MaterialIndex).OfType<int>().ToHashSet();
+        var displayBlends = PsxCharacterSceneAdapter.DisplayBlendMaterials(scene);
         for (var rate = 1; rate <= 3; rate++)
         {
+            var mode = rate == 2 ? SceneAlphaMode.Subtractive : SceneAlphaMode.Additive;
+            var weight = rate == 3 ? .25f : 1f;
+            var equation = drawn.Where(i => scene.Materials[i].AlphaMode == mode && scene.Materials[i].BaseColor.W == weight)
+                .ToArray();
             if (rates.Contains(rate))
             {
-                Assert.Contains($"ABR {rate} (", reason, StringComparison.Ordinal);
+                Assert.Contains(document.Materials, material => material.PsxBlend?.Rate == rate);
+                Assert.NotEmpty(equation);
+                Assert.All(equation, material => Assert.Contains(material, displayBlends));
             }
             else
             {
-                Assert.DoesNotContain($"ABR {rate}", reason, StringComparison.Ordinal);
+                Assert.Empty(equation);
             }
         }
-        Assert.DoesNotContain("wibble", reason, StringComparison.OrdinalIgnoreCase);
+        Assert.All(drawn.Where(i => scene.Materials[i].AlphaMode is SceneAlphaMode.Blend or SceneAlphaMode.Additive or
+            SceneAlphaMode.Subtractive), material => Assert.Contains(material, displayBlends));
     }
 
     /// <summary>
@@ -102,7 +213,7 @@ public sealed class PsxCharacterSceneAdapterTests(TestPaths paths)
             face.TextureWibble is { } wibble && wibble.ZeroAmplitudes(gate).ZeroU &&
             wibble.Vertices.Any(corner => corner.UAmplitudePhase >> 4 is > 0 and < 6));
 
-        Assert.True(PsxCharacterSceneAdapter.TryAdaptRest(document, path, out var scene, out var reason, token), reason);
+        Assert.True(PsxCharacterSceneAdapter.TryAdaptRest(document, path, Path.GetFileName(path), out var scene, out var reason, token), reason);
         foreach (var (part, copy) in source.Primitives.Zip(Assert.Single(scene.Meshes).Primitives))
         {
             Assert.Equal(part.Vertices.Select(vertex => vertex.TexCoord), copy.Vertices.Select(vertex => vertex.TexCoord));
@@ -118,7 +229,7 @@ public sealed class PsxCharacterSceneAdapterTests(TestPaths paths)
     public void AStaticModelIsNotACharacter()
     {
         var document = Parse(SpiderMan, "goldfish", out var path);
-        Assert.False(PsxCharacterSceneAdapter.TryAdaptRest(document, path, out _, out var reason,
+        Assert.False(PsxCharacterSceneAdapter.TryAdaptRest(document, path, Path.GetFileName(path), out _, out var reason,
             TestContext.Current.CancellationToken));
         Assert.Contains("one hierarchy of parts", reason, StringComparison.Ordinal);
     }
@@ -134,5 +245,27 @@ public sealed class PsxCharacterSceneAdapterTests(TestPaths paths)
             Source = source, FileName = source.EntryName, OutputStem = stem, SourceKind = ModelSourceKind.Psx,
             CancellationToken = TestContext.Current.CancellationToken
         });
+    }
+
+    /// <summary>The same document whose native source carries no shell.bin tables, as a build without them parses.</summary>
+    private static NmtModelDocument WithoutTheShell(NmtModelDocument document)
+    {
+        var native = Assert.IsType<PsxNativeSource>(document.NativeSource);
+        var copy = new NmtModelDocument
+        {
+            Name = document.Name, PreserveVertexNormals = document.PreserveVertexNormals, SourceKind = document.SourceKind,
+            NativeSource = native with { SpiderManShell = null }, TriangleCount = document.TriangleCount
+        };
+        copy.Scenes.AddRange(document.Scenes);
+        copy.Nodes.AddRange(document.Nodes);
+        copy.Meshes.AddRange(document.Meshes);
+        copy.Skeletons.AddRange(document.Skeletons);
+        copy.PerspectiveCameras.AddRange(document.PerspectiveCameras);
+        copy.Animations.AddRange(document.Animations);
+        copy.Materials.AddRange(document.Materials);
+        copy.Textures.AddRange(document.Textures);
+        copy.NativeMetadata.AddRange(document.NativeMetadata);
+        copy.VisibilityGroups.AddRange(document.VisibilityGroups);
+        return copy;
     }
 }

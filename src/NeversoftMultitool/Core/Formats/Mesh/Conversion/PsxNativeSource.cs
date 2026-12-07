@@ -17,4 +17,18 @@ public sealed record PsxNativeSource(
     ///     writer.
     /// </summary>
     internal PsxEngineProfile EngineProfile { get; init; } = PsxEngineProfile.Unknown;
+
+    /// <summary>
+    ///     The main-menu and character-viewer tables of the Spider-Man shell.bin beside the file, read once for the
+    ///     import, or null when there is no such file, it holds neither table, or no table can apply to the file
+    ///     (<see cref="PsxSpiderManShell.TryReadFor" />).
+    /// </summary>
+    internal PsxSpiderManShell? SpiderManShell { get; init; }
+
+    /// <summary>
+    ///     The objects of a character the writer left out of the document
+    ///     (<see cref="PsxCharacterUndrawnObjects.Find" />): parts hidden by the visibility choices, spline controller
+    ///     boxes and, without a clip, the tip a clip places. Empty for a file that is not emitted as one character.
+    /// </summary>
+    internal IReadOnlySet<int> UndrawnObjectIndices { get; init; } = new HashSet<int>();
 }

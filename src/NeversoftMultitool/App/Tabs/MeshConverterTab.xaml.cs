@@ -1500,27 +1500,12 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             return;
         }
 
-        var isEnabled = toggle.IsChecked == true;
-        if (isEnabled && group.ExclusiveSetId is { } exclusiveSetId)
+        if (!MeshConverterTabVisibilitySections.ApplyToggle(
+                VisibilityGroupsList, group, toggle.IsChecked == true, _visibilityOverrides))
         {
-            foreach (var sibling in VisibilityGroupsList.Children.OfType<CheckBox>())
-            {
-                if (ReferenceEquals(sibling, toggle)
-                    || sibling.Tag is not ModelVisibilityGroup siblingGroup
-                    || !string.Equals(
-                        siblingGroup.ExclusiveSetId,
-                        exclusiveSetId,
-                        StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                sibling.IsChecked = false;
-                _visibilityOverrides[siblingGroup.Id] = false;
-            }
+            return;
         }
 
-        _visibilityOverrides[group.Id] = isEnabled;
         await ReloadPreviewForVisibilityAsync(entry);
     }
 

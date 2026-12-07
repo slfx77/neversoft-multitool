@@ -7,7 +7,7 @@ using ModelDocument = NeversoftMultitool.Core.Formats.Mesh.Conversion.ModelDocum
 
 namespace NeversoftMultitool;
 
-/// <summary>Prepares one picture of a PlayStation character in the pose its parts are stored in.</summary>
+/// <summary>Prepares one picture of a PlayStation character, at rest or posed by the clip it stands in.</summary>
 internal static class PsxCharacterPreview
 {
     /// <summary>A character file that is not a skater with a character-select clip of its own.</summary>
@@ -15,20 +15,25 @@ internal static class PsxCharacterPreview
         entry is { IsPsx: true, PsxIsSuperModel: true } && !PsxSkaterPreview.IsCandidate(entry);
 
     internal static MeshPreviewResult? PrepareRest(ModelDocument document, string identity,
-        string format, out string? reason, CancellationToken token)
+        MeshFileEntry entry, out string? reason, CancellationToken token)
     {
-        if (!PsxCharacterSceneAdapter.TryAdaptRest(document, identity, out var scene, out reason, token))
+        if (!PsxCharacterSceneAdapter.TryAdaptRest(document, identity, entry.FileName, out var scene, out reason, token))
         {
             return null;
         }
 
         var blends = PsxCharacterSceneAdapter.DisplayBlendMaterials(scene);
+        var figure = document.NativeSource is PsxNativeSource native &&
+            PsxCharacterSubject.IsFigure(native, entry.FileName, entry.PsxCharacterBio is not null);
         return new MeshPreviewResult(null, document.TriangleCount, document.VisibilityGroups.ToArray(), null,
-            $"{format} | {document.TriangleCount:N0} triangles")
+            $"{entry.FormatDisplay} | {document.TriangleCount:N0} triangles")
         {
             SharedScene = scene,
             SourceDocument = document,
             HasPsxRestCharacter = true,
+            HasPsxFigure = figure,
+            // A prop is pictured from its front; one whose faces all turn the other way, from behind.
+            PsxPropShowsOnlyItsBack = !figure && PsxPropFront.ShowsOnlyItsBack(document),
             // A tile is lit like a portrait over an opaque backdrop, and a blending scene is drawn opaque.
             MatteStillPictures = true,
             DisplayBlends = blends.Length == 0 ? null : new NativeSceneDisplayBlends(scene, scene.DefaultSceneIndex, blends)

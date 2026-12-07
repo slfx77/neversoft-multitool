@@ -35,7 +35,15 @@ public sealed record ModelVisibilityGroup
     /// <summary>
     ///     Stable identifier shared by choices which cannot be enabled at the
     ///     same time. Null means this Boolean group is independent. The
-    ///     default geometry is represented by every choice in a set being off.
+    ///     default geometry is represented by every choice in a set being off,
+    ///     unless <see cref="ExclusiveSetNeedsOne" /> is set.
     /// </summary>
     public string? ExclusiveSetId { get; init; }
+
+    /// <summary>
+    ///     True when exactly one choice of this group's exclusive set is on:
+    ///     the source never shows none, so turning every choice off is not a
+    ///     state and the set's default choice stands in.
+    /// </summary>
+    public bool ExclusiveSetNeedsOne { get; init; }
 }

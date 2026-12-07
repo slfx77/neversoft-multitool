@@ -81,6 +81,8 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
         OpeningParkCamera = preparedPreview?.OpeningParkCamera;
         HasPsxCharacterSelectPose = preparedPreview is { HasPsxCharacterSelectPose: true } && preparedPreview.CanCaptureRosterPose(document, state);
         HasPsxRestCharacter = preparedPreview is { HasPsxRestCharacter: true } && ReferenceEquals(document, preparedPreview.SharedScene);
+        DefaultAzimuth = HasPsxRestCharacter && preparedPreview is { PsxPropShowsOnlyItsBack: true }
+            ? PsxPropFront.BackAzimuth : null;
         _inputs = new MediaInputOwner(acquireSourceLease() ??
             throw new InvalidOperationException("The original PNG capture source supplied no lease."));
     }
@@ -114,6 +116,12 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
 
     /// <summary>Gets whether this is a PlayStation character pictured at rest, whose materials keep their packet gain.</summary>
     internal bool HasPsxRestCharacter { get; }
+
+    /// <summary>
+    ///     Gets the orbit angle a picture takes when none is asked for, or null for the usual front: a PlayStation prop
+    ///     whose faces show only from behind is pictured from there.
+    /// </summary>
+    internal float? DefaultAzimuth { get; }
     /// <summary>Original cartridge face points measured on the captured full-body pose.</summary>
     internal GbaSkaterPortrait? GbaPortrait { get; init; }
     internal NdsSkaterPortrait? NdsPortrait { get; init; }
