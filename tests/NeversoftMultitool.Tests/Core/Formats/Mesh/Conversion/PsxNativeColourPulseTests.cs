@@ -18,7 +18,10 @@ public sealed class PsxNativeColourPulseTests
     private static readonly Vector4 Green = new(0, 1, 0, 1);
     private static readonly Vector4 Blue = new(0, 0, 1, 1);
 
-    /// <summary>The initial key is green, already ten frames into its twenty-frame interval.</summary>
+    /// <summary>
+    ///     The initial key is green, already ten frames into its twenty-frame interval. The expected colours are
+    ///     display-domain lerps of the keys, linearized, as every consumer draws a v6 channel.
+    /// </summary>
     [Theory]
     [InlineData(0, 0, .5f, .5f)]
     [InlineData(10, 0, 0, 1)]
@@ -30,7 +33,7 @@ public sealed class PsxNativeColourPulseTests
     {
         var channel = Channel([Red, Green, Blue], [30, 20, 10], key: 1, accumulator: 10);
         var pulses = Read(Fixture([channel], [1, 0, 1]));
-        AssertNear(new Vector4(r, g, b, 1), pulses.Sample(1, frame / 60.0, Vector4.Zero));
+        AssertNear(Linear(r, g, b), pulses.Sample(1, frame / 60.0, Vector4.Zero));
     }
 
     /// <summary>
@@ -42,8 +45,28 @@ public sealed class PsxNativeColourPulseTests
     {
         var channel = Channel([Red, Green, Blue], [30, 0, 10], key: 1, accumulator: 7);
         var pulses = Read(Fixture([channel], [1, 0, 1]));
-        AssertNear(new Vector4(.7f, 0, .3f, 1), pulses.Sample(1, 1234, Vector4.Zero));
-        AssertNear(new Vector4(.7f, 0, .3f, 1), pulses.Sample(1, 0, Vector4.Zero));
+        AssertNear(Linear(.7f, 0, .3f), pulses.Sample(1, 1234, Vector4.Zero));
+        AssertNear(Linear(.7f, 0, .3f), pulses.Sample(1, 0, Vector4.Zero));
+    }
+
+    /// <summary>
+    ///     Spider-Man PC lerps the key bytes before its gamma table (SpideyPC.exe 0x00476790). One frame into a
+    ///     three-frame interval from red to blue that is the byte colour (170, 0, 85), and the sample is that colour
+    ///     linearized, (0.402, 0, 0.091), not the (0.667, 0, 0.333) a lerp of the linear keys gives. Two keys of a
+    ///     dim colour, (200, 160, 120) to (190, 170, 110), follow the same rule.
+    /// </summary>
+    [Fact]
+    public void MidIntervalSampleIsTheDisplayDomainLerpOfTheKeys()
+    {
+        var dimFrom = Linear(200f / 255, 160f / 255, 120f / 255);
+        var dimTo = Linear(190f / 255, 170f / 255, 110f / 255);
+        var pulses = Read(Fixture([Channel([Red, Blue], [3, 3]), Channel([dimFrom, dimTo], [3, 3])], [1, 0, 2]));
+
+        var sample = pulses.Sample(1, 1 / 60.0, Vector4.Zero);
+
+        AssertNear(Linear(170f / 255, 0, 85f / 255), sample);
+        Assert.True(Vector4.Distance(Vector4.Lerp(Red, Blue, 1f / 3), sample) > .3f);
+        AssertNear(Linear(590f / 3 / 255, 490f / 3 / 255, 350f / 3 / 255), pulses.Sample(2, 1 / 60.0, Vector4.Zero));
     }
 
     /// <summary>A channel whose intervals are all zero (a hang in the engine) holds its initial key without dividing by zero.</summary>
@@ -63,7 +86,7 @@ public sealed class PsxNativeColourPulseTests
         Assert.Equal(1u, PsxNativeColourPulse.FrameAtTime(1.01 / 60));
         Assert.Equal(30u, PsxNativeColourPulse.FrameAtTime((PsxNativeColourPulse.FramePeriod + 30.0) / 60));
         var pulses = Read(Fixture([Channel([Red, Blue], [45, 15])], [1, 0, 1]));
-        AssertNear(new Vector4(1f / 3, 0, 2f / 3, 1),
+        AssertNear(Linear(1f / 3, 0, 2f / 3),
             pulses.Sample(1, (PsxNativeColourPulse.FramePeriod + 30.0) / 60, Vector4.Zero));
     }
 
@@ -94,15 +117,15 @@ public sealed class PsxNativeColourPulseTests
         Assert.Equal(PsxNativeColourPulse.Semantic, primitive.Attributes[1].Semantic);
         Assert.Equal(0, primitive.MaterialIndex);
         var pulses = Assert.IsType<PsxNativeColourPulse>(PsxNativeColourPulse.ReadScene(scene));
-        Assert.Equal(new Vector4(.5f, 0, .5f, 1), pulses.Sample(1, .5, Vector4.One));
-        Assert.Equal(new Vector4(.25f, .75f, 0, 1), pulses.Sample(2, .5, Vector4.One));
+        AssertNear(Linear(.5f, 0, .5f), pulses.Sample(1, .5, Vector4.One));
+        AssertNear(Linear(.25f, .75f, 0), pulses.Sample(2, .5, Vector4.One));
         Assert.Equal(new Vector4(.2f, .3f, .4f, .5f), pulses.Sample(0, .5, new Vector4(.2f, .3f, .4f, .5f)));
 
         firstKeys[0] = Vector4.Zero;
         firstIntervals[0] = 0;
         original.Vertices[0] = original.Vertices[0] with { ColourPulseChannel = 255 };
         source.NativeMetadata.Clear();
-        Assert.Equal(Red, pulses.Sample(1, 0, Vector4.Zero));
+        AssertNear(Red, pulses.Sample(1, 0, Vector4.Zero));
         Assert.Equal((byte)1, primitive.Attributes[1].GetTupleBytes(0)[0]);
         PsxV6StaticSceneAdapter.ValidateScene(scene, TestContext.Current.CancellationToken);
     }
@@ -132,7 +155,7 @@ public sealed class PsxNativeColourPulseTests
         var timeline = new SceneAnimationTimeline(scene, [new SceneAnimationTimelineClip(0, clip.DurationSeconds, true)], token);
         var layers = new SceneAnimationLayer[1];
         double[] times = [0, .5, 1, .25, (PsxNativeColourPulse.FramePeriod + 30.0) / 60];
-        Vector4[] colors = [Red, new(.5f, 0, .5f, 1), Blue, new(.75f, 0, .25f, 1), new(.5f, 0, .5f, 1)];
+        Vector4[] colors = [Red, Linear(.5f, 0, .5f), Blue, Linear(.75f, 0, .25f), Linear(.5f, 0, .5f)];
         for (var index = 0; index < times.Length; index++)
         {
             timeline.Sample(times[index], layers, token);
@@ -143,7 +166,7 @@ public sealed class PsxNativeColourPulseTests
         }
         // The clip's single-sample path is the one used by the native play/pause/seek control.
         evaluator.EvaluateClip(pose, 0, .5f, .5, token);
-        AssertNear(new Vector4(.5f, 0, .5f, 1), pulses.Sample(1, pose.PresentationTimeSeconds, Vector4.One));
+        AssertNear(Linear(.5f, 0, .5f), pulses.Sample(1, pose.PresentationTimeSeconds, Vector4.One));
         Assert.Equal(originalPositions, pose.GetWorldPositions(0).ToArray());
     }
 
@@ -228,6 +251,7 @@ public sealed class PsxNativeColourPulseTests
     [InlineData("nonfinite")]
     [InlineData("alpha")]
     [InlineData("packet-domain")]
+    [InlineData("linear-interpolation")]
     [InlineData("too-many-keys")]
     [InlineData("too-many-channels")]
     public void IncompleteOrUnsupportedPulseDomainsRemainRefused(string defect)
@@ -247,11 +271,16 @@ public sealed class PsxNativeColourPulseTests
             case "nonfinite": channel = Channel([new Vector4(float.NaN, 0, 0, 1)], [60]); break;
             case "alpha": channel = Channel([new Vector4(1, 0, 0, .5f)], [60]); break;
             case "packet-domain": channel = channel with { PacketKeys = [Blue, Red] }; break;
+            // A channel other consumers lerp linearly would disagree with this route's display-domain lerp.
+            case "linear-interpolation": channel = channel with { PortableDisplayInterpolation = false }; break;
             case "too-many-keys": channel = Channel(Enumerable.Repeat(Red, 257).ToArray(), new byte[257]); break;
             case "too-many-channels": source.NativeMetadata[0] = new PsxColourPulseTableMetadata(Enumerable.Repeat(channel, 256).ToArray()); break;
         }
-        if (defect is "short-intervals" or "nonfinite" or "alpha" or "packet-domain" or "too-many-keys")
+        if (defect is "short-intervals" or "nonfinite" or "alpha" or "packet-domain" or "linear-interpolation"
+            or "too-many-keys")
+        {
             source.NativeMetadata[0] = new PsxColourPulseTableMetadata([channel, Channel([Green, Red], [60, 60])]);
+        }
         Assert.False(PsxV6StaticSceneAdapter.TryAdaptForNativePreview(source, "fixture", out var scene,
             out var reason, TestContext.Current.CancellationToken));
         Assert.Null(scene);
@@ -304,8 +333,14 @@ public sealed class PsxNativeColourPulseTests
         Assert.Throws<OperationCanceledException>(() => PsxNativeColourPulse.TryReadSource(source, out _, out _, cancellation.Token));
     }
 
+    /// <summary>A v6 channel as the writer publishes it: identical packet and portable keys, display-interpolated.</summary>
     private static ModelColourPulseChannel Channel(IReadOnlyList<Vector4> keys, IReadOnlyList<byte> intervals,
-        byte key = 0, byte accumulator = 0) => new(keys, keys, intervals, key, accumulator);
+        byte key = 0, byte accumulator = 0) =>
+        new(keys, keys, intervals, key, accumulator, PortableDisplayInterpolation: true);
+
+    /// <summary>An opaque display-domain colour linearized with the writer's own transfer.</summary>
+    private static Vector4 Linear(float r, float g, float b) =>
+        PsxGeometryHelpers.DisplayRgbToLinear(new Vector4(r, g, b, 1));
 
     private static PsxNativeColourPulse Read(ModelDocument source)
     {

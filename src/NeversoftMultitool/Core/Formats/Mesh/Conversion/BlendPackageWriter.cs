@@ -391,7 +391,8 @@ internal static class BlendPackageWriter
             PortableKeys = channel.PortableKeys.Select(static key => new[] { key.X, key.Y, key.Z, key.W }).ToList(),
             Intervals = channel.Intervals.Select(static interval => (int)interval).ToList(),
             InitialKeyIndex = channel.InitialKeyIndex,
-            InitialAccumulator = channel.InitialAccumulator
+            InitialAccumulator = channel.InitialAccumulator,
+            PortableDisplayInterpolation = channel.PortableDisplayInterpolation
         };
         return true;
     }

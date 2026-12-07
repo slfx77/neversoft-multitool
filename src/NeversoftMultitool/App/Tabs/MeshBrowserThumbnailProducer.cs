@@ -38,7 +38,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     private const string StaticDffRecipe = "nmt-dff-native-static-single-morph-inactive-gs-declared-sampler-observed-companions-v2;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private const string Ps2SkinRestRecipe = "nmt-dff-ps2-skin-rest-gs-tex-d32-v3;portrait;studio;opaque";
     private const string Ps2SkaterIdleRecipe = "nmt-dff-ps2-skater-idle-0.8s-gs-tex-d32-v4;portrait;studio;opaque";
-    private const string StaticPsxRecipe = "nmt-psx-v6-native-static-source-unlit-display-modulation-opaque-mask-v2;static-prop-front:-Z;up:+Y;lower-left;transparent";
+    private const string StaticPsxRecipe = "nmt-psx-v6-native-static-source-unlit-display-modulation-opaque-mask-v3;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private const string PacketPsxRecipe = "nmt-psx-v3-native-static-source-unlit-packet-5bit-dither-nearest-opaque-mask-abr-v2;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private const string PacketPsxV4Recipe = "nmt-psx-v4-native-static-packet-abr-v4;front:+Z;isometric;inspection-fill;transparent";
     private const string PsxSkaterRecipe = "nmt-psx-v4-skater-select-v1;frame0;portrait;studio;opaque";

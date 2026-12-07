@@ -1873,10 +1873,14 @@ def _validated_colour_pulse_channels(manifest):
             intervals = entry.get("Intervals")
             raw_initial_key = entry.get("InitialKeyIndex", -1)
             raw_accumulator = entry.get("InitialAccumulator", -1)
+            # A package written before this field lerps its keys linearly.
+            display_interpolation = entry.get("PortableDisplayInterpolation", False)
             initial_key = int(raw_initial_key)
             accumulator = int(raw_accumulator)
             if not isinstance(keys, list) or not isinstance(intervals, list):
                 raise ValueError("pulse arrays are missing")
+            if not isinstance(display_interpolation, bool):
+                raise ValueError("pulse interpolation domain is not a boolean")
             if not keys or len(keys) != len(intervals) or len(keys) > 255:
                 raise ValueError("pulse arrays have inconsistent lengths")
             if (isinstance(raw_initial_key, bool) or isinstance(raw_accumulator, bool) or
@@ -1910,6 +1914,7 @@ def _validated_colour_pulse_channels(manifest):
                 "intervals": converted_intervals,
                 "initial_key": initial_key,
                 "accumulator": accumulator,
+                "display_interpolation": display_interpolation,
             }
         except (AttributeError, TypeError, ValueError, OverflowError):
             pass
@@ -1992,8 +1997,56 @@ def _new_rgba_mix(node_tree, factor, color_a, color_b):
     return result
 
 
+def _linear_to_display(value):
+    """The sRGB encode that undoes the exporter's DisplayRgbToLinear
+    (ModelColourPulseChannel.LinearToDisplay)."""
+    value = max(value, 0.0)
+    if value <= 0.0031308:
+        return value * 12.92
+    return 1.055 * math.pow(value, 1.0 / 2.4) - 0.055
+
+
+def _new_display_to_linear(node_tree, color):
+    """Linearize a display-domain RGBA socket with the exporter's own decode
+    (PsxGeometryHelpers.DisplayRgbToLinear): c / 12.92 up to 0.04045, else
+    ((c + 0.055) / 1.055) ** 2.4. A Switch picks one of the two results, so no
+    blend of them is ever drawn. Alpha passes through unchanged."""
+    separate = node_tree.nodes.new("FunctionNodeSeparateColor")
+    separate.mode = "RGB"
+    combine = node_tree.nodes.new("FunctionNodeCombineColor")
+    combine.mode = "RGB"
+    node_tree.links.new(color, separate.inputs["Color"])
+    for name in ("Red", "Green", "Blue"):
+        component = separate.outputs[name]
+        low = _math_binary(node_tree, "DIVIDE", component, constant=12.92)
+        shifted = _math_binary(node_tree, "ADD", component, constant=0.055)
+        scaled = _math_binary(node_tree, "DIVIDE", shifted, constant=1.055)
+        high = _math_binary(node_tree, "POWER", scaled, constant=2.4)
+        above = _math_binary(node_tree, "GREATER_THAN", component, constant=0.04045)
+        segment = node_tree.nodes.new("GeometryNodeSwitch")
+        segment.input_type = "FLOAT"
+        node_tree.links.new(above, segment.inputs["Switch"])
+        node_tree.links.new(low, segment.inputs["False"])
+        node_tree.links.new(high, segment.inputs["True"])
+        node_tree.links.new(segment.outputs["Output"], combine.inputs[name])
+    node_tree.links.new(separate.outputs["Alpha"], combine.inputs["Alpha"])
+    return combine.outputs["Color"]
+
+
 def _build_colour_pulse_channel(node_tree, native_frame, channel, channel_number):
+    # A v6 channel is lerped in the display domain, as Spider-Man PC lerps the
+    # key bytes before its gamma table (SpideyPC.exe 0x00476790): the mix chain
+    # below runs on the display colours the keys were linearized from, and its
+    # result is linearized again. For the same key pair and playhead that is the
+    # value the viewer, the native renderer and the exporter's frame-zero check
+    # give; the floored timeline holds it until the next 60 Hz frame.
+    display = bool(channel.get("display_interpolation", False))
     keys = channel["keys"]
+    if display:
+        keys = [
+            (_linear_to_display(key[0]), _linear_to_display(key[1]), _linear_to_display(key[2]), key[3])
+            for key in keys
+        ]
     intervals = channel["intervals"]
     key_index = channel["initial_key"]
 
@@ -2033,6 +2086,8 @@ def _build_colour_pulse_channel(node_tree, native_frame, channel, channel_number
         factor = _new_clamped_factor(node_tree, time_socket, start, start + interval)
         current = _new_rgba_mix(node_tree, factor, current, keys[next_index])
         start += interval
+    if display:
+        return _new_display_to_linear(node_tree, current)
     return current
 
 
@@ -2088,12 +2143,14 @@ def _make_colour_pulse_node_group(channels):
             color = _build_colour_pulse_channel(group, native_frame, channel, index)
             group.links.new(color, select.inputs[index + 1])
 
-    # Portable keys are already transformed and are intentionally interpolated
-    # in that output domain (matching the GLB/viewer contract). The native
-    # static bake instead interpolates packet bytes before its nonlinear colour
+    # Portable keys are already transformed. A PS1 channel is interpolated in
+    # that linear output domain (matching the GLB/viewer contract), while the
+    # native static bake interpolates packet bytes before its nonlinear colour
     # transform, so serialized accumulators can make those two frame-zero
-    # values differ. Keep Blender frame 1 exactly on the baked Color fallback;
-    # subsequent native frames use the portable evaluator.
+    # values differ. A v6 channel is interpolated in the display domain, but
+    # its continuous lerp can still sit up to a byte from the rounded bake.
+    # Keep Blender frame 1 exactly on the baked Color fallback; subsequent
+    # native frames use the portable evaluator.
     after_frame_zero = group.nodes.new("ShaderNodeMath")
     after_frame_zero.operation = "GREATER_THAN"
     group.links.new(native_frame, after_frame_zero.inputs[0])

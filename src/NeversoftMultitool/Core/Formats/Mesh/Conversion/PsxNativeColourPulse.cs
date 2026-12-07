@@ -13,8 +13,9 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>Retains the prepared v6 opaque color-pulse domain without changing source geometry or material policy.</summary>
 /// <remarks>
-/// This is the existing viewer's portable-key interpolation, not a claim of original engine raster equivalence.
-/// Channel zero leaves the original color unchanged. The source table and one-based corner codes remain independent
+/// Keys are lerped in the display domain, as every consumer draws a v6 channel
+/// (<see cref="ModelColourPulseChannel.InterpolatePortable" />); this is not a claim of original engine raster
+/// equivalence. Channel zero leaves the original color unchanged. The source table and one-based corner codes remain independent
 /// of material indices. The native table is immutable after upload; only the presentation frame is a draw constant.
 /// </remarks>
 internal sealed class PsxNativeColourPulse
@@ -129,7 +130,10 @@ internal sealed class PsxNativeColourPulse
         }
     }
 
-    /// <summary>Copies bounded finite opaque v6 keys; distinct packet-domain keys require a separate profile.</summary>
+    /// <summary>
+    /// Copies bounded finite opaque v6 keys; distinct packet-domain keys require a separate profile, and a channel
+    /// that other consumers lerp in the linear domain would disagree with this route's display-domain lerp.
+    /// </summary>
     private static PsxNativeColourPulse Copy(IReadOnlyList<ModelColourPulseChannel> channels, CancellationToken token)
     {
         if (channels is null || channels.Count is < 1 or > MaximumChannels)
@@ -143,6 +147,10 @@ internal sealed class PsxNativeColourPulse
                 channel.PacketKeys is null || channel.Intervals is null ||
                 keys.Count != channel.PacketKeys.Count || keys.Count != channel.Intervals.Count)
                 throw new InvalidDataException("Color-pulse keys and intervals must have equal bounded lengths.");
+            if (!channel.PortableDisplayInterpolation)
+            {
+                throw new InvalidDataException("Native v6 pulses require keys marked for display-domain interpolation.");
+            }
             var copiedKeys = new Vector4[keys.Count];
             var intervals = new byte[keys.Count];
             for (var key = 0; key < keys.Count; key++)
@@ -157,7 +165,7 @@ internal sealed class PsxNativeColourPulse
                 intervals[key] = channel.Intervals[key];
             }
             owned[index] = new ModelColourPulseChannel(copiedKeys, copiedKeys, intervals,
-                channel.InitialKeyIndex, channel.InitialAccumulator);
+                channel.InitialKeyIndex, channel.InitialAccumulator, PortableDisplayInterpolation: true);
         }
         return new PsxNativeColourPulse(owned);
     }
@@ -225,8 +233,10 @@ internal sealed class PsxNativeColourPulse
                     keys[key] = new Vector4(value[0].GetSingle(), value[1].GetSingle(), value[2].GetSingle(), value[3].GetSingle());
                     intervals[key] = sourceIntervals[key].GetByte();
                 }
+                // The table holds only v6 channels, which Copy admitted as display-interpolated.
                 channels.Add(new ModelColourPulseChannel(keys, keys, intervals,
-                    channel.GetProperty("keyIndex").GetByte(), channel.GetProperty("accumulator").GetByte()));
+                    channel.GetProperty("keyIndex").GetByte(), channel.GetProperty("accumulator").GetByte(),
+                    PortableDisplayInterpolation: true));
             }
             return Copy(channels, token);
         }
@@ -278,9 +288,11 @@ internal sealed class PsxNativeColourPulse
     /// <summary>Evaluates a prepared opaque channel for independent timing and GPU readback comparisons.</summary>
     /// <remarks>
     /// The key walk is the engine's (<see cref="PsxColourPulseEvaluator.Locate" />): a zero-interval key is passed
-    /// through and never held, and only an all-zero channel holds its initial key. The blend stays a continuous lerp
-    /// of the linear v6 keys: the engine's byte rounding cannot be applied in that domain, and the PC port rounds
-    /// differently anyway (SpideyPC.exe 0x00476790 truncates <c>(c1 - c0) * t / Interval</c> toward zero).
+    /// through and never held, and only an all-zero channel holds its initial key. The blend is a continuous lerp of
+    /// <c>Time / Interval</c> in the display domain (<see cref="ModelColourPulseChannel.InterpolatePortable" />):
+    /// SpideyPC.exe 0x00476790 lerps the key bytes, truncating <c>(c1 - c0) * t / Interval</c> toward zero, and then
+    /// passes the byte through its gamma table at 0x005F6910. Neither the truncation nor that table is reproduced
+    /// here, so a mid-interval colour is within one display byte of the game's byte before the table.
     /// </remarks>
     internal Vector4 Sample(byte code, double seconds, Vector4 original)
     {
@@ -296,7 +308,7 @@ internal sealed class PsxNativeColourPulse
         }
 
         var amount = playhead.Time / (float)playhead.Interval;
-        return Vector4.Lerp(channel.PortableKeys[playhead.KeyIndex], channel.PortableKeys[playhead.NextKeyIndex], amount);
+        return channel.InterpolatePortable(playhead.KeyIndex, playhead.NextKeyIndex, amount);
     }
 
     /// <summary>Packs five-word channel headers followed by five-word keys for one immutable root-SRV allocation.</summary>

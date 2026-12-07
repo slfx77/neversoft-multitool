@@ -36,18 +36,25 @@ public sealed class PsxColourPulseChannels
 
     /// <summary>
     ///     A channel without a PS1 packet (v6) carries its linear portable keys
-    ///     as packet keys, and every consumer draws them with a continuous lerp
-    ///     of <c>Time / Interval</c>. The corner's static colour is coarser than
+    ///     as packet keys, and every consumer draws them in the display domain:
+    ///     each key encoded back to its display colour, a continuous lerp of
+    ///     <c>Time / Interval</c> there, the result linearized again
+    ///     (<see cref="ModelColourPulseChannel.InterpolatePortable" />), as
+    ///     Spider-Man PC lerps the key bytes before its gamma table
+    ///     (SpideyPC.exe 0x00476790). The corner's static colour is coarser than
     ///     that: the bake writes a whole byte of the display-domain colour table
-    ///     (<see cref="PsxColourPulseEvaluator.Evaluate" />) and the writer only
-    ///     linearizes it, while the GLB, .blend and native carriers hold the
-    ///     linear value finer than a byte. So the drawn frame 0 can be the stored
-    ///     colour only to within one byte of the display domain, and the check is
-    ///     made there (<see cref="LinearToDisplay(Vector4)" />); 1e-3 more covers
-    ///     float noise and the viewer's integer weight. One linear tolerance
-    ///     cannot stand for that byte, which is 3e-4 wide near black and 9e-3
-    ///     near white: 1e-3 declines pulses that differ only by the byte, and
-    ///     1/255 accepts frame-0 jumps of a dozen display bytes near black.
+    ///     (<see cref="PsxColourPulseEvaluator.Evaluate" />, rounded down) and
+    ///     the writer only linearizes it, while the GLB, .blend and native
+    ///     carriers hold the linear value finer than a byte. So the drawn frame 0
+    ///     is the stored colour only to within one byte of the display domain,
+    ///     and the check is made there
+    ///     (<see cref="ModelColourPulseChannel.LinearToDisplay(Vector4)" />); 1e-3
+    ///     more covers float noise and the bake's integer weight, which is at
+    ///     most 255/4096 of a byte short of <c>Time / Interval</c>. One linear
+    ///     tolerance cannot stand for that byte, which is 3e-4 wide near black
+    ///     and 9e-3 near white: 1e-3 declines pulses that differ only by the
+    ///     byte, and 1/255 accepts frame-0 jumps of a dozen display bytes near
+    ///     black.
     /// </summary>
     private const float PortableFrameZeroTolerance = 1f / 255f + 1e-3f;
 
@@ -164,10 +171,10 @@ public sealed class PsxColourPulseChannels
     ///     Validate the binding in the emitted packet domain. This catches a
     ///     wrong pulse/context key without assuming that endpoint-transformed
     ///     portable keys commute with a mid-interval nonlinear colour transform.
-    ///     A channel without a packet (v6) is validated with the continuous lerp
-    ///     its consumers draw (<see cref="EvaluatePortableFrameZero" />), not
-    ///     the engine's byte rounding, compared in the display domain within the
-    ///     one byte the stored colour can resolve
+    ///     A channel without a packet (v6) is validated with the display-domain
+    ///     lerp its consumers draw (<see cref="EvaluatePortableFrameZero" />),
+    ///     not the engine's byte rounding, compared in the display domain within
+    ///     the one byte the stored colour can resolve
     ///     (<see cref="PortableFrameZeroTolerance" />). A corner whose value
     ///     cannot be reproduced remains static.
     /// </summary>
@@ -179,8 +186,8 @@ public sealed class PsxColourPulseChannels
         if (!key.EmitPacket)
         {
             return IsNear(
-                LinearToDisplay(EvaluatePortableFrameZero(channel)),
-                LinearToDisplay(exportedColor),
+                ModelColourPulseChannel.LinearToDisplay(EvaluatePortableFrameZero(channel)),
+                ModelColourPulseChannel.LinearToDisplay(exportedColor),
                 PortableFrameZeroTolerance);
         }
 
@@ -214,44 +221,18 @@ public sealed class PsxColourPulseChannels
 
     /// <summary>
     ///     Frame 0 as a channel without a PS1 packet is drawn: the engine's key
-    ///     walk, then a continuous lerp of <c>Time / Interval</c> between the
-    ///     linear keys, as the viewer, <see cref="PsxNativeColourPulse" /> and
-    ///     the native shader evaluate it. A held pulse (interval 0) shows its
-    ///     current key.
+    ///     walk, then a continuous lerp of <c>Time / Interval</c> in the display
+    ///     domain (<see cref="ModelColourPulseChannel.InterpolatePortable" />),
+    ///     as the viewer, <see cref="PsxNativeColourPulse" />, the native shader
+    ///     and the Blender importer evaluate it. A held pulse (interval 0) shows
+    ///     its current key.
     /// </summary>
     private static Vector4 EvaluatePortableFrameZero(ModelColourPulseChannel channel)
     {
         var playhead = PsxColourPulseEvaluator.Locate(
             channel.Intervals, channel.InitialKeyIndex, channel.InitialAccumulator);
         var fraction = playhead.Interval == 0 ? 0f : playhead.Time / (float)playhead.Interval;
-        return Vector4.Lerp(
-            channel.PacketKeys[playhead.KeyIndex],
-            channel.PacketKeys[playhead.NextKeyIndex],
-            fraction);
-    }
-
-    /// <summary>
-    ///     A v6 linear colour back in the display domain its byte came from: the
-    ///     sRGB encode that undoes
-    ///     <see cref="PsxGeometryHelpers.DisplayRgbToLinear(Vector4, bool)" />
-    ///     for a colour outside the PS1 128-neutral modulation, which a corner
-    ///     without a packet never uses. Alpha is coverage and stays as it is.
-    /// </summary>
-    private static Vector4 LinearToDisplay(Vector4 linear)
-    {
-        return new Vector4(
-            LinearToDisplay(linear.X),
-            LinearToDisplay(linear.Y),
-            LinearToDisplay(linear.Z),
-            linear.W);
-    }
-
-    private static float LinearToDisplay(float value)
-    {
-        value = Math.Max(value, 0f);
-        return value <= 0.0031308f
-            ? value * 12.92f
-            : 1.055f * MathF.Pow(value, 1f / 2.4f) - 0.055f;
+        return channel.InterpolatePortable(playhead.KeyIndex, playhead.NextKeyIndex, fraction);
     }
 
     /// <summary>
@@ -289,8 +270,10 @@ public sealed class PsxColourPulseChannels
     /// <summary>
     ///     Runs every endpoint through the same transform helpers the exporters
     ///     use. Packet interpolation remains frame-zero comparable to the native
-    ///     byte bake; portable interpolation is intentionally performed after
-    ///     endpoint transformation and can differ at a mid-interval playhead.
+    ///     byte bake. A PS1 channel's portable interpolation is performed after
+    ///     endpoint transformation and can differ at a mid-interval playhead; a
+    ///     channel without a packet (v6) is marked for display-domain
+    ///     interpolation, which follows the game's byte lerp.
     /// </summary>
     private static ModelColourPulseChannel BuildChannel(PsxColourPulse pulse, ChannelKey key)
     {
@@ -350,12 +333,15 @@ public sealed class PsxColourPulseChannels
                     : portable[i];
         }
 
+        // Without a packet the file is v6, whose keys the game lerps as bytes
+        // before its gamma table (SpideyPC.exe 0x00476790).
         return new ModelColourPulseChannel(
             packet,
             portable,
             intervals,
             pulse.InitialKeyIndex,
-            pulse.InitialTimeAccumulator);
+            pulse.InitialTimeAccumulator,
+            PortableDisplayInterpolation: !key.EmitPacket);
     }
 
     /// <summary>

@@ -20,11 +20,12 @@ internal static class PsxColourPulseGlbInspector
     private const float FrameZeroTolerance = 1f / 255f + 1e-3f;
 
     /// <summary>
-    ///     A corner without a PS1 packet (v6) is drawn with a continuous lerp of
-    ///     its linear keys, but its stored colour is a whole byte of the
+    ///     A corner without a PS1 packet (v6) is drawn with a continuous lerp in
+    ///     the display domain, but its stored colour is a whole byte of the
     ///     display-domain colour table, linearized. So frame 0 must match it
     ///     within one byte of the display domain (<see cref="Comparable" />),
-    ///     plus float noise, as PsxColourPulseChannels requires.
+    ///     plus float noise and the bake's integer weight, as
+    ///     PsxColourPulseChannels requires.
     /// </summary>
     private const float PortableFrameZeroTolerance = 1f / 255f + 1e-3f;
 
@@ -79,8 +80,16 @@ internal static class PsxColourPulseGlbInspector
                 }
 
                 // COLOR_1.Z marks the packet as valid. A corner without one
-                // (v6) is drawn with the continuous lerp, not the byte rounding.
+                // (v6) is drawn with the display-domain lerp, not the byte
+                // rounding, and its channel must say so.
                 var hasPacket = flags[i][2] >= 0.5f;
+                if (!hasPacket && !IsDisplayInterpolated(channels[channel]))
+                {
+                    mismatches.Add($"channel {channel} vertex {i}: a corner without a packet is bound to a " +
+                                   "channel that is not marked portableDisplayInterpolation");
+                    continue;
+                }
+
                 var expected = hasPacket
                     ? EvaluateFrameZero(channels[channel])
                     : EvaluatePortableFrameZero(channels[channel]);
@@ -121,7 +130,7 @@ internal static class PsxColourPulseGlbInspector
     /// </summary>
     private static float[] EvaluateFrameZero(JsonElement channel)
     {
-        var (keys, playhead) = LocateFrameZero(channel);
+        var (keys, playhead) = LocateFrameZero(channel, "keys");
         var current = keys[playhead.KeyIndex];
         var next = keys[playhead.NextKeyIndex];
         var result = new float[4];
@@ -134,23 +143,34 @@ internal static class PsxColourPulseGlbInspector
     }
 
     /// <summary>
-    ///     Frame zero of a corner without a PS1 packet (v6): the engine's key
-    ///     walk, then the continuous lerp of <c>Time / Interval</c> that the
-    ///     viewer and the native renderer draw. A held pulse shows its current key.
+    ///     Frame zero of a corner without a PS1 packet (v6), as the viewer draws
+    ///     its <c>COLOR_0</c>: the engine's key walk, then each portable key
+    ///     encoded back to its display colour, the continuous lerp of
+    ///     <c>Time / Interval</c> there, and the sRGB decode of the result. Alpha
+    ///     is lerped as it is. A held pulse shows its current key.
     /// </summary>
     private static float[] EvaluatePortableFrameZero(JsonElement channel)
     {
-        var (keys, playhead) = LocateFrameZero(channel);
+        var (keys, playhead) = LocateFrameZero(channel, "portableKeys");
         var fraction = playhead.Interval == 0 ? 0f : playhead.Time / (float)playhead.Interval;
         var current = keys[playhead.KeyIndex];
         var next = keys[playhead.NextKeyIndex];
         var result = new float[4];
-        for (var c = 0; c < 4; c++)
+        for (var c = 0; c < 3; c++)
         {
-            result[c] = current[c] + (next[c] - current[c]) * fraction;
+            var from = ToDisplay(current[c]);
+            result[c] = ToLinear(from + (ToDisplay(next[c]) - from) * fraction);
         }
 
+        result[3] = current[3] + (next[3] - current[3]) * fraction;
         return result;
+    }
+
+    /// <summary>Whether the writer marked the channel for display-domain interpolation.</summary>
+    private static bool IsDisplayInterpolated(JsonElement channel)
+    {
+        return channel.TryGetProperty("portableDisplayInterpolation", out var flag)
+               && flag.ValueKind == JsonValueKind.True;
     }
 
     /// <summary>
@@ -165,16 +185,33 @@ internal static class PsxColourPulseGlbInspector
             return value;
         }
 
+        return ToDisplay(value);
+    }
+
+    /// <summary>The sRGB encode.</summary>
+    private static float ToDisplay(float value)
+    {
         value = Math.Max(value, 0f);
         return value <= 0.0031308f
             ? value * 12.92f
             : 1.055f * MathF.Pow(value, 1f / 2.4f) - 0.055f;
     }
 
-    /// <summary>Reads a channel's packet keys and walks them to the serialized playhead.</summary>
-    private static (float[][] Keys, PsxColourPulsePlayhead Playhead) LocateFrameZero(JsonElement channel)
+    /// <summary>The sRGB decode the writer linearizes a v6 colour with.</summary>
+    private static float ToLinear(float value)
     {
-        var keys = channel.GetProperty("keys").EnumerateArray()
+        value = Math.Max(value, 0f);
+        return value <= 0.04045f
+            ? value / 12.92f
+            : MathF.Pow((value + 0.055f) / 1.055f, 2.4f);
+    }
+
+    /// <summary>Reads one of a channel's key tables and walks it to the serialized playhead.</summary>
+    private static (float[][] Keys, PsxColourPulsePlayhead Playhead) LocateFrameZero(
+        JsonElement channel,
+        string keyProperty)
+    {
+        var keys = channel.GetProperty(keyProperty).EnumerateArray()
             .Select(static key => key.EnumerateArray().Select(static v => v.GetSingle()).ToArray())
             .ToArray();
         var intervals = channel.GetProperty("intervals").EnumerateArray()

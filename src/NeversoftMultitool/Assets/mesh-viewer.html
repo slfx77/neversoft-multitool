@@ -1298,7 +1298,7 @@ if (psxFlags.z < 0.5) {
       }
       // Every interval zero: the engine's walk never ends (the game hangs).
       // Hold the serialized key, which is also what the static bake shows.
-      if (cycle <= 0) return { keyIndex, next: (keyIndex + 1) % keys.length, weight: 0 };
+      if (cycle <= 0) return { keyIndex, next: (keyIndex + 1) % keys.length, weight: 0, amount: 0 };
       time = ((time % cycle) + cycle) % cycle;
 
       // M3d_PreprocessPulsingColours: while (t >= Interval[current]) advance.
@@ -1315,20 +1315,24 @@ if (psxFlags.z < 0.5) {
       }
 
       // The GTE weight IR0 = (t << 12) / Interval[current], an integer division.
+      // amount is the continuous Time / Interval a v6 channel is lerped with.
       const interval = intervals[keyIndex] | 0;
       const weight = interval > 0
         ? Math.min(PSX_PULSE_WEIGHT_ONE, Math.floor(time * PSX_PULSE_WEIGHT_ONE / interval))
         : 0;
-      return { keyIndex, next: (keyIndex + 1) % keys.length, weight };
+      const amount = interval > 0 ? time / interval : 0;
+      return { keyIndex, next: (keyIndex + 1) % keys.length, weight, amount };
     }
 
     // GTE GPL (sf=1) as the pulse routine uses it, per channel:
     // c0 + floor((c1 - c0) * IR0 / 4096), saturated to 0..255. Packet keys are
     // bytes / 255, so a pair a whole number of bytes apart steps exactly like
     // the engine (and like the static bake); a transformed pair that is not
-    // (a quarter-rate alpha, a v6 linear colour) is floored in whole bytes of
-    // its own difference, which keeps it within one byte of the continuous
-    // value. Mirrors PsxColourPulseEvaluator.InterpolateNormalized.
+    // (a quarter-rate alpha) is floored in whole bytes of its own difference,
+    // which keeps it within one byte of the continuous value. A v6 channel's
+    // packet keys are its linear portable keys and pass through here too, but
+    // a v6 corner carries no packet flag, so it draws COLOR_0, which
+    // psxPortableKey writes. Mirrors PsxColourPulseEvaluator.InterpolateNormalized.
     function psxPulseInterpolate(from, to, weight) {
       const bytes = (to - from) * 255;
       const wholeBytes = Math.round(bytes);
@@ -1345,13 +1349,46 @@ if (psxFlags.z < 0.5) {
       return out;
     }
 
+    // The sRGB pair the exporter linearizes a v6 colour with: the encode
+    // ModelColourPulseChannel.LinearToDisplay and the decode
+    // PsxGeometryHelpers.DisplayRgbToLinear.
+    function psxPulseToDisplay(value) {
+      value = Math.max(value, 0);
+      return value <= 0.0031308 ? value * 12.92 : 1.055 * Math.pow(value, 1 / 2.4) - 0.055;
+    }
+
+    function psxPulseToLinear(value) {
+      value = Math.max(value, 0);
+      return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+    }
+
     // Portable keys are transformed endpoints in linear space, where the
-    // engine's byte rounding has no meaning; they take its integer weight only.
-    function psxPortableKey(table, sample, out) {
+    // engine's byte rounding has no meaning. A PS1 channel lerps them with the
+    // engine's integer weight only. A v6 channel (portableDisplayInterpolation)
+    // lerps the display colours its keys were linearized from with the
+    // continuous Time / Interval and linearizes the result, as Spider-Man PC
+    // lerps the key bytes before its gamma table (SpideyPC.exe 0x00476790);
+    // that is the value ModelColourPulseChannel.InterpolatePortable gives and
+    // PsxColourPulseChannels checks against the stored colour. Alpha is lerped
+    // as it is in both cases.
+    function psxPortableKey(table, sample, displayDomain, out) {
       const a = table[sample.keyIndex];
       const b = table[sample.next];
-      const amount = sample.weight / PSX_PULSE_WEIGHT_ONE;
-      for (let c = 0; c < 4; c++) out[c] = Math.min(1, Math.max(0, a[c] + (b[c] - a[c]) * amount));
+      if (!displayDomain) {
+        const weight = sample.weight / PSX_PULSE_WEIGHT_ONE;
+        for (let c = 0; c < 4; c++) {
+          out[c] = Math.min(1, Math.max(0, a[c] + (b[c] - a[c]) * weight));
+        }
+        return out;
+      }
+
+      const amount = sample.amount;
+      for (let c = 0; c < 3; c++) {
+        const from = psxPulseToDisplay(a[c]);
+        const to = psxPulseToDisplay(b[c]);
+        out[c] = Math.min(1, Math.max(0, psxPulseToLinear(from + (to - from) * amount)));
+      }
+      out[3] = Math.min(1, Math.max(0, a[3] + (b[3] - a[3]) * amount));
       return out;
     }
 
@@ -1379,7 +1416,7 @@ if (psxFlags.z < 0.5) {
           }
 
           if (entry.color && channel.portableKeys) {
-            psxPortableKey(channel.portableKeys, sample, portable);
+            psxPortableKey(channel.portableKeys, sample, channel.portableDisplayInterpolation === true, portable);
             for (let k = 0; k < group.indices.length; k++) {
               entry.color.setXYZW(group.indices[k], portable[0], portable[1], portable[2], portable[3]);
             }
