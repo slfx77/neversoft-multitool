@@ -220,7 +220,9 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                         : Diagnostic(DocumentText.Resource("Levels.Thumbnail.MissingParkArt"));
                 return new ThumbnailContent(ZodiacLevelRows.MakeThumbnail(entry, pixels, token));
             }
-            var staticPsxCandidate = entry.IsPsx && !entry.IsLevelContent && !entry.IsAnimatableCharacter;
+            // A PS1 level file without menu artwork gets an overview drawn from its own geometry.
+            var psxLevel = entry.IsPsx && entry.IsLevelContent && !entry.IsAnimatableCharacter;
+            var staticPsxCandidate = entry.IsPsx && !entry.IsAnimatableCharacter;
             var gbaCandidate = entry.IsGbaLevel || entry.IsHandheldMorphCharacter && !entry.IsLevelContent;
             var isDffModel = entry.IsRwDff || entry.IsThps3Skater;
             var n64Skater = entry.N64SkaterId is not null;
@@ -389,20 +391,26 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                         ? null : observed.Complete(reference, recipe, pixels);
                     var colorDomain = prepared.NativeWorldCandidate ? NativeSceneColorDomain.DisplaySrgbOpaque : prepared.ColorDomain;
                     var front = prepared.FacesPositiveZ || isThps3Rest || n64Skater ? Vector3.UnitZ : -Vector3.UnitZ;
-                    var request = MeshBrowserThumbnailCapture.CreateRequest(pixels, front, clipTime, framePortrait,
-                        isGbaMap || entry.DhjLevel is not null,
-                        (nativeSource as GbaDhjCourseNativeSource)?.GalleryFrame, nativeSource as NdsLevelNativeSource,
-                        colorDomain, prepared.NativeWorldCandidate, schedule?.Digest, textures?.Digest, prepared.DisplayBlends?.Digest,
-                        prepared.NativeWorldCandidate ? DdmNativeSceneAdapter.Background(scene) : null, posedPsp);
+                    Task<DecodedImage> Capture(Vector3? background) => _producer.GetAsync(key,
+                        captureToken => MeshBrowserThumbnailCapture.AcquireAsync(scene, inputs, colorDomain, prepared.NativeWorldCandidate,
+                            prepared.NativeWorldCandidate ? () => new Rendering.DdmNativeSceneRoute(scene) : prepared.InspectionDrawRoute(),
+                            schedule, textures, prepared.DisplayBlends, captureToken),
+                        MeshBrowserThumbnailCapture.CreateRequest(pixels, front, clipTime, framePortrait,
+                            isGbaMap || entry.DhjLevel is not null || psxLevel,
+                            (nativeSource as GbaDhjCourseNativeSource)?.GalleryFrame, nativeSource as NdsLevelNativeSource,
+                            colorDomain, prepared.NativeWorldCandidate, schedule?.Digest, textures?.Digest, prepared.DisplayBlends?.Digest,
+                            background, posedPsp),
+                        token);
                     nativePending = true;
                     DecodedImage image;
                     try
                     {
-                        image = await _producer.GetAsync(key,
-                            captureToken => MeshBrowserThumbnailCapture.AcquireAsync(scene, inputs, colorDomain, prepared.NativeWorldCandidate,
-                                prepared.NativeWorldCandidate ? () => new Rendering.DdmNativeSceneRoute(scene) : prepared.InspectionDrawRoute(),
-                                schedule, textures, prepared.DisplayBlends, captureToken),
-                            request, token).ConfigureAwait(false);
+                        // A blending PS1 scene is drawn opaque; two captures give its tile a transparent background.
+                        image = prepared.MatteStillPictures && !prepared.NativeWorldCandidate && framePortrait is null &&
+                                colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque
+                            ? await MeshBrowserThumbnailCapture.CaptureMatteAsync(background => Capture(background)).ConfigureAwait(false)
+                            : await Capture(prepared.NativeWorldCandidate ? DdmNativeSceneAdapter.Background(scene) : null)
+                                .ConfigureAwait(false);
                     }
                     catch (OperationCanceledException)
                     {

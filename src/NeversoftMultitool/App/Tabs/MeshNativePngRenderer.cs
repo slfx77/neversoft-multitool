@@ -52,9 +52,14 @@ internal static class MeshNativePngRenderer
                     var state = source.State;
                     var layers = state.AnimationLayers ??
                         (state.ClipIndex is { } clip ? [new SceneAnimationLayer(clip, state.ClipTimeSeconds)] : []);
-                    var request = CreateCaptureRequest(source, plan, layers, state.PresentationTimeSeconds);
-                    image = await capture.CaptureAsync(source.AcquireAsync, request, cancellationToken)
-                        .ConfigureAwait(false);
+                    Task<DecodedImage> Capture(System.Numerics.Vector3? matteBackground) => capture.CaptureAsync(
+                        source.AcquireAsync,
+                        CreateCaptureRequest(source, plan, layers, state.PresentationTimeSeconds, matteBackground),
+                        cancellationToken);
+                    image = source.MatteStillPictures
+                        ? await MeshBrowserThumbnailCapture.CaptureMatteAsync(background => Capture(background))
+                            .ConfigureAwait(false)
+                        : await Capture(null).ConfigureAwait(false);
                 }
                 var suffix = view.Name.Length > 0 ? "_" + view.Name : "";
                 var path = Path.Combine(outputDir, stem + suffix + ".png");
@@ -76,13 +81,14 @@ internal static class MeshNativePngRenderer
     }
 
     internal static NativeSceneCaptureRequest CreateCaptureRequest(MeshNativePngCaptureSource source,
-        MeshNativePngCapturePlanResult plan, IReadOnlyList<SceneAnimationLayer> layers, double presentationTime)
+        MeshNativePngCapturePlanResult plan, IReadOnlyList<SceneAnimationLayer> layers, double presentationTime,
+        System.Numerics.Vector3? matteBackground = null)
     {
         const long mebibyte = 1024L * 1024;
         var state = source.State;
         var opaque = source.ColorDomain == NativeSceneColorDomain.DisplaySrgbOpaque || source.DisplayBlends is not null;
         var appearance = new NativeSceneAppearance(plan.Camera.Pose, plan.Camera.Lens,
-            opaque ? state.Background : System.Numerics.Vector3.Zero,
+            opaque ? matteBackground ?? state.Background : System.Numerics.Vector3.Zero,
             source.LightFromCamera ? MeshPreviewLighting.FromCamera(plan.Camera.Pose) : state.LightDirection,
             source.LightFromCamera ? MeshPreviewLighting.KeyIntensity : state.LightIntensity,
             source.LightFromCamera ? MeshPreviewLighting.Fill : state.Ambient);

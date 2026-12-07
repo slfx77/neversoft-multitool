@@ -4,6 +4,7 @@ using System.Numerics;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Nds;
+using NeversoftMultitool.Core.Rendering;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Presentation;
@@ -104,6 +105,17 @@ internal static class MeshBrowserThumbnailCapture
             await lease.DisposeAsync().ConfigureAwait(false);
             throw;
         }
+    }
+
+    /// <summary>Captures a display-space scene over black and over white and recovers its coverage.</summary>
+    /// <param name="capture">Captures the same view over the given opaque linear background.</param>
+    /// <returns>The picture with a transparent background; see <see cref="DisplayMatte" />.</returns>
+    internal static async Task<DecodedImage> CaptureMatteAsync(Func<Vector3, Task<DecodedImage>> capture)
+    {
+        var onBlack = await capture(Vector3.Zero).ConfigureAwait(false);
+        var onWhite = await capture(Vector3.One).ConfigureAwait(false);
+        return new DecodedImage(onBlack.Width, onBlack.Height,
+            DisplayMatte.Combine(onBlack.Pixels.Span, onWhite.Pixels.Span));
     }
 
     /// <summary>Uses Shared's orthographic model framing and explicit native preparation/allocation bounds.</summary>

@@ -252,7 +252,8 @@ internal static class MeshNativePreviewPreparation
                 return skater;
             }
         }
-        else if (!skaterPngOnly && !entry.IsLevelContent && document.SourceKind == ModelSourceKind.Psx &&
+        // One picture of a PS1 level file draws through the same route; the Levels viewer keeps its own presentation.
+        else if (!skaterPngOnly && (!entry.IsLevelContent || stillFrame) && document.SourceKind == ModelSourceKind.Psx &&
             MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } psxIdentity)
         {
             var revision = document.NativeSource is PsxNativeSource native ? native.File.Version : (ushort)0;
@@ -276,7 +277,9 @@ internal static class MeshNativePreviewPreparation
                     DrawRouteFactory = () => new Rendering.PsxV6StaticSceneRoute(psxScene, revision),
                     // PS1 blend equations work on frame-buffer values, so a blending packet scene draws in display space.
                     ColorDomain = revision != 6 && PsxPacketBlend.HasBlend(psxScene)
-                        ? NativeSceneColorDomain.DisplaySrgbOpaque : NativeSceneColorDomain.LinearLightSrgb
+                        ? NativeSceneColorDomain.DisplaySrgbOpaque : NativeSceneColorDomain.LinearLightSrgb,
+                    // One picture of such a scene still gets a transparent background, like every other model.
+                    MatteStillPictures = revision != 6 && PsxPacketBlend.HasBlend(psxScene)
                 };
             }
         }

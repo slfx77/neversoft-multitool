@@ -326,7 +326,10 @@ internal static class MeshNativeRenderService
             throw new NotSupportedException(MeshRenderCommand.CollisionOverlayRequiresPs3Park);
         }
         var placedDdm = entry.HasPlacedPsxCompanion && MeshTypeDetector.DetectByName(entry.Source.EntryName).Kind == MeshFileKind.Ddm;
-        if (!entry.IsNdsLevel && entry.DhjLevel is null && !entry.IsNativeXboxOrPs3Park &&
+        // A PS1 level file draws through the packet route as parsed, without the placed object and sky layer, which
+        // that route does not draw yet. What else it cannot draw is refused with its reason.
+        var psxLevel = entry.IsPsx && entry.IsLevelContent;
+        if (!psxLevel && !entry.IsNdsLevel && entry.DhjLevel is null && !entry.IsNativeXboxOrPs3Park &&
             entry.PspRemixPark is null && entry.Thug2XbxPark is null && entry.Thps4PcPark is null &&
             ((entry.IsLevelContent && !placedDdm && !entry.IsGbaLevel) || MeshGuiRenderPolicy.RequiresNativeCaptureRebuild(placedDdm, entry.IsPakWorldzone,
                 entry.HasSupportedLevelObjectCompanion, entry.SupportsExplicitXbxSkeleton && !entry.IsLaterPs3Skin && !entry.IsLaterXenSkin,
@@ -337,7 +340,7 @@ internal static class MeshNativeRenderService
         var result = options.AnimationPath is not null
             ? PrepareAnimation(entry, options, cancellationToken)
             : MeshConverterTabFileConverter.PreparePreview(entry, preferNative: true,
-                includeLevelObjects: options.IncludeLevelObjects,
+                includeLevelObjects: options.IncludeLevelObjects && !psxLevel,
                 includeCollisionOverlay: options.IncludeCollisionOverlay,
                 encodeCompatibility: false, preferNativeWorld: placedDdm, texturePath: options.TexturePath,
                 ddxPath: options.DdxPath, ddmTexturePath: options.DdmTexturePath,
