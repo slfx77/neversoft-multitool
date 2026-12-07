@@ -15,5 +15,17 @@ public enum ModelVisibilityGroupSource
     ///     A fully loader-invisible mesh rendered as the engine's forced-blend
     ///     apparition at its TRG entity placement (l1a2's Watcher head).
     /// </summary>
-    HiddenApparition
+    HiddenApparition,
+
+    /// <summary>
+    ///     One model of a file a main-menu table shows one model at a time
+    ///     (Spider-Man PS1 icons.psx through shell.bin's menu records).
+    /// </summary>
+    MenuModelChoice,
+
+    /// <summary>
+    ///     A part the game hides with its per-part mask, which the game's code
+    ///     sets and the model file does not store (Spider-Man PS1 figures).
+    /// </summary>
+    EnginePartMask
 }

@@ -686,12 +686,43 @@ public sealed class MeshModelParser : IModelParser
         // from the executable of the disc the file comes from, once for every file this import draws.
         var engineProfile = request.PsxEngineProfile
                             ?? PsxEngineProfileResolver.Resolve(request.Source, request.CancellationToken);
+        // The Spider-Man front end's menu and viewer tables (which model a menu shows, how the viewer opens and lights
+        // a figure) come from the shell.bin beside the file, read once for this import and only for a file they can
+        // apply to.
+        var spiderManShell = PsxSpiderManShell.TryReadFor(request.Source, psxFile, request.CancellationToken);
+        // One still picture of a Spider-Man figure shows the clip it stands in; every other parse keeps the stored pose.
+        var stillPose = request.PsxStillPose && defaultClip is null && request.PsxAnimationClips is null &&
+                        request.PsxDecodedAnimations is null
+            ? PsxSpiderManIdlePose.ReadOptionalClip(request.Source, request.FileName, psxFile, psxData, spiderManShell,
+                request.CancellationToken)
+            : null;
+        var visibility = PsxVisibilityResolver.Resolve(
+            request.Source,
+            request.FileName,
+            psxFile,
+            request.VisibilityOverrides,
+            spiderManShell);
+        // Resolve this once from the model's complete embedded animation bank.
+        // The one-chain signature needs all authored slots, not merely whichever
+        // preview clip the user happened to select; the result is then shared by
+        // geometry suppression, reconstruction, and generated frame rotations.
+        var splineChains = PsxSplineAppendageGeometry.DiscoverControllerChains(
+            psxFile, request.Source, psxData);
+        var reconstructSplineAppendages = request.PsxAnimationOptions != null
+                                          && (request.PsxAnimationClips is { Count: > 0 }
+                                              || request.PsxDecodedAnimations is { Count: > 0 });
         var document = ModelDocument.CreateNative(request.OutputStem, ModelSourceKind.Psx,
             new PsxNativeSource(psxFile, textureProvider, pshFile)
             {
                 ThpsPsxLevel = request.ThpsPsxLevel,
                 ParkDepthBias = PsxParkDepthBias.Create(request.ThpsPsxLevel, parkTrigger),
-                EngineProfile = engineProfile
+                EngineProfile = engineProfile,
+                SpiderManShell = spiderManShell,
+                // The writer below leaves these parts out; a still picture then asks for nothing of theirs.
+                UndrawnObjectIndices = PsxGeometryHelpers.UsesCombinedPsxCharacterAssembly(psxFile)
+                    ? PsxCharacterUndrawnObjects.Find(psxFile, splineChains, visibility.HiddenObjectIndices,
+                        reconstructSplineAppendages)
+                    : new HashSet<int>()
             });
 
         // v1 DirectMatrix clips render flat-absolute per part with NO
@@ -704,22 +735,9 @@ public sealed class MeshModelParser : IModelParser
         // Flat supers (bruce/hawk) are already flat via all-root object tables,
         // so this only changes HIER+v1 characters; v2-compressed clips keep the
         // parented skeleton (they chain translations through the hierarchy).
-        var forceFlatSkeleton = request.PsxFlatSkeleton || DrivingAnimationsAreV1Absolute(request);
-        var visibility = PsxVisibilityResolver.Resolve(
-            request.Source,
-            request.FileName,
-            psxFile,
-            request.VisibilityOverrides);
+        var forceFlatSkeleton = request.PsxFlatSkeleton || DrivingAnimationsAreV1Absolute(request) ||
+                                stillPose is { Animation.AbsoluteWorldTranslations: true };
         document.VisibilityGroups.AddRange(visibility.Groups);
-        // Resolve this once from the model's complete embedded animation bank.
-        // The one-chain signature needs all authored slots, not merely whichever
-        // preview clip the user happened to select; the result is then shared by
-        // geometry suppression, reconstruction, and generated frame rotations.
-        var splineChains = PsxSplineAppendageGeometry.DiscoverControllerChains(
-            psxFile, request.Source, psxData);
-        var reconstructSplineAppendages = request.PsxAnimationOptions != null
-                                          && (request.PsxAnimationClips is { Count: > 0 }
-                                              || request.PsxDecodedAnimations is { Count: > 0 });
         PsxSplineClawLocator.ResolvedClaw? splineClaw = null;
         if (reconstructSplineAppendages && splineChains.Count == 4)
         {
@@ -750,9 +768,9 @@ public sealed class MeshModelParser : IModelParser
             splineChains, visibility.HiddenObjectIndices,
             reconstructSplineAppendages, context: geometryContext);
 
-        if (defaultClip is not null && document.Skeletons.Count > 0)
+        if ((defaultClip ?? stillPose) is { } poseClip && document.Skeletons.Count > 0)
         {
-            PsxAnimationChannelWriter.PopulatePsxAnimationClips(document, psxFile, 0, [defaultClip],
+            PsxAnimationChannelWriter.PopulatePsxAnimationClips(document, psxFile, 0, [poseClip],
                 request.PsxAnimationOptions ?? new PsxAnimationOptions());
         }
 

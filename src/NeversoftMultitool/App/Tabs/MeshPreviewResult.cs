@@ -34,14 +34,32 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     public bool HasPsxCharacterSelectPose { get; init; }
 
     internal bool HasShopIdle => SharedScene is { } scene && XbxShopSkaterSceneAdapter.UsesNativeRoute(scene);
-    /// <summary>Identifies a PlayStation character pictured in the pose its parts are stored in.</summary>
+    /// <summary>
+    ///     Identifies a PlayStation character pictured still: in the pose its parts are stored in, or at the first frame
+    ///     of the clip it stands in (<see cref="HasPsxRestPose" />).
+    /// </summary>
     internal bool HasPsxRestCharacter { get; init; }
+
+    /// <summary>
+    ///     A still PlayStation character that is a figure, pictured like a portrait; any other, such as a turret, is
+    ///     pictured like a static prop (<see cref="PsxCharacterSubject.IsFigure" />).
+    /// </summary>
+    internal bool HasPsxFigure { get; init; }
+
+    /// <summary>
+    ///     A still PlayStation prop whose faces all show only from behind, so it is pictured from negative Z
+    ///     (<see cref="PsxPropFront.ShowsOnlyItsBack" />).
+    /// </summary>
+    internal bool PsxPropShowsOnlyItsBack { get; init; }
+
+    /// <summary>A still PlayStation character posed by the one clip it stands in, sampled at its start.</summary>
+    internal bool HasPsxRestPose => HasPsxRestCharacter && SharedScene is { Animations.Count: 1 };
 
     internal bool HasRosterPose => HasPsxCharacterSelectPose || HasShopIdle;
     internal bool HasNdsSelectionAnimation => SourceDocument?.NativeSource is NdsSkaterNativeSource { SelectionClip: not null };
 
     internal bool CanCaptureRosterPose(Slfx77.Multitool.Core.Models.ModelDocument scene, SceneCaptureState state) =>
-        (HasRosterPose || HasNdsSelectionAnimation) && ReferenceEquals(SharedScene, scene) &&
+        (HasRosterPose || HasNdsSelectionAnimation || HasPsxRestPose) && ReferenceEquals(SharedScene, scene) &&
         state.AnimationLayers is not { Count: > 0 } && state.ClipIndex is { } index &&
         (uint)index < (uint)scene.Animations.Count &&
         (scene.SourceFormat == XbxShopSkaterSceneAdapter.P8PspFormat || index == 0 && scene.Animations.Count == 1) &&
@@ -70,8 +88,12 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     internal GbaSkaterPortrait? GbaPortrait => GbaSkaterPortrait.FromSource(SourceDocument?.NativeSource);
     internal NdsSkaterPortrait? NdsPortrait => (SourceDocument?.NativeSource as NdsSkaterNativeSource)?.Portrait;
 
-    /// <summary>These skater and PS1 model adapters present their front along positive Z.</summary>
-    public bool FacesPositiveZ => HasShopIdle || SourceDocument?.NativeSource is GbaModelNativeSource or PsxNativeSource { File.Version: 4 } ||
+    /// <summary>
+    ///     These skater and PS1 model adapters present their front along positive Z, except a PS1 prop that shows only
+    ///     from behind.
+    /// </summary>
+    public bool FacesPositiveZ => HasShopIdle || SourceDocument?.NativeSource is GbaModelNativeSource ||
+        (SourceDocument?.NativeSource is PsxNativeSource { File.Version: 4 } && !PsxPropShowsOnlyItsBack) ||
         SharedScene is { } scene && DffPs2SkinSceneAdapter.UsesNativeRoute(scene);
 
     /// <summary>Adds a display-only fill to prelit v4 artwork in the browser.</summary>

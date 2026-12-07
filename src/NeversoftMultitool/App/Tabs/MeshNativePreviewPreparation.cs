@@ -252,11 +252,12 @@ internal static class MeshNativePreviewPreparation
                 return skater;
             }
         }
-        // One picture of any other PS1 character shows it at rest; the Models viewer keeps its animated presentation.
+        // One picture of any other PS1 character shows it at rest, or posed by the clip it stands in when the parse gave
+        // it one; the Models viewer keeps its animated presentation.
         else if (stillFrame && !skaterPngOnly && PsxCharacterPreview.IsCandidate(entry) &&
             MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } characterIdentity)
         {
-            var character = PsxCharacterPreview.PrepareRest(document, characterIdentity, entry.FormatDisplay,
+            var character = PsxCharacterPreview.PrepareRest(document, characterIdentity, entry,
                 out unsupportedReason, cancellationToken);
             if (character is not null)
             {

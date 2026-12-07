@@ -42,7 +42,6 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     private const string PacketPsxRecipe = "nmt-psx-v3-native-static-source-unlit-packet-5bit-dither-nearest-opaque-mask-abr-v2;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private const string PacketPsxV4Recipe = "nmt-psx-v4-native-static-packet-abr-v4;front:+Z;isometric;inspection-fill;transparent";
     private const string PsxSkaterRecipe = "nmt-psx-v4-skater-select-v1;frame0;portrait;studio;opaque";
-    private const string PsxCharacterRecipe = "nmt-psx-character-rest-v1;whole-figure;studio;matte";
     private const string Thps2RosterRecipe = "nmt-gba-thps2-roster-v1;frame0;outfit0;portrait";
     private const string GbaMapRecipe = "nmt-gba-map-v2;surface;default-overlays;isometric";
     private const string DhjCourseRecipe = "nmt-gba-dhj-course-v2;polygons;palette;nearest-repeat;opening-perspective";
@@ -336,8 +335,9 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     }
                     if (prepared.HasPsxRestCharacter)
                     {
-                        recipe = PsxCharacterRecipe;
-                        framePortrait = PsxCharacterPreview.TryFrameWhole;
+                        recipe = PsxThumbnailRecipe.ForStillCharacter(prepared);
+                        framePortrait = prepared.HasPsxFigure ? PsxCharacterPreview.TryFrameWhole : null;
+                        clipTime = prepared.HasPsxRestPose ? 0 : null;
                     }
                     var nativeSource = prepared.SourceDocument?.NativeSource;
                     var isGbaMap = nativeSource is GbaLevelNativeSource or GbaDhjCourseNativeSource;
@@ -385,7 +385,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                         // The disc's executable changes the picture and is read outside the observed source.
                         recipe += $";psx-engine:gate={engine.WibbleSineGate},light={engine.HasDefaultItemLight}";
                     }
-                    recipe += ";" + NativeSceneThumbnailStyle.RecipeVersion;
+                    recipe += PsxThumbnailRecipe.SourceSuffix(prepared, entry.FileName) + ";" + NativeSceneThumbnailStyle.RecipeVersion;
                     ThumbnailCacheKey? key;
                     if (reference is null || observed is null || prepared.ApplicationTextures is not null)
                     {
@@ -417,10 +417,10 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     DecodedImage image;
                     try
                     {
-                        // A blending PS1 scene and a lit PS1 character are drawn opaque; two captures give the tile
-                        // a transparent background.
+                        // A blending PS1 scene and a PS1 figure are drawn opaque, and a PS1 prop super when it blends; two
+                        // captures give the tile a transparent background.
                         image = prepared.MatteStillPictures && !prepared.NativeWorldCandidate &&
-                                (prepared.HasPsxRestCharacter ||
+                                (prepared.HasPsxFigure || prepared.HasPsxRestCharacter && prepared.DisplayBlends is not null ||
                                  framePortrait is null && colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque)
                             ? await MeshBrowserThumbnailCapture.CaptureMatteAsync(background => Capture(background)).ConfigureAwait(false)
                             : await Capture(prepared.NativeWorldCandidate ? DdmNativeSceneAdapter.Background(scene) : null)

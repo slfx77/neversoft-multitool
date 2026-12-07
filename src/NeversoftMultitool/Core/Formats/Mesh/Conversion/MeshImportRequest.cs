@@ -66,6 +66,14 @@ public sealed class MeshImportRequest
     internal PsxEngineProfile? PsxEngineProfile { get; init; }
 
     /// <summary>
+    ///     Gives a Spider-Man figure the clip it stands in when the game shows
+    ///     it (<see cref="PsxSpiderManIdlePose" />), for one still picture.
+    ///     Ignored when clips are requested or the file has a pose of its own.
+    ///     The Models viewer and exports leave it unset and keep the stored pose.
+    /// </summary>
+    internal bool PsxStillPose { get; init; }
+
+    /// <summary>
     ///     Explicit N-Gage startup bank selection, gated by the exact original TRG
     ///     revision. Null preserves ordinary filename-based companion behavior.
     /// </summary>

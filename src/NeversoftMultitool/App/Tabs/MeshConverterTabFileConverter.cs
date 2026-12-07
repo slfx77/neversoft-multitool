@@ -163,7 +163,9 @@ internal static class MeshConverterTabFileConverter
 
         ModelDocument ReadDocument(CancellationToken token) => Parser.Parse(CreateImportRequest(entry, worldzoneTimeOfDay,
             effectiveWorldzoneScale, visibilityOverrides, includeLevelObjects, xbxSkeletonSelection, includeCollisionOverlay,
-            preparationSource, texturePath, ddxPath, ddmTexturePath, skaAnimations, token, thps3SourceRead));
+            preparationSource, texturePath, ddxPath, ddmTexturePath, skaAnimations, token, thps3SourceRead,
+            // Only the still-character route of MeshNativePreviewPreparation.Prepare shows the clip a figure stands in.
+            stillFrame && !skaterPngOnly && PsxCharacterPreview.IsCandidate(entry)));
     }
 
     /// <summary>Labels the retained input without replacing the exact row used for source navigation.</summary>
@@ -254,6 +256,7 @@ internal static class MeshConverterTabFileConverter
     /// <param name="preparationSource">Optional observer of the same primary and companion reads; null uses the original source.</param>
     /// <param name="skaAnimations">Original clips passed to the model parser.</param>
     /// <param name="thps3SourceRead">Optional observer for the named skater's original script, meshes and textures.</param>
+    /// <param name="stillPose">Asks for the clip a Spider-Man figure stands in, for one still picture.</param>
     /// <returns>An import request preserving all existing defaults and source-specific choices.</returns>
     private static MeshImportRequest CreateImportRequest(
         MeshFileEntry entry,
@@ -266,7 +269,7 @@ internal static class MeshConverterTabFileConverter
         AssetSource? preparationSource = null,
         string? texturePath = null, string? ddxPath = null, string? ddmTexturePath = null,
         IReadOnlyList<(string Name, SkaAnimation Animation)>? skaAnimations = null,
-        CancellationToken cancellationToken = default, Action<string, byte[]>? thps3SourceRead = null)
+        CancellationToken cancellationToken = default, Action<string, byte[]>? thps3SourceRead = null, bool stillPose = false)
     {
         var preparedSkeleton = XbxPreparedSkeletonRequest.Create(
             entry.SupportsExplicitXbxSkeleton,
@@ -291,6 +294,7 @@ internal static class MeshConverterTabFileConverter
             Thug2Skater = entry.Thug2Skater,
             PspRemixSkater = entry.PspRemixPortrait is { ModelOwner: not null } pspSkater ? pspSkater : null,
             PsxSkater = entry.PsxSkater,
+            PsxStillPose = stillPose,
             ZodiacOutfitIndex = entry.ZodiacOutfitIndex,
             ThpsPsxLevel = entry.ThpsPsxLevel,
             Thps3SourceRead = thps3SourceRead,

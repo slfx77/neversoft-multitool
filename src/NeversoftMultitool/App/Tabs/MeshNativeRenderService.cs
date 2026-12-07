@@ -374,7 +374,9 @@ internal static class MeshNativeRenderService
         if (entry.NdsSkater is { } dsActor && options.AnimationTimeSeconds > 0 && !result.HasNdsSelectionAnimation)
             throw new NotSupportedException(CliHelp.Format("CLI.Console.MeshRender.NdsMissingSelectionPose", dsActor.Id));
         var hasRosterClip = result.HasRosterPose || result.HasNdsSelectionAnimation;
-        if (scene.Animations.Count != 0 && !hasDffPose && !hasRosterClip &&
+        // A PNG of a PS1 figure shows the first frame of the clip it stands in.
+        var hasRestPose = result.HasPsxRestPose;
+        if (scene.Animations.Count != 0 && !hasDffPose && !hasRosterClip && !hasRestPose &&
             !PsxNativeColourPulse.HasPresentationClock(scene))
         {
             throw new NotSupportedException("Native mesh PNG capture requires rest geometry or the admitted surface-color clock.");
@@ -396,7 +398,7 @@ internal static class MeshNativeRenderService
         var state = new SceneCaptureState(scene.DefaultSceneIndex, options.Size, options.Size,
             appearance.Camera, appearance.Lens, appearance.Background, appearance.LightDirection,
             appearance.Ambient, appearance.LightIntensity, false,
-            hasDffPose || hasRosterClip ? 0 : null, clipTime, 0);
+            hasDffPose || hasRosterClip || hasRestPose ? 0 : null, clipTime, 0);
         cancellationToken.ThrowIfCancellationRequested();
         var captureName = entry.NdsSkater?.Id ?? entry.NamedSkaterId ??
             (entry.IsNdsLevel || entry.DhjLevel is not null ? entry.FileName : entry.Source.EntryName);
@@ -414,7 +416,8 @@ internal static class MeshNativeRenderService
             animationSource: hasDffPose ? result.SourceDocument : null,
             preparedPreview: result)
         {
-            LightFromCamera = result.HasRosterPose || result.HasPsxRestCharacter || DffPs2SkinSceneAdapter.UsesNativeRoute(scene),
+            // A PS1 prop super keeps the fixed light of a static prop.
+            LightFromCamera = result.HasRosterPose || result.HasPsxFigure || DffPs2SkinSceneAdapter.UsesNativeRoute(scene),
             GbaPortrait = result.GbaPortrait,
             NdsPortrait = result.NdsPortrait
         };

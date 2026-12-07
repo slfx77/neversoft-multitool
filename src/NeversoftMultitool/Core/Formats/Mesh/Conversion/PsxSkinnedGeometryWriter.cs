@@ -62,7 +62,9 @@ internal static class PsxSkinnedGeometryWriter
 
         var lodVariants = PsxGeometryHelpers.BuildPsxLodVariantSet(psxFile);
         splineChains ??= PsxSplineAppendageGeometry.FindControllerChains(psxFile);
-        var splineControllerObjects = PsxSplineAppendageGeometry.BuildControllerObjectSet(splineChains);
+        // The same set tells the still-picture adapter which parts' textures it need not ask for.
+        var undrawnObjects = PsxCharacterUndrawnObjects.Find(
+            psxFile, splineChains, hiddenObjectIndices, reconstructSplineAppendages);
         var embeddedTipPlacements = PsxSplineAppendageGeometry.FindEmbeddedTipPlacements(
             psxFile, splineChains);
         var buckets = new Dictionary<int, PsxSkinnedBucket>();
@@ -76,9 +78,7 @@ internal static class PsxSkinnedGeometryWriter
 
         for (var objectIndex = 0; objectIndex < psxFile.Objects.Count; objectIndex++)
         {
-            if (hiddenObjectIndices?.Contains(objectIndex) == true
-                || splineControllerObjects.Contains(objectIndex)
-                || (!reconstructSplineAppendages && embeddedTipPlacements.ContainsKey(objectIndex)))
+            if (undrawnObjects.Contains(objectIndex))
             {
                 continue;
             }

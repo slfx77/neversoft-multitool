@@ -8,4 +8,11 @@ internal sealed record PsxVisibilityGroupDefinition(
     string SourceReference,
     string? ExclusiveSetId,
     IReadOnlySet<int> VisibleWhenEnabledObjectIndices,
-    IReadOnlySet<int> VisibleWhenDisabledObjectIndices);
+    IReadOnlySet<int> VisibleWhenDisabledObjectIndices)
+{
+    /// <summary>
+    ///     True when exactly one choice of the exclusive set is on; see
+    ///     <see cref="ModelVisibilityGroup.ExclusiveSetNeedsOne" />.
+    /// </summary>
+    internal bool ExclusiveSetNeedsOne { get; init; }
+}
