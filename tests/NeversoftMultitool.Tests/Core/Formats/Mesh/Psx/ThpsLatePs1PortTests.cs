@@ -35,9 +35,11 @@ public sealed class ThpsLatePs1PortTests(TestPaths paths)
         var document = ParseDocument(path);
 
         // Pinned 2026-08-04: 8,713 authored level triangles + the 2-object
-        // aajap_o bank (+64). Levels carry 86 textures.
+        // aajap_o bank (+64). Levels carry 86 named textures; since 2026-12-07 the
+        // library's white tile whose checksum is 0 binds as well (opaque and as a
+        // half-blend bake), because the texture hash treats 0 as an ordinary key.
         Assert.Equal(8_777, document.TriangleCount);
-        Assert.Equal(86, document.Textures.Count);
+        Assert.Equal(88, document.Textures.Count);
         // The bare-stem companion recognition fires (aajap_o.psx + aajap_t.trg
         // siblings), so the bank's meshes place into the level.
         Assert.Contains(document.Meshes, static mesh =>

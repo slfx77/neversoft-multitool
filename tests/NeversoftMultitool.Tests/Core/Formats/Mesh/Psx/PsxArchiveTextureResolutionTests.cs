@@ -126,9 +126,10 @@ public sealed class PsxArchiveTextureResolutionTests(TestPaths paths)
         Assert.Equal(expected, face.Vertices.Select(v => v.PsxPacketColor!.Value).ToArray());
         foreach (var vertex in face.Vertices)
         {
+            // The viewer packet keeps the gold RGB at full weight (ABR 1 is
+            // B + F); the portable stand-in carries max(R, G, B) as alpha.
             var alpha = vertex.PsxPacketColor!.Value.X;
-            var portable = new Vector4(1, 1, 1, alpha);
-            Assert.Equal(portable, vertex.PsxGltfPacketColor);
+            Assert.Equal(vertex.PsxPacketColor!.Value, vertex.PsxGltfPacketColor);
             Assert.Equal(alpha, vertex.Color.W);
         }
     }

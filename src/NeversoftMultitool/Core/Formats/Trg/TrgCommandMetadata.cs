@@ -111,30 +111,61 @@ internal static class TrgCommandMetadata
         [0x131] = "KillEverything"
     };
 
-    internal static readonly HashSet<int> StringCommands =
-        [0x7E, 0x7F, 0x80, 0x8C, 0x8E, 0x9F, 0xB0, 0xB2, 0xB5, 0xBD, 0xBF, 0xC6];
+    /// <summary>
+    ///     Argument layouts every executable agrees on. Sizes come from the
+    ///     ExecuteCommandList and SkipCommand routines of the THPS2 prototype
+    ///     source, the THPS1 to THPS4 executables and the Spider-Man final
+    ///     executable (its ExecuteCommandList jump table). Opcodes only Spider-Man
+    ///     reads, such as 0xB6 to 0xD8, live here because no THPS executable gives
+    ///     them another size. An opcode missing from every table is read as taking
+    ///     no arguments.
+    /// </summary>
+    internal static readonly Dictionary<int, TrgCommandLayout> CommandLayouts = CreateCommandLayouts();
 
-    internal static readonly HashSet<int> NoArgCommands =
-    [
-        3, 4, 5, 10, 11, 12, 0x66, 0x67, 0x6E, 0x81, 0x88, 0x89, 0x8A, 0x95,
-        0x98, 0x9A, 0x9E, 0xA2, 0xAD,
-        0xAF, 0xB1, 0xB6, 0xB7, 0xB8, 0xBA, 0xBB, 0xBC, 0xC7, 0xDA,
-        0xDB, 0xDC, 0xDD, 0x12C, 0x12D, 0x130, 0x131
-    ];
+    /// <summary>
+    ///     Spider-Man (TRG v2.1) sizes where its executables differ from THPS:
+    ///     PlayXA reads three words, MIDIChannelMute none, and the 0xCD, 0x12D and
+    ///     0x12E handlers read none, none and one. Every Spider-Man executable reads
+    ///     both SetVisibilityInBox flags.
+    /// </summary>
+    internal static readonly Dictionary<int, TrgCommandLayout> SpiderManCommandLayouts = new()
+    {
+        [0x8B] = TrgCommandLayout.Words(3),
+        [0x96] = TrgCommandLayout.Words(0),
+        [0xCD] = TrgCommandLayout.Words(0),
+        [0x12D] = TrgCommandLayout.Words(0),
+        [0x12E] = TrgCommandLayout.Words(1),
+        [0x8D] = TrgCommandLayout.Of(TrgCommandArgumentKind.VisibilityAndBoxes)
+    };
 
-    internal static readonly HashSet<int> OneArgCommands =
-    [
-        13, 0x69, 0x6A, 0x83, 0x84, 0x86, 0x93, 0x94, 0x96, 0x97, 0x99,
-        0x9B, 0x9C, 0x9D, 0xA0, 0xA1, 0xA3, 0xA4, 0xA5, 0xA6, 0xA8, 0xA9,
-        0xAA, 0xAC, 0xBE, 0xC3, 0xC5, 0xCB, 0xCC,
-        0xD9, 0xDE, 0xDF, 0x12E
-    ];
+    /// <summary>
+    ///     THPS and Apocalypse (TRG v2.0) sizes where their executables differ from
+    ///     Spider-Man: PlayXA reads two words and MIDIChannelMute one; THPS2 and
+    ///     later read one word for 0xCD; THPS4 reads one word for 0x12D and none
+    ///     for 0x12E.
+    /// </summary>
+    internal static readonly Dictionary<int, TrgCommandLayout> ThpsCommandLayouts = new()
+    {
+        [0x8B] = TrgCommandLayout.Words(2),
+        [0x96] = TrgCommandLayout.Words(1),
+        [0xCD] = TrgCommandLayout.Words(1),
+        [0x12D] = TrgCommandLayout.Words(1),
+        [0x12E] = TrgCommandLayout.Words(0)
+    };
 
-    internal static readonly HashSet<int> TwoArgCommands =
-        [0x82, 0x87, 0x8B, 0x8F, 0x90, 0x91, 0x92, 0xA7, 0xAE, 0xC8, 0xCA];
-
-    internal static readonly HashSet<int> ThreeArgCommands =
-        [0x68, 0x12F];
+    /// <summary>
+    ///     Sizes for the game-specific opcodes when the caller cannot say which
+    ///     executable family reads the file. They are the sizes this decoder used
+    ///     before the families were told apart (0xCD stays unsized), so such a
+    ///     caller reads those five opcodes exactly as it did before.
+    /// </summary>
+    internal static readonly Dictionary<int, TrgCommandLayout> UndialectedCommandLayouts = new()
+    {
+        [0x8B] = TrgCommandLayout.Words(2),
+        [0x96] = TrgCommandLayout.Words(1),
+        [0x12D] = TrgCommandLayout.Words(0),
+        [0x12E] = TrgCommandLayout.Words(1)
+    };
 
     internal static readonly Dictionary<int, string> ScriptOpNames = new()
     {
@@ -242,4 +273,53 @@ internal static class TrgCommandMetadata
         [0x4508] = "C_PLAY_LOOPING_POSITIONAL_SFX",
         [0x4509] = "C_STOP_LOOPING_SFX"
     };
+
+    /// <summary>
+    ///     Looks up an opcode's layout: the family table first, then the shared one.
+    /// </summary>
+    internal static bool TryGetLayout(
+        int opcode,
+        IReadOnlyDictionary<int, TrgCommandLayout> familyLayouts,
+        out TrgCommandLayout layout)
+    {
+        return familyLayouts.TryGetValue(opcode, out layout) || CommandLayouts.TryGetValue(opcode, out layout);
+    }
+
+    private static Dictionary<int, TrgCommandLayout> CreateCommandLayouts()
+    {
+        var layouts = new Dictionary<int, TrgCommandLayout>();
+        Add(layouts, TrgCommandLayout.Words(0),
+            3, 4, 5, 10, 11, 12, 0x66, 0x67, 0x6E, 0x81, 0x88, 0x89, 0x95, 0x98, 0x9E, 0xA2, 0xAD, 0xAF,
+            0xD7, 0xD8, 0xDA, 0xDB, 0xDC, 0x12C, 0x130, 0x131);
+        Add(layouts, TrgCommandLayout.Words(1),
+            13, 0x69, 0x6A, 0x83, 0x84, 0x86, 0x8A, 0x93, 0x94, 0x97, 0x99, 0x9A, 0x9B, 0x9C, 0x9D,
+            0xA0, 0xA1, 0xA3, 0xA4, 0xA5, 0xA6, 0xA8, 0xA9, 0xAA, 0xAC, 0xB1, 0xB9, 0xBA, 0xBB, 0xBE,
+            0xC3, 0xC5, 0xCB, 0xCC, 0xCE, 0xCF, 0xD3, 0xD5, 0xD9, 0xDE, 0xDF);
+        Add(layouts, TrgCommandLayout.Words(2),
+            0x82, 0x87, 0x8F, 0x90, 0x91, 0x92, 0xA7, 0xAE, 0xBC, 0xC4, 0xC8, 0xCA, 0xD2, 0xD4, 0xDD,
+            0x12F);
+        Add(layouts, TrgCommandLayout.Words(3), 0x68, 0xB6, 0xB7, 0xB8);
+        Add(layouts, TrgCommandLayout.Words(5), 0xB4, 0xD6);
+        Add(layouts, TrgCommandLayout.Words(8), 0xD0);
+        Add(layouts, TrgCommandLayout.Of(TrgCommandArgumentKind.String),
+            0x77, 0x7E, 0x7F, 0x80, 0x8C, 0x8E, 0x9F, 0xB0, 0xB2, 0xB5, 0xBD);
+        Add(layouts, TrgCommandLayout.Of(TrgCommandArgumentKind.StringAndThreeHalfwords), 0xBF, 0xC6);
+        Add(layouts, TrgCommandLayout.Of(TrgCommandArgumentKind.StringList), 2);
+        Add(layouts, TrgCommandLayout.Of(TrgCommandArgumentKind.ChecksumAndThreeHalfwords), 0xAB);
+        Add(layouts, TrgCommandLayout.Of(TrgCommandArgumentKind.ChecksumAndInt16), 0xC9);
+        Add(layouts, TrgCommandLayout.Of(TrgCommandArgumentKind.Boxes), 0x85);
+        Add(layouts, TrgCommandLayout.Of(TrgCommandArgumentKind.VisibilityAndBoxesEitherGeneration), 0x8D);
+        Add(layouts, TrgCommandLayout.Of(TrgCommandArgumentKind.VisibilityAndBoxes), 0xC0, 0xD1);
+        Add(layouts, TrgCommandLayout.Of(TrgCommandArgumentKind.ValueAndChecksumList), 0xC1, 0xC2);
+        Add(layouts, TrgCommandLayout.Of(TrgCommandArgumentKind.HalfwordRuns), 0xC7);
+        return layouts;
+    }
+
+    private static void Add(Dictionary<int, TrgCommandLayout> layouts, TrgCommandLayout layout, params int[] opcodes)
+    {
+        foreach (var opcode in opcodes)
+        {
+            layouts.Add(opcode, layout);
+        }
+    }
 }

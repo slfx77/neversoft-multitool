@@ -1156,6 +1156,20 @@ internal static class MeshCompanionResolver
         return true;
     }
 
+    /// <summary>
+    ///     Resolves a PSX model's texture checksums: the file's own records
+    ///     first, then the texture libraries its level's trigger script loads
+    ///     ahead of it (<see cref="PsxTriggerTextureLibraries" />, in load
+    ///     order, because the engine's single texture table keeps the first
+    ///     upload of a checksum), then the file-name candidates of
+    ///     <see cref="PsxTextureProviderFactory.GetCompanionLibraryStems" /> as
+    ///     the fallback when no trigger names a library, then
+    ///     <paramref name="additionalLibraryNames" />.
+    /// </summary>
+    /// <param name="source">The source whose folder holds the model and its companions.</param>
+    /// <param name="fileName">The model file the checksums belong to (the source itself or a companion of it).</param>
+    /// <param name="psxData">The model file's bytes.</param>
+    /// <param name="additionalLibraryNames">Explicit fallback libraries (N-Gage startup state).</param>
     internal static MeshChecksumTextureResolver BuildPsxTextureProvider(
         AssetSource source,
         string fileName,
@@ -1164,40 +1178,33 @@ internal static class MeshCompanionResolver
     {
         var meshLabel = fileName;
         var stem = Path.GetFileNameWithoutExtension(fileName);
+        var libraries = new List<(byte[] Bytes, string Label)>();
+
+        // The trigger's own load order comes first: the engine never derives
+        // a library from a file name (dem4_g's textures live in the L5A5_L
+        // its trigger loads, and lfa1_o's in the LFA1x_L of each lfa1x_t).
+        foreach (var libraryName in PsxTriggerTextureLibraries.FindLibraryNames(source, fileName))
+        {
+            AddLibrary(libraryName);
+        }
 
         // Sibling texture libraries per the same candidate rules as
         // PsxTextureProviderFactory (retail *_g/_l pairs, proto {stem}_l /
         // base _l / shared skatelib+sub_lib).
-        var libraries = new List<(byte[] Bytes, string Label)>();
         foreach (var candidate in PsxTextureProviderFactory.GetCompanionLibraryStems(stem))
         {
-            var libraryName = candidate + ".psx";
-            var bytes = source.TryReadCompanion(libraryName);
-            if (bytes != null)
-            {
-                libraries.Add((bytes, libraryName));
-            }
+            AddLibrary(candidate + ".psx");
         }
 
-        // Explicit N-Gage startup state may name libraries that no filename
-        // heuristic can recover (SkRosO2 -> SpoolIn SkRos_L). These exact,
-        // revision-gated boot registrations are fallback-only; ordinary calls
-        // retain their existing provider and precedence.
+        // Explicit N-Gage startup state names the selected boot script's whole
+        // spool list (SkRosO2 -> SpoolIn SkRos_L). These exact, revision-gated
+        // registrations stay fallback-only, after the trigger and file-name
+        // libraries above.
         if (additionalLibraryNames != null)
         {
             foreach (var libraryName in additionalLibraryNames.Distinct(StringComparer.OrdinalIgnoreCase))
             {
-                if (libraries.Any(library =>
-                        library.Label.Equals(libraryName, StringComparison.OrdinalIgnoreCase)))
-                {
-                    continue;
-                }
-
-                var bytes = source.TryReadCompanion(libraryName);
-                if (bytes != null)
-                {
-                    libraries.Add((bytes, libraryName));
-                }
+                AddLibrary(libraryName);
             }
         }
 
@@ -1262,6 +1269,21 @@ internal static class MeshCompanionResolver
 
             return pngBytes;
         };
+
+        // Each library is searched once, at its first (earliest-loaded) place.
+        void AddLibrary(string libraryName)
+        {
+            if (libraries.Any(library => library.Label.Equals(libraryName, StringComparison.OrdinalIgnoreCase)))
+            {
+                return;
+            }
+
+            var bytes = source.TryReadCompanion(libraryName);
+            if (bytes != null)
+            {
+                libraries.Add((bytes, libraryName));
+            }
+        }
     }
 
     private static HashSet<uint> FindPsxBoardEquipmentTextureHashes(byte[] psxData)

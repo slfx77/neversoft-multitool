@@ -250,8 +250,9 @@ public sealed class GltfModelExporterTests
             .AsVector4Array();
 
         AssertVectorNear(portableLinear, portable, 2e-5f);
-        var expectedViewerPacket = untexturedAdd ? new Vector4(1, 1, 1, 223f / 255f) : packetColor;
-        AssertVectorNear(expectedViewerPacket, packet, 1e-6f);
+        // An untextured additive corner keeps its packet RGB at full weight
+        // (B + F), so the viewer adds the hue rather than a white stand-in.
+        AssertVectorNear(packetColor, packet, 1e-6f);
         Assert.Equal(packetColor, primitive.Vertices[0].PsxPacketColor);
         Assert.All(flags, value => Assert.Equal(new Vector4(packetFlags, 0f), value));
 

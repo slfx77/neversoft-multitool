@@ -28,12 +28,11 @@ internal static class PsxGeometryHelpers
         // regression against the previously verified look on every PS1 file
         // whose faces carry the lit bit, characters included.
         //
-        // On PS1 the lit path does not multiply the authored colour either --
-        // GetDynamicLighting pins the GTE RGB register to WHITE, so the shaded
-        // result is the light alone (see PsxEngineLight). Those faces are
-        // therefore shaded by BakeEngineLight when the caller opts in; the
-        // authored colour returned here is the honest fallback for viewers that
-        // do their own lighting.
+        // On PS1 the lit path MULTIPLIES the authored colour: GetDynamicLighting
+        // stores the light per normal and ProcessPolys multiplies each face's
+        // own colour by it (see PsxEngineLight). The authored colour returned
+        // here is therefore the input to that bake (PsxEngineLightBake), and the
+        // fallback where no rig is applied.
         var neutralize = neutralizeLitFaces
                          && version == 0x06
                          && mesh.UsesDynamicLighting;
@@ -90,8 +89,9 @@ internal static class PsxGeometryHelpers
     }
 
     /// <summary>
-    ///     True when the ENGINE computes this face's colours at runtime from
-    ///     its normals instead of drawing the serialized RGBs. Spider-Man PC
+    ///     True when the ENGINE lights this face at runtime from its normals:
+    ///     v6 draws the light instead of the serialized RGBs, and PS1
+    ///     multiplies the serialized colour by it. Spider-Man PC
     ///     (v6) derives a whole-mesh lighting bit by aggregating native face
     ///     flags (loader 0x0045377A-0x004537F2) and tests it in the model
     ///     renderer at 0x00473FDF-0x00473FE9. The PS1 engine lights the same
@@ -99,14 +99,13 @@ internal static class PsxGeometryHelpers
     ///     (psx_model_load_format.md §5.3), M3d_Render loads the light/colour
     ///     matrices when model bit 2 (or item flag 0x80) is set, and
     ///     ProcessPolys draws faces whose flag bit 2 selects the lit primitive
-    ///     variant via M3dAsm_GetDynamicLighting (thps2-psx-proto M3D.cpp
-    ///     ~1041). Characters are typically mixed (venom 394/414 lit, docock
-    ///     371/539), so the unlit remainder keeps its authored colours —
-    ///     the completed corpus census found ZERO lit faces in levels/pickups.
-    ///     Lit faces also export WITHOUT the PS1 packet colour so the
-    ///     viewer's PS1-fidelity path falls back to normals-lit shading — the
-    ///     in-game pad's darker thumbsticks/bumpers are runtime lighting, and
-    ///     the unlit-packet path rendered them uniformly flat.
+    ///     variant from the light M3dAsm_GetDynamicLighting stored (M3D.cpp in
+    ///     the THPS2 prototype). Characters are typically mixed (venom 394/414
+    ///     lit, docock 371/539), so the unlit remainder keeps its authored
+    ///     colours.
+    ///     This gate also requires the mesh to carry vertex and face normals.
+    ///     The static writer bakes by the face flag alone
+    ///     (<see cref="PsxEngineLightBake.IsLit" />), as ProcessPolys does.
     /// </summary>
     internal static bool IsEngineLitFace(ushort version, PsxMesh mesh, PsxFace face)
     {
@@ -119,23 +118,15 @@ internal static class PsxGeometryHelpers
     }
 
     /// <summary>
-    ///     Colour of one corner of an engine-lit face, exactly as the console
-    ///     computes it: <c>M3dAsm_GetDynamicLighting</c> runs a GTE NCCS per
-    ///     NORMAL with the RGB register pinned to white, so the result is the
-    ///     light alone and the authored colour is not an input at all (see
-    ///     <see cref="PsxEngineLight" /> for the disassembly this rests on).
-    ///     The engine shades per NORMAL, not per vertex; a face's corner normal
-    ///     is resolved the same way the exporter resolves the exported NORMAL,
-    ///     so the baked colour and the shipped geometry agree.
-    /// </summary>
-    /// <summary>
-    ///     Engine-light bake for SKINNED faces: lights the attachment-resolved
-    ///     normal — the SAME normal the skinned writer exports — so a stitched
-    ///     vertex's baked colour agrees with its shipped NORMAL. The raw-mesh
-    ///     overload lit the reference vertex's own placeholder normal for those
-    ///     corners, which the round-3 audit measured at ~24% of vertices being
-    ///     20–35% off in the affected files (hamhead mean 33.6%); fixed
-    ///     2026-08-05 (audit item 1).
+    ///     Colour of one corner of an engine-lit SKINNED face, as the console
+    ///     draws it: the authored colour times the light stored for the
+    ///     corner's normal, saturated at 255 (<see cref="PsxEngineLightBake" />).
+    ///     Face flag 0x0008 lights the corner from its own normal — the
+    ///     attachment-resolved one the skinned writer exports, so a stitched
+    ///     vertex's colour agrees with its shipped NORMAL (round-3 audit item 1:
+    ///     lighting the reference vertex's own placeholder normal put ~24% of
+    ///     hamhead's vertices 20–35% off) — and a face without it uses its face
+    ///     normal.
     /// </summary>
     internal static Vector4 BakeEngineLight(
         PsxMeshFile psxFile,
@@ -145,68 +136,7 @@ internal static class PsxGeometryHelpers
         int slot,
         PsxEngineLight light)
     {
-        var vertexIndex = GetPsxFaceVertexIndex(face, slot);
-        var normalMesh = mesh;
-        var normalVertexIndex = vertexIndex;
-        var resolved = PsxCharacterMeshResolver.ResolveVertex(psxFile, meshIndex, vertexIndex);
-        if (resolved is
-            {
-                UsedAttachment: true, AttachmentResolved: true, SourceMeshIndex: >= 0, SourceVertexIndex: >= 0
-            }
-            && resolved.SourceMeshIndex < psxFile.Meshes.Count)
-        {
-            var candidate = psxFile.Meshes[resolved.SourceMeshIndex];
-            if (candidate.HasPerVertexNormals && resolved.SourceVertexIndex < candidate.VertexCount)
-            {
-                normalMesh = candidate;
-                normalVertexIndex = (uint)resolved.SourceVertexIndex;
-            }
-        }
-
-        return BakeEngineLightForNormal(normalMesh, face, normalVertexIndex, light);
-    }
-
-    internal static Vector4 BakeEngineLight(
-        PsxMesh mesh,
-        PsxFace face,
-        int slot,
-        PsxEngineLight light)
-    {
-        return BakeEngineLightForNormal(mesh, face, GetPsxFaceVertexIndex(face, slot), light);
-    }
-
-    private static Vector4 BakeEngineLightForNormal(
-        PsxMesh mesh,
-        PsxFace face,
-        uint vertexIndex,
-        PsxEngineLight light)
-    {
-        var normal = ComputePsxVertexNormal(mesh, face, vertexIndex);
-        var lit = light.Evaluate(ToPsxLightSpaceNormal(normal));
-
-        // NCCS clamps its output at byte 255, and the GPU modulates texels with
-        // 128 as neutral — so a fully lit textured surface is DOUBLE the texel,
-        // not neutral. Map 1.0 onto byte 255 in the 128-neutral domain the rest
-        // of the textured path uses. Untextured faces carry display RGB, where
-        // 1.0 already means 255.
-        const float fullyLitModulation = 255f / 128f;
-        return face.IsTextured
-            ? new Vector4(
-                lit.X * fullyLitModulation,
-                lit.Y * fullyLitModulation,
-                lit.Z * fullyLitModulation,
-                1f)
-            : lit;
-    }
-
-    /// <summary>
-    ///     The exporter's normals are already mapped into glTF space
-    ///     ((x, -y, -z) relative to the authored PS1 vector). The light
-    ///     directions are authored in PS1 space, so map back before dotting.
-    /// </summary>
-    private static Vector3 ToPsxLightSpaceNormal(Vector3 gltfNormal)
-    {
-        return new Vector3(gltfNormal.X, -gltfNormal.Y, -gltfNormal.Z);
+        return PsxEngineLightBake.LightCorner(psxFile, meshIndex, mesh, face, slot, light);
     }
 
     private static Vector4 ResolvePaletteColor(
@@ -341,6 +271,11 @@ internal static class PsxGeometryHelpers
         return ModelDocumentGeometryAdapter.ResolveQbName(nameHash, $"mesh_{meshIndex:X8}");
     }
 
+    /// <summary>
+    ///     The character writer's material key, in which hash 0 means "no texture". The level writer keys on
+    ///     <see cref="PsxMaterialKey" /> instead, where checksum 0 is an ordinary identifier
+    ///     (<see cref="PsxFaceTextureBinding" />).
+    /// </summary>
     internal static (uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate)
         GetPsxMaterialKey(PsxFace face)
     {
@@ -351,9 +286,23 @@ internal static class PsxGeometryHelpers
         return (hash, face.IsSemiTransparent, face.IsDoubleSided, face.BlendRate);
     }
 
+    /// <summary>The character writer's blend stand-in, which treats texture hash 0 as no texture.</summary>
     internal static Vector4 ApplyPsxUntexturedBlend(PsxFace face, Vector4 color)
     {
-        if ((face.IsTextured && face.TextureHash != 0) || !face.IsSemiTransparent)
+        return ApplyPsxUntexturedBlend(face, face.IsTextured && face.TextureHash != 0, color);
+    }
+
+    /// <summary>
+    ///     Turns a semi-transparent face that binds no texture into its untextured blend stand-in; any other face
+    ///     keeps its colour.
+    /// </summary>
+    /// <param name="face">The source face.</param>
+    /// <param name="bindsTexture">Whether the face's material names a texture, checksum 0 included.</param>
+    /// <param name="color">The face colour at one corner.</param>
+    /// <returns>The colour to emit.</returns>
+    internal static Vector4 ApplyPsxUntexturedBlend(PsxFace face, bool bindsTexture, Vector4 color)
+    {
+        if (bindsTexture || !face.IsSemiTransparent)
         {
             return color;
         }
@@ -467,6 +416,7 @@ internal static class PsxGeometryHelpers
         return SrgbChannelToLinear(packetDisplay) / SrgbChannelToLinear(decodedNeutral);
     }
 
+    /// <summary>The character writer's material lookup, in which texture hash 0 means "no texture".</summary>
     internal static int GetOrCreatePsxMaterial(
         ModelDocument document,
         uint textureHash,
@@ -483,9 +433,50 @@ internal static class PsxGeometryHelpers
             return existing;
         }
 
-        var name = textureHash == 0
-            ? "untextured"
-            : ModelDocumentGeometryAdapter.ResolveQbName(textureHash, $"tex_{textureHash:X8}");
+        uint? textureId = textureHash == 0 ? null : textureHash;
+        var index = CreatePsxMaterial(document, textureId, semiTransparent, doubleSided, blendRate, textureProvider,
+            textureDims);
+        materialCache[key] = index;
+        return index;
+    }
+
+    /// <summary>Finds or adds the level material for one render state.</summary>
+    /// <param name="document">The document the material and its image are added to.</param>
+    /// <param name="key">The bound texture, where checksum 0 is an ordinary identifier, and the face state.</param>
+    /// <param name="textureProvider">Resolves the bound checksum to its prepared image.</param>
+    /// <param name="textureDims">Receives the image size under its checksum, for texel-centre UVs.</param>
+    /// <param name="materialCache">Materials already added for this document.</param>
+    /// <returns>The material's index in the document.</returns>
+    internal static int GetOrCreatePsxMaterial(
+        ModelDocument document,
+        PsxMaterialKey key,
+        MeshChecksumTextureResolver? textureProvider,
+        Dictionary<uint, (int Width, int Height)> textureDims,
+        Dictionary<PsxMaterialKey, int> materialCache)
+    {
+        if (materialCache.TryGetValue(key, out var existing))
+        {
+            return existing;
+        }
+
+        var index = CreatePsxMaterial(document, key.TextureId, key.SemiTransparent, key.DoubleSided, key.BlendRate,
+            textureProvider, textureDims);
+        materialCache[key] = index;
+        return index;
+    }
+
+    private static int CreatePsxMaterial(
+        ModelDocument document,
+        uint? textureId,
+        bool semiTransparent,
+        bool doubleSided,
+        int blendRate,
+        MeshChecksumTextureResolver? textureProvider,
+        Dictionary<uint, (int Width, int Height)> textureDims)
+    {
+        var name = textureId is { } id
+            ? ModelDocumentGeometryAdapter.ResolveQbName(id, $"tex_{id:X8}")
+            : "untextured";
         if (semiTransparent)
         {
             name += $"__st{blendRate}";
@@ -503,7 +494,7 @@ internal static class PsxGeometryHelpers
         int? textureIndex = null;
         byte[]? runtimeTexture = null;
 
-        if (textureProvider != null && textureHash != 0)
+        if (textureProvider != null && textureId is { } textureHash)
         {
             var pngBytes = textureProvider(textureHash);
             if (pngBytes != null)
@@ -571,9 +562,7 @@ internal static class PsxGeometryHelpers
                 ? new PsxMaterialBlend(blendRate, runtimeTexture)
                 : null
         };
-        var index = ModelDocumentGeometryAdapter.AddMaterial(document, material);
-        materialCache[key] = index;
-        return index;
+        return ModelDocumentGeometryAdapter.AddMaterial(document, material);
     }
 
     /// <summary>

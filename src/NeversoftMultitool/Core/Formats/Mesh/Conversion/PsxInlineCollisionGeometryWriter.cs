@@ -111,7 +111,8 @@ internal static class PsxInlineCollisionGeometryWriter
     ///     collision-level gate before this geometry-only writer is called. In
     ///     particular, Apocalypse's <c>death.psx</c>/<c>war.psx</c> are
     ///     SpoolIn actor supers, while their <c>*_1</c> siblings are the
-    ///     SpoolEnv collision-level regions.
+    ///     SpoolEnv collision-level regions. Each group also records the
+    ///     collision dialect its class is read under (see <see cref="ResolveDialect" />).
     /// </summary>
     internal static int PopulateOverlay(ModelDocument document, PsxMeshFile level)
     {
@@ -120,6 +121,7 @@ internal static class PsxInlineCollisionGeometryWriter
             return 0;
         }
 
+        var dialect = ResolveDialect(document);
         var groups = new SortedDictionary<FaceGroupKey, GeometryGroup>();
         var allTrianglesResolved = true;
         foreach (var obj in level.Objects)
@@ -209,7 +211,7 @@ internal static class PsxInlineCollisionGeometryWriter
                 group.Vertices,
                 group.Indices);
             primitive?.NativeMetadata.Add(new PsxCollisionFlagsRenderMetadata(
-                key.CollisionFlags, key.LoaderInvisible));
+                key.CollisionFlags, key.LoaderInvisible, dialect));
         }
 
         ModelDocumentGeometryAdapter.AddMeshNode(
@@ -265,6 +267,22 @@ internal static class PsxInlineCollisionGeometryWriter
     internal static bool ParticipatesInRuntimeCollision(PsxFace face)
     {
         return (face.CollisionFlags & 0x0003) != 0x0001;
+    }
+
+    /// <summary>
+    ///     The skate meanings of the collision bits are decoded only by the
+    ///     THPS1-4 executables' <c>GetFaceFlags</c>. The pipeline knows a source
+    ///     is one of those games only when it is bound to a park read from a
+    ///     THPS PS1 executable's level table (<see cref="ThpsPsxLevelCatalog" />),
+    ///     the same proof the affine-texture and park depth-bias paths use.
+    ///     Everything else (Spider-Man, Apocalypse, unbound THPS files) gets the
+    ///     generic reading, which is true in every PS1-era build.
+    /// </summary>
+    internal static PsxCollisionDialect ResolveDialect(ModelDocument document)
+    {
+        return document.NativeSource is PsxNativeSource { ThpsPsxLevel: not null }
+            ? PsxCollisionDialect.Thps
+            : PsxCollisionDialect.Generic;
     }
 
     private readonly record struct FaceGroupKey(

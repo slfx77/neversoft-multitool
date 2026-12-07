@@ -47,13 +47,23 @@ public sealed class MeshImportRequest
 
     /// <summary>
     ///     Optional PS1 light-rig preset name (see <c>PsxEngineLight.Presets</c>).
-    ///     When set, engine-lit faces are shaded with that rig exactly as the
-    ///     console would; when null they keep their authored colours for the
-    ///     viewer to light. The file says WHICH faces the engine lights but never
-    ///     WHICH light — that is runtime context — so this is always the caller's
-    ///     choice and never inferred.
+    ///     Lit faces of static items are shaded as the console draws them: with
+    ///     this rig when set, otherwise with the game's default item rig when the
+    ///     game's executable carries it (<c>PsxEngineLight.ForStaticItems</c>);
+    ///     without either they keep their authored colours. Characters are shaded
+    ///     only when a rig is named; otherwise their lit faces keep their authored
+    ///     colours for the viewer to light, because a character's rig belongs to
+    ///     the game object that owns it.
     /// </summary>
     public string? PsxLightPreset { get; init; }
+
+    /// <summary>
+    ///     The engine facts of the game's executable for a PSX import. Null reads
+    ///     them from the executable of the disc the source comes from
+    ///     (<see cref="PsxEngineProfileResolver" />); a caller or test that
+    ///     already knows them supplies them here.
+    /// </summary>
+    internal PsxEngineProfile? PsxEngineProfile { get; init; }
 
     /// <summary>
     ///     Explicit N-Gage startup bank selection, gated by the exact original TRG

@@ -294,11 +294,14 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
         }
 
         Assert.Equal(11, alternateBankOwners);
-        Assert.Equal(182_718, mainTriangles);
+        // 182,718 until 2026-12-07. The trigger command sizes were corrected then, so restart lists that were
+        // read out of step now give their real visibility commands (l8a1's 'WareTransA' range, which a
+        // mis-sized 0xB8 had swallowed) and lose phantom ones read out of 0xC7 data (L6A2, l8a3).
+        Assert.Equal(182_574, mainTriangles);
         Assert.Equal(25, skyDocuments);
         Assert.Equal(55, skyMeshCount);
         Assert.Equal(8_515, skyTriangles);
-        Assert.Equal(191_233, mainTriangles + skyTriangles);
+        Assert.Equal(191_089, mainTriangles + skyTriangles);
         Assert.Equal(57, backdropDocuments);
 
         var zArtPath = Assert.Single(residue);

@@ -380,6 +380,11 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     {
                         recipe += ";textures:" + DdmNativeMaterial.TextureDigest(scene);
                     }
+                    if (nativeSource is PsxNativeSource { EngineProfile: var engine })
+                    {
+                        // The disc's executable changes the picture and is read outside the observed source.
+                        recipe += $";psx-engine:gate={engine.WibbleSineGate},light={engine.HasDefaultItemLight}";
+                    }
                     recipe += ";" + NativeSceneThumbnailStyle.RecipeVersion;
                     ThumbnailCacheKey? key;
                     if (reference is null || observed is null || prepared.ApplicationTextures is not null)

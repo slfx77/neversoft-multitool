@@ -33,13 +33,24 @@ public sealed class PsxNativeColourPulseTests
         AssertNear(new Vector4(r, g, b, 1), pulses.Sample(1, frame / 60.0, Vector4.Zero));
     }
 
-    /// <summary>A zero-duration current interval holds its key; it is not skipped or divided by zero.</summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ZeroIntervalAndZeroCycleHoldTheInitialKey(bool allZero)
+    /// <summary>
+    ///     The engine passes a zero-interval key through in the same tick: from green (interval 0) the walk moves
+    ///     straight on to blue, 7 of its 10 frames toward red (1234 s is a whole number of 40-frame cycles).
+    /// </summary>
+    [Fact]
+    public void ZeroIntervalKeyIsPassedThroughNotHeld()
     {
-        var channel = Channel([Red, Green, Blue], allZero ? [0, 0, 0] : [30, 0, 10], key: 1, accumulator: 7);
+        var channel = Channel([Red, Green, Blue], [30, 0, 10], key: 1, accumulator: 7);
+        var pulses = Read(Fixture([channel], [1, 0, 1]));
+        AssertNear(new Vector4(.7f, 0, .3f, 1), pulses.Sample(1, 1234, Vector4.Zero));
+        AssertNear(new Vector4(.7f, 0, .3f, 1), pulses.Sample(1, 0, Vector4.Zero));
+    }
+
+    /// <summary>A channel whose intervals are all zero (a hang in the engine) holds its initial key without dividing by zero.</summary>
+    [Fact]
+    public void ZeroCycleHoldsTheInitialKey()
+    {
+        var channel = Channel([Red, Green, Blue], [0, 0, 0], key: 1, accumulator: 7);
         var pulses = Read(Fixture([channel], [1, 0, 1]));
         Assert.Equal(Green, pulses.Sample(1, 1234, Vector4.Zero));
     }

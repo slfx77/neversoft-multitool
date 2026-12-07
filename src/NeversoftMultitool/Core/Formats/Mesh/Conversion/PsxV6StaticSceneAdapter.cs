@@ -15,7 +15,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// infer lighting from portable materials, or discard unused resources to manufacture eligibility. Retained
 /// images retain their prepared pixels, sampling and alpha coverage. Nonneutral materials and unsupported source
 /// state keep the original compatibility path available. The PS1 packet entry points retain complete packet data
-/// and use the existing compatibility renderer's nearest-sampled opaque PS1 arithmetic.
+/// and use the existing compatibility renderer's nearest-sampled opaque PS1 arithmetic. A PS1 lit face arrives with
+/// the engine light already multiplied into its packet colour by the writer.
 /// </remarks>
 internal static class PsxV6StaticSceneAdapter
 {
@@ -323,11 +324,12 @@ internal static class PsxV6StaticSceneAdapter
         }
         var resolvedHashes = ResolvedTextureHashes(source, token);
         // A PS1 file lists every texture it carries, including ones no face of its own draws. Each face's
-        // texture is checked below; the v6 profile keeps requiring every listed texture.
+        // texture is checked below; the v6 profile keeps requiring every listed texture. Checksum 0 is an
+        // ordinary entry: it passes only when a primitive binds its image like any other checksum.
         foreach (var hash in packetProfile ? [] : native.File.TextureHashes)
         {
             token.ThrowIfCancellationRequested();
-            if (hash == 0 || !resolvedHashes.Contains(hash))
+            if (!resolvedHashes.Contains(hash))
             {
                 return "Every retained PSX texture hash must resolve to a prepared material-bound image.";
             }
@@ -336,14 +338,16 @@ internal static class PsxV6StaticSceneAdapter
         {
             return "Stitched source references and color pulses require their existing PSX presentation.";
         }
+        // An item draws its own mesh, the nearest level of detail. The writer emits only meshes an object names,
+        // so a mesh reached only through another mesh's NextLOD is never drawn. A lit face carries the engine
+        // light in its packet colour (PsxEngineLightBake); a file whose game executable does not prove the rig is refused.
+        var unlit = packetProfile && PsxEngineLight.ForStaticItems(native.File, native.EngineProfile) is null;
         foreach (var mesh in native.File.Meshes)
         {
             token.ThrowIfCancellationRequested();
-            if (revision == 4 && mesh.LodNextMeshIndex != ushort.MaxValue)
-                return "The rigid PSX v4 profile requires a single level of detail.";
-            if (packetProfile && (mesh.UsesDynamicLighting || (mesh.Flags & 4) != 0))
+            if (unlit && (mesh.UsesDynamicLighting || (mesh.Flags & 4) != 0))
             {
-                return "Native PS1 packet preview does not implement source dynamic lighting.";
+                return "Native PS1 packet preview has no engine light rig for this game's source dynamic lighting.";
             }
             if (mesh.StitchFailureCount != 0)
             {
@@ -363,9 +367,9 @@ internal static class PsxV6StaticSceneAdapter
             foreach (var face in mesh.Faces.Concat(mesh.InvisibleFaces))
             {
                 token.ThrowIfCancellationRequested();
-                if (packetProfile && (face.Flags & 4) != 0)
+                if (unlit && PsxEngineLightBake.IsLit(face))
                 {
-                    return "Native PS1 packet preview does not implement source face lighting.";
+                    return "Native PS1 packet preview has no engine light rig for this game's source face lighting.";
                 }
                 if (packetProfile && !PsxV3PacketAttributes.HasSupportedSourcePacket(face, native.File.GouraudPalette))
                 {
@@ -378,10 +382,12 @@ internal static class PsxV6StaticSceneAdapter
                 {
                     return "Source face semi-transparency and surface wibbles require their existing PSX presentation.";
                 }
+                // The face flag says whether the face is textured; its identifier says which texture. An index
+                // past the checksum table names none, while checksum 0 is checked like any other.
                 var hasTexturePayload = (face.Flags & PsxFaceFlags.TexturePayload) != 0;
                 if (face.IsTextured != hasTexturePayload ||
                     (!packetProfile && (face.IsTextured || hasTexturePayload) &&
-                     (face.TextureHash == 0 || !resolvedHashes.Contains(face.TextureHash))))
+                     (face.TextureId is not { } textureId || !resolvedHashes.Contains(textureId))))
                 {
                     return "A source textured face must retain its resolved material-bound image; untextured fallbacks are not native substitutes.";
                 }

@@ -376,8 +376,8 @@ public sealed class PsxV6StaticSceneAdapterTests
         {
             face.TextureWibble = new PsxTextureWibble
             {
-                UVelocity = 1, VVelocity = 0, Frequency = 1, ZeroUAmplitudes = true,
-                ZeroVAmplitudes = true, Vertices = []
+                UVelocity = 1, VVelocity = 0, Frequency = 1, StoredZeroUAmplitudes = true,
+                StoredZeroVAmplitudes = true, LargestUAmplitude = 0, LargestVAmplitude = 0, Vertices = []
             };
         }
         var file = new PsxMeshFile

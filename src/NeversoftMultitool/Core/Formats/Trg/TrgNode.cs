@@ -82,7 +82,7 @@ public sealed class TrgNode
                     break;
 
                 case TypeRestart:
-                    ParseRestart(reader, node, startPos, nodeSize);
+                    ParseRestart(reader, node, startPos, nodeSize, isSpiderMan);
                     break;
 
                 case TypePoint:
@@ -117,12 +117,12 @@ public sealed class TrgNode
                     break;
 
                 case TypeCommandPoint:
-                    ParseCommandPoint(reader, node, startPos, nodeSize);
+                    ParseCommandPoint(reader, node, startPos, nodeSize, isSpiderMan);
                     break;
 
                 case TypeAutoexec:
                 case TypeAutoexec2:
-                    ParseAutoexec(reader, node, startPos, nodeSize);
+                    ParseAutoexec(reader, node, startPos, nodeSize, isSpiderMan);
                     break;
 
                 case TypeLight:
@@ -253,7 +253,7 @@ public sealed class TrgNode
 
     // --- Node type parsers ---
 
-    private static void ParseRestart(EndianBinaryReader reader, TrgNode node, long startPos, int nodeSize)
+    private static void ParseRestart(EndianBinaryReader reader, TrgNode node, long startPos, int nodeSize, bool isSpiderMan)
     {
         node.Links = ReadLinks(reader);
         node.Position = ReadPosition(reader);
@@ -264,7 +264,7 @@ public sealed class TrgNode
         var remaining = (int)(startPos + nodeSize - reader.BaseStream.Position);
         if (remaining > 2)
         {
-            node.Commands = TrgCommandList.ParseCommandList(reader, remaining);
+            node.Commands = TrgCommandList.ParseCommandList(reader, remaining, isSpiderMan);
         }
     }
 
@@ -504,7 +504,8 @@ public sealed class TrgNode
         }
     }
 
-    private static void ParseCommandPoint(EndianBinaryReader reader, TrgNode node, long startPos, int nodeSize)
+    private static void ParseCommandPoint(EndianBinaryReader reader, TrgNode node, long startPos, int nodeSize,
+        bool isSpiderMan)
     {
         node.Links = ReadLinks(reader);
         node.Checksum = reader.ReadUInt32();
@@ -512,16 +513,16 @@ public sealed class TrgNode
         var remaining = (int)(startPos + nodeSize - reader.BaseStream.Position);
         if (remaining > 2)
         {
-            node.Commands = TrgCommandList.ParseCommandList(reader, remaining);
+            node.Commands = TrgCommandList.ParseCommandList(reader, remaining, isSpiderMan);
         }
     }
 
-    private static void ParseAutoexec(EndianBinaryReader reader, TrgNode node, long startPos, int nodeSize)
+    private static void ParseAutoexec(EndianBinaryReader reader, TrgNode node, long startPos, int nodeSize, bool isSpiderMan)
     {
         var remaining = (int)(startPos + nodeSize - reader.BaseStream.Position);
         if (remaining > 2)
         {
-            node.Commands = TrgCommandList.ParseCommandList(reader, remaining);
+            node.Commands = TrgCommandList.ParseCommandList(reader, remaining, isSpiderMan);
         }
     }
 

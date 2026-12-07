@@ -38,6 +38,7 @@ internal static class PsxGhostFaces
                 B = face.B,
                 Mode = face.Mode,
                 TextureHash = face.TextureHash,
+                TextureIndexOutOfRange = face.TextureIndexOutOfRange,
                 U0 = face.U0,
                 V0 = face.V0,
                 U1 = face.U1,

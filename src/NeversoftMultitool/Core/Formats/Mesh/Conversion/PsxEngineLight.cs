@@ -1,25 +1,31 @@
 using System.Numerics;
+using NeversoftMultitool.Core.Formats.Mesh.Psx;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>
-///     A PS1-era <c>M3dLight</c>: the descriptor the engine feeds to the GTE
-///     when it shades a dynamically-lit model.
-///     RE 2026-08-02 against the matched THPS2 decomp (<c>src/M3D.cpp</c>,
-///     <c>M3D_owner_layout.h</c>) and confirmed by signature match in the
-///     shipped binaries. <c>M3d_Render</c> takes the dynamic path when
+///     A PS1-era <c>M3dLight</c>: the light matrix, colour matrix and ambient
+///     colour the engine loads into the GTE before it draws a model with lit
+///     faces (face flag 0x0004).
+///     <c>M3d_Render</c> takes the lit path when
 ///     <c>(pModel-&gt;Flags &amp; 4) || (pItem-&gt;Flags &amp; 0x80)</c>, loads
-///     the light from <c>pItem-&gt;mpLight</c>, and calls
-///     <c>M3dAsm_GetDynamicLighting</c> over the model's NORMALS.
-///     That routine is the important part. It writes <c>0x00FFFFFF</c> — WHITE
-///     — into the GTE RGB register ONCE, outside its loop, then runs
-///     <c>NCCS</c> per normal. NCCS multiplies the light result by that
-///     register, so with white it is a no-op: the shaded colour depends only on
-///     the normal and the light, and the model's AUTHORED vertex colours are
-///     never read. The same instruction sequence appears exactly once in all
-///     nine PS1-era binaries (Apocalypse, THPS1 x2, THPS2 x2, Spider-Man x2,
-///     SM2:EE x3 — Spider-Man final at 0x8007BFE4), so this is engine-wide
-///     behaviour rather than a per-game quirk.
+///     the light from <c>pItem-&gt;mpLight</c> (turned by the item's rotation,
+///     so the light stays fixed in the world), and shades in two steps.
+///     <c>M3dAsm_GetDynamicLighting</c> writes WHITE into the GTE RGB register
+///     once, outside its loop (Spider-Man final at 0x8007BFE4), then runs
+///     <c>NCCS</c> once per NORMAL. With white in that register the colour step
+///     of NCCS only scales by 255/256, so what the routine stores for each
+///     normal is the LIGHT alone, cut to steps of 32/4096 and packed into one
+///     word (<see cref="StoredLight(Vector3)" />).
+///     <c>M3dAsm_ProcessPolys</c> then reloads that word and runs <c>DCPL</c>
+///     with the face's AUTHORED colour (the flat colour, or each corner's RGBs
+///     palette entry) in the RGB register: the colour is multiplied by the
+///     light and the product saturates at 255 (<see cref="Shade" />). The light
+///     itself is not clamped to 1.0 — the default rig reaches 1.117 — so a lit
+///     face can be brighter than its authored colour.
+///     The instruction words of both steps are the same in the THPS2 prototype
+///     and in Spider-Man final (SLUS_008.75), so this is engine behaviour
+///     rather than a per-game quirk.
 /// </summary>
 internal sealed record PsxEngineLight(
     Vector3[] Directions,
@@ -27,6 +33,15 @@ internal sealed record PsxEngineLight(
     Vector3 Ambient)
 {
     private const float FixedOne = 4096f;
+
+    /// <summary>The largest value a GTE IR register holds after an lm=1 clamp.</summary>
+    private const long MaximumLight = 0x7FFF;
+
+    /// <summary><c>GetDynamicLighting</c> keeps each channel to steps of 32/4096 when it packs the word.</summary>
+    private const long StoredLightMask = 0xFFE0;
+
+    /// <summary>The white the routine writes into the GTE RGB register before its loop.</summary>
+    private const long WhiteRegister = 0xFF;
 
     /// <summary>
     ///     <c>M3d_DefaultLight</c> — what an item gets when nothing supplies an
@@ -123,10 +138,10 @@ internal sealed record PsxEngineLight(
     ///     referenced by nothing at all — no lui/lo pair, no pointer word — so
     ///     they are dead data or artefacts of the structural scan, and exposing
     ///     them would be inventing a choice the engine never makes.
-    ///     Nothing here is applied automatically: the file records WHICH faces
-    ///     the engine lights, never WHICH light, so choosing a rig is the
-    ///     caller's decision (see <see cref="Evaluate" /> for why the authored
-    ///     colour cannot stand in for it).
+    ///     The file records WHICH faces the engine lights, never WHICH light.
+    ///     Static items take <see cref="ForStaticItems" /> unless a preset is
+    ///     named; characters are lit only by a named preset, because their rig
+    ///     belongs to the game object that owns them.
     /// </summary>
     internal static IReadOnlyDictionary<string, PsxEngineLight> Presets { get; } =
         new Dictionary<string, PsxEngineLight>(StringComparer.OrdinalIgnoreCase)
@@ -154,44 +169,117 @@ internal sealed record PsxEngineLight(
     }
 
     /// <summary>
-    ///     Reproduces one GTE <c>NCCS</c> with the RGB register at white:
-    ///     intensities from the three light directions (negatives clamped, the
-    ///     GTE lm=1 behaviour), then ambient plus the colour matrix applied to
-    ///     them. 1.0 corresponds to a full 255 channel.
+    ///     The rig for items the static writer draws: <see cref="Default" />
+    ///     when the game's own executable carries it
+    ///     (<see cref="PsxEngineProfile.HasDefaultItemLight" />), and null
+    ///     otherwise and for the later v6 layout, which the PS1 GTE path does
+    ///     not draw. Without a rig a lit face keeps its authored colour.
+    ///     <c>M3d_DefaultLight</c> (light rows (0,0x1000,0), (0,-0x1000,0),
+    ///     (0,0,0x1000); colour rows (0x1000,0x900,0x800), (0x800,0xD00,0x800),
+    ///     (0x200,0x1000,0x800); ambient 0x200) is stored in the THPS1 final
+    ///     and prototype, THPS2 prototypes, demo and final, Spider-Man final
+    ///     (0x800A6214) and its prototypes, Spider-Man 2: Enter Electro, THPS3
+    ///     and THPS4 PS1 executables. Apocalypse's executable has none. Two
+    ///     ports store the same table and their code assigns its address to an
+    ///     object field: THPS2 for Dreamcast (1ST_READ.BIN) and THPS2X for Xbox
+    ///     (default.xbe), so their v4 files take it; the Spider-Man Dreamcast
+    ///     prototype and Windows executables do not store it. The ports'
+    ///     renderers were not read, so a port's lit face is shaded with the
+    ///     PS1 steps of <see cref="StoredLight(Vector3)" /> and
+    ///     <see cref="Shade" />.
+    ///     Two limits come from the engine. A small model drawn far away takes
+    ///     the fast path and is drawn unlit, so in the game a distant lit item
+    ///     shows its authored colour. And an environment item of the level file
+    ///     has no light of its own, so the default rig is exact only for objects
+    ///     the game creates from the object bank.
     /// </summary>
-    /// <param name="normal">Unit normal in the model's own (PS1) space.</param>
-    internal Vector4 Evaluate(Vector3 normal)
+    /// <param name="file">The file whose items are drawn.</param>
+    /// <param name="profile">The engine facts of the executable the file is drawn by.</param>
+    /// <returns>The rig, or null when the game's rig is not proven.</returns>
+    internal static PsxEngineLight? ForStaticItems(PsxMeshFile file, PsxEngineProfile profile)
     {
-        Span<float> intensity = stackalloc float[3];
-        for (var i = 0; i < 3; i++)
-        {
-            intensity[i] = MathF.Max(0f, Vector3.Dot(Directions[i], normal));
-        }
-
-        Span<float> channel = stackalloc float[3];
-        for (var c = 0; c < 3; c++)
-        {
-            var row = ColorRows[c];
-            channel[c] = AmbientChannel(c)
-                         + row.X * intensity[0]
-                         + row.Y * intensity[1]
-                         + row.Z * intensity[2];
-        }
-
-        return new Vector4(
-            Math.Clamp(channel[0], 0f, 1f),
-            Math.Clamp(channel[1], 0f, 1f),
-            Math.Clamp(channel[2], 0f, 1f),
-            1f);
+        return file.Version != 0x06 && profile.HasDefaultItemLight ? Default : null;
     }
 
-    private float AmbientChannel(int index)
+    /// <summary>
+    ///     The light <c>GetDynamicLighting</c> stores for one normal, as a
+    ///     multiple of 1/4096 per channel (4096 is 1.0); see
+    ///     <see cref="StoredLight(Vector3)" />.
+    /// </summary>
+    /// <param name="normal">The normal in the model's own (PS1) space.</param>
+    /// <returns>The stored light, which may exceed 1.0.</returns>
+    internal Vector4 Evaluate(Vector3 normal)
     {
-        return index switch
-        {
-            0 => Ambient.X,
-            1 => Ambient.Y,
-            _ => Ambient.Z
-        };
+        var (r, g, b) = StoredLight(normal);
+        return new Vector4(r / FixedOne, g / FixedOne, b / FixedOne, 1f);
+    }
+
+    /// <summary>
+    ///     Reproduces the GTE <c>NCCS</c> of <c>GetDynamicLighting</c> in fixed
+    ///     point: each light's intensity is <c>max(0, L·N)</c>; each channel is
+    ///     <c>min(0x7FFF, ambient + Σ colour row × intensity)</c>, scaled by the
+    ///     white register's 255/256 and cut to steps of 32 by the packing.
+    /// </summary>
+    /// <param name="normal">The normal in the model's own (PS1) space, 1.0 per unit.</param>
+    /// <returns>The stored light per channel, in 4.12 fixed point.</returns>
+    internal (int R, int G, int B) StoredLight(Vector3 normal)
+    {
+        long x = ToFixed(normal.X);
+        long y = ToFixed(normal.Y);
+        long z = ToFixed(normal.Z);
+        var intensity0 = Intensity(Directions[0], x, y, z);
+        var intensity1 = Intensity(Directions[1], x, y, z);
+        var intensity2 = Intensity(Directions[2], x, y, z);
+        return (
+            Channel(ColorRows[0], Ambient.X, intensity0, intensity1, intensity2),
+            Channel(ColorRows[1], Ambient.Y, intensity0, intensity1, intensity2),
+            Channel(ColorRows[2], Ambient.Z, intensity0, intensity1, intensity2));
+    }
+
+    /// <summary>
+    ///     Reproduces the <c>DCPL</c> of <c>M3dAsm_ProcessPolys</c>: each
+    ///     authored channel times the reloaded light, divided by 4096 and
+    ///     saturated at 255. The reload reads the packed word back with shifts
+    ///     that leave the top bits of the previous channel in the low bits of
+    ///     green and blue, so those two take that small extra amount.
+    /// </summary>
+    /// <param name="r">The authored red byte.</param>
+    /// <param name="g">The authored green byte.</param>
+    /// <param name="b">The authored blue byte.</param>
+    /// <param name="stored">The light from <see cref="StoredLight(Vector3)" />.</param>
+    /// <returns>The colour the GPU packet receives.</returns>
+    internal static (byte R, byte G, byte B) Shade(byte r, byte g, byte b, (int R, int G, int B) stored)
+    {
+        var red = stored.R;
+        var green = stored.G | (stored.R >> 11);
+        var blue = stored.B | (stored.G >> 11);
+        return (Modulate(r, red), Modulate(g, green), Modulate(b, blue));
+    }
+
+    private static byte Modulate(byte colour, int light)
+    {
+        return (byte)Math.Min(255, (colour * light) >> 12);
+    }
+
+    private static long Intensity(Vector3 direction, long x, long y, long z)
+    {
+        var dot = ToFixed(direction.X) * x + ToFixed(direction.Y) * y + ToFixed(direction.Z) * z;
+        return Math.Clamp(dot >> 12, 0, MaximumLight);
+    }
+
+    private static int Channel(Vector3 row, float ambient, long intensity0, long intensity1, long intensity2)
+    {
+        var sum = ((long)ToFixed(ambient) << 12)
+                  + ToFixed(row.X) * intensity0
+                  + ToFixed(row.Y) * intensity1
+                  + ToFixed(row.Z) * intensity2;
+        var light = Math.Clamp(sum >> 12, 0, MaximumLight);
+        light = Math.Clamp((WhiteRegister * light) >> 8, 0, MaximumLight);
+        return (int)(light & StoredLightMask);
+    }
+
+    private static int ToFixed(float value)
+    {
+        return Math.Clamp((int)MathF.Round(value * FixedOne), short.MinValue, short.MaxValue);
     }
 }

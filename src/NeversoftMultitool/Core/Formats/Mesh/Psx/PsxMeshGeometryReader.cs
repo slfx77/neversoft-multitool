@@ -370,7 +370,7 @@ internal static class PsxMeshGeometryReader
             IsLengthAligned = (faceLength & 0x0003) == 0,
             TextureHash = textureIndex < textureHashes.Length
                 ? textureHashes[textureIndex]
-                : 0,
+                : null,
             TextureCoordinates = textureCoordinates
         };
 
@@ -409,11 +409,12 @@ internal static class PsxMeshGeometryReader
 
         PsxFace CreateFace()
         {
-            uint textureHash = 0;
-            if (hasTexturePayload && textureIndex < (uint)textureHashes.Length)
-            {
-                textureHash = textureHashes[textureIndex];
-            }
+            // Checksum 0 in the table is an ordinary identifier. An index past
+            // the table names no texture: the engine does not bound it, so the
+            // word it reads there is not a checksum.
+            uint? textureId = hasTexturePayload && textureIndex < (uint)textureHashes.Length
+                ? textureHashes[textureIndex]
+                : null;
 
             return new PsxFace
             {
@@ -432,7 +433,8 @@ internal static class PsxMeshGeometryReader
                 G = g,
                 B = b,
                 Mode = mode,
-                TextureHash = textureHash,
+                TextureHash = textureId ?? 0,
+                TextureIndexOutOfRange = hasTexturePayload && textureId is null,
                 U0 = ToLegacyByte(textureCoordinates[0].U),
                 V0 = ToLegacyByte(textureCoordinates[0].V),
                 U1 = ToLegacyByte(textureCoordinates[1].U),

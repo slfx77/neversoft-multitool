@@ -23,7 +23,8 @@ internal static class PsxNativeColourPulseShader
             [loop] for (uint visited = 0u; visited < count; visited++)
             {
                 uint interval = PulseTable.Load(offset + key * 20u + 16u);
-                if (interval == 0u || time < interval) break;
+                // A key that lasts no time is passed through in the same step, as the game's pulse walk does.
+                if (time < interval) break;
                 time -= interval;
                 key = (key + 1u) % count;
             }

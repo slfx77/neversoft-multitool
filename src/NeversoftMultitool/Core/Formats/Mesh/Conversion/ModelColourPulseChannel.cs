@@ -10,8 +10,11 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///         a vertex is not the palette colour — it passes through
 ///         <c>ResolvePaletteColor</c>, <c>ApplyPsxUntexturedBlend</c>,
 ///         <c>ToPsxPacketColor</c> and <c>DisplayRgbToLinear</c>, in three
-///         different output domains. For additive and subtractive faces the
-///         animation even moves out of RGB and into ALPHA. So rather than
+///         different output domains. For untextured additive and subtractive
+///         faces the PORTABLE keys even move the animation out of RGB and into
+///         alpha; their packet keys keep the pulse's RGB with the ABR rate's
+///         blend weight as alpha (<see cref="PsxUntexturedBlendCarrier" />), as
+///         the static viewer packet does. So rather than
 ///         publishing raw palette keys and asking every consumer to re-derive
 ///         that chain, the exporter runs each endpoint through the same helpers
 ///         the static bake uses and publishes the result. Consumers then lerp in
@@ -27,7 +30,10 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///         these portable interpolation semantics on later timeline frames.
 ///     </para>
 /// </summary>
-/// <param name="PacketKeys">Keys in the <c>_PSX_COLOR_0</c> (raw PS1 packet) domain.</param>
+/// <param name="PacketKeys">
+///     Keys in the <c>_PSX_COLOR_0</c> domain: raw PS1 packet RGB; an untextured semi-transparent corner carries
+///     its ABR blend weight as alpha (<see cref="PsxUntexturedBlendCarrier" />).
+/// </param>
 /// <param name="PortableKeys">Keys in the <c>COLOR_0</c> (linear glTF) domain.</param>
 /// <param name="Intervals">Frames to hold each key before reaching the next, parallel to the key arrays.</param>
 /// <param name="InitialKeyIndex">The serialized pre-tick key index.</param>

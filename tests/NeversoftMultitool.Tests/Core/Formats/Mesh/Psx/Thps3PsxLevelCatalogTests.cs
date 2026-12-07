@@ -62,7 +62,9 @@ public sealed class Thps3PsxLevelCatalogTests(TestPaths paths)
             ThpsPsxLevel = tokyo, IncludeLevelObjects = true, CancellationToken = token
         });
         Assert.Equal(8777, model.TriangleCount);
-        Assert.Equal(86, model.Textures.Count);
+        // 86 named textures plus the library's white tile whose checksum is 0, opaque and as a half-blend bake:
+        // 297 triangles index it, and the texture hash treats 0 as an ordinary key.
+        Assert.Equal(88, model.Textures.Count);
         Assert.True(BlendPackageManifest.FromDocument(model, "Tokyo.blend").FrameParkOnOpen);
     }
 

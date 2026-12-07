@@ -343,8 +343,10 @@ public sealed class PsxGeometryHelpersTests
             UVelocity = -4096,
             VVelocity = 2048,
             Frequency = 595,
-            ZeroUAmplitudes = false,
-            ZeroVAmplitudes = false,
+            StoredZeroUAmplitudes = false,
+            StoredZeroVAmplitudes = false,
+            LargestUAmplitude = 7,
+            LargestVAmplitude = 8,
             UsesFaceTextureCoordinates = true,
             Vertices =
             [
@@ -356,7 +358,7 @@ public sealed class PsxGeometryHelpersTests
         });
 
         Assert.Equal(new PsxTextureCoordinate(128, 256), face.GetTextureCoordinate(0));
-        var motion = ModelTextureWibble.FromFace(0x06, face, 0, (64, 32));
+        var motion = ModelTextureWibble.FromFace(0x06, face, 0, (64, 32), null);
         Assert.True(motion.HasValue);
         var value = motion.GetValueOrDefault();
         Assert.Equal(-8192, value.UVelocity);

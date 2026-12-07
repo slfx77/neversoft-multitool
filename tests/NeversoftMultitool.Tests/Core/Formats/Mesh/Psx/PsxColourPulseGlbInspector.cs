@@ -1,5 +1,6 @@
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Psx;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psx;
 
@@ -16,6 +17,17 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psx;
 /// </summary>
 internal static class PsxColourPulseGlbInspector
 {
+    private const float FrameZeroTolerance = 1f / 255f + 1e-3f;
+
+    /// <summary>
+    ///     A corner without a PS1 packet (v6) is drawn with a continuous lerp of
+    ///     its linear keys, but its stored colour is a whole byte of the
+    ///     display-domain colour table, linearized. So frame 0 must match it
+    ///     within one byte of the display domain (<see cref="Comparable" />),
+    ///     plus float noise, as PsxColourPulseChannels requires.
+    /// </summary>
+    private const float PortableFrameZeroTolerance = 1f / 255f + 1e-3f;
+
     /// <summary>Returns the number of pulsed vertices checked.</summary>
     public static int CheckFrameZero(byte[] glb, out List<string> mismatches)
     {
@@ -66,15 +78,25 @@ internal static class PsxColourPulseGlbInspector
                     continue;
                 }
 
-                var expected = EvaluateFrameZero(channels[channel]);
+                // COLOR_1.Z marks the packet as valid. A corner without one
+                // (v6) is drawn with the continuous lerp, not the byte rounding.
+                var hasPacket = flags[i][2] >= 0.5f;
+                var expected = hasPacket
+                    ? EvaluateFrameZero(channels[channel])
+                    : EvaluatePortableFrameZero(channels[channel]);
+                var tolerance = hasPacket ? FrameZeroTolerance : PortableFrameZeroTolerance;
                 var actual = colors[i];
                 for (var c = 0; c < 4; c++)
                 {
-                    // The bake lerps in the 0..255 byte domain and then divides,
-                    // a consumer lerps the already-normalized keys. Same maths,
-                    // different float rounding, so allow ~1e-3. A genuinely
-                    // mis-bound channel is out by 0.1-0.7, far above this.
-                    if (Math.Abs(expected[c] - actual[c]) <= 1e-3f)
+                    // The bake rounds in the 0..255 byte domain with the
+                    // engine's GTE arithmetic; a consumer applies the same
+                    // rounding to the normalized packet keys, which is exact
+                    // for byte-aligned keys and within one byte for transformed
+                    // ones (a quarter-rate additive alpha). One byte plus float
+                    // noise; a genuinely mis-bound channel is out by 0.1-0.7.
+                    // Without a packet the one byte is a display-domain byte.
+                    if (Math.Abs(Comparable(expected[c], c, hasPacket) - Comparable(actual[c], c, hasPacket))
+                        <= tolerance)
                     {
                         continue;
                     }
@@ -92,47 +114,76 @@ internal static class PsxColourPulseGlbInspector
         return checkedVertices;
     }
 
+    /// <summary>
+    ///     The viewer's frame zero: the engine's key walk (a zero-interval key is
+    ///     passed through) and its integer weight and byte rounding applied to the
+    ///     packet keys.
+    /// </summary>
     private static float[] EvaluateFrameZero(JsonElement channel)
+    {
+        var (keys, playhead) = LocateFrameZero(channel);
+        var current = keys[playhead.KeyIndex];
+        var next = keys[playhead.NextKeyIndex];
+        var result = new float[4];
+        for (var c = 0; c < 4; c++)
+        {
+            result[c] = PsxColourPulseEvaluator.InterpolateNormalized(current[c], next[c], playhead.Weight);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    ///     Frame zero of a corner without a PS1 packet (v6): the engine's key
+    ///     walk, then the continuous lerp of <c>Time / Interval</c> that the
+    ///     viewer and the native renderer draw. A held pulse shows its current key.
+    /// </summary>
+    private static float[] EvaluatePortableFrameZero(JsonElement channel)
+    {
+        var (keys, playhead) = LocateFrameZero(channel);
+        var fraction = playhead.Interval == 0 ? 0f : playhead.Time / (float)playhead.Interval;
+        var current = keys[playhead.KeyIndex];
+        var next = keys[playhead.NextKeyIndex];
+        var result = new float[4];
+        for (var c = 0; c < 4; c++)
+        {
+            result[c] = current[c] + (next[c] - current[c]) * fraction;
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    ///     One component as the frame-zero check compares it: a packet value and
+    ///     any alpha as stored, a v6 colour component back in the display domain
+    ///     its byte came from (the sRGB encode).
+    /// </summary>
+    private static float Comparable(float value, int component, bool hasPacket)
+    {
+        if (hasPacket || component == 3)
+        {
+            return value;
+        }
+
+        value = Math.Max(value, 0f);
+        return value <= 0.0031308f
+            ? value * 12.92f
+            : 1.055f * MathF.Pow(value, 1f / 2.4f) - 0.055f;
+    }
+
+    /// <summary>Reads a channel's packet keys and walks them to the serialized playhead.</summary>
+    private static (float[][] Keys, PsxColourPulsePlayhead Playhead) LocateFrameZero(JsonElement channel)
     {
         var keys = channel.GetProperty("keys").EnumerateArray()
             .Select(static key => key.EnumerateArray().Select(static v => v.GetSingle()).ToArray())
             .ToArray();
         var intervals = channel.GetProperty("intervals").EnumerateArray()
-            .Select(static v => (int)v.GetSingle())
+            .Select(static v => (byte)v.GetSingle())
             .ToArray();
 
         var keyIndex = (int)channel.GetProperty("keyIndex").GetSingle();
-        if (keyIndex >= keys.Length)
-        {
-            keyIndex = 0;
-        }
-
         var time = (int)channel.GetProperty("accumulator").GetSingle();
-
-        for (var guard = 0; guard < 256; guard++)
-        {
-            if (intervals[keyIndex] == 0 || time < intervals[keyIndex])
-            {
-                break;
-            }
-
-            time -= intervals[keyIndex];
-            keyIndex = (keyIndex + 1) % keys.Length;
-        }
-
-        var current = keys[keyIndex];
-        var next = keys[(keyIndex + 1) % keys.Length];
-        var amount = intervals[keyIndex] == 0
-            ? 0f
-            : Math.Clamp(time / (float)intervals[keyIndex], 0f, 1f);
-
-        var result = new float[4];
-        for (var c = 0; c < 4; c++)
-        {
-            result[c] = current[c] + (next[c] - current[c]) * amount;
-        }
-
-        return result;
+        return (keys, PsxColourPulseEvaluator.Locate(intervals, keyIndex, time));
     }
 
     private static (JsonDocument Json, byte[] Binary) SplitGlb(byte[] glb)

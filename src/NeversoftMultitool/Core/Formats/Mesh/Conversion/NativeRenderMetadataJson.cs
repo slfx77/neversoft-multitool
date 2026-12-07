@@ -257,6 +257,9 @@ internal static class NativeRenderMetadataJson
             case PsxCollisionFlagsRenderMetadata psxCollisionFlags:
                 result["collisionFlags"] = psxCollisionFlags.CollisionFlags;
                 result["loaderInvisible"] = psxCollisionFlags.LoaderInvisible;
+                result["collisionDialect"] = PsxCollisionClassifier.Name(psxCollisionFlags.Dialect);
+                result["collisionClass"] = PsxCollisionClassifier.Name(psxCollisionFlags.Class);
+                result["collisionColor"] = PsxCollisionClassifier.ColourHex(psxCollisionFlags.Class);
                 break;
             case N64CollisionTriggerRenderMetadata n64CollisionTrigger:
                 result["rawFlags"] = n64CollisionTrigger.RawFlags;

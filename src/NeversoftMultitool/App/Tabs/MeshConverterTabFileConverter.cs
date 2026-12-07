@@ -6,6 +6,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
+using NeversoftMultitool.Core.Formats.Mesh.Psx;
 
 namespace NeversoftMultitool;
 
@@ -273,8 +274,13 @@ internal static class MeshConverterTabFileConverter
         var source = entry.PspRemixPark is { } remix
             ? PspRemixParkCatalog.ResolveMain(remix, cancellationToken)
             : entry.Source;
+        var sourceKind = GetSourceKind(entry);
         return new MeshImportRequest
         {
+            // Read from the row's own source: a thumbnail observer has no folder, and its picture must match the view.
+            PsxEngineProfile = sourceKind == ModelSourceKind.Psx
+                ? PsxEngineProfileResolver.Resolve(source, cancellationToken)
+                : null,
             CancellationToken = cancellationToken,
             Source = entry.IsThps3Skater ? entry.Source : preparationSource ?? source,
             Thps3SkaterId = entry.Thps3SkaterId,
@@ -294,7 +300,7 @@ internal static class MeshConverterTabFileConverter
             SkaAnimations = skaAnimations,
             FileName = entry.IsThps3Skater ? entry.Source.EntryName : entry.FileName,
             OutputStem = GetOutputStem(entry),
-            SourceKind = GetSourceKind(entry),
+            SourceKind = sourceKind,
             Ps2SubFormat = entry.Ps2SubFormat,
             HasPlacedPsxCompanion = entry.HasPlacedPsxCompanion,
             VisibilityOverrides = visibilityOverrides,

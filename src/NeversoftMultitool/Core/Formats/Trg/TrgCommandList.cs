@@ -1,5 +1,5 @@
-using System.Text;
 using NeversoftMultitool.Core.BinaryIO;
+using static NeversoftMultitool.Core.Formats.Trg.TrgCommandArguments;
 using static NeversoftMultitool.Core.Formats.Trg.TrgCommandMetadata;
 
 namespace NeversoftMultitool.Core.Formats.Trg;
@@ -11,10 +11,33 @@ namespace NeversoftMultitool.Core.Formats.Trg;
 public static class TrgCommandList
 {
     /// <summary>
-    ///     Parses a command list (used by AUTOEXEC, COMMANDPOINT, RESTART nodes).
-    ///     Sequential uint16 opcodes with variable arguments, terminated by 0xFFFF.
+    ///     Parses a command list (used by AUTOEXEC, COMMANDPOINT, RESTART nodes):
+    ///     uint16 opcodes, each followed by its arguments, ended by 0xFFFF.
+    ///     <paramref name="isSpiderMan" /> (TRG v2.1) selects the argument sizes of
+    ///     the executable family that reads the file, because a few opcodes take
+    ///     different arguments in Spider-Man and in THPS.
+    /// </summary>
+    internal static List<TrgCommand> ParseCommandList(EndianBinaryReader reader, int maxBytes, bool isSpiderMan)
+    {
+        return Decode(reader, maxBytes, isSpiderMan ? SpiderManCommandLayouts : ThpsCommandLayouts);
+    }
+
+    /// <summary>
+    ///     Parses a command list for a caller that does not say which executable
+    ///     family reads it. The opcodes whose sizes differ between Spider-Man and
+    ///     THPS keep the sizes this decoder used before the families were told
+    ///     apart (<see cref="TrgCommandMetadata.UndialectedCommandLayouts" />);
+    ///     every other opcode is read exactly as the family-aware overload reads it.
     /// </summary>
     internal static List<TrgCommand> ParseCommandList(EndianBinaryReader reader, int maxBytes)
+    {
+        return Decode(reader, maxBytes, UndialectedCommandLayouts);
+    }
+
+    private static List<TrgCommand> Decode(
+        EndianBinaryReader reader,
+        int maxBytes,
+        IReadOnlyDictionary<int, TrgCommandLayout> familyLayouts)
     {
         var commands = new List<TrgCommand>();
         var endPos = reader.BaseStream.Position + maxBytes;
@@ -27,139 +50,18 @@ public static class TrgCommandList
                 break;
             }
 
-            var name = CommandNames.GetValueOrDefault(opcode, $"Unknown_0x{opcode:X4}");
+            // An opcode no executable sizes is read without arguments. If it does
+            // take some, the opcodes after it are read out of step.
             var args = new List<object>();
-
-            if (opcode == 0xBF) // SetVisibilityByName — string, first suffix, last suffix, visible
+            if (TryGetLayout(opcode, familyLayouts, out var layout))
             {
-                args.Add(ReadString(reader, endPos));
-                for (var i = 0; i < 3 && reader.BaseStream.Position + 2 <= endPos; i++)
-                {
-                    args.Add(reader.ReadUInt16());
-                }
-            }
-            else if (StringCommands.Contains(opcode))
-            {
-                args.Add(ReadString(reader, endPos));
-            }
-            else if (NoArgCommands.Contains(opcode))
-            {
-                // No arguments
-            }
-            else if (OneArgCommands.Contains(opcode))
-            {
-                if (reader.BaseStream.Position + 2 <= endPos)
-                {
-                    args.Add(reader.ReadUInt16());
-                }
-            }
-            else if (TwoArgCommands.Contains(opcode))
-            {
-                for (var i = 0; i < 2 && reader.BaseStream.Position + 2 <= endPos; i++)
-                {
-                    args.Add(reader.ReadUInt16());
-                }
-            }
-            else if (ThreeArgCommands.Contains(opcode))
-            {
-                for (var i = 0; i < 3 && reader.BaseStream.Position + 2 <= endPos; i++)
-                {
-                    args.Add(reader.ReadUInt16());
-                }
-            }
-            else if (opcode == 0x85) // KillEverythingInBox — 6 int32 values (bounding box)
-            {
-                for (var i = 0; i < 6 && reader.BaseStream.Position + 4 <= endPos; i++)
-                {
-                    args.Add(reader.ReadInt32() / 4096.0);
-                }
-            }
-            else if (opcode is 0x8D or 0xC0 or 0xC1 or 0xD1) // SetVisibilityInBox variants
-            {
-                if (reader.BaseStream.Position + 2 <= endPos)
-                {
-                    args.Add(reader.ReadUInt16()); // type
-                }
-                // Read bounding boxes until 0xFF sentinel
-                while (reader.BaseStream.Position + 2 <= endPos)
-                {
-                    var val = reader.ReadUInt16();
-                    if (val == 0x00FF)
-                    {
-                        break;
-                    }
-
-                    args.Add(val);
-                }
-            }
-            else if (opcode == 0xAB) // BackgroundCreate — align4, checksum, 3 uint16
-            {
-                Align4(reader);
-                if (reader.BaseStream.Position + 4 <= endPos)
-                {
-                    args.Add($"0x{reader.ReadUInt32():X8}");
-                }
-
-                for (var i = 0; i < 3 && reader.BaseStream.Position + 2 <= endPos; i++)
-                {
-                    args.Add(reader.ReadUInt16());
-                }
-            }
-            else if (opcode == 0xC2) // SendPushback — align4, checksum
-            {
-                Align4(reader);
-                if (reader.BaseStream.Position + 4 <= endPos)
-                {
-                    args.Add($"0x{reader.ReadUInt32():X8}");
-                }
-            }
-            else if (opcode == 0xC4) // BuzzSpideySense — 2 uint16
-            {
-                for (var i = 0; i < 2 && reader.BaseStream.Position + 2 <= endPos; i++)
-                {
-                    args.Add(reader.ReadUInt16());
-                }
-            }
-            else if (opcode == 0xC9) // GapPolyHit — align4, checksum, int16
-            {
-                Align4(reader);
-                if (reader.BaseStream.Position + 4 <= endPos)
-                {
-                    args.Add($"0x{reader.ReadUInt32():X8}");
-                }
-
-                if (reader.BaseStream.Position + 2 <= endPos)
-                {
-                    args.Add(reader.ReadInt16());
-                }
-            }
-            else if (opcode == 0xB4) // SetSpideyCamValue — 10 bytes
-            {
-                for (var i = 0; i < 5 && reader.BaseStream.Position + 2 <= endPos; i++)
-                {
-                    args.Add(reader.ReadUInt16());
-                }
-            }
-            else if (opcode == 2) // SetCheatRestarts — strings until empty
-            {
-                while (reader.BaseStream.Position + 1 <= endPos)
-                {
-                    var str = ReadString(reader, endPos);
-                    if (str.Length == 0)
-                    {
-                        break;
-                    }
-
-                    args.Add(str);
-                }
+                TrgCommandArguments.Read(reader, endPos, layout, args);
             }
 
-            // Unknown opcode — assume 0 args (safest default based on observed data).
-            // If this opcode actually has arguments, subsequent opcodes may desync.
             commands.Add(new TrgCommand
             {
                 Opcode = opcode,
-                Name = name,
+                Name = CommandNames.GetValueOrDefault(opcode, $"Unknown_0x{opcode:X4}"),
                 Args = args.Count > 0 ? args : null
             });
         }
@@ -446,43 +348,5 @@ public static class TrgCommandList
         }
 
         return ops;
-    }
-
-    private static string ReadString(EndianBinaryReader reader, long endPos)
-    {
-        var startPos = reader.BaseStream.Position;
-        var streamLength = reader.BaseStream.Length;
-        var sb = new StringBuilder();
-        while (reader.BaseStream.Position < endPos && reader.BaseStream.Position < streamLength)
-        {
-            var b = reader.ReadByte();
-            if (b == 0)
-            {
-                var alignedPos = (reader.BaseStream.Position + 1) & ~1L;
-                if (alignedPos > endPos || alignedPos > streamLength)
-                {
-                    throw new InvalidDataException(
-                        $"TRG string at position {startPos} cannot align to position {alignedPos} " +
-                        $"within boundary {endPos} and stream length {streamLength}.");
-                }
-
-                reader.BaseStream.Position = alignedPos;
-                return sb.ToString();
-            }
-
-            sb.Append((char)b);
-        }
-
-        throw new InvalidDataException(
-            $"TRG string at position {startPos} is not NUL-terminated within boundary {endPos}.");
-    }
-
-    private static void Align4(EndianBinaryReader reader)
-    {
-        var pos = reader.BaseStream.Position;
-        if (pos % 4 != 0)
-        {
-            reader.BaseStream.Position = pos + (4 - pos % 4);
-        }
     }
 }

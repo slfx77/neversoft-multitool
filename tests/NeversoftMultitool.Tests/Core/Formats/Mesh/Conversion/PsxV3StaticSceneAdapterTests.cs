@@ -85,7 +85,10 @@ public sealed class PsxV3StaticSceneAdapterTests(TestPaths paths)
         Assert.Throws<InvalidDataException>(() => PsxV6StaticSceneAdapter.ValidateScene(scene, TestContext.Current.CancellationToken));
     }
 
-    /// <summary>Declines commands and original domains that cannot use ordinary opaque packet rendering.</summary>
+    /// <summary>
+    ///     Declines commands and original domains that cannot use ordinary opaque packet rendering. Lit sources are
+    ///     admitted with the engine light in their packets (PsxStaticItemLightingTests).
+    /// </summary>
     /// <param name="defect">A distinct unsupported authored declaration.</param>
     [Theory]
     [InlineData("raw")]
@@ -94,8 +97,6 @@ public sealed class PsxV3StaticSceneAdapterTests(TestPaths paths)
     [InlineData("payload-one")]
     [InlineData("payload-two")]
     [InlineData("semi-face")]
-    [InlineData("lit-mesh")]
-    [InlineData("lit-face")]
     [InlineData("missing-palette")]
     [InlineData("short-palette")]
     [InlineData("wrong-version")]
@@ -227,7 +228,8 @@ public sealed class PsxV3StaticSceneAdapterTests(TestPaths paths)
         }
         var admitted = PsxV6StaticSceneAdapter.TryAdaptV4ForNativePreview(source, Identity,
             out var scene, out var reason, TestContext.Current.CancellationToken);
-        if (defect is null)
+        // A lit source carries the default rig in its packets, and an item draws its own level of detail.
+        if (defect is null or "lit-mesh" or "lit-face" or "lod")
         {
             Assert.True(admitted, reason);
             Assert.NotNull(scene);
@@ -480,14 +482,17 @@ public sealed class PsxV3StaticSceneAdapterTests(TestPaths paths)
                 }]
             }]
         };
+        // Written as a game whose executable carries the default item rig, so lit sources keep their packets.
+        var profile = new PsxEngineProfile(6, true);
         var source = new ModelDocument
         {
             Name = "same",
             SourceKind = ModelSourceKind.Psx,
             PreserveVertexNormals = true,
-            NativeSource = new PsxNativeSource(file, _ => texture(), null)
+            NativeSource = new PsxNativeSource(file, _ => texture(), null) { EngineProfile = profile }
         };
-        PsxGeometryWriter.PopulatePsx(source, file, _ => texture());
+        PsxGeometryWriter.PopulatePsx(source, file, _ => texture(),
+            context: new PsxGeometryWriter.PsxGeometryWriterContext { EngineProfile = profile });
         return source;
     }
 

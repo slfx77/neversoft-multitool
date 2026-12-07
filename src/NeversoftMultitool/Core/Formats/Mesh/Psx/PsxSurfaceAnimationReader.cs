@@ -21,7 +21,14 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
 ///     copy's own staggered-blue pulse, and the bank duplicate never reaches
 ///     output (POWERUP suppression + items substitution). Fire/star bank art
 ///     serializes BLACK with the pulse as its only colour source (corrected
-///     2026-07-29). Pulse metadata is parsed either way.
+///     2026-07-29). Pulse metadata is parsed either way. The baked colour is
+///     the engine's integer GTE result (<see cref="PsxColourPulseEvaluator" />).
+///     Texture-wibble records keep the item's two zero-amplitude bytes as
+///     stored and the largest amplitude nibble of each axis over all of the
+///     item's faces. Whether the engine switches a sine off at load depends on
+///     the game's executable, not on the file version, so the reader does not
+///     decide it: <see cref="PsxTextureWibble.ZeroAmplitudes" /> does, with the
+///     gate of the import's <see cref="PsxEngineProfile" />.
 /// </summary>
 internal static class PsxSurfaceAnimationReader
 {
@@ -32,6 +39,7 @@ internal static class PsxSurfaceAnimationReader
     private const int ObjectRecordSize = 36;
     private const int WibbleHeaderSize = 16;
     private const int WibbleFaceSize = 16;
+    private const int WibbleCornerCount = 4;
 
     internal static PsxSurfaceAnimationResult ApplyStaticFrame(
         BinaryReader reader,
@@ -139,13 +147,40 @@ internal static class PsxSurfaceAnimationReader
             var vVelocity = reader.ReadInt16();
             var frequency = reader.ReadInt32();
             var faceCount = reader.ReadUInt16();
-            var zeroUAmplitudes = reader.ReadByte() != 0;
-            var zeroVAmplitudes = reader.ReadByte() != 0;
+
+            // ZeroUAmplitudes/ZeroVAmplitudes as stored (0 in every shipped
+            // file). An executable with a load-time gate overwrites them
+            // (PsxTextureWibble.ZeroAmplitudes).
+            var storedZeroU = reader.ReadByte() != 0;
+            var storedZeroV = reader.ReadByte() != 0;
             var faceDataStart = stream.Position;
             var faceDataEnd = faceDataStart + (long)faceCount * WibbleFaceSize;
             if (faceDataEnd > chunkEnd)
             {
                 break;
+            }
+
+            // Every raw face of the item counts toward its largest amplitudes,
+            // including faces the geometry reader set aside: the engine's
+            // load-time routine walks the item's own face records.
+            var faces = new PsxTextureWibbleVertex[faceCount][];
+            var largestU = 0;
+            var largestV = 0;
+            for (var rawFaceIndex = 0; rawFaceIndex < faceCount; rawFaceIndex++)
+            {
+                var vertices = new PsxTextureWibbleVertex[WibbleCornerCount];
+                for (var slot = 0; slot < vertices.Length; slot++)
+                {
+                    vertices[slot] = new PsxTextureWibbleVertex(
+                        reader.ReadByte(),
+                        reader.ReadByte(),
+                        reader.ReadByte(),
+                        reader.ReadByte());
+                    largestU = Math.Max(largestU, vertices[slot].UAmplitudePhase >> 4);
+                    largestV = Math.Max(largestV, vertices[slot].VAmplitudePhase >> 4);
+                }
+
+                faces[rawFaceIndex] = vertices;
             }
 
             var objectIndex = ResolveObjectIndex(itemOffset, objects.Count);
@@ -161,16 +196,6 @@ internal static class PsxSurfaceAnimationReader
 
             for (var rawFaceIndex = 0; rawFaceIndex < faceCount; rawFaceIndex++)
             {
-                var vertices = new PsxTextureWibbleVertex[4];
-                for (var slot = 0; slot < vertices.Length; slot++)
-                {
-                    vertices[slot] = new PsxTextureWibbleVertex(
-                        reader.ReadByte(),
-                        reader.ReadByte(),
-                        reader.ReadByte(),
-                        reader.ReadByte());
-                }
-
                 if (mesh == null || rawFaceIndex >= mesh.FaceReadInfos.Count)
                 {
                     continue;
@@ -187,9 +212,11 @@ internal static class PsxSurfaceAnimationReader
                     UVelocity = uVelocity,
                     VVelocity = vVelocity,
                     Frequency = frequency,
-                    ZeroUAmplitudes = zeroUAmplitudes,
-                    ZeroVAmplitudes = zeroVAmplitudes,
-                    Vertices = vertices,
+                    StoredZeroUAmplitudes = storedZeroU,
+                    StoredZeroVAmplitudes = storedZeroV,
+                    LargestUAmplitude = (byte)largestU,
+                    LargestVAmplitude = (byte)largestV,
+                    Vertices = faces[rawFaceIndex],
                     // Spider-Man PC's v6 path ignores the two legacy base-UV
                     // bytes in each wibble vertex and starts from the face's
                     // widened u16/i16 coordinates instead. The shipped PC
@@ -246,43 +273,16 @@ internal static class PsxSurfaceAnimationReader
                 continue;
             }
 
-            var initial = EvaluateInitialPulse(keys, initialKeyIndex, initialTimeAccumulator);
+            // The serialized pre-tick playhead, evaluated with the engine's
+            // walk and integer GTE rounding: the byte the game writes into
+            // pColourTable.
+            var initial = PsxColourPulseEvaluator.Evaluate(keys, initialKeyIndex, initialTimeAccumulator);
             paletteToBake[colourIndex] = new Vector4(
                 initial.X / 255f,
                 initial.Y / 255f,
                 initial.Z / 255f,
                 1f);
         }
-    }
-
-    private static Vector3 EvaluateInitialPulse(
-        PsxColourPulseKey[] keys,
-        byte initialKeyIndex,
-        byte initialTimeAccumulator)
-    {
-        var keyIndex = initialKeyIndex < keys.Length ? initialKeyIndex : 0;
-        var time = (int)initialTimeAccumulator;
-        for (var guard = 0; guard < 256; guard++)
-        {
-            var interval = keys[keyIndex].Interval;
-            if (interval == 0 || time < interval)
-            {
-                break;
-            }
-
-            time -= interval;
-            keyIndex = (keyIndex + 1) % keys.Length;
-        }
-
-        var current = keys[keyIndex];
-        var next = keys[(keyIndex + 1) % keys.Length];
-        var amount = current.Interval == 0
-            ? 0f
-            : Math.Clamp(time / (float)current.Interval, 0f, 1f);
-        return Vector3.Lerp(
-            new Vector3(current.R, current.G, current.B),
-            new Vector3(next.R, next.G, next.B),
-            amount);
     }
 
     private static int ResolveObjectIndex(uint itemOffset, int objectCount)

@@ -171,12 +171,14 @@ public sealed class NgageStartupSelectionTests(TestPaths paths)
         Assert.Equal(3, hashes.Length);
         foreach (var hash in hashes)
         {
-            Assert.Null(ordinary(hash));
             var expected =
                 PsxLibrary.ExtractTextureByHash(library, hash, "SkRos_L.psx", preserveRuntimeSemiTransparency: true);
             Assert.NotNull(expected);
             var png = ImageWriter.WritePngToMemory(expected.Value.Width, expected.Value.Height, expected.Value.Rgba);
             Assert.Equal(png, selected(hash));
+            // Without the startup state the provider reads the same boot script: SkRos_T's
+            // AUTOEXEC2 loads SkRos_L ahead of SkRosO2, which no file-name rule derives.
+            Assert.Equal(png, ordinary(hash));
             // The material writer converts the raw STP palette markers for each face.
             // Test the exact source bytes above and the bank primitive's binding here.
             Assert.Contains(boundBankTextures, texture => texture.NativeChecksum == hash && texture.PngBytes is { Length: > 0 });

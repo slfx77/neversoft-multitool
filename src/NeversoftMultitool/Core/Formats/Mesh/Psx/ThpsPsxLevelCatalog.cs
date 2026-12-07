@@ -5,7 +5,10 @@ using System.Text;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
 
-/// <summary>The fixed parks in menu order on the original US THPS1 through THPS4 discs.</summary>
+/// <summary>
+///     The fixed parks in menu order on the original US THPS1 through THPS4 discs, and the in-game level names of
+///     every PlayStation build whose executable carries a level table.
+/// </summary>
 internal static class ThpsPsxLevelCatalog
 {
     internal const string Thps1ExecutableName = "SLUS_008.60";
@@ -41,19 +44,23 @@ internal static class ThpsPsxLevelCatalog
 
     internal static IReadOnlyList<Entry> Read(ReadOnlySpan<byte> executable, string? executableName = null)
     {
-        if (executable.Length < ImageOffset || !executable.StartsWith("PS-X EXE"u8) ||
-            Word(executable, 0x18) != LoadAddress) return [];
-        var imageSize = Word(executable, 0x1C);
-        if (imageSize > executable.Length - ImageOffset) return [];
-        executable = executable[..(ImageOffset + (int)imageSize)];
+        executable = Image(executable);
+        if (executable.IsEmpty)
+        {
+            return [];
+        }
         foreach (var layout in Layouts)
         {
             if (executableName is not null && !layout.ExecutableName.Equals(executableName, StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
             if (executable.Length >= layout.Table + layout.Count * layout.Stride &&
                 Text(executable, layout.Table + layout.TriggerOffset) == layout.FirstTrigger &&
                 Text(executable, layout.Table + (layout.Count - 1) * layout.Stride + layout.TriggerOffset) == layout.LastTrigger)
+            {
                 return ReadRows(executable, layout);
+            }
         }
         return [];
     }
@@ -101,14 +108,66 @@ internal static class ThpsPsxLevelCatalog
         return park is not null;
     }
 
+    /// <summary>Reads the in-game level names an original PlayStation executable lists, in table order.</summary>
+    /// <param name="executable">The whole PS-X EXE file.</param>
+    /// <returns>The US THPS1-4 parks from their fixed tables, otherwise the one table found by its row shape, or none.</returns>
+    /// <remarks>A name only labels a file; it never makes the file one of the fixed parks above.</remarks>
+    internal static IReadOnlyList<PsxLevelName> ReadNames(ReadOnlySpan<byte> executable)
+    {
+        var parks = Read(executable);
+        if (parks.Count > 0)
+        {
+            return [.. parks.Select(park => new PsxLevelName(park.Index, park.Name, park.GeometryFile))];
+        }
+        var image = Image(executable);
+        if (image.IsEmpty)
+        {
+            return [];
+        }
+        return PsxLevelNameTable.Read(image);
+    }
+
+    /// <summary>Finds the row whose trigger loads this geometry file; the first row wins, as in the game's own search.</summary>
+    /// <param name="names">The rows of one executable's level table.</param>
+    /// <param name="entryName">The geometry file name, compared without regard to case.</param>
+    /// <param name="name">The matching row.</param>
+    /// <returns>True when a row names the file.</returns>
+    internal static bool TryMatchName(IReadOnlyList<PsxLevelName> names, string entryName,
+        [NotNullWhen(true)] out PsxLevelName? name)
+    {
+        name = names.FirstOrDefault(row => row.GeometryFile.Equals(entryName, StringComparison.OrdinalIgnoreCase));
+        return name is not null;
+    }
+
+    /// <summary>Trims a PS-X EXE to the image its header declares.</summary>
+    /// <param name="executable">The whole executable file.</param>
+    /// <returns>The header and image, or empty when the file is not a PS-X EXE loaded at 0x80010000.</returns>
+    internal static ReadOnlySpan<byte> Image(ReadOnlySpan<byte> executable)
+    {
+        if (executable.Length < ImageOffset || !executable.StartsWith("PS-X EXE"u8) ||
+            Word(executable, 0x18) != LoadAddress)
+        {
+            return ReadOnlySpan<byte>.Empty;
+        }
+        var imageSize = Word(executable, 0x1C);
+        return imageSize > executable.Length - ImageOffset
+            ? ReadOnlySpan<byte>.Empty
+            : executable[..(ImageOffset + (int)imageSize)];
+    }
+
     private static bool BitmapName([NotNullWhen(true)] string? text) =>
         text is { Length: >= 5 and <= 12 } && text.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase) &&
         text[..^4].All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
 
-    private static uint Word(ReadOnlySpan<byte> data, int offset) =>
+    internal static uint Word(ReadOnlySpan<byte> data, int offset) =>
         BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]);
 
-    private static string? Text(ReadOnlySpan<byte> data, int field, bool allowEmpty = false)
+    /// <summary>Reads the printable string an image pointer field addresses.</summary>
+    /// <param name="data">The trimmed executable image.</param>
+    /// <param name="field">The file offset of the pointer.</param>
+    /// <param name="allowEmpty">Whether an empty string is returned rather than rejected.</param>
+    /// <returns>The string, or null when the pointer leaves the image or the text is not printable ASCII up to 64 bytes.</returns>
+    internal static string? Text(ReadOnlySpan<byte> data, int field, bool allowEmpty = false)
     {
         var address = Word(data, field);
         if (address < LoadAddress || address - LoadAddress >= data.Length - ImageOffset) return null;

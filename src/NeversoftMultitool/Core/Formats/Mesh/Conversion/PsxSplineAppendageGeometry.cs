@@ -284,8 +284,9 @@ internal static class PsxSplineAppendageGeometry
         // table order.
         foreach (var faceRead in clawFile.Meshes[meshIndex].FaceReadInfos.Reverse())
         {
-            var textureHash = faceRead.TextureHash;
-            if (textureHash == 0 || renderedTextureHashes.Contains(textureHash))
+            if (faceRead.TextureHash is not { } textureHash
+                || textureHash == 0
+                || renderedTextureHashes.Contains(textureHash))
             {
                 continue;
             }

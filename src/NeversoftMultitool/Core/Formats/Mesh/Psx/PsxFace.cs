@@ -53,6 +53,19 @@ public sealed class PsxFace
     public byte B { get; init; }
     public byte Mode { get; init; }
     public uint TextureHash { get; init; }
+
+    /// <summary>
+    ///     True when the face's texture index points past its file's texture checksum table. The engine does not
+    ///     bound that index, so such a face names no texture; <see cref="TextureHash" /> then holds 0 only as a
+    ///     placeholder, not checksum 0.
+    /// </summary>
+    public bool TextureIndexOutOfRange { get; init; }
+
+    /// <summary>
+    ///     The texture checksum this face binds, or null when it binds none (no texture payload, or an index past
+    ///     the table). Checksum 0 is an ordinary identifier, never "no texture".
+    /// </summary>
+    public uint? TextureId => IsTextured && !TextureIndexOutOfRange ? TextureHash : null;
     public byte U0 { get; init; }
     public byte V0 { get; init; }
     public byte U1 { get; init; }
