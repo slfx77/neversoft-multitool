@@ -27,6 +27,9 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     /// <summary>The same output color domain used by the native preview and its independent captures.</summary>
     public NativeSceneColorDomain ColorDomain { get; init; }
 
+    /// <summary>A display-space scene whose still pictures get a transparent background from two opaque captures.</summary>
+    internal bool MatteStillPictures { get; init; }
+
     /// <summary>Identifies a skater paired with its verified PlayStation character-select clip.</summary>
     public bool HasPsxCharacterSelectPose { get; init; }
 
