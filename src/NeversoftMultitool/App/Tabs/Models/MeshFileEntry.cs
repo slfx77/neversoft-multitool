@@ -324,9 +324,30 @@ public class MeshFileEntry : BaseFileEntry
     ///     measured world-scale role and complete active matrix ownership.
     /// </summary>
     internal bool HasSupportedCollisionOverlayCompanion =>
-        IsP8Ps3Park
-            ? HasSupportedP8Ps3CollisionOverlay
-            : CollisionOverlayResolver.HasSupportedCompanion(Source, FileName, OverlaySourceKind);
+        IsP8Ps3Park ? HasSupportedP8Ps3CollisionOverlay : HasSupportedResolverCompanion;
+
+    /// <summary>The resolver's answer, once it has been asked: 0 not asked, 1 no, 2 yes.</summary>
+    private int _resolverCompanionAnswer;
+
+    /// <summary>
+    ///     The resolver's answer for this entry, asked once. For a PlayStation level the resolver reads and parses
+    ///     the whole file, and the tabs read this for every checked row on each selection, so the answer is kept:
+    ///     the source, the file name and the source kind never change after the entry is created.
+    /// </summary>
+    private bool HasSupportedResolverCompanion
+    {
+        get
+        {
+            var answer = Volatile.Read(ref _resolverCompanionAnswer);
+            if (answer == 0)
+            {
+                answer = CollisionOverlayResolver.HasSupportedCompanion(Source, FileName, OverlaySourceKind) ? 2 : 1;
+                Volatile.Write(ref _resolverCompanionAnswer, answer);
+            }
+
+            return answer == 2;
+        }
+    }
 
     /// <summary>
     ///     The source kind the overlay resolver is asked about. First match wins, so

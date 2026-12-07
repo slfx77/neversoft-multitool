@@ -294,7 +294,7 @@
 
     // ─── Render loop ──────────────────────────────────────────────────────
     renderer.autoClear = false;
-    renderer.setAnimationLoop(() => {
+    function renderFrame() {
       const dt = clock.getDelta();
       if (mixer && playing) mixer.update(dt);
       // Native affine locals replace the portable TRS AFTER its mixer update
@@ -320,11 +320,36 @@
       }
       psxParkOrdering?.beginFrame(camera);
       renderer.render(scene, camera);
+    }
+
+    // The loop runs only while a model is loading or shown. The host keeps this
+    // page alive behind the native view, where an endless loop would cost a
+    // frame of GPU work sixty times a second for a picture nobody sees.
+    let renderLoopRunning = false;
+
+    function startRenderLoop() {
+      if (renderLoopRunning) return;
+      renderLoopRunning = true;
+      clock.getDelta(); // the time spent stopped is not animation time
+      renderer.setAnimationLoop(renderFrame);
+    }
+
+    function stopRenderLoop() {
+      if (!renderLoopRunning) return;
+      renderLoopRunning = false;
+      renderer.setAnimationLoop(null);
+      renderFrame(); // the emptied scene is what stays in the canvas
+    }
+
+    // One frame for the empty page, after the rest of this script has run.
+    requestAnimationFrame(() => {
+      if (!renderLoopRunning) renderFrame();
     });
 
     window.addEventListener('resize', () => {
       renderer.setSize(window.innerWidth, window.innerHeight);
       updateCameraFrustum();
+      if (!renderLoopRunning) renderFrame(); // setSize emptied the canvas
     });
 
     // ─── Framing / projection ─────────────────────────────────────────────
@@ -2254,6 +2279,7 @@ if (psxFlags.z < 0.5) {
       setLocalizedStatus('loading');
       status.classList.remove('hidden');
       unloadCurrent();
+      startRenderLoop();
       const loadGeneration = modelLoadGeneration;
       isLevelModel = isLevel === true;
       walkEyeHeightHint = Number.isFinite(eyeHeightHint) && eyeHeightHint > 0
@@ -2470,15 +2496,18 @@ if (psxFlags.z < 0.5) {
               disposeModel(gltf.scene);
             }
             if (!wasCurrent) return;
+            stopRenderLoop();
             setLocalizedStatus('loadFailedDetail', error.message);
             status.classList.remove('hidden');
           }
         }, () => {
           if (loadGeneration !== modelLoadGeneration) return;
+          stopRenderLoop();
           setLocalizedStatus('loadFailed');
           status.classList.remove('hidden');
         });
       } catch (e) {
+        stopRenderLoop();
         setLocalizedStatus('error', e.message);
         status.classList.remove('hidden');
       }
@@ -2527,6 +2556,7 @@ if (psxFlags.z < 0.5) {
 
     function clearModel() {
       unloadCurrent();
+      stopRenderLoop();
       isLevelModel = false;
       walkEyeHeightHint = null;
       if (controlMode !== 'fly') {
