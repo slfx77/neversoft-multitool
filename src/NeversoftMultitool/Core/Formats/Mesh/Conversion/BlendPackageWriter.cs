@@ -318,7 +318,10 @@ internal static class BlendPackageWriter
                     ColourPulseBuffer = colourPulsePath,
                     MorphTargets = BlendMorphPackageWriter.WriteTargets(
                         archive, mesh, meshIndex, primitiveIndex, morphTargetCount),
-                    NativeMetadata = primitive.NativeMetadata.Select(NativeRenderMetadataJson.ToDictionary).ToList()
+                    // The corner sources serve the native packet route only; the package draws the baked corners.
+                    NativeMetadata = primitive.NativeMetadata
+                        .Where(static metadata => metadata is not PsxSpriteCornerMetadata)
+                        .Select(NativeRenderMetadataJson.ToDictionary).ToList()
                 });
             }
 

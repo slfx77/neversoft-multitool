@@ -225,8 +225,8 @@ internal static class PsxMeshHeaderReader
         var rawX = reader.ReadInt32();
         var rawY = reader.ReadInt32();
         var rawZ = reader.ReadInt32();
-        reader.ReadUInt32();
-        reader.ReadUInt16();
+        // Angles.vx, vy and vz; the item renderer tests them to choose the block path.
+        var angles = new PsxItemAngles(reader.ReadInt16(), reader.ReadInt16(), reader.ReadInt16());
         var meshIndex = reader.ReadUInt16();
         var firstDepthBias = unchecked((sbyte)reader.ReadByte());
         var thirdDepthBias = unchecked((sbyte)reader.ReadByte());
@@ -241,6 +241,7 @@ internal static class PsxMeshHeaderReader
             RawX = rawX,
             RawY = rawY,
             RawZ = rawZ,
+            Angles = angles,
             MeshIndex = meshIndex,
             FirstDepthBias = firstDepthBias,
             SecondDepthBias = secondDepthBias,

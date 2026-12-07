@@ -37,13 +37,28 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
 ///         and Windows executables (1ST_READ.BIN, SpideyPC.exe) and the THPS N-Gage executable hold neither of its
 ///         matrices.
 ///     </para>
+///     <para>
+///         The sprite expansion is read by <see cref="PsxSpriteExpansionReader" />: the sprite handler's R11 and the
+///         two pixel aspect globals, each from the code that establishes it. Spider-Man final (SLUS_008.75) and the
+///         Spider-Man 2 NTSC prototype and rev1 (SLUS_013.78) give (10485, 4096, 6553), the Spider-Man 2 PAL final
+///         (SLES_036.23) gives (10485, 4096, 6144), and THPS2 final (SLUS_010.66), THPS3 (SLUS_014.19) and THPS4
+///         (SLUS_014.85) give (10485, 4096, 6553). Every other PS1 executable listed above gives none, and a port's
+///         executable is not read for it.
+///     </para>
 /// </remarks>
 /// <param name="WibbleSineGate">
 ///     The amplitude nibble from which the load-time routine keeps an axis's sine, or null when the executable has
 ///     no such routine or it was not found.
 /// </param>
 /// <param name="HasDefaultItemLight">Whether the executable carries the default item light rig.</param>
-internal sealed record PsxEngineProfile(int? WibbleSineGate, bool HasDefaultItemLight)
+/// <param name="SpriteExpansion">
+///     The constants with which the build expands sprite corners in screen space, or null when the executable does
+///     not establish them.
+/// </param>
+internal sealed record PsxEngineProfile(
+    int? WibbleSineGate,
+    bool HasDefaultItemLight,
+    PsxSpriteExpansion? SpriteExpansion = null)
 {
     /// <summary>The PS-X EXE header size; the code and data of the image start here.</summary>
     private const int CodeOffset = 0x800;
@@ -66,7 +81,10 @@ internal sealed record PsxEngineProfile(int? WibbleSineGate, bool HasDefaultItem
     /// <summary>M3d_DefaultLight as the executables store it, from its first light row to its ambient.</summary>
     private static readonly byte[] DefaultItemLight = CreateDefaultItemLight();
 
-    /// <summary>No executable was read: wibbles keep the bytes their file stores and no default light is known.</summary>
+    /// <summary>
+    ///     No executable was read: wibbles keep the bytes their file stores, and no default light or sprite expansion
+    ///     is known.
+    /// </summary>
     internal static PsxEngineProfile Unknown { get; } = new(null, false);
 
     /// <summary>Whether an image starts with the PS-X EXE magic.</summary>
@@ -85,12 +103,13 @@ internal sealed record PsxEngineProfile(int? WibbleSineGate, bool HasDefaultItem
         }
 
         var image = executable[CodeOffset..];
-        return new PsxEngineProfile(ReadWibbleSineGate(image), image.IndexOf(DefaultItemLight) >= 0);
+        return new PsxEngineProfile(ReadWibbleSineGate(image), image.IndexOf(DefaultItemLight) >= 0,
+            PsxSpriteExpansionReader.Read(executable, out _));
     }
 
     /// <summary>Reads the default item light alone from a console port's main executable.</summary>
     /// <param name="executable">The whole executable file, such as a Dreamcast 1ST_READ.BIN or an Xbox default.xbe.</param>
-    /// <returns>No wibble gate, and whether the block is anywhere in the file.</returns>
+    /// <returns>No wibble gate or sprite expansion, and whether the block is anywhere in the file.</returns>
     internal static PsxEngineProfile ReadPort(ReadOnlySpan<byte> executable) =>
         new(null, executable.IndexOf(DefaultItemLight) >= 0);
 

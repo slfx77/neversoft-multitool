@@ -15,6 +15,13 @@ public sealed class PsxMeshObject
     public int RawY { get; init; }
     public int RawZ { get; init; }
 
+    /// <summary>
+    ///     The item's angles. The loader keeps the record in place as the runtime item (Spider-Man final
+    ///     0x80075034-0x80075110), so these are the values the item renderer tests to choose the block path, which
+    ///     alone expands sprite corners. Objects are not rotated by them here.
+    /// </summary>
+    internal PsxItemAngles Angles { get; init; }
+
     /// <summary>Index of the mesh this object places.</summary>
     public ushort MeshIndex { get; init; }
 

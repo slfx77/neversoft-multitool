@@ -121,6 +121,7 @@ internal static class PsxV6SceneAdapter
         if (nativeSurfaceClock && pulses is not null) animations = [PsxNativeColourPulse.CreatePresentationClock()];
         var extras = PsxStaticSceneClassification.Create(revision);
         if (pulses is not null) extras[PsxNativeColourPulse.ExtrasKey] = pulses.ToJson();
+        PsxSpriteCornerScene.AddExtras(extras, document);
         var candidate = new SharedModelDocument("PSX", document.Name, scenes, nodes, meshes, materials,
             images, samplers, animations, sourceIdentity: sourceIdentity, skins: skins,
             extrasJson: SceneJson.Serialize(extras));
@@ -175,6 +176,11 @@ internal static class PsxV6SceneAdapter
         if (packetProfile && PsxPacketBlend.SourceReason(document, token) is { } blendReason)
         {
             return blendReason;
+        }
+        // A sprite primitive needs the source of every vertex, the build's expansion constants and an unrotated node.
+        if (packetProfile && PsxSpriteCornerScene.SourceReason(document, revision, token) is { } spriteReason)
+        {
+            return spriteReason;
         }
         if (document.Meshes.Count == 0 || document.Nodes.Count == 0)
         {
@@ -258,16 +264,19 @@ internal static class PsxV6SceneAdapter
     /// <param name="packetProfile">Whether the PS1 packet route draws the scene.</param>
     /// <param name="pulseData">Whether colour pulse bindings are mapped or held at their stored colours.</param>
     /// <returns>
-    ///     True for pulse bindings and, in a packet scene, for the glTF layer lift of a semi-transparent group and
-    ///     for a coplanar overlay layer.
+    ///     True for pulse bindings and, in a packet scene, for the glTF layer lift of a semi-transparent group, for
+    ///     a coplanar overlay layer and for the two declarations of a sprite primitive.
     /// </returns>
     /// <remarks>
     ///     The lift is already in the vertex positions; the declaration records it and draws nothing. An overlay
-    ///     layer's separation moves its node; see <see cref="PsxPacketOverlay" />.
+    ///     layer's separation moves its node; see <see cref="PsxPacketOverlay" />. A sprite primitive's corner
+    ///     sources become two vertex streams, and its axis descriptor serves the glTF viewer alone; see
+    ///     <see cref="PsxSpriteCornerScene.SourceReason" />, which refuses a sprite primitive the route cannot expand.
     /// </remarks>
     private static bool IsMappedPrimitiveMetadata(NativeRenderMetadata metadata, bool packetProfile, bool pulseData) =>
         (pulseData && metadata is PsxColourPulseMetadata) ||
-        (packetProfile && metadata is PsxSemiTransparentLiftMetadata or MeshDrawOrderMetadata);
+        (packetProfile && metadata is PsxSemiTransparentLiftMetadata or MeshDrawOrderMetadata or
+            PsxAxialBillboardMetadata or PsxSpriteCornerMetadata);
 
     /// <summary>Reads each mesh's common source palette without merging different per-primitive bindings.</summary>
     /// <param name="document">The document whose mixed-palette capability check has already passed.</param>
