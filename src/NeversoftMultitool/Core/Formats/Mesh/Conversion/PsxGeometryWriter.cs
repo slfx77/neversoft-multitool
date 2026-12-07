@@ -518,6 +518,8 @@ internal static class PsxGeometryWriter
             }
         }
 
+        // A sprite corner's anchor and mate are positions of the same mesh.
+        PsxSpriteCornerRecorder.Translate(mesh, -centroid);
         return centroid;
     }
 
@@ -621,6 +623,8 @@ internal static class PsxGeometryWriter
                 : (Width: 256, Height: 256);
             var vertices = new List<ModelVertex>();
             var indices = new List<int>();
+            var spriteCorners = PsxSpriteCornerRecorder.TryCreate(psxFile, liftContext.ObjectIndex,
+                liftContext.SpriteResolver);
             foreach (var item in group)
             {
                 AddPsxFace(
@@ -639,11 +643,12 @@ internal static class PsxGeometryWriter
                     liftContext.SpriteResolver,
                     liftContext.ColourPulses,
                     psxFile, sourceDynamicLighting,
-                    liftContext.WibbleSineGate);
+                    liftContext.WibbleSineGate,
+                    spriteCorners);
             }
 
-            ModelDocumentGeometryAdapter.AddPrimitive(mesh, $"mat_{materialIndex:D3}", materialIndex, vertices,
-                indices);
+            var emitted = ModelDocumentGeometryAdapter.AddPrimitive(mesh, $"mat_{materialIndex:D3}", materialIndex,
+                vertices, indices);
 
             // Tagging here covers every caller at once — the base mesh, each
             // coplanar overlay group and rank, the per-face semi-transparent
@@ -653,6 +658,9 @@ internal static class PsxGeometryWriter
             {
                 mesh.Primitives[^1].NativeMetadata.Add(new PsxColourPulseMetadata(pulsed));
             }
+
+            // What each corner of a v4 sprite primitive is expanded from, for the native packet route.
+            spriteCorners?.Attach(emitted);
         }
 
         return mesh.Primitives.Count > 0 ? mesh : null;
@@ -698,6 +706,7 @@ internal static class PsxGeometryWriter
     ///     is drawn as its untextured blend stand-in.
     /// </param>
     /// <param name="wibbleSineGate">The import's wibble sine gate, which decides the corners' wibble amplitudes.</param>
+    /// <param name="spriteCorners">Records what each emitted vertex of a v4 sprite mesh is expanded from, or null.</param>
     private static void AddPsxFace(
         List<ModelVertex> vertices,
         List<int> indices,
@@ -715,7 +724,8 @@ internal static class PsxGeometryWriter
         PsxColourPulseChannels? colourPulses = null,
         PsxMeshFile? psxFile = null,
         bool? sourceDynamicLighting = null,
-        int? wibbleSineGate = null)
+        int? wibbleSineGate = null,
+        PsxSpriteCornerRecorder? spriteCorners = null)
     {
         var isPs1 = version != 0x06;
         // A PS1 face with flag 0x0004 is drawn lit, per FACE: ProcessPolys
@@ -837,11 +847,15 @@ internal static class PsxGeometryWriter
         // handedness map, so emit reversed to make winding agree with the
         // stored (outward) normals, as established by the historical corpus
         // analysis and pinned by the PSX geometry regression tests.
+        var emitted = vertices.Count;
         ModelDocumentGeometryAdapter.AddTriangle(vertices, indices, v0, v2, v1);
+        spriteCorners?.RecordTriangle(face, vertices.Count - emitted, 0, 2, 1);
 
         if (face.IsQuad)
         {
+            emitted = vertices.Count;
             ModelDocumentGeometryAdapter.AddTriangle(vertices, indices, v1, v2, v3);
+            spriteCorners?.RecordTriangle(face, vertices.Count - emitted, 1, 2, 3);
         }
     }
 

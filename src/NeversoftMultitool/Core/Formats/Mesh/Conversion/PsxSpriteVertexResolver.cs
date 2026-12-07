@@ -31,12 +31,15 @@ internal sealed class PsxSpriteVertexResolver
     internal const float VerticalAxisWidthFactor = 1.6f;
 
     private readonly Dictionary<uint, Vector3> _resolvedPositions;
+    private readonly Dictionary<uint, PsxSpriteCornerSource> _cornerSources;
 
     private PsxSpriteVertexResolver(
         Dictionary<uint, Vector3> resolvedPositions,
+        Dictionary<uint, PsxSpriteCornerSource> cornerSources,
         PsxAxialBillboardMetadata? billboardMetadata)
     {
         _resolvedPositions = resolvedPositions;
+        _cornerSources = cornerSources;
         BillboardMetadata = billboardMetadata;
     }
 
@@ -56,6 +59,7 @@ internal sealed class PsxSpriteVertexResolver
     internal static PsxSpriteVertexResolver? TryCreate(PsxMesh mesh)
     {
         Dictionary<uint, Vector3>? resolved = null;
+        Dictionary<uint, PsxSpriteCornerSource> sources = [];
         List<(Vector3 Anchor, Vector3 Mate)>? axes = null;
         for (var vertexIndex = 0; vertexIndex < mesh.Vertices.Count; vertexIndex++)
         {
@@ -81,6 +85,7 @@ internal sealed class PsxSpriteVertexResolver
             var anchor = ToGltf(mesh.Vertices[anchorIndex]);
             var mate = ToGltf(mesh.Vertices[mateIndex]);
             resolved[(uint)vertexIndex] = ResolveCorner(anchor, mate, vertex.Z);
+            sources[(uint)vertexIndex] = new PsxSpriteCornerSource(anchor, mate, vertex.Z);
             (axes ??= []).Add((anchor, mate));
         }
 
@@ -89,7 +94,7 @@ internal sealed class PsxSpriteVertexResolver
             return null;
         }
 
-        return new PsxSpriteVertexResolver(resolved, BuildBillboardMetadata(axes));
+        return new PsxSpriteVertexResolver(resolved, sources, BuildBillboardMetadata(axes));
     }
 
     /// <summary>
@@ -99,6 +104,17 @@ internal sealed class PsxSpriteVertexResolver
     internal bool TryResolvePosition(uint vertexIndex, out Vector3 position)
     {
         return _resolvedPositions.TryGetValue(vertexIndex, out position);
+    }
+
+    /// <summary>
+    ///     What a sprite vertex is expanded from: its anchor and mate positions
+    ///     (glTF basis, model units) and its signed half-width as stored. True
+    ///     for exactly the vertices <see cref="TryResolvePosition" /> resolves,
+    ///     whose baked position is this source evaluated head-on.
+    /// </summary>
+    internal bool TryResolveCorner(uint vertexIndex, out PsxSpriteCornerSource corner)
+    {
+        return _cornerSources.TryGetValue(vertexIndex, out corner);
     }
 
     /// <summary>

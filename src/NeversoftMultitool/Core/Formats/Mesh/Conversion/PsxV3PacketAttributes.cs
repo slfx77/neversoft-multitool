@@ -22,7 +22,10 @@ internal static class PsxV3PacketAttributes
     /// <param name="primitive">The admitted original primitive.</param>
     /// <param name="revision">The source revision identifying the retained packet attributes.</param>
     /// <param name="token">Cancels each corner copy.</param>
-    /// <returns>Packet color at attribute zero and primitive flags at attribute one.</returns>
+    /// <returns>
+    ///     Packet color at attribute zero and primitive flags at attribute one; for a v4 sprite primitive, the corner
+    ///     anchors and mates of <see cref="PsxSpriteCornerStreams" /> at attributes two and three.
+    /// </returns>
     internal static SceneAttributeStream[] Copy(ModelPrimitive primitive, ushort revision, CancellationToken token)
     {
         var count = primitive.Vertices.Length;
@@ -44,7 +47,8 @@ internal static class PsxV3PacketAttributes
             new SceneAttributeStream("packet-color", ColorSemanticFor(revision), SceneAttributeDomain.Vertex,
                 SceneAttributeComponentType.Float32, 4, count, colors),
             new SceneAttributeStream("primitive-flags", FlagsSemanticFor(revision), SceneAttributeDomain.Vertex,
-                SceneAttributeComponentType.Float32, 3, count, flags)
+                SceneAttributeComponentType.Float32, 3, count, flags),
+            .. PsxSpriteCornerStreams.Copy(primitive, revision, token)
         ];
     }
 
@@ -100,10 +104,19 @@ internal static class PsxV3PacketAttributes
     /// <param name="repeatV">Whether the bound sampler repeats across the image's height.</param>
     /// <param name="revision">The source revision declaring the expected packet attributes.</param>
     /// <param name="token">Cancels corner and triangle validation.</param>
+    /// <remarks>
+    ///     A v4 primitive may carry four attributes, and then only as a sprite primitive: its third and fourth
+    ///     must be exactly the streams <see cref="PsxSpriteCornerStreams.Validate" /> accepts.
+    /// </remarks>
     internal static void Validate(ScenePrimitive primitive, bool textured, (int Width, int Height) image, bool repeatU,
         bool repeatV, ushort revision, CancellationToken token)
     {
-        if (primitive.Attributes.Count != 2 ||
+        var sprite = revision == PsxSpriteCornerStreams.Revision && PsxSpriteCornerStreams.IsDeclared(primitive);
+        if (sprite)
+        {
+            PsxSpriteCornerStreams.Validate(primitive, token);
+        }
+        if ((primitive.Attributes.Count != 2 && !sprite) ||
             !HasLayout(primitive.Attributes[0], ColorSemanticFor(revision), 4, primitive.Vertices.Count) ||
             !HasLayout(primitive.Attributes[1], FlagsSemanticFor(revision), 3, primitive.Vertices.Count))
         {

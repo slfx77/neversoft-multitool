@@ -385,6 +385,11 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     {
                         // The disc's executable changes the picture and is read outside the observed source.
                         recipe += $";psx-engine:gate={engine.WibbleSineGate},light={engine.HasDefaultItemLight}";
+                        if (engine.SpriteExpansion is { } sprites)
+                        {
+                            // The executable's sprite constants admit the build's sprite meshes.
+                            recipe += $",sprite={sprites.R11}/{sprites.PixelAspectX}/{sprites.PixelAspectY}";
+                        }
                     }
                     recipe += PsxThumbnailRecipe.SourceSuffix(prepared, entry.FileName) + ";" + NativeSceneThumbnailStyle.RecipeVersion;
                     ThumbnailCacheKey? key;

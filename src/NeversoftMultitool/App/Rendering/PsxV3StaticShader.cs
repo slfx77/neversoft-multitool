@@ -7,7 +7,12 @@ namespace NeversoftMultitool.Rendering;
 /// The historical v3 compatibility profile retains its perspective-correct UVs.
 /// A semi-transparent group is drawn twice: its ordinary texels solid, then its STP texels through the group's
 /// blend state. With PSX_DISPLAY_TARGET the output stays display-encoded so that blending happens on the values
-/// the PS1 frame buffer holds. This does not qualify original-console rasterization, lighting or animation.</remarks>
+/// the PS1 frame buffer holds. With PSX_SPRITE_CORNER the vertex stage places each vertex as the PS1 block path
+/// places a sprite corner: at its anchor's depth, moved in the image plane across the anchor-to-mate line; see
+/// <see cref="NeversoftMultitool.Core.Formats.Mesh.Conversion.PsxSpriteCornerProjection" />, whose ExpandInClip is
+/// the same arithmetic. That stage assumes a symmetric perspective lens behind a rigid view and a node of uniform
+/// scale, which the route checks before each draw. This does not qualify original-console rasterization, lighting
+/// or animation.</remarks>
 internal static class PsxV3StaticShader
 {
     /// <summary>Gets color and picking programs sharing the same texture-alpha coverage function.</summary>
@@ -22,6 +27,11 @@ internal static class PsxV3StaticShader
         #ifdef PSX_INSPECTION_FILL
             float4 ViewDirection;
         #endif
+        #ifdef PSX_SPRITE_CORNER
+            // The node's world transform, then c and s of the corner rule in x and y.
+            row_major float4x4 SpriteWorld;
+            float4 SpriteScale;
+        #endif
         };
         Texture2D<float4> SourceTexture : register(t0);
         SamplerState SourceSampler : register(s0);
@@ -31,6 +41,11 @@ internal static class PsxV3StaticShader
             float2 TexCoord : TEXCOORD0;
             float4 PacketColor : COLOR1;
             float3 PrimitiveFlags : TEXCOORD1;
+        #ifdef PSX_SPRITE_CORNER
+            // Mesh-space anchor with the signed half-width in w, and mesh-space mate.
+            float4 SpriteAnchor : TEXCOORD3;
+            float4 SpriteMate : TEXCOORD4;
+        #endif
         };
         struct PixelInput
         {
@@ -49,9 +64,37 @@ internal static class PsxV3StaticShader
         PixelInput VSMain(VertexInput input)
         {
             PixelInput output;
+        #ifdef PSX_SPRITE_CORNER
+            // The posed position is the head-on bake and is not drawn. The corner sits at its anchor's depth,
+            // moved across the anchor-to-mate line as that line appears on screen.
+            float4 anchorWorld = mul(float4(input.SpriteAnchor.xyz, 1), SpriteWorld);
+            float4 mateWorld = mul(float4(input.SpriteMate.xyz, 1), SpriteWorld);
+            float sigma = length(SpriteWorld._11_12_13);
+            float4 anchorClip = mul(anchorWorld, ViewProjection);
+            float4 mateClip = mul(mateWorld, ViewProjection);
+            float3 clipRight = ViewProjection._11_21_31;
+            float3 clipUp = ViewProjection._12_22_32;
+            float p00 = length(clipRight);
+            float p11 = length(clipUp);
+            // The screen difference times both clip w's: while both ends are in front it points the same way, and
+            // when one end is behind the camera plane it does not turn the corner to the other side of the axis.
+            float du = (mateClip.x * anchorClip.w - anchorClip.x * mateClip.w) / p00;
+            float dv = (mateClip.y * anchorClip.w - anchorClip.y * mateClip.w) / p11;
+            float n = sqrt(SpriteScale.y * du * SpriteScale.y * du + dv * dv);
+            // An axis with no length on screen leaves the corner on its anchor.
+            float2 across = n > 0.0
+                ? sigma * input.SpriteAnchor.w * float2(SpriteScale.x * dv, -SpriteScale.y * du) / n
+                : float2(0.0, 0.0);
+            output.Position = anchorClip + float4(p00 * across.x, p11 * across.y, 0.0, 0.0);
+        #ifdef PSX_INSPECTION_FILL
+            // The fill reads the surface that is drawn: the corner's own world position.
+            output.PosedPosition = anchorWorld.xyz + across.x * clipRight / p00 + across.y * clipUp / p11;
+        #endif
+        #else
             output.Position = mul(float4(input.Position, 1), ViewProjection);
         #ifdef PSX_INSPECTION_FILL
             output.PosedPosition = input.Position;
+        #endif
         #endif
             output.TexCoord = input.TexCoord;
             output.PacketColor = input.PacketColor;
