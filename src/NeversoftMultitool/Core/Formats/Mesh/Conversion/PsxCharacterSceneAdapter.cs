@@ -64,9 +64,16 @@ internal static class PsxCharacterSceneAdapter
         reason = null;
         var resolved = document.Textures.Select(t => t.NativeChecksum).ToHashSet();
         var halfBlendTextures = new HashSet<uint>();
-        foreach (var mesh in native.File.Meshes)
+        // A lower level of detail is never drawn, so its textures and effects are not asked for.
+        var lowerDetail = PsxGeometryHelpers.BuildPsxLodVariantSet(native.File);
+        for (var meshIndex = 0; meshIndex < native.File.Meshes.Count; meshIndex++)
         {
             token.ThrowIfCancellationRequested();
+            if (lowerDetail.Contains(meshIndex))
+            {
+                continue;
+            }
+            var mesh = native.File.Meshes[meshIndex];
             if (mesh.StitchFailureCount != 0 || mesh.HasSpriteVertices)
             {
                 reason = "Unresolved stitches or camera-facing sprites require the original PSX presentation.";

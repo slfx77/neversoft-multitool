@@ -16,6 +16,8 @@ public sealed class PsxCharacterSceneAdapterTests(TestPaths paths)
     [Theory]
     [InlineData("blackcat")]
     [InlineData("carnage")]
+    // Holds lower levels of detail with textures of their own, which are not drawn.
+    [InlineData("henchman")]
     public void KeepsTheStoredPoseAndPartsWithoutAClip(string stem)
     {
         var document = Parse(stem, out var path);
