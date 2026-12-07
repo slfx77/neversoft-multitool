@@ -414,7 +414,7 @@ internal static class MeshNativeRenderService
             animationSource: hasDffPose ? result.SourceDocument : null,
             preparedPreview: result)
         {
-            LightFromCamera = result.HasRosterPose || DffPs2SkinSceneAdapter.UsesNativeRoute(scene),
+            LightFromCamera = result.HasRosterPose || result.HasPsxRestCharacter || DffPs2SkinSceneAdapter.UsesNativeRoute(scene),
             GbaPortrait = result.GbaPortrait,
             NdsPortrait = result.NdsPortrait
         };

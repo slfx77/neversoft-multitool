@@ -34,13 +34,18 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     public bool HasPsxCharacterSelectPose { get; init; }
 
     internal bool HasShopIdle => SharedScene is { } scene && XbxShopSkaterSceneAdapter.UsesNativeRoute(scene);
+    /// <summary>Identifies a PlayStation character pictured in the pose its parts are stored in.</summary>
+    internal bool HasPsxRestCharacter { get; init; }
+
     internal bool HasRosterPose => HasPsxCharacterSelectPose || HasShopIdle;
     internal bool HasNdsSelectionAnimation => SourceDocument?.NativeSource is NdsSkaterNativeSource { SelectionClip: not null };
 
     internal bool CanCaptureRosterPose(Slfx77.Multitool.Core.Models.ModelDocument scene, SceneCaptureState state) =>
-        (HasRosterPose || HasNdsSelectionAnimation) && ReferenceEquals(SharedScene, scene) && state.ClipIndex == 0 &&
-        state.AnimationLayers is not { Count: > 0 } && scene.Animations.Count == 1 &&
-        scene.Animations[0].DurationSeconds is { } duration && state.ClipTimeSeconds >= 0 && state.ClipTimeSeconds <= duration;
+        (HasRosterPose || HasNdsSelectionAnimation) && ReferenceEquals(SharedScene, scene) &&
+        state.AnimationLayers is not { Count: > 0 } && state.ClipIndex is { } index &&
+        (uint)index < (uint)scene.Animations.Count &&
+        (scene.SourceFormat == XbxShopSkaterSceneAdapter.P8PspFormat || index == 0 && scene.Animations.Count == 1) &&
+        scene.Animations[index].DurationSeconds is { } duration && state.ClipTimeSeconds >= 0 && state.ClipTimeSeconds <= duration;
 
     /// <summary>Opening full-body orientation sampled on the Models worker for this skater's original clip.</summary>
     public Slfx77.Multitool.Core.Presentation.CameraPose? OpeningSkaterCamera { get; init; }
@@ -51,6 +56,7 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     /// <summary>World-space course bounds derived from an original park script during preview preparation.</summary>
     internal Bounds3? ParkFocus { get; init; }
     internal PspProject8ParkFocus? Project8Park { get; init; }
+    internal CameraFrame? OpeningParkCamera => (SourceDocument?.NativeSource as XbxSceneNativeSource)?.OpeningParkCamera;
 
     /// <summary>Materials that blend over an opaque background in display space.</summary>
     public NativeSceneDisplayBlends? DisplayBlends { get; init; }
@@ -70,7 +76,8 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
 
     /// <summary>Adds a display-only fill to prelit v4 artwork in the browser.</summary>
     public Func<INativeSceneDrawRoute>? InspectionDrawRoute() =>
-        !HasPsxCharacterSelectPose && SourceDocument?.NativeSource is PsxNativeSource { File.Version: 4 } && SharedScene is { } scene
+        !HasPsxCharacterSelectPose && !HasPsxRestCharacter &&
+        SourceDocument?.NativeSource is PsxNativeSource { File.Version: 4 } && SharedScene is { } scene
             ? () => new Rendering.PsxV6StaticSceneRoute(scene, 4, inspectionFill: true)
             : DrawRouteFactory;
 

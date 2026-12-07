@@ -8,6 +8,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.Nds;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
+using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using Slfx77.Multitool.Core.Assets;
@@ -46,12 +47,16 @@ internal static class ActorThumbnailExport
             selectedProfile = selectedPsxExecutable ?? project8?.ProfilePath ?? wasteland?.ProfilePath ?? underground?.PhysicalSource
                 ?? ps2Shop ?? Thps3SkaterInstall.FindRosterPath(install) ?? remixDisc ?? (remixData is null ? null : install);
         }
-        if (selectedFile && selectedProfile is null)
+        // A model file that belongs to no roster writes its own Models gallery tile.
+        var modelFile = selectedFile && selectedProfile is null &&
+            MeshTypeDetector.DetectByName(Path.GetFileName(install)).Kind != MeshFileKind.None;
+        if (selectedFile && selectedProfile is null && !modelFile)
         {
             await error.WriteLineAsync(CliHelp.Format("CLI.ActorThumbnails.Empty", install)).ConfigureAwait(false);
             return 1;
         }
-        var folderPath = selectedProfile is null ? install : Path.GetDirectoryName(selectedProfile)!;
+        var folderPath = modelFile ? Path.GetDirectoryName(Path.GetFullPath(install))!
+            : selectedProfile is null ? install : Path.GetDirectoryName(selectedProfile)!;
         if (selectedFile && !selectedDs && !selectedGba && !selectedN64 && selectedPsxExecutable is null && ps2Shop is not null &&
             Thps3SkaterRows.Classify(ps2Shop, Path.GetFileName(ps2Shop)) is { Layout: not Thps3SkaterRows.Layout.Disc } ps2Candidate)
         {
@@ -63,7 +68,12 @@ internal static class ActorThumbnailExport
         await using var owner = new ExploreSourceLifetime(session.Current!);
         owner.ValidateScanSource(folderPath, directory: true);
         List<MeshFileEntry> rows;
-        if (selectedDs)
+        if (modelFile)
+        {
+            rows = MeshConverterTabFileScanner.ScanFile(new FileSystemAssetSource(Path.GetFullPath(install)), token) is { } model
+                ? [model] : [];
+        }
+        else if (selectedDs)
         {
             rows = ReadDsSkaters(selectedProfile!, folderPath, owner, token).ToList();
         }
@@ -112,6 +122,10 @@ internal static class ActorThumbnailExport
         else if (ps2Shop is not null && Thps4Ps2SkaterRows.ReadFolder(install, folderPath, owner, token) is { } ps2Rows)
         {
             rows = ps2Rows.ToList();
+        }
+        else if (selectedProfile is null && SpiderManCharacters(install, token) is { Count: > 0 } characters)
+        {
+            rows = characters;
         }
         else if (selectedProfile is null)
         {
@@ -216,6 +230,29 @@ internal static class ActorThumbnailExport
         }
         await output.WriteLineAsync(CliHelp.Format("CLI.ActorThumbnails.Summary", written, rows.Count)).ConfigureAwait(false);
         return written == rows.Count ? 0 : 1;
+    }
+
+    /// <summary>Rows for the characters the Spider-Man character viewer names, read from an extracted disc.</summary>
+    /// <param name="install">The folder holding the boot file, or its CD folder.</param>
+    /// <param name="token">Cancels between characters.</param>
+    /// <returns>One row per named character whose model file is present; empty for any other folder.</returns>
+    private static List<MeshFileEntry> SpiderManCharacters(string install, CancellationToken token)
+    {
+        var selected = new DirectoryInfo(install);
+        var root = selected.Name.Equals("CD", StringComparison.OrdinalIgnoreCase) && selected.Parent is { } parent
+            ? parent.FullName : install;
+        var rows = new List<MeshFileEntry>();
+        foreach (var model in PsxSpiderManCharacterModels.ReadLoose(root, token))
+        {
+            token.ThrowIfCancellationRequested();
+            if (model.Source.FileSystemPath is { } path &&
+                MeshConverterTabFileScanner.ScanPsxFile(model.Source, path, install) is { IsPsx: true, PsxIsSuperModel: true } row)
+            {
+                row.PsxCharacterBio = model.Identity;
+                rows.Add(row);
+            }
+        }
+        return rows;
     }
 
     private static string PreferredStem(MeshFileEntry row)

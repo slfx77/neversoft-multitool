@@ -42,6 +42,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     private const string PacketPsxRecipe = "nmt-psx-v3-native-static-source-unlit-packet-5bit-dither-nearest-opaque-mask-abr-v2;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private const string PacketPsxV4Recipe = "nmt-psx-v4-native-static-packet-abr-v4;front:+Z;isometric;inspection-fill;transparent";
     private const string PsxSkaterRecipe = "nmt-psx-v4-skater-select-v1;frame0;portrait;studio;opaque";
+    private const string PsxCharacterRecipe = "nmt-psx-character-rest-v1;whole-figure;studio;matte";
     private const string Thps2RosterRecipe = "nmt-gba-thps2-roster-v1;frame0;outfit0;portrait";
     private const string GbaMapRecipe = "nmt-gba-map-v2;surface;default-overlays;isometric";
     private const string DhjCourseRecipe = "nmt-gba-dhj-course-v2;polygons;palette;nearest-repeat;opening-perspective";
@@ -222,7 +223,8 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
             }
             // A PS1 level file without menu artwork gets an overview drawn from its own geometry.
             var psxLevel = entry.IsPsx && entry.IsLevelContent && !entry.IsAnimatableCharacter;
-            var staticPsxCandidate = entry.IsPsx && !entry.IsAnimatableCharacter;
+            // A PS1 character other than a skater is pictured at rest.
+            var staticPsxCandidate = entry.IsPsx && (!entry.IsAnimatableCharacter || PsxCharacterPreview.IsCandidate(entry));
             var gbaCandidate = entry.IsGbaLevel || entry.IsHandheldMorphCharacter && !entry.IsLevelContent;
             var isDffModel = entry.IsRwDff || entry.IsThps3Skater;
             var n64Skater = entry.N64SkaterId is not null;
@@ -332,6 +334,11 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                         clipTime = PsxSkaterSelectPose.SampleTimeSeconds;
                         framePortrait = PsxSkaterPortrait.TryFrame;
                     }
+                    if (prepared.HasPsxRestCharacter)
+                    {
+                        recipe = PsxCharacterRecipe;
+                        framePortrait = PsxCharacterPreview.TryFrameWhole;
+                    }
                     var nativeSource = prepared.SourceDocument?.NativeSource;
                     var isGbaMap = nativeSource is GbaLevelNativeSource or GbaDhjCourseNativeSource;
                     if (isGbaMap)
@@ -373,7 +380,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     {
                         recipe += ";textures:" + DdmNativeMaterial.TextureDigest(scene);
                     }
-                    recipe += ";" + PortraitFraming.RecipeVersion;
+                    recipe += ";" + NativeSceneThumbnailStyle.RecipeVersion;
                     ThumbnailCacheKey? key;
                     if (reference is null || observed is null || prepared.ApplicationTextures is not null)
                     {
@@ -405,9 +412,11 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     DecodedImage image;
                     try
                     {
-                        // A blending PS1 scene is drawn opaque; two captures give its tile a transparent background.
-                        image = prepared.MatteStillPictures && !prepared.NativeWorldCandidate && framePortrait is null &&
-                                colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque
+                        // A blending PS1 scene and a lit PS1 character are drawn opaque; two captures give the tile
+                        // a transparent background.
+                        image = prepared.MatteStillPictures && !prepared.NativeWorldCandidate &&
+                                (prepared.HasPsxRestCharacter ||
+                                 framePortrait is null && colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque)
                             ? await MeshBrowserThumbnailCapture.CaptureMatteAsync(background => Capture(background)).ConfigureAwait(false)
                             : await Capture(prepared.NativeWorldCandidate ? DdmNativeSceneAdapter.Background(scene) : null)
                                 .ConfigureAwait(false);
