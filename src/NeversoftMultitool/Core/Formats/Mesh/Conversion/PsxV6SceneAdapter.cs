@@ -113,7 +113,8 @@ internal static class PsxV6SceneAdapter
             : null;
         var materials = CopyMaterials(document, blendImages, cancellationToken);
         var meshes = CopyMeshes(document, materials, revision, pulses is not null, cancellationToken);
-        var (nodes, skins, jointNodes, roots) = CopyHierarchy(document, meshSkins, cancellationToken);
+        var (nodes, skins, jointNodes, roots) = CopyHierarchy(document, meshSkins, cancellationToken,
+            packetProfile ? PsxPacketOverlay.Separations(document, cancellationToken) : null);
         var scenes = NeutralSceneCopy.Scenes(document).Select(source =>
             new SceneDefinition(source.Name, source.RootNodeIndices.Concat(roots))).ToArray();
         var animations = CopyAnimations(document, jointNodes, cancellationToken);
@@ -158,7 +159,10 @@ internal static class PsxV6SceneAdapter
         {
             return "The PS1 packet profile is rigid and does not map skeletons or animation.";
         }
-        if (document.NativeMetadata.Any(metadata => !pulseData || metadata is not PsxColourPulseTableMetadata) || document.VisibilityGroups.Count != 0 ||
+        // A PS1 visibility group is a parse option: the emitted geometry already holds the selected state,
+        // and the tabs list the groups from the parser's document, not from the scene.
+        if (document.NativeMetadata.Any(metadata => !pulseData || metadata is not PsxColourPulseTableMetadata) ||
+            (!packetProfile && document.VisibilityGroups.Count != 0) ||
             document.PerspectiveCameras.Count != 0 || document.Nodes.Any(static node => node.NativeMetadata.Count != 0))
         {
             return "Native scene metadata, visibility controls and cameras require their existing PSX presentation.";
@@ -182,6 +186,10 @@ internal static class PsxV6SceneAdapter
             if (mesh.NativeMetadata.Count != 0 || mesh.Primitives.Count == 0)
             {
                 return "Native mesh metadata and empty meshes are not mapped by this adapter.";
+            }
+            if (packetProfile && PsxPacketOverlay.SourceReason(mesh) is { } overlayReason)
+            {
+                return overlayReason;
             }
             var palette = mesh.Primitives[0].Skin?.SkeletonIndex;
             foreach (var primitive in mesh.Primitives)
@@ -249,11 +257,17 @@ internal static class PsxV6SceneAdapter
     /// <param name="metadata">One emitted declaration.</param>
     /// <param name="packetProfile">Whether the PS1 packet route draws the scene.</param>
     /// <param name="pulseData">Whether colour pulse bindings are mapped or held at their stored colours.</param>
-    /// <returns>True for pulse bindings and, in a packet scene, for the glTF layer lift of a semi-transparent group.</returns>
-    /// <remarks>The lift is already in the vertex positions; the declaration records it and draws nothing.</remarks>
+    /// <returns>
+    ///     True for pulse bindings and, in a packet scene, for the glTF layer lift of a semi-transparent group and
+    ///     for a coplanar overlay layer.
+    /// </returns>
+    /// <remarks>
+    ///     The lift is already in the vertex positions; the declaration records it and draws nothing. An overlay
+    ///     layer's separation moves its node; see <see cref="PsxPacketOverlay" />.
+    /// </remarks>
     private static bool IsMappedPrimitiveMetadata(NativeRenderMetadata metadata, bool packetProfile, bool pulseData) =>
         (pulseData && metadata is PsxColourPulseMetadata) ||
-        (packetProfile && metadata is PsxSemiTransparentLiftMetadata);
+        (packetProfile && metadata is PsxSemiTransparentLiftMetadata or MeshDrawOrderMetadata);
 
     /// <summary>Reads each mesh's common source palette without merging different per-primitive bindings.</summary>
     /// <param name="document">The document whose mixed-palette capability check has already passed.</param>
@@ -389,9 +403,10 @@ internal static class PsxV6SceneAdapter
     /// <param name="document">The borrowed node, bind and already compensated animation domains.</param>
     /// <param name="meshSkins">Original common skeleton ordinal for each mesh.</param>
     /// <param name="token">Cancels between original nodes and appended joints.</param>
+    /// <param name="meshSeparations">A packet scene's overlay layer separation for each mesh, or null without overlays.</param>
     /// <returns>Complete nodes, skin palettes, joint-node maps and synthetic roots in skeleton order.</returns>
     internal static (SceneNode[] Nodes, SceneSkin[] Skins, int[][] JointNodes, int[] Roots) CopyHierarchy(
-        ModelDocument document, int?[] meshSkins, CancellationToken token)
+        ModelDocument document, int?[] meshSkins, CancellationToken token, Vector3[]? meshSeparations = null)
     {
         var nodes = new List<SceneNode>(document.Nodes.Count);
         for (var index = 0; index < document.Nodes.Count; index++)
@@ -402,7 +417,10 @@ internal static class PsxV6SceneAdapter
             {
                 throw new InvalidDataException("A PSX node refers to a missing mesh.");
             }
-            nodes.Add(new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex,
+            var transform = meshSeparations is not null && node.MeshIndex is { } layer
+                ? PsxPacketOverlay.Place(node.Transform, meshSeparations[layer])
+                : node.Transform;
+            nodes.Add(new SceneNode(node.Name, transform, node.ChildNodeIndices, node.MeshIndex,
                 SourceIndex("node", index), node.MeshIndex is { } value ? meshSkins[value] : null));
         }
         var animated = document.Animations.SelectMany(static animation => animation.Channels)
