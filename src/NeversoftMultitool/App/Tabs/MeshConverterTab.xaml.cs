@@ -139,6 +139,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
         ModelViewer.ModelLoaded += ModelViewer_ModelLoaded;
 
+        // The displayed view's Save image command sits with the other renders, not above the picture.
+        NativeCaptureHost.Content = NativeModelHost.RenderControls.DetachCaptureCommand();
+
         // Selected here rather than in XAML so SelectionChanged can't fire
         // mid-InitializeComponent against not-yet-created elements.
         PanelSelector.SelectedItem = ExportPanelItem;
@@ -808,7 +811,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
     private void PanelSelector_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        if (AnimationsPane == null || SettingsPane == null || ExportPane == null)
+        if (AnimationsPane == null || SettingsPane == null || ExportPane == null || RenderPane == null)
         {
             return;
         }
@@ -821,6 +824,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             ? Visibility.Visible
             : Visibility.Collapsed;
         ExportPane.Visibility = ReferenceEquals(selected, ExportPanelItem)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        RenderPane.Visibility = ReferenceEquals(selected, RenderPanelItem)
             ? Visibility.Visible
             : Visibility.Collapsed;
     }
