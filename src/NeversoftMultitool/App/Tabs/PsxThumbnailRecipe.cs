@@ -2,14 +2,19 @@
 using System.Globalization;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Core.Presentation;
 
 namespace NeversoftMultitool;
 
 /// <summary>The parts of a tile's cache recipe that name how a PlayStation model's still picture is made.</summary>
 internal static class PsxThumbnailRecipe
 {
-    private const string Figure =
-        "nmt-psx-character-still-v2;unlit-without-lit-face;abr-1-3;part-masks;viewer-idle-frame0;figure;whole-figure;studio;matte";
+    private const string FigureStill =
+        "nmt-psx-character-still-v2;unlit-without-lit-face;abr-1-3;part-masks;viewer-idle-frame0;figure;";
+
+    private const string WholeFigure = FigureStill + "whole-figure;studio;matte";
+
+    private const string HeadCrop = "head-crop-v1";
 
     private const string PropSuper =
         "nmt-psx-prop-super-still-v1;unlit-without-lit-face;abr-1-3;part-masks;rest;isometric;transparent";
@@ -17,16 +22,36 @@ internal static class PsxThumbnailRecipe
     private const string MenuChoice = ";menu-choice-v1";
 
     /// <summary>
-    ///     The recipe of a still PlayStation character: a figure is pictured whole like a portrait, at the start of the
-    ///     clip it stands in when the parse gave it one; any other super, such as a turret, is pictured like a static
-    ///     prop from the side its file faces.
+    ///     The recipe of a still PlayStation character: a figure is pictured like a portrait, at the start of the clip
+    ///     it stands in when the parse gave it one, cropped to its face and upper shoulders when its file names a head
+    ///     part the import draws and whole otherwise; any other super, such as a turret, is pictured like a static prop
+    ///     from the side its file faces.
     /// </summary>
     /// <param name="prepared">The prepared still character.</param>
+    /// <param name="figure">
+    ///     The framer of a figure's tile (<see cref="MeshPreviewResult.HasPsxFigure" />), or null for any other super.
+    /// </param>
     /// <returns>The recipe that replaces the static one.</returns>
-    internal static string ForStillCharacter(MeshPreviewResult prepared)
+    /// <remarks>
+    ///     The head crop is named from the prepared model alone: its head parts, its rest front and the version of the
+    ///     shared head rule. What a capture measured never enters the recipe, so one model has one recipe.
+    /// </remarks>
+    internal static string ForStillCharacter(MeshPreviewResult prepared, PsxFigurePortrait? figure)
     {
         ArgumentNullException.ThrowIfNull(prepared);
-        return prepared.HasPsxFigure ? Figure : PropSuper + (prepared.FacesPositiveZ ? ";front:+Z" : ";front:-Z");
+        if (!prepared.HasPsxFigure)
+        {
+            return PropSuper + (prepared.FacesPositiveZ ? ";front:+Z" : ";front:-Z");
+        }
+
+        if (figure is not { HeadParts: { Count: > 0 } heads })
+        {
+            return WholeFigure;
+        }
+
+        var parts = string.Join("+", heads.Select(static part => part.ToString(CultureInfo.InvariantCulture)));
+        var front = figure.RestFront.Z > 0 ? "+Z" : "-Z";
+        return $"{FigureStill}{HeadCrop};parts={parts};rest-front:{front};{PortraitHeadNode.RecipeVersion};studio;matte";
     }
 
     /// <summary>
