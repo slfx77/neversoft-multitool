@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: 0BSD
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using Slfx77.Multitool.Core.Models;
-using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using ModelDocument = NeversoftMultitool.Core.Formats.Mesh.Conversion.ModelDocument;
 
@@ -38,13 +36,5 @@ internal static class PsxCharacterPreview
             MatteStillPictures = true,
             DisplayBlends = blends.Length == 0 ? null : new NativeSceneDisplayBlends(scene, scene.DefaultSceneIndex, blends)
         };
-    }
-
-    /// <summary>Keeps the whole figure in a tile; these files do not name a head to frame.</summary>
-    internal static bool TryFrameWhole(ScenePoseWorkspace pose, Bounds3 bounds, float aspect, out CameraFrame? frame,
-        CancellationToken token)
-    {
-        frame = null;
-        return false;
     }
 }

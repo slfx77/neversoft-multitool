@@ -335,8 +335,9 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     }
                     if (prepared.HasPsxRestCharacter)
                     {
-                        recipe = PsxThumbnailRecipe.ForStillCharacter(prepared);
-                        framePortrait = prepared.HasPsxFigure ? PsxCharacterPreview.TryFrameWhole : null;
+                        var figure = prepared.HasPsxFigure ? new PsxFigurePortrait(prepared) : null;
+                        recipe = PsxThumbnailRecipe.ForStillCharacter(prepared, figure);
+                        framePortrait = figure is null ? null : figure.TryFrame;
                         clipTime = prepared.HasPsxRestPose ? 0 : null;
                     }
                     var nativeSource = prepared.SourceDocument?.NativeSource;

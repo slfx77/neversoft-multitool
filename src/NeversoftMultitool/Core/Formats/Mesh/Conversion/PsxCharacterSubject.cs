@@ -36,23 +36,28 @@ internal static class PsxCharacterSubject
                HasAHeadPart(native.File) || HasAHipsPart(native.File);
     }
 
+    /// <summary>Whether some part is named as a head (<see cref="HeadParts" />).</summary>
+    /// <param name="file">The parsed file.</param>
+    /// <returns>True when a head part is found.</returns>
+    internal static bool HasAHeadPart(PsxMeshFile file) => HeadParts(file).Length != 0;
+
     /// <summary>
-    ///     Whether some part is named as a head: a part's name cut after one of its underscores and followed by Head01
+    ///     The parts named as a head: a part's name cut after one of its underscores and followed by Head01
     ///     (Spidey_OcThug_Hips01 gives Spidey_OcThug_Head01, Brock_Hips01 gives Brock_Head01), or one of
     ///     <see cref="OtherHeadNames" />.
     /// </summary>
     /// <param name="file">The parsed file.</param>
-    /// <returns>True when a head part is found.</returns>
+    /// <returns>
+    ///     The mesh indices of the head parts in file order, each an index into
+    ///     <see cref="PsxMeshFile.MeshNameHashes" />; empty when no part is named as a head. Every part with a head's
+    ///     name is listed, whether or not an import draws it.
+    /// </returns>
     /// <remarks>Only the cut name must be in the name table; the head is compared by its hash.</remarks>
-    internal static bool HasAHeadPart(PsxMeshFile file)
+    internal static int[] HeadParts(PsxMeshFile file)
     {
         ArgumentNullException.ThrowIfNull(file);
         var parts = file.MeshNameHashes.ToHashSet();
-        if (OtherHeadNames.Any(parts.Contains))
-        {
-            return true;
-        }
-
+        var heads = OtherHeadNames.Where(parts.Contains).ToHashSet();
         foreach (var part in parts)
         {
             if (NameHash.TryResolve(part) is not { } name)
@@ -62,14 +67,29 @@ internal static class PsxCharacterSubject
 
             for (var cut = name.IndexOf('_'); cut >= 0; cut = name.IndexOf('_', cut + 1))
             {
-                if (parts.Contains(NameHash.Hash(name[..(cut + 1)] + "Head01")))
+                var head = NameHash.Hash(name[..(cut + 1)] + "Head01");
+                if (parts.Contains(head))
                 {
-                    return true;
+                    heads.Add(head);
                 }
             }
         }
 
-        return false;
+        if (heads.Count == 0)
+        {
+            return [];
+        }
+
+        var found = new List<int>();
+        for (var mesh = 0; mesh < file.MeshNameHashes.Length; mesh++)
+        {
+            if (heads.Contains(file.MeshNameHashes[mesh]))
+            {
+                found.Add(mesh);
+            }
+        }
+
+        return [.. found];
     }
 
     /// <summary>
