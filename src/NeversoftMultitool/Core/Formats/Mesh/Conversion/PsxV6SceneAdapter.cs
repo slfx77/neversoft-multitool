@@ -34,7 +34,7 @@ internal static class PsxV6SceneAdapter
     internal static bool TryAdapt(ModelDocument document, string? sourceIdentity,
         [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
         CancellationToken cancellationToken = default) =>
-        TryAdaptCore(document, sourceIdentity, 6, false, out scene, out unsupportedReason, cancellationToken);
+        TryAdaptCore(document, sourceIdentity, 6, false, false, out scene, out unsupportedReason, cancellationToken);
 
     /// <summary>Adds only the native viewer's surface clock after the rigid v6 profile has admitted the source.</summary>
     /// <param name="document">The unchanged original document, with no authored geometry animation.</param>
@@ -46,7 +46,7 @@ internal static class PsxV6SceneAdapter
     internal static bool TryAdaptV6Native(ModelDocument document, string? sourceIdentity,
         [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
         CancellationToken cancellationToken = default) =>
-        TryAdaptCore(document, sourceIdentity, 6, true, out scene, out unsupportedReason, cancellationToken);
+        TryAdaptCore(document, sourceIdentity, 6, true, false, out scene, out unsupportedReason, cancellationToken);
 
     /// <summary>Copies the admitted rigid PS1 packet profile, retaining packet colors and original primitive flags.</summary>
     /// <param name="document">The source after PS1 packet capability admission.</param>
@@ -55,23 +55,25 @@ internal static class PsxV6SceneAdapter
     /// <param name="scene">The independently owned scene, or null after refusal.</param>
     /// <param name="unsupportedReason">An unmapped source-domain reason.</param>
     /// <param name="cancellationToken">Cancels source copying.</param>
+    /// <param name="stillFrame">Copies colour pulses and texture wibbles as their stored colours and coordinates, for one picture.</param>
     /// <returns>True only after complete structural validation.</returns>
     internal static bool TryAdaptPacketStatic(ModelDocument document, string? sourceIdentity, ushort revision,
         [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
-        CancellationToken cancellationToken = default) =>
-        TryAdaptCore(document, sourceIdentity, revision, false, out scene, out unsupportedReason, cancellationToken);
+        CancellationToken cancellationToken = default, bool stillFrame = false) =>
+        TryAdaptCore(document, sourceIdentity, revision, false, stillFrame, out scene, out unsupportedReason, cancellationToken);
 
     /// <summary>Shares source-preserving structural copying between explicitly selected revision profiles.</summary>
     /// <param name="document">The original emitted document.</param>
     /// <param name="sourceIdentity">The unchanged exact source identity.</param>
     /// <param name="revision">Selects the original revision and its corner attributes.</param>
     /// <param name="nativeSurfaceClock">Adds the viewer clock only to an admitted rigid native presentation.</param>
+    /// <param name="stillFrame">Lets a packet scene keep animated surfaces at their stored state.</param>
     /// <param name="scene">The completed owned scene, or null after refusal.</param>
     /// <param name="unsupportedReason">An explicit unmapped-domain reason.</param>
     /// <param name="cancellationToken">Cancels copying and final validation.</param>
     /// <returns>True only after the complete structural copy succeeds.</returns>
     private static bool TryAdaptCore(ModelDocument document, string? sourceIdentity, ushort revision, bool nativeSurfaceClock,
-        [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
+        bool stillFrame, [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -81,7 +83,8 @@ internal static class PsxV6SceneAdapter
         PsxNativeColourPulse? pulses = null;
         if (!packetProfile && !PsxNativeColourPulse.TryReadSource(document, out pulses, out unsupportedReason, cancellationToken))
             return false;
-        unsupportedReason = UnsupportedReason(document, revision, pulses is not null, cancellationToken);
+        unsupportedReason = UnsupportedReason(document, revision, pulses is not null, packetProfile && stillFrame,
+            cancellationToken);
         if (unsupportedReason is not null)
         {
             return false;
@@ -104,7 +107,11 @@ internal static class PsxV6SceneAdapter
                     SceneTextureFilter.Nearest, SceneTextureFilter.Nearest);
             }
         }
-        var materials = CopyMaterials(document, cancellationToken);
+        // A semi-transparent PS1 group draws its texture as decoded, not the portable alpha bake.
+        var blendImages = packetProfile
+            ? PsxPacketBlend.AppendRuntimeImages(document, images, samplers, cancellationToken)
+            : null;
+        var materials = CopyMaterials(document, blendImages, cancellationToken);
         var meshes = CopyMeshes(document, materials, revision, pulses is not null, cancellationToken);
         var (nodes, skins, jointNodes, roots) = CopyHierarchy(document, meshSkins, cancellationToken);
         var scenes = NeutralSceneCopy.Scenes(document).Select(source =>
@@ -133,11 +140,14 @@ internal static class PsxV6SceneAdapter
     /// <param name="document">The borrowed emitted document; this check does not reparse native payloads.</param>
     /// <param name="revision">Selects the original packet or v6 lighting domain.</param>
     /// <param name="colourPulses">Whether complete prepared v6 pulse bindings have already been validated.</param>
+    /// <param name="stillFrame">Whether a packet scene may keep pulses and wibbles at their stored state.</param>
     /// <param name="token">Cancels traversal of source metadata, geometry and channels.</param>
     /// <returns>An actionable capability reason, or null for the mapped structural subset.</returns>
-    private static string? UnsupportedReason(ModelDocument document, ushort revision, bool colourPulses, CancellationToken token)
+    private static string? UnsupportedReason(ModelDocument document, ushort revision, bool colourPulses, bool stillFrame,
+        CancellationToken token)
     {
         var packetProfile = revision != 6;
+        var pulseData = colourPulses || stillFrame;
         if (document.SourceKind != ModelSourceKind.Psx ||
             document.NativeSource is not PsxNativeSource native || native.File.Version != revision)
         {
@@ -148,7 +158,7 @@ internal static class PsxV6SceneAdapter
         {
             return "The PS1 packet profile is rigid and does not map skeletons or animation.";
         }
-        if (document.NativeMetadata.Any(metadata => !colourPulses || metadata is not PsxColourPulseTableMetadata) || document.VisibilityGroups.Count != 0 ||
+        if (document.NativeMetadata.Any(metadata => !pulseData || metadata is not PsxColourPulseTableMetadata) || document.VisibilityGroups.Count != 0 ||
             document.PerspectiveCameras.Count != 0 || document.Nodes.Any(static node => node.NativeMetadata.Count != 0))
         {
             return "Native scene metadata, visibility controls and cameras require their existing PSX presentation.";
@@ -157,6 +167,10 @@ internal static class PsxV6SceneAdapter
             document.Textures.Any(static texture => texture.NativePspMipLevels is not null || texture.PngBytes is not { Length: > 0 }))
         {
             return "Native material extensions, authored mip chains and unresolved images are not mapped by this adapter.";
+        }
+        if (packetProfile && PsxPacketBlend.SourceReason(document, token) is { } blendReason)
+        {
+            return blendReason;
         }
         if (document.Meshes.Count == 0 || document.Nodes.Count == 0)
         {
@@ -174,7 +188,7 @@ internal static class PsxV6SceneAdapter
             {
                 token.ThrowIfCancellationRequested();
                 if (primitive.Topology != ModelPrimitiveTopology.Triangles ||
-                    primitive.NativeMetadata.Any(metadata => !colourPulses || metadata is not PsxColourPulseMetadata) ||
+                    primitive.NativeMetadata.Any(metadata => !IsMappedPrimitiveMetadata(metadata, packetProfile, pulseData)) ||
                     primitive.MorphTargets is { Count: > 0 })
                 {
                     return "Non-triangle topology, native primitive metadata and morph targets require their existing PSX path.";
@@ -192,7 +206,7 @@ internal static class PsxV6SceneAdapter
                         return "Partial v6 source lighting attribution requires explicit completion; unknown corners cannot be inferred.";
                     }
                     if ((!packetProfile && (vertex.PsxPacketColor.HasValue || vertex.PsxPrimitiveFlags != Vector3.Zero)) ||
-                        vertex.TextureWibble.HasValue || (!colourPulses && vertex.ColourPulseChannel != 0))
+                        (!stillFrame && vertex.TextureWibble.HasValue) || (!pulseData && vertex.ColourPulseChannel != 0))
                     {
                         return "Packet colors, surface wibbles and palette pulses require their application-specific attributes and clock.";
                     }
@@ -231,6 +245,16 @@ internal static class PsxV6SceneAdapter
         return null;
     }
 
+    /// <summary>Recognizes primitive metadata whose meaning the selected profile keeps.</summary>
+    /// <param name="metadata">One emitted declaration.</param>
+    /// <param name="packetProfile">Whether the PS1 packet route draws the scene.</param>
+    /// <param name="pulseData">Whether colour pulse bindings are mapped or held at their stored colours.</param>
+    /// <returns>True for pulse bindings and, in a packet scene, for the glTF layer lift of a semi-transparent group.</returns>
+    /// <remarks>The lift is already in the vertex positions; the declaration records it and draws nothing.</remarks>
+    private static bool IsMappedPrimitiveMetadata(NativeRenderMetadata metadata, bool packetProfile, bool pulseData) =>
+        (pulseData && metadata is PsxColourPulseMetadata) ||
+        (packetProfile && metadata is PsxSemiTransparentLiftMetadata);
+
     /// <summary>Reads each mesh's common source palette without merging different per-primitive bindings.</summary>
     /// <param name="document">The document whose mixed-palette capability check has already passed.</param>
     /// <param name="token">Cancels palette traversal.</param>
@@ -253,9 +277,11 @@ internal static class PsxV6SceneAdapter
 
     /// <summary>Copies prepared surface factors and exact image occurrences without inferring source lighting.</summary>
     /// <param name="document">The source surface and texture index domains.</param>
+    /// <param name="blendImages">Runtime images of a packet scene's semi-transparent groups, or null for other profiles.</param>
     /// <param name="token">Cancels between surface occurrences.</param>
     /// <returns>Owned surface definitions followed by the historical default only when a primitive needs it.</returns>
-    private static List<SceneMaterial> CopyMaterials(ModelDocument document, CancellationToken token)
+    private static List<SceneMaterial> CopyMaterials(ModelDocument document, Dictionary<int, int>? blendImages,
+        CancellationToken token)
     {
         var materials = new List<SceneMaterial>(document.Materials.Count);
         for (var index = 0; index < document.Materials.Count; index++)
@@ -270,6 +296,13 @@ internal static class PsxV6SceneAdapter
                     throw new InvalidDataException("A PSX material refers to a missing image.");
                 }
                 texture = new SceneTextureBinding(image, image);
+            }
+            if (blendImages is not null && material.PsxBlend is { } blend)
+            {
+                materials.Add(PsxPacketBlend.CreateMaterial(material, blend,
+                    blendImages.TryGetValue(index, out var runtimeImage) ? runtimeImage : null,
+                    SourceIndex("material", index)));
+                continue;
             }
             materials.Add(new SceneMaterial(material.Name, material.BaseColor, texture, Alpha(material.AlphaMode),
                 material.AlphaCutoff, material.DoubleSided, material.Unlit, SourceIndex("material", index)));

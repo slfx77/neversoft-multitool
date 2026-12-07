@@ -3,10 +3,12 @@
 using System.Buffers.Binary;
 using System.Numerics;
 using System.Security.Cryptography;
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Media.Images;
 using ModelDocument = NeversoftMultitool.Core.Formats.Mesh.Conversion.ModelDocument;
 using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
@@ -241,15 +243,110 @@ public sealed class PsxV3StaticSceneAdapterTests(TestPaths paths)
         }
     }
 
+    /// <summary>Admits a v4 address past an image the GPU texture window can repeat and refuses it past any other.</summary>
+    /// <param name="size">The square image's edge in texels.</param>
+    /// <param name="repeats">Whether the texture window can repeat that size.</param>
+    [Theory]
+    [InlineData(8, true)]
+    [InlineData(64, true)]
+    [InlineData(12, false)]
+    public void V4AddressPastTheImageRepeatsOnlyWhereTheTextureWindowCan(int size, bool repeats)
+    {
+        var source = Fixture(true, true, true, null, 4, () =>
+        {
+            var rgba = new byte[size * size * 4];
+            Array.Fill(rgba, byte.MaxValue);
+            return ImageWriter.WritePngToMemory(size, size, rgba);
+        });
+        var vertices = source.Meshes[0].Primitives[0].Vertices;
+        var address = new Vector2(1.25f, .5f);
+        vertices[0] = vertices[0] with { TexCoord = address };
+
+        var admitted = PsxV6StaticSceneAdapter.TryAdaptV4ForNativePreview(source, Identity,
+            out var scene, out var reason, TestContext.Current.CancellationToken);
+
+        Assert.Equal(repeats, admitted);
+        if (repeats)
+        {
+            Assert.NotNull(scene);
+            Assert.Equal(address, scene.Meshes[0].Primitives[0].Vertices[0].TexCoord);
+            Assert.Equal(SceneTextureWrap.Repeat, scene.Samplers[0].WrapU);
+        }
+        else
+        {
+            Assert.Equal("PSX v4 packet UVs outside the resolved image require a texture page or atlas.", reason);
+        }
+    }
+
+    /// <summary>Admits a semi-transparent face with its blend equation and the texture as the GPU reads it.</summary>
+    /// <param name="textured">Binds a texture with STP marks instead of drawing flat color.</param>
+    /// <param name="revision">The original packet format.</param>
+    [Theory]
+    [InlineData(false, (ushort)3)]
+    [InlineData(true, (ushort)3)]
+    [InlineData(false, (ushort)4)]
+    [InlineData(true, (ushort)4)]
+    public void SemiTransparentFaceKeepsItsBlendEquationAndGpuTexture(bool textured, ushort revision)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var source = Fixture(true, textured, revision == 4, "semi-face", revision, MarkedPng);
+        SharedModelDocument? scene;
+        string? reason;
+        var admitted = revision == 4
+            ? PsxV6StaticSceneAdapter.TryAdaptV4ForNativePreview(source, Identity, out scene, out reason, token)
+            : PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(source, Identity, out scene, out reason, token);
+        Assert.True(admitted, reason);
+        var material = Assert.Single(scene!.Materials, static candidate => PsxPacketBlend.TryReadRate(candidate, out _));
+        Assert.True(PsxPacketBlend.TryReadRate(material, out var rate));
+        Assert.Equal(0, rate);
+        Assert.True(PsxPacketBlend.IsDeclared(material));
+        Assert.True(PsxPacketBlend.HasBlend(scene));
+        Assert.Equal(textured ? SceneAlphaMode.Mask : SceneAlphaMode.Opaque, material.AlphaMode);
+        if (textured)
+        {
+            // The scene binds the decoder's texture, not the portable half-alpha bake.
+            var binding = material.Texture!.Value;
+            Assert.Equal(MarkedPng(), scene.Images[binding.ImageIndex].CopyContent());
+            Assert.NotEqual(MarkedPng(), source.Textures[source.Materials.Single(static candidate =>
+                candidate.PsxBlend is not null).TextureIndex!.Value].PngBytes);
+            Assert.Equal(SceneTextureFilter.Nearest, scene.Samplers[binding.SamplerIndex].MinFilter);
+        }
+        else
+        {
+            Assert.Null(material.Texture);
+        }
+    }
+
+    /// <summary>Keeps a pulsed corner at its stored packet color when one picture is asked for.</summary>
+    [Fact]
+    public void StillFrameAdmitsPulsedCornersAtTheirStoredColor()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var source = Fixture(false, true, false);
+        var primitive = source.Meshes[0].Primitives[0];
+        primitive.Vertices[0] = primitive.Vertices[0] with { ColourPulseChannel = 1 };
+        var stored = primitive.Vertices[0].PsxPacketColor!.Value;
+        Assert.False(PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(source, Identity, out _, out _, token));
+        Assert.True(PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(source, Identity, out var scene, out var reason,
+            token, stillFrame: true), reason);
+        var color = scene.Meshes[0].Primitives[0].Attributes[0].GetTupleBytes(0);
+        Assert.Equal(stored.X, BinaryPrimitives.ReadSingleLittleEndian(color));
+        Assert.Equal(stored.Y, BinaryPrimitives.ReadSingleLittleEndian(color[4..]));
+        Assert.Equal(stored.Z, BinaryPrimitives.ReadSingleLittleEndian(color[8..]));
+    }
+
     /// <summary>Uses the production geometry writer on one explicitly authored original-format face.</summary>
     /// <param name="quad">Authors four corners instead of three.</param>
     /// <param name="textured">Provides a resolved original texture hash.</param>
     /// <param name="gouraud">Provides per-corner palette indices instead of flat RGB.</param>
     /// <param name="defect">One deliberate source-domain fault.</param>
     /// <param name="revision">The original packet format under test.</param>
+    /// <param name="texture">The decoded texture the provider returns; an opaque image when omitted.</param>
     /// <returns>The unchanged emitted document and native declarations.</returns>
-    private static ModelDocument Fixture(bool quad, bool textured, bool gouraud, string? defect = null, ushort revision = 3)
+    private static ModelDocument Fixture(bool quad, bool textured, bool gouraud, string? defect = null, ushort revision = 3,
+        Func<byte[]>? texture = null)
     {
+        texture ??= OpaquePng;
         var flags = (ushort)((quad ? 0 : PsxFaceFlags.TriangleBit) | (textured ? PsxFaceFlags.TexturePayload : 0) |
             (gouraud ? PsxFaceFlags.Gouraud : 0) | (defect == "semi-face" ? PsxFaceFlags.SemiTransparent : 0) |
             (defect == "lit-face" ? 4 : 0));
@@ -313,9 +410,9 @@ public sealed class PsxV3StaticSceneAdapterTests(TestPaths paths)
             Name = "same",
             SourceKind = ModelSourceKind.Psx,
             PreserveVertexNormals = true,
-            NativeSource = new PsxNativeSource(file, _ => OpaquePng(), null)
+            NativeSource = new PsxNativeSource(file, _ => texture(), null)
         };
-        PsxGeometryWriter.PopulatePsx(source, file, _ => OpaquePng());
+        PsxGeometryWriter.PopulatePsx(source, file, _ => texture());
         return source;
     }
 
@@ -353,6 +450,17 @@ public sealed class PsxV3StaticSceneAdapterTests(TestPaths paths)
     /// <summary>Returns an independently encoded four-pixel opaque RGBA8 PNG.</summary>
     /// <returns>Fresh immutable-fixture source bytes.</returns>
     private static byte[] OpaquePng() => Convert.FromHexString("89504E470D0A1A0A0000000D4948445200000004000000010806000000F93C0FCD0000001A49444154789C63F828C8FC9FF5BDFC7F6EFDC7FFEF1FE5FD0F0044BD08E35AAC20E50000000049454E44AE426082");
+
+    /// <summary>Returns the opaque image with the PS1 decoder's alpha marks: the zero key, one ordinary entry, two STP entries.</summary>
+    /// <returns>Fresh runtime-texture bytes, identical on every call.</returns>
+    private static byte[] MarkedPng() => PngExporter.TransformRootRgba8(OpaquePng(), static (_, _, memory) =>
+    {
+        var pixels = memory.Span;
+        pixels[3] = 0;
+        pixels[7] = 253;
+        pixels[11] = 254;
+        pixels[15] = 254;
+    });
 
     /// <summary>Returns independent RGBA8 samples (132,66,33,0) and (66,132,198,255).</summary>
     /// <returns>Fresh original binary-cutout PNG bytes with no soft alpha.</returns>

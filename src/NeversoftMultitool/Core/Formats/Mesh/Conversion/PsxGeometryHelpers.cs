@@ -501,6 +501,7 @@ internal static class PsxGeometryHelpers
 
         var alphaMode = semiTransparent ? ModelAlphaMode.Blend : ModelAlphaMode.Opaque;
         int? textureIndex = null;
+        byte[]? runtimeTexture = null;
 
         if (textureProvider != null && textureHash != 0)
         {
@@ -515,6 +516,8 @@ internal static class PsxGeometryHelpers
                 bool hasAlpha;
                 if (semiTransparent)
                 {
+                    // The packet preview draws the texture as decoded; only the portable copy is baked.
+                    runtimeTexture = pngBytes;
                     var converted = ConvertPsxSemiTransparentTexture(processed, blendRate);
                     processed = converted.Bytes;
                     if (converted.HasRuntimeOpaqueTexels && blendRate is 1 or 3)
@@ -563,7 +566,10 @@ internal static class PsxGeometryHelpers
             Name = name,
             TextureIndex = textureIndex,
             AlphaMode = alphaMode,
-            DoubleSided = doubleSided
+            DoubleSided = doubleSided,
+            PsxBlend = semiTransparent && (textureIndex is null) == (runtimeTexture is null)
+                ? new PsxMaterialBlend(blendRate, runtimeTexture)
+                : null
         };
         var index = ModelDocumentGeometryAdapter.AddMaterial(document, material);
         materialCache[key] = index;

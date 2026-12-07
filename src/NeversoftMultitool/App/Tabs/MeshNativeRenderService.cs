@@ -342,7 +342,9 @@ internal static class MeshNativeRenderService
                 encodeCompatibility: false, preferNativeWorld: placedDdm, texturePath: options.TexturePath,
                 ddxPath: options.DdxPath, ddmTexturePath: options.DdmTexturePath,
                 gbaInspectionLight: options.ObjectReview ? MeshPreviewLighting.SkaterKey : null, cancellationToken: cancellationToken,
-                animateNdsSelection: entry.NdsSkater is not null && options.AnimationTimeSeconds > 0);
+                animateNdsSelection: entry.NdsSkater is not null && options.AnimationTimeSeconds > 0,
+                // A PNG is one picture: PS1 colour pulses and scrolling textures show as stored.
+                stillFrame: true);
         if (options.IncludeCollisionOverlay && !MeshNativePreviewPreparation.HasPreparedCollisionOverlay(result))
         {
             throw new NotSupportedException(result.UnsupportedReason ?? MeshRenderCommand.CollisionOverlayRequiresPs3Park);

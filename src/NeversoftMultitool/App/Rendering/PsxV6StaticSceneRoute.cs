@@ -20,11 +20,16 @@ namespace NeversoftMultitool.Rendering;
 /// arithmetic and screen-space packet interpolation. V4 uses screen-space interpolation for packet RGB and UV.
 /// Original engine raster parity remains unverified.
 /// The v6 profile additionally evaluates explicitly retained opaque color pulses on the existing surface clock.
-/// These static profiles do not implement dynamic lighting, blended source effects, skins or geometry animation.</remarks>
+/// A packet scene with semi-transparent groups draws into a display-space target with the four PS1 blend equations.
+/// These static profiles do not implement dynamic lighting, skins or geometry animation.</remarks>
 internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
 {
     private const int VariantCount = 8;
+    // Winding and sidedness; a wireframe view draws blended groups through the solid pipelines.
+    private const int BlendVariantCount = 4;
+    private const int BlendRateCount = 4;
     private const int ConstantWordCount = 20;
+    private const uint SolidTexelsOnly = 4, MarkedTexelsOnly = 8, QuarterFront = 16, HalfAlpha = 32;
     private const string ShaderText = """
         cbuffer SourceConstants : register(b0)
         {
@@ -114,6 +119,8 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
     private readonly ushort _revision;
     private readonly bool _inspectionFill;
     private readonly byte[]? _pulseBytes;
+    // Each material's PS1 blend equation or minus one; null when the scene has no semi-transparent group.
+    private readonly int[]? _blendRates;
     private readonly RetiredResourceDisposal _resources = new();
     private NativeBufferBlocks? _pulseBuffers;
     private NativeBufferBlock? _pulseBuffer;
@@ -143,6 +150,7 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         _revision = revision;
         _inspectionFill = inspectionFill;
         Document = document;
+        _blendRates = revision == 6 ? null : ReadBlendRates(document);
         _pulseBytes = PsxNativeColourPulse.ReadScene(document)?.CreateBuffer();
         var declarations = new List<NativeScenePrimitiveDrawRoute>();
         for (var mesh = 0; mesh < document.Meshes.Count; mesh++)
@@ -163,6 +171,8 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
     public IReadOnlyList<NativeScenePrimitiveDrawRoute> Primitives { get; }
     /// <summary>Gets successful native cleanup completion, independently of retirement having started.</summary>
     internal bool IsDisposed { get; private set; }
+    /// <summary>Gets the display-space UNORM target of a blending packet scene, or Shared's sRGB target.</summary>
+    private Format ColorFormat => _blendRates is null ? Format.B8G8R8A8_UNorm_SRgb : Format.B8G8R8A8_UNorm;
 
     /// <summary>Registers a bounded pipeline owner before its fallible native initialization.</summary>
     /// <param name="context">Borrowed preparation device access, valid only for this callback.</param>
@@ -178,7 +188,8 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         _initializationAttempted = true;
         _threadId = Environment.CurrentManagedThreadId;
         _sampleCount = sampleCount;
-        _pipelines = new ShaderPipelineResources(context.Device, VariantCount * 2);
+        _pipelines = new ShaderPipelineResources(context.Device,
+            VariantCount * 2 + (_blendRates is null ? 0 : BlendRateCount * BlendVariantCount));
         _resources.Add(_pipelines, "PSX shader pipelines");
         var extraConstants = _inspectionFill ? 4 : _pulseBytes is null ? 0 : 1;
         var roots = new List<RootParameter1>
@@ -198,10 +209,11 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         }
         _pipelines.Initialize(new VersionedRootSignatureDescription(new RootSignatureDescription1(
             RootSignatureFlags.AllowInputAssemblerInputLayout, roots.ToArray(), [])));
+        var displayTarget = _blendRates is null ? string.Empty : "#define PSX_DISPLAY_TARGET\n";
         var source = _revision switch
         {
-            3 => new ShaderSource("nmt-psx-v3-static.hlsl", PsxV3StaticShader.Source),
-            4 => new ShaderSource("nmt-psx-v4-static.hlsl", "#define PSX_AFFINE_UV\n" +
+            3 => new ShaderSource("nmt-psx-v3-static.hlsl", displayTarget + PsxV3StaticShader.Source),
+            4 => new ShaderSource("nmt-psx-v4-static.hlsl", "#define PSX_AFFINE_UV\n" + displayTarget +
                 (_inspectionFill ? "#define PSX_INSPECTION_FILL\n" : string.Empty) + PsxV3StaticShader.Source),
             _ => new ShaderSource("nmt-psx-v6-static.hlsl", _pulseBytes is null ? ShaderText
                 : "#define PSX_COLOUR_PULSE\n" + PsxNativeColourPulseShader.Source + "\n" + ShaderText)
@@ -213,6 +225,17 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         {
             _pipelines.CreateGraphics(variant, Pipeline(vertex, color, variant, sampleCount, false));
             _pipelines.CreateGraphics(variant + VariantCount, Pipeline(vertex, inspection, variant, 1, true));
+        }
+        for (var rate = 0; _blendRates is not null && rate < BlendRateCount; rate++)
+        {
+            if (Array.IndexOf(_blendRates, rate) < 0)
+            {
+                continue;
+            }
+            for (var variant = 0; variant < BlendVariantCount; variant++)
+            {
+                _pipelines.CreateGraphics(BlendSlot(rate, variant), Pipeline(vertex, color, variant, sampleCount, false, rate));
+            }
         }
         _initialized = true;
     }
@@ -255,14 +278,26 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
     /// <param name="variant">Winding, sidedness and wireframe bits.</param>
     /// <param name="samples">The actual target sample count.</param>
     /// <param name="inspection">Whether the target stores integer inspection identities.</param>
+    /// <param name="blendRate">The PS1 blend equation of a semi-transparent group's STP texels, or null for solid color.</param>
     /// <returns>A complete state description without creating or submitting a pipeline.</returns>
     private GraphicsPipelineStateDescription Pipeline(byte[] vertex, byte[] pixel, int variant, uint samples,
-        bool inspection)
+        bool inspection, int? blendRate = null)
     {
         var wireframe = (variant & 4) != 0;
         var blend = BlendDescription.Opaque;
         // Vortice's opaque preset enables One/Zero blending, which integer inspection targets forbid.
-        blend.RenderTarget[0].BlendEnable = false;
+        blend.RenderTarget[0].BlendEnable = blendRate is not null;
+        if (blendRate is { } rate)
+        {
+            // 0: B/2 + F/2 through the shader's half alpha. 1: B + F. 2: B - F. 3: B + F/4, scaled in the shader.
+            blend.RenderTarget[0].SourceBlend = rate == 0 ? Blend.SourceAlpha : Blend.One;
+            blend.RenderTarget[0].DestinationBlend = rate == 0 ? Blend.InverseSourceAlpha : Blend.One;
+            blend.RenderTarget[0].BlendOperation = rate == 2 ? BlendOperation.RevSubtract : BlendOperation.Add;
+            // The capture stays opaque.
+            blend.RenderTarget[0].SourceBlendAlpha = Blend.Zero;
+            blend.RenderTarget[0].DestinationBlendAlpha = Blend.One;
+            blend.RenderTarget[0].BlendOperationAlpha = BlendOperation.Add;
+        }
         return new GraphicsPipelineStateDescription
         {
             RootSignature = _pipelines!.RootSignature,
@@ -277,13 +312,14 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
             },
             DepthStencilState = new DepthStencilDescription
             {
-                DepthEnable = true, DepthWriteMask = DepthWriteMask.All,
+                // Blended texels are tested against the solid scene and leave its depth for the layers behind them.
+                DepthEnable = true, DepthWriteMask = blendRate is null ? DepthWriteMask.All : DepthWriteMask.Zero,
                 DepthFunc = ComparisonFunction.LessEqual, StencilEnable = false
             },
             InputLayout = new InputLayoutDescription(_revision != 6 ? PacketInputElements
                 : _pulseBytes is not null ? PulseInputElements : InputElements),
             PrimitiveTopologyType = PrimitiveTopologyType.Triangle,
-            RenderTargetFormats = [inspection ? Format.R32G32B32A32_UInt : Format.B8G8R8A8_UNorm_SRgb],
+            RenderTargetFormats = [inspection ? Format.R32G32B32A32_UInt : ColorFormat],
             DepthStencilFormat = Format.D32_Float,
             SampleDescription = new SampleDescription(samples, 0), SampleMask = uint.MaxValue
         };
@@ -304,16 +340,18 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         {
             throw new ArgumentException("The shader callback must retain the exact admitted document.", nameof(context));
         }
-        if (context.ColorFormat != (inspection ? Format.R32G32B32A32_UInt : Format.B8G8R8A8_UNorm_SRgb)
+        if (context.ColorFormat != (inspection ? Format.R32G32B32A32_UInt : ColorFormat)
             || context.DepthFormat != Format.D32_Float || context.SampleCount != (inspection ? 1 : _sampleCount))
         {
             throw new ArgumentException("The target differs from the prepared PSX pipelines.", nameof(context));
         }
-        var material = Document.Materials[context.Primitive.MaterialIndex!.Value];
+        var materialIndex = context.Primitive.MaterialIndex!.Value;
+        var material = Document.Materials[materialIndex];
         var variant = (context.WindingClockwise ? 1 : 0) | (material.DoubleSided ? 2 : 0) | (context.Wireframe ? 4 : 0);
+        // Picking and wireframe cover a semi-transparent group once, like a solid one.
+        var blendRate = inspection || context.Wireframe || _blendRates is null ? -1 : _blendRates[materialIndex];
         var commands = context.Commands;
-        commands.SetPipelineState(_pipelines!.GetPipeline(variant + (inspection ? VariantCount : 0)));
-        commands.SetGraphicsRootSignature(_pipelines.RootSignature);
+        commands.SetGraphicsRootSignature(_pipelines!.RootSignature);
         var matrix = context.ViewProjection;
         ReadOnlySpan<float> values = stackalloc float[]
         {
@@ -345,7 +383,53 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         context.BindBaseColorLevelZeroAndSampler(1, 2);
         commands.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
         context.BindGeometry();
-        commands.DrawIndexedInstanced(checked((uint)context.Primitive.Indices.Count), 1, 0, 0, 0);
+        var indexCount = checked((uint)context.Primitive.Indices.Count);
+        if (blendRate < 0)
+        {
+            commands.SetPipelineState(_pipelines.GetPipeline(variant + (inspection ? VariantCount : 0)));
+            commands.DrawIndexedInstanced(indexCount, 1, 0, 0, 0);
+            return;
+        }
+        if (material.Texture is not null)
+        {
+            // The PS1 GPU blends only texels whose STP bit is set; the others are drawn solid.
+            commands.SetGraphicsRoot32BitConstant(0, surfaceFlags | SolidTexelsOnly, 18);
+            commands.SetPipelineState(_pipelines.GetPipeline(variant));
+            commands.DrawIndexedInstanced(indexCount, 1, 0, 0, 0);
+        }
+        var blendFlags = (material.Texture is null ? 0u : MarkedTexelsOnly) | (blendRate == 0 ? HalfAlpha : 0u) |
+            (blendRate == 3 ? QuarterFront : 0u);
+        commands.SetGraphicsRoot32BitConstant(0, surfaceFlags | blendFlags, 18);
+        commands.SetPipelineState(_pipelines.GetPipeline(BlendSlot(blendRate, variant)));
+        commands.DrawIndexedInstanced(indexCount, 1, 0, 0, 0);
+    }
+
+    /// <summary>Locates one blend pipeline after the color and inspection families.</summary>
+    /// <param name="rate">The PS1 blend equation from zero to three.</param>
+    /// <param name="variant">Winding and sidedness bits of a filled draw.</param>
+    /// <returns>The pipeline slot.</returns>
+    private static int BlendSlot(int rate, int variant) => VariantCount * 2 + rate * BlendVariantCount + variant;
+
+    /// <summary>Reads each material's PS1 blend equation.</summary>
+    /// <param name="document">The validated packet scene.</param>
+    /// <returns>One equation or minus one per material, or null when no surface is semi-transparent.</returns>
+    private static int[]? ReadBlendRates(ModelDocument document)
+    {
+        int[]? rates = null;
+        for (var index = 0; index < document.Materials.Count; index++)
+        {
+            if (!PsxPacketBlend.TryReadRate(document.Materials[index], out var rate))
+            {
+                continue;
+            }
+            if (rates is null)
+            {
+                rates = new int[document.Materials.Count];
+                Array.Fill(rates, -1);
+            }
+            rates[index] = rate;
+        }
+        return rates;
     }
 
     /// <summary>Rejects callback or release access from a thread other than the initializing graphics owner.</summary>

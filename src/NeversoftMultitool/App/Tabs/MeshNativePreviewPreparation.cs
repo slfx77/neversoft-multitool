@@ -59,10 +59,11 @@ internal static class MeshNativePreviewPreparation
     /// <param name="gbaInspectionLight">The optional direction for shading a GBA outfit.</param>
     /// <param name="unsupportedReason">The adapter's explanation if it declines the document.</param>
     /// <param name="cancellationToken">Cancels preparation before publication.</param>
+    /// <param name="stillFrame">Admits PS1 colour pulses and texture wibbles at their stored state, for one picture.</param>
     /// <returns>The prepared native preview, or null for the existing compatibility path.</returns>
     internal static MeshPreviewResult? Prepare(MeshFileEntry entry, ModelDocument document,
         IReadOnlyList<ModelVisibilityGroup> groups, bool skaterPngOnly, Vector3? gbaInspectionLight,
-        out string? unsupportedReason, CancellationToken cancellationToken)
+        out string? unsupportedReason, CancellationToken cancellationToken, bool stillFrame = false)
     {
         unsupportedReason = null;
         if (!skaterPngOnly && document.SourceKind == ModelSourceKind.Navigation &&
@@ -259,9 +260,9 @@ internal static class MeshNativePreviewPreparation
             var admitted = revision switch
             {
                 3 => PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(document, psxIdentity,
-                    out psxScene, out unsupportedReason, cancellationToken),
+                    out psxScene, out unsupportedReason, cancellationToken, stillFrame),
                 4 => PsxV6StaticSceneAdapter.TryAdaptV4ForNativePreview(document, psxIdentity,
-                    out psxScene, out unsupportedReason, cancellationToken),
+                    out psxScene, out unsupportedReason, cancellationToken, stillFrame),
                 _ => PsxV6StaticSceneAdapter.TryAdaptForNativePreview(document, psxIdentity,
                     out psxScene, out unsupportedReason, cancellationToken)
             };
@@ -272,7 +273,10 @@ internal static class MeshNativePreviewPreparation
                 {
                     SharedScene = psxScene,
                     SourceDocument = document,
-                    DrawRouteFactory = () => new Rendering.PsxV6StaticSceneRoute(psxScene, revision)
+                    DrawRouteFactory = () => new Rendering.PsxV6StaticSceneRoute(psxScene, revision),
+                    // PS1 blend equations work on frame-buffer values, so a blending packet scene draws in display space.
+                    ColorDomain = revision != 6 && PsxPacketBlend.HasBlend(psxScene)
+                        ? NativeSceneColorDomain.DisplaySrgbOpaque : NativeSceneColorDomain.LinearLightSrgb
                 };
             }
         }
