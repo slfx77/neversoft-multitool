@@ -335,6 +335,81 @@ public sealed class PsxV3StaticSceneAdapterTests(TestPaths paths)
         Assert.Equal(stored.Z, BinaryPrimitives.ReadSingleLittleEndian(color[8..]));
     }
 
+    /// <summary>Places a coplanar overlay layer by its declared separation and leaves its corners as authored.</summary>
+    [Fact]
+    public void OverlayLayerMovesItsNodeByTheDeclaredSeparation()
+    {
+        var source = Fixture(false, true, false);
+        var separation = new Vector3(0, 0, .25f);
+        source.Meshes[0].Primitives[0].NativeMetadata.Add(
+            new MeshDrawOrderMetadata(1, 1, 0, separation.X, separation.Y, separation.Z));
+        var authored = source.Nodes.Single(static node => node.MeshIndex == 0).Transform;
+        var scene = Adapt(source);
+        var placed = Assert.Single(scene.Nodes, static node => node.MeshIndex == 0);
+        Assert.Equal(Matrix4x4.CreateTranslation(separation) * authored, placed.LocalTransform);
+        Assert.Equal(source.Meshes[0].Primitives[0].Vertices.Select(static vertex => vertex.Position),
+            scene.Meshes[0].Primitives[0].Vertices.Select(static vertex => vertex.Position));
+    }
+
+    /// <summary>Refuses an overlay declaration that gives no usable rank or separation.</summary>
+    /// <param name="rank">The declared draw rank.</param>
+    /// <param name="offset">The declared separation along one axis.</param>
+    [Theory]
+    [InlineData(-1, .25f)]
+    [InlineData(1, float.NaN)]
+    public void OverlayLayerWithoutARankOrFiniteSeparationIsNotAdmitted(int rank, float offset)
+    {
+        var source = Fixture(false, true, false);
+        source.Meshes[0].Primitives[0].NativeMetadata.Add(new MeshDrawOrderMetadata(rank, rank, 0, 0, 0, offset));
+        AssertRefused(source);
+    }
+
+    /// <summary>A visibility group is a parse option; the emitted geometry already holds the selected state.</summary>
+    [Fact]
+    public void VisibilityGroupDeclarationDoesNotDeclineAPacketScene()
+    {
+        var source = Fixture(false, true, false);
+        source.VisibilityGroups.Add(new ModelVisibilityGroup
+        {
+            Id = "psx.ghost.00000001.000", Label = "hidden apparition", DefaultEnabled = false, IsEnabled = false,
+            Source = ModelVisibilityGroupSource.HiddenApparition, SourceReference = "invisible-class mesh 0"
+        });
+        Assert.Single(Adapt(source).Meshes);
+    }
+
+    /// <summary>A face the document does not draw needs no image; a drawn textured face without one is still refused.</summary>
+    /// <param name="drawn">Whether the unresolved face is emitted.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OnlyADrawnFaceNeedsItsTexture(bool drawn)
+    {
+        const uint unresolved = 0x0BADF00D;
+        var source = drawn
+            ? Fixture(false, true, false, texture: static () => null!)
+            : Fixture(false, true, false);
+        if (drawn)
+        {
+            AssertRefused(source);
+            return;
+        }
+        // Another level of detail or a hidden object: in the file, bound by no emitted primitive.
+        var file = ((PsxNativeSource)source.NativeSource!).File;
+        var face = file.Meshes[0].Faces[0];
+        file.Meshes.Add(new PsxMesh
+        {
+            Flags = 8u, VertexCount = 4, LodNextMeshIndex = ushort.MaxValue,
+            Vertices = file.Meshes[0].Vertices, Normals = file.Meshes[0].Normals,
+            Faces = [new PsxFace
+            {
+                Flags = face.Flags, IsQuad = face.IsQuad, IsTextured = true, IsGouraud = face.IsGouraud,
+                TextureHash = unresolved, Index0 = 0, Index1 = 1, Index2 = 2, Index3 = 3,
+                R = face.R, G = face.G, B = face.B, Mode = face.Mode
+            }]
+        });
+        Assert.Single(Adapt(source).Meshes);
+    }
+
     /// <summary>Uses the production geometry writer on one explicitly authored original-format face.</summary>
     /// <param name="quad">Authors four corners instead of three.</param>
     /// <param name="textured">Provides a resolved original texture hash.</param>

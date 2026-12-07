@@ -357,9 +357,10 @@ internal static class PsxV6StaticSceneAdapter
                     return "Source sprites and stitched references require their existing PSX presentation.";
                 }
             }
-            // An invisible face is checked as a packet but draws nothing, so the PS1 profiles do not need its texture.
-            foreach (var (face, drawn) in mesh.Faces.Select(static face => (face, true))
-                         .Concat(mesh.InvisibleFaces.Select(packetFace => (packetFace, !packetProfile))))
+            // A PS1 file also holds faces this document does not draw: invisible faces, other levels of detail
+            // and hidden objects, whose textures no primitive binds. An emitted textured corner without its
+            // image fails the packet corner check below; the v6 profile keeps requiring every face's texture.
+            foreach (var face in mesh.Faces.Concat(mesh.InvisibleFaces))
             {
                 token.ThrowIfCancellationRequested();
                 if (packetProfile && (face.Flags & 4) != 0)
@@ -379,7 +380,7 @@ internal static class PsxV6StaticSceneAdapter
                 }
                 var hasTexturePayload = (face.Flags & PsxFaceFlags.TexturePayload) != 0;
                 if (face.IsTextured != hasTexturePayload ||
-                    (drawn && (face.IsTextured || hasTexturePayload) &&
+                    (!packetProfile && (face.IsTextured || hasTexturePayload) &&
                      (face.TextureHash == 0 || !resolvedHashes.Contains(face.TextureHash))))
                 {
                     return "A source textured face must retain its resolved material-bound image; untextured fallbacks are not native substitutes.";
