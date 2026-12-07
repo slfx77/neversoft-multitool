@@ -119,10 +119,6 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
             if (!_disposed && status is { } window)
             {
                 BitmapWorkspace.Initialize(window.Localization, "UI.Files", null, "Bitmaps");
-                foreach (var item in BitmapActionsMenu.Items)
-                {
-                    Slfx77.Multitool.WinUI.Localization.Localization.SetContext(item, window.Localization);
-                }
                 await _browser.InitializeAsync(window.Localization);
                 status = _status;
                 if (_focused is { } focused)

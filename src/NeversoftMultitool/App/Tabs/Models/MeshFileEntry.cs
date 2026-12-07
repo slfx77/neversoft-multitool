@@ -18,7 +18,7 @@ namespace NeversoftMultitool;
 
 public class MeshFileEntry : BaseFileEntry
 {
-    private bool _isChecked = true;
+    private bool _isChecked;
     private int _triangleCount;
     private XbxSkeletonSelection? _xbxSkeletonSelection;
 

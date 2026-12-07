@@ -42,17 +42,13 @@
                              InitialPreviewWidth="1*" PreviewMinimumWidth="220"
                              BrowserSplitterAutomationId="TextureTab.PaneSplitter1">
       <layout:BrowserWorkspace.BrowserHeader>
-        <browsing:BrowserFilterToolbar x:Name="TextureSearchToolbar" Visibility="{x:Bind FileListCard.Visibility, Mode=OneWay}" AutomationProperties.AutomationId="Textures.BrowserToolbar">
+        <browsing:BrowserFilterToolbar x:Name="TextureSearchToolbar" Visibility="{x:Bind FileListCard.Visibility, Mode=OneWay}" AutomationProperties.AutomationId="Textures.BrowserToolbar"
+                                       SelectionCommandsVisible="True" SelectAllRequested="CheckVisible_Click" SelectNoneRequested="ClearChecks_Click">
           <browsing:BrowserFilterToolbar.Actions>
             <StackPanel Orientation="Horizontal" Spacing="4">
               <Button AutomationProperties.AutomationId="Textures.SelectionActions" loc:LiveText.Keys="Content=UI.Options">
                 <Button.Flyout>
                   <MenuFlyout x:Name="TextureActionsMenu">
-                    <MenuFlyoutItem Click="CheckVisible_Click" AutomationProperties.AutomationId="Textures.CheckVisible"
-                                    loc:LiveText.Keys="Text=TextureBrowser.CheckVisible" />
-                    <MenuFlyoutItem Click="ClearChecks_Click" AutomationProperties.AutomationId="Textures.ClearChecks"
-                                    loc:LiveText.Keys="Text=TextureBrowser.ClearChecks" />
-                    <MenuFlyoutSeparator />
                     <MenuFlyoutItem Click="ExpandAll_Click" AutomationProperties.AutomationId="Textures.ExpandAll"
                                     loc:LiveText.Keys="Text=UI.ExpandAll.a3e586be" />
                     <MenuFlyoutItem Click="CollapseAll_Click" AutomationProperties.AutomationId="Textures.CollapseAll"
@@ -68,8 +64,14 @@
       <layout:BrowserWorkspace.BrowserContent>
         <Grid>
           <Grid x:Name="FileListCard" VerticalAlignment="Stretch" Visibility="Collapsed">
-            <Grid RowSpacing="8">
-              <Grid x:Name="TextureTableHost" local:FileTableBehavior.IsEnabled="True">
+            <Grid>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+              </Grid.RowDefinitions>
+              <browsing:BrowserLocationBar x:Name="TextureLocation" Margin="0,0,0,8"
+                                           AutomationProperties.AutomationId="Textures.Location" />
+              <Grid x:Name="TextureTableHost" Grid.Row="1" local:FileTableBehavior.IsEnabled="True">
                 <browsing:ThumbnailGallery x:Name="TextureGallery" AutomationProperties.AutomationId="Textures.Browser">
                   <browsing:ThumbnailGallery.ListHeader>
                     <Grid Style="{StaticResource ColumnHeaderGridStyle}">
@@ -86,9 +88,9 @@
                               local:FileTableBehavior.SortProperty="FileName" loc:LiveText.Keys="Content=UI.FileName" />
                       <Button Grid.Column="3" Margin="0,0,8,0" Style="{StaticResource SortableColumnHeaderButtonStyle}"
                               local:FileTableBehavior.SortProperty="FolderDisplay" loc:LiveText.Keys="Content=UI.Folder" />
-                      <TextBlock Grid.Column="4" Margin="0,0,8,0" TextTrimming="CharacterEllipsis" loc:LiveText.Keys="Text=Explore.Textures" />
-                      <TextBlock Grid.Column="5" Margin="0,0,8,0" TextTrimming="CharacterEllipsis" loc:LiveText.Keys="Text=UI.Extracted" />
-                      <TextBlock Grid.Column="6" Margin="0,0,8,0" TextTrimming="CharacterEllipsis" loc:LiveText.Keys="Text=UI.Status" />
+                      <TextBlock Grid.Column="4" Margin="0,0,8,0" Style="{StaticResource MultitoolColumnHeaderTextStyle}" loc:LiveText.Keys="Text=Explore.Textures" />
+                      <TextBlock Grid.Column="5" Margin="0,0,8,0" Style="{StaticResource MultitoolColumnHeaderTextStyle}" loc:LiveText.Keys="Text=UI.Extracted" />
+                      <TextBlock Grid.Column="6" Margin="0,0,8,0" Style="{StaticResource MultitoolColumnHeaderTextStyle}" loc:LiveText.Keys="Text=UI.Status" />
                     </Grid>
                   </browsing:ThumbnailGallery.ListHeader>
                   <browsing:ThumbnailGallery.ListItemTemplate>
@@ -114,14 +116,14 @@
                           <FontIcon FontSize="10" Glyph="{x:Bind ChevronGlyph, Mode=OneWay}" />
                         </Button>
                         <TextBlock Grid.Column="2" Margin="{x:Bind NameIndent}" Padding="0,0,8,0" Text="{x:Bind DisplayName, Mode=OneWay}"
-                                   TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Metadata, Mode=OneWay}" />
-                        <TextBlock Grid.Column="3" Margin="0,0,8,0" Text="{x:Bind FolderDisplay, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                                   Style="{StaticResource MultitoolTableCellTextStyle}" ToolTipService.ToolTip="{x:Bind Metadata, Mode=OneWay}" />
+                        <TextBlock Grid.Column="3" Margin="0,0,8,0" Text="{x:Bind FolderDisplay, Mode=OneWay}" Style="{StaticResource MultitoolTableCellTextStyle}"
                                    ToolTipService.ToolTip="{x:Bind FolderDisplay, Mode=OneWay}" />
-                        <TextBlock Grid.Column="4" Margin="0,0,8,0" Text="{x:Bind TextureCountDisplay, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                        <TextBlock Grid.Column="4" Margin="0,0,8,0" Text="{x:Bind TextureCountDisplay, Mode=OneWay}" Style="{StaticResource MultitoolTableCellTextStyle}"
                                    ToolTipService.ToolTip="{x:Bind TextureCountDisplay, Mode=OneWay}" />
-                        <TextBlock Grid.Column="5" Margin="0,0,8,0" Text="{x:Bind ExtractedCountDisplay, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                        <TextBlock Grid.Column="5" Margin="0,0,8,0" Text="{x:Bind ExtractedCountDisplay, Mode=OneWay}" Style="{StaticResource MultitoolTableCellTextStyle}"
                                    ToolTipService.ToolTip="{x:Bind ExtractedCountDisplay, Mode=OneWay}" />
-                        <TextBlock Grid.Column="6" Margin="0,0,8,0" Text="{x:Bind StatusDisplay, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                        <TextBlock Grid.Column="6" Margin="0,0,8,0" Text="{x:Bind StatusDisplay, Mode=OneWay}" Style="{StaticResource MultitoolTableCellTextStyle}"
                                    ToolTipService.ToolTip="{x:Bind StatusDisplay, Mode=OneWay}" />
                       </Grid>
                     </DataTemplate>
@@ -168,7 +170,7 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
           </Grid.RowDefinitions>
-          <images:ImagePreviewControl FilteringEnabled="True" x:Name="TexturePreview"
+          <images:ImagePreviewControl FilteringEnabled="False" x:Name="TexturePreview"
                                      Grid.Row="0" />
           <Grid Grid.Row="1" x:Name="HandsetSequencePanel" Visibility="Collapsed" ColumnSpacing="6" RowSpacing="6">
             <Grid.RowDefinitions>

@@ -133,17 +133,14 @@
       <layout:BrowserWorkspace.BrowserHeader>
         <browsing:BrowserFilterToolbar x:Name="BrowserToolbar"
                                       Visibility="{x:Bind FileListCard.Visibility, Mode=OneWay}"
-                                      AutomationProperties.AutomationId="Audio.BrowserToolbar">
+                                      AutomationProperties.AutomationId="Audio.BrowserToolbar"
+                                      SelectionCommandsVisible="True" SelectAllRequested="AudioCheckVisible_Click"
+                                      SelectNoneRequested="AudioClearChecks_Click">
           <browsing:BrowserFilterToolbar.Actions>
             <StackPanel Orientation="Horizontal" Spacing="4">
               <Button AutomationProperties.AutomationId="Audio.SelectionActions" loc:LiveText.Keys="Content=UI.Options">
                 <Button.Flyout>
                   <MenuFlyout>
-                    <MenuFlyoutItem Click="AudioCheckVisible_Click" AutomationProperties.AutomationId="Audio.CheckVisible"
-                                    loc:LiveText.Keys="Text=AudioBrowser.CheckVisible" />
-                    <MenuFlyoutItem Click="AudioClearChecks_Click" AutomationProperties.AutomationId="Audio.ClearChecks"
-                                    loc:LiveText.Keys="Text=TextureBrowser.ClearChecks" />
-                    <MenuFlyoutSeparator />
                     <MenuFlyoutItem Click="ExpandAll_Click" AutomationProperties.AutomationId="Audio.ExpandAll"
                                     loc:LiveText.Keys="Text=UI.ExpandAll" />
                     <MenuFlyoutItem Click="CollapseAll_Click" AutomationProperties.AutomationId="Audio.CollapseAll"
