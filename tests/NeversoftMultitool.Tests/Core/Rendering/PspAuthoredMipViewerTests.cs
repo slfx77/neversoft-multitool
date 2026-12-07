@@ -310,6 +310,48 @@ public sealed class PspAuthoredMipViewerTests
                                      const h=await native.preparePspAuthoredMips(scene(m),descriptor(),spy);
                                      check(h.appliedCount,0);check(m.map,replacement);check(spy.decoded.map(image=>image.closes),[1,1]);
                                      h.dispose();check(spy.decoded.map(image=>image.closes),[1,1]);
+                                   } else if (group === 'bias') {
+                                     const first = material(), second = material(), invalid = material();
+                                     first.userData.neversoftPspGeMipBias = -0.5;
+                                     second.userData.neversoftPspGeMipBias = 1;
+                                     invalid.userData.neversoftPspGeMipBias = '-0.5';
+                                     first.map.magFilter = second.map.magFilter = invalid.map.magFilter = THREE.LinearFilter;
+                                     const spy = decoder();
+                                     const root = scene(first, second, invalid);
+                                     const mips = await native.preparePspAuthoredMips(root, descriptor(), spy);
+                                     check(mips.appliedCount, 3);
+                                     const originalKey = second.customProgramCacheKey;
+                                     const previous = first.onBeforeCompile = function(shader) {
+                                       assert.equal(this, first);
+                                       shader.fragmentShader += '\n// prior callback';
+                                     };
+                                     first.customProgramCacheKey = () => 'prior-key';
+                                     const priorKey = first.customProgramCacheKey;
+                                     const bias = native.applyPspAuthoredMipBias([root, scene(first)], spy);
+                                     check(spy.warnings, ['PSP authored mip bias fallback: invalid GE bias.']);
+                                     const template = { fragmentShader: THREE.ShaderLib.basic.fragmentShader };
+                                     const biased = { ...template };
+                                     first.onBeforeCompile(biased);
+                                     assert.match(biased.fragmentShader, /texture2D\( map, vMapUv, -0\.5000 \)/); checks++;
+                                     assert.match(biased.fragmentShader, /prior callback/); checks++;
+                                     check(first.customProgramCacheKey(), 'prior-key|neversoftPspGeMipBias=-0.5');
+                                     const positive = { ...template };
+                                     second.onBeforeCompile(positive);
+                                     assert.match(positive.fragmentShader, /texture2D\( map, vMapUv, 1\.0000 \)/); checks++;
+                                     const savedHook = first.onBeforeCompile;
+                                     const savedKey = first.customProgramCacheKey;
+                                     const later = first.onBeforeCompile = function(shader) { savedHook.call(this, shader); };
+                                     bias.dispose();
+                                     bias.dispose();
+                                     check(first.onBeforeCompile, later);
+                                     check(first.customProgramCacheKey, priorKey);
+                                     check(second.customProgramCacheKey, originalKey);
+                                     check(savedKey.call(first), 'prior-key');
+                                     const after = { ...template };
+                                     first.onBeforeCompile(after);
+                                     check(after.fragmentShader, template.fragmentShader + '\n// prior callback');
+                                     first.onBeforeCompile = previous;
+                                     mips.dispose();
                                    } else throw new Error('unknown group '+group);
                                    console.log(JSON.stringify({group:requestedGroup,checks}));
                                    """;
@@ -323,6 +365,7 @@ public sealed class PspAuthoredMipViewerTests
     [InlineData("decoder")]
     [InlineData("ownership")]
     [InlineData("provenance")]
+    [InlineData("bias")]
     [InlineData("sharing-resource-only")]
     [InlineData("fallback-resource-only")]
     [InlineData("cancellation-resource-only")]

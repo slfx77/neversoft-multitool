@@ -82,7 +82,7 @@ public sealed class ViewerWireframeContractTests
     {
         var viewer = ReadViewer();
 
-        var lastSwap = viewer.IndexOf("applyNativeMaterialBlending(skySceneRoot)", StringComparison.Ordinal);
+        var lastSwap = viewer.IndexOf("applyNativeMaterialProperties(skySceneRoot)", StringComparison.Ordinal);
         var apply = viewer.IndexOf("applyWireframe();", lastSwap < 0 ? 0 : lastSwap, StringComparison.Ordinal);
         var loadedPost = viewer.IndexOf("postLoaded(names, duration);", StringComparison.Ordinal);
 
@@ -104,7 +104,7 @@ public sealed class ViewerWireframeContractTests
     public void Viewer_AdditiveBlendingKeysOnMetadataAsWellAsPsxNames()
     {
         var viewer = ReadViewer();
-        var apply = ExtractFunction(viewer, "function applyNativeMaterialBlending(root)");
+        var apply = ExtractFunction(viewer, "function applyNativeMaterialProperties(root)");
 
         Assert.Contains("material.userData.neversoftBlendClass === 'additive'", apply);
         Assert.Contains("__st[13]", apply);

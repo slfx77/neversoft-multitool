@@ -34,7 +34,10 @@
     import { OrbitControls } from './three/controls/OrbitControls.js';
     import { createPsxParkOrdering } from './psx-park-ordering.js';
     import { createPspNativePoseController } from './psp-native-pose.js';
-    import { preparePspAuthoredMips } from './psp-authored-mips.js';
+    import { applyPspAuthoredMipBias, preparePspAuthoredMips, prepareWiiCoverageMips } from './psp-authored-mips.js';
+    import { prepareWiiGxOverlays } from './wii-gx-overlay.js';
+    import { prepareWiiGxFourLayers } from './wii-gx-four-layer.js';
+    import { prepareWiiGxIndirect } from './wii-gx-indirect.js';
     import { applyPspGeAlphaTests } from './psp-ge-alpha.js';
     import { applyPspGeBlending } from './psp-ge-blend.js';
 
@@ -298,10 +301,15 @@
       // and BEFORE hierarchy accumulation / the renderer's skin palette upload.
       if (pspNativePose) pspNativePose.apply(currentAnimTime());
       updatePsxTextureWibbles(Math.min(dt, 0.1));
+      if (wiiGxFourLayers) {
+        if (textureWibblesEnabled) wiiMaterialSeconds += dt;
+        wiiGxFourLayers.update(textureWibblesEnabled ? wiiMaterialSeconds : 0);
+      }
       updatePsxColourPulses();
       updatePsxGpuShaderUniforms();
       if (controlMode === 'orbit') updateOrbit(Math.min(dt, 0.1));
       else updateFlyWalk(Math.min(dt, 0.1)); // clamp tab-stall dt spikes
+      wiiGxIndirect?.update(camera);
       if (axialBillboards.length > 0) updateAxialBillboards();
       renderer.clear(true, true, true);
       if (skyLockObjects.length > 0) {
@@ -863,7 +871,13 @@
 
     let modelLoadGeneration = 0;
     let pspAuthoredMips = null;
-    let pspMipWarnings = [];
+    let pspAuthoredMipBias = null;
+    let wiiCoverageMips = null;
+    let wiiGxOverlays = null;
+    let wiiGxFourLayers = null;
+    let wiiGxIndirect = null;
+    let wiiMaterialSeconds = 0;
+    let authoredMipWarnings = [];
     let pspAlphaTests = [];
     let pspAlphaWarnings = [];
     let pspBlendHandles = [];
@@ -1477,12 +1491,18 @@ if (psxFlags.z < 0.5) {
       });
     }
 
-    function applyNativeMaterialBlending(root) {
+    function applyNativeMaterialProperties(root) {
       root.traverse(obj => {
         const materials = Array.isArray(obj.material)
           ? obj.material
           : obj.material ? [obj.material] : [];
         for (const material of materials) {
+          const rgb = material.userData?.neversoftBaseColorRgb;
+          if (material.color?.isColor && Array.isArray(rgb) && rgb.length === 3
+              && rgb.every(value => typeof value === 'number' && value >= 0 && Number.isFinite(Math.fround(value)))
+              && rgb.some(value => value > 1)) {
+            material.color.setRGB(rgb[0], rgb[1], rgb[2]);
+          }
           // PS1 ABR 1/3 are B+F and B+0.25F. Core glTF has no additive
           // blend mode, so the exporter identifies its portable alpha
           // approximation in the material name. Apply the closest three.js
@@ -1823,15 +1843,26 @@ if (psxFlags.z < 0.5) {
         renderer.setTransparentSort(null);
         psxParkOrdering = null;
       }
+      pspAuthoredMipBias?.dispose();
+      pspAuthoredMipBias = null;
       for (const handle of pspAlphaTests) handle.dispose();
       pspAlphaTests = [];
       pspAlphaWarnings = [];
       for (const handle of pspBlendHandles) handle.dispose();
       pspBlendHandles = [];
       pspBlendWarnings = [];
+      if (wiiGxOverlays) wiiGxOverlays.dispose();
+      wiiGxOverlays = null;
+      if (wiiGxFourLayers) wiiGxFourLayers.dispose();
+      wiiGxFourLayers = null;
+      wiiGxIndirect?.dispose();
+      wiiGxIndirect = null;
+      wiiMaterialSeconds = 0;
       if (pspAuthoredMips) pspAuthoredMips.dispose();
       pspAuthoredMips = null;
-      pspMipWarnings = [];
+      if (wiiCoverageMips) wiiCoverageMips.dispose();
+      wiiCoverageMips = null;
+      authoredMipWarnings = [];
       stopTimeLoop();
       playing = false;
       if (pspNativePose) pspNativePose.dispose();
@@ -2009,6 +2040,10 @@ if (psxFlags.z < 0.5) {
 
         new GLTFLoader().parse(bytes.buffer, '', async gltf => {
           let preparedMips = null;
+          let preparedWiiMips = null;
+          let preparedOverlays = null;
+          let preparedFourLayers = null;
+          let preparedIndirect = null;
           try {
             if (loadGeneration !== modelLoadGeneration) {
               disposeModel(gltf.scene);
@@ -2017,23 +2052,39 @@ if (psxFlags.z < 0.5) {
             // Install authored images before cutout/sampler material tweaks.
             // Decode may outlive a new selection; stale loads never own the UI
             // or a current model's texture objects.
+            const mipOptions = {
+              isCurrent: () => loadGeneration === modelLoadGeneration,
+              warn: message => {
+                if (loadGeneration !== modelLoadGeneration) return;
+                authoredMipWarnings.push(message);
+                console.warn(message);
+                status.textContent = message;
+                status.classList.remove('hidden');
+              }
+            };
             preparedMips = await preparePspAuthoredMips(gltf.scene,
-              gltf.scene.userData && gltf.scene.userData.neversoftPspGeMipChains, {
-                isCurrent: () => loadGeneration === modelLoadGeneration,
-                warn: message => {
-                  if (loadGeneration !== modelLoadGeneration) return;
-                  pspMipWarnings.push(message);
-                  console.warn(message);
-                  status.textContent = message;
-                  status.classList.remove('hidden');
-                }
-              });
+              gltf.scene.userData?.neversoftPspGeMipChains, mipOptions);
+            const wiiChains = gltf.scene.userData?.neversoftWiiCoverageMipChains;
+            if (wiiChains != null) {
+              preparedWiiMips = await prepareWiiCoverageMips(gltf.scene, wiiChains, mipOptions);
+            }
+            preparedOverlays = await prepareWiiGxOverlays(gltf, mipOptions);
+            preparedFourLayers = await prepareWiiGxFourLayers(gltf, mipOptions);
+            preparedIndirect = await prepareWiiGxIndirect(gltf, mipOptions);
             if (loadGeneration !== modelLoadGeneration) {
               preparedMips.dispose();
+              if (preparedWiiMips) preparedWiiMips.dispose();
+              preparedOverlays.dispose();
+              preparedFourLayers.dispose();
+              preparedIndirect.dispose();
               disposeModel(gltf.scene);
               return;
             }
             pspAuthoredMips = preparedMips;
+            wiiCoverageMips = preparedWiiMips;
+            wiiGxOverlays = preparedOverlays;
+            wiiGxFourLayers = preparedFourLayers;
+            wiiGxIndirect = preparedIndirect;
             modelRoot = gltf.scene;
             // Read the scene-level pulse table BEFORE applyPsxSkyDomes reparents
             // sky nodes out of this root.
@@ -2051,7 +2102,7 @@ if (psxFlags.z < 0.5) {
             configurePsxGpuVertexColors(modelRoot, affineTextures);
             configurePsxTextureWibbles(modelRoot);
             configurePsxColourPulses(modelRoot, pulseChannels);
-            applyNativeMaterialBlending(modelRoot);
+            applyNativeMaterialProperties(modelRoot);
             applyNeversoftRenderOrder(modelRoot);
             // After configurePsxGpuVertexColors (psxGpuMaterials must exist so
             // the pass can skip the PS1-patched materials).
@@ -2064,7 +2115,7 @@ if (psxFlags.z < 0.5) {
             configurePsxGpuVertexColors(skySceneRoot, affineTextures);
             configurePsxTextureWibbles(skySceneRoot);
             configurePsxColourPulses(skySceneRoot, pulseChannels);
-            applyNativeMaterialBlending(skySceneRoot);
+            applyNativeMaterialProperties(skySceneRoot);
             applyMaskCutoutStability(skySceneRoot);
             // Standard glTF cannot combine an alpha test and BLEND. Apply the
             // supported PSP floating-point test to final material instances,
@@ -2089,9 +2140,30 @@ if (psxFlags.z < 0.5) {
               // test; the standard-source-alpha consumer remains independent.
               pspBlendHandles.push(applyPspGeBlending(root, { warn: warnPspBlend }));
               pspAlphaTests.push(applyPspGeAlphaTests(root, { warn: warnPspAlpha }));
+              if (!root) continue;
+              root.traverse(object => {
+                for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+                  const coverage = material?.userData?.neversoftWiiGxCoverage;
+                  if (coverage?.kind !== 'wii_gx_coverage' || coverage.blend !== material.transparent ||
+                      typeof coverage.depthWrite !== 'boolean' || typeof coverage.cullFront !== 'boolean' ||
+                      !Number.isInteger(coverage.alphaReference) || coverage.alphaReference < 0 || coverage.alphaReference > 255) continue;
+                  material.depthWrite = coverage.depthWrite;
+                  if (coverage.cullFront) material.side = THREE.BackSide;
+                  if (coverage.blend) {
+                    material.alphaToCoverage = false;
+                    material.alphaTest = coverage.alphaReference / 255;
+                  }
+                }
+              });
             }
             // After every material swap/clone above so the session-lived flag
             // lands on the final material instances.
+            preparedOverlays.apply(modelRoot);
+            preparedOverlays.apply(skySceneRoot);
+            preparedFourLayers.apply(modelRoot);
+            preparedFourLayers.apply(skySceneRoot);
+            preparedIndirect.apply(modelRoot);
+            pspAuthoredMipBias = applyPspAuthoredMipBias([modelRoot, skySceneRoot], mipOptions);
             applyWireframe();
             refreshBackground();
             scene.add(modelRoot);
@@ -2152,7 +2224,7 @@ if (psxFlags.z < 0.5) {
               startTimeLoop();
             }
 
-            if (pspNativeWarnings.length === 0 && pspMipWarnings.length === 0
+            if (pspNativeWarnings.length === 0 && authoredMipWarnings.length === 0
                 && pspAlphaWarnings.length === 0 && pspBlendWarnings.length === 0) status.classList.add('hidden');
             postLoaded(names, duration);
           } catch (error) {
@@ -2162,6 +2234,10 @@ if (psxFlags.z < 0.5) {
             if (modelRoot === gltf.scene) unloadCurrent();
             else {
               if (preparedMips) preparedMips.dispose();
+              if (preparedWiiMips) preparedWiiMips.dispose();
+              if (preparedOverlays) preparedOverlays.dispose();
+              if (preparedFourLayers) preparedFourLayers.dispose();
+              preparedIndirect?.dispose();
               disposeModel(gltf.scene);
             }
             if (!wasCurrent) return;

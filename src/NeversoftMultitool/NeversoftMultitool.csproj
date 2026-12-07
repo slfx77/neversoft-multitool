@@ -227,6 +227,12 @@
     <Content Update="Assets\psp-authored-mips.js" CopyToOutputDirectory="PreserveNewest" />
     <Content Update="Assets\psp-ge-alpha.js" CopyToOutputDirectory="PreserveNewest" />
     <Content Update="Assets\psp-ge-blend.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="Assets\wii-gx-overlay.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="Assets\wii-gx-four-layer.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="Assets\wii-gx-indirect.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="Assets\wii-gx-indirect-light.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="Assets\wii-gx-indirect-shader.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="Assets\wii-gx-indirect-textures.js" CopyToOutputDirectory="PreserveNewest" />
     <Content Update="Assets\three\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
