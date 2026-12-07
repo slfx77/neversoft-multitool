@@ -206,7 +206,7 @@ public sealed class PspNativePoseViewerTests
         Assert.Contains("gltf.parser.json.animations", source);
         Assert.Contains("gltf.parser.associations", source);
         Assert.Contains("animation.extras.neversoftPspNativePose", source);
-        var loop = source[source.IndexOf("renderer.setAnimationLoop", StringComparison.Ordinal)..];
+        var loop = Function(source, "renderFrame");
         AssertBefore(loop, "mixer.update(dt)", "pspNativePose.apply(currentAnimTime())");
         AssertBefore(loop, "pspNativePose.apply(currentAnimTime())", "renderer.render(scene, camera)");
         AssertBefore(Function(source, "seekAnim"), "mixer.update(0)", "pspNativePose.apply(currentAnimTime())");

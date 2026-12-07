@@ -178,9 +178,7 @@ public sealed class ViewerSkinnedFramingTests
         Assert.Contains("modelRoot.getObjectByProperty('isSkinnedMesh', true)", select);
         // Ordinary playback/seek must not jerk the user's camera every frame.
         Assert.DoesNotContain("frameModel", Function(source, "seekAnim"));
-        var loopStart = source.IndexOf("renderer.setAnimationLoop", StringComparison.Ordinal);
-        var loopEnd = source.IndexOf("window.addEventListener('resize'", loopStart, StringComparison.Ordinal);
-        Assert.DoesNotContain("frameModel", source[loopStart..loopEnd]);
+        Assert.DoesNotContain("frameModel", Function(source, "renderFrame"));
     }
 
     private static string Function(string source, string name)
