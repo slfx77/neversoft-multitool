@@ -39,8 +39,8 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     private const string Ps2SkinRestRecipe = "nmt-dff-ps2-skin-rest-gs-tex-d32-v3;portrait;studio;opaque";
     private const string Ps2SkaterIdleRecipe = "nmt-dff-ps2-skater-idle-0.8s-gs-tex-d32-v4;portrait;studio;opaque";
     private const string StaticPsxRecipe = "nmt-psx-v6-native-static-source-unlit-display-modulation-opaque-mask-v2;static-prop-front:-Z;up:+Y;lower-left;transparent";
-    private const string PacketPsxRecipe = "nmt-psx-v3-native-static-source-unlit-packet-5bit-dither-nearest-opaque-mask-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
-    private const string PacketPsxV4Recipe = "nmt-psx-v4-native-static-packet-v3;front:+Z;isometric;inspection-fill;transparent";
+    private const string PacketPsxRecipe = "nmt-psx-v3-native-static-source-unlit-packet-5bit-dither-nearest-opaque-mask-abr-v2;static-prop-front:-Z;up:+Y;lower-left;transparent";
+    private const string PacketPsxV4Recipe = "nmt-psx-v4-native-static-packet-abr-v4;front:+Z;isometric;inspection-fill;transparent";
     private const string PsxSkaterRecipe = "nmt-psx-v4-skater-select-v1;frame0;portrait;studio;opaque";
     private const string Thps2RosterRecipe = "nmt-gba-thps2-roster-v1;frame0;outfit0;portrait";
     private const string GbaMapRecipe = "nmt-gba-map-v2;surface;default-overlays;isometric";
@@ -255,7 +255,9 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                         preparationSource: entry.IsNdsLevel || n64Skater ? entry.Source : observed,
                         encodeCompatibility: false, preferNativeWorld: true,
                         skaAnimations: idle, gbaInspectionLight: MeshPreviewLighting.SkaterKey, cancellationToken: token,
-                        thps3SourceRead: entry.IsThps3Skater && observed is not null ? observed.ObserveOutfitInput : null);
+                        thps3SourceRead: entry.IsThps3Skater && observed is not null ? observed.ObserveOutfitInput : null,
+                        // A tile is one picture: pulsing colours and scrolling textures show as stored.
+                        stillFrame: true);
                 var scene = prepared.SharedScene;
                 var unsupportedReason = prepared.UnsupportedReason;
                 if (prepared.NativeWorldCandidate)

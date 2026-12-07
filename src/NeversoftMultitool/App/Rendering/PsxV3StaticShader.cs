@@ -2,10 +2,12 @@
 #if WINDOWS_GUI
 namespace NeversoftMultitool.Rendering;
 
-/// <summary>Implements the existing compatibility renderer's unlit opaque PS1 packet arithmetic on native targets.</summary>
+/// <summary>Implements the existing compatibility renderer's unlit PS1 packet arithmetic on native targets.</summary>
 /// <remarks>Packet colors interpolate in screen space. PS1 v4 also interpolates texel addresses in screen space.
 /// The historical v3 compatibility profile retains its perspective-correct UVs.
-/// This does not qualify original-console rasterization, lighting, semi-transparency or animation.</remarks>
+/// A semi-transparent group is drawn twice: its ordinary texels solid, then its STP texels through the group's
+/// blend state. With PSX_DISPLAY_TARGET the output stays display-encoded so that blending happens on the values
+/// the PS1 frame buffer holds. This does not qualify original-console rasterization, lighting or animation.</remarks>
 internal static class PsxV3StaticShader
 {
     /// <summary>Gets color and picking programs sharing the same texture-alpha coverage function.</summary>
@@ -79,6 +81,11 @@ internal static class PsxV3StaticShader
             float4 texel = (SurfaceFlags & 1u) != 0u
                 ? SourceTexture.Sample(SourceSampler, input.TexCoord) : float4(1, 1, 1, 1);
             if ((SurfaceFlags & 2u) != 0u) clip(texel.a - AlphaCutoff);
+            // The decoder writes alpha 254 for a CLUT entry whose STP bit is set and 253 for an ordinary entry.
+            // An untextured semi-transparent primitive blends everywhere.
+            bool marked = (SurfaceFlags & 1u) == 0u || abs(texel.a * 255.0 - 254.0) < 0.5;
+            if ((SurfaceFlags & 4u) != 0u && marked) discard;
+            if ((SurfaceFlags & 8u) != 0u && !marked) discard;
             return texel;
         }
         #ifdef PSX_INSPECTION_FILL
@@ -119,8 +126,16 @@ internal static class PsxV3StaticShader
             float headroom = 1.0 - max(display.r, max(display.g, display.b));
             display += fill * headroom * surfaceColor;
         #endif
+        #ifdef PSX_DISPLAY_TARGET
+            // The UNORM target stores and blends display values, as the PS1 frame buffer does.
+            float3 target = display;
+        #else
             // Encoding occurs once, in Shared's fixed sRGB color target.
-            return float4(ToLinear(display.r), ToLinear(display.g), ToLinear(display.b), 1);
+            float3 target = float3(ToLinear(display.r), ToLinear(display.g), ToLinear(display.b));
+        #endif
+            // ABR 3 adds a quarter of the front color. ABR 0 averages through source alpha.
+            if ((SurfaceFlags & 16u) != 0u) target *= 0.25;
+            return float4(target, (SurfaceFlags & 32u) != 0u ? 0.5 : 1.0);
         }
         uint4 PSInspection(PixelInput input, uint primitiveId : SV_PrimitiveID, bool frontFace : SV_IsFrontFace) : SV_Target
         {

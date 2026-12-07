@@ -49,8 +49,15 @@ internal static class PsxV3PacketAttributes
     }
 
     // Original PS1 integer texel addresses have already been mapped to half-texel centres.
-    // UVs beyond the resolved rectangle may refer to adjacent VRAM page data.
-    internal static bool IsInsideTexture(Vector2 uv) => uv.X is > 0 and < 1 && uv.Y is > 0 and < 1;
+    // An address past the image draws the image again where the GPU texture window can repeat it: Spider-Man
+    // symblob.psx maps one 64-texel image from texel 15 to texel 79 around a closed surface. Past an image of
+    // any other size the address may refer to adjacent VRAM page data.
+    internal static bool IsAddressable(Vector2 uv, (int Width, int Height) image, bool repeatU, bool repeatV) =>
+        (uv.X is > 0 and < 1 || (repeatU && float.IsFinite(uv.X) && RepeatsInTextureWindow(image.Width))) &&
+        (uv.Y is > 0 and < 1 || (repeatV && float.IsFinite(uv.Y) && RepeatsInTextureWindow(image.Height)));
+
+    // The window masks texel addresses in steps of eight texels, up to the 256-texel page.
+    private static bool RepeatsInTextureWindow(int size) => size is 8 or 16 or 32 or 64 or 128 or 256;
 
     /// <summary>Recognizes complete opaque packet bytes and supported per-face flags without substituting portable colors.</summary>
     /// <param name="color">The original normalized packet color.</param>
@@ -76,7 +83,9 @@ internal static class PsxV3PacketAttributes
         }
         if (!face.IsGouraud)
         {
-            return face.Mode == (0x20 | (face.IsQuad ? 8 : 0) | (face.IsTextured ? 4 : 0));
+            var command = 0x20 | (face.IsQuad ? 8 : 0) | (face.IsTextured ? 4 : 0);
+            // The face flag decides semi-transparency; such a face may store its command with or without the ABE bit.
+            return face.Mode == command || (face.IsSemiTransparent && face.Mode == (command | 2));
         }
         // The fourth byte is the fourth RGBs index for Gouraud quads, not GPU raw-texture or ABE bits.
         return HasPaletteEntry(palette, face.R) && HasPaletteEntry(palette, face.G) &&
@@ -86,9 +95,13 @@ internal static class PsxV3PacketAttributes
     /// <summary>Validates the separately owned streams before native resource acquisition.</summary>
     /// <param name="primitive">The immutable corner and triangle domain.</param>
     /// <param name="textured">Whether its retained material binds an image.</param>
+    /// <param name="image">The bound image's size in texels; unused when untextured.</param>
+    /// <param name="repeatU">Whether the bound sampler repeats across the image's width.</param>
+    /// <param name="repeatV">Whether the bound sampler repeats across the image's height.</param>
     /// <param name="revision">The source revision declaring the expected packet attributes.</param>
     /// <param name="token">Cancels corner and triangle validation.</param>
-    internal static void Validate(ScenePrimitive primitive, bool textured, ushort revision, CancellationToken token)
+    internal static void Validate(ScenePrimitive primitive, bool textured, (int Width, int Height) image, bool repeatU,
+        bool repeatV, ushort revision, CancellationToken token)
     {
         if (primitive.Attributes.Count != 2 ||
             !HasLayout(primitive.Attributes[0], ColorSemanticFor(revision), 4, primitive.Vertices.Count) ||
@@ -101,8 +114,11 @@ internal static class PsxV3PacketAttributes
         for (var index = 0; index < primitive.Vertices.Count; index++)
         {
             token.ThrowIfCancellationRequested();
-            if (revision == 4 && textured && !IsInsideTexture(primitive.Vertices[index].TexCoord))
+            if (revision == 4 && textured &&
+                !IsAddressable(primitive.Vertices[index].TexCoord, image, repeatU, repeatV))
+            {
                 throw new InvalidDataException("PSX v4 packet UVs exceed the resolved texture rectangle.");
+            }
             if (!IsSupported(ReadColor(colors.GetTupleBytes(index)), ReadFlags(flags.GetTupleBytes(index)), textured))
             {
                 throw new InvalidDataException("The PS1 packet color or textured/Gouraud/valid declaration is unsupported.");

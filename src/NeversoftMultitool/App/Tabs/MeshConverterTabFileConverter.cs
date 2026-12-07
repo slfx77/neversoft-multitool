@@ -83,6 +83,7 @@ internal static class MeshConverterTabFileConverter
     /// <param name="skaterPngOnly">Use native capture only for qualified full-body skaters when rendering checked PNGs.</param>
     /// <param name="animateNdsSelection">Prepare the full DS player selection clip for playback or a timed capture.</param>
     /// <param name="preferNativePs2Level">Allows a source-rendered PS2 level in the Levels viewport.</param>
+    /// <param name="stillFrame">Admits PS1 colour pulses and texture wibbles at their stored state, for one picture.</param>
     /// <returns>Owned scene arrays and their original document, an encoded preview, or a native-only decline diagnostic.</returns>
     internal static MeshPreviewResult PreparePreview(MeshFileEntry entry,
         WorldzoneTimeOfDay worldzoneTimeOfDay = WorldzoneTimeOfDay.All,
@@ -94,7 +95,8 @@ internal static class MeshConverterTabFileConverter
         IReadOnlyList<(string Name, SkaAnimation Animation)>? skaAnimations = null,
         System.Numerics.Vector3? gbaInspectionLight = null,
         CancellationToken cancellationToken = default, Action<string, byte[]>? thps3SourceRead = null,
-        bool skaterPngOnly = false, bool animateNdsSelection = false, bool preferNativePs2Level = false)
+        bool skaterPngOnly = false, bool animateNdsSelection = false, bool preferNativePs2Level = false,
+        bool stillFrame = false)
     {
         if (entry.DhjLevel is { } handsetTrack)
         {
@@ -139,7 +141,7 @@ internal static class MeshConverterTabFileConverter
             };
         }
         if (preferNative && MeshNativePreviewPreparation.Prepare(entry, document, groups, skaterPngOnly,
-                gbaInspectionLight, out unsupportedReason, cancellationToken) is { } native)
+                gbaInspectionLight, out unsupportedReason, cancellationToken, stillFrame) is { } native)
         {
             return native;
         }
