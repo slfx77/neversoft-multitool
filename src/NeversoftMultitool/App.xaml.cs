@@ -32,6 +32,10 @@ public partial class App : Application
     /// which is what makes its Explore crossing measurable. Mirrors AweMultitool and OregonTrailViewer.</remarks>
     public static string? StartupSource { get; set; }
 
+    /// <summary>The viewer-timing request set by its command before the application starts, or null for the main window.</summary>
+    /// <remarks>Set in code from the parsed verb only; when present, launch opens the self-closing timing window.</remarks>
+    internal static ViewerTimingStartup? ViewerTiming { get; set; }
+
     public new static App Current => (App)Application.Current;
 
     public Window? MainWindow { get; private set; }
@@ -49,6 +53,24 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        if (ViewerTiming is { } timing)
+        {
+            // The timing window replaces the main window; it closes itself and exits the application.
+            try
+            {
+                MainWindow = new ViewerTimingWindow(timing);
+                MainWindow.Activate();
+            }
+            catch (Exception ex)
+            {
+                // No dialog and no lingering window: record the cause for the command and end the application.
+                timing.Fail(ex);
+                Exit();
+            }
+
+            return;
+        }
+
         try
         {
             Console.WriteLine("[NeversoftMultitool] Creating main window...");

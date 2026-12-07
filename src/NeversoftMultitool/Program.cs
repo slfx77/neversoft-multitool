@@ -81,6 +81,9 @@ public static class Program
         StrCommand.Create,
         MeshCommand.Create,
         MeshRenderCommand.Create,
+#if WINDOWS_GUI
+        ViewerTimingCommand.Create,
+#endif
         ActorThumbnailsCommand.Create,
         PsxMeshCommand.Create,
         NgageSceneCommand.Create,

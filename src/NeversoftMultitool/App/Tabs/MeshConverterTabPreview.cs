@@ -1,11 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Numerics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using NeversoftMultitool.Core.Formats.Mesh.Nds;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Rendering;
 using Slfx77.Multitool.Core.Browsing;
@@ -17,6 +15,7 @@ using Slfx77.Multitool.WinUI.Direct3D12;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using Slfx77.Multitool.WinUI.Workflows;
 using Windows.ApplicationModel.DataTransfer;
+using SceneAnimationTimeline = Slfx77.Multitool.Core.Models.SceneAnimationTimeline;
 
 namespace NeversoftMultitool;
 
@@ -764,19 +763,19 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     /// <summary>Preserves animated-preview autoplay only after the exact native scene is adopted and active.</summary>
     /// <param name="view">The just-adopted native model view owned by the existing presenter.</param>
     /// <param name="scene">The exact normalized document whose first clip was already sampled by the presenter.</param>
+    /// <param name="timeline">The unrestricted clock for a scene with independent material cycles.</param>
     /// <exception cref="InvalidOperationException">The native view rejects the original selected clip's playback.</exception>
     /// <remarks>Static previews remain unchanged. The existing native clock and transport own looping and seeking;
     /// hidden panes do not start playback and source replacement retains the presenter's existing retirement path.</remarks>
-    private void StartNativeAnimation(NativeSceneView view, Slfx77.Multitool.Core.Models.ModelDocument scene)
+    private void StartNativeAnimation(NativeSceneView view, Slfx77.Multitool.Core.Models.ModelDocument scene,
+        SceneAnimationTimeline? timeline)
     {
-        if (!_active || scene.Animations.Count == 0 || scene.Animations[0].DurationSeconds is not { } duration || duration <= 0)
+        if (!_active)
         {
             return;
         }
-        if (!view.Play(0, duration, loop: scene.SourceFormat != "Zodiac"))
-        {
-            throw view.Snapshot.Failure ?? new InvalidOperationException("Native animation playback was rejected.");
-        }
+
+        MeshNativeScenePresentation.StartAnimation(view, scene, timeline);
     }
 
     /// <summary>Copies mutable options before the worker observes them.</summary>
@@ -894,35 +893,22 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                             RequireCurrent(request, token);
                             _nativeHost!.Visibility = Visibility.Visible;
                             _viewer.Visibility = Visibility.Collapsed;
+                            var timeline = MeshNativeScenePresentation.CreateTimeline(scene, token);
                             var shown = await _native.TryShowAsync(_ => Task.FromResult<NativeScenePresentation?>(
-                                new NativeScenePresentation(scene, result, (bounds, aspect) => Frame(bounds, aspect, result))
-                                {
-                                    DrawRouteFactory = result.InspectionDrawRoute(),
-                                    ApplicationTextures = result.ApplicationTextures,
-                                    ColorDomain = result.ColorDomain,
-                                    DisplayBlends = result.DisplayBlends,
-                                    InitialLightDirection = result.OpeningSkaterCamera is { } opening
-                                        ? MeshPreviewLighting.FromCamera(camera?.Camera.Pose ?? opening)
-                                        : result.HasRosterPose || DffPs2SkinSceneAdapter.UsesNativeRoute(scene)
-                                            ? MeshPreviewLighting.SkaterKey : null,
-                                    MapCoordinates = result.SourceDocument is { } original
-                                        ? NativeSceneMapAdapter.Create(original.SourceKind, scene, scene.DefaultSceneIndex)
-                                        : null
-                                }), snapshot,
-                                preserveCamera, result.SourceDocument?.SourceKind is ModelSourceKind.GbaLevel or ModelSourceKind.NdsLevel
-                                    ? (float?)request.WalkEyeHeight : null, camera, request.Status, request.Lifetime.Token);
+                                    MeshNativeScenePresentation.Create(scene, result, timeline, camera)), snapshot,
+                                preserveCamera, MeshNativeScenePresentation.WalkEyeHeight(result, request.WalkEyeHeight),
+                                camera, request.Status, request.Lifetime.Token);
                             RequireCurrent(request, token);
                             if (!shown)
                             {
                                 throw _nativeHost.View.Snapshot.Failure ??
                                     new InvalidOperationException("Native scene adoption was rejected.");
                             }
-                            if (result.HasShopIdle && !_nativeHost.View.Seek(0, 0f, token))
-                                throw new InvalidOperationException("The skate shop idle could not be presented.");
+                            MeshNativeScenePresentation.SeekShopIdle(_nativeHost.View, result, token);
                             request.NativeShown = true;
                             _nativeHost.View.SetWireframe(_wireframe);
                             _native.SetPresentationActive(_active);
-                            if (!result.HasNdsSelectionAnimation) StartNativeAnimation(_nativeHost.View, scene);
+                            if (!result.HasNdsSelectionAnimation) StartNativeAnimation(_nativeHost.View, scene, timeline);
                         }
                         catch (Exception error) when (error is not OperationCanceledException && IsCurrent(request))
                         {
@@ -1034,35 +1020,6 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         _world.View.SetWireframe(_wireframe);
         _world.SetPresentationActive(_active);
         return true;
-    }
-
-    /// <summary>Uses shared finite framing with explicit NMT model-view orientation and navigation bounds.</summary>
-    private static CameraNavigationState Frame(Bounds3 bounds, float aspect, MeshPreviewResult result)
-    {
-        var source = result.SourceDocument?.NativeSource;
-        var focus = result.OpeningSkaterBounds ?? result.ParkFocus ?? (source as NdsLevelNativeSource)?.ParkBounds ?? bounds;
-        var eye = result.OpeningSkaterCamera is { } opening ? -opening.Forward :
-            source is GbaLevelNativeSource or GbaDhjCourseNativeSource or NdsLevelNativeSource ||
-            result.SharedScene?.SourceFormat is Thug2XbxParkSceneAdapter.SourceFormat or Thps4PcParkSceneAdapter.SourceFormat or
-                ThawXenParkSceneAdapter.SourceFormat or P8Ps3ParkSceneAdapter.SourceFormat or
-                P8XenParkSceneAdapter.SourceFormat or ProvingGroundXenParkSceneAdapter.SourceFormat ? Vector3.One :
-            result.FacesPositiveZ ? new Vector3(-0.45f, 0.28f, 0.85f) : new Vector3(0.45f, 0.28f, -0.85f);
-        var frame = CameraFraming.Perspective(focus, eye, Vector3.UnitY,
-            MathF.PI / 3, aspect, minimumRadius: 0.01);
-        var radius = Math.Max(focus.Radius, 0.01);
-        var distance = Vector3.Distance(frame.Pose.Position, focus.Center);
-        var maximumDistance = Math.Max(distance * 20d, Math.Max(bounds.Radius, radius) * 40d);
-        var lens = CameraLens.Perspective(frame.Lens.VerticalExtent, (float)(radius * 0.001),
-            (float)(maximumDistance + radius * 2));
-        if (result.Project8Park?.OpeningCamera(aspect, 10) is { } inside)
-        {
-            var pivot = inside.Pose.Position + inside.Pose.Forward * (float)radius;
-            return new CameraNavigationState(inside.Pose.Position, pivot, Vector3.UnitY, inside.Lens,
-                new CameraNavigationLimits(radius * 0.01, maximumDistance, (float)(radius * 0.01), (float)(radius * 40)));
-        }
-        return new CameraNavigationState(frame.Pose.Position, focus.Center, Vector3.UnitY, lens,
-            new CameraNavigationLimits(radius * 0.01, maximumDistance,
-                (float)(radius * 0.01), (float)(radius * 40)));
     }
 
     /// <summary>Encodes only on compatibility demand and submits under the same source and request authority.</summary>
@@ -1464,14 +1421,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     {
         try
         {
-            var result = prepare(token);
-            var gbaPortrait = result.GbaPortrait;
-            if (result.OpeningSkaterCamera is null && result.SharedScene is { } scene &&
-                (result.HasRosterPose || request.Entry.IsThps3Skater || gbaPortrait is not null ||
-                    DffPs2SkinSceneAdapter.CanCaptureIdleThumbnail(scene)) &&
-                MeshGuiRenderPolicy.GetOpeningSkaterCamera(scene, token, gbaPortrait, out var bodyBounds) is { } camera)
-                return result with { OpeningSkaterCamera = camera, OpeningSkaterBounds = bodyBounds };
-            return result;
+            return MeshNativeScenePresentation.WithOpeningCamera(request.Entry, prepare(token), token);
         }
         catch (Exception error)
         {
