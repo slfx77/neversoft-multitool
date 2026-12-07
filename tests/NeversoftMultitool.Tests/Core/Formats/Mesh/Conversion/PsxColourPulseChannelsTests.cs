@@ -13,7 +13,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 ///     viewer packet keys keep the hue and the blend equation does the rest; the portable keys keep the reduced
 ///     stand-in. Frame 0 of a pulse must be the picture of a corner that stores the same colour and does not pulse.
 ///     A PS1 packet channel is checked with the engine's byte rounding; a v6 channel, which has no packet, with the
-///     continuous lerp its consumers draw, within the one display-domain byte its stored colour can resolve.
+///     display-domain lerp its consumers draw (Spider-Man PC lerps the key bytes, SpideyPC.exe 0x00476790), within
+///     the one display-domain byte its stored colour can resolve.
 /// </summary>
 public sealed class PsxColourPulseChannelsTests
 {
@@ -133,10 +134,10 @@ public sealed class PsxColourPulseChannelsTests
     }
 
     /// <summary>
-    ///     A v6 file emits no packet, so its packet keys are the linear portable keys, and the viewer, the native
-    ///     pulse and the shader draw them with a continuous lerp of Time / Interval. The corner stores the engine's
-    ///     byte bake, linearized. Here that byte is under one display byte from the drawn lerp but more than 1e-3
-    ///     from it in linear values, which used to leave the corner static; the pulse binds.
+    ///     A v6 file emits no packet, so its packet keys are the linear portable keys, and every consumer draws them
+    ///     in the display domain with a continuous lerp of Time / Interval. The corner stores the engine's byte
+    ///     bake, linearized. Here that byte is under one display byte from the drawn lerp but more than 1e-3 from it
+    ///     in linear values, which used to leave the corner static; the pulse binds.
     /// </summary>
     [Fact]
     public void V6MidIntervalStart_BindsWhenTheStoredByteIsWithinOneByteOfTheDrawnLerp()
@@ -145,7 +146,7 @@ public sealed class PsxColourPulseChannelsTests
         var stored = file.GouraudPalette![PulsedIndex];
         Assert.Equal(new Vector4(196f / 255f, 163f / 255f, 116f / 255f, 1f), stored);
         var exported = Linear(stored);
-        var drawn = Vector4.Lerp(LinearKey(NarrowFrom), LinearKey(NarrowTo), 1f / 3f);
+        var drawn = ByteLerp(NarrowFrom, NarrowTo, 1f / 3f);
         Assert.True(MaxComponentGap(exported, drawn) > 2e-3f);
         Assert.True(MaxComponentGap(Display(exported), Display(drawn)) < 1f / 255f);
         var channels = new PsxColourPulseChannels();
@@ -153,25 +154,46 @@ public sealed class PsxColourPulseChannelsTests
         Assert.Equal(1, ResolveOpaque(channels, file, emitPacket: false, exported));
 
         var channel = Assert.Single(channels.Channels);
+        Assert.True(channel.PortableDisplayInterpolation);
         Assert.True(channel.PacketKeys.SequenceEqual(channel.PortableKeys));
-        AssertNear(drawn, DrawnFrameZero(channel));
+        AssertNear(drawn, DrawnFrameZero(channel), 1e-5f);
     }
 
     /// <summary>
-    ///     The corner stores the engine's byte (170, 0, 84), within a byte of the (170, 0, 85) Spider-Man PC
-    ///     computes from the key bytes. The consumers lerp the linear keys instead, so their frame 0 is about 43
-    ///     and 72 display bytes brighter: it really differs from the static colour, by far more than the byte that
-    ///     colour can resolve, and the corner stays static.
+    ///     Spider-Man PC lerps the key bytes to (170, 0, 85) at a third of the way from red to blue; the engine's
+    ///     integer weight bakes (170, 0, 84). The consumers draw the byte lerp, so a corner storing either binds:
+    ///     the colour the game computes and the byte below it. (Lerping the linear keys instead drew frame 0 about
+    ///     43 and 72 display bytes brighter and left the corner static.)
+    /// </summary>
+    [Theory]
+    [InlineData(84)]
+    [InlineData(85)]
+    public void V6StoredByte_BindsAtTheGamesByteLerp(byte storedBlue)
+    {
+        var stored = new Vector4(170f / 255f, 0f, storedBlue / 255f, 1f);
+        var file = PulsedFile([ThirdRed, ThirdBlue], accumulator: 1, stored: stored, version: 6);
+        Assert.Equal(new Vector3(170f, 0f, 84f), PsxColourPulseEvaluator.Evaluate([ThirdRed, ThirdBlue], 0, 1));
+        var exported = Linear(stored);
+        var drawn = ByteLerp(ThirdRed, ThirdBlue, 1f / 3f);
+        Assert.True(MaxComponentGap(Display(drawn), new Vector4(170f / 255f, 0f, 85f / 255f, 1f)) < 1e-5f);
+        var channels = new PsxColourPulseChannels();
+
+        Assert.Equal(1, ResolveOpaque(channels, file, emitPacket: false, exported));
+
+        AssertNear(drawn, DrawnFrameZero(Assert.Single(channels.Channels)), 1e-5f);
+    }
+
+    /// <summary>
+    ///     A corner whose stored byte is two display bytes from the byte lerp is not the colour this pulse shows at
+    ///     frame 0, and it stays static.
     /// </summary>
     [Fact]
-    public void V6StoredByte_IsDeclinedWhenTheDrawnLerpIsMoreThanOneByteOff()
+    public void V6StoredByte_IsDeclinedWhenMoreThanOneDisplayByteFromTheByteLerp()
     {
-        var file = PulsedFile([ThirdRed, ThirdBlue], accumulator: 1, version: 6);
-        var stored = file.GouraudPalette![PulsedIndex];
-        Assert.Equal(new Vector4(170f / 255f, 0f, 84f / 255f, 1f), stored);
+        var stored = new Vector4(170f / 255f, 0f, 87f / 255f, 1f);
+        var file = PulsedFile([ThirdRed, ThirdBlue], accumulator: 1, stored: stored, version: 6);
         var exported = Linear(stored);
-        var drawn = Vector4.Lerp(LinearKey(ThirdRed), LinearKey(ThirdBlue), 1f / 3f);
-        Assert.True(MaxComponentGap(Display(exported), Display(drawn)) > 40f / 255f);
+        Assert.True(MaxComponentGap(Display(exported), Display(ByteLerp(ThirdRed, ThirdBlue, 1f / 3f))) > 1.9f / 255f);
         var channels = new PsxColourPulseChannels();
 
         Assert.Equal(0, ResolveOpaque(channels, file, emitPacket: false, exported));
@@ -194,8 +216,9 @@ public sealed class PsxColourPulseChannelsTests
         Assert.Equal(1, ResolveOpaque(channels, file, emitPacket: true, stored));
 
         var channel = Assert.Single(channels.Channels);
+        Assert.False(channel.PortableDisplayInterpolation);
         AssertNear(stored, FrameZero(channel));
-        Assert.True(MaxComponentGap(stored, DrawnFrameZero(channel)) > 2e-3f);
+        Assert.True(MaxComponentGap(stored, ContinuousPacketLerp(channel)) > 2e-3f);
         var twoBytesOff = stored + new Vector4(0f, 0f, 2f / 255f, 0f);
         Assert.Equal(0, ResolveOpaque(new PsxColourPulseChannels(), file, emitPacket: true, twoBytesOff));
     }
@@ -364,13 +387,18 @@ public sealed class PsxColourPulseChannelsTests
             ps1TexturedModulation: false, untexturedStandIn: false, exportedColor: exported);
     }
 
-    /// <summary>A pulse key in the linear portable domain, as a v6 channel publishes it.</summary>
-    private static Vector4 LinearKey(PsxColourPulseKey key)
+    /// <summary>
+    ///     The game's colour <paramref name="amount" /> of the way between two keys before its gamma table: a lerp
+    ///     of the key bytes (continuous here), linearized as the writer linearizes a stored byte.
+    /// </summary>
+    private static Vector4 ByteLerp(PsxColourPulseKey from, PsxColourPulseKey to, float amount)
     {
-        return Vector4.Clamp(
-            PsxGeometryHelpers.DisplayRgbToLinear(new Vector4(key.R / 255f, key.G / 255f, key.B / 255f, 1f)),
-            Vector4.Zero,
-            Vector4.One);
+        var bytes = new Vector4(
+            from.R + (to.R - from.R) * amount,
+            from.G + (to.G - from.G) * amount,
+            from.B + (to.B - from.B) * amount,
+            255f);
+        return Linear(bytes / 255f);
     }
 
     /// <summary>
@@ -393,8 +421,23 @@ public sealed class PsxColourPulseChannelsTests
         return value <= 0.0031308f ? value * 12.92f : 1.055f * MathF.Pow(value, 1f / 2.4f) - 0.055f;
     }
 
-    /// <summary>The frame 0 a v6 consumer draws: the engine's key walk, then a continuous lerp of Time / Interval.</summary>
+    /// <summary>
+    ///     The frame 0 a v6 consumer draws: the engine's key walk, then the portable keys encoded back to display
+    ///     colours, a continuous lerp of Time / Interval there, and the result linearized.
+    /// </summary>
     private static Vector4 DrawnFrameZero(ModelColourPulseChannel channel)
+    {
+        var playhead = PsxColourPulseEvaluator.Locate(
+            channel.Intervals, channel.InitialKeyIndex, channel.InitialAccumulator);
+        var fraction = playhead.Interval == 0 ? 0f : playhead.Time / (float)playhead.Interval;
+        return Linear(Vector4.Lerp(
+            Display(channel.PortableKeys[playhead.KeyIndex]),
+            Display(channel.PortableKeys[playhead.NextKeyIndex]),
+            fraction));
+    }
+
+    /// <summary>A continuous lerp of Time / Interval between the packet keys, without the engine's byte rounding.</summary>
+    private static Vector4 ContinuousPacketLerp(ModelColourPulseChannel channel)
     {
         var playhead = PsxColourPulseEvaluator.Locate(
             channel.Intervals, channel.InitialKeyIndex, channel.InitialAccumulator);
@@ -439,10 +482,10 @@ public sealed class PsxColourPulseChannelsTests
             playhead.Weight);
     }
 
-    private static void AssertNear(Vector4 expected, Vector4 actual)
+    private static void AssertNear(Vector4 expected, Vector4 actual, float tolerance = Tolerance)
     {
         Assert.True(
-            Vector4.Distance(expected, actual) < Tolerance,
+            Vector4.Distance(expected, actual) < tolerance,
             $"Expected {expected}, got {actual}.");
     }
 

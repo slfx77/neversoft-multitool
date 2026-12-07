@@ -11,14 +11,17 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 ///     Runs every version-6 colour pulse of the Spider-Man ports that starts between two keys through the channel
 ///     table the level writer uses, with the colour the writer exports for a Gouraud corner that is neither
 ///     engine-lit nor an untextured semi-transparent stand-in: the engine's byte bake, linearized. The consumers draw
-///     frame 0 as a continuous lerp of the linear keys. Where the stored byte is within one display byte of that
-///     frame 0, the corner must animate; where it is more than two display bytes off, it must stay static.
+///     frame 0 as the game does, a lerp of the key bytes (SpideyPC.exe 0x00476790), here continuous and linearized.
+///     The stored byte is that lerp rounded down with the engine's integer weight, so it is always within one display
+///     byte of the drawn frame 0 (plus the 1e-3 the channel table allows for that weight and float noise), and every
+///     such corner must animate.
 /// </summary>
 public sealed class PsxV6ColourPulseCorpusTests(TestPaths paths)
 {
     private const ushort PortVersion = 6;
-    private const float OneDisplayByte = 1f / 255f;
-    private const float TwoDisplayBytes = 2f / 255f;
+
+    /// <summary>The channel table's display-domain allowance: one byte, plus 1e-3.</summary>
+    private const float BindTolerance = 1f / 255f + 1e-3f;
 
     /// <summary>
     ///     No v6 pulse may stay static merely because its stored colour is a whole byte of the colour table.
@@ -27,7 +30,7 @@ public sealed class PsxV6ColourPulseCorpusTests(TestPaths paths)
     [CorpusTheory]
     [InlineData("Spider-Man (2001-8-20, PC - Final)")]
     [InlineData("Spider-Man (2001-1-16, DC - Prototype)")]
-    public void MidIntervalPulse_AnimatesWhenTheStoredByteIsWithinOneDisplayByteOfTheDrawnFrameZero(string build)
+    public void EveryMidIntervalPulse_AnimatesWithTheDisplayDomainLerp(string build)
     {
         var files = paths.FindSampleFiles(build, "*.psx")
             .Where(static path => Path.GetExtension(path).Equals(".psx", StringComparison.OrdinalIgnoreCase))
@@ -35,8 +38,7 @@ public sealed class PsxV6ColourPulseCorpusTests(TestPaths paths)
             .ToArray();
         Assert.SkipWhen(files.Length == 0, $"{build} .psx files are not available.");
 
-        var within = 0;
-        var beyond = 0;
+        var visited = 0;
         var failures = new List<string>();
         foreach (var path in files)
         {
@@ -97,33 +99,26 @@ public sealed class PsxV6ColourPulseCorpusTests(TestPaths paths)
                         var channel = channels.Resolve(
                             file, face, index, usesDisplayRgb: true, emitPacket: false,
                             ps1TexturedModulation: false, untexturedStandIn: false, exportedColor: exported);
-                        if (gap <= OneDisplayByte)
+                        visited++;
+                        if (gap > BindTolerance)
                         {
-                            within++;
-                            if (channel == 0)
-                            {
-                                failures.Add($"{Path.GetFileName(path)} index {index}: stored byte is " +
-                                             $"{gap * 255f:F3} display bytes from the drawn frame 0, but static");
-                            }
+                            failures.Add($"{Path.GetFileName(path)} index {index}: stored byte is " +
+                                         $"{gap * 255f:F3} display bytes from the game's byte lerp");
                         }
-                        else if (gap > TwoDisplayBytes)
+                        else if (channel == 0)
                         {
-                            beyond++;
-                            if (channel != 0)
-                            {
-                                failures.Add($"{Path.GetFileName(path)} index {index}: drawn frame 0 is " +
-                                             $"{gap * 255f:F3} display bytes from the stored byte, but animated");
-                            }
+                            failures.Add($"{Path.GetFileName(path)} index {index}: stored byte is " +
+                                         $"{gap * 255f:F3} display bytes from the drawn frame 0, but static");
                         }
                     }
                 }
             }
         }
 
-        Assert.True(within > 0, $"{build} has no mid-interval v6 pulse within one byte of its stored colour.");
+        Assert.True(visited > 0, $"{build} has no mid-interval v6 pulse.");
         Assert.True(
             failures.Count == 0,
-            $"{failures.Count} of {within + beyond} corners:\n" + string.Join("\n", failures.Take(15)));
+            $"{failures.Count} of {visited} corners:\n" + string.Join("\n", failures.Take(15)));
     }
 
     /// <summary>The palette index of each corner the writer emits for <paramref name="face" />.</summary>
@@ -139,8 +134,9 @@ public sealed class PsxV6ColourPulseCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    ///     Frame 0 as the consumers draw a v6 pulse: the engine's key walk, then a continuous lerp of
-    ///     <c>Time / Interval</c> between the linear keys. False when the pulse starts on a key.
+    ///     Frame 0 as the game draws a v6 pulse before its gamma table: the engine's key walk, then a lerp of the key
+    ///     bytes by <c>Time / Interval</c> (here continuous, where SpideyPC.exe 0x00476790 truncates), linearized as
+    ///     the writer linearizes a stored byte. False when the pulse starts on a key.
     /// </summary>
     private static bool TryDrawnFrameZero(PsxColourPulse pulse, out Vector4 drawn)
     {
@@ -157,20 +153,16 @@ public sealed class PsxV6ColourPulseCorpusTests(TestPaths paths)
             return false;
         }
 
-        drawn = Vector4.Lerp(
-            LinearKey(pulse.Keys[playhead.KeyIndex]),
-            LinearKey(pulse.Keys[playhead.NextKeyIndex]),
-            playhead.Time / (float)playhead.Interval);
+        var from = pulse.Keys[playhead.KeyIndex];
+        var to = pulse.Keys[playhead.NextKeyIndex];
+        var amount = playhead.Time / (float)playhead.Interval;
+        var bytes = new Vector4(
+            from.R + (to.R - from.R) * amount,
+            from.G + (to.G - from.G) * amount,
+            from.B + (to.B - from.B) * amount,
+            255f);
+        drawn = PsxGeometryHelpers.DisplayRgbToLinear(bytes / 255f);
         return true;
-    }
-
-    /// <summary>A pulse key as a v6 channel publishes it: linear and clamped to the normalized carrier.</summary>
-    private static Vector4 LinearKey(PsxColourPulseKey key)
-    {
-        return Vector4.Clamp(
-            PsxGeometryHelpers.DisplayRgbToLinear(new Vector4(key.R / 255f, key.G / 255f, key.B / 255f, 1f)),
-            Vector4.Zero,
-            Vector4.One);
     }
 
     /// <summary>The largest RGB difference of two linear colours, measured after the sRGB encode.</summary>

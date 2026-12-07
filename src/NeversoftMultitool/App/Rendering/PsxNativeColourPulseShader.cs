@@ -3,10 +3,28 @@
 namespace NeversoftMultitool.Rendering;
 
 /// <summary>Samples the immutable prepared v6 pulse table at the host's bounded presentation frame.</summary>
+/// <remarks>
+/// The keys are linear and are lerped as the display colours they were linearized from, then linearized again, as
+/// PsxNativeColourPulse.Sample and every other consumer of a v6 channel do: Spider-Man PC lerps the key bytes before
+/// its gamma table (SpideyPC.exe 0x00476790). The helpers carry their own names because this text is compiled ahead
+/// of the scene shader, which declares ToDisplay and ToLinear itself.
+/// </remarks>
 internal static class PsxNativeColourPulseShader
 {
     internal const string Source = """
         ByteAddressBuffer PulseTable : register(t1);
+        // The sRGB encode that undoes the writer's DisplayRgbToLinear.
+        float PulseToDisplay(float value)
+        {
+            value = max(value, 0.0);
+            return value <= 0.0031308 ? value * 12.92 : 1.055 * pow(value, 1.0 / 2.4) - 0.055;
+        }
+        // The writer's DisplayRgbToLinear for one component.
+        float PulseToLinear(float value)
+        {
+            value = max(value, 0.0);
+            return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4);
+        }
         float4 SamplePulse(float4 original, uint code, uint frame)
         {
             if (code == 0u) return original;
@@ -32,7 +50,12 @@ internal static class PsxNativeColourPulseShader
             float amount = interval == 0u ? 0.0 : (float)time / (float)interval;
             float4 first = asfloat(PulseTable.Load4(offset + key * 20u));
             float4 second = asfloat(PulseTable.Load4(offset + ((key + 1u) % count) * 20u));
-            return lerp(first, second, amount);
+            // The game lerps the key bytes, so the lerp runs on the display colours the keys came from.
+            float3 firstDisplay = float3(PulseToDisplay(first.r), PulseToDisplay(first.g), PulseToDisplay(first.b));
+            float3 secondDisplay = float3(PulseToDisplay(second.r), PulseToDisplay(second.g), PulseToDisplay(second.b));
+            float3 mixed = lerp(firstDisplay, secondDisplay, amount);
+            return float4(PulseToLinear(mixed.r), PulseToLinear(mixed.g), PulseToLinear(mixed.b),
+                lerp(first.a, second.a, amount));
         }
         """;
 }

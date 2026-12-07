@@ -516,7 +516,10 @@ public sealed class GltfModelExporter : IModelExporter
                 ["portableKeys"] = portable,
                 ["intervals"] = intervals,
                 ["keyIndex"] = (float)channel.InitialKeyIndex,
-                ["accumulator"] = (float)channel.InitialAccumulator
+                ["accumulator"] = (float)channel.InitialAccumulator,
+                // True for a v6 channel: the viewer lerps its portable keys in
+                // the display domain (ModelColourPulseChannel.InterpolatePortable).
+                ["portableDisplayInterpolation"] = channel.PortableDisplayInterpolation
             });
         }
 
