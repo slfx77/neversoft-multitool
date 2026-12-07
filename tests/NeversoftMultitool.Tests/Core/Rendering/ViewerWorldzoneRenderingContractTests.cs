@@ -127,7 +127,7 @@ public sealed class ViewerWorldzoneRenderingContractTests
         // the sky scene after its blend pass — both before applyWireframe.
         var psxGate = viewer.IndexOf("configurePsxGpuVertexColors(modelRoot,", StringComparison.Ordinal);
         var model = viewer.IndexOf("applyMaskCutoutStability(modelRoot);", StringComparison.Ordinal);
-        var skyBlend = viewer.IndexOf("applyNativeMaterialBlending(skySceneRoot);", StringComparison.Ordinal);
+        var skyBlend = viewer.IndexOf("applyNativeMaterialProperties(skySceneRoot);", StringComparison.Ordinal);
         var sky = viewer.IndexOf("applyMaskCutoutStability(skySceneRoot);", StringComparison.Ordinal);
         // The load-chain wireframe call, not the definition-area one.
         var wireframe = viewer.IndexOf("applyWireframe();", Math.Max(sky, 0), StringComparison.Ordinal);
