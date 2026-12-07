@@ -248,6 +248,8 @@
                            loc:LiveText.Keys="Text=UI.DisplaySettings;AutomationProperties.Name=UI.DisplaySettings" />
           <SelectorBarItem x:Name="ExportPanelItem" AutomationProperties.AutomationId="ExportPanelItem"
                            loc:LiveText.Keys="Text=UI.BatchExport;AutomationProperties.Name=UI.BatchExport" />
+          <SelectorBarItem x:Name="RenderPanelItem" AutomationProperties.AutomationId="RenderPanelItem"
+                           loc:LiveText.Keys="Text=UI.Render;AutomationProperties.Name=UI.Render" />
         </layout:ResponsiveSelectorBar>
       </layout:BrowserWorkspace.InspectorHeader>
       <layout:BrowserWorkspace.InspectorContent>
@@ -617,10 +619,20 @@
                 HorizontalAlignment="Stretch"
                 Click="CancelButton_Click"
                 Visibility="Collapsed"  loc:LiveText.Keys="Content=UI.Cancel" />
+            </StackPanel>
+          </ScrollViewer>
 
-              <TextBlock
-                         FontWeight="SemiBold"
-                         Margin="0,8,0,0"  loc:LiveText.Keys="Text=UI.Render" />
+          <!-- Render pane: the displayed view first, then the headless renders with their settings. -->
+          <ScrollViewer x:Name="RenderPane"
+                        VerticalScrollBarVisibility="Auto"
+                        Visibility="Collapsed">
+            <StackPanel Padding="8,4,8,8"
+                        Spacing="8">
+              <ContentPresenter x:Name="NativeCaptureHost"
+                                MinWidth="0"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
+                                AutomationProperties.AutomationId="Models.Render.SaveImage" />
               <TextBlock
                 Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                 FontSize="12"
