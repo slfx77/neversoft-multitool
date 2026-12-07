@@ -252,6 +252,17 @@ internal static class MeshNativePreviewPreparation
                 return skater;
             }
         }
+        // One picture of any other PS1 character shows it at rest; the Models viewer keeps its animated presentation.
+        else if (stillFrame && !skaterPngOnly && PsxCharacterPreview.IsCandidate(entry) &&
+            MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } characterIdentity)
+        {
+            var character = PsxCharacterPreview.PrepareRest(document, characterIdentity, entry.FormatDisplay,
+                out unsupportedReason, cancellationToken);
+            if (character is not null)
+            {
+                return character;
+            }
+        }
         // One picture of a PS1 level file draws through the same route; the Levels viewer keeps its own presentation.
         else if (!skaterPngOnly && (!entry.IsLevelContent || stillFrame) && document.SourceKind == ModelSourceKind.Psx &&
             MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } psxIdentity)

@@ -72,11 +72,15 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
         ApplicationTextures = applicationTextures ??
             (ReferenceEquals(document, preparedPreview?.SharedScene) ? preparedPreview?.ApplicationTextures : null);
         DisplayBlends = preparedPreview?.DisplayBlends;
+        // Only an opaque capture needs the matte; a transparent one already carries its coverage.
         MatteStillPictures = preparedPreview is { MatteStillPictures: true } && !useSourceCoordinates &&
-            ReferenceEquals(document, preparedPreview.SharedScene) && colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque;
+            ReferenceEquals(document, preparedPreview.SharedScene) &&
+            (colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque || preparedPreview.DisplayBlends is not null);
         ParkFocus = preparedPreview?.ParkFocus;
         Project8Park = preparedPreview?.Project8Park;
+        OpeningParkCamera = preparedPreview?.OpeningParkCamera;
         HasPsxCharacterSelectPose = preparedPreview is { HasPsxCharacterSelectPose: true } && preparedPreview.CanCaptureRosterPose(document, state);
+        HasPsxRestCharacter = preparedPreview is { HasPsxRestCharacter: true } && ReferenceEquals(document, preparedPreview.SharedScene);
         _inputs = new MediaInputOwner(acquireSourceLease() ??
             throw new InvalidOperationException("The original PNG capture source supplied no lease."));
     }
@@ -105,7 +109,11 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
     /// <summary>Gets the original park subject used to frame each requested capture angle.</summary>
     internal Bounds3? ParkFocus { get; }
     internal PspProject8ParkFocus? Project8Park { get; }
+    internal CameraFrame? OpeningParkCamera { get; }
     internal bool HasPsxCharacterSelectPose { get; }
+
+    /// <summary>Gets whether this is a PlayStation character pictured at rest, whose materials keep their packet gain.</summary>
+    internal bool HasPsxRestCharacter { get; }
     /// <summary>Original cartridge face points measured on the captured full-body pose.</summary>
     internal GbaSkaterPortrait? GbaPortrait { get; init; }
     internal NdsSkaterPortrait? NdsPortrait { get; init; }

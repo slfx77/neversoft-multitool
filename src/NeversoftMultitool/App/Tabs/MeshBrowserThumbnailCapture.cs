@@ -16,8 +16,6 @@ namespace NeversoftMultitool;
 /// <summary>Prepares native thumbnail inputs and camera requests under the producer's retained outer ownership.</summary>
 internal static class MeshBrowserThumbnailCapture
 {
-    private const long Mebibyte = 1024L * 1024;
-
     internal delegate bool TryFramePortrait(ScenePoseWorkspace pose, Bounds3 bounds, float aspect,
         out CameraFrame? frame, CancellationToken token);
 
@@ -141,10 +139,12 @@ internal static class MeshBrowserThumbnailCapture
     {
         CameraFrame? skaterFrame = null;
         var portrait = framePortrait is not null;
-        var appearance = new NativeSceneAppearance(new CameraPose(new(0, 0, -5), Vector3.UnitZ, Vector3.UnitY),
-            CameraLens.Orthographic(2, .01f, 100), background ?? new Vector3(portrait ? .15f : .04f),
-            portrait ? MeshPreviewLighting.SkaterKey : Vector3.UnitY,
-            portrait ? MeshPreviewLighting.KeyIntensity : 1, portrait ? MeshPreviewLighting.Fill : Vector3.One);
+        // Camera, light, background and limits come from the tile style every application shares.
+        var subject = levelOverview || ndsLevel is not null ? NativeSceneThumbnailSubject.Level
+            : portrait ? NativeSceneThumbnailSubject.Character : NativeSceneThumbnailSubject.Object;
+        // These sources are neutral at 128, so a figure keeps the style's light direction at their own intensities.
+        var appearance = NativeSceneThumbnailStyle.Appearance(subject, Vector3.UnitZ, Vector3.UnitY, background,
+            MeshPreviewLighting.KeyIntensity, MeshPreviewLighting.Fill);
         Func<ScenePoseWorkspace, CancellationToken, Bounds3?>? measureBounds = null;
         if (ndsLevel?.ParkBounds is { } park)
         {
@@ -189,20 +189,16 @@ internal static class MeshBrowserThumbnailCapture
                 {
                     return courseOpening.Create(bounds, aspect);
                 }
-                if (levelOverview || ndsLevel is not null)
-                {
-                    return CameraFraming.Orthographic(bounds, Vector3.One, Vector3.UnitY, aspect, .01);
-                }
-                return skaterFrame ?? PortraitFraming.Create(bounds, front, Vector3.UnitY, aspect, .01, region: null,
-                    orientation: portrait ? PortraitFramingOrientation.CharacterFacingRight : PortraitFramingOrientation.ObjectFrontLowerLeft);
+                return subject == NativeSceneThumbnailSubject.Level || skaterFrame is null
+                    ? NativeSceneThumbnailStyle.Frame(subject, bounds, front, Vector3.UnitY, aspect)
+                    : skaterFrame;
             },
-            Preparation = new NativeScenePreparationOptions(256 * Mebibyte, 16 * (int)Mebibyte, 256 * Mebibyte),
+            Preparation = NativeSceneThumbnailStyle.Preparation,
             // The PS2 skin route transforms source normals even in its rest pose. The renderer
             // allocates that workspace only for routes that use it.
-            Limits = new NativeSceneLimits(256 * (ulong)Mebibyte, 512 * (ulong)Mebibyte, 32 * (ulong)Mebibyte,
-                inspectionBytes: 0, presentedNormalBytes: 32 * Mebibyte, transmissionBytes: 0, multisampleColorBytes: 32 * (ulong)Mebibyte),
-            MaximumTargetBytes = 32 * Mebibyte,
-            MaximumReadbackBytes = 64 * Mebibyte
+            Limits = NativeSceneThumbnailStyle.Limits,
+            MaximumTargetBytes = NativeSceneThumbnailStyle.MaximumTargetBytes,
+            MaximumReadbackBytes = NativeSceneThumbnailStyle.MaximumReadbackBytes
         };
     }
 }
