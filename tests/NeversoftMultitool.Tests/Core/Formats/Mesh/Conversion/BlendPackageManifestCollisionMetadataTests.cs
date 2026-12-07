@@ -53,11 +53,26 @@ public sealed class BlendPackageManifestCollisionMetadataTests
                 true));
 
         Assert.Equal(
-            ["kind", "collisionFlags", "loaderInvisible"],
+            ["kind", "collisionFlags", "loaderInvisible", "collisionDialect", "collisionClass", "collisionColor"],
             dictionary.Keys.ToArray());
         Assert.Equal("psx_collision_flags", dictionary["kind"]);
         Assert.Equal((ushort)0x1234, dictionary["collisionFlags"]);
         Assert.True(Assert.IsType<bool>(dictionary["loaderInvisible"]));
+        // 0x1234 carries the shared camera bit and no trigger bit.
+        Assert.Equal("generic", dictionary["collisionDialect"]);
+        Assert.Equal("solidCameraBlocking", dictionary["collisionClass"]);
+        Assert.Equal("#00FFAA", dictionary["collisionColor"]);
+    }
+
+    [Fact]
+    public void ToDictionary_SerializesThpsPsxCollisionClass()
+    {
+        var dictionary = NativeRenderMetadataJson.ToDictionary(
+            new PsxCollisionFlagsRenderMetadata(0x0180, false, PsxCollisionDialect.Thps));
+
+        Assert.Equal("thps", dictionary["collisionDialect"]);
+        Assert.Equal("wallNoRide", dictionary["collisionClass"]);
+        Assert.Equal("#FF3333", dictionary["collisionColor"]);
     }
 
     [Fact]

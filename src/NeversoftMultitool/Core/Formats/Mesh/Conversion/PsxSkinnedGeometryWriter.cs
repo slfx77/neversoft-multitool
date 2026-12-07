@@ -24,6 +24,9 @@ internal static class PsxSkinnedGeometryWriter
     ///     dedicated level-object caller emit several isolated copies without
     ///     changing the source geometry or bind hierarchy. Their defaults are
     ///     the historical single-character output contract.
+    ///     <paramref name="wibbleSineGate" /> is the import's
+    ///     <see cref="PsxEngineProfile.WibbleSineGate" />, which decides each
+    ///     corner's wibble amplitudes; null keeps the stored bytes.
     /// </summary>
     internal static void PopulatePsxSkinned(
         ModelDocument document,
@@ -37,6 +40,7 @@ internal static class PsxSkinnedGeometryWriter
         IReadOnlySet<int>? hiddenObjectIndices,
         bool reconstructSplineAppendages,
         PsxEngineLight? engineLight = null,
+        int? wibbleSineGate = null,
         string skeletonName = "skeleton",
         Matrix4x4? rootTransform = null,
         string boneNamePrefix = "",
@@ -105,7 +109,7 @@ internal static class PsxSkinnedGeometryWriter
                 }
 
                 AddPsxSkinnedFace(
-                    engineLight,
+                    engineLight, wibbleSineGate,
                     bucket.Vertices, bucket.Indices, bucket.Influences,
                     psxFile, objectIndex, meshIndex, psxMesh, face, texDims, sourceDynamicLighting,
                     embeddedTipPlacements.TryGetValue(objectIndex, out var tipPlacement)
@@ -185,7 +189,7 @@ internal static class PsxSkinnedGeometryWriter
                     }
 
                     AddPsxSkinnedFace(
-                        engineLight,
+                        engineLight, wibbleSineGate,
                         bucket.Vertices, bucket.Indices, bucket.Influences,
                         resolvedClaw.File, clawObjectIndex, clawMeshIndex,
                         clawMesh, face, texDims, clawDynamicLighting, placement);
@@ -295,6 +299,7 @@ internal static class PsxSkinnedGeometryWriter
 
     private static void AddPsxSkinnedFace(
         PsxEngineLight? engineLight,
+        int? wibbleSineGate,
         List<ModelVertex> vertices,
         List<int> indices,
         List<ModelBoneInfluences> influences,
@@ -371,11 +376,11 @@ internal static class PsxSkinnedGeometryWriter
             (p0, p1, p2, p3) = authored;
 
         var v0 = MakePsxSkinnedVertex(psxFile, objectIndex, meshIndex, mesh, face, 0, c0, p0, texDims, tipPlacement,
-            sourceDynamicLighting, blendRate, out var i0);
+            sourceDynamicLighting, blendRate, wibbleSineGate, out var i0);
         var v1 = MakePsxSkinnedVertex(psxFile, objectIndex, meshIndex, mesh, face, 1, c1, p1, texDims, tipPlacement,
-            sourceDynamicLighting, blendRate, out var i1);
+            sourceDynamicLighting, blendRate, wibbleSineGate, out var i1);
         var v2 = MakePsxSkinnedVertex(psxFile, objectIndex, meshIndex, mesh, face, 2, c2, p2, texDims, tipPlacement,
-            sourceDynamicLighting, blendRate, out var i2);
+            sourceDynamicLighting, blendRate, wibbleSineGate, out var i2);
         // glTF front faces are CCW; PSX slot order is CW under the (X,-Y,-Z)
         // handedness map, so emit reversed to make winding agree with the
         // stored (outward) normals, as established by the historical corpus
@@ -385,7 +390,7 @@ internal static class PsxSkinnedGeometryWriter
         if (face.IsQuad)
         {
             var v3 = MakePsxSkinnedVertex(psxFile, objectIndex, meshIndex, mesh, face, 3, c3, p3, texDims, tipPlacement,
-                sourceDynamicLighting, blendRate, out var i3);
+                sourceDynamicLighting, blendRate, wibbleSineGate, out var i3);
             ModelDocumentGeometryAdapter.AddSkinnedTriangle(vertices, indices, influences, v1, i1, v2, i2, v3, i3);
         }
     }
@@ -403,6 +408,7 @@ internal static class PsxSkinnedGeometryWriter
         PsxSplineTipPlacement? tipPlacement,
         bool? sourceDynamicLighting,
         byte? untexturedBlendRate,
+        int? wibbleSineGate,
         out ModelBoneInfluences influence)
     {
         var vertexIndex = PsxGeometryHelpers.GetPsxFaceVertexIndex(face, slot);
@@ -460,7 +466,7 @@ internal static class PsxSkinnedGeometryWriter
             PsxPacketColor = psxPacketColor,
             PsxUntexturedBlendRate = untexturedBlendRate,
             PsxPrimitiveFlags = psxPrimitiveFlags,
-            TextureWibble = ModelTextureWibble.FromFace(psxFile.Version, face, slot, texDims)
+            TextureWibble = ModelTextureWibble.FromFace(psxFile.Version, face, slot, texDims, wibbleSineGate)
         };
 
         influence = ModelBoneInfluences.Single(jointIndex);

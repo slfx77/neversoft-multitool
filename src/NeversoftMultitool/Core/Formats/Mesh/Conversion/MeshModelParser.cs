@@ -682,11 +682,16 @@ public sealed class MeshModelParser : IModelParser
             ? PsxLevelObjectPlacementResolver.TryLoadTriggerCompanion(
                 request.Source, Path.GetFileNameWithoutExtension(namedPark.GeometryFile), namedPark.TriggerFile)
             : null;
+        // The wibble gate and the default item light differ between builds of one file version, so they are read
+        // from the executable of the disc the file comes from, once for every file this import draws.
+        var engineProfile = request.PsxEngineProfile
+                            ?? PsxEngineProfileResolver.Resolve(request.Source, request.CancellationToken);
         var document = ModelDocument.CreateNative(request.OutputStem, ModelSourceKind.Psx,
             new PsxNativeSource(psxFile, textureProvider, pshFile)
             {
                 ThpsPsxLevel = request.ThpsPsxLevel,
-                ParkDepthBias = PsxParkDepthBias.Create(request.ThpsPsxLevel, parkTrigger)
+                ParkDepthBias = PsxParkDepthBias.Create(request.ThpsPsxLevel, parkTrigger),
+                EngineProfile = engineProfile
             });
 
         // v1 DirectMatrix clips render flat-absolute per part with NO
@@ -736,7 +741,8 @@ public sealed class MeshModelParser : IModelParser
 
         var geometryContext = new PsxGeometryWriter.PsxGeometryWriterContext
         {
-            EngineLight = PsxEngineLight.FromName(request.PsxLightPreset)
+            EngineLight = PsxEngineLight.FromName(request.PsxLightPreset),
+            EngineProfile = engineProfile
         };
         PsxGeometryWriter.PopulatePsx(
             document, psxFile, textureProvider, pshFile,
@@ -1111,6 +1117,7 @@ public sealed class MeshModelParser : IModelParser
                     document,
                     request.Source,
                     geometryContext.EngineLight,
+                    geometryContext.EngineProfile.WibbleSineGate,
                     sourceGroup.Key,
                     sourceGroup.ToArray());
             }
@@ -1134,6 +1141,7 @@ public sealed class MeshModelParser : IModelParser
         ModelDocument document,
         AssetSource levelSource,
         PsxEngineLight? engineLight,
+        int? wibbleSineGate,
         PsxPlacedTrafficSource source,
         IReadOnlyList<PsxPlacedTrafficPlacement> placements)
     {
@@ -1200,6 +1208,7 @@ public sealed class MeshModelParser : IModelParser
                     null,
                     false,
                     engineLight,
+                    wibbleSineGate,
                     $"{instanceName}_skeleton",
                     placement.RootTransform,
                     $"{instanceName}_",

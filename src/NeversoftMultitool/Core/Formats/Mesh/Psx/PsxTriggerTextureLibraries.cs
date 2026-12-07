@@ -1,0 +1,390 @@
+// SPDX-License-Identifier: 0BSD
+using System.Buffers.Binary;
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using System.Text;
+using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Texture.Psx;
+using NeversoftMultitool.Core.Formats.Trg;
+
+namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
+
+/// <summary>
+///     Finds the texture libraries a level's trigger script loads ahead of a
+///     model region, in the order the engine loads them.
+///     <para>
+///         The engine keeps ONE texture table for everything loaded. The boot
+///         script (<c>Trig_InitialParseTRGFile</c> runs AUTOEXEC, or AUTOEXEC2
+///         instead of it for two players) loads files through
+///         <c>ExecuteCommandList</c>: <c>0x7E SpoolIn</c> calls
+///         <c>Spool_PSX</c> for a regular region, <c>0x80 SpoolEnv</c> for the
+///         environment, and <c>0x8E SetObjFile</c> names the object bank. The
+///         spool queue is first in, first out, and <c>ProcessNewPSX</c> finishes
+///         one file (uploading its textures before <c>M3dInit_ParsePSX</c>
+///         bakes them into the faces) before the next starts.
+///         <c>Spool_LoadTexturesToVRAM</c> skips a checksum that is already in
+///         VRAM, so the first file loaded wins. The engine never derives a
+///         library from a file name: Spider-Man's <c>dem4_t.trg</c> loads
+///         <c>L5A5_L</c> for <c>DEM4_G</c>, and <c>lfa10_t</c>..<c>lfa18_t</c>
+///         each load their own library ahead of the shared <c>LFA1_O</c>.
+///     </para>
+///     <para>
+///         A region belongs to a level when a boot script names it through
+///         <c>0x80</c> or <c>0x8E</c>; characters, which are only loaded with
+///         <c>0x7E</c>, do not. The libraries are the <c>0x7E</c> files the same
+///         script loads before the region, kept only when the file holds
+///         textures and no models (the shape every shipped library has: zero
+///         objects and zero models in its header). A region shared by several
+///         levels takes every owning trigger in the folder, sorted by name;
+///         triggers that also own the source being converted come first, so a
+///         bank converted with its level takes that level's library first.
+///     </para>
+/// </summary>
+internal static class PsxTriggerTextureLibraries
+{
+    private const int SpoolInOpcode = 0x7E;
+    private const int SpoolEnvironmentOpcode = 0x80;
+    private const int SetObjectFileOpcode = 0x8E;
+    private const string TriggerSuffix = "_t.trg";
+    private const string RegionExtension = ".psx";
+    private const int LibraryHeaderLength = 16;
+
+    private static readonly ConcurrentDictionary<string, FileSystemIndex> FileSystemIndexes =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly ConditionalWeakTable<ArchiveAssetBackend,
+        ConcurrentDictionary<string, Lazy<IReadOnlyList<TriggerSpools>>>> ArchiveIndexes = new();
+
+    /// <summary>
+    ///     Returns the companion names (<c>NAME.psx</c>) of the texture libraries
+    ///     the owning triggers load ahead of <paramref name="fileName" />, first
+    ///     loaded first, or an empty list when no trigger owns the region.
+    /// </summary>
+    /// <param name="source">The source whose folder holds the region and its triggers.</param>
+    /// <param name="fileName">The model region being textured (the source itself or a companion of it).</param>
+    internal static IReadOnlyList<string> FindLibraryNames(AssetSource source, string fileName)
+    {
+        var region = Path.GetFileNameWithoutExtension(fileName);
+        if (region.Length == 0)
+        {
+            return [];
+        }
+
+        var context = Path.GetFileNameWithoutExtension(source.EntryName);
+        var preferContext = context.Length > 0 && !context.Equals(region, StringComparison.OrdinalIgnoreCase);
+        var owners = LoadTriggers(source, region, context)
+            .Where(trigger => trigger.SpooledBefore.ContainsKey(region))
+            .OrderBy(trigger => preferContext && trigger.SpooledBefore.ContainsKey(context) ? 0 : 1)
+            .ToList();
+        if (owners.Count == 0)
+        {
+            return [];
+        }
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var libraries = new List<string>();
+        foreach (var owner in owners)
+        {
+            foreach (var spooled in owner.SpooledBefore[region])
+            {
+                var libraryName = spooled + RegionExtension;
+                if (seen.Add(libraryName) && IsTextureLibrary(source, libraryName))
+                {
+                    libraries.Add(libraryName);
+                }
+            }
+        }
+
+        return libraries;
+    }
+
+    /// <summary>
+    ///     Lists the boot-script ownership of every trigger in the source's
+    ///     folder. A source that cannot list its folder offers the triggers
+    ///     named after the region's and the converted source's level instead.
+    /// </summary>
+    private static IReadOnlyList<TriggerSpools> LoadTriggers(AssetSource source, string region, string context)
+    {
+        if (source is ArchiveAssetSource archive)
+        {
+            return LoadArchiveTriggers(archive);
+        }
+
+        if (source.FileSystemPath is { } path)
+        {
+            return LoadFileSystemTriggers(path);
+        }
+
+        var triggers = new List<TriggerSpools>();
+        var levelStems = new[] { LevelStem(context), LevelStem(region) }
+            .Where(static stem => stem.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+        foreach (var levelStem in levelStems)
+        {
+            var trigger = PsxLevelObjectPlacementResolver.TryLoadTriggerCompanion(source, levelStem);
+            if (trigger != null)
+            {
+                triggers.Add(ReadSpools(trigger, levelStem + TriggerSuffix));
+            }
+        }
+
+        return triggers;
+    }
+
+    /// <summary>The level stem a trigger is named after: the region without its <c>_g</c>/<c>_o</c> suffix.</summary>
+    private static string LevelStem(string stem)
+    {
+        return stem.Length > 2
+               && (stem.EndsWith("_g", StringComparison.OrdinalIgnoreCase)
+                   || stem.EndsWith("_o", StringComparison.OrdinalIgnoreCase))
+            ? stem[..^2]
+            : stem;
+    }
+
+    private static IReadOnlyList<TriggerSpools> LoadFileSystemTriggers(string path)
+    {
+        string directory;
+        FileInfo[] files;
+        string fingerprint;
+        try
+        {
+            if (Path.GetDirectoryName(Path.GetFullPath(path)) is not { } found || !Directory.Exists(found))
+            {
+                return [];
+            }
+
+            directory = found;
+            files = new DirectoryInfo(directory)
+                .EnumerateFiles("*" + TriggerSuffix,
+                    new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive })
+                .OrderBy(static file => file.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(static file => file.Name, StringComparer.Ordinal)
+                .ToArray();
+            fingerprint = BuildFingerprint(files);
+        }
+        catch (Exception ex) when (ex is IOException
+                                       or UnauthorizedAccessException
+                                       or ArgumentException
+                                       or NotSupportedException)
+        {
+            return [];
+        }
+
+        if (files.Length == 0)
+        {
+            return [];
+        }
+
+        // Re-read only when a trigger in the folder was added, removed or
+        // rewritten, so batch conversions parse each folder's triggers once.
+        return FileSystemIndexes.AddOrUpdate(
+            directory,
+            _ => CreateFileSystemIndex(files, fingerprint),
+            (_, cached) => cached.Fingerprint.Equals(fingerprint, StringComparison.Ordinal)
+                ? cached
+                : CreateFileSystemIndex(files, fingerprint)).Triggers.Value;
+    }
+
+    private static string BuildFingerprint(IEnumerable<FileInfo> files)
+    {
+        var fingerprint = new StringBuilder();
+        foreach (var file in files)
+        {
+            fingerprint.Append(file.Name.Length)
+                .Append(':')
+                .Append(file.Name)
+                .Append('|')
+                .Append(file.Length)
+                .Append('|')
+                .Append(file.LastWriteTimeUtc.Ticks)
+                .Append('\n');
+        }
+
+        return fingerprint.ToString();
+    }
+
+    private static FileSystemIndex CreateFileSystemIndex(FileInfo[] files, string fingerprint)
+    {
+        return new FileSystemIndex(
+            fingerprint,
+            new Lazy<IReadOnlyList<TriggerSpools>>(
+                () => ReadAll(files.Select(static file => (file.Name, (Func<byte[]>)(() => File.ReadAllBytes(file.FullName))))),
+                LazyThreadSafetyMode.ExecutionAndPublication));
+    }
+
+    private static IReadOnlyList<TriggerSpools> LoadArchiveTriggers(ArchiveAssetSource archive)
+    {
+        var backend = archive.Backend;
+        var directories = ArchiveIndexes.GetValue(
+            backend,
+            static _ => new ConcurrentDictionary<string, Lazy<IReadOnlyList<TriggerSpools>>>(
+                StringComparer.OrdinalIgnoreCase));
+        return directories.GetOrAdd(
+            GetArchiveDirectory(archive.Entry),
+            directory => new Lazy<IReadOnlyList<TriggerSpools>>(
+                () => ReadAll(backend.Entries
+                    .Where(entry => GetArchiveBasename(entry).EndsWith(TriggerSuffix, StringComparison.OrdinalIgnoreCase)
+                                    && GetArchiveDirectory(entry).Equals(directory, StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(static entry => GetArchiveBasename(entry), StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(static entry => GetArchiveBasename(entry), StringComparer.Ordinal)
+                    .Select(entry => (GetArchiveBasename(entry), (Func<byte[]>)(() => backend.ReadEntryBytes(entry))))),
+                LazyThreadSafetyMode.ExecutionAndPublication)).Value;
+    }
+
+    private static IReadOnlyList<TriggerSpools> ReadAll(IEnumerable<(string Name, Func<byte[]> Read)> triggers)
+    {
+        var result = new List<TriggerSpools>();
+        foreach (var (name, read) in triggers)
+        {
+            try
+            {
+                using var stream = new MemoryStream(read(), false);
+                using var reader = new BinaryReader(stream);
+                result.Add(ReadSpools(TrgFile.Parse(reader, name), name));
+            }
+            catch (Exception ex)
+            {
+                // A trigger only adds libraries; one that cannot be read
+                // leaves its regions to the file-name rule.
+                Debug.WriteLine($"Unable to read optional PSX trigger '{name}' for texture libraries: {ex.Message}");
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    ///     Walks the one-player boot script, then the two-player one when the
+    ///     file has its own, and records for every region a script names
+    ///     through <c>0x80</c>/<c>0x8E</c> the <c>0x7E</c> files loaded before
+    ///     that region is loaded (or before it is named, when the script never
+    ///     loads it).
+    /// </summary>
+    private static TriggerSpools ReadSpools(TrgFile trigger, string triggerName)
+    {
+        var onePlayer = PsxTrgBootScript.SelectBootNodes(trigger, false);
+        var twoPlayer = PsxTrgBootScript.SelectBootNodes(trigger, true);
+        var scripts = twoPlayer.SequenceEqual(onePlayer)
+            ? new[] { onePlayer }
+            : new[] { onePlayer, twoPlayer };
+
+        var spooledBefore = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var script in scripts)
+        {
+            var commands = script
+                .Where(static node => node.Commands != null)
+                .SelectMany(static node => node.Commands!)
+                .ToList();
+            var ownedRegions = commands
+                .Where(static command => command.Opcode is SpoolEnvironmentOpcode or SetObjectFileOpcode)
+                .Select(CommandFileName)
+                .OfType<string>()
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+            foreach (var owned in ownedRegions)
+            {
+                var stop = commands.FindIndex(command =>
+                    command.Opcode is SpoolInOpcode or SpoolEnvironmentOpcode
+                    && owned.Equals(CommandFileName(command), StringComparison.OrdinalIgnoreCase));
+                if (stop < 0)
+                {
+                    stop = commands.FindIndex(command =>
+                        command.Opcode == SetObjectFileOpcode
+                        && owned.Equals(CommandFileName(command), StringComparison.OrdinalIgnoreCase));
+                }
+
+                if (!spooledBefore.TryGetValue(owned, out var names))
+                {
+                    names = [];
+                    spooledBefore[owned] = names;
+                }
+
+                foreach (var command in commands.Take(stop))
+                {
+                    if (command.Opcode == SpoolInOpcode
+                        && CommandFileName(command) is { } name
+                        && !name.Equals(owned, StringComparison.OrdinalIgnoreCase)
+                        && !names.Contains(name, StringComparer.OrdinalIgnoreCase))
+                    {
+                        names.Add(name);
+                    }
+                }
+            }
+        }
+
+        return new TriggerSpools(
+            triggerName,
+            spooledBefore.ToDictionary(
+                static pair => pair.Key,
+                static pair => (IReadOnlyList<string>)pair.Value.ToArray(),
+                StringComparer.OrdinalIgnoreCase));
+    }
+
+    private static string? CommandFileName(TrgCommand command)
+    {
+        return command.Args is [string { Length: > 0 } name, ..] ? name : null;
+    }
+
+    /// <summary>
+    ///     A library holds textures and nothing else: its header has zero
+    ///     objects and zero models. Only the 16-byte header is read.
+    /// </summary>
+    private static bool IsTextureLibrary(AssetSource source, string libraryName)
+    {
+        try
+        {
+            using var stream = source.TryOpenCompanion(libraryName, long.MaxValue);
+            if (stream == null)
+            {
+                return false;
+            }
+
+            var header = new byte[LibraryHeaderLength];
+            if (stream.ReadAtLeast(header, LibraryHeaderLength, false) < LibraryHeaderLength)
+            {
+                return false;
+            }
+
+            return PsxLibrary.IsValidMagic(header[..4])
+                   && BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(8)) == 0
+                   && BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(12)) == 0;
+        }
+        catch (Exception ex) when (ex is IOException
+                                       or InvalidDataException
+                                       or UnauthorizedAccessException
+                                       or ArgumentException
+                                       or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    private static string GetArchiveDirectory(ArchiveEntry entry)
+    {
+        if (!string.IsNullOrWhiteSpace(entry.Directory))
+        {
+            return entry.Directory.Replace('\\', '/').Trim('/');
+        }
+
+        var normalized = entry.Name.Replace('\\', '/');
+        var separator = normalized.LastIndexOf('/');
+        return separator < 0 ? string.Empty : normalized[..separator].Trim('/');
+    }
+
+    private static string GetArchiveBasename(ArchiveEntry entry)
+    {
+        var normalized = entry.Name.Replace('\\', '/');
+        var separator = normalized.LastIndexOf('/');
+        return separator < 0 ? normalized : normalized[(separator + 1)..];
+    }
+
+    /// <summary>One trigger's boot-script ownership: region name to the files loaded before it.</summary>
+    private sealed record TriggerSpools(
+        string TriggerName,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> SpooledBefore);
+
+    private sealed record FileSystemIndex(
+        string Fingerprint,
+        Lazy<IReadOnlyList<TriggerSpools>> Triggers);
+}

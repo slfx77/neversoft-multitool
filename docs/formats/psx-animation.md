@@ -84,9 +84,83 @@ XFrames = XFramesShifted >> 8;
 `TimeScale` is 8.8 fixed point, so its neutral value is 256, reached at
 `Total == 6` — **two vblanks per game frame**. That is the cadence the entire
 time base is normalised against, and `averageFPS` reads 30 at exactly that
-point. `Xblanks` is the 60 Hz vblank counter; `XFrames` re-derives it
-(`+= TimeScale * 2`) and is what **surface** animation runs on — UV wibbles and
-colour pulses tick at 60 Hz while skeletal frames tick at 30 Hz.
+point. `XFrames` re-derives a frame count from `TimeScale`
+(`+= TimeScale * 2`), so it inherits the slowdown clamp above (at most 5
+vblanks per game frame, averaged over three frames).
+
+**Surface animation does not use `XFrames`.** It reads the vertical-blank
+counter `Xblanks` directly: `MyVSync` increments `Xblanks` once per vertical
+blank (60 per second on NTSC) unless the game is paused or frozen, and
+`M3d_RenderSetup` latches it each render setup as `XblanksThen = XblanksNow;
+XblanksNow = Xblanks`. The UV wibble (`M3d_PreprocessWibblyTextures`)
+evaluates its scroll and sine from the absolute `XblanksNow`;
+`M3d_PreprocessPulsingColours` advances each colour pulse by
+`XblanksNow - XblanksThen` (1 if the counter went backwards, no upper clamp).
+Spider-Man final latches the same counter in its render setup. So UV wibbles and
+colour pulses run at 60 Hz in vblanks while skeletal frames tick at 30 Hz.
+
+Two engine details NMT follows for these effects:
+
+- **Wibble sine gate.** At load `M3dInit_FlagZeroWibbles` (named in the THPS2
+  prototype) overwrites each tag-6 item's `ZeroUAmplitudes`/`ZeroVAmplitudes`
+  bytes: an axis keeps its sine only when some corner of some face in the item,
+  including faces NMT sets aside, has an amplitude nibble at or above the
+  routine's gate on that axis. Below the gate only the scroll remains; once an
+  axis is on, every corner draws its own amplitude. The gate is not a property
+  of the file version: it is the immediate of the routine's eight
+  `srl 4; slti/sltiu; beqz/bnez; sb zero,0xE/0xF` tests, and NMT reads it from
+  the disc's own executable (`PsxEngineProfile`, found by
+  `PsxEngineProfileResolver` from the model's folder or up to four parents).
+  The shipped executables give:
+  - **6** — Spider-Man 2000-4-29 and 2000-6-12 prototypes and final
+    (SLUS_008.75); Spider-Man 2 prototype, final and rev1; THPS2 2000-3-29 and
+    2000-6-2 prototypes.
+  - **2** — THPS2 2000-5-9 demo and final (SLUS_010.66), THPS3 (SLUS_014.19),
+    THPS4 (SLUS_014.85).
+  - **No routine** — THPS1 final and 1999-1-4 prototype, Apocalypse, Spider-Man
+    1999-12-15 prototype, and Spider-Man on the 2000-2-4 demo disc
+    (HARNESS.EXE). The file's bytes stand, and they are 0 in every shipped
+    file, so every non-zero amplitude is drawn.
+  - **Not read** — the port executables NMT reads for the default item light
+    alone (THPS2 Dreamcast and the Spider-Man Dreamcast prototype 1ST_READ.BIN,
+    THPS2X Xbox default.xbe): their wibble routines were not read, so the file's
+    bytes stand.
+
+  A game can sit in its own folder on another program's disc. The 2000-2-4
+  disc boots a launcher (SCED_026.36) and keeps Spider-Man in SPIDEY/; THPS2
+  final keeps the BMX demo in BMX/. Such a folder holds its own `*.HED`/`*.WAD`
+  pair below the boot executable, so the resolver reads instead the one PS-X
+  EXE that names that archive (`\SPIDEY\CD.WAD`), looking in the folder first
+  and then above it: HARNESS.EXE for Spider-Man, and BMX/X.EXE for BMX. X.EXE
+  is only a loader; the BMX engine is an overlay (GAME.BIN) with no PS-X EXE
+  header and is not read. BMX files are therefore treated as if no executable
+  were found: stored wibble bytes, no default light.
+
+  When no executable is found (a loose file, an archive with no disc folder
+  around it) the stored bytes stand as well. Spider-Man PC's wibble routine
+  (SpideyPC.exe 0x00475FB0) has no gate and draws every non-zero amplitude; no
+  port has a PS-X EXE, so v6 files keep all of their sines. The same profile
+  says whether the executable carries `M3d_DefaultLight`, the rig static items
+  are lit with: every PS1 executable above except Apocalypse's. When the search
+  finds no PS-X EXE, the resolver looks in the same folders, nearest first, for
+  a port's main executable and reads it for that light alone. THPS2 for
+  Dreamcast (1ST_READ.BIN, file offset 0x1C7708) and THPS2X for Xbox
+  (default.xbe, file offset 0x27A2B4) carry the same 52 bytes, little-endian,
+  and their code stores the block's address into an object field as the PS1
+  item constructor does, so their static items keep the rig, in the export and
+  in the native packet preview. No v3 or v4 file of either port on hand has a
+  lit static item, though: every v4 file there with a lit face is a character
+  with HIER and an animation chunk, which the character writer draws without
+  the default rig and the static packet preview refuses before its light
+  check. The Spider-Man Dreamcast prototype's 1ST_READ.BIN, Spider-Man for
+  Windows (SpideyPC.exe) and THPS for N-Gage carry neither of its matrices, so
+  lit faces of their static items keep their authored colours.
+- **Pulse walk and rounding.** A key whose Interval is 0 is passed through in
+  the same tick and is never the current key; a pulse whose intervals are all
+  0 would hang the game (NMT holds its serialized key). The blend weight is
+  `IR0 = (t << 12) / Interval` by integer division, and the GTE gives
+  `c0 + floor((c1 - c0) * IR0 / 4096)` per channel, so a falling channel drops a
+  whole byte as soon as `t > 0`. `PsxColourPulseEvaluator` implements both.
 
 `Core/Formats/Animation/PsxAnimationBank.DefaultPreviewFps = 30f` is therefore
 correct, and `PsxAnimationBankTests.DefaultPreviewFps_IsTheEngineGameTickNotTheVblankRate`

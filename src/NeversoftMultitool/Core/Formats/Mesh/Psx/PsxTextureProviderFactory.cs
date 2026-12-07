@@ -13,7 +13,9 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
 ///     <c>{stem}_l.psx</c>, variant files (<c>skschl_2.psx</c>) with the base
 ///     library, and additionally spools the shared <c>skatelib.psx</c> /
 ///     <c>sub_lib.psx</c> libraries. Shared by the static, animated, and GUI
-///     character-preview paths.
+///     character-preview paths. These file-name candidates are the fallback:
+///     the libraries a level's trigger script loads ahead of the file
+///     (<see cref="PsxTriggerTextureLibraries" />) are searched first.
 /// </summary>
 public static class PsxTextureProviderFactory
 {
@@ -103,6 +105,13 @@ public static class PsxTextureProviderFactory
         candidates.Add(stem[..cut] + "_l");
     }
 
+    /// <summary>
+    ///     Builds a resolver for a <c>.psx</c> file on disk. The file's own
+    ///     records come first, then the libraries its level's trigger script
+    ///     loads ahead of it (in load order: the engine keeps the first upload
+    ///     of a checksum), then the file-name candidates of
+    ///     <see cref="GetCompanionLibraryStems" /> as the fallback.
+    /// </summary>
     public static MeshChecksumTextureResolver FromFile(string psxPath)
     {
         // Spool_PSX in the THPS2 PSX demo accepts bare relative region names.
@@ -113,11 +122,21 @@ public static class PsxTextureProviderFactory
         var stem = Path.GetFileNameWithoutExtension(fullPath);
         var dir = Path.GetDirectoryName(fullPath)!;
         var libraries = new List<string>();
+        var source = new FileSystemAssetSource(fullPath);
+        foreach (var libraryName in PsxTriggerTextureLibraries.FindLibraryNames(source, fullPath))
+        {
+            if (source.TryResolveCompanionPath(libraryName) is { } libraryPath
+                && !libraries.Contains(libraryPath, StringComparer.OrdinalIgnoreCase))
+            {
+                libraries.Add(libraryPath);
+            }
+        }
+
         foreach (var candidate in GetCompanionLibraryStems(stem))
         {
             var matches = Directory.GetFiles(dir, candidate + ".psx",
                 new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive });
-            if (matches.Length > 0 && !libraries.Contains(matches[0]))
+            if (matches.Length > 0 && !libraries.Contains(matches[0], StringComparer.OrdinalIgnoreCase))
             {
                 libraries.Add(matches[0]);
             }

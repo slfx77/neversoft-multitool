@@ -786,8 +786,10 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
                 UVelocity = 1,
                 VVelocity = 0,
                 Frequency = 1,
-                ZeroUAmplitudes = true,
-                ZeroVAmplitudes = true,
+                StoredZeroUAmplitudes = true,
+                StoredZeroVAmplitudes = true,
+                LargestUAmplitude = 0,
+                LargestVAmplitude = 0,
                 Vertices = []
             });
         }

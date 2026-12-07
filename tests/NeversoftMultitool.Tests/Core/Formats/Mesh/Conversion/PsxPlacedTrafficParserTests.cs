@@ -45,7 +45,7 @@ public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
         var placement = CreateSyntheticPlacement(source, 10, Matrix4x4.Identity);
 
         var emitted = MeshModelParser.TryPopulatePsxPlacedTrafficSource(
-            document, NullAssetSource.Instance, null, source, [placement]);
+            document, NullAssetSource.Instance, null, null, source, [placement]);
 
         Assert.False(emitted);
         AssertSeedDocumentUnchanged(document);
@@ -63,6 +63,7 @@ public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
             document,
             NullAssetSource.Instance,
             null,
+            null,
             rejectedSource,
             [
                 CreateSyntheticPlacement(rejectedSource, 20, Matrix4x4.Identity),
@@ -76,6 +77,7 @@ public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
         var valid = MeshModelParser.TryPopulatePsxPlacedTrafficSource(
             document,
             NullAssetSource.Instance,
+            null,
             null,
             validSource,
             [

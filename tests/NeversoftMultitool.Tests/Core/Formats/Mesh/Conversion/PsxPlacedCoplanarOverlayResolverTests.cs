@@ -315,8 +315,10 @@ public sealed class PsxPlacedCoplanarOverlayResolverTests(
             UVelocity = uVelocity,
             VVelocity = 0,
             Frequency = 1,
-            ZeroUAmplitudes = false,
-            ZeroVAmplitudes = true,
+            StoredZeroUAmplitudes = false,
+            StoredZeroVAmplitudes = true,
+            LargestUAmplitude = 1,
+            LargestVAmplitude = 0,
             Vertices =
             [
                 new PsxTextureWibbleVertex(0, 0, 0x10, 0),

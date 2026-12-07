@@ -301,11 +301,12 @@
       // and BEFORE hierarchy accumulation / the renderer's skin palette upload.
       if (pspNativePose) pspNativePose.apply(currentAnimTime());
       updatePsxTextureWibbles(Math.min(dt, 0.1));
+      // Right after the shared 60 Hz clock advances.
+      updatePsxColourPulses();
       if (wiiGxFourLayers) {
         if (textureWibblesEnabled) wiiMaterialSeconds += dt;
         wiiGxFourLayers.update(textureWibblesEnabled ? wiiMaterialSeconds : 0);
       }
-      updatePsxColourPulses();
       updatePsxGpuShaderUniforms();
       if (controlMode === 'orbit') updateOrbit(Math.min(dt, 0.1));
       else updateFlyWalk(Math.min(dt, 0.1)); // clamp tab-stall dt spikes
@@ -1267,46 +1268,90 @@ if (psxFlags.z < 0.5) {
       });
     }
 
+    // The GTE fixed-point one: M3d_PreprocessPulsingColours' weight
+    // IR0 = (t << 12) / Interval reaches 4096 only at the next key.
+    const PSX_PULSE_WEIGHT_ONE = 4096;
+    // How far a key difference may sit from a whole number of bytes and still
+    // be stepped as bytes (packet keys pass through float scale factors).
+    const PSX_PULSE_WHOLE_BYTE_TOLERANCE = 1e-3;
+
     function psxColourPulseSample(channel, frame) {
       const keys = channel.keys;
       const intervals = channel.intervals;
       if (!keys || keys.length === 0) return null;
 
       let keyIndex = channel.keyIndex | 0;
-      if (keyIndex >= keys.length) keyIndex = 0;
+      if (keyIndex < 0 || keyIndex >= keys.length) keyIndex = 0;
       let time = (channel.accumulator | 0) + frame;
 
       // Fold the playhead into one cycle BEFORE walking. Subtracting one
       // interval per iteration cannot reach a far-future playhead under the
-      // guard below: the walk stopped early with time >= interval, so `amount`
-      // clamped to 1 and every pulse froze a few seconds into playback. The
-      // walk is periodic in the cycle length, so wrapping first is equivalent
-      // wherever the old walk actually terminated.
+      // guard below: the walk stopped early with time >= interval, so the
+      // blend clamped to the next key and every pulse froze a few seconds into
+      // playback. The walk is periodic in the cycle length, so wrapping first
+      // is equivalent wherever the engine's walk terminates.
       let cycle = channel.cycleFrames;
       if (cycle === undefined) {
         cycle = 0;
         for (let i = 0; i < intervals.length; i++) cycle += intervals[i] | 0;
         channel.cycleFrames = cycle;
       }
-      if (cycle <= 0) return { keyIndex, next: (keyIndex + 1) % keys.length, amount: 0 };
+      // Every interval zero: the engine's walk never ends (the game hangs).
+      // Hold the serialized key, which is also what the static bake shows.
+      if (cycle <= 0) return { keyIndex, next: (keyIndex + 1) % keys.length, weight: 0 };
       time = ((time % cycle) + cycle) % cycle;
 
+      // M3d_PreprocessPulsingColours: while (t >= Interval[current]) advance.
+      // A zero-interval key always satisfies that, so it is passed through in
+      // the same step and never becomes the current key; it is only the target
+      // of the key before it. Within one lap the subtracted intervals total
+      // the cycle, which exceeds `time`, so the walk stops within keys.length
+      // steps (a pulse holds at most 255 keys).
       for (let guard = 0; guard < 256; guard++) {
         const interval = intervals[keyIndex] | 0;
-        if (interval === 0 || time < interval) break;
+        if (time < interval) break;
         time -= interval;
         keyIndex = (keyIndex + 1) % keys.length;
       }
 
+      // The GTE weight IR0 = (t << 12) / Interval[current], an integer division.
       const interval = intervals[keyIndex] | 0;
-      const amount = interval === 0 ? 0 : Math.min(1, Math.max(0, time / interval));
-      return { keyIndex, next: (keyIndex + 1) % keys.length, amount };
+      const weight = interval > 0
+        ? Math.min(PSX_PULSE_WEIGHT_ONE, Math.floor(time * PSX_PULSE_WEIGHT_ONE / interval))
+        : 0;
+      return { keyIndex, next: (keyIndex + 1) % keys.length, weight };
     }
 
-    function psxLerpKey(channel, table, sample, out) {
+    // GTE GPL (sf=1) as the pulse routine uses it, per channel:
+    // c0 + floor((c1 - c0) * IR0 / 4096), saturated to 0..255. Packet keys are
+    // bytes / 255, so a pair a whole number of bytes apart steps exactly like
+    // the engine (and like the static bake); a transformed pair that is not
+    // (a quarter-rate alpha, a v6 linear colour) is floored in whole bytes of
+    // its own difference, which keeps it within one byte of the continuous
+    // value. Mirrors PsxColourPulseEvaluator.InterpolateNormalized.
+    function psxPulseInterpolate(from, to, weight) {
+      const bytes = (to - from) * 255;
+      const wholeBytes = Math.round(bytes);
+      const step = Math.abs(bytes - wholeBytes) <= PSX_PULSE_WHOLE_BYTE_TOLERANCE
+        ? Math.floor(wholeBytes * weight / PSX_PULSE_WEIGHT_ONE)
+        : Math.floor(bytes * weight / PSX_PULSE_WEIGHT_ONE);
+      return Math.min(1, Math.max(0, from + step / 255));
+    }
+
+    function psxPacketKey(table, sample, out) {
       const a = table[sample.keyIndex];
       const b = table[sample.next];
-      for (let c = 0; c < 4; c++) out[c] = a[c] + (b[c] - a[c]) * sample.amount;
+      for (let c = 0; c < 4; c++) out[c] = psxPulseInterpolate(a[c], b[c], sample.weight);
+      return out;
+    }
+
+    // Portable keys are transformed endpoints in linear space, where the
+    // engine's byte rounding has no meaning; they take its integer weight only.
+    function psxPortableKey(table, sample, out) {
+      const a = table[sample.keyIndex];
+      const b = table[sample.next];
+      const amount = sample.weight / PSX_PULSE_WEIGHT_ONE;
+      for (let c = 0; c < 4; c++) out[c] = Math.min(1, Math.max(0, a[c] + (b[c] - a[c]) * amount));
       return out;
     }
 
@@ -1326,7 +1371,7 @@ if (psxFlags.z < 0.5) {
           if (!sample) continue;
 
           if (entry.psxColor && channel.keys) {
-            psxLerpKey(channel, channel.keys, sample, packet);
+            psxPacketKey(channel.keys, sample, packet);
             for (let k = 0; k < group.indices.length; k++) {
               entry.psxColor.setXYZW(group.indices[k], packet[0], packet[1], packet[2], packet[3]);
             }
@@ -1334,7 +1379,7 @@ if (psxFlags.z < 0.5) {
           }
 
           if (entry.color && channel.portableKeys) {
-            psxLerpKey(channel, channel.portableKeys, sample, portable);
+            psxPortableKey(channel.portableKeys, sample, portable);
             for (let k = 0; k < group.indices.length; k++) {
               entry.color.setXYZW(group.indices[k], portable[0], portable[1], portable[2], portable[3]);
             }
@@ -1491,6 +1536,9 @@ if (psxFlags.z < 0.5) {
       });
     }
 
+    // Untextured PS1 ABR 2 faces (the PSX writer names them untextured__st2).
+    const PSX_UNTEXTURED_SUBTRACTIVE = /^untextured__st2(?:__2sided)?$/;
+
     function applyNativeMaterialProperties(root) {
       root.traverse(obj => {
         const materials = Array.isArray(obj.material)
@@ -1503,11 +1551,36 @@ if (psxFlags.z < 0.5) {
               && rgb.some(value => value > 1)) {
             material.color.setRGB(rgb[0], rgb[1], rgb[2]);
           }
+          // PS1 ABR 2 is B - F per channel, F being the primitive's RGBs
+          // colour (a colour pulse rewrites that entry). The viewer packet of
+          // an untextured face keeps that RGB with alpha 0, so B·(1 - a) - F
+          // subtracts its hue, pulsed or not; the older black stand-in (alpha
+          // max(R, G, B)), the portable COLOR_0 and v6 files still darken by
+          // B·(1 - a) as before. Textured ABR 2 bakes keep source-alpha
+          // blending: their runtime-opaque texels must stay opaque.
+          if (PSX_UNTEXTURED_SUBTRACTIVE.test(material.name || '') && !material.map) {
+            material.transparent = true;
+            material.blending = THREE.CustomBlending;
+            material.blendEquation = THREE.ReverseSubtractEquation;
+            material.blendSrc = THREE.OneFactor;
+            material.blendDst = THREE.OneMinusSrcAlphaFactor;
+            // The frame buffer's own alpha is left alone.
+            material.blendEquationAlpha = THREE.AddEquation;
+            material.blendSrcAlpha = THREE.ZeroFactor;
+            material.blendDstAlpha = THREE.OneFactor;
+            material.depthWrite = false;
+            material.needsUpdate = true;
+            continue;
+          }
           // PS1 ABR 1/3 are B+F and B+0.25F. Core glTF has no additive
           // blend mode, so the exporter identifies its portable alpha
           // approximation in the material name. Apply the closest three.js
           // additive equation in our viewer: unlike normal source-alpha blending this
           // never darkens the destination behind fire, spotlights, or glows.
+          // B + F·a is the GPU equation itself for an untextured face, whose
+          // viewer packet keeps its RGB with alpha 1 (ABR 1) or 1/4 (ABR 3), so
+          // a coloured glow adds its hue; the older white stand-in (alpha
+          // max(R, G, B)) and the textured bakes draw exactly as before.
           // PS2 worldzone materials never carry the PSX __st suffix; their
           // additive bakes declare themselves via the neversoftBlendClass
           // material extra instead (GLTFLoader surfaces extras as userData).
@@ -1749,30 +1822,148 @@ if (psxFlags.z < 0.5) {
 
     // Collision faces coincide with the level's own polygons (PS1 collision is
     // a flag on the drawn face), so a filled translucent overlay fights the
-    // surface for every pixel. Draw the overlay as green edges instead, pulled
+    // surface for every pixel. Draw the overlay as edges instead, pulled
     // toward the camera by the largest pass bias so the lines win at equal
-    // depth whichever of the two is submitted first.
+    // depth whichever of the two is submitted first. PS1 inline collision
+    // exports a class and colour per neversoftCollisionGroups range (Core's
+    // PsxCollisionClassifier owns the table); each range becomes a geometry
+    // group drawn with that class's wireframe. Overlays without classified
+    // ranges (other platforms) stay plain green, which is also the colour of
+    // ordinary ground/solid faces.
     const COLLISION_OVERLAY_COLOUR = 0x00ff00;
+    // Collision-only faces the game never draws (loaderInvisible) are dimmed;
+    // 0.2 in the linear working space is about half brightness after sRGB.
+    const COLLISION_INVISIBLE_SCALE = 0.2;
+    // Legend order and English fallbacks; setDisplayStrings may supply
+    // 'collisionClass.<name>' and 'collisionLegend.<key>' translations.
+    const COLLISION_CLASS_LABELS = {
+      ground: 'Ground', solid: 'Solid', solidCameraBlocking: 'Solid, blocks camera',
+      vertLaunch: 'Vert launch', wallRide: 'Wall (wall ride)', wallNoRide: 'Wall (no wall ride)',
+      airGuide: 'Air / vert guide', trigger: 'Trigger (never blocks)', noCollide: 'No collision'
+    };
+    const COLLISION_LEGEND_TITLES = {
+      thps: 'Collision (THPS rules)', generic: 'Collision (shared PS1 rules)'
+    };
+    const collisionLegend = document.createElement('div');
+    collisionLegend.style.cssText = 'position:absolute;left:8px;bottom:8px;display:none;'
+      + 'pointer-events:none;color:#fff;font-size:12px;line-height:18px;'
+      + 'background:rgba(0,0,0,0.55);padding:6px 10px;border-radius:6px;';
+    document.body.appendChild(collisionLegend);
+
+    function collisionText(key, fallback) {
+      const text = displayStrings[key];
+      return typeof text === 'string' && text.length > 0 ? text : fallback;
+    }
+
+    function createCollisionLines(colour) {
+      const lines = new THREE.MeshBasicMaterial({
+        name: 'collision_overlay',
+        color: colour,
+        wireframe: true,
+        side: THREE.DoubleSide,
+        toneMapped: false
+      });
+      lines.userData.neversoftCollisionOverlay = true;
+      installNeversoftDepthBias(lines, NS_DEPTH_BIAS_MAX_RANK);
+      return lines;
+    }
+
+    // The ranges must tile this mesh's whole triangle stream, in order, and
+    // each must carry a class and a #rrggbb colour; otherwise null (plain green).
+    function readCollisionClassGroups(obj) {
+      const groups = obj.userData.neversoftCollisionGroups;
+      if (!Array.isArray(groups) || groups.length === 0) return null;
+      const geometry = obj.geometry;
+      const indexCount = geometry.index ? geometry.index.count : geometry.attributes.position.count;
+      let next = 0;
+      for (const group of groups) {
+        if (!group || group.triangleStart !== next || !Number.isInteger(group.triangleCount)
+            || group.triangleCount < 0 || typeof group.collisionClass !== 'string'
+            || typeof group.collisionColor !== 'string'
+            || !/^#[0-9a-f]{6}$/i.test(group.collisionColor)) {
+          return null;
+        }
+        next += group.triangleCount;
+      }
+      return next * 3 === indexCount ? groups : null;
+    }
+
+    function showCollisionLegend(classes, dialects, dimmed) {
+      collisionLegend.replaceChildren();
+      if (!classes || classes.size === 0) {
+        collisionLegend.style.display = 'none';
+        return;
+      }
+      const order = Object.keys(COLLISION_CLASS_LABELS);
+      const rank = name => order.includes(name) ? order.indexOf(name) : order.length;
+      const title = document.createElement('div');
+      title.style.fontWeight = '600';
+      title.textContent = [...dialects].map(dialect => collisionText('collisionLegend.' + dialect,
+        COLLISION_LEGEND_TITLES[dialect] || 'Collision (' + dialect + ')')).join(' / ')
+        || collisionText('collisionLegend.title', 'Collision');
+      collisionLegend.appendChild(title);
+      for (const name of [...classes.keys()].sort((a, b) => rank(a) - rank(b))) {
+        const row = document.createElement('div');
+        const swatch = document.createElement('span');
+        swatch.style.cssText = 'display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px;';
+        swatch.style.background = classes.get(name);
+        row.append(swatch, collisionText('collisionClass.' + name, COLLISION_CLASS_LABELS[name] || name));
+        collisionLegend.appendChild(row);
+      }
+      if (dimmed) {
+        const note = document.createElement('div');
+        note.style.opacity = '0.75';
+        note.textContent = collisionText('collisionLegend.dimmed', 'Dim lines: collision only, not drawn in game');
+        collisionLegend.appendChild(note);
+      }
+      collisionLegend.style.display = 'block';
+    }
 
     function applyCollisionOverlayStyle(root) {
       let lines = null;
+      const classLines = new Map();
+      const classes = new Map();
+      const dialects = new Set();
+      let dimmed = false;
       root.traverse(obj => {
         if (!obj.isMesh || Array.isArray(obj.material)) return;
         if (!obj.material || obj.material.name !== 'collision_overlay') return;
-        if (!lines) {
-          lines = new THREE.MeshBasicMaterial({
-            name: 'collision_overlay',
-            color: COLLISION_OVERLAY_COLOUR,
-            wireframe: true,
-            side: THREE.DoubleSide,
-            toneMapped: false
-          });
-          lines.userData.neversoftCollisionOverlay = true;
-          installNeversoftDepthBias(lines, NS_DEPTH_BIAS_MAX_RANK);
-        }
+        const groups = readCollisionClassGroups(obj);
         obj.material.dispose();
-        obj.material = lines;
+        if (!groups) {
+          if (!lines) lines = createCollisionLines(COLLISION_OVERLAY_COLOUR);
+          obj.material = lines;
+          return;
+        }
+        // One material slot per (class colour, drawn/undrawn) on this mesh;
+        // instances are shared across meshes. Wireframe draws scale group
+        // ranges by two (6 line indices per triangle), so whole-triangle
+        // groups stay aligned.
+        const materials = [];
+        const slots = new Map();
+        obj.geometry.clearGroups();
+        for (const group of groups) {
+          if (group.triangleCount === 0) continue;
+          const colour = group.collisionColor.toLowerCase();
+          const invisible = group.loaderInvisible === true;
+          const key = invisible ? colour + ':dim' : colour;
+          if (!classLines.has(key)) {
+            const value = new THREE.Color(colour);
+            if (invisible) value.multiplyScalar(COLLISION_INVISIBLE_SCALE);
+            classLines.set(key, createCollisionLines(value));
+          }
+          if (!slots.has(key)) {
+            slots.set(key, materials.length);
+            materials.push(classLines.get(key));
+          }
+          obj.geometry.addGroup(group.triangleStart * 3, group.triangleCount * 3, slots.get(key));
+          classes.set(group.collisionClass, colour);
+          if (typeof group.collisionDialect === 'string') dialects.add(group.collisionDialect);
+          dimmed = dimmed || invisible;
+        }
+        obj.material = materials;
       });
+      showCollisionLegend(classes, dialects, dimmed);
     }
 
     function applyNeversoftDepthBias(root) {
@@ -1883,6 +2074,7 @@ if (psxFlags.z < 0.5) {
       skyLockObjects = [];
       skyBackdropColor = null;
       axialBillboards = [];
+      showCollisionLegend(null);
       // Sky nodes were reparented out of modelRoot into the sky scene.
       while (skySceneRoot.children.length > 0) {
         const child = skySceneRoot.children[0];

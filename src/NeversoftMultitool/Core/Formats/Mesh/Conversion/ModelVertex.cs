@@ -30,8 +30,14 @@ public readonly record struct ModelVertex(
     /// </summary>
     public byte? PsxUntexturedBlendRate { get; init; }
 
+    /// <summary>
+    ///     The value written to the GLB's <c>_PSX_COLOR_0</c>. A corner that retained its untextured
+    ///     semi-transparent packet keeps the packet RGB, so the viewer's blend equation adds or subtracts the hue
+    ///     the console does (<see cref="PsxUntexturedBlendCarrier" />); <see cref="Color" /> keeps the portable
+    ///     stand-in. A pulsed corner's packet keys use the same form, so frame 0 of the pulse is this value.
+    /// </summary>
     internal Vector4 PsxGltfPacketColor => PsxPacketColor is { } packet && PsxUntexturedBlendRate is { } rate
-        ? PsxGeometryHelpers.ApplyPsxUntexturedBlend(rate, packet)
+        ? PsxUntexturedBlendCarrier.ToViewerPacket(rate, packet)
         : PsxPacketColor ?? Color;
 
     /// <summary>

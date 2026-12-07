@@ -48,6 +48,9 @@ public class MeshFileEntry : BaseFileEntry
     internal ThpsPsxLevelCatalog.Entry? ThpsPsxLevel { get; set; }
     internal AssetSource? ThpsPsxMenuArtwork { get; set; }
 
+    /// <summary>The in-game name the disc executable's level table gives this geometry file; it only labels the row.</summary>
+    internal PsxLevelName? PsxLevelName { get; set; }
+
     /// <summary>The original THPS3 PS2 menu entry over this exact loose or archive world.</summary>
     internal Thps3Ps2ParkCatalog.Park? Thps3Ps2Park { get; set; }
     internal AssetSource? Thps3Ps2LoadingArtwork { get; set; }

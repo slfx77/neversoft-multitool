@@ -3,7 +3,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using Slfx77.Multitool.Core.Models;
-using Slfx77.Multitool.Media.Images;
 using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -12,7 +11,9 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <remarks>
 ///     The game lights a character from the light rig of the level it stands in, which the model file does not
 ///     carry. The inspection route lights it from the viewer instead and keeps the stored packet colours, textures
-///     and the half-background, half-foreground blend.
+///     and the half-background, half-foreground blend of textured and untextured faces
+///     (<see cref="PsxCharacterBlendMaterials" />). At rest a texture wibble shows its clock-zero texels
+///     (<see cref="PsxRestTextureWibble" />); with a clip it is refused.
 /// </remarks>
 internal static class PsxCharacterSceneAdapter
 {
@@ -63,7 +64,6 @@ internal static class PsxCharacterSceneAdapter
         scene = null;
         reason = null;
         var resolved = document.Textures.Select(t => t.NativeChecksum).ToHashSet();
-        var halfBlendTextures = new HashSet<uint>();
         // A lower level of detail is never drawn, so its textures and effects are not asked for.
         var lowerDetail = PsxGeometryHelpers.BuildPsxLodVariantSet(native.File);
         for (var meshIndex = 0; meshIndex < native.File.Meshes.Count; meshIndex++)
@@ -82,18 +82,17 @@ internal static class PsxCharacterSceneAdapter
             foreach (var face in mesh.Faces)
             {
                 token.ThrowIfCancellationRequested();
-                if (face.TextureWibble is not null || (face.IsTextured && !resolved.Contains(face.TextureHash)))
+                if (face.IsTextured && !resolved.Contains(face.TextureHash))
                 {
-                    reason = "An animated or unresolved character texture requires the original PSX presentation.";
+                    reason = "An unresolved character texture requires the original PSX presentation.";
                     return false;
                 }
-                if (!face.IsSemiTransparent) continue;
-                if (!face.IsTextured || face.BlendRate != 0)
+                // A clip runs the wibble's clock; the picture at rest is evaluated at clock zero below.
+                if (withClips && face.TextureWibble is not null)
                 {
-                    reason = "Character inspection supports the PlayStation half-background, half-foreground blend only.";
+                    reason = "A texture wibble on an animated character requires the original PSX presentation.";
                     return false;
                 }
-                halfBlendTextures.Add(face.TextureHash);
             }
         }
 
@@ -127,65 +126,64 @@ internal static class PsxCharacterSceneAdapter
                 }
             }
         }
-        var materials = new List<SceneMaterial>(document.Materials.Count);
-        foreach (var surface in document.Materials)
-        {
-            token.ThrowIfCancellationRequested();
-            if (surface.NativeMetadata.Count != 0 || surface.TextureIndex is { } i && (uint)i >= document.Textures.Count)
-            {
-                reason = "The character has an unresolved surface or native material effects.";
-                return false;
-            }
-            var gain = gains[materials.Count];
-            var color = surface.BaseColor * new Vector4(gain, gain, gain, 1);
-            var alpha = surface.AlphaMode switch
-            {
-                ModelAlphaMode.Opaque => SceneAlphaMode.Opaque,
-                ModelAlphaMode.Mask => SceneAlphaMode.Mask,
-                ModelAlphaMode.Blend => SceneAlphaMode.Blend,
-                _ => throw new InvalidDataException("Unknown PSX character alpha mode.")
-            };
-            if (alpha == SceneAlphaMode.Blend)
-            {
-                if (surface.TextureIndex is not { } image || document.Textures[image].NativeChecksum is not { } hash ||
-                    !halfBlendTextures.Contains(hash) || color.W != 1 || !OnlyKeyOrHalfAlpha(document.Textures[image], token))
-                {
-                    reason = "This character's PSX semi-transparent texels require a different blend equation.";
-                    return false;
-                }
-                // Prepared STP texels have alpha 128/255. In the display-domain blend pass this factor
-                // produces exactly 1/2 foreground and 1/2 background; zero-alpha key texels stay clear.
-                color.W = 255f / 256f;
-            }
-            SceneTextureBinding? texture = surface.TextureIndex is { } index ? new SceneTextureBinding(index, index) : null;
-            materials.Add(new SceneMaterial(surface.Name, color, texture, alpha, surface.AlphaCutoff,
-                surface.DoubleSided, unlit: false));
-        }
-
         var (images, samplers) = NeutralSceneCopy.ImagesAndSamplers(document, true, token);
         for (var i = 0; i < samplers.Count; i++)
+        {
             samplers[i] = new SceneSampler(samplers[i].WrapU, samplers[i].WrapV, SceneTextureFilter.Nearest, SceneTextureFilter.Nearest);
+        }
+        // Rate-0 surfaces map onto stock materials; a texture holding solid and STP texels gains a blended copy.
+        if (!PsxCharacterBlendMaterials.TryCreate(document, gains, images, samplers, out var materials, out var blendedCopies,
+                out reason, token))
+        {
+            return false;
+        }
+        PsxRestTextureWibble? atRest = null;
+        if (!withClips && !PsxRestTextureWibble.TryCreate(document, native.File, lowerDetail,
+                native.EngineProfile.WibbleSineGate, out atRest, out reason, token))
+        {
+            return false;
+        }
+
         var primitives = new List<ScenePrimitive>(meshSource.Primitives.Count);
+        var blendedPrimitives = new List<ScenePrimitive>();
         foreach (var part in meshSource.Primitives)
         {
             token.ThrowIfCancellationRequested();
             if (part.Topology != ModelPrimitiveTopology.Triangles || part.Skin is not { SkeletonIndex: 0 } skin ||
                 skin.Influences.Length != part.Vertices.Length || part.NativeMetadata.Count != 0 ||
-                part.MorphTargets is { Count: > 0 } || (uint)part.MaterialIndex >= materials.Count)
+                part.MorphTargets is { Count: > 0 } || (uint)part.MaterialIndex >= gains.Length)
             {
                 reason = "The character's indexed triangles require complete original material and skin bindings.";
                 return false;
             }
+            Vector2?[]? texCoords = null;
+            if (atRest is not null && !atRest.TryResolve(part, out texCoords, out reason, token))
+            {
+                return false;
+            }
             var vertices = NeutralSceneCopy.Vertices(part, primitives.Count, null, token);
+            if (texCoords is { } moved)
+            {
+                vertices = vertices.Select((v, i) => moved[i] is { } uv ? v with { TexCoord = uv } : v);
+            }
             var gain = gains[part.MaterialIndex];
             if (gain > 1)
             {
                 var divisor = new Vector4(gain, gain, gain, 1);
                 vertices = vertices.Select(v => v with { Color = v.Color / divisor });
             }
+            if (blendedCopies.TryGetValue(part.MaterialIndex, out var blended))
+            {
+                // The STP texels of the same corners draw again in the blended pass, after every solid group.
+                var shared = vertices.ToArray();
+                vertices = shared;
+                blendedPrimitives.Add(new ScenePrimitive($"{part.Name}__stp", shared, part.Indices, blended,
+                    skinInfluences: DffSkinnedSceneAdapter.CopyInfluences(skin, token)));
+            }
             primitives.Add(new ScenePrimitive(part.Name, vertices,
                 part.Indices, part.MaterialIndex, skinInfluences: DffSkinnedSceneAdapter.CopyInfluences(skin, token)));
         }
+        primitives.AddRange(blendedPrimitives);
 
         var (nodes, skins, jointNodes, roots) = PsxV6SceneAdapter.CopyHierarchy(document, [0], token);
         var definitions = NeutralSceneCopy.Scenes(document).Select(s =>
@@ -204,22 +202,12 @@ internal static class PsxCharacterSceneAdapter
     }
 
     /// <summary>Material ordinals requiring stock display-RGB averaging over an opaque backing in this inspection scene.</summary>
-    internal static int[] DisplayBlendMaterials(SharedModelDocument scene) => Enumerable.Range(0, scene.Materials.Count)
-        .Where(i => scene.Materials[i].AlphaMode == SceneAlphaMode.Blend).ToArray();
-
-    private static bool OnlyKeyOrHalfAlpha(ModelTexture texture, CancellationToken token)
+    /// <remarks>Only materials a primitive draws are listed, since the display-blend declaration requires each to occur.</remarks>
+    internal static int[] DisplayBlendMaterials(SharedModelDocument scene)
     {
-        if (texture.PngBytes is not { Length: > 0 } png)
-            return false;
-        using var stream = new MemoryStream(png, false);
-        var pixels = ImageFrameDecoder.Decode(stream, 16 * 1024 * 1024, 16384, token).Pixels.Span;
-        var anyHalf = false;
-        for (var i = 3; i < pixels.Length; i += 4)
-        {
-            if ((i & 0x3fff) == 3) token.ThrowIfCancellationRequested();
-            if (pixels[i] is not (0 or 128)) return false;
-            anyHalf |= pixels[i] == 128;
-        }
-        return anyHalf;
+        var drawn = scene.Meshes.SelectMany(static mesh => mesh.Primitives)
+            .Select(static primitive => primitive.MaterialIndex).OfType<int>().ToHashSet();
+        return Enumerable.Range(0, scene.Materials.Count)
+            .Where(i => scene.Materials[i].AlphaMode == SceneAlphaMode.Blend && drawn.Contains(i)).ToArray();
     }
 }

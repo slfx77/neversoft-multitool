@@ -55,14 +55,17 @@ internal static class PsxGeometryWriter
                 document, psxFile, pshFile, textureProvider,
                 flatSkeleton, flatBoneIndices, splineClaw,
                 splineChains, hiddenObjectIndices,
-                reconstructSplineAppendages, context?.EngineLight);
+                reconstructSplineAppendages, context?.EngineLight, context?.EngineProfile.WibbleSineGate);
             ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
             return;
         }
 
         context ??= new PsxGeometryWriterContext();
+        // A named preset wins; otherwise items are lit by the default rig when the game's executable carries it.
+        var engineLight = context.EngineLight ?? PsxEngineLight.ForStaticItems(psxFile, context.EngineProfile);
         var textureDims = context.TextureDimensions;
         var materialCache = context.Materials;
+        var textures = new PsxFaceTextureBinding(textureProvider);
         var coplanarOverlays = PsxCoplanarOverlayDetector.FindGroups(psxFile);
         // Placed cross-file groups are local to this writer call. Offset them
         // beyond the intrinsic per-file groups so unrelated faces cannot merge
@@ -163,19 +166,20 @@ internal static class PsxGeometryWriter
                         materialCache,
                         textureDims,
                         untexturedMaterial,
-                        textureProvider,
+                        textures,
                         coplanarOverlays,
                         placedCoplanarOverlays,
                         placementIndex,
                         placedCoplanarGroupOffset,
                         semiTransparentLiftSteps,
                         semiTransparentLiftDirections,
-                        context.EngineLight,
+                        engineLight,
                         isSky,
                         skyColor,
                         ghostFaces,
                         skyLayerIndex,
-                        context.ColourPulses);
+                        context.ColourPulses,
+                        context.EngineProfile.WibbleSineGate);
                 }
             }
             else
@@ -192,18 +196,19 @@ internal static class PsxGeometryWriter
                     materialCache,
                     textureDims,
                     untexturedMaterial,
-                    textureProvider,
+                    textures,
                     coplanarOverlays,
                     null,
                     null,
                     0,
                     semiTransparentLiftSteps,
                     semiTransparentLiftDirections,
-                    context.EngineLight,
+                    engineLight,
                     isSky,
                     skyColor,
                     skyLayerIndex: skyLayerIndex,
-                    colourPulses: context.ColourPulses);
+                    colourPulses: context.ColourPulses,
+                    wibbleSineGate: context.EngineProfile.WibbleSineGate);
             }
         }
 
@@ -234,10 +239,10 @@ internal static class PsxGeometryWriter
         int meshIndex,
         string nodeName,
         Matrix4x4 transform,
-        Dictionary<(uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate), int> materialCache,
+        Dictionary<PsxMaterialKey, int> materialCache,
         Dictionary<uint, (int Width, int Height)> textureDims,
         int untexturedMaterial,
-        MeshChecksumTextureResolver? textureProvider,
+        PsxFaceTextureBinding textures,
         IReadOnlyDictionary<PsxFaceInstanceKey, PsxCoplanarOverlayAssignment> coplanarOverlays,
         IReadOnlyDictionary<PsxPlacedFaceInstanceKey, PsxCoplanarOverlayAssignment>?
             placedCoplanarOverlays,
@@ -250,7 +255,8 @@ internal static class PsxGeometryWriter
         uint? skyColor = null,
         IReadOnlyList<PsxFace>? ghostFaces = null,
         int skyLayerIndex = 0,
-        PsxColourPulseChannels? colourPulses = null)
+        PsxColourPulseChannels? colourPulses = null,
+        int? wibbleSineGate = null)
     {
         var psxMesh = psxFile.Meshes[meshIndex];
         var emittedFaces = ghostFaces ?? psxMesh.Faces;
@@ -317,8 +323,10 @@ internal static class PsxGeometryWriter
                 PsxMeshSemantics.GetObjectOffset(psxFile, psxFile.Objects[objectIndex])),
             PsxNormalWelder.Build(psxMesh),
             PsxSpriteVertexResolver.TryCreate(psxMesh),
+            transform,
             engineLight,
-            colourPulses);
+            colourPulses,
+            wibbleSineGate);
 
         // Semi-transparent faces split out of the shared mesh into per-face
         // nodes re-based on their own centroid (see EmitSemiTransparentFaceNodes)
@@ -348,7 +356,7 @@ internal static class PsxGeometryWriter
 
         var mesh = BuildPsxFaceMesh(
             document, psxFile, psxMesh, meshName,
-            baseFaces, materialCache, textureDims, untexturedMaterial, textureProvider,
+            baseFaces, materialCache, textureDims, untexturedMaterial, textures,
             liftContext);
         if (mesh != null)
         {
@@ -378,7 +386,7 @@ internal static class PsxGeometryWriter
                 : $"__overlay{groupId:D2}_r{drawRank}";
             var overlayMesh = BuildPsxFaceMesh(
                 document, psxFile, psxMesh, meshName + suffix,
-                overlayGroup, materialCache, textureDims, untexturedMaterial, textureProvider,
+                overlayGroup, materialCache, textureDims, untexturedMaterial, textures,
                 liftContext);
             if (overlayMesh == null)
             {
@@ -408,7 +416,7 @@ internal static class PsxGeometryWriter
             EmitSemiTransparentFaceNodes(
                 document, psxFile, psxMesh, meshName, nodeName, transform,
                 semiTransparentFaces, materialCache, textureDims,
-                untexturedMaterial, textureProvider, liftContext);
+                untexturedMaterial, textures, liftContext);
         }
     }
 
@@ -429,10 +437,10 @@ internal static class PsxGeometryWriter
         string nodeName,
         Matrix4x4 transform,
         List<(PsxFace Face, int FaceIndex)> semiTransparentFaces,
-        Dictionary<(uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate), int> materialCache,
+        Dictionary<PsxMaterialKey, int> materialCache,
         Dictionary<uint, (int Width, int Height)> textureDims,
         int untexturedMaterial,
-        MeshChecksumTextureResolver? textureProvider,
+        PsxFaceTextureBinding textures,
         PsxMeshEmissionContext liftContext)
     {
         var depthBias = document.NativeSource is PsxNativeSource { ThpsPsxLevel: not null } source &&
@@ -444,7 +452,7 @@ internal static class PsxGeometryWriter
             var item = semiTransparentFaces[i];
             var faceMesh = BuildPsxFaceMesh(
                 document, psxFile, psxMesh, $"{meshName}__blend{item.FaceIndex:D3}",
-                [item], materialCache, textureDims, untexturedMaterial, textureProvider,
+                [item], materialCache, textureDims, untexturedMaterial, textures,
                 liftContext);
             if (faceMesh == null)
             {
@@ -585,31 +593,30 @@ internal static class PsxGeometryWriter
         PsxMesh psxMesh,
         string meshName,
         IEnumerable<(PsxFace Face, int FaceIndex)> faces,
-        Dictionary<(uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate), int> materialCache,
+        Dictionary<PsxMaterialKey, int> materialCache,
         Dictionary<uint, (int Width, int Height)> textureDims,
         int untexturedMaterial,
-        MeshChecksumTextureResolver? textureProvider,
+        PsxFaceTextureBinding textures,
         PsxMeshEmissionContext liftContext)
     {
         var mesh = new ModelMesh { Name = meshName };
         // The source property may scan raw faces; retain its result outside corner emission.
         bool? sourceDynamicLighting = psxFile.Version == 6 ? psxMesh.UsesDynamicLighting : null;
-        foreach (var group in faces.GroupBy(static item =>
-                     PsxGeometryHelpers.GetPsxMaterialKey(item.Face)))
+        foreach (var group in faces.GroupBy(item => textures.MaterialKey(item.Face)))
         {
-            var materialIndex = group.Key is { Hash: 0, SemiTransparent: false, DoubleSided: false }
+            // A missing texture identifier still carries real primitive render
+            // state. THPS1 skware has untextured ABR1 planes; collapsing them into
+            // the opaque fallback material makes those planes solid in glTF.
+            var materialIndex = group.Key is { TextureId: null, SemiTransparent: false, DoubleSided: false }
                 ? untexturedMaterial
                 : PsxGeometryHelpers.GetOrCreatePsxMaterial(
                     document,
-                    group.Key.Hash,
-                    group.Key.SemiTransparent,
-                    group.Key.DoubleSided,
-                    group.Key.BlendRate,
-                    textureProvider,
+                    group.Key,
+                    textures.Resolver,
                     textureDims,
                     materialCache);
 
-            var texDims = group.Key.Hash != 0 && textureDims.TryGetValue(group.Key.Hash, out var dims)
+            var texDims = group.Key.TextureId is { } textureId && textureDims.TryGetValue(textureId, out var dims)
                 ? dims
                 : (Width: 256, Height: 256);
             var vertices = new List<ModelVertex>();
@@ -622,14 +629,17 @@ internal static class PsxGeometryWriter
                     psxFile.Version,
                     psxMesh,
                     item.Face,
+                    group.Key.TextureId is not null,
                     psxFile.GouraudPalette,
                     texDims,
                     liftContext.LiftPlanFor(item.FaceIndex),
                     liftContext.NormalWelder,
                     liftContext.EngineLight,
+                    liftContext.LightBasis,
                     liftContext.SpriteResolver,
                     liftContext.ColourPulses,
-                    psxFile, sourceDynamicLighting);
+                    psxFile, sourceDynamicLighting,
+                    liftContext.WibbleSineGate);
             }
 
             ModelDocumentGeometryAdapter.AddPrimitive(mesh, $"mat_{materialIndex:D3}", materialIndex, vertices,
@@ -682,69 +692,64 @@ internal static class PsxGeometryWriter
         return Vector3.Zero;
     }
 
+    /// <summary>Emits one face's triangles with their colours, PS1 packet attributes and semi-transparent lift.</summary>
+    /// <param name="bindsTexture">
+    ///     Whether the face's material names a texture (checksum 0 included); a semi-transparent face that names none
+    ///     is drawn as its untextured blend stand-in.
+    /// </param>
+    /// <param name="wibbleSineGate">The import's wibble sine gate, which decides the corners' wibble amplitudes.</param>
     private static void AddPsxFace(
         List<ModelVertex> vertices,
         List<int> indices,
         ushort version,
         PsxMesh mesh,
         PsxFace face,
+        bool bindsTexture,
         Vector4[]? gouraudPalette,
         (int Width, int Height) texDims,
         PsxFaceLiftPlan liftPlan,
         PsxNormalWelder? normalWelder,
         PsxEngineLight? engineLight,
+        Matrix4x4 lightBasis,
         PsxSpriteVertexResolver? spriteResolver = null,
         PsxColourPulseChannels? colourPulses = null,
         PsxMeshFile? psxFile = null,
-        bool? sourceDynamicLighting = null)
+        bool? sourceDynamicLighting = null,
+        int? wibbleSineGate = null)
     {
         var isPs1 = version != 0x06;
-        // PS1 lit faces on the NON-character path bake the engine light:
-        // authored albedo × FE light per corner normal (the engine's exact
-        // DPCL multiply — control.psx's dark thumbstick albedo top-lit grey).
-        // The packet colours carry the baked result so the PS1-fidelity path
-        // draws it verbatim. v6 keeps the neutral rule (the PC renderer's
-        // dynamic path is approximated by viewer lighting there).
-        // Per FACE, matching the engine: the PS1 loader ORs each face's word0
-        // into SModel.Flags so the model-level bit is just "any face is lit",
-        // and ProcessPolys then selects the lit primitive variant per face.
-        var bakeEngineLight = isPs1 && engineLight != null
-                                    && PsxGeometryHelpers.IsEngineLitFace(version, mesh, face);
-        var authored = PsxGeometryHelpers.ComputePsxFaceColors(
-            version, mesh, face, gouraudPalette, !bakeEngineLight);
+        // A PS1 face with flag 0x0004 is drawn lit, per FACE: ProcessPolys
+        // multiplies the face's authored colour by the light GetDynamicLighting
+        // stored for its normal, in the item's world-fixed light. The product
+        // is the packet colour, so the PS1 path draws it with no light state
+        // of its own. v6 keeps the neutral rule (the PC renderer's dynamic path
+        // is approximated by viewer lighting there).
+        var bakeEngineLight = isPs1 && engineLight != null && PsxEngineLightBake.IsLit(face);
+        var authored = bakeEngineLight
+            ? PsxEngineLightBake.LightFace(version, mesh, face, gouraudPalette, engineLight!, lightBasis)
+            : PsxGeometryHelpers.ComputePsxFaceColors(version, mesh, face, gouraudPalette);
+        // A lit face that lights each corner from its own normal is drawn
+        // Gouraud-shaded even when its authored colour is flat.
+        var perCornerLight = bakeEngineLight && PsxEngineLightBake.UsesCornerNormals(face);
         var (c0, c1, c2, c3) = authored;
-        c0 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, c0);
-        c1 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, c1);
-        c2 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, c2);
-        c3 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, c3);
-        if (bakeEngineLight)
-        {
-            c0 = PsxGeometryHelpers.BakeEngineLight(mesh, face, 0, engineLight!);
-            c1 = PsxGeometryHelpers.BakeEngineLight(mesh, face, 1, engineLight!);
-            c2 = PsxGeometryHelpers.BakeEngineLight(mesh, face, 2, engineLight!);
-            if (face.IsQuad)
-            {
-                c3 = PsxGeometryHelpers.BakeEngineLight(mesh, face, 3, engineLight!);
-            }
-        }
+        c0 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, bindsTexture, c0);
+        c1 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, bindsTexture, c1);
+        c2 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, bindsTexture, c2);
+        c3 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, bindsTexture, c3);
 
         var isPs1TexturedModulation = isPs1 && face.IsTextured;
-        // Engine-lit faces of MIXED-lit files skip the packet colour so the
-        // viewer's standard lit path shades them from normals; baked FE-prop
-        // faces carry their baked colours in the packets (mirrors
-        // PsxSkinnedGeometryWriter and the IsEngineLitFace contract — emitting
-        // neutralized packets drew lit faces flat in PS1-fidelity mode).
-        // Always emit the PS1 packet. Gating it on the lit state (added
+        // Always emit the PS1 packet; a lit face's packet carries its lit
+        // colour. Gating the packet on the lit state (added
         // 2026-07-29) made an all-lit file emit NO packet at all, which
         // downgrades the vertex type and strips both _PSX_COLOR_0 and
         // COLOR_1 from the GLB — silently switching off the viewer's
         // PS1-fidelity path for exactly the files it matters most on.
         var emitPacket = isPs1;
-        // A semi-transparent zero-hash primitive has just been converted into
-        // an untextured display proxy. Every other textured PS1 colour is still
-        // in the native 128-neutral modulation domain at this point.
-        var packetUsesTexturedScale = face.IsTextured &&
-                                      (face.TextureHash != 0 || !face.IsSemiTransparent);
+        // A semi-transparent primitive whose material names no texture has just
+        // been converted into an untextured display proxy. Every other textured
+        // PS1 colour is still in the native 128-neutral modulation domain at
+        // this point, a face bound to checksum 0 included.
+        var packetUsesTexturedScale = face.IsTextured && (bindsTexture || !face.IsSemiTransparent);
         Vector4? p0 = emitPacket
             ? PsxGeometryHelpers.ToPsxPacketColor(c0, packetUsesTexturedScale)
             : null;
@@ -763,27 +768,36 @@ internal static class PsxGeometryWriter
         c3 = PsxGeometryHelpers.DisplayRgbToLinear(c3, isPs1TexturedModulation);
 
         // A pulsed corner animates a palette entry. Suppress it wherever the
-        // palette is not what the corner's colour came from: a baked engine
-        // light replaces the authored colour outright, and the v6 neutralize
-        // branch discards it.
+        // palette is not what the corner's colour came from alone: a baked
+        // engine light multiplies it by a light the pulse does not carry, and
+        // the v6 neutralize branch discards it.
         // Pass the colour each corner will actually store so the builder can
         // verify its own frame 0 against it and decline the channel otherwise.
         var (k0, k1, k2, k3) = ResolveColourPulseChannels(
-            colourPulses, psxFile, mesh, face, version, engineLight,
+            colourPulses, psxFile, mesh, face, version, bakeEngineLight,
             version == 0x06 || !face.IsTextured,
             emitPacket,
             isPs1TexturedModulation,
+            face.IsSemiTransparent && !bindsTexture,
             (p0 ?? c0, p1 ?? c1, p2 ?? c2, p3 ?? c3));
 
-        var blendRate = PsxGeometryHelpers.AuthoredUntexturedBlendRate(isPs1, bakeEngineLight, face, gouraudPalette);
+        // The lit colour is the packet colour, so a lit face keeps its blend
+        // equation like any other.
+        var blendRate = PsxGeometryHelpers.AuthoredUntexturedBlendRate(isPs1, false, face, gouraudPalette);
         if (blendRate.HasValue)
+        {
             (p0, p1, p2, p3) = authored;
+        }
 
-        var v0 = MakePsxVertex(version, mesh, face, 0, c0, p0, texDims, normalWelder, spriteResolver, k0, sourceDynamicLighting, blendRate);
-        var v1 = MakePsxVertex(version, mesh, face, 1, c1, p1, texDims, normalWelder, spriteResolver, k1, sourceDynamicLighting, blendRate);
-        var v2 = MakePsxVertex(version, mesh, face, 2, c2, p2, texDims, normalWelder, spriteResolver, k2, sourceDynamicLighting, blendRate);
+        var v0 = MakePsxVertex(version, mesh, face, 0, c0, p0, texDims, normalWelder, spriteResolver, k0, sourceDynamicLighting, blendRate,
+            packetUsesTexturedScale, perCornerLight, wibbleSineGate);
+        var v1 = MakePsxVertex(version, mesh, face, 1, c1, p1, texDims, normalWelder, spriteResolver, k1, sourceDynamicLighting, blendRate,
+            packetUsesTexturedScale, perCornerLight, wibbleSineGate);
+        var v2 = MakePsxVertex(version, mesh, face, 2, c2, p2, texDims, normalWelder, spriteResolver, k2, sourceDynamicLighting, blendRate,
+            packetUsesTexturedScale, perCornerLight, wibbleSineGate);
         var v3 = face.IsQuad
-            ? MakePsxVertex(version, mesh, face, 3, c3, p3, texDims, normalWelder, spriteResolver, k3, sourceDynamicLighting, blendRate)
+            ? MakePsxVertex(version, mesh, face, 3, c3, p3, texDims, normalWelder, spriteResolver, k3, sourceDynamicLighting, blendRate,
+                packetUsesTexturedScale, perCornerLight, wibbleSineGate)
             : default;
 
         if (face.IsSemiTransparent)
@@ -956,10 +970,11 @@ internal static class PsxGeometryWriter
         PsxMesh mesh,
         PsxFace face,
         ushort version,
-        PsxEngineLight? engineLight,
+        bool bakedLight,
         bool usesDisplayRgb,
         bool emitPacket,
         bool ps1TexturedModulation,
+        bool untexturedStandIn,
         (Vector4 C0, Vector4 C1, Vector4 C2, Vector4 C3) exported)
     {
         if (colourPulses == null || psxFile == null || !face.IsGouraud)
@@ -967,14 +982,12 @@ internal static class PsxGeometryWriter
             return (0, 0, 0, 0);
         }
 
-        // An engine-lit face never takes its colour from the palette, in EITHER
-        // mode: with a rig the colour is the baked light, and without one
-        // ComputePsxFaceColors neutralizes it to white (neutralizeLitFaces is
-        // !bakeEngineLight, so the default no-rig path neutralizes whenever the
-        // mesh uses dynamic lighting). Animating the palette entry there would
-        // pulse a colour the exporter never wrote.
-        if (PsxGeometryHelpers.IsEngineLitFace(version, mesh, face)
-            && (engineLight != null || mesh.UsesDynamicLighting))
+        // An engine-lit face never takes its colour from the palette alone: with
+        // a rig the colour is the palette entry times the baked light, without
+        // one the game still multiplies it by a light the pulse does not carry,
+        // and the v6 path neutralizes it to white. Animating the palette entry
+        // there would pulse a colour the exporter never wrote.
+        if (bakedLight || PsxGeometryHelpers.IsEngineLitFace(version, mesh, face))
         {
             return (0, 0, 0, 0);
         }
@@ -982,7 +995,8 @@ internal static class PsxGeometryWriter
         int Resolve(byte paletteIndex, Vector4 exportedColor)
         {
             return colourPulses.Resolve(
-                psxFile, face, paletteIndex, usesDisplayRgb, emitPacket, ps1TexturedModulation, exportedColor);
+                psxFile, face, paletteIndex, usesDisplayRgb, emitPacket, ps1TexturedModulation, untexturedStandIn,
+                exportedColor);
         }
 
         var c0 = Resolve(face.R, exported.C0);
@@ -1005,17 +1019,19 @@ internal static class PsxGeometryWriter
         PsxSpriteVertexResolver? spriteResolver = null,
         int colourPulseChannel = 0,
         bool? sourceDynamicLighting = null,
-        byte? untexturedBlendRate = null)
+        byte? untexturedBlendRate = null,
+        bool texturedPacket = false,
+        bool perCornerLight = false,
+        int? wibbleSineGate = null)
     {
         var vertexIndex = PsxGeometryHelpers.GetPsxFaceVertexIndex(face, slot);
         var psxPrimitiveFlags = Vector3.Zero;
         if (psxPacketColor.HasValue)
         {
-            var texturedFlag = face.IsTextured &&
-                               (face.TextureHash != 0 || !face.IsSemiTransparent)
-                ? 1f
-                : 0f;
-            var gouraudFlag = face.IsGouraud ? 1f : 0f;
+            // The packet is textured exactly when its colour is in the textured
+            // 128-neutral domain (AddPsxFace's packetUsesTexturedScale).
+            var texturedFlag = texturedPacket ? 1f : 0f;
+            var gouraudFlag = face.IsGouraud || perCornerLight ? 1f : 0f;
             psxPrimitiveFlags = new Vector3(texturedFlag, gouraudFlag, 1f);
         }
         else if (colourPulseChannel > 0)
@@ -1064,7 +1080,7 @@ internal static class PsxGeometryWriter
             PsxPacketColor = psxPacketColor,
             PsxUntexturedBlendRate = untexturedBlendRate,
             PsxPrimitiveFlags = psxPrimitiveFlags,
-            TextureWibble = ModelTextureWibble.FromFace(version, face, slot, texDims),
+            TextureWibble = ModelTextureWibble.FromFace(version, face, slot, texDims, wibbleSineGate),
             ColourPulseChannel = colourPulseChannel
         };
     }
@@ -1093,11 +1109,19 @@ internal static class PsxGeometryWriter
         Vector3 authoredOffset,
         PsxNormalWelder? normalWelder,
         PsxSpriteVertexResolver? spriteResolver,
+        Matrix4x4 lightBasis,
         PsxEngineLight? engineLight = null,
-        PsxColourPulseChannels? colourPulses = null)
+        PsxColourPulseChannels? colourPulses = null,
+        int? wibbleSineGate = null)
     {
         internal int ObjectIndex => objectIndex;
         internal PsxEngineLight? EngineLight => engineLight;
+
+        /// <summary>The import's wibble sine gate (<see cref="PsxEngineProfile.WibbleSineGate" />).</summary>
+        internal int? WibbleSineGate => wibbleSineGate;
+
+        /// <summary>The node's placement, whose rotation turns the model's normals into the world-fixed light.</summary>
+        internal Matrix4x4 LightBasis => lightBasis;
 
         /// <summary>
         ///     Document-scoped colour-pulse channel table, or null when pulses
@@ -1129,9 +1153,7 @@ internal static class PsxGeometryWriter
         // document, just as it is in the game.
         internal Dictionary<uint, (int Width, int Height)> TextureDimensions { get; } = [];
 
-        internal Dictionary<(uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate), int>
-            Materials
-        { get; } = [];
+        internal Dictionary<PsxMaterialKey, int> Materials { get; } = [];
 
         internal int? UntexturedMaterialIndex { get; set; }
 
@@ -1144,19 +1166,27 @@ internal static class PsxGeometryWriter
         internal PsxColourPulseChannels ColourPulses { get; } = new();
 
         /// <summary>
-        ///     Which engine light rig to bake into engine-lit faces, or null to
-        ///     leave them to the viewer's own lighting (the default).
-        ///     OFF by default: the converter cannot tell an FE prop from an
-        ///     in-level character. The engine's own gate is a MODEL flag, but
-        ///     disc headers ship 0x8 across lit characters and FE props alike
-        ///     (decomp-verified, see PsxMesh.UsesDynamicLighting), and the
-        ///     fallback signal "every face is lit" misclassifies the main
-        ///     characters — spidey 372/372 and blackcat 338/338 are fully lit,
-        ///     so they took the prop branch and shipped with a front-end light
-        ///     baked into their in-level vertex colours. Until a signal exists
-        ///     that actually separates the two, this stays caller-controlled.
+        ///     A named engine light rig to bake into lit faces, or null.
+        ///     Static items are lit without it when the game's executable
+        ///     carries the default rig: they take
+        ///     <see cref="PsxEngineLight.ForStaticItems" />, the rig the game
+        ///     gives an object it creates, and a named rig replaces it.
+        ///     Characters are lit only when a rig is named: their rig belongs to
+        ///     the game object that owns them, and the file cannot tell an FE
+        ///     prop from an in-level character — spidey 372/372 and blackcat
+        ///     338/338 are fully lit, so a fixed choice would bake the wrong
+        ///     light into the main characters.
         /// </summary>
         internal PsxEngineLight? EngineLight { get; init; }
+
+        /// <summary>
+        ///     The engine facts of the game's executable, shared by every file
+        ///     the import draws (level, object bank, items, sky and traffic):
+        ///     the wibble sine gate and whether static items take the default
+        ///     rig. <see cref="PsxEngineProfile.Unknown" /> keeps the stored
+        ///     wibble bytes and the authored colour of lit faces.
+        /// </summary>
+        internal PsxEngineProfile EngineProfile { get; init; } = PsxEngineProfile.Unknown;
 
         internal RollbackPoint CaptureRollbackPoint()
         {
@@ -1187,8 +1217,7 @@ internal static class PsxGeometryWriter
 
         internal readonly record struct RollbackPoint(
             KeyValuePair<uint, (int Width, int Height)>[] TextureDimensions,
-            KeyValuePair<(uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate), int>[]
-                Materials,
+            KeyValuePair<PsxMaterialKey, int>[] Materials,
             int? UntexturedMaterialIndex,
             int ColourPulseCount);
     }

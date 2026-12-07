@@ -1047,6 +1047,11 @@ public sealed class GltfModelExporter : IModelExporter
                 if (psx != null)
                 {
                     group["loaderInvisible"] = psx.LoaderInvisible;
+                    // PsxCollisionClassifier owns the class table; viewers
+                    // colour the range without re-deriving engine rules.
+                    group["collisionDialect"] = PsxCollisionClassifier.Name(psx.Dialect);
+                    group["collisionClass"] = PsxCollisionClassifier.Name(psx.Class);
+                    group["collisionColor"] = PsxCollisionClassifier.ColourHex(psx.Class);
                 }
 
                 groups ??= [];

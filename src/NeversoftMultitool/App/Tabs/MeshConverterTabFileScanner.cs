@@ -54,6 +54,7 @@ internal static class MeshConverterTabFileScanner
             ThpsPsxSkaterRows.ApplySingle(entry, cancellationToken);
             PsxSpiderManCharacterRows.ApplySingle(entry, cancellationToken);
             ThpsPsxLevelRows.ApplySingle(entry, cancellationToken);
+            PsxLevelNameRows.Apply([entry], cancellationToken);
             Thps4PcLevelRows.Apply([entry], cancellationToken);
             if (source is ArchiveAssetSource selected)
             {
@@ -424,6 +425,7 @@ internal static class MeshConverterTabFileScanner
         ThpsPsxLevelRows.AddFolder(inputDir, buckets.PsxExecutables, discs, list, ct);
         ThpsPsxSkaterRows.AddFolder(inputDir, buckets.PsxExecutables, discs, list, ct);
         PsxSpiderManCharacterRows.ApplyFolder(inputDir, buckets.PsxExecutables, discs, list, ct);
+        PsxLevelNameRows.Apply(list, ct);
         list.Sort(RelativePathComparer);
         return list;
     }
@@ -677,6 +679,7 @@ internal static class MeshConverterTabFileScanner
         ThpsPsxLevelRows.ApplyDisc(backend, list, ct);
         ThpsPsxSkaterRows.ApplyDisc(backend, list, ct);
         PsxSpiderManCharacterRows.ApplyDisc(backend, list, ct);
+        PsxLevelNameRows.Apply(list, ct);
         list.AddRange(parkRows);
         if (backend.Type == ArchiveAssetType.Jar)
         {

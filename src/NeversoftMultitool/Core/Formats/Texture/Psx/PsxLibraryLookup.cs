@@ -133,8 +133,7 @@ internal static class PsxLibraryLookup
         var palette8Bit = PsxLibrary.ReadPalettes(reader, 256);
 
         var textureCount = ReadTextureCount(reader);
-        var targetIndex = Array.IndexOf(texNames, targetHash);
-        if (targetIndex < 0)
+        if (Array.IndexOf(texNames, targetHash) < 0)
         {
             diagnostics?.Add(
                 $"{label}: hash 0x{targetHash:X8} not found in texture name list");
@@ -146,11 +145,15 @@ internal static class PsxLibraryLookup
             reader.ReadBytes(4);
         }
 
+        // The engine keys textures on the full checksum, 0 included, and uploads
+        // the first record in record order whose name slot holds it; later
+        // records with the same checksum are skipped as already resident. A
+        // record whose slot is past the name table names no checksum.
         return FindAndDecodeTexture(
             reader,
             (int)textureCount,
-            targetIndex,
-            false,
+            (_, header) => header.Index < (uint)texNames.Length && texNames[header.Index] == targetHash,
+            $"hash 0x{targetHash:X8}",
             palette4Bit,
             palette8Bit,
             diagnostics,
@@ -193,8 +196,8 @@ internal static class PsxLibraryLookup
         return FindAndDecodeTexture(
             reader,
             (int)textureCount,
-            textureIndex,
-            true,
+            (ordinal, _) => ordinal == textureIndex,
+            $"target index {textureIndex}",
             palette4Bit,
             palette8Bit,
             diagnostics,
@@ -203,18 +206,43 @@ internal static class PsxLibraryLookup
             acceptPalette);
     }
 
+    /// <summary>Lists the texture records with their name checksums, writing 0 for a record whose slot is past the name table.</summary>
+    /// <remarks>Kept for callers that predate <see cref="EnumerateTextureNames(string)" />; the 0 it writes there is not a checksum.</remarks>
     public static List<(PsxTextureHeader Header, uint NameHash)> EnumerateTextures(string inputFile)
+    {
+        return WithoutMissingNames(EnumerateTextureNames(inputFile));
+    }
+
+    /// <summary>In-memory variant of <see cref="EnumerateTextures(string)" />.</summary>
+    public static List<(PsxTextureHeader Header, uint NameHash)> EnumerateTextures(byte[] data)
+    {
+        return WithoutMissingNames(EnumerateTextureNames(data));
+    }
+
+    /// <summary>Lists the texture records in record order with the checksum each one's name slot holds.</summary>
+    /// <param name="inputFile">The library file.</param>
+    /// <returns>Each record with its checksum, 0 being an ordinary checksum, or null when its slot is past the name table.</returns>
+    public static List<(PsxTextureHeader Header, uint? NameHash)> EnumerateTextureNames(string inputFile)
     {
         using var stream = File.OpenRead(inputFile);
         using var reader = new BinaryReader(stream);
         return EnumerateTexturesCore(reader);
     }
 
-    public static List<(PsxTextureHeader Header, uint NameHash)> EnumerateTextures(byte[] data)
+    /// <summary>In-memory variant of <see cref="EnumerateTextureNames(string)" />.</summary>
+    /// <param name="data">The library bytes.</param>
+    /// <returns>Each record with its checksum, or null when its slot is past the name table.</returns>
+    public static List<(PsxTextureHeader Header, uint? NameHash)> EnumerateTextureNames(byte[] data)
     {
         using var stream = new MemoryStream(data, false);
         using var reader = new BinaryReader(stream);
         return EnumerateTexturesCore(reader);
+    }
+
+    private static List<(PsxTextureHeader Header, uint NameHash)> WithoutMissingNames(
+        List<(PsxTextureHeader Header, uint? NameHash)> entries)
+    {
+        return entries.ConvertAll(static entry => (entry.Header, entry.NameHash ?? 0u));
     }
 
     /// <summary>Reads Xbox companion headers at their authored pointers, including detail-stage declarations.</summary>
@@ -291,7 +319,7 @@ internal static class PsxLibraryLookup
         return result;
     }
 
-    private static List<(PsxTextureHeader Header, uint NameHash)> EnumerateTexturesCore(BinaryReader reader)
+    private static List<(PsxTextureHeader Header, uint? NameHash)> EnumerateTexturesCore(BinaryReader reader)
     {
         var magic = reader.ReadBytes(4);
         if (!PsxLibrary.IsValidMagic(magic))
@@ -310,11 +338,11 @@ internal static class PsxLibraryLookup
             reader.ReadBytes(4);
         }
 
-        var results = new List<(PsxTextureHeader, uint)>((int)textureCount);
+        var results = new List<(PsxTextureHeader, uint?)>((int)textureCount);
         for (var i = 0; i < textureCount; i++)
         {
             var header = PsxLibrary.GetTextureHeader(reader);
-            var nameHash = header.Index < texNames.Length ? texNames[header.Index] : 0u;
+            uint? nameHash = header.Index < texNames.Length ? texNames[header.Index] : null;
             results.Add((header, nameHash));
             SkipTextureData(reader, header, i == textureCount - 1);
         }
@@ -339,11 +367,16 @@ internal static class PsxLibraryLookup
         return reader.ReadUInt32();
     }
 
+    /// <summary>Decodes the first record, in record order, that the predicate accepts.</summary>
+    /// <param name="reader">Positioned at the first texture record.</param>
+    /// <param name="textureCount">The number of texture records.</param>
+    /// <param name="isTarget">Takes a record's physical ordinal and header; true selects that record.</param>
+    /// <param name="target">Names the wanted record in the not-found diagnostic.</param>
     private static (byte[] Rgba, int Width, int Height)? FindAndDecodeTexture(
         BinaryReader reader,
         int textureCount,
-        int targetIndex,
-        bool matchPhysicalOrdinal,
+        Func<int, PsxTextureHeader, bool> isTarget,
+        string target,
         List<PsxPalette> palette4Bit,
         List<PsxPalette> palette8Bit,
         List<string>? diagnostics,
@@ -365,10 +398,7 @@ internal static class PsxLibraryLookup
                 }
             }
 
-            var isTarget = matchPhysicalOrdinal
-                ? i == targetIndex
-                : header.Index == (uint)targetIndex;
-            if (!isTarget)
+            if (!isTarget(i, header))
             {
                 SkipTextureData(reader, header, i == textureCount - 1);
                 continue;
@@ -399,7 +429,7 @@ internal static class PsxLibraryLookup
             return (finalPixels, header.Width, header.Height);
         }
 
-        diagnostics?.Add($"{fileName}: target index {targetIndex} not reached in {textureCount} textures");
+        diagnostics?.Add($"{fileName}: {target} not reached in {textureCount} textures");
         return null;
     }
 

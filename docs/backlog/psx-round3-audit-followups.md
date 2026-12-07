@@ -12,7 +12,7 @@ nobody re-opens them from a stale doc.
 
 | item | outcome |
 | --- | --- |
-| "fully lit = front-end prop" premise | Superseded. The rig is runtime context (`mpLight`, assigned only by game code) and is now never inferred — `PsxEngineLight.Presets` is caller-selected via `mesh --psx-light`. |
+| "fully lit = front-end prop" premise | Superseded. The rig is runtime context (`mpLight`, assigned only by game code) and is never inferred from the file. Static items take `M3d_DefaultLight` when the game's own executable carries it (`PsxEngineProfile`: every PS1 executable except Apocalypse's, THPS2 Dreamcast's 1ST_READ.BIN, THPS2X Xbox's default.xbe); any other rig, and any rig for a character, is caller-selected from `PsxEngineLight.Presets` via `mesh --psx-light`. |
 | `emitPacket` stripping packets | Fixed in `b18990f`. Gating it on the lit state made an all-lit file emit no packet at all, killing the viewer's PS1-fidelity path; restored to "always emit for PS1". |
 | control.psx flat shading | Fixed in `b18990f`. The lit-face neutral rule had been extended from v6 to PS1, collapsing 11 authored colours to one; scoped back to `version == 0x06 && UsesDynamicLighting`. User-confirmed correct. |
 | Clipper convexity precondition | Fixed in `5995cf0`. Clips the renderer's two triangles instead of a strip-order perimeter that can be concave or self-intersecting; result clamped to a valid proportion. |
@@ -36,7 +36,9 @@ zero same-normal colour conflicts; the raw-mesh overload fails it). Original fin
 `ComputePsxVertexNormal(normalMesh, face, normalVertexIndex)` — the attachment-resolved mesh. For a
 stitched vertex the baked light and the shipped NORMAL therefore disagree. Reported at ~24% of
 vertices in the affected files, 20–35% off (hamhead mean 33.6%). Now only reachable when a
-`--psx-light` preset is selected, so it is no longer a default-path defect, but it is still wrong.
+`--psx-light` preset is selected (characters are lit only by a named preset; the default item rig
+that static items take from the game's executable goes through the static writer, not
+`BakeEngineLight`), so it is no longer a default-path defect, but it is still wrong.
 
 ### 2. `IsFullyEngineLit` is dead code — CLOSED 2026-08-05
 

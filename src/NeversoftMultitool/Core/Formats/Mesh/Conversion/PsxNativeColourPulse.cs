@@ -4,6 +4,7 @@ using System.Buffers.Binary;
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Presentation;
 using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
@@ -275,25 +276,27 @@ internal sealed class PsxNativeColourPulse
     }
 
     /// <summary>Evaluates a prepared opaque channel for independent timing and GPU readback comparisons.</summary>
+    /// <remarks>
+    /// The key walk is the engine's (<see cref="PsxColourPulseEvaluator.Locate" />): a zero-interval key is passed
+    /// through and never held, and only an all-zero channel holds its initial key. The blend stays a continuous lerp
+    /// of the linear v6 keys: the engine's byte rounding cannot be applied in that domain, and the PC port rounds
+    /// differently anyway (SpideyPC.exe 0x00476790 truncates <c>(c1 - c0) * t / Interval</c> toward zero).
+    /// </remarks>
     internal Vector4 Sample(byte code, double seconds, Vector4 original)
     {
         var frame = FrameAtTime(seconds);
         if (code == 0) return original;
         if (code > ChannelCount) throw new ArgumentOutOfRangeException(nameof(code));
         var channel = _channels[code - 1];
-        var key = channel.InitialKeyIndex < channel.PortableKeys.Count ? channel.InitialKeyIndex : 0;
-        var cycle = channel.Intervals.Sum(static interval => (int)interval);
-        if (cycle == 0) return channel.PortableKeys[key];
-        var time = (channel.InitialAccumulator + frame) % (uint)cycle;
-        for (var visited = 0; visited < channel.Intervals.Count; visited++)
+        var playhead = PsxColourPulseEvaluator.Locate(channel.Intervals, channel.InitialKeyIndex,
+            (long)channel.InitialAccumulator + frame);
+        if (playhead.Interval == 0)
         {
-            var interval = channel.Intervals[key];
-            if (interval == 0 || time < interval) break;
-            time -= interval;
-            key = (key + 1) % channel.PortableKeys.Count;
+            return channel.PortableKeys[playhead.KeyIndex];
         }
-        var amount = channel.Intervals[key] == 0 ? 0 : time / (float)channel.Intervals[key];
-        return Vector4.Lerp(channel.PortableKeys[key], channel.PortableKeys[(key + 1) % channel.PortableKeys.Count], amount);
+
+        var amount = playhead.Time / (float)playhead.Interval;
+        return Vector4.Lerp(channel.PortableKeys[playhead.KeyIndex], channel.PortableKeys[playhead.NextKeyIndex], amount);
     }
 
     /// <summary>Packs five-word channel headers followed by five-word keys for one immutable root-SRV allocation.</summary>

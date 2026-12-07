@@ -391,6 +391,7 @@ internal static class PsxPlacedCoplanarOverlayResolver
                 B = (byte)(appearanceId >> 16),
                 Mode = (byte)(appearanceId >> 24),
                 TextureHash = sourceFace.TextureHash,
+                TextureIndexOutOfRange = sourceFace.TextureIndexOutOfRange,
                 // The appearance identity above owns the authoritative widened
                 // coordinates. Normalize legacy bytes so v6 placeholders or
                 // clamping cannot independently split or merge exact twins.
@@ -504,8 +505,10 @@ internal static class PsxPlacedCoplanarOverlayResolver
                 return first.UVelocity == second.UVelocity
                        && first.VVelocity == second.VVelocity
                        && first.Frequency == second.Frequency
-                       && first.ZeroUAmplitudes == second.ZeroUAmplitudes
-                       && first.ZeroVAmplitudes == second.ZeroVAmplitudes
+                       && first.StoredZeroUAmplitudes == second.StoredZeroUAmplitudes
+                       && first.StoredZeroVAmplitudes == second.StoredZeroVAmplitudes
+                       && first.LargestUAmplitude == second.LargestUAmplitude
+                       && first.LargestVAmplitude == second.LargestVAmplitude
                        && first.UsesFaceTextureCoordinates == second.UsesFaceTextureCoordinates
                        && first.Vertices.AsSpan().SequenceEqual(second.Vertices);
             }
@@ -516,8 +519,10 @@ internal static class PsxPlacedCoplanarOverlayResolver
                 hash.Add(value.UVelocity);
                 hash.Add(value.VVelocity);
                 hash.Add(value.Frequency);
-                hash.Add(value.ZeroUAmplitudes);
-                hash.Add(value.ZeroVAmplitudes);
+                hash.Add(value.StoredZeroUAmplitudes);
+                hash.Add(value.StoredZeroVAmplitudes);
+                hash.Add(value.LargestUAmplitude);
+                hash.Add(value.LargestVAmplitude);
                 hash.Add(value.UsesFaceTextureCoordinates);
                 foreach (var vertex in value.Vertices)
                 {
