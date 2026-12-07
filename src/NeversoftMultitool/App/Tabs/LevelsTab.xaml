@@ -43,15 +43,11 @@
       <layout:BrowserWorkspace.BrowserHeader>
         <Grid Visibility="{x:Bind FileListCard.Visibility, Mode=OneWay}">
           <browsing:BrowserFilterToolbar x:Name="LevelsSearchToolbar"
-                                         AutomationProperties.AutomationId="Levels.BrowserToolbar">
+                                         AutomationProperties.AutomationId="Levels.BrowserToolbar"
+                                         SelectionCommandsVisible="True" SelectAllRequested="FilesSelectAll_Click"
+                                         SelectNoneRequested="FilesSelectNone_Click">
             <browsing:BrowserFilterToolbar.Actions>
-              <StackPanel Spacing="4">
-                <Button Click="FilesSelectAll_Click" AutomationProperties.AutomationId="Levels.CheckVisible"
-                        loc:LiveText.Keys="Content=UI.SelectAll" />
-                <Button Click="FilesSelectNone_Click" AutomationProperties.AutomationId="Levels.ClearVisibleChecks"
-                        loc:LiveText.Keys="Content=UI.SelectNone" />
-                <browsing:ThumbnailCacheControl x:Name="LevelsCacheActions" />
-              </StackPanel>
+              <browsing:ThumbnailCacheControl x:Name="LevelsCacheActions" />
             </browsing:BrowserFilterToolbar.Actions>
           </browsing:BrowserFilterToolbar>
         </Grid>

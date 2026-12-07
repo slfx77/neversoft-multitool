@@ -48,8 +48,8 @@ internal sealed class TextureBrowserTile : ThumbnailItem<IListEntry>, IListEntry
     public Thickness NameIndent => new(IsContainer ? 0 : 20, 0, 0, 0);
     public override string Caption => IsContainer ? Parent.FolderDisplay : ((PsxTextureEntry)Reference).DimensionsDisplay;
     public override string ListCaption => string.Join(" · ", Caption, TextureCountDisplay, StatusDisplay);
-    /// <summary>Uses the same localized container status as the list, while retaining child palette labels.</summary>
-    public override string Badge => IsContainer ? StatusDisplay : ((PsxTextureEntry)Reference).PaletteType;
+    /// <summary>Uses the same localized container status as the list; a texture's palette stays in its tooltip and preview.</summary>
+    public override string Badge => IsContainer ? StatusDisplay : string.Empty;
     public override bool CanRequestThumbnail => Parent.HasTextures;
     public override string Metadata => string.Join(Environment.NewLine,
         new[] { DisplayName, Parent.RelativePath, FolderDisplay, TextureCountDisplay, ExtractedCountDisplay, StatusDisplay }

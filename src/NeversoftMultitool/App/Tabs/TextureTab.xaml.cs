@@ -134,9 +134,11 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                     Trace.TraceError("Texture expansion or input retirement failed: {0}", error);
                 }
             }, static () => { }, ExpansionInputMessages);
-        _browser = new TextureBrowserPresentation(TextureGallery, TextureSearchToolbar, TextureCacheActions, TextureTableHost);
+        _browser = new TextureBrowserPresentation(TextureGallery, TextureSearchToolbar, TextureCacheActions, TextureTableHost,
+            TextureLocation);
         _browser.PreviewRequested += Browser_PreviewRequested;
         _browser.ChecksChanged += Browser_ChecksChanged;
+        _browser.ContainerActivated += Browser_ContainerActivated;
         TexturePreview.MipLevelChanged += TexturePreview_MipLevelChanged;
         TextureOutputFolder.PathChanged += OutputPathChanged;
         TextureOutputFolder.BrowseRequested += OutputBrowseRequested;
@@ -420,6 +422,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         Loaded -= TextureTab_Loaded;
         _browser.PreviewRequested -= Browser_PreviewRequested;
         _browser.ChecksChanged -= Browser_ChecksChanged;
+        _browser.ContainerActivated -= Browser_ContainerActivated;
         TexturePreview.MipLevelChanged -= TexturePreview_MipLevelChanged;
         TextureOutputFolder.PathChanged -= OutputPathChanged;
         TextureOutputFolder.BrowseRequested -= OutputBrowseRequested;
@@ -679,6 +682,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
 
             UpdateUiState();
             _countTask = RunCountEnumerationAsync(source, token);
+            _ = PopulateAfterCountAsync(_countTask, source, token);
         }
         catch (Exception ex)
         {
@@ -1099,6 +1103,52 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
             }
             parent.CachedChildren = [];
         }
+    }
+
+    /// <summary>Opens a container so the browser shows only its textures; the location bar returns to the source.</summary>
+    /// <param name="sender">The texture browser.</param>
+    /// <param name="parent">The container that was double-clicked or opened with Enter.</param>
+    /// <remarks>A single picture and a container with one texture preview directly and have nothing to open.</remarks>
+    private void Browser_ContainerActivated(object? sender, PsxFileEntry parent)
+    {
+        if (_disposed || !_sourceReady || !parent.IsExpandable || !_parentFiles.Contains(parent))
+        {
+            return;
+        }
+        if (parent.CachedChildren is null)
+        {
+            if (parent.Format == TextureFileFormat.StandardImage)
+            {
+                return;
+            }
+            EnsureChildren(parent, token: CancellationToken.None);
+        }
+        _browser.SetScope(parent);
+    }
+
+    /// <summary>Lists every container's textures once counting has finished, so no row needs a click to populate.</summary>
+    /// <param name="count">The source's tracked count pass, whose outcome its own owner observes.</param>
+    /// <param name="source">The generation that was counted.</param>
+    /// <param name="token">That generation's cancellation token.</param>
+    /// <returns>Completion after the retained expansion has been started, or skipped for a retired or busy source.</returns>
+    /// <remarks>The count's last batch is queued to this thread before the count completes, so it lands first.</remarks>
+    private async Task PopulateAfterCountAsync(Task count, ExploreSourceLifetime source, CancellationToken token)
+    {
+        try
+        {
+            await count;
+        }
+        catch (Exception)
+        {
+            // The count's owner reports its failure or cancellation at retirement.
+            return;
+        }
+        if (!IsCurrent(source) || token.IsCancellationRequested || !_sourceReady || !_expandTask.IsCompleted
+            || _expandInputs.IsBusy || _expandingImageParent is not null)
+        {
+            return;
+        }
+        _expandTask = ExpandAllAsync(source, token);
     }
 
     /// <summary>Starts one retained expansion operation for the active source.</summary>

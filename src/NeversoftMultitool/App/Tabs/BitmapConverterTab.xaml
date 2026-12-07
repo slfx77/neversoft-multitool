@@ -41,21 +41,11 @@
       <layout:BrowserWorkspace.BrowserHeader>
         <browsing:BrowserFilterToolbar x:Name="BitmapSearchToolbar"
                                       Visibility="{x:Bind FileListCard.Visibility, Mode=OneWay}"
-                                      AutomationProperties.AutomationId="Bitmaps.BrowserToolbar">
+                                      AutomationProperties.AutomationId="Bitmaps.BrowserToolbar"
+                                      SelectionCommandsVisible="True" SelectAllRequested="CheckVisible_Click"
+                                      SelectNoneRequested="ClearChecks_Click">
           <browsing:BrowserFilterToolbar.Actions>
-            <StackPanel Orientation="Horizontal" Spacing="4">
-              <Button AutomationProperties.AutomationId="Bitmaps.SelectionActions" loc:LiveText.Keys="Content=UI.Options">
-                <Button.Flyout>
-                  <MenuFlyout x:Name="BitmapActionsMenu">
-                    <MenuFlyoutItem Click="CheckVisible_Click" AutomationProperties.AutomationId="Bitmaps.CheckVisible"
-                                    loc:LiveText.Keys="Text=BitmapBrowser.CheckVisible" />
-                    <MenuFlyoutItem Click="ClearChecks_Click" AutomationProperties.AutomationId="Bitmaps.ClearChecks"
-                                    loc:LiveText.Keys="Text=TextureBrowser.ClearChecks" />
-                  </MenuFlyout>
-                </Button.Flyout>
-              </Button>
-              <browsing:ThumbnailCacheControl x:Name="BitmapCacheActions" />
-            </StackPanel>
+            <browsing:ThumbnailCacheControl x:Name="BitmapCacheActions" />
           </browsing:BrowserFilterToolbar.Actions>
         </browsing:BrowserFilterToolbar>
       </layout:BrowserWorkspace.BrowserHeader>
@@ -146,7 +136,7 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
           </Grid.RowDefinitions>
-          <images:ImagePreviewControl FilteringEnabled="True" x:Name="BitmapPreview"
+          <images:ImagePreviewControl FilteringEnabled="False" x:Name="BitmapPreview"
                                      Grid.Row="0" />
           <TextBlock x:Name="PreviewInfoText"
                      Grid.Row="1"

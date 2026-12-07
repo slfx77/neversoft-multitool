@@ -26,11 +26,13 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
     private readonly BrowserTypeFilterSelection _types = new();
     private readonly BrowserTypeFilterControl _typeFilters = new();
     private readonly ThumbnailCacheControl _cacheControl;
+    private readonly BrowserLocationBar _location;
     private readonly Grid _tableHost;
     private readonly Dictionary<IListEntry, TextureBrowserTile> _tiles = new(ReferenceEqualityComparer.Instance);
     private readonly BrowserFilterController<TextureBrowserTile> _filter;
     private readonly RetainedAsyncDisposal _retiringLoaders = new();
     private IReadOnlyList<PsxFileEntry> _parents = [];
+    private PsxFileEntry? _scope;
     private ExploreSourceLifetime? _source;
     private TextureBrowserCheckSelection? _checks;
     private ThumbnailLoader<IListEntry>? _loader;
@@ -46,12 +48,13 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
 
     /// <summary>Attaches one retained native view to cached hierarchy metadata without loading texture payloads.</summary>
     internal TextureBrowserPresentation(ThumbnailGallery gallery, BrowserFilterToolbar toolbar,
-        ThumbnailCacheControl cacheControl, Grid tableHost)
+        ThumbnailCacheControl cacheControl, Grid tableHost, BrowserLocationBar location)
     {
         _gallery = gallery;
         _toolbar = toolbar;
         _cacheControl = cacheControl;
         _tableHost = tableHost;
+        _location = location;
         _filter = new BrowserFilterController<TextureBrowserTile>(
             tile => [tile.DisplayName, tile.Parent.RelativePath, tile.Caption],
             tile => tile.IsContainer && tile.Parent.CachedChildren is { Count: > 1 } children
@@ -67,6 +70,8 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
         gallery.PreviewFocusChanged += OnPreviewFocusChanged;
         gallery.ThumbnailRequested += OnThumbnailRequested;
         gallery.ThumbnailScaleChanged += OnThumbnailScaleChanged;
+        gallery.ItemActivated += OnItemActivated;
+        location.UpRequested += OnUpRequested;
         toolbar.SearchChanged += OnSearchChanged;
         _types.Changed += OnSearchChanged;
         toolbar.Filters = _typeFilters;
@@ -78,6 +83,8 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
     internal event EventHandler<IListEntry>? PreviewRequested;
     /// <summary>Reports committed container checks independently of preview selection.</summary>
     internal event EventHandler? ChecksChanged;
+    /// <summary>Reports a double-click or Enter on a container row, for the pane to open it.</summary>
+    internal event EventHandler<PsxFileEntry>? ContainerActivated;
     /// <summary>Includes checked containers hidden by filtering or collapsed presentation.</summary>
     internal int CheckedCount => _checks?.Count ?? 0;
     /// <summary>Recognizes retained preview focus even when its native row is temporarily hidden.</summary>
@@ -120,6 +127,7 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
         }
         _localization = localization;
         _typeFilters.Initialize(_types, localization, "Textures.FilterTypes");
+        _location.Initialize(localization);
         localization.Language.Changed += OnLanguageChanged;
         OnLanguageChanged(null, EventArgs.Empty);
         if (_cache is { } cache)
@@ -349,9 +357,52 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
         {
             return;
         }
-        _filter.ReplaceItems(_parents.Select(GetTile));
+        _filter.ReplaceItems((_scope?.CachedChildren ?? (IEnumerable<IListEntry>)_parents).Select(GetTile));
         _gallery.QueuePreviewFocusRestore();
     }
+
+    /// <summary>Shows one container's textures alone, or the whole source again.</summary>
+    /// <param name="container">A current container with listed textures, or null for the source root.</param>
+    /// <remarks>
+    ///     Call on the UI thread after the container's textures are listed. Search restarts for the new level;
+    ///     checks, artwork and the type filter are kept. Leaving a container scrolls back to its row.
+    /// </remarks>
+    internal void SetScope(PsxFileEntry? container)
+    {
+        if (!IsCurrent || ReferenceEquals(_scope, container) ||
+            (container is not null && (container.CachedChildren is not { Count: > 1 } || !_parents.Contains(container))))
+        {
+            return;
+        }
+        var left = _scope;
+        _scope = container;
+        _location.Location = container?.RelativePath ?? string.Empty;
+        _toolbar.Query = string.Empty;
+        Refresh();
+        _gallery.ResetScrollPositions();
+        if (left is not null && container is null && _tiles.TryGetValue(left, out var row))
+        {
+            _gallery.DispatcherQueue.TryEnqueue(() =>
+            {
+                if (IsCurrent && _scope is null && _filter.VisibleItems.Contains(row))
+                {
+                    _gallery.ItemsView.ScrollIntoView(row);
+                }
+            });
+        }
+    }
+
+    /// <summary>Forwards a double-click or Enter on a container; a texture row has nothing to open.</summary>
+    private void OnItemActivated(object? sender, ThumbnailTile activated)
+    {
+        if (IsCurrent && activated is TextureBrowserTile { IsContainer: true } tile && _tiles.ContainsKey(tile.Reference))
+        {
+            ContainerActivated?.Invoke(this, tile.Parent);
+        }
+    }
+
+    /// <summary>Returns from a container to the source root.</summary>
+    private void OnUpRequested(object? sender, EventArgs args) => SetScope(null);
 
     /// <summary>Rejects artwork refresh after the source generation or presentation has retired.</summary>
     private bool IsCurrent => !_disposed && _source is not null && !_source.Snapshot.CancellationToken.IsCancellationRequested;
@@ -491,6 +542,8 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
         {
             _source = null;
             _checks = null;
+            _scope = null;
+            _location.Location = string.Empty;
             _gallery.ClearPreviewFocus();
             _parents = [];
             _filter.ReplaceItems([]);
@@ -592,6 +645,8 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
             _gallery.PreviewFocusChanged -= OnPreviewFocusChanged;
             _gallery.ThumbnailRequested -= OnThumbnailRequested;
             _gallery.ThumbnailScaleChanged -= OnThumbnailScaleChanged;
+            _gallery.ItemActivated -= OnItemActivated;
+            _location.UpRequested -= OnUpRequested;
             _toolbar.SearchChanged -= OnSearchChanged;
             _types.Changed -= OnSearchChanged;
             _toolbar.Filters = null;

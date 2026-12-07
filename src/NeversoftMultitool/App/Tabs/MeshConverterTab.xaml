@@ -43,21 +43,11 @@
       <layout:BrowserWorkspace.BrowserHeader>
         <browsing:BrowserFilterToolbar x:Name="FilesSearchToolbar"
                                          Visibility="{x:Bind FileListCard.Visibility, Mode=OneWay}"
-                                         AutomationProperties.AutomationId="Models.BrowserToolbar">
+                                         AutomationProperties.AutomationId="Models.BrowserToolbar"
+                                         SelectionCommandsVisible="True" SelectAllRequested="FilesSelectAll_Click"
+                                         SelectNoneRequested="FilesSelectNone_Click">
           <browsing:BrowserFilterToolbar.Actions>
-            <StackPanel Orientation="Horizontal" Spacing="4">
-              <Button AutomationProperties.AutomationId="Models.SelectionActions" loc:LiveText.Keys="Content=UI.Options">
-                <Button.Flyout>
-                  <MenuFlyout>
-                    <MenuFlyoutItem Click="FilesSelectAll_Click" AutomationProperties.AutomationId="Models.CheckVisible"
-                                    loc:LiveText.Keys="Text=UI.SelectAll" />
-                    <MenuFlyoutItem Click="FilesSelectNone_Click" AutomationProperties.AutomationId="Models.ClearVisibleChecks"
-                                    loc:LiveText.Keys="Text=UI.SelectNone" />
-                  </MenuFlyout>
-                </Button.Flyout>
-              </Button>
-              <browsing:ThumbnailCacheControl x:Name="FilesCacheActions" />
-            </StackPanel>
+            <browsing:ThumbnailCacheControl x:Name="FilesCacheActions" />
           </browsing:BrowserFilterToolbar.Actions>
         </browsing:BrowserFilterToolbar>
       </layout:BrowserWorkspace.BrowserHeader>
@@ -206,10 +196,12 @@
           <local:ModelViewerControl x:Name="ModelViewer" Grid.RowSpan="2" />
           <native:NativeScenePreview x:Name="NativeModelHost"
                                     Grid.RowSpan="2"
+                                    Margin="8"
                                     Visibility="Collapsed"
                                     AutomationProperties.AutomationId="Models.NativePreview" />
           <ContentControl x:Name="NativePlacedModelHost"
                           Grid.RowSpan="2"
+                          Margin="8"
                           HorizontalContentAlignment="Stretch"
                           VerticalContentAlignment="Stretch"
                           Visibility="Collapsed"

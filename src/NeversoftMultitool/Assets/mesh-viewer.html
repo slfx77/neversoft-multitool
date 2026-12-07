@@ -1517,6 +1517,7 @@ if (psxFlags.z < 0.5) {
           ? obj.material
           : obj.material ? [obj.material] : [];
         for (const material of materials) {
+          if (material.userData.neversoftCollisionOverlay) continue;
           if ('wireframe' in material) material.wireframe = wireframeEnabled;
         }
       });
@@ -1724,6 +1725,34 @@ if (psxFlags.z < 0.5) {
       const priorKey = material.customProgramCacheKey.bind(material);
       material.customProgramCacheKey = () => priorKey() + '|nsDepthBias:' + bias;
       material.needsUpdate = true;
+    }
+
+    // Collision faces coincide with the level's own polygons (PS1 collision is
+    // a flag on the drawn face), so a filled translucent overlay fights the
+    // surface for every pixel. Draw the overlay as green edges instead, pulled
+    // toward the camera by the largest pass bias so the lines win at equal
+    // depth whichever of the two is submitted first.
+    const COLLISION_OVERLAY_COLOUR = 0x00ff00;
+
+    function applyCollisionOverlayStyle(root) {
+      let lines = null;
+      root.traverse(obj => {
+        if (!obj.isMesh || Array.isArray(obj.material)) return;
+        if (!obj.material || obj.material.name !== 'collision_overlay') return;
+        if (!lines) {
+          lines = new THREE.MeshBasicMaterial({
+            name: 'collision_overlay',
+            color: COLLISION_OVERLAY_COLOUR,
+            wireframe: true,
+            side: THREE.DoubleSide,
+            toneMapped: false
+          });
+          lines.userData.neversoftCollisionOverlay = true;
+          installNeversoftDepthBias(lines, NS_DEPTH_BIAS_MAX_RANK);
+        }
+        obj.material.dispose();
+        obj.material = lines;
+      });
     }
 
     function applyNeversoftDepthBias(root) {
@@ -2027,6 +2056,7 @@ if (psxFlags.z < 0.5) {
             // After configurePsxGpuVertexColors (psxGpuMaterials must exist so
             // the pass can skip the PS1-patched materials).
             applyNeversoftDepthBias(modelRoot);
+            applyCollisionOverlayStyle(modelRoot);
             // After the PSX nearest/no-mip gate so PS1 textures self-exclude.
             applyMaskCutoutStability(modelRoot);
             // Sky nodes moved to the sky scene — give them the same PS1
