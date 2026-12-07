@@ -89,14 +89,7 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
     internal ArchiveAssetBackend? OpenFolderArchive(string path, CancellationToken token, string extension,
         params ArchiveAssetType[] admittedTypes)
     {
-        EnsureScanning();
-        token.ThrowIfCancellationRequested();
-        if (Snapshot.Source is not FolderAssetSource folder)
-            throw new InvalidOperationException("A folder must be selected to open an archive from it.");
-        var fullPath = Path.GetFullPath(path);
-        var relative = Path.GetRelativePath(new Uri(folder.Id).LocalPath, fullPath);
-        // AssetReference enforces that this physical file is inside the selected folder.
-        _ = new AssetReference(folder.Id, relative);
+        var fullPath = ResolveFolderArchive(path, token);
         if (!Path.GetExtension(fullPath).Equals(extension, StringComparison.OrdinalIgnoreCase)) return null;
         var backend = ArchiveAssetBackend.TryOpen(fullPath);
         if (backend is null) return null;
@@ -105,12 +98,66 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
             backend.FileSystem.Dispose();
             return null;
         }
-        _nested.Add(backend.FileSystem);
-        // Opening the same file directly or from its install folder gives its entries the same identities.
-        _fileSystems.Add(backend.FileSystem, new ExploreArchiveOccurrence(
-            new ExploreArchiveEntryIndex(new Uri(fullPath).AbsoluteUri, backend.Entries)));
+        RegisterFolderArchive(backend.FileSystem, fullPath);
         token.ThrowIfCancellationRequested();
         return backend;
+    }
+
+    /// <summary>Retains a physical archive of any family inside the selected directory, for browsing its entries.</summary>
+    /// <param name="path">The physical archive inside the selected folder.</param>
+    /// <param name="token">Cancels opening; an archive already opened stays registered for retirement.</param>
+    /// <returns>The retained filesystem, or null when the file is not an archive the archive filesystem opens.</returns>
+    /// <remarks>
+    ///     The same checks and entry identities as <see cref="OpenFolderArchive" />, without its extension and legacy
+    ///     family gates, so every family <see cref="ArchiveFileSystem.TryOpen(string)" /> reads can be browsed.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">The source is not a folder, or scanning has completed.</exception>
+    /// <exception cref="ArgumentException">The path lies outside the selected folder.</exception>
+    /// <exception cref="ObjectDisposedException">Retirement has begun.</exception>
+    /// <exception cref="OperationCanceledException">Opening or the browsing generation was canceled.</exception>
+    internal IArchiveFileSystem? OpenFolderFileSystem(string path, CancellationToken token)
+    {
+        var fullPath = ResolveFolderArchive(path, token);
+        var fileSystem = ArchiveFileSystem.TryOpen(fullPath);
+        if (fileSystem is null)
+        {
+            return null;
+        }
+
+        RegisterFolderArchive(fileSystem, fullPath);
+        token.ThrowIfCancellationRequested();
+        return fileSystem;
+    }
+
+    /// <summary>Checks the scan state and that a physical archive lies inside the selected folder.</summary>
+    /// <param name="path">The physical archive path.</param>
+    /// <param name="token">Cancels before anything is opened.</param>
+    /// <returns>The archive's full path.</returns>
+    private string ResolveFolderArchive(string path, CancellationToken token)
+    {
+        EnsureScanning();
+        token.ThrowIfCancellationRequested();
+        if (Snapshot.Source is not FolderAssetSource folder)
+        {
+            throw new InvalidOperationException("A folder must be selected to open an archive from it.");
+        }
+
+        var fullPath = Path.GetFullPath(path);
+        var relative = Path.GetRelativePath(new Uri(folder.Id).LocalPath, fullPath);
+        // AssetReference enforces that this physical file is inside the selected folder.
+        _ = new AssetReference(folder.Id, relative);
+        return fullPath;
+    }
+
+    /// <summary>Takes ownership of a physical archive opened from the selected folder and captures its entry table.</summary>
+    /// <param name="fileSystem">The newly opened archive, retired with this scan.</param>
+    /// <param name="fullPath">Its full path, which identifies its entries' source.</param>
+    private void RegisterFolderArchive(IArchiveFileSystem fileSystem, string fullPath)
+    {
+        _nested.Add(fileSystem);
+        // Opening the same file directly or from its install folder gives its entries the same identities.
+        _fileSystems.Add(fileSystem, new ExploreArchiveOccurrence(
+            new ExploreArchiveEntryIndex(new Uri(fullPath).AbsoluteUri, fileSystem.Entries)));
     }
 
     /// <summary>Borrows the original root with explicit CUT and ZIP admission and registers it for nested opens.</summary>
@@ -181,12 +228,32 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
     internal AssetReference GetReference(ArchiveAssetSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
+        return GetReference(source.Backend.FileSystem, source.Entry);
+    }
+
+    /// <summary>Identifies an original retained entry of any archive family this scan borrowed or opened.</summary>
+    /// <param name="fileSystem">The exact root or nested filesystem retained by this scan.</param>
+    /// <param name="entry">An exact original entry object of that filesystem.</param>
+    /// <returns>The existing root reference or a nested reference qualified by every ancestor table ordinal.</returns>
+    /// <remarks>
+    ///     Valid during scanning and after the scan completed, while browsing remains current; it opens and registers
+    ///     nothing. Callers retain a lease while reading the entry.
+    /// </remarks>
+    /// <exception cref="ArgumentException">The filesystem or entry is foreign, or the entry occupies several slots.</exception>
+    /// <exception cref="InvalidOperationException">A captured entry or ancestor name has changed.</exception>
+    /// <exception cref="ObjectDisposedException">Source retirement has begun.</exception>
+    /// <exception cref="OperationCanceledException">The browsing source has been replaced.</exception>
+    internal AssetReference GetReference(IArchiveFileSystem fileSystem, ArchiveEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(fileSystem);
+        ArgumentNullException.ThrowIfNull(entry);
         EnsureCurrent();
-        if (!_fileSystems.TryGetValue(source.Backend.FileSystem, out var occurrence))
+        if (!_fileSystems.TryGetValue(fileSystem, out var occurrence))
         {
-            throw new ArgumentException("The entry backend does not belong to this Explore scan.", nameof(source));
+            throw new ArgumentException("The entry's archive does not belong to this Explore scan.", nameof(fileSystem));
         }
-        return occurrence.GetReference(source.Entry);
+
+        return occurrence.GetReference(entry);
     }
 
     /// <summary>Opens any supported nested archive and registers ownership before observing cancellation again.</summary>

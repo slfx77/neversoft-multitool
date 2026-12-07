@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<UserControl
+  x:Class="NeversoftMultitool.FilesTab"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:loc="using:NeversoftMultitool"
+  xmlns:local="using:NeversoftMultitool"
+  xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
+  xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
+  xmlns:layout="using:Slfx77.Multitool.WinUI.Layout">
+  <Grid Padding="16" VerticalAlignment="Stretch">
+    <layout:BrowserWorkspace x:Name="FilesWorkspace"
+                             HasInspector="True" HasCollapsiblePreview="False"
+                             InitialBrowserWidth="1.2*" BrowserMinimumWidth="240"
+                             InitialPreviewWidth="1*" PreviewMinimumWidth="220"
+                             InitialInspectorWidth="0.8*" InspectorMinimumWidth="220">
+      <layout:BrowserWorkspace.BrowserHeader>
+        <browsing:BrowserFilterToolbar x:Name="FilesToolbar" SelectionCommandsVisible="False"
+                                       AutomationProperties.AutomationId="Files.BrowserToolbar" />
+      </layout:BrowserWorkspace.BrowserHeader>
+      <layout:BrowserWorkspace.BrowserContent>
+        <Grid x:Name="FilesBrowserColumn">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+          <browsing:BrowserLocationBar x:Name="FilesLocation" Margin="0,0,0,8"
+                                       AutomationProperties.AutomationId="Files.Location" />
+          <Grid x:Name="FilesTableHost" Grid.Row="1" local:FileTableBehavior.IsEnabled="True">
+            <browsing:ThumbnailGallery x:Name="FilesGallery" AutomationProperties.AutomationId="Files.Browser">
+              <browsing:ThumbnailGallery.ListHeader>
+                <Grid Style="{StaticResource ColumnHeaderGridStyle}">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="28" />
+                    <ColumnDefinition Width="*" MinWidth="140" />
+                    <ColumnDefinition Width="0.6*" MinWidth="90" />
+                    <ColumnDefinition Width="90" />
+                    <!-- Collapsed (MaxWidth 0) by FilesFolderColumn unless subfolder files are listed. -->
+                    <ColumnDefinition x:Name="FilesFolderColumnDefinition" Width="0.7*" MinWidth="90" />
+                  </Grid.ColumnDefinitions>
+                  <Button Grid.Column="1" Margin="0,0,8,0" Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                          local:FileTableBehavior.SortProperty="FileName"
+                          AutomationProperties.AutomationId="Files.Sort.Name"
+                          loc:LiveText.Keys="Content=UI.FileName" />
+                  <Button Grid.Column="2" Margin="0,0,8,0" Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                          local:FileTableBehavior.SortProperty="TypeDisplay"
+                          AutomationProperties.AutomationId="Files.Sort.Type"
+                          loc:LiveText.Keys="Content=Files.Column.Type" />
+                  <Button Grid.Column="3" Margin="0,0,8,0" Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                          local:FileTableBehavior.SortProperty="SizeBytes"
+                          AutomationProperties.AutomationId="Files.Sort.Size"
+                          loc:LiveText.Keys="Content=UI.Size" />
+                  <Button x:Name="FilesFolderHeader" Grid.Column="4" Margin="0,0,8,0"
+                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                          local:FileTableBehavior.SortProperty="FolderDisplay"
+                          AutomationProperties.AutomationId="Files.Sort.Folder"
+                          loc:LiveText.Keys="Content=UI.Folder" />
+                </Grid>
+              </browsing:ThumbnailGallery.ListHeader>
+              <browsing:ThumbnailGallery.ListItemTemplate>
+                <DataTemplate x:DataType="local:FilesTile">
+                  <Grid Style="{StaticResource ListItemRowGridStyle}" local:FileTableBehavior.IsRow="True"
+                        AutomationProperties.AutomationId="{x:Bind AutomationKey}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="28" />
+                      <ColumnDefinition Width="*" MinWidth="140" />
+                      <ColumnDefinition Width="0.6*" MinWidth="90" />
+                      <ColumnDefinition Width="90" />
+                      <!-- No minimum: the table copies the header's width, zero while Folder is collapsed. -->
+                      <ColumnDefinition Width="0.7*" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Grid.Column="0" FontSize="14" Glyph="{x:Bind NoArtworkGlyph, Mode=OneWay}"
+                              HorizontalAlignment="Left" />
+                    <TextBlock Grid.Column="1" Padding="0,0,8,0" Text="{x:Bind DisplayName, Mode=OneWay}"
+                               Style="{StaticResource MultitoolTableCellTextStyle}"
+                               ToolTipService.ToolTip="{x:Bind Metadata, Mode=OneWay}" />
+                    <TextBlock Grid.Column="2" Margin="0,0,8,0" Text="{x:Bind TypeDisplay, Mode=OneWay}"
+                               Style="{StaticResource MultitoolTableCellTextStyle}"
+                               ToolTipService.ToolTip="{x:Bind TypeDisplay, Mode=OneWay}" />
+                    <TextBlock Grid.Column="3" Margin="0,0,8,0" Text="{x:Bind SizeDisplay, Mode=OneWay}"
+                               Style="{StaticResource MultitoolTableCellTextStyle}" />
+                    <TextBlock Grid.Column="4" Margin="0,0,8,0" Text="{x:Bind FolderDisplay, Mode=OneWay}"
+                               Style="{StaticResource MultitoolTableCellTextStyle}"
+                               ToolTipService.ToolTip="{x:Bind FolderDisplay, Mode=OneWay}" />
+                  </Grid>
+                </DataTemplate>
+              </browsing:ThumbnailGallery.ListItemTemplate>
+            </browsing:ThumbnailGallery>
+          </Grid>
+          <TextBlock x:Name="FilesStatus" Grid.Row="2" Margin="0,8,0,0"
+                     Style="{StaticResource CaptionTextBlockStyle}"
+                     AutomationProperties.AutomationId="Files.Status"
+                     AutomationProperties.LiveSetting="Polite" />
+        </Grid>
+      </layout:BrowserWorkspace.BrowserContent>
+      <layout:BrowserWorkspace.PreviewContent>
+        <Grid x:Name="FilesPreview" AutomationProperties.AutomationId="Files.Preview">
+          <TextBlock x:Name="FilesPlaceholder" Visibility="Collapsed"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
+                     TextAlignment="Center" Margin="16"
+                     Style="{StaticResource BodyTextBlockStyle}"
+                     AutomationProperties.AutomationId="Files.Preview.Placeholder" />
+          <documents:AssetContentView x:Name="FilesContents" Visibility="Collapsed"
+                                      AutomationProperties.AutomationId="Files.Preview.Contents" />
+        </Grid>
+      </layout:BrowserWorkspace.PreviewContent>
+      <layout:BrowserWorkspace.InspectorHeader>
+        <layout:ResponsiveSelectorBar x:Name="FilesPanels" Margin="4,0,4,4"
+                                      AutomationProperties.AutomationId="Files.Panels"
+                                      loc:LiveText.Keys="AutomationProperties.Name=UI.Properties">
+          <SelectorBarItem x:Name="FilesDetailsPanelItem" IsSelected="True"
+                           AutomationProperties.AutomationId="Files.Panel.Details"
+                           loc:LiveText.Keys="Text=Files.Panel.Details;AutomationProperties.Name=Files.Panel.Details" />
+        </layout:ResponsiveSelectorBar>
+      </layout:BrowserWorkspace.InspectorHeader>
+      <layout:BrowserWorkspace.InspectorContent>
+        <documents:StructuredDetailsView x:Name="FilesDetails" AutomationProperties.AutomationId="Files.Details" />
+      </layout:BrowserWorkspace.InspectorContent>
+    </layout:BrowserWorkspace>
+  </Grid>
+</UserControl>

@@ -75,6 +75,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
         assetNavigation.IsExpanded = true;
         foreach (var (tag, key) in new[]
                  {
+                     ("Files", "Explore.Files"),
                      ("Textures", "Explore.Textures"), ("RleBitmaps", "Explore.Bitmaps"),
                      ("MeshConverter", "Explore.Meshes"), ("AudioConverter", "Explore.Audio"),
                      ("VideoConverter", "Explore.Video")
