@@ -2,6 +2,7 @@
 using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using NeversoftMultitool.CLI;
 using WinRT;
 using UnhandledExceptionEventArgs = System.UnhandledExceptionEventArgs;
 
@@ -15,7 +16,44 @@ public static class GuiEntryPoint
     {
         // A bare folder or archive path becomes the Explore source at startup.
         App.StartupSource = Array.Find(args, static a => Directory.Exists(a) || File.Exists(a));
+        return Start();
+    }
 
+    /// <summary>Starts the application with the viewer-timing window in place of the main window.</summary>
+    /// <param name="startup">The parsed request, read once when the application launches.</param>
+    /// <returns>Zero after the application exits, or one when it failed to start.</returns>
+    /// <remarks>
+    ///     The window closes itself at the plan's deadline. If the UI thread cannot, a watchdog ends the process with
+    ///     exit code 3 after a grace period; rows already written stay on disk. The caller's synchronization context
+    ///     is restored afterwards, because the application's own context cannot run anything once its queue has ended.
+    /// </remarks>
+    internal static int RunViewerTiming(ViewerTimingStartup startup)
+    {
+        ArgumentNullException.ThrowIfNull(startup);
+        App.ViewerTiming = startup;
+        var callerContext = SynchronizationContext.Current;
+        using var watchdog = new Timer(static _ => EndAfterDeadline(), null,
+            startup.Plan.Deadline + ViewerTimingPlan.WatchdogGrace, Timeout.InfiniteTimeSpan);
+        try
+        {
+            return Start();
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(callerContext);
+        }
+    }
+
+    /// <summary>Ends a viewer-timing process whose window missed its own deadline.</summary>
+    private static void EndAfterDeadline()
+    {
+        Console.Error.WriteLine("[viewer-timing] The window did not close by its deadline; ending the process.");
+        Environment.Exit(3);
+    }
+
+    /// <summary>Starts the WinUI application on the calling STA thread and returns when it exits.</summary>
+    private static int Start()
+    {
         AttachConsole(AttachParentProcess);
 
         AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;

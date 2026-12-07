@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: 0BSD
+
+using System.Numerics;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Nds;
+using NeversoftMultitool.Core.Rendering;
+using Slfx77.Multitool.Core.Presentation;
+using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
+using SceneAnimationTimeline = Slfx77.Multitool.Core.Models.SceneAnimationTimeline;
+using SceneAnimationTimelineClip = Slfx77.Multitool.Core.Models.SceneAnimationTimelineClip;
+using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
+
+namespace NeversoftMultitool;
+
+/// <summary>How the Models tab shows a prepared native scene: opening camera, framing, lighting, clock and playback.</summary>
+/// <remarks>
+///     The Models tab and the viewer-timing window both use these calls, so a measured file opens exactly as the tab
+///     opens it. None of them reads a file or touches the view's source.
+/// </remarks>
+internal static class MeshNativeScenePresentation
+{
+    /// <summary>Adds the posed full-body opening camera of a skater preview, measured once on the preparation worker.</summary>
+    /// <param name="entry">The selected row the result was prepared from.</param>
+    /// <param name="result">The prepared result, returned unchanged when it already has a camera or is no skater.</param>
+    /// <param name="token">Cancels the pose evaluation.</param>
+    /// <returns>The result with its opening camera and body bounds, or the original result.</returns>
+    internal static MeshPreviewResult WithOpeningCamera(MeshFileEntry entry, MeshPreviewResult result,
+        CancellationToken token)
+    {
+        var gbaPortrait = result.GbaPortrait;
+        if (result.OpeningSkaterCamera is null && result.SharedScene is { } scene &&
+            (result.HasRosterPose || entry.IsThps3Skater || gbaPortrait is not null ||
+                DffPs2SkinSceneAdapter.CanCaptureIdleThumbnail(scene)) &&
+            MeshGuiRenderPolicy.GetOpeningSkaterCamera(scene, token, gbaPortrait, out var bodyBounds) is { } camera)
+        {
+            return result with { OpeningSkaterCamera = camera, OpeningSkaterBounds = bodyBounds };
+        }
+
+        return result;
+    }
+
+    /// <summary>Gives the unrestricted material clock of a Proving Ground Xbox 360 park with one clip, or null.</summary>
+    /// <param name="scene">The admitted shared scene.</param>
+    /// <param name="token">Cancels the timeline's validation.</param>
+    /// <returns>The timeline the presenter plays, or null when the scene uses ordinary clip playback.</returns>
+    internal static SceneAnimationTimeline? CreateTimeline(SharedModelDocument scene, CancellationToken token) =>
+        scene.SourceFormat == ProvingGroundXenParkSceneAdapter.SourceFormat && scene.Animations.Count == 1
+            ? new SceneAnimationTimeline(scene, [new SceneAnimationTimelineClip(0, null)], token)
+            : null;
+
+    /// <summary>Builds the presenter's request for a prepared scene with the Models tab's framing and lighting.</summary>
+    /// <param name="scene">The admitted shared scene.</param>
+    /// <param name="result">The prepared result, also the presentation's identity.</param>
+    /// <param name="timeline">The clock from <see cref="CreateTimeline" />, or null.</param>
+    /// <param name="camera">The camera kept from the previous request, or null.</param>
+    /// <returns>The presentation the presenter adopts.</returns>
+    internal static NativeScenePresentation Create(SharedModelDocument scene, MeshPreviewResult result,
+        SceneAnimationTimeline? timeline, NativeSceneCameraState? camera) =>
+        new(scene, result, (bounds, aspect) => Frame(bounds, aspect, result))
+        {
+            DrawRouteFactory = result.InspectionDrawRoute(),
+            ApplicationTextures = result.ApplicationTextures,
+            ColorDomain = result.ColorDomain,
+            DisplayBlends = result.DisplayBlends,
+            AnimationTimeline = timeline,
+            InitialLightDirection = result.OpeningSkaterCamera is { } opening
+                ? MeshPreviewLighting.FromCamera(camera?.Camera.Pose ?? opening)
+                : result.HasRosterPose || DffPs2SkinSceneAdapter.UsesNativeRoute(scene)
+                    ? MeshPreviewLighting.SkaterKey : null,
+            MapCoordinates = result.SourceDocument is { } original
+                ? NativeSceneMapAdapter.Create(original.SourceKind, scene, scene.DefaultSceneIndex)
+                : null
+        };
+
+    /// <summary>Gives the walk eye height the presenter receives: only Game Boy Advance and DS levels have one.</summary>
+    /// <param name="result">The prepared result.</param>
+    /// <param name="walkEyeHeight">The row's resolved walk eye height, if any.</param>
+    /// <returns>The eye height, or null for the presenter's own radius-scaled policy.</returns>
+    internal static float? WalkEyeHeight(MeshPreviewResult result, double? walkEyeHeight) =>
+        result.SourceDocument?.SourceKind is ModelSourceKind.GbaLevel or ModelSourceKind.NdsLevel
+            ? (float?)walkEyeHeight
+            : null;
+
+    /// <summary>Shows a skate-shop skater at the first frame of its idle, as the shop does.</summary>
+    /// <param name="view">The view that adopted the scene.</param>
+    /// <param name="result">The prepared result.</param>
+    /// <param name="token">Cancels the sample.</param>
+    /// <exception cref="InvalidOperationException">The idle's first frame could not be presented.</exception>
+    internal static void SeekShopIdle(NativeSceneView view, MeshPreviewResult result, CancellationToken token)
+    {
+        if (result.HasShopIdle && !view.Seek(0, 0f, token))
+        {
+            throw new InvalidOperationException("The skate shop idle could not be presented.");
+        }
+    }
+
+    /// <summary>Starts the adopted scene's clock: its material timeline, or its first authored clip.</summary>
+    /// <param name="view">The just-adopted, active native view.</param>
+    /// <param name="scene">The exact document whose first clip the presenter already sampled.</param>
+    /// <param name="timeline">The unrestricted clock for a scene with independent material cycles.</param>
+    /// <exception cref="InvalidOperationException">The view rejects the playback.</exception>
+    /// <remarks>Static scenes are left unchanged. Zodiac clips play once; every other clip loops.</remarks>
+    internal static void StartAnimation(NativeSceneView view, SharedModelDocument scene,
+        SceneAnimationTimeline? timeline)
+    {
+        if (timeline is not null)
+        {
+            if (!view.PlayTimeline(timeline))
+            {
+                throw view.Snapshot.Failure ?? new InvalidOperationException("Native material playback was rejected.");
+            }
+
+            return;
+        }
+
+        if (scene.Animations.Count > 0 && scene.Animations[0].DurationSeconds is > 0f and { } duration &&
+            !view.Play(0, duration, loop: scene.SourceFormat != "Zodiac"))
+        {
+            throw view.Snapshot.Failure ?? new InvalidOperationException("Native animation playback was rejected.");
+        }
+    }
+
+    /// <summary>Uses shared finite framing with explicit NMT model-view orientation and navigation bounds.</summary>
+    /// <param name="bounds">The scene's measured bounds.</param>
+    /// <param name="aspect">The viewport's width divided by its height.</param>
+    /// <param name="result">The prepared result, which may name a skater, park or level focus.</param>
+    /// <returns>The opening camera with its pivot, lens and navigation limits.</returns>
+    internal static CameraNavigationState Frame(Bounds3 bounds, float aspect, MeshPreviewResult result)
+    {
+        var source = result.SourceDocument?.NativeSource;
+        var focus = result.OpeningSkaterBounds ?? result.ParkFocus ?? (source as NdsLevelNativeSource)?.ParkBounds ?? bounds;
+        var eye = result.OpeningSkaterCamera is { } opening ? -opening.Forward :
+            source is GbaLevelNativeSource or GbaDhjCourseNativeSource or NdsLevelNativeSource ||
+            result.SharedScene?.SourceFormat is Thug2XbxParkSceneAdapter.SourceFormat or Thps4PcParkSceneAdapter.SourceFormat or
+                ThawXenParkSceneAdapter.SourceFormat or P8Ps3ParkSceneAdapter.SourceFormat or
+                P8XenParkSceneAdapter.SourceFormat or ProvingGroundXenParkSceneAdapter.SourceFormat ? Vector3.One :
+            result.FacesPositiveZ ? new Vector3(-0.45f, 0.28f, 0.85f) : new Vector3(0.45f, 0.28f, -0.85f);
+        var frame = CameraFraming.Perspective(focus, eye, Vector3.UnitY,
+            MathF.PI / 3, aspect, minimumRadius: 0.01);
+        var radius = Math.Max(focus.Radius, 0.01);
+        var distance = Vector3.Distance(frame.Pose.Position, focus.Center);
+        var maximumDistance = Math.Max(distance * 20d, Math.Max(bounds.Radius, radius) * 40d);
+        var lens = CameraLens.Perspective(frame.Lens.VerticalExtent, (float)(radius * 0.001),
+            (float)(maximumDistance + radius * 2));
+        var openingPark = result.OpeningParkCamera;
+        var inside = openingPark ?? result.Project8Park?.OpeningCamera(aspect, 10);
+        if (inside is not null)
+        {
+            var pivot = inside.Pose.Position + inside.Pose.Forward * (float)radius;
+            // The view toolbar needs finite clipping to switch to orthographic projection.
+            var navigationLens = openingPark is null
+                ? inside.Lens : CameraLens.Perspective(inside.Lens.VerticalExtent, inside.Lens.Near, lens.Far);
+            return new CameraNavigationState(inside.Pose.Position, pivot, Vector3.UnitY, navigationLens,
+                new CameraNavigationLimits(radius * 0.01, maximumDistance, (float)(radius * 0.01), (float)(radius * 40)));
+        }
+        return new CameraNavigationState(frame.Pose.Position, focus.Center, Vector3.UnitY, lens,
+            new CameraNavigationLimits(radius * 0.01, maximumDistance,
+                (float)(radius * 0.01), (float)(radius * 40)));
+    }
+}
