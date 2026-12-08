@@ -12,6 +12,7 @@ public sealed class P8Ps3ParkMaterialTests(TestPaths paths)
     [Theory]
     [InlineData(0x2BE4DCB2u, 1, 1, "m_sampPass0Diffuse", 0, 0, 1f)]
     [InlineData(0xA61354DBu, 1, 1, "m_sampPass0Diffuse", 0, 0, 1f)]
+    [InlineData(0x26F5778Bu, 6, 1, "m_TopSampler", 0, 1, 1f)]
     [InlineData(0x52F1394Bu, 4, 8, "m_sampPass1Diffuse", 0, 1, 2.5f)]
     [InlineData(0x43A2DD72u, 3, 4, "m_TopSampler", 1, 1, 1f)]
     [InlineData(0x43A2DD72u, 1, 5, "m_TopSampler", 1, 1, 1f)]
