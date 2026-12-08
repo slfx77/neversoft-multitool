@@ -209,6 +209,17 @@ then a virtual call.
   and a value derived from movement. These change how long each whole frame
   stays on screen. None of them produces a pose between two frames.
 
+**First step.** The base constructor `0x800590C8` sets the flags halfword `+0x46 |= 0x16` (`ori` at
+`0x80059144`, store at `0x80059148`), which includes bit `0x4`. When `0x8005A440` finds `+0x46 & 0x4` (`andi` at
+`0x8005A44C`), it clears the bit (`andi 0xFFFB` at `0x8005A454`, store at `0x8005A464`), sets `dt = 2`
+(`0x8005A460`, `0x8005A468`) and stores `Xblanks` into `+0x7C` (`0x8005A45C`, `0x8005A470`). It skips the
+subtraction and the cap of 6. So an object's first frame step is exactly its speed. Of the halfword stores to
+`+0x46` in the image, no other one sets bit `0x4`. The rest OR in other bits, clear bits, write zero, or write
+other structures (`0x8002FCCC` copies vector fields into `+0x3C`–`+0x50` of another object type). When the object is animated (`flags & 2`), `0x8005A440` then copies the frame
+`+0x124` to `+0x14C` and `+0x14E`, the anim `+0x126` to `+0x150` and the direction `+0x13D` to `+0x13F`
+(`0x8005A4B8`–`0x8005A4D0`) before the frame step runs. Spider-Man 2 does the same with `dt` at `+0x68`
+(constructor `0x80062F54`, store at `0x80062FD4` in the 2001-8-15 image).
+
 **End rules.** Only two values of the mode byte `+0x13C` are ever stored.
 
 - **Mode 1 (cycle).** Set by `0x8005A278`. When `frame >= N`, the frame becomes
@@ -247,6 +258,183 @@ frames.
   clear). If it happens, the step is the full speed.
 - What the game does after a mode 0 clip finishes.
 - How often a level runs passes longer than 2 vblanks.
+
+## Apocalypse: frame advance and sampling
+
+Read from `SLUS_003.73` (Apocalypse, 1998-10-13) without running it. All addresses are RAM addresses. Offsets are
+from the animated object.
+
+**Result.** Apocalypse draws whole frames only. One animation frame passes per logic tick at the default speed,
+and the logic ticks once per 2 vblanks. That is 30 frames per second, so its clips are stored as THPS2's: Step
+keys at 30 Hz, a clip of N frames lasting N/30 s. There is no `TimeScale`.
+
+**Frame advance: `0x80063164`.**
+
+- The frame is 16.16 fixed point. The whole frame is one byte at `+0x18`, the fraction a u16 at `+0x12C`, the
+  speed an s32 at `+0x130`. Direction `+0x129` adds or subtracts the speed (`0x80063188`, `0x80063194`).
+- The speed is added as it is: no multiply, no global scale, no per-object `dt`.
+- The default speed `0x10000` is set by the constructor `0x80062F64` (store at `0x80062F8C`).
+- Mode `+0x128`. Mode 0 (set by `0x80063038`) stops on the target `+0x12A` and sets the finished flag `+0x12F`
+  on the same call. Mode 1 (set by `0x80063118`) resets the frame to 0 when it reaches the count `+0x12E`, and
+  sets it to count−1 when it goes below 0. There is no second target, hold, ping-pong or bounce mode.
+- The routine reads the frame byte signed, so a clip of 128 frames or more would go wrong after frame 127. Whether
+  any clip is that long is not established.
+
+**Logic tick.** `0x8002FF90` counts its calls in `gp+0x438` and does its work only on every second call
+(`andi` at `0x8002FFD8`, skip at `0x8002FFEC`). Its work includes the object-list walk `0x80063770` →
+`0x8006338C` → `0x80063164` (`flags & 2`).
+
+- The main loop `0x80030AD4` calls it twice per pass (`0x80030B68`, `0x80030B80`).
+- After the flip it takes `d = Vblanks − 2 − start` (`0x80030C24`–`0x80030C30`). It calls once more if `d > 0`
+  (`0x80030C74`) and again if `d ≥ 2` (`0x80030C94`), unless `0x800FF304`, `0x800FF818` or `0x800FF8F1` blocks
+  it.
+- So a pass of 2 to 4 vblanks makes one call per vblank, and the logic ticks once per 2 vblanks.
+- A slow pass is made up with whole extra ticks, not with a larger step.
+
+**Sampling.** Every pose comes from the whole frame `+0x18`.
+
+- **Tag `0x2A`.** Matrices at `entry.offset + frame*parts*24` (render `0x8007F340`, `0x8007F4B4`; part builders
+  `0x8007CC10`, `0x8007CD74`).
+- **Tween clips.** These go through `0x8007CECC` → `0x8007CF38`. The weight is `((frame − keyStart) << 12) / span`
+  from the same byte (`0x8007CF5C`), and the blend is GPL with sf=1.
+- **Objects with flag `0x4`.** These use the buffer at `+0x164`, built from the same whole frame by `0x8006331C`.
+- There is no tag `0x2C` branch, and no routine above reads the fraction.
+
+**Not established.** What the catch-up gate words mean. The pace of the other caller, `0x80014920`.
+
+## THPS1 prototype (1999-1-4): frame advance and sampling
+
+Read from `PSX.EXE` (THPS 1999-1-4 prototype) without running it.
+
+**Result.** The THPS2 scheme. It draws whole frames only, and one frame passes per game frame at 2 vblanks per
+frame: Step keys at 30 Hz, N frames last N/30 s.
+
+**Frame advance: `0x8003452C`.**
+
+- The whole frame is a signed byte at `+0x18`, the fraction a u16 at `+0x142`, the speed an s32 at `+0x148`
+  (default `0x10000`, constructor `0x80034304`, store at `0x8003433C`).
+- The step is `speed * TimeScale >> 8`, with `TimeScale` at `0x80095B40` (`0x80034530`–`0x80034564`).
+- **Mode `+0x13E`.** Mode 0 stops on the target `+0x140` and sets the finished flag `+0x145` on the same call.
+  Mode 1 wraps to 0, and below 0 to count−1. The step is applied in every mode. Only 0 and 1 are ever stored.
+- **`TimeScale`.** Computed by `0x8001BBC0` as THPS2's `FPS_Display`: `Total*256/6` over three game frames of
+  `Xblanks` (`0x80095D8C`), with `Total` clamped at 15. It has no slow-motion divide and no frame-rate division.
+- **Game logic.** `0x8001B2BC` is called twice per pass (`0x8001C1B8`, `0x8001C1D0`) and does its work on every
+  second call (bit 0 of `gp+0x458`, `0x8001B310`). So the object walk `0x80034A1C` → `0x8003462C` → `0x8003452C`
+  runs once per pass, before `FPS_Display` (`0x8001C1F0`).
+
+**Sampling: `0x80011930`.** Every branch uses the whole frame.
+
+- **Tag `0x2A`.** `entry.offset + frame*parts*24`, frame read at `0x800119DC`.
+- **Tween clips.** These go through `0x8004F928` → `0x8004F990`, with the weight from the whole frame.
+- **Tag `0x2C`.** The record is rebuilt only when the frame differs from `+0x13D`.
+- No sampling routine reads the fraction.
+
+**Differences from THPS2.**
+
+- Game logic is called twice per pass with an odd/even skip.
+- Mode 0 sets the finished flag on the same call.
+- There is no second target and there are no modes 2 to 4.
+- The frame is a byte.
+
+**Not established.** Whether any clip has 128 or more frames. The pace of the other caller, `0x8004179C`.
+
+## THPS1 final (1999-8-22): frame advance and sampling
+
+Read from `SLUS_008.60` without running it.
+
+**Result.** The THPS2 scheme with the fields moved. It draws whole frames only, and one frame passes per game
+frame at 2 vblanks per frame: Step keys at 30 Hz, N frames last N/30 s.
+
+**Frame advance: `0x80043F70`.**
+
+- The whole frame is an s16 at `+0x144`, the fraction a u16 at `+0x14C`, the speed an s32 at `+0x150` (default
+  `0x10000`, constructor `0x80043D04`, store at `0x80043D3C`).
+- The step is `speed * TimeScale >> 8`, with `TimeScale` at `0x800D1774` (`0x80043FF8`–`0x8004402C`).
+- **Mode 0.** THPS2's top block is kept: the second-target swap and the finished flag `+0x14F`, set one call after
+  the frame reaches the target (`0x80043FDC`–`0x80043FF4`).
+- **Mode 1.** Wraps to 0, and below 0 to count−1.
+- There are no modes 2 to 4. Only 0 and 1 are ever stored to `+0x148`.
+- **`TimeScale`.** Computed by `0x80025440`, which has the same shape as THPS2's `FPS_Display`: `Total*256/6`
+  over three game frames of `Xblanks` (`0x800D1A24`), `Total` clamped at 15, divided by 4 when the slow-motion
+  word `0x800D1720` is set. The value 128 stored at graphics init (`0x8006B1AC`) is overwritten every pass.
+- **Game logic.** `0x80024868` is called twice per pass (`0x80026AD4`, `0x80026AEC`) and does its work on every
+  second call (bit 0 of `gp+0x668`). So `0x800444BC` → `0x800440EC` → `0x80043F70` runs once per pass, before
+  `FPS_Display` (`0x80026B0C`).
+
+**Sampling: `0x80013CD4`.** It has the same shape as THPS2's `0x80023ED0`, and every branch uses the whole frame
+`+0x144`.
+
+- **Tag `0x2A`.** Frame read at `0x80013D80`.
+- **Tween clips.** These go through `0x80081448` → `0x800814B0`, with frame read at `0x800814C4` and GPL sf=1 at
+  `0x80081678`.
+- **Tag `0x2C`.** The record is rebuilt only when the frame differs from `+0x143`.
+- No sampling routine reads the fraction.
+
+**Differences from THPS2.**
+
+- Game logic is called twice per pass with an odd/even skip.
+- There are no modes 2 to 4.
+
+**Not established.** The pace of the direct front-end callers `0x800507E4`, `0x80056754` and `0x80059794`.
+Some of them step the same object twice per call (`0x800570E8` and `0x800570F4`).
+
+## Spider-Man 2 (2001-8-15, 2001-8-13, 2001-9-28): frame advance and sampling
+
+Read from `SLES_036.23` (2001-8-15), and compared instruction by instruction with `SLUS_013.78` of 2001-8-13 and
+2001-9-28. The addresses are the 2001-8-15 image's unless noted.
+
+**Result.**
+
+- **2001-8-13 and 2001-9-28.** Whole frames at 30 Hz, exactly as Spider-Man final.
+- **2001-8-15.** Whole frames, but not at 30 Hz. At 2 vblanks per game frame it advances about 1.44 frames per
+  game frame.
+
+**Frame advance: `0x800641A4`** (2001-8-13 `0x800641D8`, 2001-9-28 `0x800641C8`). This is Spider-Man final's
+`0x8005A2DC` with the fields moved by −0x18.
+
+- **Fields.** Frame s16 `+0x10C`, fraction `+0x12A`, speed `+0x130` (default `0x10000`, constructor
+  `0x80063540`), mode `+0x124`, direction `+0x125`, finished `+0x126`, target `+0x128`, count `+0x12C`, `dt`
+  `+0x68`.
+- **Step.** The step is `speed*dt/2` when `dt > 2`, and `speed` otherwise.
+- **`dt`.** The time step `0x80064350` takes it from `Xblanks`, capped at 6. It is set to 2 on the first step,
+  through flag `0x4` of `+0x46`.
+- **Mode 0.** Stops on the target and sets the finished flag on the same call.
+- **Mode 1.** Keeps the overshoot (`frame − count`).
+- **New in all three builds.** In mode 1, when bit `0x10` of the word `+0x110` is set, the whole frame is put
+  back to its value before the step (`0x80064294`–`0x800642A0`, `0x800642D4`). The clip then holds its frame.
+- **Identity between the three builds.**
+  - The 2001-8-13 and 2001-9-28 frame steps are identical byte for byte (66 words).
+  - The time step, the per-object step `0x800643EC`, the list walker `0x8006445C`, the logic routine
+    `0x80031504` and the main loop `0x80031D1C` are the same instruction for instruction in all three images,
+    apart from addresses and offsets.
+  - The logic runs once per pass, with no odd/even skip.
+
+**2001-8-15 changes.**
+
+- **Step.** The frame step first multiplies the speed by 6/5 (`0x800641A4`–`0x800641DC`; Ghidra:
+  `(speed * 6) / 5`).
+- **Counters.** The vblank callback `0x800690D8` advances both Vblanks and Xblanks through accumulators by 307/256
+  per vblank (`0x800690E0`, `0x80069134`). The 2001-8-13 accumulators add 256, and 2001-9-28 adds 1 directly.
+- **Result per game frame.** Each 2-vblank game frame then gives `dt` = 2 (about 60%) or 3 (about 40%). The step is
+  1.2 or 1.8 frames, about 1.44 on average.
+  - As stored, the image drives NTSC timing (`GetVideoMode` returns 0), which is about 43 animation frames/s.
+  - At 50 Hz it would be about 36 frames/s.
+  - Either change alone would give 30 frames/s at 25 game frames/s.
+
+**Sampling: `0x8001053C`.** The same instructions in all three images. It reads the whole frame only:
+
+- **Tag `0x2A`.** `0x800105E4`.
+- **Tween clips.** `0x80080B74` → `0x80080BDC`, frame read at `0x80080BF0`, GPL sf=1 at `0x80080DA4`. The tween
+  has the same instructions as Spider-Man final's `0x80074310`.
+- **Tag `0x2C`.** Rebuilt only when the frame differs from `+0x120`.
+- Nothing but the frame step reads the fraction `+0x12A`.
+
+**Not established.**
+
+- Whether the 2001-8-15 disc's clips are the same data as the NTSC discs'.
+- Whether retail `SLES_036.23` matches this dump.
+- What sets `+0x110` bit `0x10`.
+- The rate of the other frame-step caller, `0x80068B6C`.
 
 ## Confirmed: scales
 
