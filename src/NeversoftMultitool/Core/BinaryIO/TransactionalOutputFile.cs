@@ -444,14 +444,14 @@ internal static class TransactionalOutputFile
         foreach (var segment in segments)
         {
             var candidate = Path.Combine(resolved, segment);
-            if (!Directory.Exists(candidate))
+            var info = new DirectoryInfo(candidate);
+            if (!info.Exists || (info.Attributes & FileAttributes.ReparsePoint) == 0)
             {
                 resolved = candidate;
                 continue;
             }
 
-            var target = new DirectoryInfo(candidate).ResolveLinkTarget(
-                true);
+            var target = info.ResolveLinkTarget(true);
             resolved = target == null
                 ? candidate
                 : ResolveDirectoryLinks(target.FullName, depth + 1);

@@ -44,6 +44,23 @@ public sealed class SourceSafeOutputSnapshotTests
     }
 
     [Fact]
+    public void PreparedSources_CreatesMissingOutputParents()
+    {
+        using var fixture = new Fixture();
+        var source = fixture.File("source.bin", "protected source");
+        var output = Path.Combine(fixture.Root, "export", "frames", "sprite.bin");
+        var token = TestContext.Current.CancellationToken;
+        var sources = SourceSafeOutputFile.PrepareSources([source], token);
+
+        SourceSafeOutputFile.WriteTransactionally(output, sources,
+            temporary => File.WriteAllText(temporary, "exported content"), token);
+
+        Assert.Equal("exported content", File.ReadAllText(output));
+        Assert.Equal("protected source", File.ReadAllText(source));
+        Assert.Empty(Directory.GetFiles(fixture.Root, ".*.tmp", SearchOption.AllDirectories));
+    }
+
+    [Fact]
     public void PreparedSources_RechecksDestinationAfterStagingAndPreservesSource()
     {
         using var fixture = new Fixture();
