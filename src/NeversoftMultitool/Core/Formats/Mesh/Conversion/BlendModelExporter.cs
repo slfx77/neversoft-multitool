@@ -49,7 +49,7 @@ public sealed class BlendModelExporter : IModelExporter
         // What the package holds: the same document unless member groups hide content. Choosing it here
         // refuses an unsupported selection before Blender starts, and the writer's own Select returns it as is.
         var written = BlendPackageSelection.Select(document);
-        var scriptPath = ResolveScriptPath()
+        var scriptPath = BlenderAppFiles.Find(Path.Combine("BlenderExporter", "import_package.py"))
                          ?? throw new InvalidOperationException(
                              "Blender export script was not found. Expected BlenderExporter/import_package.py next to the app.");
 
@@ -103,14 +103,6 @@ public sealed class BlendModelExporter : IModelExporter
         var attributes = File.GetAttributes(path);
         return (attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) == 0
                && new FileInfo(path).Length > 0;
-    }
-
-    /// <summary>Finds the unchanged application-owned game importer next to the executable.</summary>
-    /// <returns>The existing importer path, or null when it is absent.</returns>
-    private static string? ResolveScriptPath()
-    {
-        var path = Path.Combine(AppContext.BaseDirectory, "BlenderExporter", "import_package.py");
-        return File.Exists(path) ? path : null;
     }
 
     /// <summary>Streams the unchanged ZIP through the existing Shared owner with bounded diagnostic capture.</summary>

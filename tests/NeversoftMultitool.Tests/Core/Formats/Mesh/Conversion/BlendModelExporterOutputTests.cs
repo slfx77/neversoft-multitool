@@ -5,6 +5,27 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 public sealed class BlendModelExporterOutputTests
 {
     [Fact]
+    public void ExporterFindsLooseSupportFilesBesideTheBundleWhenAppBaseIsTheExtractionCache()
+    {
+        using var temp = new TempDirectory();
+        var appBase = Directory.CreateDirectory(Path.Combine(temp.Path, "extracted")).FullName;
+        var install = Directory.CreateDirectory(Path.Combine(temp.Path, "installed")).FullName;
+        var relative = Path.Combine("BlenderExporter", "import_package.py");
+        Directory.CreateDirectory(Path.Combine(install, "BlenderExporter"));
+        var script = Path.Combine(install, relative);
+        File.WriteAllBytes(script, []);
+
+        Assert.Equal(script, BlenderAppFiles.Find(appBase, Path.Combine(install, "NeversoftMultitool.exe"), [relative]));
+        Assert.Null(BlenderAppFiles.Find(appBase, Path.Combine(install, "dotnet.exe"), [relative]));
+        Assert.Null(BlenderAppFiles.Find(appBase, null, [relative]));
+
+        Directory.CreateDirectory(Path.Combine(appBase, "BlenderExporter"));
+        var extractedCopy = Path.Combine(appBase, relative);
+        File.WriteAllBytes(extractedCopy, []);
+        Assert.Equal(extractedCopy, BlenderAppFiles.Find(appBase, Path.Combine(install, "NeversoftMultitool.exe"), [relative]));
+    }
+
+    [Fact]
     public void Export_HelperProducesNoOutput_ThrowsAndCleansStage()
     {
         using var temp = new TempDirectory();
