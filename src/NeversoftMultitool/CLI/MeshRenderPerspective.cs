@@ -105,7 +105,9 @@ internal sealed record MeshRenderPerspective(Vector3 Eye, Vector3 Target, Vector
 
     internal MeshNativePngCapturePlanResult PrepareNativeLevel(string sourceFormat)
     {
-        if (sourceFormat != P8Ps3ParkSceneAdapter.SourceFormat)
+        if (sourceFormat is not (P8Ps3ParkSceneAdapter.SourceFormat or P8XenParkSceneAdapter.SourceFormat or
+            ProvingGroundPs3ParkSceneAdapter.SourceFormat or ProvingGroundXenParkSceneAdapter.SourceFormat or
+            ThawXenParkSceneAdapter.SourceFormat))
         {
             throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.WorldzoneCameraOnly"));
         }
