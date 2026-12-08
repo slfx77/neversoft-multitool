@@ -60,6 +60,29 @@ The Windows target also uses MIT-licensed System.Numerics.Tensors 9.0.0.
 Its package-provided `LICENSE.TXT` and `THIRD-PARTY-NOTICES.TXT` are in
 `LICENSES/nuget/system.numerics.tensors/9.0.0/`.
 
+## SixLabors.ImageSharp 3.1.12
+
+The Windows application and the portable CLI use SixLabors.ImageSharp 3.1.12 under the Six Labors Split License,
+version 1.0. Its text is copied to `LICENSES/nuget/sixlabors.imagesharp/3.1.12/LICENSE` beside the executable
+(SHA-256 `fdb7f24db8a6838eba1477242d2457bf6db2f3682b7cb3a16824e9f2f07936c2`, the package's own file).
+
+Known advisories for 3.1.12. Version 3.2.0 fixes all six. This release stays on 3.1.12 by the owner's decision of
+October 11, 2026, confirmed December 8; replacing ImageSharp in this application is planned for January 2027.
+
+| Advisory | Severity | Area |
+| --- | --- | --- |
+| [GHSA-j3p4-wp97-rph4](https://github.com/SixLabors/ImageSharp/security/advisories/GHSA-j3p4-wp97-rph4) | High | Histogram equalization indexing |
+| [GHSA-j9gm-c75j-xc9q](https://github.com/SixLabors/ImageSharp/security/advisories/GHSA-j9gm-c75j-xc9q) | High | TIFF T4 (fax) encoding |
+| [GHSA-jjfr-hcj7-qf5w](https://github.com/SixLabors/ImageSharp/security/advisories/GHSA-jjfr-hcj7-qf5w) | High | TIFF T6 (fax) encoding |
+| [GHSA-v76p-62qx-wwq2](https://github.com/SixLabors/ImageSharp/security/advisories/GHSA-v76p-62qx-wwq2) | High | TIFF fax decoding |
+| [GHSA-gwg2-r3hj-4w44](https://github.com/SixLabors/ImageSharp/security/advisories/GHSA-gwg2-r3hj-4w44) | Moderate | ICC profile allocation |
+| [GHSA-wmxv-xphr-5c9g](https://github.com/SixLabors/ImageSharp/security/advisories/GHSA-wmxv-xphr-5c9g) | Moderate | BigTIFF directory loop |
+
+The application never encodes TIFF and never runs histogram equalization, so the two encoding advisories and the
+histogram advisory are not reached. It does decode TIFF: the authoring `.tif` files on the Proving Ground and THAW
+discs go through ImageSharp's TIFF decoder, one mip level at a time. The TIFF fax decoding, BigTIFF directory and ICC
+profile advisories therefore apply to TIFF and image files opened from a disc or folder. Open only files you trust.
+
 ## FFmpeg-derived PS1 MDEC inverse transform
 
 The `Idct` and `Idct1D` routines in
