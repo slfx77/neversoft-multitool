@@ -33,7 +33,7 @@ internal sealed record DhjWiiGhostAssets(string Install, string TextPackage, Dhj
         return new(install, textPackage, body, board);
     }
 
-    private static string[] ReadDictionary(string path, CancellationToken token)
+    internal static string[] ReadDictionary(string path, CancellationToken token)
     {
         using var source = File.OpenRead(path);
         var entries = PakArchive.GetHeaderRelativeWiiPrimaryFileList(source, token);
@@ -88,7 +88,7 @@ internal sealed record DhjWiiGhostAssets(string Install, string TextPackage, Dhj
         return new(key, logical, mesh, texture);
     }
 
-    private static string ResolvePath(string install, string relative, CancellationToken token)
+    internal static string ResolvePath(string install, string relative, CancellationToken token)
     {
         var current = install;
         var components = relative.Split('/');
