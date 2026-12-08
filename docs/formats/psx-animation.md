@@ -465,7 +465,8 @@ discs, so the extra speed comes from the code, not the data. The NTSC builds pla
   - Not established: whether the game reads `CD.WAD`, which differs in size between the discs, rather than the
     loose files.
 
-Until this rate is adopted, NMT keeps this image's clips interpolated (`PsxClipFrames.HasUnsettledFrameRate`).
+NMT stores this image's clips as whole frames at that rate, on the same nominal 60 vblanks a second as every
+other build's 30 Hz: 60 x 12071675/16777216, about 43.17 frames a second (`PsxClipFrames.PalClockFramesPerSecond`).
 
 ## Confirmed: scales
 

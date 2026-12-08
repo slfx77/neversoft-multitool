@@ -127,19 +127,21 @@ public sealed class PsxWholeFrameClipTests(TestPaths paths)
 
     /// <summary>
     ///     A figure steps only where its build's frame rule is read: the same Spider-Man figure steps on the PlayStation
-    ///     disc and keeps linear keys on the Dreamcast port, and Spider-Man 2's PAL image, whose rate is not settled,
-    ///     keeps linear keys while the NTSC revision steps.
+    ///     disc and keeps linear keys on the Dreamcast port. Spider-Man 2's PAL image steps the same clip data as the
+    ///     NTSC revision at its own rate, about 43.17 frames a second against 30.
     /// </summary>
     /// <param name="build">The sample build.</param>
     /// <param name="file">The figure file's name in that build.</param>
     /// <param name="expected">How every channel of its first own clip is read between keys.</param>
+    /// <param name="rate">The whole-frame rate the clip states, or 0 for an interpolated clip, which states none.</param>
     [Theory]
-    [InlineData("Spider-Man (2000-9-1, PSX - Final)", "carnage.psx", ModelAnimationInterpolation.Step)]
-    [InlineData("Spider-Man (2001-1-16, DC - Prototype)", "CARNAGE.PSX", ModelAnimationInterpolation.Linear)]
-    [InlineData("Spider-Man 2 - Enter Electro (2001-8-15, PSX - Final)", "mj.psx", ModelAnimationInterpolation.Linear)]
-    [InlineData("Spider-Man 2 - Enter Electro (2001-9-28, PSX - Rev1)", "mj.psx", ModelAnimationInterpolation.Step)]
+    [InlineData("Spider-Man (2000-9-1, PSX - Final)", "carnage.psx", ModelAnimationInterpolation.Step, 30f)]
+    [InlineData("Spider-Man (2001-1-16, DC - Prototype)", "CARNAGE.PSX", ModelAnimationInterpolation.Linear, 0f)]
+    [InlineData("Spider-Man 2 - Enter Electro (2001-8-15, PSX - Final)", "mj.psx", ModelAnimationInterpolation.Step,
+        PsxClipFrames.PalClockFramesPerSecond)]
+    [InlineData("Spider-Man 2 - Enter Electro (2001-9-28, PSX - Rev1)", "mj.psx", ModelAnimationInterpolation.Step, 30f)]
     public void AFigureStepsOnlyWhereItsFrameRuleIsRead(string build, string file,
-        ModelAnimationInterpolation expected)
+        ModelAnimationInterpolation expected, float rate)
     {
         var token = TestContext.Current.CancellationToken;
         var path = paths.FindSampleFile(build, file);
@@ -148,13 +150,21 @@ public sealed class PsxWholeFrameClipTests(TestPaths paths)
         var psxFile = PsxMeshFile.Parse(source.ReadBytes());
         Assert.NotNull(psxFile);
         var probe = AnimationDiscovery.FindForCharacter(source, psxFile.Objects.Count, token).First(candidate =>
-            candidate.Source is PsxAnimationSource own && ReferenceEquals(own.BankSource, source));
+            candidate is { FrameCount: > 1, Source: PsxAnimationSource own } && ReferenceEquals(own.BankSource, source));
         var clip = new PsxAnimationClip(probe.DisplayName, ((PsxAnimationSource)probe.Source).Decode());
 
         var document = new MeshModelParser().Parse(Request(path, clips: [clip], token: token));
 
         var animation = Assert.Single(document.Animations);
         Assert.All(animation.Channels, channel => Assert.Equal(expected, channel.Interpolation));
+        Assert.Equal(rate, animation.WholeFrames?.FramesPerSecond ?? 0f);
+    }
+
+    [Fact]
+    public void ThePalImageRateIsTheReadStepPerVblankAtSixtyVblanksASecond()
+    {
+        // 921/1280 frames a vblank before integer truncation; 12071675/16777216 after it (psx-animation.md).
+        Assert.Equal(43.1716, PsxClipFrames.PalClockFramesPerSecond, 3);
     }
 
     private static void WriteExecutable(DirectoryInfo disc, string? executable)
