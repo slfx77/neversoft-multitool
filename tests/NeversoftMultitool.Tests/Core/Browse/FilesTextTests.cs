@@ -52,8 +52,12 @@ public sealed class FilesTextTests
         "Status.TextureExtractionFailed", "Status.TextureExtractionCancelling", "Status.TextureExtractionCancelled",
         "Status.TextureExtractionCompleted",
         // Step N2: checks, BMT's bottom strip, and Extract for the checked files.
-        "UI.SelectAll", "UI.SelectNone", "Files.ExtractSelected", "Files.Extract.CheckedHelp",
-        "Files.Extract.NoCheckedTextures", "Files.Extract.CheckedNamesOverlap"
+        "UI.SelectAll", "UI.SelectNone", "Files.ExtractSelected", "Files.Extract.CheckedNamesOverlap",
+        // Step N3b: the Bitmaps section, the bitmap conversion's progress and status, and Extract over both kinds.
+        "Explore.Bitmaps", "Files.Extraction.Bitmaps.Help", "BitmapBrowser.Converting",
+        "Status.BitmapConversionFailed", "Status.BitmapConversionCompleted", "Status.BitmapConversionCancelled",
+        "Files.Extract.CheckedFilesHelp", "Files.Extract.NothingChecked", "Files.Extract.Failed",
+        "Files.Extract.Cancelled"
     ];
 
     private static readonly IStringCatalog English = ExploreStrings.Create(CultureInfo.GetCultureInfo("en-US"));
@@ -158,6 +162,9 @@ public sealed class FilesTextTests
         Assert.Equal("Extract selected", English.GetString("Files.ExtractSelected"));
         Assert.Equal("Processed 3 file(s), 1 failed, in 0.50s",
             English.Format("Status.TextureExtractionCompleted", 3, 1, 0.5));
+        Assert.Equal("Processed 3 file(s), 1 failed, in 0.50s",
+            English.Format("Status.BitmapConversionCompleted", 3, 1, 0.5));
+        Assert.Equal("Extraction failed: disk full", English.Format("Files.Extract.Failed", "disk full"));
     }
 
     /// <summary>Opening an archive names it, then the nested archive being opened; a failed open says why.</summary>

@@ -207,7 +207,7 @@
       <layout:AssetBrowserLayout.RailPages>
         <!--
           Extraction settings, always on the rail as in BMT (glyph and caption of BMT's ExtractionRailButton): the
-          Textures section, the output folder and Extract for the checked files (FilesExtractionPane).
+          Textures and Bitmaps sections, the output folder and Extract for the checked files (FilesExtractionPane).
         -->
         <layout:PanelRailPage x:Name="FilesExtractionPage" CaptionKey="Files.Panel.Extraction" Glyph="&#xEDE1;"
                               AutomationId="Files.Panel.Extraction">

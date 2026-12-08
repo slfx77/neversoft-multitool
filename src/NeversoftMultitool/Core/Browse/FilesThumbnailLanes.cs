@@ -79,9 +79,26 @@ internal static class FilesThumbnailLanes
 
     /// <summary>
     ///     Whether the picture lane and the image preview read a node with the texture readers (true) or with the
-    ///     bitmap decoder (false). Texture comes first, so a PNG, which both claim, looks as it does in Textures.
+    ///     bitmap decoder (false). Texture comes first, so a PNG, which both claim, looks as it does in Textures. A GIF
+    ///     never has texture media in Files (<see cref="IsBitmapFirst" />), so the bitmap decoder reads it.
     /// </summary>
     /// <param name="media">The node media.</param>
     /// <returns>True when the node has texture media.</returns>
     public static bool IsTexture(BrowseMedia media) => (media & BrowseMedia.Texture) != 0;
+
+    /// <summary>
+    ///     Whether Files leaves a name to the bitmap decoder although the texture reader takes it too: a GIF (owner
+    ///     ruling of 2026-12-08). Only the bitmap decoder offers a GIF's frames in the preview and converts the first
+    ///     frame of an animated GIF, which the texture reader refuses. Files' texture name rule skips these names, so
+    ///     their nodes have bitmap media only and are previewed, tiled and extracted as bitmaps. PNG and BMP stay with
+    ///     the textures.
+    /// </summary>
+    /// <param name="fileName">A file name or path; only its extension is read.</param>
+    /// <returns>True for a .gif name.</returns>
+    /// <exception cref="ArgumentNullException">The name is null.</exception>
+    public static bool IsBitmapFirst(string fileName)
+    {
+        ArgumentNullException.ThrowIfNull(fileName);
+        return OrdinalFileName.HasSuffix(fileName, ".gif");
+    }
 }

@@ -28,12 +28,15 @@ internal sealed class TextureMemberProvider : IBrowseMemberProvider
 
     /// <summary>
     ///     The texture name rule of Files' classifier: texture media for every name the texture exporters claim
-    ///     (<see cref="TextureTabTextureOperations.IsTextureFile" />).
+    ///     (<see cref="TextureTabTextureOperations.IsTextureFile" />), except a name Files leaves to the bitmap decoder
+    ///     (<see cref="FilesThumbnailLanes.IsBitmapFirst" />: a GIF), which then has bitmap media only.
     /// </summary>
     /// <param name="fileName">A file name.</param>
-    /// <returns>Texture when the exporters claim the name.</returns>
+    /// <returns>Texture when the exporters claim the name and Files does not leave it to the bitmap decoder.</returns>
     internal static BrowseMedia NameRule(string fileName) =>
-        TextureTabTextureOperations.IsTextureFile(fileName) ? BrowseMedia.Texture : BrowseMedia.None;
+        TextureTabTextureOperations.IsTextureFile(fileName) && !FilesThumbnailLanes.IsBitmapFirst(fileName)
+            ? BrowseMedia.Texture
+            : BrowseMedia.None;
 
     /// <summary>
     ///     Claims every texture file whose format can hold several textures. Formats that always hold one picture

@@ -20,9 +20,10 @@ namespace NeversoftMultitool.Core.Browse;
 ///     </para>
 ///     <para>
 ///         What a check exports so far: a texture file (<see cref="FilesTextureFiles.IsTextureFile" />), each member
-///         listed under one, and an archive an Extract opens first (<see cref="FilesTextureFiles.OpensForTextures" />),
-///         as BMT counts a checked archive. The other media join as their extraction sections move into Assets (plan
-///         A.5 N3b to N5); until then their boxes still check, as BMT's do for an asset it does not extract.
+///         listed under one, a bitmap file (<see cref="FilesBitmapFiles.IsBitmapFile" />), and an archive an Extract
+///         opens first (<see cref="FilesTextureFiles.OpensForTextures" />), as BMT counts a checked archive. The other
+///         media join as their extraction sections move into Assets (plan A.5 N4 and N5); until then their boxes still
+///         check, as BMT's do for an asset it does not extract.
 ///     </para>
 ///     <para>
 ///         Use on the UI thread, where the Files tree adopts opened children. Once the source is retired the checks do
@@ -56,8 +57,8 @@ internal sealed class FilesChecks
     internal AssetCheckSelection<BrowseNode>? Current { get; private set; }
 
     /// <summary>
-    ///     How many checked nodes an export reads or opens first: texture files, texture members, and archives an
-    ///     Extract opens; 0 once retired.
+    ///     How many checked nodes an export reads or opens first: texture files, texture members, bitmap files, and
+    ///     archives an Extract opens; 0 once retired.
     /// </summary>
     internal int CheckedCount => Usable()?.SelectedCount ?? 0;
 
@@ -185,6 +186,32 @@ internal sealed class FilesChecks
         return files;
     }
 
+    /// <summary>
+    ///     The bitmap files the checks export, captured now in tree order, each once: every checked bitmap file,
+    ///     however it was checked (alone, or under a checked folder or archive). An archive an Extract did not open adds
+    ///     nothing.
+    /// </summary>
+    /// <returns>The files; empty when no bitmap file is checked or the source is retired.</returns>
+    internal IReadOnlyList<BrowseNode> CaptureBitmapFiles()
+    {
+        if (Usable() is not { } checks)
+        {
+            return [];
+        }
+
+        List<BrowseNode> files = [];
+        foreach (var identity in checks.CaptureSelected(_snapshot))
+        {
+            var node = _exports[identity];
+            if (FilesBitmapFiles.IsBitmapFile(node))
+            {
+                files.Add(node);
+            }
+        }
+
+        return files;
+    }
+
     /// <summary>The source is being replaced: the boxes stop following these checks, which do nothing from now on.</summary>
     internal void Retire()
     {
@@ -193,14 +220,15 @@ internal sealed class FilesChecks
     }
 
     /// <summary>
-    ///     Whether a node is read by an export: a texture file, a member listed under one, or an archive an Extract
-    ///     opens first (a .pre in an opened WAD, a DS cart in the opened folder), whose entries take its check once
-    ///     listed.
+    ///     Whether a node is read by an export: a texture file, a member listed under one, a bitmap file, or an archive
+    ///     an Extract opens first (a .pre in an opened WAD, a DS cart in the opened folder), whose entries take its
+    ///     check once listed.
     /// </summary>
     /// <param name="node">Any node.</param>
     /// <returns>True for a node that gets an export identity.</returns>
     private static bool IsExported(BrowseNode node) =>
-        FilesTextureFiles.IsTextureFile(node) || FilesTextureFiles.OpensForTextures(node) ||
+        FilesTextureFiles.IsTextureFile(node) || FilesBitmapFiles.IsBitmapFile(node) ||
+        FilesTextureFiles.OpensForTextures(node) ||
         (node.Kind == BrowseNodeKind.Member && node.Parent is { } container &&
          FilesTextureFiles.IsTextureFile(container));
 
