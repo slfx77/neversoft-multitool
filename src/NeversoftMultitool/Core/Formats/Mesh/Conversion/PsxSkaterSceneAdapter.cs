@@ -7,11 +7,27 @@ using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Lights a THPS1 or THPS2 PlayStation skater for inspection with its original player-select animation.</summary>
+/// <summary>
+///     Lights a THPS1 or THPS2 PlayStation skater for inspection with its original player-select animation, or with one
+///     clip chosen in the Animations panel.
+/// </summary>
 internal static class PsxSkaterSceneAdapter
 {
+    /// <summary>Adapts a skater posed by the clip the character-select screen plays.</summary>
     internal static bool TryAdapt(ModelDocument document, string identity, [NotNullWhen(true)] out SharedModelDocument? scene,
-        out string? reason, CancellationToken token)
+        out string? reason, CancellationToken token) =>
+        TryAdaptCore(document, identity, requireSelectClip: true, out scene, out reason, token);
+
+    /// <summary>
+    ///     Adapts a skater playing one clip from its own bank or the shared one, with every check of
+    ///     <see cref="TryAdapt" /> except the select clip's name.
+    /// </summary>
+    internal static bool TryAdaptClip(ModelDocument document, string identity,
+        [NotNullWhen(true)] out SharedModelDocument? scene, out string? reason, CancellationToken token) =>
+        TryAdaptCore(document, identity, requireSelectClip: false, out scene, out reason, token);
+
+    private static bool TryAdaptCore(ModelDocument document, string identity, bool requireSelectClip,
+        [NotNullWhen(true)] out SharedModelDocument? scene, out string? reason, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentException.ThrowIfNullOrWhiteSpace(identity);
@@ -23,9 +39,11 @@ internal static class PsxSkaterSceneAdapter
             document.Skeletons[0].BindMode != ModelSkeletonBindMode.Standard || document.Skeletons[0].Bones.Count != 19 ||
             document.Nodes.Count != 1 || document.Nodes[0].MeshIndex != 0 || document.Meshes.Count != 1 ||
             document.Meshes[0].Primitives.Count == 0 || document.Animations.Count != 1 ||
-            document.Animations[0].Name != PsxSkaterSelectPose.ClipName)
+            (requireSelectClip && document.Animations[0].Name != PsxSkaterSelectPose.ClipName))
         {
-            reason = "The original PlayStation skater and its character-select animation are required.";
+            reason = requireSelectClip
+                ? "The original PlayStation skater and its character-select animation are required."
+                : "The original PlayStation skater and one clip are required.";
             return false;
         }
 

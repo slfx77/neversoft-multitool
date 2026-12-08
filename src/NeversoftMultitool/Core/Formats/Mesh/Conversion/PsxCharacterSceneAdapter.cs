@@ -15,7 +15,9 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///         carry. The inspection route lights it from the viewer instead and keeps the stored packet colours, textures
 ///         and the blend equations of textured and untextured faces (<see cref="PsxCharacterBlendMaterials" />). A still
 ///         picture, at rest or posed by its one clip, shows a texture wibble's clock-zero texels
-///         (<see cref="PsxRestTextureWibble" />); with clips that play it is refused.
+///         (<see cref="PsxRestTextureWibble" />). With clips that play, the stored texels and colours are drawn: no
+///         build passes a character's region to the wibble or pulse routine (the survey of all sixteen executables,
+///         December 7, 2026), so the game never moves them.
 ///     </para>
 ///     <para>
 ///         A figure the game draws unlit is drawn unlit. Spider-Man's character viewer (final: shell.bin
@@ -80,7 +82,7 @@ internal static class PsxCharacterSceneAdapter
             return false;
         }
         return TryBuildScene(document, native, identity, copyClips: document.Animations.Count == 1, clockRuns: false,
-            DrawsUnlit(native, fileName), out scene, out reason, token);
+            DrawsUnlit(native, fileName), out scene, out _, out reason, token);
     }
 
     /// <summary>Builds the lit scene for an already checked character document.</summary>
@@ -95,7 +97,7 @@ internal static class PsxCharacterSceneAdapter
     internal static bool TryBuild(ModelDocument document, PsxNativeSource native, string identity, bool withClips,
         [NotNullWhen(true)] out SharedModelDocument? scene, out string? reason, CancellationToken token) =>
         TryBuildScene(document, native, identity, copyClips: withClips, clockRuns: withClips, unlit: false, out scene,
-            out reason, token);
+            out _, out reason, token);
 
     /// <summary>Whether the build's own code proves that the game draws this figure without light.</summary>
     /// <param name="native">The parsed file and the facts of the build it came from.</param>
@@ -148,15 +150,18 @@ internal static class PsxCharacterSceneAdapter
     /// <summary>Builds the scene, lit or unlit, for an already checked character document.</summary>
     /// <param name="copyClips">Whether the document's clips are copied.</param>
     /// <param name="clockRuns">
-    ///     Whether the clips play, running the texture wibble's clock; otherwise the picture is still and a wibble shows
-    ///     its clock-zero texels.
+    ///     Whether the clips play, drawing the stored texels; otherwise the picture is still and a wibble shows its
+    ///     clock-zero texels.
     /// </param>
-    private static bool TryBuildScene(ModelDocument document, PsxNativeSource native, string identity, bool copyClips,
-        bool clockRuns, bool unlit, [NotNullWhen(true)] out SharedModelDocument? scene, out string? reason,
-        CancellationToken token)
+    /// <param name="omitted">The parts left out by name: the limbs NMT rebuilds for the game's run-time ones.</param>
+    internal static bool TryBuildScene(ModelDocument document, PsxNativeSource native, string identity, bool copyClips,
+        bool clockRuns, bool unlit, [NotNullWhen(true)] out SharedModelDocument? scene,
+        out IReadOnlyList<string> omitted, out string? reason, CancellationToken token)
     {
         scene = null;
         reason = null;
+        var leftOut = new List<string>();
+        omitted = leftOut;
         var resolved = document.Textures.Select(t => t.NativeChecksum).ToHashSet();
         // A lower level of detail is never drawn, and neither are the parts the writer left out: alternate parts that
         // were not chosen, the spline controller boxes the game hides and, without a clip, the tip a clip places
@@ -183,12 +188,6 @@ internal static class PsxCharacterSceneAdapter
                     reason = "An unresolved character texture requires the original PSX presentation.";
                     return false;
                 }
-                // A playing clip runs the wibble's clock; a still picture is evaluated at clock zero below.
-                if (clockRuns && face.TextureWibble is not null)
-                {
-                    reason = "A texture wibble on an animated character requires the original PSX presentation.";
-                    return false;
-                }
             }
         }
 
@@ -196,6 +195,10 @@ internal static class PsxCharacterSceneAdapter
         var gains = Enumerable.Repeat(1f, document.Materials.Count).ToArray();
         foreach (var part in meshSource.Primitives)
         {
+            if (part.NativeMetadata is [PsxGeneratedAppendageMetadata])
+            {
+                continue;
+            }
             if ((uint)part.MaterialIndex >= gains.Length)
             {
                 reason = "The character has an unresolved material index.";
@@ -245,6 +248,14 @@ internal static class PsxCharacterSceneAdapter
         foreach (var part in meshSource.Primitives)
         {
             token.ThrowIfCancellationRequested();
+            if (part.NativeMetadata is [PsxGeneratedAppendageMetadata rebuilt])
+            {
+                if (!leftOut.Contains(rebuilt.NotDrawnName))
+                {
+                    leftOut.Add(rebuilt.NotDrawnName);
+                }
+                continue;
+            }
             if (part.Topology != ModelPrimitiveTopology.Triangles || part.Skin is not { SkeletonIndex: 0 } skin ||
                 skin.Influences.Length != part.Vertices.Length || part.NativeMetadata.Count != 0 ||
                 part.MorphTargets is { Count: > 0 } || (uint)part.MaterialIndex >= gains.Length)
