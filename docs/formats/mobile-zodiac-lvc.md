@@ -161,10 +161,30 @@ The manifest lists every clip's source tick range and the rendering limitations.
 model zero; both default to record 0. The corrected Hawk default draws 212
 source-selected faces instead of all 239 ordinary variant faces together.
 
-In Models, open `THSL.dat` or its install folder and select **Tony Hawk**.
-The preview and ordinary model export read the same original model and texture
-banks. They use outfit 0, board 0, and the source's first stored pose. Use
-`zodiac-model` for other outfits, boards, or explicit animation timing.
+In Models, use **Select Archive** to open `THSL.dat` or browse its install
+folder. The list shows **Tony Hawk** (outfit 0) and outfits 01–35. Preview,
+model export and clip export use the selected outfit and board 0 from the
+original model and texture banks. The gallery thumbnail uses the first pose of
+startup clip 146 and frames the whole outfit. The Animations pane lists the
+202 clips on rider model 0.
+The native clock audit counts 205 clips across the whole model bank, including
+one each on models 1, 3 and 4.
+Export the retail rider's startup clip through the ordinary mesh command.
+Omit `--zodiac-outfit` for Tony Hawk or select an original outfit index from
+0 to 35. The same outfit and clip selectors work with `--format blend`.
+
+```powershell
+NeversoftMultitool mesh THSL.dat --zodiac-animation 146 --format glb -o output
+NeversoftMultitool mesh THSL.dat --zodiac-animation 146 --zodiac-outfit 29 --format blend -o output
+```
+
+The selected clip starts at the frame named by its first tick and holds
+each original frame until the next tick. Inspection and ordinary export
+use 30 source ticks per second. Native preview stops at the last displayed
+frame. The game varies its update cadence and can apply other playback modes.
+The dedicated `zodiac-model` command still provides explicit outfit, board
+and export cadence controls. Animated normals remain a separate shading
+limitation, and the Windows pane and saved-file checks await the grouped build.
 
 ## Texture bank and remaining scene work
 

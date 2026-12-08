@@ -71,6 +71,22 @@ skater, clothing, board and articulation. `SkVans.glb` renders a coherent
 warehouse/skatepark with ramps, rails, walls and roof. These are static
 render checks, without a captured N-Gage framebuffer oracle.
 
+The named Models rows and CLI select the original front-end assets straight
+from `game_data.dz`. Each of the eleven skaters carries its own body, board
+and 29-frame character-select clip. The browser and headless portrait
+commands use the same source.
+
+```powershell
+NeversoftMultitool mesh skater "<N-Gage install>"
+NeversoftMultitool mesh skater game_data.dz hawk --format glb -o skaters
+NeversoftMultitool mesh-render game_data.dz --skater hawk -o previews
+NeversoftMultitool generate-actor-thumbnails "<N-Gage install>" -o portraits
+```
+
+The menu outfit is the named export. The numbered two-player animation
+banks remain separate assets. Product build, visible gallery, and source
+framebuffer comparisons are pending.
+
 ## Scene assembly and object placement
 
 22 level/variant roots resolve through the shared companion resolver.
