@@ -227,7 +227,7 @@ internal static class PsxV6StaticSceneAdapter
                 throw new InvalidDataException("The static PSX route requires ordinary rigid node transforms without additional presentation.");
             }
         }
-        // A v4 sprite primitive carries two more streams, which PsxV3PacketAttributes validates with its packets.
+        // A v3 or v4 sprite primitive carries two more streams, which PsxV3PacketAttributes validates with its packets.
         PsxSpriteCornerScene.ValidateScene(scene, revision, cancellationToken);
         foreach (var mesh in scene.Meshes)
         {
@@ -248,7 +248,7 @@ internal static class PsxV6StaticSceneAdapter
                     primitive.NormalMode != SceneNormalMode.Vertex || primitive.Vertices.Count == 0 ||
                     primitive.Indices.Count == 0 ||
                     (primitive.Attributes.Count - surfaceStream != (packetProfile || pulses is not null ? 2 : 1) &&
-                     !(revision == 4 && PsxSpriteCornerStreams.IsDeclared(primitive))))
+                     !(PsxSpriteCornerStreams.IsEstablishedRevision(revision) && PsxSpriteCornerStreams.IsDeclared(primitive))))
                 {
                     throw new InvalidDataException(packetProfile
                         ? "The PS1 packet route requires material-bound ordinary triangles with complete packet color and flag streams."
@@ -376,9 +376,10 @@ internal static class PsxV6StaticSceneAdapter
             {
                 return "Source sprites and stitched references require their existing PSX presentation.";
             }
-            // A v4 mesh with sprite vertices is admitted whole or refused for its own reason: its corners must be in
-            // the one established arrangement, which holds no other vertex type, on items the game draws unrotated.
-            var spriteMesh = revision == 4 && mesh.HasSpriteVertices;
+            // A v3 or v4 mesh with sprite vertices is admitted whole or refused for its own reason: its corners must be
+            // in the one established arrangement, which holds no other vertex type, on items the game draws unrotated,
+            // in a build whose executable gave the expansion constants.
+            var spriteMesh = PsxSpriteCornerStreams.IsEstablishedRevision(revision) && mesh.HasSpriteVertices;
             if (spriteMesh && PsxSpriteCornerAdmission.SourceReason(native.File, mesh,
                     native.EngineProfile.SpriteExpansion) is { } spriteReason)
             {

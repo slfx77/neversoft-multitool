@@ -5,8 +5,8 @@ using NeversoftMultitool.Core.Formats.Mesh.Psx;
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>
-///     Collects, while the writer emits one primitive of a PS1 v4 sprite mesh, what each emitted vertex is expanded
-///     from, and attaches the result to the primitive as <see cref="PsxSpriteCornerMetadata" />.
+///     Collects, while the writer emits one primitive of a PS1 v3 or v4 sprite mesh, what each emitted vertex is
+///     expanded from, and attaches the result to the primitive as <see cref="PsxSpriteCornerMetadata" />.
 /// </summary>
 /// <remarks>
 ///     The writer emits three vertices for each triangle without sharing any, and drops a degenerate triangle whole.
@@ -15,9 +15,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// </remarks>
 internal sealed class PsxSpriteCornerRecorder
 {
-    /// <summary>The only source revision whose corner expansion is established.</summary>
-    private const ushort EstablishedRevision = 4;
-
     private readonly PsxSpriteVertexResolver _resolver;
     private readonly string? _itemRefusal;
     private readonly List<PsxSpriteCornerSource?> _sources = [];
@@ -34,13 +31,13 @@ internal sealed class PsxSpriteCornerRecorder
     /// <param name="objectIndex">The object of that file whose mesh is being emitted.</param>
     /// <param name="resolver">The mesh's sprite resolver, or null when the mesh has no sprite vertices.</param>
     /// <returns>
-    ///     A recorder for a mesh with sprite vertices in a v4 file; null otherwise, which leaves v3 and v6 documents
-    ///     and ordinary meshes exactly as they were.
+    ///     A recorder for a mesh with sprite vertices in a v3 or v4 file, the revisions whose expansion is established;
+    ///     null otherwise, which leaves v6 documents and ordinary meshes exactly as they were.
     /// </returns>
     internal static PsxSpriteCornerRecorder? TryCreate(PsxMeshFile file, int objectIndex,
         PsxSpriteVertexResolver? resolver)
     {
-        return file.Version == EstablishedRevision && resolver is not null
+        return PsxSpriteCornerStreams.IsEstablishedRevision(file.Version) && resolver is not null
             ? new PsxSpriteCornerRecorder(resolver, PsxSpriteCornerAdmission.ItemReason(file, objectIndex))
             : null;
     }

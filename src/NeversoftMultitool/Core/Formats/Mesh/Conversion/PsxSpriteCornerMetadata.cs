@@ -2,8 +2,8 @@
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>
-///     Says what each emitted vertex of a PS1 v4 sprite primitive is expanded from, so the native packet route can
-///     expand the corners per frame as the game does.
+///     Says what each emitted vertex of a PS1 v3 or v4 sprite primitive is expanded from, so the native packet route
+///     can expand the corners per frame as the game does.
 /// </summary>
 /// <remarks>
 ///     <para>

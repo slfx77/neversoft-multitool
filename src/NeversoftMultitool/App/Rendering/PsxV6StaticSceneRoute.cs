@@ -21,9 +21,10 @@ namespace NeversoftMultitool.Rendering;
 /// Original engine raster parity remains unverified.
 /// The v6 profile additionally evaluates explicitly retained opaque color pulses on the existing surface clock.
 /// A packet scene with semi-transparent groups draws into a display-space target with the four PS1 blend equations.
-/// A v4 sprite primitive is the one exception to unchanged posed positions: its corners are expanded in the vertex
-/// stage each frame, as the PS1 block path expands them, and the head-on bake in its positions is not drawn. Shared's
-/// bounds, draw order, selection geometry and collision still read that bake; see <see cref="PsxSpriteCornerDraw" />.
+/// A v3 or v4 sprite primitive is the one exception to unchanged posed positions: its corners are expanded in the
+/// vertex stage each frame, as the PS1 block path expands them, and the head-on bake in its positions is not drawn.
+/// Shared's bounds, draw order, selection geometry and collision still read that bake; see
+/// <see cref="PsxSpriteCornerDraw" />. A v3 sprite primitive keeps the v3 profile's perspective-correct UVs.
 /// An animated packet scene's pulsed and wibbled primitives take their packet colour and texture coordinate from a
 /// per-frame stream the CPU evaluates as the build's routines do (<see cref="PsxPacketSurfaceStreams" />).
 /// These static profiles do not implement dynamic lighting, skins or geometry animation.</remarks>
@@ -128,7 +129,7 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
     ];
     private readonly ushort _revision;
     private readonly bool _inspectionFill;
-    // The sprite primitives of a v4 scene and their expansion scales; null when the scene has none.
+    // The sprite primitives of a v3 or v4 scene and their expansion scales; null when the scene has none.
     private readonly PsxSpriteCornerDraw? _sprites;
     // The pulsed and wibbled primitives of an animated packet scene; null when nothing moves.
     private readonly PsxPacketSurfaceStreams? _surfaces;
@@ -168,7 +169,7 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         Document = document;
         _blendRates = revision == 6 ? null : PsxPacketBlend.ReadRates(document);
         _pulseBytes = PsxNativeColourPulse.ReadScene(document)?.CreateBuffer();
-        _sprites = revision == 4 ? PsxSpriteCornerDraw.TryCreate(document) : null;
+        _sprites = PsxSpriteCornerStreams.IsEstablishedRevision(revision) ? PsxSpriteCornerDraw.TryCreate(document) : null;
         _surfaces = revision == 6 ? null : PsxPacketSurfaceStreams.TryCreate(document);
         var declarations = new List<NativeScenePrimitiveDrawRoute>();
         for (var mesh = 0; mesh < document.Meshes.Count; mesh++)
@@ -267,7 +268,7 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         if (_sprites is not null)
         {
             // The same pixel programs behind the vertex stage that expands sprite corners.
-            var spriteVertex = ShaderCompiler.CompileSource(new ShaderSource("nmt-psx-v4-sprite.hlsl",
+            var spriteVertex = ShaderCompiler.CompileSource(new ShaderSource($"nmt-psx-v{_revision}-sprite.hlsl",
                 PsxSpriteCornerDraw.ShaderDefine + source.Text), "VSMain", "vs_5_1");
             CreateFamily(FamilySize, spriteVertex, color, inspection, true);
         }

@@ -61,8 +61,8 @@ internal static class PsxCharacterSceneAdapter
         ArgumentNullException.ThrowIfNull(fileName);
         token.ThrowIfCancellationRequested();
         scene = null;
-        if (document.NativeSource is not PsxNativeSource { File: { Version: 3 or 4, IsSuperModel: true } } native ||
-            document.SourceKind != ModelSourceKind.Psx || document.Skeletons.Count != 1 ||
+        if (document.NativeSource is not PsxNativeSource { File: { Version: 3 or 4 } } native ||
+            !PsxMeshSemantics.DrawsAsSuper(native.File) || document.SourceKind != ModelSourceKind.Psx || document.Skeletons.Count != 1 ||
             document.Skeletons[0].BindMode != ModelSkeletonBindMode.Standard || document.Skeletons[0].Bones.Count == 0 ||
             document.Nodes.Count != 1 || document.Nodes[0].MeshIndex != 0 || document.Meshes.Count != 1 ||
             document.Meshes[0].Primitives.Count == 0)

@@ -1445,7 +1445,8 @@ internal static class MeshConverterTabFileScanner
                 Format = "PSX",
                 ObjectCount = psxFile.Objects.Count,
                 MeshCount = psxFile.Meshes.Count,
-                PsxIsSuperModel = psxFile.IsSuperModel,
+                // Apocalypse's tube_obj.psx has stitched references and no animation chunk; it is a character row too.
+                PsxIsSuperModel = PsxMeshSemantics.DrawsAsSuper(psxFile),
                 PsxFormatRevision = psxFile.FormatRevision,
                 PsxIsKnownItemsBank = PsxPowerupPlacementResolver.IsKnownApocalypseItemsBank(source.EntryName, psxFile),
                 HasSupportedLevelObjectCompanion = isRegisteredNgageLevel ||

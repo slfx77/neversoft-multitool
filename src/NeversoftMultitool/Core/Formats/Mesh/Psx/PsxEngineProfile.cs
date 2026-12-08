@@ -39,11 +39,14 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
 ///     </para>
 ///     <para>
 ///         The sprite expansion is read by <see cref="PsxSpriteExpansionReader" />: the sprite handler's R11 and the
-///         two pixel aspect globals, each from the code that establishes it. Spider-Man final (SLUS_008.75) and the
-///         Spider-Man 2 NTSC prototype and rev1 (SLUS_013.78) give (10485, 4096, 6553), the Spider-Man 2 PAL final
-///         (SLES_036.23) gives (10485, 4096, 6144), and THPS2 final (SLUS_010.66), THPS3 (SLUS_014.19) and THPS4
-///         (SLUS_014.85) give (10485, 4096, 6553). Every other PS1 executable listed above gives none, and a port's
-///         executable is not read for it.
+///         stretch the camera's view build gives view row 0, each from the code that establishes it. Spider-Man final
+///         (SLUS_008.75) and its 1999-12-15, 2000-4-29 and 2000-6-12 prototypes, the Spider-Man 2 NTSC prototype and
+///         rev1 (SLUS_013.78), THPS1 final (SLUS_008.60) and its 1999-1-4 prototype, THPS2 final (SLUS_010.66), its
+///         SLUS_900.86 prototypes and 2000-5-9 demo, THPS3 (SLUS_014.19) and THPS4 (SLUS_014.85) give
+///         (10485, 6553, 4096); the Spider-Man 2 PAL final (SLES_036.23) gives (10485, 6144, 4096); Apocalypse
+///         (SLUS_003.73), which has no SetResolution, gives (10485, 8, 5). The executables of the 2000-2-4 Spider-Man
+///         disc give none (the launcher has no sprite branch, and HARNESS.EXE's callers pass both 512x256 and
+///         512x240), and a port's executable is not read for it.
 ///     </para>
 ///     <para>
 ///         How the build runs colour pulses and texture wibbles is read by <see cref="PsxSurfaceEffectReader" />: the

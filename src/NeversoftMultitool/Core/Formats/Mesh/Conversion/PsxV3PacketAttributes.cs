@@ -23,8 +23,8 @@ internal static class PsxV3PacketAttributes
     /// <param name="revision">The source revision identifying the retained packet attributes.</param>
     /// <param name="token">Cancels each corner copy.</param>
     /// <returns>
-    ///     Packet color at attribute zero and primitive flags at attribute one; for a v4 sprite primitive, the corner
-    ///     anchors and mates of <see cref="PsxSpriteCornerStreams" /> at attributes two and three.
+    ///     Packet color at attribute zero and primitive flags at attribute one; for a v3 or v4 sprite primitive, the
+    ///     corner anchors and mates of <see cref="PsxSpriteCornerStreams" /> at attributes two and three.
     /// </returns>
     internal static SceneAttributeStream[] Copy(ModelPrimitive primitive, ushort revision, CancellationToken token)
     {
@@ -105,7 +105,7 @@ internal static class PsxV3PacketAttributes
     /// <param name="revision">The source revision declaring the expected packet attributes.</param>
     /// <param name="token">Cancels corner and triangle validation.</param>
     /// <remarks>
-    ///     A v4 primitive may carry four attributes, and then only as a sprite primitive: its third and fourth
+    ///     A v3 or v4 primitive may carry four attributes, and then only as a sprite primitive: its third and fourth
     ///     must be exactly the streams <see cref="PsxSpriteCornerStreams.Validate" /> accepts. A primitive of an
     ///     animated scene may carry a third, its surface-effect stream, which
     ///     <see cref="PsxPacketSurfaceEffects.ValidateAttribute" /> checks against the scene's table.
@@ -113,7 +113,7 @@ internal static class PsxV3PacketAttributes
     internal static void Validate(ScenePrimitive primitive, bool textured, (int Width, int Height) image, bool repeatU,
         bool repeatV, ushort revision, CancellationToken token)
     {
-        var sprite = revision == PsxSpriteCornerStreams.Revision && PsxSpriteCornerStreams.IsDeclared(primitive);
+        var sprite = PsxSpriteCornerStreams.IsEstablishedRevision(revision) && PsxSpriteCornerStreams.IsDeclared(primitive);
         if (sprite)
         {
             PsxSpriteCornerStreams.Validate(primitive, token);

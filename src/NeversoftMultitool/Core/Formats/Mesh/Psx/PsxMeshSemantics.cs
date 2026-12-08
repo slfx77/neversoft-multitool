@@ -64,6 +64,32 @@ internal static class PsxMeshSemantics
         return GetObjectOffset(obj, psxFile.TranslationDivisor);
     }
 
+    /// <summary>
+    ///     Whether a file is drawn as a character: a super (a file with an animation chunk), or a file without one whose
+    ///     stitched references pair its objects 1:1 with its meshes.
+    /// </summary>
+    /// <remarks>
+    ///     The second kind is Apocalypse's tube_obj.psx alone among the builds on hand. The game's own path for it is
+    ///     unread: the loader rewrites every reference to (8k, 0, z) (Apocalypse 0x8007D9C4), the item walk would draw
+    ///     that as a position and so spikes, and the super path (0x8007F340) would take the k-th source's transformed
+    ///     position instead and keep the parts joined. Until the trigger code that spawns it is read, it is drawn as a
+    ///     super (owner's call, December 8, 2026).
+    /// </remarks>
+    /// <param name="psxFile">The parsed file.</param>
+    /// <returns>True when the file goes through the character route.</returns>
+    internal static bool DrawsAsSuper(PsxMeshFile psxFile) =>
+        psxFile.IsSuperModel || IsUnreadStitchedFigure(psxFile);
+
+    /// <summary>
+    ///     Whether a file without an animation chunk has stitched references and pairs its objects 1:1 with its meshes,
+    ///     so it is drawn as a super although the game's path for it is unread (<see cref="DrawsAsSuper" />).
+    /// </summary>
+    /// <param name="psxFile">The parsed file.</param>
+    /// <returns>True for such a file.</returns>
+    internal static bool IsUnreadStitchedFigure(PsxMeshFile psxFile) =>
+        psxFile is { IsSuperModel: false, HasHierarchy: false, HasStitchedReferences: true } &&
+        psxFile.Objects.Count == psxFile.Meshes.Count;
+
     internal static bool UsesCharacterObjectOrder(PsxMeshFile psxFile)
     {
         // Characters render positionally: RenderSuperItem draws ppModels[part]

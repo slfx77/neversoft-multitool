@@ -388,7 +388,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                         if (engine.SpriteExpansion is { } sprites)
                         {
                             // The executable's sprite constants admit the build's sprite meshes.
-                            recipe += $",sprite={sprites.R11}/{sprites.PixelAspectX}/{sprites.PixelAspectY}";
+                            recipe += $",sprite={sprites.R11}/{sprites.RowZeroNumerator}/{sprites.RowZeroDenominator}";
                         }
                     }
                     recipe += PsxThumbnailRecipe.SourceSuffix(prepared, entry.FileName) + ";" + NativeSceneThumbnailStyle.RecipeVersion;

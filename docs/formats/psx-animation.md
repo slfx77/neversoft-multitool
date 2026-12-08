@@ -683,6 +683,136 @@ The code is not the Spider-Man final's:
 - Spider-Man 2: the values of script opcodes 231 and 232 in each level, and the animated
   overlay rigs over time.
 
+## Confirmed: stitched references and sprite corners on statics (Apocalypse, THPS1, THPS2, Spider-Man, Spider-Man 2)
+
+Read without running them (December 8, 2026), using Ghidra's PS-X loader and the raw code words, from:
+
+- `SLUS_003.73` (Apocalypse, 1998-10-13);
+- `SLUS_008.60` (THPS 1999-8-22);
+- `SLUS_008.75` (Spider-Man 2000-9-1);
+- `SLUS_010.66` (THPS2 2000-9-19);
+- `SLES_036.23` (Spider-Man 2 2001-8-15).
+
+Each is byte-identical to its copy in the THPS2 prototype decompilation's `original/crossgame`. All addresses are RAM
+addresses. Data: every loose `.psx` file at most three folders deep under each build (762 files). `CD.WAD` was not
+read.
+
+### Stitched references outside supers
+
+**Result.** The draw path decides how a stitched reference is resolved. The file does not.
+
+- An item draws a reference as a plain position. The position is the one the loader writes: `(vy << 3, 0, vz)` of the
+  disc vertex, in the item's own model space.
+- A super resolves it through the stitch buffer, as described under "Flat supers".
+- Of the five builds, only Apocalypse `tube_obj.psx` has references without an animation chunk.
+
+**Loader.** Every region's meshes are rewritten with no super test: a vertex with pad `& 2` gets `vx = vy << 3`,
+`vy = 0`.
+
+- Apocalypse: `0x8007D9C4`–`0x8007D9EC`.
+- THPS2 prototype `M3dInit_ParsePSX`: see `psx_model_load_format.md` §5.1.
+- The Apocalypse item-table pass (`0x8007DBB8`–`0x8007DC3C`) adds only item flag 0x20. No item becomes a super at load.
+
+**Item path (flag 2 clear).** In every executable, the vertex loops an item reaches test no pad bit but 0x10.
+
+- Apocalypse: the walk is `0x8007EBDC`. It skips items with flags `& 0x8001` (`0x8007ECA4`) and sends flags `& 2` to
+  the super draw (`0x8007EE60`).
+  - An unrotated item without flag 0x200 goes to BlockVertices `0x800809B0`, through `0x8007FC60`
+    (`0x8007F0A4`–`0x8007F0DC`).
+  - Any other item goes to `0x80080D84`, through `0x8007F904`.
+- In the four Neversoft v4 executables, the test `srl 16; andi 2` occurs only in:
+  - the four super vertex loops: Spider-Man `0x8007B864`, `0x8007BA68`, `0x8007BC6C`, `0x8007BD6C`; THPS2
+    `0x80095300`–`0x80095808`; Spider-Man 2 `0x8008818C`–`0x80088694`; THPS1 `0x80085F64`–`0x8008646C`;
+  - the normal-lighting routine (the THPS2-prototype `M3dAsm_GetDynamicLighting` form: Spider-Man `0x8007BFCC`, THPS2
+    `0x80095A68`, Spider-Man 2 `0x800888F4`, THPS1 `0x80086A4C`);
+  - collision code, which tests face words.
+
+**Super path (flag 2).**
+
+- The Apocalypse super draw `0x8007F340` sets the stitch write pointer (`gp+0xC5C` = `0x800FFB18`) to projected base +
+  `0x1F38`. It does this once, before the part loop (`0x8007F60C`/`0x8007F620`).
+- The part vertex loop `0x80080EF4` publishes each pad `& 1` result one slot down (`0x80081044`–`0x80081064`) and saves
+  the pointer back (`0x80081080`).
+- A pad `& 2` vertex (`0x80080F90`) copies the slot `vx` bytes below the start (`0x800810B8`).
+- The reference therefore takes the screen position of the k-th source, counted over that super's parts in part order.
+  The counter is reset per super.
+
+**Lit items.** The Neversoft lighting routine also resolves pad `& 2` normals: it takes the colour from stitch colour
+slot k. For an item, though, its source writes start from the global `FreeStitchVertex`, which the item path never
+resets. Not established: what a lit static item with references shows. No file in these builds has one.
+
+**`tube_obj.psx`.** The file has 85 objects and 85 meshes. Every object has flag 0 and angles 0.
+
+- Meshes 14–25, which objects 14–25 place, form one figure about 185 units tall.
+  - Objects 22 and 23 cross-place: object 22 draws mesh 23 and object 23 draws mesh 22.
+  - The figure has 36 sources and 37 references. Each reference is `(0, k, 0, 2)` on disc and names a source in
+    another mesh.
+  - k counts pad `& 1` vertices over the file's meshes in mesh order.
+- As items, the references are drawn at `(8k, 0, 0)`. The 139 edges that touch them average 134 units, up to 299.
+- Read as stitches at their sources' positions, the same edges average 40, up to 76.
+- Not established: whether the game draws these meshes. It might draw them as placed items, as items spawned by
+  `tube_t.trg` (which names `tube_obj`), or as a super. Streamed level sections, not object banks, are what
+  `0x8006F500`/`0x8006EBF4` link into the environment list.
+
+**How NMT draws `tube_obj.psx` (December 8, 2026).** As a super until the game's own path for it is read (the owner's
+call): part i as model i, and each reference at the transformed position of the k-th source over the parts in part
+order, so the figure stays joined. `PsxMeshSemantics.IsUnreadStitchedFigure` names the case; the next step is to read
+the trigger code that spawns it, and switch if the game draws it otherwise.
+
+### Sprite corners
+
+**Result.** The five builds hold 2440 sprite meshes. Every one has the arrangement NMT reads:
+
+- four type-0 positions, then four type-0x10 corners, and one quad face (4, 5, 6, 7);
+- corner anchor>mate sets {0>2, 1>2, 2>0, 3>0} (2433 meshes) or {0>3, 1>3, 2>1, 3>1} (7);
+- every placing object unrotated, with item flag 0x200 clear.
+
+All five executables expand the corners with the same handler, `R11 = 10485`. They differ only in the row-0 stretch
+`s` of the camera view. With `c = R11 / (4096·s)`, the corner rule of `PsxSpriteCornerProjection` applies unchanged:
+
+| Build | Handler (R11 word) | View build | s | c |
+|---|---|---|---|---|
+| Spider-Man 2000-9-1 | `0x8007C090` (`0x8007C098`) | `0x800761A4`, 512×240 | 6553/4096 | 1.600031 |
+| THPS2 2000-9-19 | `0x80095B2C` (`0x80095B34`) | `0x800915E8`, `0x80091AD8`, 512×240 | 6553/4096 | 1.600031 |
+| Spider-Man 2 2001-8-15 (PAL) | `0x800889B8` (`0x800889C0`) | `0x80082A74`, 512×256 | 6144/4096 | 1.706543 |
+| THPS 1999-8-22 | `0x80086B10` (`0x80086B18`) | `0x80083610`, 512×240 in levels | 6553/4096 | 1.600031 |
+| Apocalypse 1998-10-13 | `0x80080B9C` (`0x80080BA4`) | `0x8007EA60`, row 0 × 8/5 | 8/5 | 1.599884 |
+
+**THPS 1999-8-22.** `SetResolution` `0x800820E4` has three callers.
+
+- `0x8004944C`, in the game display setup `0x800491E8`: 512×240.
+- `0x80082060`, in `0x80082054`: 512×240.
+- `0x8006B180`, in the front-end setup `0x8006B01C`: 640×480. `a0 = 640` is loaded at `0x8006B15C`, nine words
+  earlier.
+
+Levels are drawn in 512×240:
+
+- The front-end loop `0x8005BB70` reaches the level runner `0x80026E98` through `0x8006B434`.
+- The runner's first display call is `0x80071F3C` (at `0x80026F04`), which calls `0x800491E8` and `0x80082054`.
+- 640×480 is set again only after the level ends.
+
+The item path tests the angles and flag 0x200 at `0x8008430C`–`0x80084338` before BlockVertices `0x80086D2C`.
+
+**Apocalypse 1998-10-13.** There is no `SetResolution`; the game display is 512×240 (`0x80068084`). The render setup
+`0x8007E63C` builds the view at camera `+0x74` from the transpose at `+0x54`:
+
+- Row 0 is `(m << 3) / 5`: a signed divide through `0x66666667` that truncates (`0x8007EA60`–`0x8007EAAC`).
+- Rows 1 and 2 are copied.
+
+The handler `0x80080B9C` matches Spider-Man's word for word. Only the global addresses differ: projected base
+`0x800FFAC0`, viewport `0x800FFB08`. The block path is taken only for items with zero angles and flag 0x200 clear
+(`0x8007F0A4`–`0x8007F0D0`).
+
+**Not established.** Arrangements other than the two corner sets above, and sprites on rotated items. Neither occurs
+in these builds.
+
+**How NMT reads them.** `PsxSpriteExpansionReader` returns (R11, row-0 numerator, denominator): (10485, PixelAspectY,
+4096) from `SetResolution` and its callers, or (10485, 8, 5) from Apocalypse's view build (`PsxFixedStretchViewBuild`).
+A caller that loads W or H a few words before the `jal` is read through straight-line code
+(`PsxSetResolutionCallers`); callers with more than 256 lines (the front end's 640×480) are set aside when a
+non-interlaced caller exists, a rule drawn from the builds on hand. The THPS1, Spider-Man and THPS2 prototypes then
+read 512×240 too; HARNESS.EXE (512×256 and 512×240) stays refused.
+
 ## Confirmed: scales
 
 - **Rotation**: PSY-Q angle units, low 12 bits = 360°. The decompiled

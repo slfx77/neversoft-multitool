@@ -14,10 +14,13 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 public sealed class PsxSpriteCornerProjectionTests
 {
     /// <summary>The constants every NTSC build with an expansion gives: c = 1.6000305, s = 1.5998535.</summary>
-    private static readonly PsxSpriteExpansion Ntsc = new(10485, 4096, 6553);
+    private static readonly PsxSpriteExpansion Ntsc = new(10485, 6553, 4096);
 
     /// <summary>The constants of the PAL Spider-Man 2 final: c = 1.706543, s = 1.5.</summary>
-    private static readonly PsxSpriteExpansion Pal = new(10485, 4096, 6144);
+    private static readonly PsxSpriteExpansion Pal = new(10485, 6144, 4096);
+
+    /// <summary>The constants of Apocalypse, which stretches row 0 by 8/5: c = 1.599884, s = 1.6.</summary>
+    private static readonly PsxSpriteExpansion Apocalypse = new(10485, 8, 5);
 
     /// <summary>The positions of Spider-Man final l3a1a_o mesh 4 in the emitted basis (Y up), in stored units.</summary>
     private static readonly Vector3[] BoardPositions =
@@ -30,6 +33,24 @@ public sealed class PsxSpriteCornerProjectionTests
     [
         (0, 2, 900f), (1, 2, -898f), (2, 0, -898f), (3, 0, 900f)
     ];
+
+    /// <summary>
+    ///     A build with SetResolution keeps, bit for bit, the scales it had when the expansion carried PixelAspectY:
+    ///     c = R11 / PixelAspectY and s = PixelAspectY / 4096 in single precision. Apocalypse's are 52425 / 32768 and
+    ///     8 / 5.
+    /// </summary>
+    [Fact]
+    public void TheScalesAreTheSingleDivisionsOfTheConstants()
+    {
+        Assert.Equal(BitConverter.SingleToInt32Bits(10485f / 6553), BitConverter.SingleToInt32Bits(Ntsc.CornerScale));
+        Assert.Equal(BitConverter.SingleToInt32Bits(6553 / 4096f), BitConverter.SingleToInt32Bits(Ntsc.AspectScale));
+        Assert.Equal(BitConverter.SingleToInt32Bits(10485f / 6144), BitConverter.SingleToInt32Bits(Pal.CornerScale));
+        Assert.Equal(BitConverter.SingleToInt32Bits(6144 / 4096f), BitConverter.SingleToInt32Bits(Pal.AspectScale));
+        Assert.Equal(BitConverter.SingleToInt32Bits(52425f / 32768f),
+            BitConverter.SingleToInt32Bits(Apocalypse.CornerScale));
+        Assert.Equal(BitConverter.SingleToInt32Bits(8f / 5f), BitConverter.SingleToInt32Bits(Apocalypse.AspectScale));
+        Assert.Equal(10485 / (4096 * 1.6), Apocalypse.CornerScale, 6);
+    }
 
     /// <summary>
     ///     A corner of half-width one lies across the anchor-to-mate line as that line appears on screen, at the

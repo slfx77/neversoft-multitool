@@ -48,6 +48,45 @@ public sealed class PsxFlatSuperAdmissionTests(TestPaths paths)
         Assert.Single(scene.Animations);
     }
 
+    /// <summary>
+    ///     Apocalypse's tube_obj.psx has stitched references but no animation chunk. Until the game's own path for it is
+    ///     read it is drawn as a super: part i as model i, each reference at its source's position (owner, December 8).
+    /// </summary>
+    [Fact]
+    public void TubeObjIsDrawnAsASuperUntilItsPathIsRead()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var path = paths.FindSampleFile(Apocalypse, "tube_obj.psx");
+        Assert.SkipWhen(path is null, $"{Apocalypse} is unavailable.");
+        var source = new FileSystemAssetSource(path);
+        var document = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = source,
+            FileName = "tube_obj.psx",
+            OutputStem = "tube_obj",
+            SourceKind = ModelSourceKind.Psx,
+            PsxStillPose = true,
+            CancellationToken = token
+        });
+
+        var native = Assert.IsType<PsxNativeSource>(document.NativeSource);
+        Assert.False(native.File.IsSuperModel);
+        Assert.True(PsxMeshSemantics.IsUnreadStitchedFigure(native.File));
+        Assert.True(PsxMeshSemantics.DrawsAsSuper(native.File));
+        // Objects 22 and 23 name each other's meshes in the item table; a super draws part i as model i.
+        Assert.Equal(22, PsxMeshSemantics.GetCharacterMeshIndex(native.File, 22));
+        Assert.Empty(document.Animations);
+        Assert.True(PsxCharacterSceneAdapter.TryAdaptRest(document, path, "tube_obj.psx", out var scene,
+            out var reason, token), reason);
+        Assert.Empty(scene.Animations);
+
+        // A file with an animation chunk is a super whatever its references; one without references is not a figure.
+        var bruce = PsxMeshFile.Parse(File.ReadAllBytes(paths.FindSampleFile(Apocalypse, "bruce.psx")!));
+        Assert.NotNull(bruce);
+        Assert.False(PsxMeshSemantics.IsUnreadStitchedFigure(bruce));
+        Assert.True(PsxMeshSemantics.DrawsAsSuper(bruce));
+    }
+
     /// <summary>A clip from the file's own bank plays as whole frames.</summary>
     [Fact]
     public void BrucePlaysHisOwnClipAsWholeFrames()
