@@ -27,5 +27,11 @@ public enum ModelVisibilityGroupSource
     ///     A part the game hides with its per-part mask, which the game's code
     ///     sets and the model file does not store (Spider-Man PS1 figures).
     /// </summary>
-    EnginePartMask
+    EnginePartMask,
+
+    /// <summary>
+    ///     The objects a level's companion file places on top of the main
+    ///     geometry, shown or hidden together as one layer.
+    /// </summary>
+    CompanionLayer
 }

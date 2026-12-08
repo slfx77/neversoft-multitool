@@ -103,74 +103,29 @@ internal static class PsxVisibilityResolver
         return definitions;
     }
 
-    /// <summary>Decides each group's state.</summary>
-    /// <remarks>
-    ///     Within an exclusive set a choice the overrides turn on wins over a
-    ///     choice that is on only by default, and among several the first
-    ///     authored one wins: a malformed or non-UI caller can submit more than
-    ///     one. A set that needs one choice and is left with none gets its
-    ///     default choice, or its first choice when none is a default.
-    /// </remarks>
+    /// <summary>Decides each group's state by <see cref="ModelVisibilityExclusiveSets" />.</summary>
+    /// <remarks>A group the overrides do not name falls back to its authored default.</remarks>
     private static bool[] SelectStates(
         IReadOnlyList<PsxVisibilityGroupDefinition> definitions,
         IReadOnlyDictionary<string, bool>? overrides)
     {
-        var requested = new bool?[definitions.Count];
+        var slots = new ModelVisibilityExclusiveSets.Slot[definitions.Count];
         for (var index = 0; index < definitions.Count; index++)
         {
-            requested[index] = overrides is not null &&
-                               overrides.TryGetValue(definitions[index].Id, out var selected)
+            var definition = definitions[index];
+            bool? requested = overrides is not null &&
+                              overrides.TryGetValue(definition.Id, out var selected)
                 ? selected
                 : null;
+            slots[index] = new ModelVisibilityExclusiveSets.Slot(
+                definition.ExclusiveSetId,
+                definition.ExclusiveSetNeedsOne,
+                definition.DefaultEnabled,
+                requested,
+                definition.DefaultEnabled);
         }
 
-        var enabled = new bool[definitions.Count];
-        var takenSets = new HashSet<string>(StringComparer.Ordinal);
-        TakeChoices(definitions, requested, enabled, takenSets, overridden: true);
-        TakeChoices(definitions, requested, enabled, takenSets, overridden: false);
-        FillNeedsOneSets(definitions, enabled, takenSets, defaultsOnly: true);
-        FillNeedsOneSets(definitions, enabled, takenSets, defaultsOnly: false);
-        return enabled;
-    }
-
-    private static void TakeChoices(
-        IReadOnlyList<PsxVisibilityGroupDefinition> definitions,
-        bool?[] requested,
-        bool[] enabled,
-        HashSet<string> takenSets,
-        bool overridden)
-    {
-        for (var index = 0; index < definitions.Count; index++)
-        {
-            if (requested[index].HasValue != overridden)
-            {
-                continue;
-            }
-
-            var definition = definitions[index];
-            var wanted = requested[index] ?? definition.DefaultEnabled;
-            enabled[index] = wanted &&
-                             (definition.ExclusiveSetId is not { } exclusiveSetId ||
-                              takenSets.Add(exclusiveSetId));
-        }
-    }
-
-    private static void FillNeedsOneSets(
-        IReadOnlyList<PsxVisibilityGroupDefinition> definitions,
-        bool[] enabled,
-        HashSet<string> takenSets,
-        bool defaultsOnly)
-    {
-        for (var index = 0; index < definitions.Count; index++)
-        {
-            var definition = definitions[index];
-            if (definition is { ExclusiveSetNeedsOne: true, ExclusiveSetId: { } exclusiveSetId } &&
-                (definition.DefaultEnabled || !defaultsOnly) &&
-                takenSets.Add(exclusiveSetId))
-            {
-                enabled[index] = true;
-            }
-        }
+        return ModelVisibilityExclusiveSets.Select(slots);
     }
 
     private static List<PsxVisibilityGroupDefinition> BuildAlternateGeometryGroups(
