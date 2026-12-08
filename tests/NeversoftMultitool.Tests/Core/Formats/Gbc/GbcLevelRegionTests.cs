@@ -6,6 +6,7 @@ using NeversoftMultitool.Core.Rendering.Level2d;
 using Slfx77.Multitool.Core.Inspection;
 using Slfx77.Multitool.Core.Maps;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Images;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
@@ -24,7 +25,8 @@ public sealed class GbcLevelRegionTests(TestPaths paths)
         var rom = await LoadRomAsync("Tony Hawk's Pro Skater (2000-3, GBC - Final)", 1048576, token);
         var catalog = GbcThps1LevelCatalog.Load(rom, token);
         var source = GbcLevel2DSource.LoadLevels(rom, token)[0];
-        using var whole = GbcRasterOracle.Image(catalog.RenderBackground(0, token));
+        var art = catalog.RenderBackground(0, token);
+        using var whole = GbcRasterOracle.Image(art);
         var expected = GoldenHash("GbcThps1Levels.json", "levels", 0, "rgbaSha256");
 
         await AssertRegionsAsync(whole, rom, expected,
@@ -32,6 +34,7 @@ public sealed class GbcLevelRegionTests(TestPaths paths)
                 catalog.RenderBackgroundRegion(0, left, top, width, height, destination, cancellation),
             [], token);
         await AssertTiledSourceAsync(source, whole, token);
+        AssertThumbnails(source, art, token);
     }
 
     /// <summary>THPS2's smallest authored level retains ordered uploads and palette pixels through independent regional buffers.</summary>
@@ -43,7 +46,8 @@ public sealed class GbcLevelRegionTests(TestPaths paths)
         var rom = await LoadRomAsync("Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)", 2097152, token);
         var catalog = GbcThps2LevelCatalog.Load(rom, token);
         var source = GbcLevel2DSource.LoadLevels(rom, token)[2];
-        using var whole = GbcRasterOracle.Image(catalog.RenderBackground(2, token));
+        var art = catalog.RenderBackground(2, token);
+        using var whole = GbcRasterOracle.Image(art);
         var expected = GoldenHash("GbcThps2Levels.json", "stages", 2, "rgbaSha256");
 
         await AssertRegionsAsync(whole, rom, expected,
@@ -51,6 +55,7 @@ public sealed class GbcLevelRegionTests(TestPaths paths)
                 catalog.RenderBackgroundRegion(2, left, top, width, height, destination, cancellation),
             [], token);
         await AssertTiledSourceAsync(source, whole, token);
+        AssertThumbnails(source, art, token);
     }
 
     /// <summary>Canada's existing native flip words retain quadrant order and pixel orientation without expanding the logical map for each region.</summary>
@@ -63,7 +68,8 @@ public sealed class GbcLevelRegionTests(TestPaths paths)
         var catalog = GbcThps3LevelCatalog.Load(rom, token);
         var source = GbcLevel2DSource.LoadLevels(rom, token)[2];
         var level = catalog.Levels[2];
-        using var whole = GbcRasterOracle.Image(catalog.RenderBackground(level.Index, token));
+        var art = catalog.RenderBackground(level.Index, token);
+        using var whole = GbcRasterOracle.Image(art);
         var expected = GoldenHash("GbcThps3Levels.json", "levels", level.Index, "backgroundRgbaSha256");
         var map = catalog.ReadVisualMap(level.Index);
         var flippedRegions = map.Select((value, index) => (Value: value, Index: index))
@@ -80,6 +86,23 @@ public sealed class GbcLevelRegionTests(TestPaths paths)
                 catalog.RenderBackgroundRegion(level.Index, left, top, width, height, destination, cancellation),
             flippedRegions, token);
         await AssertTiledSourceAsync(source, whole, token);
+        AssertThumbnails(source, art, token);
+    }
+
+    private static void AssertThumbnails(GbcLevel2DSource source, DecodedImage art, CancellationToken token)
+    {
+        foreach (var size in new[] { 1, 129 })
+        {
+            var expected = ImageThumbnailFitter.Fit(art, size, token);
+            var actual = GbcLevelThumbnail.Render(source, size, token);
+            Assert.Equal(expected.Width, actual.Width);
+            Assert.Equal(expected.Height, actual.Height);
+            Assert.True(expected.Pixels.Span.SequenceEqual(actual.Pixels.Span),
+                $"The fitted thumbnail for {source.DisplayName} differs at {size} pixels.");
+        }
+
+        Assert.ThrowsAny<OperationCanceledException>(() =>
+            GbcLevelThumbnail.Render(source, 129, new CancellationToken(canceled: true)));
     }
 
     /// <summary>Checks the actual source binding, lazy map descriptor and one borrowed edge tile against golden-qualified pixels.</summary>
