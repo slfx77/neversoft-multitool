@@ -182,7 +182,10 @@ internal static class PsxGeometryWriter
                         ghostFaces,
                         skyLayerIndex,
                         context.ColourPulses,
-                        context.EngineProfile.WibbleSineGate);
+                        context.EngineProfile.WibbleSineGate,
+                        ghostFaces is null ? context.EngineProfile : null,
+                        // A background layer is a new zero-filled item; a placed item's runtime bytes are not read.
+                        isSky ? new PsxMeshObject() : null);
                     var kind = ghostFaces is null ? PsxNodeRangeKind.Object : PsxNodeRangeKind.Ghost;
                     context.Membership.Add(new PsxNodeRange(pass, isSky ? PsxNodeRangeKind.Sky : kind,
                         psxFile, sourceFileName, objectIndex, obj.MeshIndex,
@@ -218,7 +221,10 @@ internal static class PsxGeometryWriter
                     skyColor,
                     skyLayerIndex: skyLayerIndex,
                     colourPulses: context.ColourPulses,
-                    wibbleSineGate: context.EngineProfile.WibbleSineGate);
+                    wibbleSineGate: context.EngineProfile.WibbleSineGate,
+                    orderingProfile: context.EngineProfile,
+                    // The level geometry's item chain is its object table in place (M3DINIT.cpp:514-521).
+                    orderingItem: isSky ? new PsxMeshObject() : pass == PsxNodePass.Geometry ? obj : null);
                 context.Membership.Add(new PsxNodeRange(pass, isSky ? PsxNodeRangeKind.Sky : PsxNodeRangeKind.Object,
                     psxFile, sourceFileName, objectIndex, obj.MeshIndex, null, firstNode, document.Nodes.Count));
             }
@@ -268,7 +274,9 @@ internal static class PsxGeometryWriter
         IReadOnlyList<PsxFace>? ghostFaces = null,
         int skyLayerIndex = 0,
         PsxColourPulseChannels? colourPulses = null,
-        int? wibbleSineGate = null)
+        int? wibbleSineGate = null,
+        PsxEngineProfile? orderingProfile = null,
+        PsxMeshObject? orderingItem = null)
     {
         var psxMesh = psxFile.Meshes[meshIndex];
         var emittedFaces = ghostFaces ?? psxMesh.Faces;
@@ -339,6 +347,11 @@ internal static class PsxGeometryWriter
             engineLight,
             colourPulses,
             wibbleSineGate);
+        // Every drawn face's ordering-table inputs, beside the document; ghost apparitions are not recorded.
+        var ordering = orderingProfile is null
+            ? null
+            : PsxOrderingFaceRecorder.TryCreate(document, orderingProfile, psxFile, psxMesh, orderingItem,
+                liftContext.SpriteResolver is not null);
 
         // Semi-transparent faces split out of the shared mesh into per-face
         // nodes re-based on their own centroid (see EmitSemiTransparentFaceNodes)
@@ -369,7 +382,7 @@ internal static class PsxGeometryWriter
         var mesh = BuildPsxFaceMesh(
             document, psxFile, psxMesh, meshName,
             baseFaces, materialCache, textureDims, untexturedMaterial, textures,
-            liftContext);
+            liftContext, ordering);
         if (mesh != null)
         {
             if (isSky)
@@ -399,7 +412,7 @@ internal static class PsxGeometryWriter
             var overlayMesh = BuildPsxFaceMesh(
                 document, psxFile, psxMesh, meshName + suffix,
                 overlayGroup, materialCache, textureDims, untexturedMaterial, textures,
-                liftContext);
+                liftContext, ordering);
             if (overlayMesh == null)
             {
                 continue;
@@ -428,7 +441,7 @@ internal static class PsxGeometryWriter
             EmitSemiTransparentFaceNodes(
                 document, psxFile, psxMesh, meshName, nodeName, transform,
                 semiTransparentFaces, materialCache, textureDims,
-                untexturedMaterial, textures, liftContext);
+                untexturedMaterial, textures, liftContext, ordering);
         }
     }
 
@@ -453,7 +466,8 @@ internal static class PsxGeometryWriter
         Dictionary<uint, (int Width, int Height)> textureDims,
         int untexturedMaterial,
         PsxFaceTextureBinding textures,
-        PsxMeshEmissionContext liftContext)
+        PsxMeshEmissionContext liftContext,
+        PsxOrderingFaceRecorder? ordering)
     {
         var depthBias = document.NativeSource is PsxNativeSource { ThpsPsxLevel: not null } source &&
                         ReferenceEquals(source.File, psxFile) && liftContext.SpriteResolver is null
@@ -465,7 +479,7 @@ internal static class PsxGeometryWriter
             var faceMesh = BuildPsxFaceMesh(
                 document, psxFile, psxMesh, $"{meshName}__blend{item.FaceIndex:D3}",
                 [item], materialCache, textureDims, untexturedMaterial, textures,
-                liftContext);
+                liftContext, ordering);
             if (faceMesh == null)
             {
                 continue;
@@ -486,6 +500,7 @@ internal static class PsxGeometryWriter
             }
 
             var centroid = RebaseMeshToCentroid(faceMesh);
+            ordering?.Translate(faceMesh, -centroid);
             var objectIndex = liftContext.ObjectIndex;
             if (depthBias is not null && depthBias.TryGetBias(psxFile.Objects[objectIndex], item.Face.Flags, out var bias) &&
                 PsxParkOrderingFace.FromSource(psxMesh, item.Face, centroid, bias, objectIndex,
@@ -611,7 +626,8 @@ internal static class PsxGeometryWriter
         Dictionary<uint, (int Width, int Height)> textureDims,
         int untexturedMaterial,
         PsxFaceTextureBinding textures,
-        PsxMeshEmissionContext liftContext)
+        PsxMeshEmissionContext liftContext,
+        PsxOrderingFaceRecorder? ordering = null)
     {
         var mesh = new ModelMesh { Name = meshName };
         // The source property may scan raw faces; retain its result outside corner emission.
@@ -639,6 +655,7 @@ internal static class PsxGeometryWriter
                 liftContext.SpriteResolver);
             foreach (var item in group)
             {
+                var emittedIndices = indices.Count;
                 AddPsxFace(
                     vertices,
                     indices,
@@ -657,10 +674,12 @@ internal static class PsxGeometryWriter
                     psxFile, sourceDynamicLighting,
                     liftContext.WibbleSineGate,
                     spriteCorners);
+                ordering?.RecordFace(item.Face, item.FaceIndex, (indices.Count - emittedIndices) / 3);
             }
 
             var emitted = ModelDocumentGeometryAdapter.AddPrimitive(mesh, $"mat_{materialIndex:D3}", materialIndex,
                 vertices, indices);
+            ordering?.Attach(emitted);
 
             // Tagging here covers every caller at once — the base mesh, each
             // coplanar overlay group and rank, the per-face semi-transparent

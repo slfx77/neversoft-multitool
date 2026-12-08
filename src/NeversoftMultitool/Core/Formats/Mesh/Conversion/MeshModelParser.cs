@@ -873,6 +873,7 @@ public sealed class MeshModelParser : IModelParser
             var trg = request.ThpsPsxLevel is null
                 ? PsxLevelObjectPlacementResolver.TryLoadTriggerCompanion(request.Source, companions.LevelStem)
                 : parkTrigger;
+            (document.NativeSource as PsxNativeSource)?.OrderingFaces.ReadLevelGlobals(trg);
             var items = PsxItemsBankSubstitution.TryLoadItems(request.Source);
 
             // The engine clears the framebuffer to the TRG's SetSkyColor every
