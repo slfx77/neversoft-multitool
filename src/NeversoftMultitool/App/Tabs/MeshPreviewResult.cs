@@ -52,6 +52,15 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     /// </summary>
     internal bool PsxPropShowsOnlyItsBack { get; init; }
 
+    /// <summary>A PlayStation figure or skater playing a clip chosen in the Animations panel.</summary>
+    internal bool HasPsxAnimatedCharacter { get; init; }
+
+    /// <summary>Whether the clip plays once and holds its end, as the source family's end-of-clip policy says.</summary>
+    internal bool PlaysClipOnce { get; init; }
+
+    /// <summary>The parts the native picture leaves out, by name, shown beside it; empty when everything is drawn.</summary>
+    internal IReadOnlyList<string> NotDrawn { get; init; } = [];
+
     /// <summary>A still PlayStation character posed by the one clip it stands in, sampled at its start.</summary>
     internal bool HasPsxRestPose => HasPsxRestCharacter && SharedScene is { Animations.Count: 1 };
 
@@ -98,7 +107,7 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
 
     /// <summary>Adds a display-only fill to prelit v4 artwork in the browser.</summary>
     public Func<INativeSceneDrawRoute>? InspectionDrawRoute() =>
-        !HasPsxCharacterSelectPose && !HasPsxRestCharacter &&
+        !HasPsxCharacterSelectPose && !HasPsxRestCharacter && !HasPsxAnimatedCharacter &&
         SourceDocument?.NativeSource is PsxNativeSource { File.Version: 4 } && SharedScene is { } scene
             ? () => new Rendering.PsxV6StaticSceneRoute(scene, 4, inspectionFill: true)
             : DrawRouteFactory;

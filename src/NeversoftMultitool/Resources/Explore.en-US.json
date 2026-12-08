@@ -866,6 +866,7 @@
   "MeshPreview.Message.NoGeometry": "No geometry in this file.",
   "MeshPreview.Message.NativeFailed": "The native view could not draw this file.",
   "MeshPreview.Message.Failed": "Preview failed.",
+  "MeshPreview.Message.PartsNotDrawn": "Drawn without some parts.",
   "MeshPreview.Reason.NotOffered": "This view does not offer this file to the native renderer yet.",
   "MeshPreview.Reason.NativeFailure": "Native preview failed: {0}",
   "MeshPreview.Reason.ViewerUnavailable": "The compatibility viewer could not start: {0}",
