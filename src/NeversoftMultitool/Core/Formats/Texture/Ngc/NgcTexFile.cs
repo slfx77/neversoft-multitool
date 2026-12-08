@@ -7,6 +7,7 @@ public static class NgcTexFile
 {
     private const byte ExpectedConstantA = 0x01;
     private const byte ExpectedConstantB = 0x08;
+    private const byte GxTfIa8 = 3;
     private const byte GxTfRgba8 = 6;
     private const byte GxTfCmpr = 14;
     private const byte RecordVersion = 4;
@@ -27,7 +28,10 @@ public static class NgcTexFile
         }
     }
 
-    public static Ps2TexResult Parse(ReadOnlySpan<byte> data)
+    public static Ps2TexResult Parse(ReadOnlySpan<byte> data) => Parse(data, null);
+
+    internal static Ps2TexResult Parse(ReadOnlySpan<byte> data, Dictionary<uint, NgcSeparateRgba8Image>? separateRgbaImages,
+        IReadOnlySet<uint>? selectedOrdinals = null)
     {
         // Bare .img.ngc files are a single 32-byte record with no dictionary header.
         if (IsBareRecord(data))
@@ -37,7 +41,7 @@ public static class NgcTexFile
                 return Ps2TexResult.Fail(bareError);
             }
 
-            return DecodeEntries(data, [bareEntry], true);
+            return DecodeEntries(data, [bareEntry], null, separateRgbaImages, selectedOrdinals);
         }
 
         if (!TryReadHeader(data, out var header, out var error))
@@ -56,7 +60,7 @@ public static class NgcTexFile
             entries.Add(entry);
         }
 
-        return DecodeEntries(data, entries, false);
+        return DecodeEntries(data, entries, header, separateRgbaImages, selectedOrdinals);
     }
 
     /// <summary>Returns true for a bare .img.ngc record (no dictionary header).</summary>
@@ -74,13 +78,16 @@ public static class NgcTexFile
     private static Ps2TexResult DecodeEntries(
         ReadOnlySpan<byte> data,
         List<NgcTexEntry> entries,
-        bool usePaddingDimensions)
+        NgcTexHeader? dictionary,
+        Dictionary<uint, NgcSeparateRgba8Image>? separateRgbaImages,
+        IReadOnlySet<uint>? selectedOrdinals)
     {
+        var usePaddingDimensions = dictionary is null;
         var textures = new List<Ps2Texture>(entries.Count);
         for (var index = 0; index < entries.Count; index++)
         {
             var entry = entries[index];
-            if (!IsSupportedFormat(entry.FormatA, entry.FormatB))
+            if (!IsSupportedFormat(entry.FormatA, entry.FormatB, usePaddingDimensions))
             {
                 return Ps2TexResult.Fail(
                     $"Unsupported NGC texture format ({entry.FormatA},{entry.FormatB}) in entry {index} (checksum 0x{entry.Checksum:X8}).");
@@ -134,6 +141,10 @@ public static class NgcTexFile
                         }
                     }
                 }
+                else if (layout == PixelLayout.Ia8)
+                {
+                    pixels = NgcTexIa8Decoder.DecodeToRgba(data.Slice(entry.DataOffset, entry.DataSize), width, height);
+                }
                 else if (layout == PixelLayout.C8)
                 {
                     pixels = NgcTexC8Decoder.DecodeToRgba(
@@ -147,6 +158,22 @@ public static class NgcTexFile
                         data.Slice(entry.DataOffset, entry.DataSize),
                         width,
                         height);
+                    if ((entry.FormatA, entry.FormatB) is (GxTfRgba8, 12) && entry.AlphaOffset >= 0)
+                    {
+                        var separateEnd = (long)entry.AlphaOffset + entry.DataSize;
+                        if (entry.AlphaOffset < HeaderSize || separateEnd > data.Length ||
+                            (entry.AlphaOffset < dataEnd && separateEnd > entry.DataOffset) ||
+                            (dictionary is { } table && separateEnd > table.MetadataOffset &&
+                             entry.AlphaOffset < table.MetadataOffset + (long)table.TextureCount * EntrySize))
+                        {
+                            return Ps2TexResult.Fail($"NGC texture entry {index} has an invalid separate RGBA8 mip range.");
+                        }
+                        var ordinal = (uint)index + 1;
+                        if (separateRgbaImages is not null && selectedOrdinals?.Contains(ordinal) != false)
+                        {
+                            separateRgbaImages.Add(ordinal, ReadSeparateRgba8Levels(data, entry, pixels));
+                        }
+                    }
                 }
             }
             catch (Exception ex)
@@ -172,6 +199,32 @@ public static class NgcTexFile
         }
 
         return new Ps2TexResult(textures);
+    }
+
+    private static NgcSeparateRgba8Image ReadSeparateRgba8Levels(ReadOnlySpan<byte> data, NgcTexEntry entry, byte[] baseColor)
+    {
+        var levels = new NgcSeparateRgba8Mip[entry.MipCount];
+        var width = entry.Width;
+        var height = entry.Height;
+        var offset = 0;
+        for (var level = 0; level < levels.Length; level++)
+        {
+            var bytes = NgcTexRgba8Decoder.LevelBytes(width, height);
+            // DecodeEntries still flips the shared base-color buffer when it publishes the ordinary texture.
+            var color = level == 0 ? baseColor : NgcTexRgba8Decoder.DecodeToRgba(
+                data.Slice(entry.DataOffset + offset, bytes), width, height);
+            var side = NgcTexRgba8Decoder.DecodeToRgba(data.Slice(entry.AlphaOffset + offset, bytes), width, height);
+            if (level != 0)
+            {
+                FlipRows(color, width, height);
+            }
+            FlipRows(side, width, height);
+            levels[level] = new NgcSeparateRgba8Mip(width, height, color, side);
+            offset += bytes;
+            width = Math.Max(1, width / 2);
+            height = Math.Max(1, height / 2);
+        }
+        return new NgcSeparateRgba8Image(levels);
     }
 
     /// <summary>
@@ -200,6 +253,15 @@ public static class NgcTexFile
             height = entry.Height;
             decodeWidth = width;
             decodeHeight = height;
+            if ((entry.FormatA, entry.FormatB) is (GxTfIa8, 44) or (GxTfRgba8, 12))
+            {
+                var ia8 = entry.FormatA == GxTfIa8;
+                layout = ia8 ? PixelLayout.Ia8 : PixelLayout.Rgba8;
+                var complete = (!ia8 || entry.AlphaOffset < 0) && entry.HasCompleteTileMipChain(ia8 ? 32 : 64);
+                error = complete ? string.Empty : $"an unsupported {(ia8 ? "IA8" : "RGBA8")} mip chain";
+                return complete;
+            }
+
             layout = entry.FormatA == GxTfCmpr ? PixelLayout.Cmpr : PixelLayout.Rgba8;
             if (entry.FormatA != GxTfCmpr)
             {
@@ -409,7 +471,7 @@ public static class NgcTexFile
     }
 
     /// <summary>GC textures are stored bottom-up; flip to top-down.</summary>
-    private static void FlipRows(byte[] pixels, int width, int height)
+    internal static void FlipRows(byte[] pixels, int width, int height)
     {
         var stride = checked(width * 4);
         var buffer = new byte[stride];
@@ -610,6 +672,7 @@ public static class NgcTexFile
             height,
             widthPadding,
             heightPadding,
+            span[12],
             formatA,
             formatB,
             dataSize,
@@ -619,12 +682,11 @@ public static class NgcTexFile
         return true;
     }
 
-    private static bool IsSupportedFormat(byte formatA, byte formatB)
+    private static bool IsSupportedFormat(byte formatA, byte formatB, bool bareImage)
     {
-        // All measured dictionaries use (CMPR,12); loose GC/Wii records use
-        // (CMPR,4) or (RGBA8/C8,4). Rejecting other pairs prevents a familiar
-        // GX format byte inside an unrelated 32-byte record from probing true.
-        return (formatA, formatB) is (GxTfCmpr, 12) or (GxTfCmpr, 4) or (GxTfRgba8, 4);
+        // Wii course dictionaries also carry IA8 indirect maps and tiled RGBA8. Keep loose IMG admission separate.
+        return (formatA, formatB) is (GxTfCmpr, 12) or (GxTfCmpr, 4) or (GxTfRgba8, 4)
+               || (!bareImage && (formatA, formatB) is (GxTfIa8, 44) or (GxTfRgba8, 12));
     }
 
     private enum PixelLayout
@@ -632,6 +694,7 @@ public static class NgcTexFile
         Cmpr,
         CmprPadded,
         C8,
+        Ia8,
         Rgba8
     }
 }
