@@ -7,8 +7,16 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 internal static class BlendPackageWriter
 {
+    /// <summary>
+    ///     Writes the package of what the document's own visibility group states show
+    ///     (<see cref="BlendPackageSelection" />); a document without member groups is written whole.
+    /// </summary>
     public static void Write(ModelDocument document, Stream packageStream, string blendPath,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        WriteSelected(BlendPackageSelection.Select(document), packageStream, blendPath, cancellationToken);
+
+    private static void WriteSelected(ModelDocument document, Stream packageStream, string blendPath,
+        CancellationToken cancellationToken)
     {
         var hasGeometry = document.Nodes.Any(static node => node.MeshIndex.HasValue) &&
                           document.Meshes.Any(static mesh => mesh.Primitives.Count > 0);

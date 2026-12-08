@@ -46,4 +46,26 @@ public sealed record ModelVisibilityGroup
     ///     state and the set's default choice stands in.
     /// </summary>
     public bool ExclusiveSetNeedsOne { get; init; }
+
+    /// <summary>
+    ///     The indices into <see cref="ModelDocument.Nodes" /> this group shows, when the document holds the group's
+    ///     content whatever its state and the writers leave hidden nodes out
+    ///     (<see cref="ModelVisibilityMembership" />). Null means the group is still a parse option: the document
+    ///     already holds only the selected state.
+    /// </summary>
+    public IReadOnlyList<int>? MemberNodeIndices { get; init; }
+
+    /// <summary>
+    ///     The <see cref="Id" /> of the group this one sits inside: this group's content is shown only while that
+    ///     group is on too. Null for a top-level group.
+    /// </summary>
+    public string? ParentGroupId { get; init; }
+
+    /// <summary>
+    ///     The <see cref="Id" />s of the groups whose shared content this group lists (a cell): its content is shown
+    ///     only while every one of those groups is on, as the parse hides an object when any group that holds it is
+    ///     off. Member lists stay disjoint, so a node two groups share is listed by their cell alone. Null for a group
+    ///     that is not a cell.
+    /// </summary>
+    public IReadOnlyList<string>? CellGroupIds { get; init; }
 }

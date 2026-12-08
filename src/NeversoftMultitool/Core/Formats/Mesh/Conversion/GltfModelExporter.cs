@@ -141,13 +141,18 @@ public sealed class GltfModelExporter : IModelExporter
             return (graph.Model, SceneValidation.CountSceneTriangles(dff, cancellationToken), GltfExportNormalPolicy.PreparedDff);
         }
 
+        // The document's own group states decide what is emitted. Without member groups every node,
+        // mesh and skeleton is shown and the graph below is the one built before membership existed.
+        var shown = ModelShownContent.FromDocument(document);
         var scene = new SceneBuilder();
         var materials = document.Materials.Select(material => BuildMaterial(material, document.Textures)).ToArray();
         var (skeletonJoints, skeletonRoots) = BuildSkeletonJointTrees(document.Skeletons);
         MarkNativePoseJoints(skeletonJoints, document.Animations);
+        // Tracks go onto every joint tree; SceneBuilder writes only trees an instance reaches, so a
+        // hidden skeleton's channels are not written (GltfVisibilityMembershipTests).
         ApplyAnimations(skeletonJoints, document.Animations);
         var (cameraSkeletons, cameraNames) =
-            AddPerspectiveCameras(scene, skeletonJoints, document);
+            AddPerspectiveCameras(scene, skeletonJoints, document, shown);
         var totalTriangles = 0;
 
         var roots = document.Scenes.Count > 0
@@ -156,7 +161,7 @@ public sealed class GltfModelExporter : IModelExporter
         var visited = new HashSet<int>();
         foreach (var rootIndex in roots)
         {
-            totalTriangles += AddNodeRecursive(scene, document, materials, skeletonJoints, rootIndex,
+            totalTriangles += AddNodeRecursive(scene, document, materials, skeletonJoints, shown, rootIndex,
                 Matrix4x4.Identity, visited);
         }
 
@@ -164,29 +169,33 @@ public sealed class GltfModelExporter : IModelExporter
         {
             for (var i = 0; i < document.Nodes.Count; i++)
             {
-                totalTriangles += AddNodeRecursive(scene, document, materials, skeletonJoints, i, Matrix4x4.Identity,
-                    visited);
+                totalTriangles += AddNodeRecursive(scene, document, materials, skeletonJoints, shown, i,
+                    Matrix4x4.Identity, visited);
             }
         }
 
         // Skeleton-only documents (no meshes) need explicit attachment of the joint
         // tree to the scene; AddSkinnedMesh would normally handle this. With no skin,
         // the synthetic root is the only way the joints (and their animation tracks)
-        // make it into the output glTF.
-        if (totalTriangles == 0 && skeletonRoots.Length > 0)
+        // make it into the output glTF. A skeleton only hidden meshes bind stays out.
+        var shownSkeletonCount = Enumerable.Range(0, skeletonRoots.Length).Count(shown.IsSkeletonShown);
+        if (totalTriangles == 0 && shownSkeletonCount > 0)
         {
             for (var i = 0; i < skeletonRoots.Length; i++)
             {
                 // AddCamera already publishes this NodeBuilder armature. Do not
                 // add a second empty scene instance for the same skeleton root.
-                if (!cameraSkeletons.Contains(i))
+                if (!cameraSkeletons.Contains(i) && shown.IsSkeletonShown(i))
                 {
                     scene.AddNode(skeletonRoots[i]);
                 }
             }
         }
-        else if (totalTriangles == 0 && document.Animations.Count == 0 && cameraSkeletons.Count == 0)
+        else if (totalTriangles == 0 && cameraSkeletons.Count == 0 &&
+                 (document.Animations.Count == 0 || shown.HasMembers))
         {
+            // With member groups, no triangles and no shown skeleton, every joint and mesh a clip could
+            // address is hidden: refuse the document as an empty one is, as the Blender package writer does.
             return (null, 0, GltfExportNormalPolicy.Compatibility);
         }
 
@@ -196,8 +205,8 @@ public sealed class GltfModelExporter : IModelExporter
             model.LogicalCameras[i].Name = cameraNames[i];
         }
 
-        ApplyMorphAnimations(model, document);
-        ApplyNativePoseAnimations(model, document);
+        ApplyMorphAnimations(model, document, shown);
+        ApplyNativePoseAnimations(model, document, shown);
         ApplySceneExtras(model, document);
         return (model, totalTriangles, GltfExportNormalPolicy.Compatibility);
     }
@@ -224,7 +233,7 @@ public sealed class GltfModelExporter : IModelExporter
         }
     }
 
-    private static void ApplyNativePoseAnimations(ModelRoot model, ModelDocument document)
+    private static void ApplyNativePoseAnimations(ModelRoot model, ModelDocument document, ModelShownContent shown)
     {
         // SceneBuilder may reorder nodes. Carry source slots through conversion;
         // never match joints by names (which need not be unique).
@@ -250,7 +259,8 @@ public sealed class GltfModelExporter : IModelExporter
 
         foreach (var animation in document.Animations)
         {
-            if (animation.NativePspPose is not { } pose)
+            // A pose of a skeleton only hidden meshes bind has no exported joints to address.
+            if (animation.NativePspPose is not { } pose || !shown.IsSkeletonShown(animation.NativePspSkeletonIndex))
             {
                 continue;
             }
@@ -274,7 +284,7 @@ public sealed class GltfModelExporter : IModelExporter
     ///     property — so they are written onto the converted glTF, where the
     ///     weights sampler can address the mesh's targets directly.
     /// </summary>
-    private static void ApplyMorphAnimations(ModelRoot model, ModelDocument document)
+    private static void ApplyMorphAnimations(ModelRoot model, ModelDocument document, ModelShownContent shown)
     {
         var morphing = document.Animations.Where(static a => a.MorphChannel != null).ToList();
         if (morphing.Count == 0)
@@ -285,7 +295,8 @@ public sealed class GltfModelExporter : IModelExporter
         foreach (var animation in morphing)
         {
             var channel = animation.MorphChannel!;
-            if ((uint)channel.MeshIndex >= (uint)document.Meshes.Count)
+            // A hidden mesh is not emitted; matching by name could bind its weights to another mesh.
+            if ((uint)channel.MeshIndex >= (uint)document.Meshes.Count || !shown.IsMeshShown(channel.MeshIndex))
             {
                 continue;
             }
@@ -321,14 +332,17 @@ public sealed class GltfModelExporter : IModelExporter
     private static (HashSet<int> Skeletons, List<string> Names) AddPerspectiveCameras(
         SceneBuilder scene,
         (NodeBuilder Node, Matrix4x4 InverseBindMatrix)[][] skeletonJoints,
-        ModelDocument document)
+        ModelDocument document,
+        ModelShownContent shown)
     {
         var attachedSkeletons = new HashSet<int>();
         var names = new List<string>();
         foreach (var camera in document.PerspectiveCameras)
         {
+            // A camera on a skeleton only hidden meshes bind would publish that skeleton and its tracks.
             if (!ModelPerspectiveCameraValidation.IsValid(document, camera) ||
-                (uint)camera.SkeletonIndex >= (uint)skeletonJoints.Length)
+                (uint)camera.SkeletonIndex >= (uint)skeletonJoints.Length ||
+                !shown.IsSkeletonShown(camera.SkeletonIndex))
             {
                 continue;
             }
@@ -753,6 +767,7 @@ public sealed class GltfModelExporter : IModelExporter
         ModelDocument document,
         IReadOnlyList<MaterialBuilder> materials,
         IReadOnlyList<(NodeBuilder Node, Matrix4x4 InverseBindMatrix)[]> skeletonJoints,
+        ModelShownContent shown,
         int nodeIndex,
         Matrix4x4 parentTransform,
         HashSet<int> visited)
@@ -766,7 +781,9 @@ public sealed class GltfModelExporter : IModelExporter
         var worldTransform = node.Transform * parentTransform;
         var totalTriangles = 0;
 
-        if (node.MeshIndex.HasValue)
+        // A hidden node's mesh is left out; its children are still visited, because a listed child
+        // keeps its own state under a hidden parent.
+        if (node.MeshIndex.HasValue && shown.IsNodeShown(nodeIndex))
         {
             var meshIndex = node.MeshIndex!.Value;
             if ((uint)meshIndex < (uint)document.Meshes.Count)
@@ -781,8 +798,8 @@ public sealed class GltfModelExporter : IModelExporter
 
         foreach (var childIndex in node.ChildNodeIndices)
         {
-            totalTriangles += AddNodeRecursive(scene, document, materials, skeletonJoints, childIndex, worldTransform,
-                visited);
+            totalTriangles += AddNodeRecursive(scene, document, materials, skeletonJoints, shown, childIndex,
+                worldTransform, visited);
         }
 
         return totalTriangles;

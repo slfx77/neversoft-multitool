@@ -18,4 +18,15 @@ public sealed class RenderMaterial
     public bool DoubleSided { get; set; } = true;
     public bool Unlit { get; set; } = true;
     public List<NativeRenderMetadata> NativeMetadata { get; } = [];
+
+    /// <summary>
+    ///     Returns a copy that samples another texture slot. Every other value, including the native metadata list, is
+    ///     shared with this material.
+    /// </summary>
+    internal RenderMaterial WithTextureIndex(int? textureIndex)
+    {
+        var copy = (RenderMaterial)MemberwiseClone();
+        copy.TextureIndex = textureIndex;
+        return copy;
+    }
 }

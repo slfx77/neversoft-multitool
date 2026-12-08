@@ -6,6 +6,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 public sealed class ModelPrimitive
 {
     private int _materialIndex = -1;
+    private ModelSkinBinding? _skin;
 
     public required string Name { get; init; }
     public int MaterialIndex
@@ -28,7 +29,11 @@ public sealed class ModelPrimitive
     internal int[]? NdsNormalWords { get; set; }
     /// <summary>Skeleton index of the joint active when GX latched each NORMAL, in point order.</summary>
     internal int[]? NdsNormalJoints { get; set; }
-    public ModelSkinBinding? Skin { get; init; }
+    public ModelSkinBinding? Skin
+    {
+        get => _skin;
+        init => _skin = value;
+    }
 
     /// <summary>
     ///     Optional morph targets, in the order a <see cref="ModelMorphChannel" />'s
@@ -45,6 +50,14 @@ public sealed class ModelPrimitive
     {
         var draw = (ModelPrimitive)MemberwiseClone();
         draw._materialIndex = materialIndex;
+        return draw;
+    }
+
+    /// <summary>Rebinds a draw to another skin while retaining its geometry, material and source attributes.</summary>
+    internal ModelPrimitive WithSkin(ModelSkinBinding? skin)
+    {
+        var draw = (ModelPrimitive)MemberwiseClone();
+        draw._skin = skin;
         return draw;
     }
 }
