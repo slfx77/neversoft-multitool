@@ -14,7 +14,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     Primary and legacy byte-only reads allocate before their byte-budget checks. Streamed physical/archive
 ///     companions are admitted against the same budgets before capture and hashed without whole-companion arrays.
 ///     Ordered companion searches and the existing archive texture fallback are observed without changing precedence.
-///     Explicit paths, build-tree searches and existence-only decisions remain outside this read contract.
+///     Existence queries are recorded with their answers. Explicit paths and build-tree searches remain outside this read
+///     contract.
 /// </remarks>
 internal sealed class MeshThumbnailIdentitySource : AssetSource, IDisposable
 {
@@ -293,13 +294,28 @@ internal sealed class MeshThumbnailIdentitySource : AssetSource, IDisposable
         }
     }
 
-    /// <summary>Rejects unobserved existence-only decisions outside the current DDM preparation contract.</summary>
-    /// <param name="nameWithExtension">The unsupported existence query.</param>
-    /// <returns>No result; this route must be explicitly added to the fingerprint contract before use.</returns>
+    /// <summary>Answers an existence query from the original source and records the question with its answer.</summary>
+    /// <param name="nameWithExtension">The companion name the parser asks about.</param>
+    /// <returns>Whether the original source holds that companion.</returns>
+    /// <remarks>
+    ///     The answer joins the transcript as a header-only record (length zero when present, minus one when absent), so
+    ///     a companion that appears or disappears changes the key. Before December 8, 2026 this query was refused, and
+    ///     every PlayStation Tony Hawk skater, whose loader asks whether its companions exist, got no tile.
+    /// </remarks>
     public override bool CompanionExists(string nameWithExtension)
     {
-        _readFailed = true;
-        throw new NotSupportedException("Model thumbnails do not yet fingerprint existence-only companion decisions.");
+        EnsureReading();
+        try
+        {
+            var exists = _source.CompanionExists(nameWithExtension);
+            BeginRecord("companion-exists", nameWithExtension, exists ? 0 : -1);
+            return exists;
+        }
+        catch
+        {
+            _readFailed = true;
+            throw;
+        }
     }
 
     /// <summary>Freezes the read transcript with independently framed source, occurrence and rendering-recipe fields.</summary>
