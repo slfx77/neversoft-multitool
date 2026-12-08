@@ -62,10 +62,11 @@ internal static class QbGhostCommand
             var clips = includeClips ? DhjWiiGhostClips.Read(packagePath!, rig!, replay!, token) : null;
             var assets = includeAssets ? DhjWiiGhostAssets.Read(packagePath!, appearance!, token) : null;
             var model = assets is not null ? DhjWiiGhostModel.Build(assets, rig!, token) : null;
+            var course = packagePath is null ? null : QbGhostCourseReport.Read(packagePath, record.Id, token);
             var buffer = new ArrayBufferWriter<byte>();
             using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true }))
             {
-                Write(writer, record, replay, appearance, clips, model, includeFrames, sampleTimes, frameDeltas, token);
+                Write(writer, record, replay, appearance, clips, model, course, includeFrames, sampleTimes, frameDeltas, token);
             }
             var json = Encoding.UTF8.GetString(buffer.WrittenSpan);
             token.ThrowIfCancellationRequested();
@@ -76,7 +77,8 @@ internal static class QbGhostCommand
             else
             {
                 var destination = Path.GetFullPath(output);
-                List<string?> sources = [path, packagePath, rig?.Package, .. (clips?.SourcePaths ?? [])];
+                List<string?> sources = [path, packagePath, rig?.Package, course?.TextPackage,
+                    course?.ZonePackage, .. (clips?.SourcePaths ?? [])];
                 if (assets is not null)
                 {
                     sources.AddRange([assets.TextPackage, assets.Body.Mesh, assets.Body.Texture, assets.Board.Mesh, assets.Board.Texture]);
@@ -114,7 +116,8 @@ internal static class QbGhostCommand
     }
 
     private static void Write(Utf8JsonWriter writer, DhjWiiGhostFile record, DhjWiiGhostReplay? replay,
-        IReadOnlyList<QbStructBuffer.Component>? appearance, DhjWiiGhostClips? clips, DhjWiiGhostModel? model, bool includeFrames,
+        IReadOnlyList<QbStructBuffer.Component>? appearance, DhjWiiGhostClips? clips, DhjWiiGhostModel? model,
+        QbGhostCourseReport? course, bool includeFrames,
         float[] sampleTimes, float[] frameDeltas, CancellationToken token)
     {
         writer.WriteStartObject();
@@ -131,6 +134,7 @@ internal static class QbGhostCommand
         {
             WriteComponents(writer, "appearance", appearance, token);
         }
+        course?.Write(writer, token);
         if (replay is not null)
         {
             WriteReplay(writer, replay, clips, model, includeFrames, sampleTimes, frameDeltas, token);
