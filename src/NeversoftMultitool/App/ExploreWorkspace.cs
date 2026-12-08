@@ -74,15 +74,15 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
         Shell.WorkspaceContent = _workspace;
         Shell.RegisterRoute(new ExploreRouteRegistration("ScriptDecompiler", "data", new("ScriptDecompiler"), IsDefault: true));
         Shell.RegisterRoute(new ExploreRouteRegistration("Levels", "maps", new("Levels"), IsDefault: true));
-        // Assets itself is Files on BMT's columns (BMT "assets.browse"); the pages below leave in N3-N5 (plan A.5).
+        // Assets itself is Files on BMT's columns (BMT "assets.browse"); the pages below leave in N3b-N5 (plan A.5).
+        // Textures left in N2, once Assets had checks and Extract selected.
         Shell.RegisterRoute(new ExploreRouteRegistration("Files", "assets", new("Files"), IsDefault: true));
         _assetNavigation = Shell.NavigationItems.Single(item => (string)item.Tag == "assets");
         _assetNavigation.IsExpanded = true;
         foreach (var (tag, key) in new[]
                  {
-                     ("Textures", "Explore.Textures"), ("RleBitmaps", "Explore.Bitmaps"),
-                     ("MeshConverter", "Explore.Meshes"), ("AudioConverter", "Explore.Audio"),
-                     ("VideoConverter", "Explore.Video")
+                     ("RleBitmaps", "Explore.Bitmaps"), ("MeshConverter", "Explore.Meshes"),
+                     ("AudioConverter", "Explore.Audio"), ("VideoConverter", "Explore.Video")
                  })
         {
             Shell.RegisterRoute(new ExploreRouteRegistration(tag, "assets", new(tag),

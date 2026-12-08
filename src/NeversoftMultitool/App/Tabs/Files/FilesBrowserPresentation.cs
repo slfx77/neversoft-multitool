@@ -13,15 +13,13 @@ using Slfx77.Multitool.WinUI.Localization;
 namespace NeversoftMultitool;
 
 /// <summary>
-///     The Files browser column: Shared's toolbar (search, list and thumbnail modes, type filter), Shared's gallery
-///     as a table with Files' own sort headers (<see cref="FilesSortHeader" />), and the item count. A level is
-///     listed on a worker (<see cref="FilesLevelRows" />); search, the type filter and the sort are applied to its
-///     nodes, on a worker for a large level, and the gallery reads a lazy items source (<see cref="FilesRows" />), so
-///     a recursive listing of tens of thousands of files makes tiles only for the rows scrolled past, as BMT's asset
-///     browser does. The type filter keeps the person's choices across levels (<see cref="BrowseTypeChoices" />), the
-///     count line is <see cref="FilesCountLine" />, and tile pictures come from <see cref="FilesThumbnails" />.
+///     The Files browser column, used on the UI thread: Shared's toolbar (search, list and thumbnail modes, type
+///     filter), Shared's gallery as a table with Files' sort headers (<see cref="FilesSortHeader" />) and the count
+///     (<see cref="FilesCountLine" />). A level is listed on a worker (<see cref="FilesLevelRows" />), ordered by
+///     search, type filter (<see cref="BrowseTypeChoices" />) and sort, and read through a lazy items source
+///     (<see cref="FilesRows" />) that makes tiles only for rows scrolled past, as BMT's does (the newest order only).
+///     Rows get pictures from <see cref="FilesThumbnails" /> and checks from <see cref="FilesGalleryChecks" />.
 /// </summary>
-/// <remarks>Use on the UI thread. Only the newest listing and the newest order are shown.</remarks>
 internal sealed class FilesBrowserPresentation : IAsyncDisposable
 {
     private readonly FilesCountLine _count;
@@ -56,8 +54,10 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
     /// <param name="folderColumn">The Folder column, shown only while subfolder files are listed.</param>
     /// <param name="sort">The column headers as sort buttons; disposed with this column.</param>
     /// <param name="thumbnails">The tile pictures, connected to this column's rows; their owner retires them.</param>
-    internal FilesBrowserPresentation(ThumbnailGallery gallery, BrowserFilterToolbar toolbar, BrowserTypeFilterControl typeFilters,
-        Grid tableHost, TextBlock status, FilesFolderColumn folderColumn, FilesSortHeader sort, FilesThumbnails thumbnails)
+    /// <param name="checks">The rows' checks, connected to this column's rows; their owner retires them.</param>
+    internal FilesBrowserPresentation(ThumbnailGallery gallery, BrowserFilterToolbar toolbar,
+        BrowserTypeFilterControl typeFilters, Grid tableHost, TextBlock status, FilesFolderColumn folderColumn,
+        FilesSortHeader sort, FilesThumbnails thumbnails, FilesGalleryChecks checks)
     {
         _gallery = gallery;
         _toolbar = toolbar;
@@ -66,8 +66,9 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         _count = new FilesCountLine(status);
         _folderColumn = folderColumn;
         _sort = sort;
-        _rows = new FilesRows(() => Catalog, thumbnails.HasArtwork);
+        _rows = new FilesRows(() => Catalog, thumbnails.HasArtwork, checks.Bind);
         thumbnails.Connect(_rows.Owns, () => _rows.Tiles);
+        checks.Connect(_rows);
         Slfx77.Multitool.WinUI.Tables.FileTableBehavior.SetHeader(tableHost, gallery.ListHeader as Grid);
         Slfx77.Multitool.WinUI.Tables.FileTableBehavior.SetItemsView(tableHost, gallery.ItemsView);
         gallery.ViewMode = BrowserViewMode.List;
@@ -140,11 +141,10 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         if (note is null)
         {
             UpdateStatus();
+            return;
         }
-        else
-        {
-            _count.ShowNote(note);
-        }
+
+        _count.ShowNote(note);
     }
 
     /// <summary>Shows a node's kind again on its row after an open settled it.</summary>

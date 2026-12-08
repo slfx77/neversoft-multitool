@@ -46,11 +46,14 @@ public sealed class FilesTextTests
         "Files.Display.VisibilitySection.HiddenParts", "Files.Display.VisibilitySection.Other",
         "Models.Skeleton.NotExactThawXen", "Models.Skeleton.NotExactLaterXen", "Models.Skeleton.NotExactLaterPs3",
         // Step N3a: the Extraction settings page with the Textures section, and the tree's Expand all and Collapse all.
-        "Files.Panel.Extraction", "Files.Extract.Help", "Files.Extract.NoTextures", "Files.Extract.ImageNamesOverlap",
+        "Files.Panel.Extraction",
         "Explore.Textures", "UI.CreateSubdirectories", "UI.IncludeDDS", "UI.IncludeMipAtlas", "UI.Extract", "UI.Cancel",
         "UI.ExpandAll.a3e586be", "UI.CollapseAll.25f7b372", "Progress.TextureExtracting",
         "Status.TextureExtractionFailed", "Status.TextureExtractionCancelling", "Status.TextureExtractionCancelled",
-        "Status.TextureExtractionCompleted"
+        "Status.TextureExtractionCompleted",
+        // Step N2: checks, BMT's bottom strip, and Extract for the checked files.
+        "UI.SelectAll", "UI.SelectNone", "Files.ExtractSelected", "Files.Extract.CheckedHelp",
+        "Files.Extract.NoCheckedTextures", "Files.Extract.CheckedNamesOverlap"
     ];
 
     private static readonly IStringCatalog English = ExploreStrings.Create(CultureInfo.GetCultureInfo("en-US"));
@@ -152,7 +155,7 @@ public sealed class FilesTextTests
         Assert.Equal("Listing Sample...", English.Format("Files.Status.Listing", "Sample"));
         Assert.Equal("Ps1: 3 items", English.Format("Files.Placeholder.Level", "Ps1", 3));
         Assert.Equal("bits.psx: Model", English.Format("Files.Placeholder.Item", "bits.psx", "Model"));
-        Assert.Equal("CD holds no listed texture files to extract.", English.Format("Files.Extract.NoTextures", "CD"));
+        Assert.Equal("Extract selected", English.GetString("Files.ExtractSelected"));
         Assert.Equal("Processed 3 file(s), 1 failed, in 0.50s",
             English.Format("Status.TextureExtractionCompleted", 3, 1, 0.5));
     }

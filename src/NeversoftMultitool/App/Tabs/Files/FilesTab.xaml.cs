@@ -12,19 +12,19 @@ using Slfx77.Multitool.WinUI.Workflows;
 namespace NeversoftMultitool;
 
 /// <summary>
-///     Explore &gt; Assets on BMT's columns (Shared AssetBrowserLayout): the opened source's own tree
-///     (<see cref="FilesTreeColumn" />) with Up one level, the gallery with search, the type filter, list and thumbnail
-///     modes and Include subfolders, and the preview with the picture and 3D surfaces, Contents, Details and Display in
-///     a Properties expander under the picture, and the Render rail page (<see cref="FilesViewer" />), and the
-///     Extraction settings rail page (<see cref="FilesExtractionPane" />). A texture container (a PSX) or an archive
-///     opens to its entries, in the tree and in the gallery, and a PSX tile is its model's isometric picture. The work
-///     is in the collaborators; this view connects them to Explore's source and to each other.
+///     Explore &gt; Assets on BMT's columns (Shared AssetBrowserLayout): the source's tree with Up one level
+///     (<see cref="FilesTreeColumn" />); the gallery with search, type filter, list and thumbnail modes and Include
+///     subfolders; the preview with the picture and 3D surfaces, Contents, and Details and Display in a Properties
+///     expander; the Render and Extraction pages (<see cref="FilesViewer" />, <see cref="FilesExtractionPane" />); and
+///     BMT's checks and bottom strip (<see cref="FilesGalleryChecks" />). A PSX or an archive opens to its entries in
+///     the tree and the gallery; a PSX tile is its model's isometric picture. The collaborators do the work.
 /// </summary>
 public sealed partial class FilesTab : UserControl, IAsyncDisposable
 {
     private readonly FilesActivation _activation;
     private readonly FilesBitmapRows _bitmapRows = new();
     private readonly FilesBrowserPresentation _browser;
+    private readonly FilesGalleryChecks _checks;
     private readonly BrowseClassifier _classifier;
     private readonly FilesModelRows _modelRows = new();
     private readonly FilesNavigation _navigation;
@@ -49,7 +49,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     public FilesTab()
     {
         InitializeComponent();
-        _classifier = new BrowseClassifier([TextureRule], [new TextureMemberProvider(_textureRows)]);
+        _classifier = new BrowseClassifier([TextureMemberProvider.NameRule], [new TextureMemberProvider(_textureRows)]);
         FilesImage.Configure(_textureRows, _bitmapRows, () => _reports.Current);
         // Lanes in the order a node asks them: a PSX gets its model's isometric picture, its members their textures.
         _thumbnails = new FilesThumbnails(FilesGallery,
@@ -58,9 +58,11 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
             new FilesThumbnailLane(FilesThumbnailLanes.Pictures,
                 tree => new FilesPictureProducer(tree, _textureRows, _bitmapRows))
         ]);
+        _checks = new(FilesGallery, FilesLayout, FilesExtractionPage, FilesSelectAll, FilesSelectNone, FilesExtractSelected);
         _browser = new FilesBrowserPresentation(FilesGallery, FilesToolbar, FilesTypeFilter, FilesTableHost, FilesStatus,
             new FilesFolderColumn(FilesFolderColumnDefinition, FilesFolderHeader),
-            new FilesSortHeader(FilesNameHeader, FilesTypeHeader, FilesSizeHeader, FilesFolderHeader), _thumbnails);
+            new FilesSortHeader(FilesNameHeader, FilesTypeHeader, FilesSizeHeader, FilesFolderHeader), _thumbnails,
+            _checks);
         _navigation = new FilesNavigation(FilesIncludeSubfolders);
         _preview = new FilesPreviewHost(FilesPlaceholder, FilesContents, FilesDetails,
             new FilesPreviewMode(FilesPreviewModeBar, FilesPreviewModePreview, FilesPreviewModeContents));
@@ -68,7 +70,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
             node => ReferenceEquals(_focused, node));
         _treeColumn = new FilesTreeColumn(FilesTree, _navigation, _browser, _activation, ShowLevelPreviewAsync,
             FilesTreeExpandAll, FilesTreeCollapseAll);
-        FilesExtraction.Configure(_textureRows, ExtractionTarget);
+        FilesExtraction.Configure(_textureRows, _checks, _treeColumn.Refresh, FilesExtractSelected);
         FilesThumbnailCache.Failed += static (_, error) =>
             System.Diagnostics.Trace.TraceError("Files thumbnail cache could not be cleared: {0}", error);
         _preview.AddSurface(FilesImage);
@@ -186,12 +188,6 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     /// <returns>The same task on every call.</returns>
     public ValueTask DisposeAsync() => new(_disposal ??= DisposeCoreAsync());
 
-    /// <summary>The texture name rule, whose code lives in the Textures view.</summary>
-    /// <param name="fileName">A file name.</param>
-    /// <returns>Texture when the Textures view claims the name.</returns>
-    private static BrowseMedia TextureRule(string fileName) =>
-        TextureTabTextureOperations.IsTextureFile(fileName) ? BrowseMedia.Texture : BrowseMedia.None;
-
     /// <summary>Lists a source on a worker, then shows its root; a raw file source selects its one entry.</summary>
     /// <param name="path">The opened folder, archive or file; its folder is the extraction output until one is chosen.</param>
     /// <param name="snapshot">The source generation.</param>
@@ -229,8 +225,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         catch (Exception error)
         {
             // The note said "Listing..."; it now says why nothing is listed.
-            _browser.ShowNote(DocumentText.Resource("Files.Status.ListFailed", snapshot.Source.DisplayName,
-                error.Message));
+            _browser.ShowNote(DocumentText.Resource("Files.Status.ListFailed", snapshot.Source.DisplayName, error.Message));
             _reports.Report("Files.Status.ListFailed", snapshot.Source.DisplayName, error.Message);
             return;
         }
@@ -253,7 +248,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         _tree = tree;
         FilesExtraction.ShowSource(archive ? Path.GetDirectoryName(path) : path);
         _navigation.Attach(tree);
-        _treeColumn.Bind(tree, archive);
+        _treeColumn.Bind(tree, archive, _checks.Attach(tree));
         _thumbnails.Attach(tree);
         var root = tree.Root;
         var single = archive && root.Children.Count == 1 && !root.Children[0].IsFolder ? root.Children[0] : null;
@@ -293,6 +288,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         _focused = null;
         _navigation.Detach();
         _treeColumn.Unbind();
+        _checks.Detach();
         var cleanup = new FilesCleanup();
         // A running export keeps its leases, so the tree retires after it.
         await cleanup.RunAsync(FilesExtraction.ResetAsync);
@@ -434,13 +430,15 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>
-    ///     What Extract exports: the node the preview shows (a gallery row or a file picked in the tree), or the level
-    ///     the gallery lists when nothing is selected.
-    /// </summary>
-    /// <returns>The tree and the node, or null without a tree.</returns>
-    private (BrowseTree Tree, BrowseNode Node)? ExtractionTarget() =>
-        !_disposed && _tree is { } tree && (_focused ?? _navigation.Current) is { } node ? (tree, node) : null;
+    /// <summary>Shows a realized list row's check (<see cref="FilesGalleryChecks.InitializeCheck" />).</summary>
+    /// <param name="sender">The row's check box.</param>
+    /// <param name="args">Unused.</param>
+    private void FilesCheck_Loaded(object sender, RoutedEventArgs args) => _checks.InitializeCheck(sender);
+
+    /// <summary>Commits a click on a list row's check (<see cref="FilesGalleryChecks.ApplyCheck" />).</summary>
+    /// <param name="sender">The row's check box.</param>
+    /// <param name="args">Unused.</param>
+    private void FilesCheck_Click(object sender, RoutedEventArgs args) => _checks.ApplyCheck(sender);
 
     /// <summary>Draws a bitmap's tile again after the preview decoded it at another width.</summary>
     /// <param name="sender">The picture surface.</param>
@@ -491,6 +489,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         cleanup.Run(() =>
         {
             _treeColumn.Dispose();
+            _checks.Dispose();
             _navigation.Dispose();
         });
         // Writes the last pane width or collapsed pane before the layout retires.

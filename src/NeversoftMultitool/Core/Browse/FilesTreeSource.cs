@@ -13,8 +13,9 @@ namespace NeversoftMultitool.Core.Browse;
 /// <remarks>
 ///     <para>
 ///         The tree shows every child a level holds; the gallery's search and type filter do not hide rows here, so
-///         the second status line always counts the whole source. Checks come with the extraction batch (plan A.5 N2):
-///         until then no row can be checked.
+///         the second status line always counts the whole source. Every row has a check (<see cref="FilesChecks" />);
+///         the owner the pane follows changes only through <see cref="SyncChecks" />, which the tree column calls just
+///         before it refreshes the pane, so a click on a box is never refused for a stale owner.
 ///     </para>
 ///     <para>
 ///         Read on the UI thread, where the Files tree adopts opened children. A source retired by a new opening
@@ -23,6 +24,7 @@ namespace NeversoftMultitool.Core.Browse;
 /// </remarks>
 internal sealed class FilesTreeSource : IBrowserTreeSource<BrowseNode>
 {
+    private readonly FilesChecks? _checks;
     private readonly Func<BrowseNode?> _listedLevel;
     private bool _retired;
 
@@ -32,10 +34,11 @@ internal sealed class FilesTreeSource : IBrowserTreeSource<BrowseNode>
     /// <param name="fileCount">How many entries the source listed, for the second status line.</param>
     /// <param name="startsExpanded">Whether the root row starts open, as BMT opens an archive opened as the source.</param>
     /// <param name="listedLevel">The level the gallery lists now, or null before it lists one.</param>
+    /// <param name="checks">The source's checks, shared with the gallery; null offers no checks.</param>
     /// <exception cref="ArgumentNullException">The root, the label or the level reader is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The count is negative.</exception>
     internal FilesTreeSource(BrowseNode root, string sourceLabel, int fileCount, bool startsExpanded,
-        Func<BrowseNode?> listedLevel)
+        Func<BrowseNode?> listedLevel, FilesChecks? checks)
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(sourceLabel);
@@ -46,6 +49,7 @@ internal sealed class FilesTreeSource : IBrowserTreeSource<BrowseNode>
         FileCount = fileCount;
         StartsExpanded = startsExpanded;
         _listedLevel = listedLevel;
+        _checks = checks;
     }
 
     /// <inheritdoc />
@@ -65,8 +69,8 @@ internal sealed class FilesTreeSource : IBrowserTreeSource<BrowseNode>
     public int ShownFileCount => FileCount;
 
     /// <inheritdoc />
-    /// <remarks>Null until the extraction batch gives Files its checks.</remarks>
-    public AssetCheckSelection<BrowseNode>? Checks => null;
+    /// <remarks>The checks' current owner, or null without checks and once retired.</remarks>
+    public AssetCheckSelection<BrowseNode>? Checks => _retired ? null : _checks?.Current;
 
     /// <inheritdoc />
     public BrowseNode? ListedLevel => _retired ? null : _listedLevel();
@@ -108,6 +112,14 @@ internal sealed class FilesTreeSource : IBrowserTreeSource<BrowseNode>
 
     /// <summary>Stops answering for this opening: its rows' late events are ignored from now on.</summary>
     internal void Retire() => _retired = true;
+
+    /// <summary>
+    ///     Hands the checks over to an owner over the tree as it is now, after an archive or a container opened
+    ///     (<see cref="FilesChecks.Sync" />). Call it just before the pane is refreshed or bound, which follows the new
+    ///     owner.
+    /// </summary>
+    /// <returns>True when the owner changed.</returns>
+    internal bool SyncChecks() => !_retired && _checks?.Sync() == true;
 
     /// <inheritdoc />
     public bool Contains(BrowseNode node)
@@ -169,8 +181,8 @@ internal sealed class FilesTreeSource : IBrowserTreeSource<BrowseNode>
     public bool IsLevel(BrowseNode node) => BrowseNavigation.CanShow(node);
 
     /// <inheritdoc />
-    /// <remarks>No row is checkable until the extraction batch.</remarks>
-    public bool CanCheck(BrowseNode node) => false;
+    /// <remarks>Every row, as in BMT's tree, while the source offers checks.</remarks>
+    public bool CanCheck(BrowseNode node) => !_retired && _checks is not null;
 
     /// <inheritdoc />
     /// <remarks>

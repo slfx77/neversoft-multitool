@@ -18,7 +18,8 @@ namespace NeversoftMultitool;
 ///     without changing the gallery; an open that fails says why on the tree's second status line. Up one level and
 ///     Alt+Up (over the whole asset layout) go up from the level the gallery lists. The gallery's level and selection
 ///     reach the tree silently. The tree's context menu has Expand all and Collapse all
-///     (<see cref="FilesTreeExpansion" />).
+///     (<see cref="FilesTreeExpansion" />). Every row has the source's check (<see cref="FilesChecks" />); before each
+///     refresh the checks are handed over to the tree as it is now, so rows opened meanwhile show theirs.
 /// </summary>
 /// <remarks>Use on the UI thread. Only rows of the bound opening act; a retired opening's late events are ignored.</remarks>
 internal sealed class FilesTreeColumn : IDisposable
@@ -100,12 +101,13 @@ internal sealed class FilesTreeColumn : IDisposable
     /// <summary>Shows a newly listed source's tree, its root open for an archive or file opened as the source.</summary>
     /// <param name="tree">The opened source's tree.</param>
     /// <param name="archive">Whether the source is an archive or a single file.</param>
-    internal void Bind(BrowseTree tree, bool archive)
+    /// <param name="checks">The source's checks, shared with the gallery.</param>
+    internal void Bind(BrowseTree tree, bool archive, FilesChecks checks)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         Unbind();
         var source = new FilesTreeSource(tree.Root, tree.Snapshot.Source.DisplayName, tree.FileCount, archive,
-            () => _navigation.Current);
+            () => _navigation.Current, checks);
         _source = source;
         _tree = tree;
         _closing = new CancellationTokenSource();
@@ -138,11 +140,12 @@ internal sealed class FilesTreeColumn : IDisposable
     /// <param name="select">The row selected in it, or null.</param>
     internal void Show(BrowseNode level, BrowseNode? select)
     {
-        if (_disposed || _source is null)
+        if (_disposed || _source is not { } source)
         {
             return;
         }
 
+        source.SyncChecks();
         _pane.Refresh();
         _pane.Reveal(select ?? level);
     }
@@ -157,11 +160,15 @@ internal sealed class FilesTreeColumn : IDisposable
         }
     }
 
-    /// <summary>Reads the tree again after an open settled outside it, such as an archive that did not open.</summary>
+    /// <summary>
+    ///     Reads the tree again after an open settled outside it, such as an archive that did not open or the archives
+    ///     an export listed; the checks follow the tree as it is now.
+    /// </summary>
     internal void Refresh()
     {
-        if (!_disposed && _source is not null)
+        if (!_disposed && _source is { } source)
         {
+            source.SyncChecks();
             _pane.Refresh();
         }
     }
@@ -369,6 +376,7 @@ internal sealed class FilesTreeColumn : IDisposable
 
         if (!_disposed && ReferenceEquals(_source, source))
         {
+            source.SyncChecks();
             _pane.Refresh();
             // Only this open's own failure: one a pick took over is shown by the gallery.
             if (settled && BrowseNavigation.ReportsFailure(node))

@@ -10,18 +10,21 @@
   xmlns:ctk="using:CommunityToolkit.WinUI.Controls"
   xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
   xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
-  xmlns:rendering="using:Slfx77.Multitool.WinUI.Rendering">
+  xmlns:rendering="using:Slfx77.Multitool.WinUI.Rendering"
+  xmlns:sharedControls="using:Slfx77.Multitool.WinUI.Controls">
   <!--
     Explore > Assets on BMT's columns (Shared AssetBrowserLayout): the source's own tree | the gallery | the preview,
-    with the page rail on the preview's outer edge: Preview, Extraction settings, and Render while a 3D view is up.
-    Ctrl+Shift+T and Ctrl+Shift+P collapse the side panes; Alt+Up goes up anywhere in the layout.
+    with the page rail on the preview's outer edge: Preview, Extraction settings, and Render while a 3D view is up, and
+    BMT's bottom strip under the tree and the gallery. Ctrl+Shift+T and Ctrl+Shift+P collapse the side panes; Alt+Up
+    goes up anywhere in the layout.
   -->
   <Grid Padding="16" VerticalAlignment="Stretch">
     <layout:AssetBrowserLayout x:Name="FilesLayout">
       <layout:AssetBrowserLayout.TreeContent>
         <!--
-          Folders, archives, containers and files in their original structure; Open archive and Up one level. The
-          context menu holds the Textures view's Expand all and Collapse all (FilesTreeExpansion).
+          Folders, archives, containers and files in their original structure, each with its three-state check (the
+          source's FilesChecks, shared with the gallery); Open archive and Up one level. The context menu holds the
+          Textures view's Expand all and Collapse all (FilesTreeExpansion).
         -->
         <browsing:AssetTreePane x:Name="FilesTree">
           <browsing:AssetTreePane.ContextFlyout>
@@ -57,7 +60,8 @@
               <browsing:ThumbnailGallery.ListHeader>
                 <Grid Style="{StaticResource ColumnHeaderGridStyle}">
                   <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="28" />
+                    <!-- The check and the icon, as BMT's name cell starts (AssetBrowserTab.xaml:332-351). -->
+                    <ColumnDefinition Width="60" />
                     <ColumnDefinition Width="*" MinWidth="140" />
                     <ColumnDefinition Width="0.6*" MinWidth="90" />
                     <ColumnDefinition Width="90" />
@@ -84,15 +88,24 @@
                   <Grid Style="{StaticResource ListItemRowGridStyle}" local:FileTableBehavior.IsRow="True"
                         AutomationProperties.AutomationId="{x:Bind AutomationKey}">
                     <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="28" />
+                      <ColumnDefinition Width="60" />
                       <ColumnDefinition Width="*" MinWidth="140" />
                       <ColumnDefinition Width="0.6*" MinWidth="90" />
                       <ColumnDefinition Width="90" />
                       <!-- No minimum: the table copies the header's width, zero while Folder is collapsed. -->
                       <ColumnDefinition Width="0.7*" />
                     </Grid.ColumnDefinitions>
-                    <FontIcon Grid.Column="0" FontSize="14" Glyph="{x:Bind NoArtworkGlyph, Mode=OneWay}"
-                              HorizontalAlignment="Left" />
+                    <!-- The source's check (FilesGalleryChecks), independent of the selection, as in the tree. -->
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
+                      <CheckBox Width="32" MinWidth="0" Padding="0" VerticalAlignment="Center"
+                                sharedControls:CheckBoxState.Value="{x:Bind ExportCheckState, Mode=OneWay}"
+                                Visibility="{x:Bind CheckVisibility, Mode=OneWay}"
+                                Loaded="FilesCheck_Loaded" Click="FilesCheck_Click"
+                                AutomationProperties.AutomationId="Files.Details.Check"
+                                AutomationProperties.Name="{x:Bind DisplayName, Mode=OneWay}"
+                                AutomationProperties.HelpText="{x:Bind PresentationMetadata, Mode=OneWay}" />
+                      <FontIcon FontSize="14" Glyph="{x:Bind NoArtworkGlyph, Mode=OneWay}" VerticalAlignment="Center" />
+                    </StackPanel>
                     <TextBlock Grid.Column="1" Padding="0,0,8,0" Text="{x:Bind DisplayName, Mode=OneWay}"
                                Style="{StaticResource MultitoolTableCellTextStyle}"
                                ToolTipService.ToolTip="{x:Bind Metadata, Mode=OneWay}" />
@@ -194,9 +207,10 @@
       <layout:AssetBrowserLayout.RailPages>
         <!--
           Extraction settings, always on the rail as in BMT (glyph and caption of BMT's ExtractionRailButton): the
-          Textures section, the output folder and Extract for the selection (FilesExtractionPane).
+          Textures section, the output folder and Extract for the checked files (FilesExtractionPane).
         -->
-        <layout:PanelRailPage CaptionKey="Files.Panel.Extraction" Glyph="&#xEDE1;" AutomationId="Files.Panel.Extraction">
+        <layout:PanelRailPage x:Name="FilesExtractionPage" CaptionKey="Files.Panel.Extraction" Glyph="&#xEDE1;"
+                              AutomationId="Files.Panel.Extraction">
           <local:FilesExtractionPane x:Name="FilesExtraction" />
         </layout:PanelRailPage>
         <!--
@@ -210,6 +224,22 @@
           </ScrollViewer>
         </layout:PanelRailPage>
       </layout:AssetBrowserLayout.RailPages>
+      <layout:AssetBrowserLayout.BottomCommands>
+        <!--
+          BMT's bottom strip (AssetBrowserTab.xaml:865-871): Select all and Select none change the checks only, and
+          Extract selected opens Extraction settings, which enables it while something exportable is checked
+          (FilesGalleryChecks, FilesExtractionPane).
+        -->
+        <ctk:WrapPanel Orientation="Horizontal" HorizontalSpacing="8" VerticalSpacing="8">
+          <Button x:Name="FilesSelectAll" AutomationProperties.AutomationId="Files.SelectAll"
+                  loc:LiveText.Keys="Content=UI.SelectAll" />
+          <Button x:Name="FilesSelectNone" AutomationProperties.AutomationId="Files.SelectNone"
+                  loc:LiveText.Keys="Content=UI.SelectNone" />
+          <Button x:Name="FilesExtractSelected" IsEnabled="False" Style="{StaticResource AccentButtonStyle}"
+                  AutomationProperties.AutomationId="Files.ExtractSelected"
+                  loc:LiveText.Keys="Content=Files.ExtractSelected" />
+        </ctk:WrapPanel>
+      </layout:AssetBrowserLayout.BottomCommands>
     </layout:AssetBrowserLayout>
   </Grid>
 </UserControl>

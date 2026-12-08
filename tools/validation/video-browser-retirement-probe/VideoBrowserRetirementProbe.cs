@@ -3,7 +3,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -33,7 +32,6 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
     private readonly string _receipt;
     private readonly bool _bitmapReset;
     private readonly bool _audioReset;
-    private readonly bool _imageExpansion;
     private readonly string _fixtureDirectory;
     private readonly Grid _root = new() { Padding = new Thickness(24), RowSpacing = 12 };
     private readonly TextBlock _state = new() { Text = "Checking video browser retirement." };
@@ -48,11 +46,9 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
     /// <param name="receipt">A new JSON file in an existing evidence directory.</param>
     /// <param name="bitmapReset">Selects only the bounded bitmap-tab checks; the default video assertions are unchanged.</param>
     /// <param name="audioReset">Selects the optional real audio-tab source-retirement checks.</param>
-    /// <param name="imageExpansion">Selects standard-image expansion subcoverage; snapshot fault injection remains open.</param>
-    internal VideoBrowserRetirementProbe(string receipt, bool bitmapReset = false, bool audioReset = false,
-        bool imageExpansion = false)
+    internal VideoBrowserRetirementProbe(string receipt, bool bitmapReset = false, bool audioReset = false)
     {
-        var optionalModes = (bitmapReset ? 1 : 0) + (audioReset ? 1 : 0) + (imageExpansion ? 1 : 0);
+        var optionalModes = (bitmapReset ? 1 : 0) + (audioReset ? 1 : 0);
         if (optionalModes > 1)
         {
             throw new ArgumentException("Only one optional probe mode may be selected.");
@@ -60,7 +56,6 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
         _receipt = receipt;
         _bitmapReset = bitmapReset;
         _audioReset = audioReset;
-        _imageExpansion = imageExpansion;
         _fixtureDirectory = receipt + ".fixture";
         using var reservation = File.Open(receipt, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
         _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -74,11 +69,6 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
         {
             Title = "NMT audio source retirement probe";
             _state.Text = "Checking audio source retirement.";
-        }
-        if (imageExpansion)
-        {
-            Title = "NMT standard-image expansion probe";
-            _state.Text = "Checking standard-image expansion subcoverage.";
         }
         AutomationProperties.SetAutomationId(_state, "VideoRetirement.State");
         AutomationProperties.SetAutomationId(_host, "VideoRetirement.Presentation");
@@ -109,10 +99,6 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
         {
             _heldDecoder?.Release();
             _bitmapJobRelease.TrySetResult();
-            if (_imageExpansion)
-            {
-                ReleaseTextureExpansionReads();
-            }
             try
             {
                 await DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
@@ -123,12 +109,6 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
             }
         }
         Succeeded = failure is null && !_closing && _observations.All(observation => observation.Passed);
-        var imageSubcoveragePassed = _imageExpansion && Succeeded && _observations.Count == 10;
-        if (_imageExpansion)
-        {
-            // Measured behavior and cleanup determine the exit code; coverage is reported separately.
-            Succeeded = imageSubcoveragePassed;
-        }
         var receiptStatus = Succeeded ? "passed" : "failed";
         var actualPresentation = _bitmapReset ? typeof(BitmapConverterTab).FullName : PresentationType.FullName;
         var scope = _bitmapReset
@@ -138,12 +118,6 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
         {
             actualPresentation = typeof(AudioConverterTab).FullName;
             scope = "Actual configured audio-tab empty-folder scan, held real lease, synchronous nonthrowing native reset reentry, controlled failed roots, independent real fresh lifetime injection and explicit retry/temp retention; actual conversion-controller/typed-presenter cancellation failure, overlapping/reentrant retirement and retained-source retry; not audio decoding, converted output, or ordinary fresh-source admission while old cleanup fails.";
-        }
-        if (_imageExpansion)
-        {
-            actualPresentation = typeof(TextureTab).FullName;
-            scope = "Actual standard-image expansion subcoverage through TextureTab and existing decoders; "
-                + "snapshot-failure injection remains OPEN, so full ten-item acceptance is not established.";
         }
         var receiptJson = JsonSerializer.Serialize(new
         {
@@ -158,29 +132,11 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
             failure = failure?.ToString(),
             scope
         }, ReceiptOptions);
-        if (_imageExpansion)
-        {
-            var document = JsonNode.Parse(receiptJson)?.AsObject()
-                ?? throw new InvalidOperationException("The standard-image coverage receipt could not be created.");
-            document["coverage"] = JsonSerializer.SerializeToNode(GetTextureExpansionCoverage(), ReceiptOptions);
-            document["subcoveragePassed"] = imageSubcoveragePassed;
-            document["coverageStatus"] = "COVERAGE_INCOMPLETE";
-            document["snapshotCleanupFailureCovered"] = false;
-            document["fullTenItemAcceptance"] = false;
-            document["overallAccepted"] = false;
-            receiptJson = document.ToJsonString(ReceiptOptions);
-        }
         await File.WriteAllTextAsync(_receipt, receiptJson, CancellationToken.None);
         _state.Text = Succeeded ? "Video browser retirement passed." : "Video browser retirement failed.";
         if (_audioReset)
         {
             _state.Text = Succeeded ? "Audio source retirement passed." : "Audio source retirement failed.";
-        }
-        if (_imageExpansion)
-        {
-            _state.Text = imageSubcoveragePassed
-                ? "Expansion subcoverage passed; snapshot-failure injection remains open."
-                : "Standard-image expansion subcoverage failed.";
         }
         Close();
     }
@@ -193,15 +149,6 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
         var input = Path.Combine(_fixtureDirectory, "held.vid");
         await File.WriteAllBytesAsync(input, new byte[] { 0x56, 0x49, 0x44, 0x31 }, CancellationToken.None);
         var expectedHash = HashFile(input);
-        if (_imageExpansion)
-        {
-            await CheckTextureSourceExpansionAsync(input);
-            if (HashFile(input) != expectedHash)
-            {
-                throw new InvalidOperationException("The standard-image probe changed its original four-byte fixture.");
-            }
-            return;
-        }
         if (_audioReset)
         {
             await CheckAudioSourceRetirementAsync();
@@ -533,11 +480,6 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
     private async Task CleanupAsync()
     {
         _heldDecoder?.Release();
-        if (_imageExpansion)
-        {
-            ReleaseTextureExpansionReads();
-            await CleanupTextureExpansionAsync();
-        }
         if (_audioReset)
         {
             await CleanupAudioAsync();
@@ -571,10 +513,6 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
     private void OnClosed(object sender, WindowEventArgs args)
     {
         _closing = true;
-        if (_imageExpansion)
-        {
-            ReleaseTextureExpansionReads();
-        }
         _heldDecoder?.Release();
         _bitmapJobRelease.TrySetResult();
     }

@@ -3,56 +3,19 @@
 namespace NeversoftMultitool.Core.Browse;
 
 /// <summary>
-///     What one Extract of the Files view exports: the texture files of the selected node, and the relative path the
-///     Textures view gives each one, which places the outputs of the image formats when Create subdirectories is on. A
-///     texture file is a file whose name the Textures view claims (texture media), a listed PSX or texture bank
-///     included. It is exported whole, as the Textures view exports its rows, so a selected texture member stands for
-///     its container.
+///     The texture files an Extract of the Files view reads, and the relative path the Textures view gave each one,
+///     which places the outputs of the image formats when Create subdirectories is on. A texture file is a file whose
+///     name the Textures view claimed (texture media), a listed PSX or texture bank included. It is exported whole, as
+///     the Textures view exported its rows, so a checked texture member stands for its container
+///     (<see cref="FilesChecks.CaptureTextureFiles" />).
 /// </summary>
 /// <remarks>
-///     Read on the thread that reads the tree. The archives the Textures view's scan reads, those nested in an opened
+///     Read on the thread that reads the tree. The archives the Textures view's scan read, those nested in an opened
 ///     archive and the DS carts in the opened folder, are listed first (<see cref="ListTextureArchivesAsync" />); any
 ///     other archive in the opened folder that is not opened yet adds nothing.
 /// </remarks>
 internal static class FilesTextureFiles
 {
-    /// <summary>
-    ///     The texture files a selected node covers: a texture file itself, a member's container, and every texture file
-    ///     listed under a folder or an opened archive, in display order.
-    /// </summary>
-    /// <param name="selected">The node the preview shows, or the level the gallery lists.</param>
-    /// <returns>The texture files; empty when the node holds none that are listed.</returns>
-    /// <exception cref="ArgumentNullException">The node is null.</exception>
-    internal static IReadOnlyList<BrowseNode> Under(BrowseNode selected)
-    {
-        ArgumentNullException.ThrowIfNull(selected);
-        var start = selected.Kind == BrowseNodeKind.Member && selected.Parent is { } container ? container : selected;
-        List<BrowseNode> files = [];
-        Stack<BrowseNode> pending = new();
-        pending.Push(start);
-        while (pending.TryPop(out var node))
-        {
-            if (IsTextureFile(node))
-            {
-                files.Add(node);
-                continue;
-            }
-
-            if (node.ChildState != BrowseChildState.Loaded)
-            {
-                continue;
-            }
-
-            // Pushed last to first, so the files come out in the tree's display order.
-            for (var index = node.Children.Count - 1; index >= 0; index--)
-            {
-                pending.Push(node.Children[index]);
-            }
-        }
-
-        return files;
-    }
-
     /// <summary>
     ///     Lists the archives under a selection whose texture files the Textures view's scan reads: the archives nested
     ///     in an opened archive (a level's .tex in a .pre of SKATE3.WAD), which were opened with their root archive, so
@@ -60,7 +23,7 @@ internal static class FilesTextureFiles
     ///     Any other archive in the opened folder that is not opened yet stays closed.
     /// </summary>
     /// <param name="tree">The tree the node belongs to.</param>
-    /// <param name="selected">The node the preview shows, or the level the gallery lists.</param>
+    /// <param name="selected">A checked node (<see cref="FilesChecks.CheckedBranches" />), or a tree's root.</param>
     /// <param name="progress">Receives the name of each archive being opened, for an "Opening" status; or null.</param>
     /// <param name="token">Stops the listing; the tree's disposal and the source's retirement stop it too.</param>
     /// <returns>Completion once every such archive under the node is listed or failed.</returns>

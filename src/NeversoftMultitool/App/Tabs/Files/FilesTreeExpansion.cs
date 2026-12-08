@@ -161,7 +161,8 @@ internal sealed class FilesTreeExpansion : IDisposable
 
     /// <summary>
     ///     Lists the archives the Textures view's scan reads (<see cref="FilesTextureFiles.ListTextureArchivesAsync" />),
-    ///     opens the unopened texture containers one by one, then opens every row whose entries are listed.
+    ///     opens the unopened texture containers one by one, then opens every row whose entries are listed. A stopped
+    ///     run still refreshes the tree while its source is shown, so what it opened shows its entries and checks.
     /// </summary>
     /// <param name="source">The source shown.</param>
     /// <param name="tree">Its tree.</param>
@@ -169,62 +170,25 @@ internal sealed class FilesTreeExpansion : IDisposable
     /// <returns>Completion after the rows are open, or after the run was stopped.</returns>
     private async Task ExpandAllAsync(FilesTreeSource source, BrowseTree tree, CancellationToken token)
     {
-        // Made on the UI thread, so reports arrive there; a report after the run stopped is dropped.
-        var opening = new Progress<string>(name =>
-        {
-            if (!token.IsCancellationRequested && IsBound(source))
-            {
-                _showOpening(name);
-            }
-        });
+        bool opened;
         try
         {
-            await FilesTextureFiles.ListTextureArchivesAsync(tree, source.Root, opening, token);
+            opened = await OpenAllAsync(source, tree, token);
         }
-        catch (Exception error) when (error is OperationCanceledException or ObjectDisposedException)
+        finally
+        {
+            if (!_disposed && IsBound(source))
+            {
+                source.SyncChecks();
+                _pane.Refresh();
+            }
+        }
+
+        if (!opened)
         {
             return;
         }
 
-        foreach (var container in UnopenedTextureContainers(source.Root))
-        {
-            if (token.IsCancellationRequested || !IsBound(source))
-            {
-                return;
-            }
-
-            // A pick or the row's own expander may have opened it meanwhile, or be opening it now.
-            if (!FilesTreeSource.IsUnopenedContainer(container) || container.ChildState == BrowseChildState.Loading)
-            {
-                continue;
-            }
-
-            _showOpening(container.Name);
-            try
-            {
-                await FilesNavigation.LoadAsync(tree, container, null, token);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            catch (Exception error)
-            {
-                if (!IsBound(source))
-                {
-                    return;
-                }
-
-                _failed(error);
-            }
-        }
-
-        if (token.IsCancellationRequested || !IsBound(source))
-        {
-            return;
-        }
-
-        _pane.Refresh();
         var shown = _pane.SelectedNode ?? source.ListedLevel;
         // Revealing a row's first entry opens that row and the rows above it; the selection is put back after.
         foreach (var level in Listed(source.Root))
@@ -241,6 +205,66 @@ internal sealed class FilesTreeExpansion : IDisposable
         }
     }
 
+    /// <summary>Lists the archives the Textures view's scan reads and opens the unopened texture containers.</summary>
+    /// <param name="source">The source shown.</param>
+    /// <param name="tree">Its tree.</param>
+    /// <param name="token">Stops the run.</param>
+    /// <returns>True once every container was tried; false when the run was stopped or the source replaced.</returns>
+    private async Task<bool> OpenAllAsync(FilesTreeSource source, BrowseTree tree, CancellationToken token)
+    {
+        // Made on the UI thread, so reports arrive there; a report after the run stopped is dropped.
+        var opening = new Progress<string>(name =>
+        {
+            if (!token.IsCancellationRequested && IsBound(source))
+            {
+                _showOpening(name);
+            }
+        });
+        try
+        {
+            await FilesTextureFiles.ListTextureArchivesAsync(tree, source.Root, opening, token);
+        }
+        catch (Exception error) when (error is OperationCanceledException or ObjectDisposedException)
+        {
+            return false;
+        }
+
+        foreach (var container in UnopenedTextureContainers(source.Root))
+        {
+            if (token.IsCancellationRequested || !IsBound(source))
+            {
+                return false;
+            }
+
+            // A pick or the row's own expander may have opened it meanwhile, or be opening it now.
+            if (!FilesTreeSource.IsUnopenedContainer(container) || container.ChildState == BrowseChildState.Loading)
+            {
+                continue;
+            }
+
+            _showOpening(container.Name);
+            try
+            {
+                await FilesNavigation.LoadAsync(tree, container, null, token);
+            }
+            catch (OperationCanceledException)
+            {
+                return false;
+            }
+            catch (Exception error)
+            {
+                if (!IsBound(source))
+                {
+                    return false;
+                }
+
+                _failed(error);
+            }
+        }
+
+        return !token.IsCancellationRequested && IsBound(source);
+    }
+
     /// <summary>Closes every row by showing the same source again, then reveals the selected row or the listed level.</summary>
     /// <param name="sender">Collapse all.</param>
     /// <param name="args">Unused.</param>
@@ -254,6 +278,7 @@ internal sealed class FilesTreeExpansion : IDisposable
 
         var shown = _pane.SelectedNode ?? bound.Source.ListedLevel;
         // A new binding of the same source lists the rows again closed, the root open as the source starts.
+        bound.Source.SyncChecks();
         _pane.Bind(bound.Source);
         if (shown is not null)
         {
