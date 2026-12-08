@@ -158,7 +158,7 @@ internal static class TextureSourceDecoding
                 TextureFileFormat.XbxTex or TextureFileFormat.XbxImg or TextureFileFormat.Thps4PcDatImg =>
                     CountParsedTextures(ParseXbxTextures(data, format, source.EntryName)),
                 TextureFileFormat.N64Tex => N64TexFile.IsN64Texture(data) ? 1 : 0,
-                TextureFileFormat.Fnt => TryParseFnt(data)?.Glyphs.Length ?? 0,
+                TextureFileFormat.Fnt => FntFile.CountGlyphs(data, source.EntryName),
                 TextureFileFormat.GbaImage => GbaRomImages.ScanFullScreenImages(data).Count,
                 TextureFileFormat.NdsTextureBank =>
                     NdsTextureCompanions.TryParseBank(source, data, out var nds, out _, cancellationToken) ? nds.Count : 0,
@@ -175,12 +175,13 @@ internal static class TextureSourceDecoding
     private static int CountParsedTextures(Ps2TexResult result) =>
         result.Success ? result.Textures.Count(static texture => texture.Pixels is not null) : 0;
 
-    /// <summary>Returns the existing parsed font or null for an unsupported font payload.</summary>
+    /// <summary>Returns the parsed font or null for an unsupported font payload.</summary>
     /// <param name="data">The original reader payload.</param>
-    /// <returns>The parsed font, or null when the existing parser rejects the payload.</returns>
-    internal static FntFile? TryParseFnt(byte[] data)
+    /// <param name="fileName">The source name, including its platform suffix if present.</param>
+    /// <returns>The parsed font, or null when the parser rejects the payload.</returns>
+    internal static FntFile? TryParseFnt(byte[] data, string fileName)
     {
-        return FntFile.TryParse(data, out var font) ? font : null;
+        return FntFile.TryParse(data, fileName, out var font) ? font : null;
     }
 
     /// <summary>Returns a decoded N64 texture or null for unsupported or invalid texture data.</summary>

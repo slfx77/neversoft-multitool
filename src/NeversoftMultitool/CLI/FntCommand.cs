@@ -6,7 +6,7 @@ using Spectre.Console;
 namespace NeversoftMultitool.CLI;
 
 /// <summary>
-///     Converts PS1-era Neversoft <c>.fnt</c> bitmap fonts to a packed PNG glyph atlas plus a
+///     Converts Neversoft bitmap fonts to a packed PNG glyph atlas plus a
 ///     schema-v1 metrics manifest.
 /// </summary>
 /// <remarks>
@@ -16,7 +16,7 @@ namespace NeversoftMultitool.CLI;
 /// </remarks>
 public static class FntCommand
 {
-    /// <summary>Widest sheet the packer will allocate; the widest corpus glyph is 40 pixels.</summary>
+    /// <summary>Maximum user-supplied shelf width.</summary>
     private const int MaxAtlasWidth = 16384;
 
     public static Command Create()
@@ -171,7 +171,7 @@ public static class FntCommand
         glyphCount = 0;
         try
         {
-            if (!FntFile.TryParse(File.ReadAllBytes(file), out var font))
+            if (!FntFile.TryParse(File.ReadAllBytes(file), file, out var font))
             {
                 // Skips are expected in bulk — 60 of the 443 corpus .fnt files are other
                 // formats — so the summary carries the count and only -v names them.
@@ -194,7 +194,7 @@ public static class FntCommand
                 AnsiConsole.MarkupLine(
                     $"  [green]{Markup.Escape(Path.GetFileName(file))}[/]: " +
                     $"layout={font.Layout} glyphs={font.Glyphs.Length} " +
-                    $"palette={font.Palette.Length} -> {Markup.Escape(Path.GetFileName(written[0]))}");
+                    $"palette={font.PaletteColorCount} -> {Markup.Escape(Path.GetFileName(written[0]))}");
             }
 
             return ConversionOutcome.Converted;
@@ -220,8 +220,7 @@ public static class FntCommand
         }
 
         return Directory.EnumerateFiles(input, "*", SearchOption.AllDirectories)
-            .Where(static file => Path.GetExtension(file)
-                .Equals(".fnt", StringComparison.OrdinalIgnoreCase))
+            .Where(FntFile.HasFileName)
             .Order(StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
@@ -259,7 +258,7 @@ public static class FntCommand
         }
 
         var relativeDirectory = Path.GetDirectoryName(relativePath);
-        var stem = Path.GetFileNameWithoutExtension(relativePath);
+        var stem = FntFile.GetOutputStem(relativePath);
         var directory = string.IsNullOrEmpty(relativeDirectory)
             ? outputRoot
             : Path.Combine(outputRoot, relativeDirectory);

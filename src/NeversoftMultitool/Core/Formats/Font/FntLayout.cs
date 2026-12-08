@@ -1,7 +1,7 @@
 namespace NeversoftMultitool.Core.Formats.Font;
 
 /// <summary>
-///     Serialized layout of a PS1-era Neversoft <c>.fnt</c> bitmap font.
+///     Serialized layout of a Neversoft bitmap font.
 /// </summary>
 /// <remarks>
 ///     Both layouts are accepted only on an exact end-of-file match, which is what keeps
@@ -45,5 +45,11 @@ public enum FntLayout
     ///         says so rather than naming the layout after an unproven semantic.
     ///     </para>
     /// </remarks>
-    CompactWithoutPalette
+    CompactWithoutPalette,
+
+    /// <summary>Little-endian version-1 indexed atlas with PS2 GS palette alpha.</summary>
+    Ps2IndexedAtlas,
+
+    /// <summary>Little-endian version-1 indexed atlas with full-range PSP palette alpha.</summary>
+    PspIndexedAtlas
 }

@@ -100,12 +100,11 @@ internal sealed class TextureExtractionOperation : IExecutableOperation<TextureE
             TextureFileFormat.GbaImage => ExtractGbaImages(data, outputDir, stem),
             TextureFileFormat.NdsTextureBank =>
                 ExtractNdsTextures(entry.Source, data, outputDir, stem),
-            // A font is one packed atlas plus one metrics manifest rather than a PNG per glyph,
-            // and .fnt is a simple extension the compound-suffix stripper leaves intact.
+            // A font exports one packed atlas and its metrics manifest.
             TextureFileFormat.Fnt => ExtractFnt(
                 data,
                 outputDir,
-                Path.GetFileNameWithoutExtension(entry.FileName),
+                FntFile.GetOutputStem(entry.FileName),
                 entry.FileName,
                 createSubDirs),
             _ => ExtractPsxTextures(data, entry.FileName, outputDir, createSubDirs, writeDds, writeMipAtlas)
@@ -212,7 +211,7 @@ internal sealed class TextureExtractionOperation : IExecutableOperation<TextureE
         string sourceFile,
         bool createSubDirs)
     {
-        var font = TextureSourceDecoding.TryParseFnt(data);
+        var font = TextureSourceDecoding.TryParseFnt(data, sourceFile);
         if (font == null)
         {
             return new(0, 0, false, false);
