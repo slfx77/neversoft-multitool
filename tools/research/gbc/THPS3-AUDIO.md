@@ -6,8 +6,12 @@ It inventories source selectors, both sequence drivers and eight wave streams;
 checks the complete stream copies against original instructions; and exports
 exact wave-RAM blocks plus unpacked digital nibbles under `TestOutput/gbc-thps3-audio`.
 The production `GbcThps3AudioCatalog` and `GbcThps3WaveStream` now implement
-the bounded catalog and untimed wave request/timer state. The two sequence
-interpreters and an independent PCM renderer remain unfinished.
+the bounded catalog and untimed wave request/timer state. Separate bank3F and
+bank3D sequence interpreters now retain complete native state and ordered
+untimed writes. `GbcThps3AudioProgram` adds explicit game queue and mode
+operations over restored state, separate startup cartridge-control effects,
+and an explicit complete timer bus with caller-supplied FF8B/STAT observations.
+Interrupt scheduling and an independent PCM renderer remain unfinished.
 
 ```text
 python tools/research/gbc/thps3_audio.py
@@ -114,7 +118,8 @@ The exact audio-write order for every copied block is:
 1. `NR51=BB`, `NR30=00`, another `NR30=00` through `[DE]`.
 2. Sixteen source bytes to wave RAM in ascending address order.
 3. `NR30=FF` through `[DE]`, `NR30=80`, `NR34=87`, `NR51=FF`.
-4. Restore the interrupted ROM bank. On the final block, write `NR51=BB` again.
+4. Restore the saved FF8B shadow through the mapper. On the final block, write
+   `NR51=BB` again. Explicit actual mapping and FF8B can differ at entry.
 
 All eight streams end by count; this route has no loop command. Some exact
 count-driven read spans overlap a following source payload by 8 or 12 bytes.
@@ -140,8 +145,8 @@ nominal block, but that arithmetic does not fix actual write times.
 [CGB speed control](https://github.com/gbdev/pandocs/blob/master/src/CGB_Registers.md),
 [wave period registers](https://github.com/gbdev/pandocs/blob/master/src/Audio_Registers.md)
 
-The original timer routine enables nested interrupts before changing the sample
-bank, and its epilogue waits on two STAT conditions at `09FF/0A05`. Interrupt
+The original timer routine executes EI before changing the sample bank, and its
+epilogue waits on two STAT conditions at `09FF/0A05`. Interrupt
 latency, routing changes, DAC toggles, retriggers, sample-buffer ordering and final
 unpan all affect audible output. No equally spaced block renderer is validated.
 
@@ -250,8 +255,8 @@ is distinct from the retained 253-block native emulator comparison above.
 
 ## Remaining sequence and renderer work
 
-Full integration still needs explicit `SelectGameSound`, `ProcessQueuedRequests`
-and `AdvanceSequenceDriver` operations preserving all driver bytes `C400..C46E`,
+`GbcThps3AudioProgram` now provides explicit `SelectGameSound` and
+`ProcessQueuedRequests` operations preserving all driver bytes `C400..C46E`,
 enable/mode/queue bytes `C974..C99E`, selected bank, routing and timer inputs. The
 two driver modes share addresses with different meanings; switching mode must
 execute the original stop/update/interrupt/init sequence. Scheduling, CH3 trigger/
@@ -263,6 +268,33 @@ order/pattern control graphs, checks typed parameter readers, and validates an
 independently expressed 111-byte state model against original instructions and
 native music/effect observations. Its bounded production sequencer and shared
 audio-events CLI preserve immutable snapshots and ordered untimed writes;
-the sequence document records their validation status. Bank3D sequence translation, complete
-queue/mode switching and native update invocation timing in both display paths
-remain open, along with the APU and renderer work above.
+the sequence document records their validation status. The separate
+[bank3D investigation](THPS3-SEQUENCES-3D.md) adds all111-byte source/native
+sequence parity, explicit current NR51/IE inputs, DI/EI metadata and checked
+shared-stream boundaries. Its subsequent source pass closes all 51 primary
+channel graphs, the secondary graph and 98 typed parameter graphs, with 648
+full-state original/arithmetic boundary checks. The separate
+[fixed-bank wrapper investigation](THPS3-AUDIO-WRAPPER.md) checks queue policy
+and the native bank3F-to-bank3D handoff against a separately expressed model.
+Its Restore-based `GbcThps3AudioProgram` is exposed through `gbc-audio-program`.
+The startup `DEC [0000]` path now emits separate cartridge-control writes with
+shared global ordinals, cumulative bounds and transactional rollback. Eight
+native DEC address/order pairs and the pinned MBC5 implementation support that
+boundary; `E0` is explicitly instruction/read-derived because the native write
+callback has no value arguments. Native entry IF and the later observed IF read
+remain distinct inputs, with no inferred transition. Five startup and seven CLI
+facts pass, and four actual exports plus five rejection cases pass alongside
+the prior bank3D/wrapper tests. The wrapper document records exact counts,
+artifacts and source-read qualifications.
+
+The complete [timer operation](THPS3-AUDIO-TIMER.md) is now available through
+the same restored program and strict CLI `timer` inputs. It retains actual
+mapping separately from explicit FF8B, consumes both STAT loops exactly, and
+returns all27/28 active bus writes with checked global ordinals and untimed
+source EI/RETI boundaries. All1,413 retained native timer scopes and25 source
+cases are in the new production golden. The coordinated52-fact suite passes,
+including ten new timer facts and21 existing audio regressions. Ten actual
+exports and seven rejection cases pass with1,832 bus writes,322 STAT reads and
+16 interrupt actions compared against original instructions. Previous wave
+helper/export behavior remains intact. Native invocation timing, channel3
+internal playback state and the APU/renderer work remain separate.
