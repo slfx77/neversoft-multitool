@@ -6,6 +6,8 @@ namespace NeversoftMultitool.Core.Formats.Texture.Ngc;
 /// </summary>
 internal static class NgcTexRgba8Decoder
 {
+    internal static int LevelBytes(int width, int height) => checked(((width + 3) / 4) * ((height + 3) / 4) * 64);
+
     public static byte[] DecodeToRgba(ReadOnlySpan<byte> data, int width, int height)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
