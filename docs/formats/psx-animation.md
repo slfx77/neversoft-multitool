@@ -571,6 +571,118 @@ Not drawn as the game draws it yet: the shrink on in-between frames of tweened 0
 part's length in bruce clip 2), which needs matrix keys the model document does not have.
 
 
+## Confirmed: which light rig draws each character (PS1)
+
+Read from the executables and every `CD/*.bin` overlay on December 8, 2026. Light values are
+listed in memory order, which is what `PsxEngineLight` takes: light-matrix rows (one per light),
+colour-matrix rows (one per channel R, G, B; one column per light) and the back colour; 4096 is
+1.0. Overlays are linked at address 0, so a store of an overlay table forms a small address and
+a store of an executable table forms a full one. A scan of the executable alone misses both.
+
+### Spider-Man (2000-9-1 final, SLUS_008.75)
+
+The light field is item `+0x38`. The item renderer `0x80076480` loads it at `0x80076B50`,
+`0x80076C7C` (light matrix) and `0x80076CAC` (colour matrix `+0x14`, back colour `+0x28`).
+Item flags `0x80` light every face; `0x80 | 0x400` (`0x480`) also makes every face use its
+corner normals (face mask `0xFFFF000C`, `0x80076664`); `0x80` alone uses the face normal (mask
+`0xFFF70004`). Without `0x80` only faces with bit `0x4` are lit.
+
+Every store of a light table into `+0x38`, executable and overlays together:
+
+| Rig | Address | Stored by | Light rows | Colour rows | Back |
+|---|---|---|---|---|---|
+| Default item light | EXE `0x800A6214` | CItem ctor `0x80058D90` | (0,4096,0) (0,-4096,0) (0,0,4096) | (4096,2304,2048) (2048,3328,2048) (512,4096,2048) | 512 |
+| Player | EXE `0x80098F1C` | player ctor `0x80048214` | (-2430,-2228,-2430) (2509,-2896,1447) (-648,-3711,-1607) | (3200,1040,2048) (2720,1600,1920) (2400,2560,2048) | 1800,1800,1440 |
+| Boss | EXE `0x80098E00` and overlay copies | jonah, carnage, docock, lizard, mj, scorpion, spclone, submarin, superock, torch, venom | as player | as player | 1200,1200,960 |
+| Mysterio | mysterio.bin `0x6FDC` | `0x3820`, `0x3930` | as player | as player | 1800,1800,1440 |
+| Rhino | EXE `0x80098E40` | rhino.bin `0x15C`, `0x1F4` | as player | (4800,1560,3072) (4080,2400,2880) (3600,3840,3072) | 1800,1800,1440 |
+| Black Cat | blackcat.bin `0x18D4` | `0x158`, `0x220` | (-2047,-2896,-2047) (0,0,4096) (0,0,-4096) | (1520,2000,1840) (1440,1920,1760) (1440,1920,1760) | 1760,1600,1600 |
+
+The boss rig is one 52-byte value, byte-identical at EXE `0x80098E00`, carnage.bin `0x6CD4`,
+docock.bin `0x54AC`, lizard.bin `0x380`, mj.bin `0x3A0`, scorpion.bin `0x8BFC`, spclone.bin
+`0x1748`, submarin.bin `0x35C`, superock.bin `0x556C`, torch.bin `0x18D8` and venom.bin `0x9114`.
+
+**Owners.** Each boss overlay constructor calls the base `0x80039E6C`
+(→ `0x80059680` → `0x800590C8` → CItem `0x80058D60`, which stores the default light), loads its
+model with `InitItem` `0x8005904C`, stores its rig into `+0x38`, its type into `+0x34` and sets
+flags `0x480`: blackcat/bc2 (319), carnage (314), docock (308), jameson/jjjj (316, jonah.bin),
+lizard (326), mj (303), mysterio (311), rhino (307), scorpion (310), mariner (submarin.bin),
+superock (309), torch (328), venom/venom2 (313), and the Spider-Man clone (spclone.bin, 327).
+The player `0x80047DF8` takes the player rig, flags `0x480`, model `spidey`, type 50.
+The crowd overlays never store a light or flag `0x80`, so their figures keep the default light
+and only bit-`0x4` faces are lit: thug.bin (thug, henchman, henchngt), cop.bin (police, swat),
+hostage.bin (hostage, hostagef), chopper.bin, lizman.bin (lizman, lizman2), simby.bin
+(symbi_02, sym_dark, sym_gen, sym_base, fire), turret.bin, and mysterio.bin's softeyes and
+softspot. brock, captain, daredevl, jjviewer, mjviewer, mystview, ock_suit, parker and punisher
+are made only by the character viewer; control only by the front end (shell `0x196C0`, flags
+`0x482`).
+
+**The player rig changes at run time.** `0x80048808` moves a brightness `b` (player `+0x574`)
+toward a target and rewrites the table's colour matrix and back colour as the stored values
+times `b/256` (`0x80048880`–`0x800489C4`); directions never change. The target is 256, or 160
+while the player stands on a face whose `+0xE` has bit `0x80` (`0x80036554`, `0x80037088`).
+The stored bytes are the `b = 256` state.
+
+**Character viewer** (shell.bin `0x5300`–`0x5820`). The face walk gives the item shell
+`0x19834` and flags `0x480` when some face has bit `0x4`. A switch on the type then stores a
+light whatever the faces: 50 → `0x198D0`, 700 → `0x19A3C`, 319 → `0x19904`, 701 → `0x199D4`,
+303 and 719 → `0x19AD8`, 704 → `0x1989C`, 703 → `0x19868`, 307 → `0x1996C`, 314 → `0x199A0`,
+310 → `0x19BF4` (the boss rig), 308 → `0x19B0C`, 309 → `0x19A08`. Every other type keeps
+`0x19834`. A figure without a bit-`0x4` face never gets flag `0x80`, so it is drawn unlit.
+
+### Tony Hawk's Pro Skater (1999-8-22 final, 1999-1-4 prototype)
+
+The light field is `+0x3C`. In the final, the skater constructor `0x80041E5C` ends by storing
+`0x800A8118` (`0x80042370`): light rows (0,4096,0) (0,-4096,0) (0,0,4096), colour rows
+(640,2944,320) ×3, back 2176. The colours match THPS2's `Skater_DefaultLight`, but light 3
+points +Z, not (-3857,0,1380). Both in-game creators (`0x80025A88`, `0x80025CD0`) keep it. The
+credits skater (`0x800506D0`) gets `0x800BE3F8`, THPS2's `Skater_CreditLight` byte for byte.
+The other front-end skaters (`0x8005622C`, `0x8005933C`) get `0x800BE444`: rows as above,
+colour rows (0,2944,0) ×3, back 3136. In the prototype the skater constructor `0x80032E14`
+replaces the item light `0x8008AC5C` with `0x8006F8FC` (`0x800331EC`), which has the same values
+as `0x800BE444`. Every prototype skater, in game and front end, uses it. The taxi keeps the
+item light. No code writes into any of these tables.
+
+### Apocalypse (1998-10-13, SLUS_003.73)
+
+There is no light per item. The item walk calls the item's virtual at vtable `+0x2C` when
+flags `& 0x80` (`0x8007EE28`–`0x8007EE48`), right before the draw. The draw loads the global
+light and runs NCCS only for such items (`0x8007F4EC`, `0x8007F6D4`). The base slot is empty
+(`0x8006399C`). Flag `0x80` is set only for Bruce (`0x8005C654`, method `0x8005CF0C`) and The
+Beast (`0x80040A30`, method `0x80042038`), so every other super is drawn unlit. Neither method
+writes constants:
+
+- **Bruce:** light 1 points up with grey `min(item +0x23, 64)·16`, or comes from a light-source
+  object (its colour ·16, horizontal direction). Light 2 points down with the item RGB `+0x20`
+  ·16, normalised by `+0x23`. Light 3 lies along the camera yaw (table `0x8010863C`) with light
+  2's colour. The back colour is 64.
+- **The Beast:** up (2048,2048,2048). Down is a random orange, R `Rnd(256)·16`, G
+  `Rnd(R/32)·16`, re-drawn on every call. Light 3 comes from an attached object or is
+  (2560,1024,0). The back colour is 64.
+
+### Spider-Man 2: Enter Electro (2001-8-15 PAL, 2001-9-28 Rev1)
+
+The code is not the Spider-Man final's:
+
+- **Player.** The player copies `0x800A0638` (Rev1 `0x800A043C`) to a working table and points
+  `+0x38` at it (`0x8004FCAC`). Light 3 is zero there. Brightness scales it as in Spider-Man.
+  Script opcode 231 replaces its light 1 and light 2 colours and its back colour.
+- **Characters.** The common base constructor `0x800405A0` gives each character a private copy
+  of a shared rig (`0x800A59D4`, filled from `0x800A016C`). Script opcode 232 can rewrite the
+  shared rig. thug.bin, xmen.bin and sentry.bin then copy per-model tables into the private
+  copy; sandman2, selectro, specweb, terminal and the EXE (`0x80012EF0`) animate it.
+- **Character viewer.** The viewer copies the record of `charlite.dat` that bears the model's
+  name (exact, case-insensitive match) into the item's light (shell `0x10C`, called at
+  `0x37D0`). A figure without a record gets the default light values.
+
+### Not established
+
+- Spider-Man: the owner of symbiote.psx (no code names it).
+- Apocalypse: the item RGB Bruce carries, the light-source objects of each level, and how a
+  non-`0x80` super's bit-`0x4` faces are drawn.
+- Spider-Man 2: the values of script opcodes 231 and 232 in each level, and the animated
+  overlay rigs over time.
+
 ## Confirmed: scales
 
 - **Rotation**: PSY-Q angle units, low 12 bits = 360°. The decompiled
