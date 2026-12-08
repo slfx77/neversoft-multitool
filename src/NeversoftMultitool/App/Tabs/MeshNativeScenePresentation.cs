@@ -9,6 +9,8 @@ using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using SceneAnimationTimeline = Slfx77.Multitool.Core.Models.SceneAnimationTimeline;
 using SceneAnimationTimelineClip = Slfx77.Multitool.Core.Models.SceneAnimationTimelineClip;
 using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
+using ScenePoseBounds = Slfx77.Multitool.Core.Models.ScenePoseBounds;
+using ScenePoseEvaluator = Slfx77.Multitool.Core.Models.ScenePoseEvaluator;
 
 namespace NeversoftMultitool;
 
@@ -34,6 +36,20 @@ internal static class MeshNativeScenePresentation
             MeshGuiRenderPolicy.GetOpeningSkaterCamera(scene, token, gbaPortrait, out var bodyBounds) is { } camera)
         {
             return result with { OpeningSkaterCamera = camera, OpeningSkaterBounds = bodyBounds };
+        }
+
+        // A playing PS1 character opens framed on the first frame of its clip, which can lie far from the stored
+        // layout of its parts (Doctor Octopus's clips lift him well above it).
+        if (result is { OpeningSkaterBounds: null, HasPsxAnimatedCharacter: true, SharedScene: { Animations.Count: > 0 } clip })
+        {
+            var evaluator = ScenePoseEvaluator.CreateRetainingSourceGeometry(clip, cancellationToken: token);
+            var pose = evaluator.CreateWorkspace(clip.DefaultSceneIndex, 256L * 1024 * 1024, token,
+                maximumAnimationLayers: 1);
+            evaluator.EvaluateClip(pose, 0, 0, token);
+            if (ScenePoseBounds.Measure(pose, token) is { } posed)
+            {
+                return result with { OpeningSkaterBounds = posed };
+            }
         }
 
         return result;
