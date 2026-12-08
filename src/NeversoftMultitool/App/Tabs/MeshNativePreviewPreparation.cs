@@ -252,12 +252,12 @@ internal static class MeshNativePreviewPreparation
                 return skater;
             }
         }
-        // One picture of any other PS1 character shows it at rest, or posed by the clip it stands in when the parse gave
-        // it one; the Models viewer keeps its animated presentation.
-        else if (stillFrame && !skaterPngOnly && PsxCharacterPreview.IsCandidate(entry) &&
+        // Any other PS1 character shows at rest, or posed by the clip it stands in when the parse gave it one, both in
+        // one picture and in the viewer; a clip chosen in the Animations panel plays through its own preparation.
+        else if (!skaterPngOnly && PsxCharacterPreview.IsCandidate(entry) &&
             MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } characterIdentity)
         {
-            var character = PsxCharacterPreview.PrepareRest(document, characterIdentity, entry,
+            var character = PsxCharacterPreview.PrepareRest(document, characterIdentity, entry, stillFrame,
                 out unsupportedReason, cancellationToken);
             if (character is not null)
             {
