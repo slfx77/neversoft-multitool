@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
+using Slfx77.Multitool.Core.Models;
 using NativeScene = NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.XbxScene;
@@ -68,12 +69,23 @@ public sealed class ProvingGroundPs3SkinTests(TestPaths paths)
             var alpha = Assert.Single(material.NativeMetadata.OfType<NextGenSkinAlphaMetadata>());
             Assert.Equal("pg_ps3_hair_alpha", alpha.Kind);
             Assert.Equal(threshold, alpha.CutoffByte);
+            Assert.Equal(1f, alpha.OriginalDiffuseAlpha);
             Assert.True(alpha.AlphaTestEnabled);
             Assert.True(material.DoubleSided);
             Assert.Equal(expectedMode, material.AlphaMode);
             Assert.Equal(scene.Materials[index].Passes[0].ColorW, material.BaseColor.W);
-            Assert.Equal(threshold / 255f, preview.Materials[index].AlphaCutoff);
-            Assert.Equal((Slfx77.Multitool.Core.Models.SceneAlphaMode)expectedMode, preview.Materials[index].AlphaMode);
+            var prepared = preview.Materials[index];
+            var raw = threshold / 255f;
+            Assert.Equal(raw, material.AlphaCutoff);
+            Assert.Equal(MathF.BitIncrement(raw), prepared.AlphaCutoff);
+            Assert.True(raw < prepared.AlphaCutoff);
+            Assert.Equal((SceneAlphaMode)expectedMode, prepared.AlphaMode);
+            Assert.Equal(expectedMode == ModelAlphaMode.Mask ? SceneMaskEdge.Exact : SceneMaskEdge.Smoothed, prepared.MaskEdge);
+            Assert.Equal(expectedMode == ModelAlphaMode.Blend ? prepared.AlphaCutoff : (float?)null, prepared.BlendAlphaCutoff);
+            var sourceState = NativeRenderMetadataJson.ToDictionary(alpha);
+            Assert.Equal("greater", sourceState["alphaComparison"]);
+            Assert.Equal("less_equal", sourceState["depthCompare"]);
+            Assert.True(Assert.IsType<bool>(sourceState["depthWrite"]));
             Assert.All(document.Meshes.SelectMany(m => m.Primitives).Where(p => p.MaterialIndex == index)
                 .SelectMany(p => p.Vertices), vertex => Assert.Equal(1f, vertex.Color.W));
         }

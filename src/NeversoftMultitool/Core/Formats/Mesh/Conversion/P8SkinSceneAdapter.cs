@@ -94,7 +94,12 @@ internal static class P8SkinSceneAdapter
             extras = JsonSerializer.Serialize(alpha.ToDictionary(), NativeRenderMetadataJsonContext.Default.NativeMetadata);
             // The original PS3 SkinShader uses an inclusive hardware alpha test.
             exactTest = alpha.Profile == XbxNativeSkinProfile.LaterPs3 && alpha.AlphaTestEnabled;
-            if (alpha is { Profile: XbxNativeSkinProfile.LaterXen, AlphaTestEnabled: true, CutoffByte: > 0 and < 255 })
+            if (alpha.ProvingGroundPreviewCutoff is { } ps3Cutoff)
+            {
+                cutoff = ps3Cutoff;
+                exactTest = true;
+            }
+            else if (alpha is { Profile: XbxNativeSkinProfile.LaterXen, AlphaTestEnabled: true, CutoffByte: > 0 and < 255 })
             {
                 // Project 8 Xbox 360 uses GREATER and computes the reference by multiplying by float32 1/255.
                 // The stock inclusive test starts at the next representable alpha.
