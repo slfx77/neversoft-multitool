@@ -14,7 +14,7 @@ public sealed class FilesTextTests
     /// <summary>The keys the Files view's GUI code and XAML use, which the GUI-free test build cannot list itself.</summary>
     private static readonly string[] ViewKeys =
     [
-        "Explore.Files", "Files.Status.Count", "Files.Status.Filtered", "Files.Status.Listing",
+        "Files.Status.Count", "Files.Status.Filtered", "Files.Status.Listing",
         "Files.Status.ListFailed", "Files.Status.PreviewFailed", "Files.Status.SettingsFailed",
         "Files.Status.Opening", "Files.Status.OpenFailed", "Files.Reason.NotArchive", "Files.Reason.DiscImage",
         "Files.Placeholder.Level", "Files.Placeholder.Item", "Files.Placeholder.None", "Files.Panel.Details",
@@ -44,7 +44,13 @@ public sealed class FilesTextTests
         "Files.Display.VisibilitySection.LevelAreas", "Files.Display.VisibilitySection.Props",
         "Files.Display.VisibilitySection.AlternateGeometry", "Files.Display.VisibilitySection.MenuModels",
         "Files.Display.VisibilitySection.HiddenParts", "Files.Display.VisibilitySection.Other",
-        "Models.Skeleton.NotExactThawXen", "Models.Skeleton.NotExactLaterXen", "Models.Skeleton.NotExactLaterPs3"
+        "Models.Skeleton.NotExactThawXen", "Models.Skeleton.NotExactLaterXen", "Models.Skeleton.NotExactLaterPs3",
+        // Step N3a: the Extraction settings page with the Textures section, and the tree's Expand all and Collapse all.
+        "Files.Panel.Extraction", "Files.Extract.Help", "Files.Extract.NoTextures", "Files.Extract.ImageNamesOverlap",
+        "Explore.Textures", "UI.CreateSubdirectories", "UI.IncludeDDS", "UI.IncludeMipAtlas", "UI.Extract", "UI.Cancel",
+        "UI.ExpandAll.a3e586be", "UI.CollapseAll.25f7b372", "Progress.TextureExtracting",
+        "Status.TextureExtractionFailed", "Status.TextureExtractionCancelling", "Status.TextureExtractionCancelled",
+        "Status.TextureExtractionCompleted"
     ];
 
     private static readonly IStringCatalog English = ExploreStrings.Create(CultureInfo.GetCultureInfo("en-US"));
@@ -146,7 +152,9 @@ public sealed class FilesTextTests
         Assert.Equal("Listing Sample...", English.Format("Files.Status.Listing", "Sample"));
         Assert.Equal("Ps1: 3 items", English.Format("Files.Placeholder.Level", "Ps1", 3));
         Assert.Equal("bits.psx: Model", English.Format("Files.Placeholder.Item", "bits.psx", "Model"));
-        Assert.Equal("Files", English.GetString("Explore.Files"));
+        Assert.Equal("CD holds no listed texture files to extract.", English.Format("Files.Extract.NoTextures", "CD"));
+        Assert.Equal("Processed 3 file(s), 1 failed, in 0.50s",
+            English.Format("Status.TextureExtractionCompleted", 3, 1, 0.5));
     }
 
     /// <summary>Opening an archive names it, then the nested archive being opened; a failed open says why.</summary>

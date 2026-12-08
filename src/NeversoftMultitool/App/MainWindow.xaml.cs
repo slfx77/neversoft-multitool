@@ -166,6 +166,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         AudioConverterTabContent.ConfigureThumbnailCache(_thumbnailCache);
         VideoConverterTabContent.ConfigureMediaDecoders(_mediaDecoders);
         TextureTabContent.ConfigureThumbnailCache(_thumbnailCache);
+        FilesTabContent.ConfigureThumbnailCache(_thumbnailCache);
         RleBitmapTabContent.ConfigureThumbnailCache(_thumbnailCache);
         VideoConverterTabContent.ConfigureThumbnailCache(_thumbnailCache);
         _exploreWorkspace = new ExploreWorkspace(this, NativeContentGrid, _thumbnailCache, new Dictionary<string, ExploreView>

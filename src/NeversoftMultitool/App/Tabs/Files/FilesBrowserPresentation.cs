@@ -31,7 +31,7 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
     private readonly FilesSortHeader _sort;
     private readonly Grid _tableHost;
     private readonly BrowserFilterToolbar _toolbar;
-    private readonly BrowserTypeFilterControl _typeFilters = new();
+    private readonly BrowserTypeFilterControl _typeFilters;
     private readonly BrowseTypeChoices _types = new();
     private Task? _disposal;
     private bool _disposed;
@@ -50,16 +50,18 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
     /// <summary>Connects the column's controls; nothing is listed until a level is shown.</summary>
     /// <param name="gallery">The Files gallery.</param>
     /// <param name="toolbar">The Files toolbar.</param>
+    /// <param name="typeFilters">The type filter, first in the toolbar's Filters flyout (BMT's flyout).</param>
     /// <param name="tableHost">The table host around the gallery.</param>
     /// <param name="status">The item count line.</param>
     /// <param name="folderColumn">The Folder column, shown only while subfolder files are listed.</param>
     /// <param name="sort">The column headers as sort buttons; disposed with this column.</param>
     /// <param name="thumbnails">The tile pictures, connected to this column's rows; their owner retires them.</param>
-    internal FilesBrowserPresentation(ThumbnailGallery gallery, BrowserFilterToolbar toolbar, Grid tableHost,
-        TextBlock status, FilesFolderColumn folderColumn, FilesSortHeader sort, FilesThumbnails thumbnails)
+    internal FilesBrowserPresentation(ThumbnailGallery gallery, BrowserFilterToolbar toolbar, BrowserTypeFilterControl typeFilters,
+        Grid tableHost, TextBlock status, FilesFolderColumn folderColumn, FilesSortHeader sort, FilesThumbnails thumbnails)
     {
         _gallery = gallery;
         _toolbar = toolbar;
+        _typeFilters = typeFilters;
         _tableHost = tableHost;
         _count = new FilesCountLine(status);
         _folderColumn = folderColumn;
@@ -78,7 +80,6 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         gallery.ItemActivated += OnItemActivated;
         toolbar.SearchChanged += OnSearchChanged;
         toolbar.SettingsFailed += OnSettingsFailed;
-        toolbar.Filters = _typeFilters;
         _types.Selection.Changed += OnSearchChanged;
         sort.Changed += OnSortChanged;
     }
@@ -476,7 +477,6 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         {
             Clear();
             _sort.Dispose();
-            _toolbar.Filters = null;
             _typeFilters.Dispose();
             FileTableBehavior.SetIsEnabled(_tableHost, false);
             Slfx77.Multitool.WinUI.Tables.FileTableBehavior.SetHeader(_tableHost, null);

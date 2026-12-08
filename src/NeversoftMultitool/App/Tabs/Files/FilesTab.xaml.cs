@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Browse;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Workflows;
@@ -14,10 +15,10 @@ namespace NeversoftMultitool;
 ///     Explore &gt; Assets on BMT's columns (Shared AssetBrowserLayout): the opened source's own tree
 ///     (<see cref="FilesTreeColumn" />) with Up one level, the gallery with search, the type filter, list and thumbnail
 ///     modes and Include subfolders, and the preview with the picture and 3D surfaces, Contents, Details and Display in
-///     a Properties expander under the picture, and the Render rail page (<see cref="FilesViewer" />). A texture
-///     container (a PSX) or an archive opens to its entries, in the tree and in the gallery, and a PSX tile is its
-///     model's isometric picture. The work is in the collaborators; this view connects them to Explore's source and to
-///     each other.
+///     a Properties expander under the picture, and the Render rail page (<see cref="FilesViewer" />), and the
+///     Extraction settings rail page (<see cref="FilesExtractionPane" />). A texture container (a PSX) or an archive
+///     opens to its entries, in the tree and in the gallery, and a PSX tile is its model's isometric picture. The work
+///     is in the collaborators; this view connects them to Explore's source and to each other.
 /// </summary>
 public sealed partial class FilesTab : UserControl, IAsyncDisposable
 {
@@ -41,6 +42,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     private LocalizationController? _localization;
     private Task? _reset;
     private long _revision;
+    private ApplicationThumbnailCache? _thumbnailCache;
     private BrowseTree? _tree;
 
     /// <summary>Creates the view and its collaborators; nothing is listed until Explore loads a source.</summary>
@@ -56,7 +58,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
             new FilesThumbnailLane(FilesThumbnailLanes.Pictures,
                 tree => new FilesPictureProducer(tree, _textureRows, _bitmapRows))
         ]);
-        _browser = new FilesBrowserPresentation(FilesGallery, FilesToolbar, FilesTableHost, FilesStatus,
+        _browser = new FilesBrowserPresentation(FilesGallery, FilesToolbar, FilesTypeFilter, FilesTableHost, FilesStatus,
             new FilesFolderColumn(FilesFolderColumnDefinition, FilesFolderHeader),
             new FilesSortHeader(FilesNameHeader, FilesTypeHeader, FilesSizeHeader, FilesFolderHeader), _thumbnails);
         _navigation = new FilesNavigation(FilesIncludeSubfolders);
@@ -64,7 +66,11 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
             new FilesPreviewMode(FilesPreviewModeBar, FilesPreviewModePreview, FilesPreviewModeContents));
         _activation = new FilesActivation(_navigation, _browser, _preview, _reports, () => _tree,
             node => ReferenceEquals(_focused, node));
-        _treeColumn = new FilesTreeColumn(FilesTree, _navigation, _browser, _activation, ShowLevelPreviewAsync);
+        _treeColumn = new FilesTreeColumn(FilesTree, _navigation, _browser, _activation, ShowLevelPreviewAsync,
+            FilesTreeExpandAll, FilesTreeCollapseAll);
+        FilesExtraction.Configure(_textureRows, ExtractionTarget);
+        FilesThumbnailCache.Failed += static (_, error) =>
+            System.Diagnostics.Trace.TraceError("Files thumbnail cache could not be cleared: {0}", error);
         _preview.AddSurface(FilesImage);
         _preview.AddSurface(FilesModel);
         _viewer = new FilesViewer(this, FilesModel, FilesDisplay, FilesRender,
@@ -91,7 +97,12 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     {
         _reports.Configure(status);
         _viewer.ConfigureStatus(status);
+        FilesExtraction.ConfigureStatus(status);
     }
+
+    /// <summary>Shares the window's thumbnail cache with Clear thumbnail cache in the Filters flyout, as BMT's has it.</summary>
+    /// <param name="cache">The window's cache.</param>
+    internal void ConfigureThumbnailCache(ApplicationThumbnailCache cache) => _thumbnailCache = cache;
 
     /// <summary>The 3D preview, its tab and its page; MainWindow gives it the window's graphics and retires them through it.</summary>
     internal FilesViewer Viewer => _viewer;
@@ -117,6 +128,11 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         _preview.Initialize(localization);
         FilesImage.Initialize(localization);
         _viewer.Initialize(localization);
+        if (_thumbnailCache is { } cache)
+        {
+            FilesThumbnailCache.Initialize(cache, localization, "Files.ThumbnailCache.Clear");
+        }
+
         var include = await _browser.InitializeAsync(localization);
         if (_disposed)
         {
@@ -140,7 +156,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     /// <param name="path">The folder path, also the source's name.</param>
     /// <param name="snapshot">The window's leased source generation.</param>
     /// <returns>Completion after the root level is shown.</returns>
-    internal Task LoadExploreFolderAsync(string path, BrowserSnapshot? snapshot) => LoadAsync(snapshot, false);
+    internal Task LoadExploreFolderAsync(string path, BrowserSnapshot? snapshot) => LoadAsync(path, snapshot, false);
 
     /// <summary>Path-only dispatch is not used: Files reads the window's leased source.</summary>
     /// <param name="path">The archive path.</param>
@@ -151,7 +167,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     /// <param name="path">The archive path.</param>
     /// <param name="snapshot">The window's leased source generation.</param>
     /// <returns>Completion after the root level is shown.</returns>
-    internal Task LoadExploreArchiveAsync(string path, BrowserSnapshot? snapshot) => LoadAsync(snapshot, true);
+    internal Task LoadExploreArchiveAsync(string path, BrowserSnapshot? snapshot) => LoadAsync(path, snapshot, true);
 
     /// <summary>Stops listing and previewing the old source before Explore replaces it.</summary>
     /// <returns>Completion after the preview's reader is retired; concurrent calls share one reset.</returns>
@@ -177,10 +193,11 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         TextureTabTextureOperations.IsTextureFile(fileName) ? BrowseMedia.Texture : BrowseMedia.None;
 
     /// <summary>Lists a source on a worker, then shows its root; a raw file source selects its one entry.</summary>
+    /// <param name="path">The opened folder, archive or file; its folder is the extraction output until one is chosen.</param>
     /// <param name="snapshot">The source generation.</param>
     /// <param name="archive">Whether the source is an archive or single file.</param>
     /// <returns>Completion after the root is shown, or after a newer source replaced this one.</returns>
-    private async Task LoadAsync(BrowserSnapshot? snapshot, bool archive)
+    private async Task LoadAsync(string path, BrowserSnapshot? snapshot, bool archive)
     {
         if (_disposed || snapshot is null)
         {
@@ -234,6 +251,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         }
 
         _tree = tree;
+        FilesExtraction.ShowSource(archive ? Path.GetDirectoryName(path) : path);
         _navigation.Attach(tree);
         _treeColumn.Bind(tree, archive);
         _thumbnails.Attach(tree);
@@ -276,6 +294,8 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         _navigation.Detach();
         _treeColumn.Unbind();
         var cleanup = new FilesCleanup();
+        // A running export keeps its leases, so the tree retires after it.
+        await cleanup.RunAsync(FilesExtraction.ResetAsync);
         cleanup.Run(_browser.Clear);
         await cleanup.RunAsync(_preview.ClearAsync);
         // Pictures release their leases before the tree retires its scopes, and the model rows their loose files.
@@ -414,6 +434,14 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         }
     }
 
+    /// <summary>
+    ///     What Extract exports: the node the preview shows (a gallery row or a file picked in the tree), or the level
+    ///     the gallery lists when nothing is selected.
+    /// </summary>
+    /// <returns>The tree and the node, or null without a tree.</returns>
+    private (BrowseTree Tree, BrowseNode Node)? ExtractionTarget() =>
+        !_disposed && _tree is { } tree && (_focused ?? _navigation.Current) is { } node ? (tree, node) : null;
+
     /// <summary>Draws a bitmap's tile again after the preview decoded it at another width.</summary>
     /// <param name="sender">The picture surface.</param>
     /// <param name="node">The bitmap's node.</param>
@@ -434,7 +462,10 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     private async Task DisposeCoreAsync()
     {
         var cleanup = new FilesCleanup();
+        // Cancels a running export first, so its leases do not hold the tree's retirement.
+        var extraction = FilesExtraction.DisposeAsync();
         await cleanup.RunAsync(ResetExploreAsync);
+        await cleanup.RunAsync(() => extraction.AsTask());
         _disposed = true;
         _reports.Stop();
         _browser.FocusChanged -= OnFocusChanged;
@@ -453,6 +484,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         UnregisterPropertyChangedCallback(VisibilityProperty, _visibilityCallback);
         await cleanup.RunAsync(() => _preview.DisposeAsync().AsTask());
         cleanup.Run(FilesImage.Dispose);
+        await cleanup.RunAsync(() => FilesThumbnailCache.DisposeAsync().AsTask());
         await cleanup.RunAsync(() => _browser.DisposeAsync().AsTask());
         await cleanup.RunAsync(() => _thumbnails.DisposeAsync().AsTask());
         await cleanup.RunAsync(() => _viewer.DisposeAsync().AsTask());
