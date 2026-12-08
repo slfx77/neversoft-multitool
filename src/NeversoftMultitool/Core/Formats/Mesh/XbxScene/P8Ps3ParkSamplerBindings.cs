@@ -20,6 +20,10 @@ internal static class P8Ps3ParkSamplerBindings
     private const uint NormalMapTerrain3 = 0x52F1394B;
     private const uint NormalMapTerrain4 = 0xE0D1E55B;
     private const uint NormalMapSeparateChannels = 0x43A2DD72;
+    private const uint NormalMapPropSeparateChannels = 0x26F5778B;
+    private const uint NormalMapProp4 = 0x9924AC78;
+    private const uint NormalMapRoad3 = 0xF465AF9C;
+    private const uint EnvironmentMap = 0x9A2DAAE0;
     private const uint VertexColorOnly = 0xA61354DB;
     internal const uint Wibbler = 0x0FC2292C;
 
@@ -50,12 +54,16 @@ internal static class P8Ps3ParkSamplerBindings
         new Dictionary<(uint, uint), IReadOnlyList<string>>
         {
             [(Decal, 1)] = Slots(Pass0Diffuse),
+            [(NormalMapPropSeparateChannels, 6)] = Slots(TopSampler),
             [(DiffuseSpecTerrain3, 2)] =
                 Slots(Pass0Diffuse, Pass0Spec, Pass1Diffuse, Pass1Spec, Pass1Mask, AmbientMap, ShadowMap),
             [(DiffuseSpecTerrain3, 7)] = Slots(Pass0Diffuse, Pass0Spec, Pass2Diffuse, Pass2Mask, AmbientMap, ShadowMap),
             [(DiffuseSpecTerrain3, 8)] = Slots(Pass0Diffuse, Pass0Spec, AmbientMap, ShadowMap),
             [(DiffuseSpecTerrain3, 11)] =
                 Slots(Pass0Diffuse, Pass0Spec, Pass1Diffuse, Pass1Spec, Pass1Mask, Pass2Diffuse, Pass2Mask, AmbientMap, ShadowMap),
+            [(DiffuseSpecTerrain3, 14)] =
+                Slots(Pass0Diffuse, Pass0Spec, Pass1Diffuse, Pass1Spec, Pass1Mask, AmbientMap, ShadowMap),
+            [(DiffuseSpecTerrain3, 15)] = Slots(Pass0Diffuse, Pass0Spec, AmbientMap, ShadowMap),
             [(DiffuseTerrain3, 2)] = Slots(Pass0Diffuse, Pass1Diffuse, Pass1Mask, AmbientMap, ShadowMap),
             [(DiffuseTerrain3, 4)] = Slots(Pass1Diffuse, Pass1Mask, Pass2Diffuse, Pass2Mask, AmbientMap, ShadowMap),
             [(DiffuseTerrain3, 7)] = Slots(Pass0Diffuse, Pass2Diffuse, Pass2Mask, AmbientMap, ShadowMap),
@@ -88,6 +96,8 @@ internal static class P8Ps3ParkSamplerBindings
             [(NormalMapTerrain3, 1)] = Slots(Pass1Diffuse, Pass1Normal, Pass1Spec, Pass1Mask, AmbientMap, ShadowMap),
             [(NormalMapTerrain3, 2)] =
                 Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, Pass1Diffuse, Pass1Normal, Pass1Spec, Pass1Mask, AmbientMap, ShadowMap),
+            [(NormalMapTerrain3, 3)] =
+                Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, Pass2Diffuse, Pass2Mask, AmbientMap, ShadowMap),
             [(NormalMapTerrain3, 4)] =
                 Slots(Pass1Diffuse, Pass1Normal, Pass1Spec, Pass1Mask, Pass2Diffuse, Pass2Mask, AmbientMap, ShadowMap),
             [(NormalMapTerrain3, 7)] =
@@ -119,6 +129,24 @@ internal static class P8Ps3ParkSamplerBindings
             [(NormalMapTerrain4, 14)] = Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, AmbientMap, ShadowMap),
             [(NormalMapTerrain4, 15)] =
                 Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, Pass1Diffuse, Pass1Mask, AmbientMap, ShadowMap),
+            [(NormalMapTerrain4, 16)] =
+                Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, Pass2Diffuse, Pass2Mask, AmbientMap, ShadowMap),
+            [(NormalMapProp4, 2)] =
+                Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, Pass1Diffuse, Pass1Mask, Pass2Diffuse, Pass2Mask),
+            [(NormalMapProp4, 3)] = Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, Pass1Diffuse, Pass1Mask,
+                Pass2Diffuse, Pass2Mask, Pass3Diffuse, Pass3Mask),
+            [(NormalMapProp4, 4)] =
+                Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, Pass1Diffuse, Pass1Mask, Pass3Diffuse, Pass3Mask),
+            [(NormalMapProp4, 5)] = Slots(Pass0Diffuse, Pass0Normal, Pass0Spec),
+            [(NormalMapProp4, 7)] = Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, Pass2Diffuse, Pass2Mask),
+            [(NormalMapProp4, 8)] = Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, Pass1Diffuse, Pass1Mask),
+            [(NormalMapRoad3, 2)] =
+                Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, Pass1Diffuse, Pass1Normal, Pass1Spec, Pass1Mask, AmbientMap, ShadowMap),
+            [(NormalMapRoad3, 11)] = Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, Pass1Diffuse, Pass1Normal, Pass1Spec,
+                Pass1Mask, Pass2Diffuse, Pass2Mask, AmbientMap, ShadowMap),
+            [(EnvironmentMap, 3)] = Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, Pass0Cube, AmbientMap, ShadowMap),
+            [(EnvironmentMap, 4)] =
+                Slots(Pass0Diffuse, Pass0Normal, Pass0Spec, Pass0Cube, Pass2Diffuse, Pass2Mask, AmbientMap, ShadowMap),
             [(NormalMapSeparateChannels, 1)] = Slots(NormalSampler, TopSampler, SpecularSampler, AmbientMap, ShadowMap),
             [(NormalMapSeparateChannels, 2)] = Slots(TopSampler, AmbientMap, ShadowMap),
             [(NormalMapSeparateChannels, 3)] = Slots(NormalSampler, TopSampler, AmbientMap, ShadowMap),
@@ -150,25 +178,41 @@ internal static class P8Ps3ParkSamplerBindings
 
     /// <summary>The authored pixel factor applied to the primary diffuse sample.</summary>
     internal static Vector4? Pass0Color(NextGenPs3MaterialInfo inputs) =>
-        Pass0ColorParameter(inputs) is null ? null : inputs.PixelProperties[0];
+        Pass0ColorBinding(inputs) is { } binding ? inputs.PixelProperties[binding.Vector] : null;
 
-    internal static string? Pass0ColorParameter(NextGenPs3MaterialInfo inputs)
+    internal static string? Pass0ColorParameter(NextGenPs3MaterialInfo inputs) => Pass0ColorBinding(inputs)?.Name;
+
+    private static (string Name, int Vector)? Pass0ColorBinding(NextGenPs3MaterialInfo inputs)
     {
-        if (inputs.DiffuseTextureIndex != 0 || inputs.PixelProperties is not [var color] ||
-            color.X is not (>= 0 and <= 1) || color.Y is not (>= 0 and <= 1) ||
-            color.Z is not (>= 0 and <= 1) || color.W is not (>= 0 and <= 1))
+        if (inputs.DiffuseTextureIndex != 0)
         {
             return null;
         }
 
-        // Both single-layer terrain programs multiply the diffuse by pixel vector 0 before lighting.
-        // Nonunit terrain alpha stays in the original property block until coverage is resolved.
-        return (inputs.ShaderChecksum, inputs.RenderState[0], inputs.TextureChecksums.Count) switch
+        const string materialColor = "m_psPass0MaterialColor";
+        (string Name, int Vector)? binding = (inputs.ShaderChecksum, inputs.RenderState[0], inputs.TextureChecksums.Count) switch
         {
-            (VertexColorOnly, 1, 1) => "m_psPass0Color",
-            (DiffuseTerrain3, 8 or 15, 3) when color.W == 1f => "m_psPass0MaterialColor",
+            (NormalMapPropSeparateChannels, 6, 1) => ("m_d", 0),
+            (VertexColorOnly, 1, 1) => ("m_psPass0Color", 0),
+            (DiffuseTerrain3, 8 or 15, 3) => (materialColor, 0),
+            (NormalMapProp4, 2 or 4, 7) or (NormalMapProp4, 3, 9) or (NormalMapProp4, 5, 3) or
+            (NormalMapProp4, 7 or 8, 5) or (DiffuseSpecTerrain3, 14, 7) or (DiffuseSpecTerrain3, 15, 4) or
+            (NormalMapTerrain4, 16, 7) or (NormalMapTerrain3, 3, 7) or (NormalMapRoad3, 2, 9) or
+            (NormalMapRoad3, 11, 11) or (EnvironmentMap, 3, 6) or (EnvironmentMap, 4, 8) => (materialColor, 1),
             _ => null
         };
+        if (binding is not { } selected || inputs.PixelProperties.Count <= selected.Vector ||
+            (selected.Vector == 0 && inputs.PixelProperties.Count != 1))
+        {
+            return null;
+        }
+
+        // A nonunit terrain alpha still requires a projection of the final layered coverage.
+        var color = inputs.PixelProperties[selected.Vector];
+        return color.X is >= 0 and <= 1 && color.Y is >= 0 and <= 1 &&
+               color.Z is >= 0 and <= 1 && color.W is >= 0 and <= 1 &&
+               (selected.Name != materialColor || color.W == 1f)
+            ? selected : null;
     }
 
     internal static (int? Set, float Scale) DiffuseCoordinates(NextGenPs3MaterialInfo inputs, string role)
@@ -177,7 +221,7 @@ internal static class P8Ps3ParkSamplerBindings
         // Pass 1 and the separate-channel m_TopSampler sample the latter pair.
         var set = role is Pass1Diffuse or TopSampler ? 1 : 0;
         if (inputs.ShaderChecksum is NormalMapTerrain3 or NormalMapTerrain4 or NormalMapEnvMap3 or
-            NormalMapTerrainPoster4 or DiffuseSpecTerrain3)
+            NormalMapTerrainPoster4 or DiffuseSpecTerrain3 or NormalMapProp4 or NormalMapRoad3 or EnvironmentMap)
         {
             // Their selected fragment program multiplies both components by m_psPass{0,1}Tiling.x.
             // The admitted primary diffuse techniques bind that parameter from original pixel-property vector 2.
