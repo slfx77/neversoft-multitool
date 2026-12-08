@@ -64,7 +64,8 @@ public static class GbcAudioEventsCommand
                 throw new ArgumentOutOfRangeException(nameof(vblanks), "Explicit steps must be 1..3600");
             }
 
-            using var source = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var source = GbcCartridgeInput.Open(input, token,
+                static length => length is 1048576 or 2097152);
             if (source.Length is not (1048576 or 2097152))
             {
                 throw new InvalidDataException("Unsupported THPS1/2/3 GBC cartridge extent");

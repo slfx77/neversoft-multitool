@@ -111,7 +111,8 @@ public static class GbcCollisionCommand
             var flags = new GbcThps3Collision.SearchFlags(Byte(options.FlagCc ?? 0, "flag-cc"),
                 Byte(options.FlagCd ?? 0, "flag-cd"), Byte(options.FlagCe ?? 0, "flag-ce"),
                 Byte(options.FlagD1 ?? 0, "flag-d1"));
-            using var source = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var source = GbcCartridgeInput.Open(input, token,
+                static length => length == 1048576);
             if (source.Length != 1048576)
             {
                 throw new InvalidDataException("Unsupported THPS3 GBC cartridge extent");

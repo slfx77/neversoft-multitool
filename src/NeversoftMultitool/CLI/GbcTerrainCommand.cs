@@ -42,7 +42,8 @@ public static partial class GbcTerrainCommand
         {
             if (level is < 0 or > 6) throw new ArgumentOutOfRangeException(nameof(level));
             input = Path.GetFullPath(input);
-            using var handle = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var handle = GbcCartridgeInput.Open(input, token,
+                static length => length is 1048576 or 2097152);
             if (handle.Length is not (1048576 or 2097152))
                 throw new InvalidDataException("Unsupported terrain cartridge extent");
             var rom = new byte[(int)handle.Length];

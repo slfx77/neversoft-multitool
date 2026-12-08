@@ -66,7 +66,14 @@ public static class GbcSpriteOamCommand
 
             var cursor = ParseAddress(cursorText);
             ushort? objectAddress = objectText is null ? null : ParseAddress(objectText);
-            var rom = Read(input, 1048576, 2097152);
+            using var cartridge = GbcCartridgeInput.Open(input, token,
+                static length => length is 1048576 or 2097152);
+            if (cartridge.Length is not (1048576 or 2097152))
+            {
+                throw new InvalidDataException($"Unexpected input size for {Path.GetFileName(input)}");
+            }
+            var rom = new byte[(int)cartridge.Length];
+            cartridge.ReadExactly(rom);
             var wram = Read(wramPath, 8192);
             var hram = Read(hramPath, 5);
             var vram = Read(vramPath, 16384);

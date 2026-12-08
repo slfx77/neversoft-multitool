@@ -67,7 +67,14 @@ public static partial class GbcAudioProgramCommand
         try
         {
             var mappedBank = ParseBank(mappedBankText);
-            var rom = Read(input, GbcThps3AudioCatalog.SupportedRomBytes, GbcThps3AudioCatalog.SupportedRomBytes);
+            using var cartridge = GbcCartridgeInput.Open(input, token,
+                static length => length == GbcThps3AudioCatalog.SupportedRomBytes);
+            if (cartridge.Length != GbcThps3AudioCatalog.SupportedRomBytes)
+            {
+                throw new InvalidDataException($"Unexpected input size for {Path.GetFileName(input)}");
+            }
+            var rom = new byte[(int)cartridge.Length];
+            cartridge.ReadExactly(rom);
             var state = Read(statePath, AudioProgram.NativeStateBytes, AudioProgram.NativeStateBytes);
             var requestBytes = Read(operationsPath, 1, InputByteLimit);
             var requests = ParseOperations(requestBytes);

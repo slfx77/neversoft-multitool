@@ -51,7 +51,8 @@ public static class GbcTextCommand
                 throw new ArgumentOutOfRangeException(nameof(style));
             }
 
-            using var stream = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var stream = GbcCartridgeInput.Open(input, token,
+                static length => length == GbcThps3SpriteCatalog.SupportedRomBytes);
             if (stream.Length != GbcThps3SpriteCatalog.SupportedRomBytes)
             {
                 throw new InvalidDataException("Unsupported THPS3 font cartridge size");
