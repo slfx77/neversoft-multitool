@@ -10,7 +10,7 @@ namespace NeversoftMultitool.Core.Formats.Texture;
 /// <summary>Reads particle images stored in the platform's existing single-image layout.</summary>
 internal static class ParticleImageFile
 {
-    private static readonly string[] Suffixes = [".pimg", ".pimg.ngc", ".pimg.xen"];
+    private static readonly string[] Suffixes = [".pimg", ".pimg.ps2", ".pimg.ngc", ".pimg.xen"];
 
     internal static bool IsCandidateFileName(string path) => OrdinalFileName.HasAnySuffix(path, Suffixes);
 

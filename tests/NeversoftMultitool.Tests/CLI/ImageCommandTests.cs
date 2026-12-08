@@ -70,9 +70,11 @@ public sealed class ImageCommandTests(TestPaths paths)
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Execute_ParticleImageRequiresRecognizedContent(bool archive)
+    [InlineData(false, ".pimg")]
+    [InlineData(true, ".pimg")]
+    [InlineData(false, ".pimg.ps2")]
+    [InlineData(true, ".pimg.ps2")]
+    public void Execute_ParticleImageRequiresRecognizedContent(bool archive, string extension)
     {
         using var fixture = new Fixture();
         var pixels = new byte[] { 0x22, 0x66, 0x33, 0x44 };
@@ -85,20 +87,22 @@ public sealed class ImageCommandTests(TestPaths paths)
         var invalid = bytes.ToArray();
         invalid[4] ^= 1;
         var output = Path.Combine(fixture.Root, "output");
-        var validOutput = Path.Combine(output, "spark.pimg.png");
+        var validName = "spark" + extension;
+        var invalidName = "bad" + extension;
+        var validOutput = Path.Combine(output, validName + ".png");
         var token = TestContext.Current.CancellationToken;
 
         if (archive)
         {
             var input = Path.Combine(fixture.Root, "effects.jar");
-            File.WriteAllBytes(input, JarArchiveTests.Package(("spark.pimg", bytes), ("bad.pimg", invalid)));
+            File.WriteAllBytes(input, JarArchiveTests.Package((validName, bytes), (invalidName, invalid)));
             Assert.Equal(1, ImageCommand.Execute(input, output, false, token));
-            validOutput = Path.Combine(output, "effects.jar", "spark.pimg.png");
+            validOutput = Path.Combine(output, "effects.jar", validName + ".png");
         }
         else
         {
-            var input = Path.Combine(fixture.Root, "spark.pimg");
-            var bad = Path.Combine(fixture.Root, "bad.pimg");
+            var input = Path.Combine(fixture.Root, validName);
+            var bad = Path.Combine(fixture.Root, invalidName);
             File.WriteAllBytes(input, bytes);
             File.WriteAllBytes(bad, invalid);
             Assert.Equal(FormatProbe.FormatSupport.Supported, FormatProbeTexture.Probe(input, token).Support);
