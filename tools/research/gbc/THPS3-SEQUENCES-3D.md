@@ -1,10 +1,9 @@
-# THPS3 bank 3D audio: bounded implementation proposal
+# THPS3 bank 3D audio: bounded sequence operations and native evidence
 
 Bank 3D is a separate driver from the implemented bank 3F sequencer. The
 original cartridge is SHA256
 `1320a14ccfcd0e36a578620ea943da13655f85ed2a99f31eb96bd43b7bde57ec`.
-This work changes no production code or golden expectations and starts no
-emulator. Reproduce its source traces and retained-state audit with:
+The initial retained-source investigation can be reproduced with:
 
 ```powershell
 python -B tools/research/gbc/thps3_sequences_3d.py --updates 120
@@ -13,6 +12,172 @@ python -B tools/research/gbc/thps3_sequences_3d.py --updates 120
 Reports and compressed complete per-call traces are under
 `TestOutput/gbc-thps3-sequences-3d`. The original instruction runner remains
 separate from any prospective arithmetic/state translation.
+
+## Current promotion status (2026-09-09)
+
+`GbcThps3Bank3DAudioSequencer` now implements separate bank-3D timer
+initialization, primary selections 0..31, secondary selections 0..7 and 31,
+and explicit updates. All operations require caller-supplied current NR51 and
+IE bytes. Results retain all 111 native bytes, the global write ordinal,
+ordered hardware writes, resulting NR51/IE, source-owned stream request/gate
+evidence, and DI/EI instruction actions ordered against the write ordinal.
+The exact zero underlying pointer additionally emits a separate
+`CartridgeControlWrite` for original `4541: DEC [0000]`, preserving immutable
+ROM and the common `C461` tail. Both write collections share the ordinal and
+cumulative limit. The [wrapper investigation](THPS3-AUDIO-WRAPPER.md) records
+the eight native address/order pairs, instruction-derived value qualification,
+portable startup cases and passing Core/CLI actual checks.
+There is no cold factory or implicit timer invocation. A malformed restored
+pointer, unknown stream selector, exhausted bound/ordinal or cancellation
+rolls the whole call back.
+
+The shared stream bridge borrows an immutable full 111-byte sequence snapshot
+and its eight stream bytes. Returning an explicitly serviced
+`GbcThps3WaveStream` snapshot checks both borrowed byte sets and the current
+global ordinal before replacing exactly `C467..C46E`. Thus a primary call that
+changes state without emitting registers still makes an old borrowed boundary
+stale. A timer initialization that changes only the ordinal also makes it
+stale. Other 103 bytes are preserved on a successful merge. Hardware values
+remain explicit caller inputs at the next sequence operation.
+
+The independently expressed Python arithmetic model is
+`thps3_sequence_3d_model.py`. Its state/control arithmetic uses no SM83
+executor. It matches all **4,093** retained source calls across 34 traces,
+**493** additional warm/priority/hardware cases (**22,383** new original
+instructions), and **246** raw native public sequence pairs. Those comparisons
+cover **39,771** ordered writes and 1,525 observed immutable data addresses;
+the address census is not full graph closure. The retained source census was
+read without reexecuting it. Reports are
+`TestOutput/gbc-thps3-sequences-3d/model-validation.json` and
+`model-native-validation.json`.
+
+The native capture `thps3-sequence-3d-02` uses the original gameplay input
+schedule, with **no selector, register or memory intervention**. It records
+frames 3000..3240 and stops after **240** updates: **1,276** paired scopes,
+**27,368** register writes and **45,786** ordered observations. Original ROM
+and vendor configuration bytes, hashes and timestamps are unchanged. It ran
+in a copied, hidden BizHawk runtime and exited normally in 71.205 seconds.
+Callbacks are installed only at frame 3000. The first run, `-01`, retained no
+pairs before reaching its 180-second limit because observers were enabled
+during startup; that failed run is preserved rather than counted as evidence.
+
+`compare_thps3_sequences_3d_native.py` reexecutes the original source for
+**1,262** uninterrupted scopes: **240 updates**, **six primary calls**
+(observed selectors 1, 2 and 13), **six shared setups**, and **1,010 timers**.
+All 111 bytes, AF/BC/DE/HL, native stack/return pairing, ordered hardware writes
+and observed read inputs agree: **27,054** compared writes and **231,903**
+original instructions. STAT inputs come from the native CPU's post-read A;
+no fixed STAT value or elapsed-time schedule is substituted. NR51/IE reads
+are likewise observed immediately after their original instructions.
+
+**Fourteen timer parents contain a native VBlank interrupt and remain explicit
+exclusions.** Their nested updates are separately paired and checked; no
+parent expectation is repaired using captured output bytes. All nested
+observations and the STAT-dependent timer epilogue are retained. Every native
+update in this window has full 111-byte parity, resolving the specific
+eight-byte stream gap in the older `412E` midpoint evidence below.
+
+The portable golden `GbcThps3Bank3DAudioSequences.json` contains original-source
+digests, independently generated original-instruction edges, 246 raw native
+sequence cases, 1,010 uninterrupted native timer cases, and the 14 exclusions.
+It is **4,572,505 bytes**, SHA256
+`c0002d64affc86888dc5e8a02bd4d5426d15f9d72c42710c630bf1448bd2a0ed`.
+The arithmetic model does not generate expected values. Eight C# facts cover
+these cases, caller hardware boundaries, snapshot isolation, stale stream
+returns and transactional failures. The coordinated build passed with zero
+warnings/errors in 2m29.05s. All **26** focused facts passed without failures or
+skips in **5.256s**: the eight new bank3D facts and the existing bank3F sequence
+and audio-catalog/wave tests. Logs are `gbc-audio3d-build.log` and the matching
+focused-test log under `TestOutput/gbc-integration`.
+
+Reproduction (each native run must use a fresh directory):
+
+```powershell
+python -B tools/research/gbc/run_thps3_sequence_3d_probe.py --output TestOutput/gbc-bizhawk/thps3-sequence-3d-new
+python -B tools/research/gbc/compare_thps3_sequences_3d_native.py TestOutput/gbc-bizhawk/thps3-sequence-3d-new
+python -B tools/research/gbc/validate_thps3_sequence_3d_model.py --native TestOutput/gbc-bizhawk/thps3-sequence-3d-02
+python -B tools/research/gbc/build_thps3_sequence_3d_golden.py
+```
+
+The retained source and native run roots carry `.keep` files. The additional
+source graph closure and game wrapper evidence are recorded below. Interrupt
+scheduling, APU rendering and PCM remain separate work. The
+historical proposal below is retained to explain the original evidence gap;
+its statement that no emulator had yet been launched is superseded here.
+
+## Complete bounded source pointer graphs
+
+`thps3_sequence_3d_graphs.py` independently follows each selected channel's
+descriptor order list and native `47BF` sentinel through tuples of pattern,
+order and transposition, stopping at repetition or a source terminal. All
+**51 primary channel graphs / 312 states** close, along with the single
+secondary graph's **two states**. Original boundary execution checks consume
+**161,174 instructions**. Primary roots comprise 17 pulse1, 14 pulse2, nine
+wave and 11 noise channels. Wave `FF` remains the only two-byte hold; every
+other wave note consumes its third-byte stream selector. Pulse/noise `FD`,
+`FE` and `FF` preserve their separate two-byte meanings.
+
+`thps3_parameter_3d_graphs.py` consumes the retained control report without
+reexecuting it. Its **36 typed pulse/noise instruments** contain **98 parameter
+graphs / 334 states**; all close with **zero open or out-of-bank boundaries**.
+Original checks consume **119,628 instructions**. The wave channel has no
+bank3F-style instrument or wave-memory control graph; all eight stream
+selectors remain separately typed. Bounds are 16,384 nodes per root and the
+registered immutable bank extent.
+
+`validate_thps3_sequence_3d_graphs.py` compares original-code output with the
+separate arithmetic model at every one of these **648 control/parameter
+boundaries**: all 111 bytes, resulting NR51/IE and **8,432 ordered writes**
+match **269,444 original instructions**. Explicit neutral/retained pointer
+seeds are stated in the report. This closes source pointer/expiry grammar;
+it does not establish a native cold default, song duration, timing, a complete
+audio-state loop or rendered PCM. These additional 648 original expected
+cases are retained research evidence and are not yet part of the portable
+C# golden or the 26-fact result above.
+
+Reports are `control-flow.json`, `parameter-flow.json` and
+`graph-model-validation.json` under `TestOutput/gbc-thps3-sequences-3d`.
+
+```powershell
+python -B tools/research/gbc/thps3_sequence_3d_graphs.py
+python -B tools/research/gbc/thps3_parameter_3d_graphs.py
+python -B tools/research/gbc/validate_thps3_sequence_3d_graphs.py
+```
+
+## Fixed-bank wrapper boundary
+
+The fixed-bank queue wrapper should remain a separate state machine over
+**154 native bytes**: driver `C400..C46E` plus the retained43 bytes
+`C974..C99E`. Its additional inputs include current NR51, IE, IF and mapper
+context. Fixed `21EA` checks selector equality before enable gates and updates
+the retained selector only for entries with flag0 clear. `21C6` appends C/B
+records, rejects exactly count16, and changes the queue-ready flag during
+publication. Invalid restored count/pointer combinations must be rejected,
+not normalized into a fabricated valid queue.
+
+`2259` selects the driver, drains the retained queue in order, resets its count
+and pointer while retaining payload bytes and `C97B`, then conditionally
+updates the selected driver. The five source dispatch targets represent
+primary, secondary, stop, pause and resume commands; their mode-specific
+behavior must remain literal. `22B2` executes old-driver primary0/update,
+conditionally clears timer bits in IE/IF when leaving3D, changes the mode and
+bank, initializes the3D timer if entering it, then executes new-driver
+primary0. It carries the111 bytes through that order.
+
+The separate [fixed-bank wrapper investigation](THPS3-AUDIO-WRAPPER.md)
+now pairs those entries/returns and proves the original gameplay handoff
+from bank3F to bank3D. Its independent wrapper arithmetic matches 2,522
+original branch cases and 737 uninterrupted native wrapper scopes. The
+full queue can change a retained logical selector before append rejection;
+this ordering is preserved. `GbcThps3AudioProgram` now composes the separate
+driver APIs; its build passed with zero warnings/errors and all nine focused
+wrapper facts passed. The later startup capture and separate cartridge-control
+output promote the exact zero-pointer path. For native Drain50/Switch51 the
+caller supplies the observed IF read `E0`, while the distinct native entry
+hardware value `E1` remains retained evidence; no hardware transition is
+inferred. Full154 and mixed bus output match under that explicit read boundary.
+Interrupted parents remain excluded, and the write value remains derived from
+the observed original instruction/read rather than a raw callback payload.
 
 ## Entries and differences from bank 3F
 
@@ -34,7 +199,8 @@ hold event; bank 3D does not use bank 3F's special wave `FE` envelope action.
 
 Source table operands are pattern pointers `4A1A`, shared pulse instruments
 `4A6A`, noise instruments `4AE0`, and pulse periods `47C0`. These are source
-anchors; the current 120-update census is not full order/parameter graph closure.
+anchors; the original 120-update census alone is not full graph closure. The
+additional independent closure above establishes the pointer graphs.
 The already cataloged 32 primary descriptors, one secondary descriptor and
 eight stream records keep their existing exact extents and identities.
 
@@ -66,8 +232,11 @@ with all 111 bytes zero, invoking `4009`, primary0 and an update reaches
 bounded runner rejects it. Fixed wrapper initialization `2196` invokes timer
 initialization and primary0 without establishing a standalone zero-state
 sequencer contract. Mode switching `22B2` deliberately carries existing
-channel/effect bytes between drivers. Broader startup RAM ownership is still
-unresolved here.
+channel/effect bytes between drivers. The subsequent wrapper startup capture
+confirms native `C45F/C460=0000` and reaches that original cartridge-control
+boundary; its LD-only probe did not observe the DEC bus write. Those scopes
+remain explicit exclusions, rather than justification for a fabricated cold
+default.
 
 The source census explicitly supplies zero state **except `C45F=FF`**, plus
 NR51=`BB` and IE=`01`, before original timer initialization and primary0. This
@@ -122,9 +291,11 @@ existing eight-byte helper inside the same transactional working state, but
 its current APU-only result must not be mistaken for the complete IE effect.
 Use explicit restored state; do not offer a purported native cold default yet.
 
-The production step still needs a separately expressed full-state model, event
-and parameter graph traversal, warm/priority/stream-overlap cases, then native
-entry/return parity. Source reads must stay in registered immutable data;
+The initial production proposal called for a separately expressed full-state
+model, event and parameter graph traversal, warm/priority/stream-overlap cases,
+then native entry/return parity. The model, bounded cases and native parity are
+now established above, including the subsequent full pointer graph traversal. Source reads stay in
+the hash-registered immutable fixed ROM and bank-3D image;
 unknown secondary-target pointers or mutable payload reads should reject the
 operation transactionally. Game selectors/queue/mode, timer scheduling, APU
 rendering and PCM remain outside this proposal.
