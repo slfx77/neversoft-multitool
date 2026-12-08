@@ -83,6 +83,7 @@ public static class Program
         MeshRenderCommand.Create,
 #if WINDOWS_GUI
         ViewerTimingCommand.Create,
+        PreviewCensusCommand.Create,
 #endif
         ActorThumbnailsCommand.Create,
         PsxMeshCommand.Create,
