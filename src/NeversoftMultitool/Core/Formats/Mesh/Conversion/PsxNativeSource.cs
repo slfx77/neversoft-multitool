@@ -31,4 +31,10 @@ public sealed record PsxNativeSource(
     ///     boxes and, without a clip, the tip a clip places. Empty for a file that is not emitted as one character.
     /// </summary>
     internal IReadOnlySet<int> UndrawnObjectIndices { get; init; } = new HashSet<int>();
+
+    /// <summary>
+    ///     Which writer call, object and placement emitted each node, filled while the document is written. Empty for
+    ///     a character assembly and for documents not built by the PS1 parse.
+    /// </summary>
+    internal PsxNodeMembership NodeMembership { get; init; } = new();
 }

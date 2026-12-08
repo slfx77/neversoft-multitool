@@ -713,6 +713,8 @@ public sealed class MeshModelParser : IModelParser
         var reconstructSplineAppendages = request.PsxAnimationOptions != null
                                           && (request.PsxAnimationClips is { Count: > 0 }
                                               || request.PsxDecodedAnimations is { Count: > 0 });
+        // Every writer call below records the nodes it emits; the document keeps the record.
+        var nodeMembership = new PsxNodeMembership();
         var document = ModelDocument.CreateNative(request.OutputStem, ModelSourceKind.Psx,
             new PsxNativeSource(psxFile, textureProvider, pshFile)
             {
@@ -724,7 +726,8 @@ public sealed class MeshModelParser : IModelParser
                 UndrawnObjectIndices = PsxGeometryHelpers.UsesCombinedPsxCharacterAssembly(psxFile)
                     ? PsxCharacterUndrawnObjects.Find(psxFile, splineChains, visibility.HiddenObjectIndices,
                         reconstructSplineAppendages)
-                    : new HashSet<int>()
+                    : new HashSet<int>(),
+                NodeMembership = nodeMembership
             });
 
         // v1 DirectMatrix clips render flat-absolute per part with NO
@@ -762,7 +765,8 @@ public sealed class MeshModelParser : IModelParser
         var geometryContext = new PsxGeometryWriter.PsxGeometryWriterContext
         {
             EngineLight = PsxEngineLight.FromName(request.PsxLightPreset),
-            EngineProfile = engineProfile
+            EngineProfile = engineProfile,
+            Membership = nodeMembership
         };
         PsxGeometryWriter.PopulatePsx(
             document, psxFile, textureProvider, pshFile,
@@ -933,7 +937,8 @@ public sealed class MeshModelParser : IModelParser
                     context: geometryContext,
                     objectPlacements: itemsPlacements.ToDictionary(
                         static pair => pair.Key,
-                        static pair => (IReadOnlyList<PsxLevelObjectPlacement>)pair.Value));
+                        static pair => (IReadOnlyList<PsxLevelObjectPlacement>)pair.Value),
+                    pass: PsxNodePass.Items);
             }
 
             PopulatePsxPlacedTraffic(
@@ -1037,7 +1042,8 @@ public sealed class MeshModelParser : IModelParser
                 objectPlacements: placements,
                 skyObjectIndices: sky.ObjectIndices,
                 skyLayerOrder: sky.LayerOrder,
-                skyColor: sky.SkyColor);
+                skyColor: sky.SkyColor,
+                pass: PsxNodePass.AlternateSky);
             request.CancellationToken.ThrowIfCancellationRequested();
 
             var emittedMeshes = document.Meshes.Skip(meshStart).ToArray();
@@ -1142,7 +1148,8 @@ public sealed class MeshModelParser : IModelParser
                     geometryContext.EngineProfile.WibbleSineGate,
                     sourceGroup.Key,
                     sourceGroup.ToArray(),
-                    PsxClipFrames.ForRequest(new PsxAnimationOptions(), request));
+                    PsxClipFrames.ForRequest(new PsxAnimationOptions(), request),
+                    geometryContext.Membership);
             }
 
             if (emittedTraffic)
@@ -1167,9 +1174,12 @@ public sealed class MeshModelParser : IModelParser
         int? wibbleSineGate,
         PsxPlacedTrafficSource source,
         IReadOnlyList<PsxPlacedTrafficPlacement> placements,
-        PsxAnimationOptions animationOptions)
+        PsxAnimationOptions animationOptions,
+        PsxNodeMembership? membership = null)
     {
         var snapshot = ModelDocumentAppendSnapshot.Capture(document);
+        // The source is atomic: its node ranges reach the membership only once every placement has been emitted.
+        var ranges = new List<PsxNodeRange>(placements.Count);
         try
         {
             if (placements.Count == 0)
@@ -1257,9 +1267,15 @@ public sealed class MeshModelParser : IModelParser
                     throw new InvalidDataException(
                         $"Traffic BADDY {placement.TriggerNodeIndex} emitted no animation channels.");
                 }
+                ranges.Add(new PsxNodeRange(PsxNodePass.Traffic, PsxNodeRangeKind.Traffic, source.MeshFile, null, null,
+                    placement.TriggerNodeIndex, nodeStart, document.Nodes.Count));
             }
 
             document.Animations.Add(modelAnimation);
+            foreach (var range in ranges)
+            {
+                membership?.Add(range);
+            }
             return true;
         }
         catch (Exception ex)
@@ -1515,7 +1531,8 @@ public sealed class MeshModelParser : IModelParser
                         AssetHash = assetHash,
                         VisibilityOverrides = request.VisibilityOverrides
                     },
-                    placedCoplanarOverlays: placedCoplanarOverlays);
+                    placedCoplanarOverlays: placedCoplanarOverlays,
+                    pass: PsxNodePass.ObjectBank);
             }
         }
         catch (Exception ex)

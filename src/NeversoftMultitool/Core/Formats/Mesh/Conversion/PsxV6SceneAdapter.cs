@@ -137,10 +137,13 @@ internal static class PsxV6SceneAdapter
             extras[PsxPacketSurfaceEffects.ExtrasKey] = surfaces.ToJson();
         }
         PsxSpriteCornerScene.AddExtras(extras, document);
+        // Groups that list their nodes become layer sets, which only the pose admission keeps.
+        var layerSets = PsxSceneLayerSets.Create(document, cancellationToken);
         var candidate = new SharedModelDocument("PSX", document.Name, scenes, nodes, meshes, materials,
             images, samplers, animations, sourceIdentity: sourceIdentity, skins: skins,
-            extrasJson: SceneJson.Serialize(extras));
-        if (meshes.Any(static mesh => mesh.Primitives.Any(static primitive => primitive.Attributes.Count != 0)))
+            extrasJson: SceneJson.Serialize(extras), layerSets: layerSets);
+        if (layerSets.Count != 0 ||
+            meshes.Any(static mesh => mesh.Primitives.Any(static primitive => primitive.Attributes.Count != 0)))
         {
             _ = ScenePoseEvaluator.CreateRetainingSourceGeometry(candidate, cancellationToken: cancellationToken);
         }
@@ -175,10 +178,10 @@ internal static class PsxV6SceneAdapter
         {
             return "The PS1 packet profile is rigid and does not map skeletons or animation.";
         }
-        // A PS1 visibility group is a parse option: the emitted geometry already holds the selected state,
-        // and the tabs list the groups from the parser's document, not from the scene.
+        // A PS1 visibility group without member nodes is a parse option: the emitted geometry already holds the
+        // selected state, and the tabs list the groups from the parser's document. One with members becomes a layer set.
         if (document.NativeMetadata.Any(metadata => !pulseData || metadata is not PsxColourPulseTableMetadata) ||
-            (!packetProfile && document.VisibilityGroups.Count != 0) ||
+            (!packetProfile && PsxSceneLayerSets.HasParseOptionGroups(document)) ||
             document.PerspectiveCameras.Count != 0 || document.Nodes.Any(static node => node.NativeMetadata.Count != 0))
         {
             return "Native scene metadata, visibility controls and cameras require their existing PSX presentation.";
