@@ -16,15 +16,39 @@ namespace NeversoftMultitool;
 internal sealed record Ps2LevelPreviewSource(Ps2RasterFrameSource Scene, Bounds3 Bounds,
     Func<CancellationToken, ModelDocument> ReadCompatibilityDocument)
 {
+    /// <summary>Prepares a THAW WorldZone for the native PS2 level view, or says why the view does not take it.</summary>
+    /// <param name="decline">
+    ///     Why a WorldZone was not taken; <see cref="MeshPreviewDecline.None" /> for a taken row and for rows the view
+    ///     does not cover (not a WorldZone, or another read's preparation source).
+    /// </param>
+    /// <param name="detail">The reader's message for an input failure, otherwise null.</param>
     internal static MeshPreviewResult? TryPrepareThaw(MeshFileEntry entry, AssetSource? preparationSource,
         WorldzoneTimeOfDay timeOfDay, float coordinateScale, IReadOnlyDictionary<string, bool>? visibility,
         bool includeLevelObjects, bool includeCollisionOverlay, string? texturePath,
-        Func<CancellationToken, ModelDocument> readCompatibilityDocument, CancellationToken token)
+        Func<CancellationToken, ModelDocument> readCompatibilityDocument, out MeshPreviewDecline decline,
+        out string? detail, CancellationToken token)
     {
-        if (!entry.IsPakWorldzone || (preparationSource is not null && !ReferenceEquals(preparationSource, entry.Source)) ||
-            texturePath is not null ||
-            (!includeLevelObjects && entry.HasSupportedLevelObjectCompanion) ||
-            (includeCollisionOverlay && entry.HasSupportedCollisionOverlayCompanion))
+        detail = null;
+        decline = MeshPreviewDecline.None;
+        if (!entry.IsPakWorldzone || (preparationSource is not null && !ReferenceEquals(preparationSource, entry.Source)))
+        {
+            return null;
+        }
+
+        if (texturePath is not null)
+        {
+            decline = MeshPreviewDecline.ExplicitTexturePath;
+        }
+        else if (!includeLevelObjects && entry.HasSupportedLevelObjectCompanion)
+        {
+            decline = MeshPreviewDecline.LevelObjectsHidden;
+        }
+        else if (includeCollisionOverlay && entry.HasSupportedCollisionOverlayCompanion)
+        {
+            decline = MeshPreviewDecline.CollisionOverlayShown;
+        }
+
+        if (decline != MeshPreviewDecline.None)
         {
             return null;
         }
@@ -37,6 +61,7 @@ internal sealed record Ps2LevelPreviewSource(Ps2RasterFrameSource Scene, Bounds3
             var bounds = MeasureBounds(prepared, token);
             if (bounds.Radius == 0)
             {
+                decline = MeshPreviewDecline.NoDrawableGeometry;
                 return null;
             }
 
@@ -55,27 +80,41 @@ internal sealed record Ps2LevelPreviewSource(Ps2RasterFrameSource Scene, Bounds3
         {
             token.ThrowIfCancellationRequested();
             Debug.WriteLine($"Native WorldZone preparation declined: {error.Message}");
+            decline = MeshPreviewDecline.InputFailure;
+            detail = error.Message;
             return null;
         }
     }
 
+    /// <summary>Prepares a RenderWare BSP level for the native PS2 level view, or says why the view does not take it.</summary>
+    /// <param name="decline">Why the level was not taken; <see cref="MeshPreviewDecline.None" /> for other documents.</param>
+    /// <param name="detail">The route's reason or the reader's message, otherwise null.</param>
     internal static MeshPreviewResult? TryPrepareFoundry(MeshFileEntry entry, ModelDocument document,
-        string sourceIdentity, CancellationToken token)
+        string sourceIdentity, out MeshPreviewDecline decline, out string? detail, CancellationToken token)
     {
+        detail = null;
+        decline = MeshPreviewDecline.None;
         if (document.NativeSource is not RenderWareBspNativeSource)
+        {
             return null;
+        }
 
         try
         {
             if (!RwBspNativeScene.TryPrepare(document, sourceIdentity, out var prepared, out var reason, token))
             {
                 Debug.WriteLine($"Native Foundry preparation declined: {reason}");
+                decline = MeshPreviewDecline.RouteRefused;
+                detail = reason;
                 return null;
             }
 
             var scene = new RwBspGpuScene(prepared, token);
             if (scene.Bounds.Radius == 0)
+            {
+                decline = MeshPreviewDecline.NoDrawableGeometry;
                 return null;
+            }
 
             var source = new Ps2RasterFrameSource(scene);
             var triangles = prepared.Batches.Sum(static batch => batch.TriangleCorners.Length / 3)
@@ -93,6 +132,8 @@ internal sealed record Ps2LevelPreviewSource(Ps2RasterFrameSource Scene, Bounds3
         {
             token.ThrowIfCancellationRequested();
             Debug.WriteLine($"Native Foundry preparation declined: {error.Message}");
+            decline = MeshPreviewDecline.InputFailure;
+            detail = error.Message;
             return null;
         }
     }

@@ -380,7 +380,8 @@ internal sealed class FilesModelPreview : IAsyncDisposable
 
     /// <summary>
     ///     Shows the viewer the controller published and hides the others, as Levels does; while the controller adopts
-    ///     a new presentation it owns their visibility. The level settings show with the level viewers.
+    ///     a new presentation it owns their visibility. The native scene view also shows while it carries the message
+    ///     of a file that has no picture. The level settings show with the level viewers.
     /// </summary>
     /// <param name="sender">The controller.</param>
     /// <param name="args">Unused.</param>
@@ -394,7 +395,7 @@ internal sealed class FilesModelPreview : IAsyncDisposable
         var world = preview.IsWorldPreview;
         if (!preview.IsAdoptingPresentation)
         {
-            var mesh = preview.IsNativeMeshPreview;
+            var mesh = preview.IsNativeMeshPreview || preview.ShowsNativeMessage;
             _web.Visibility = world || mesh ? Visibility.Collapsed : Visibility.Visible;
             _scene.Visibility = mesh ? Visibility.Visible : Visibility.Collapsed;
             _level.Visibility = world ? Visibility.Visible : Visibility.Collapsed;

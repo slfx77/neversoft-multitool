@@ -18,6 +18,9 @@
 		<!-- Exercise the actual archive row projection without constructing native controls. -->
 		<Compile Include="..\..\src\NeversoftMultitool\App\Tabs\ArchiveExtractionProgress.cs" Link="App\ArchiveExtractionProgress.cs" />
 		<Compile Include="..\..\src\NeversoftMultitool\App\Tabs\Models\ExtractionStatus.cs" Link="App\ExtractionStatus.cs" />
+		<!-- Exercise the preview's refusal messages and publication rule without a window or a WebView. -->
+		<Compile Include="..\..\src\NeversoftMultitool\App\Tabs\MeshPreviewRefusal.cs" Link="App\MeshPreviewRefusal.cs" />
+		<Compile Include="..\..\src\NeversoftMultitool\App\Tabs\MeshPreviewDecline.cs" Link="App\MeshPreviewDecline.cs" />
 		<ProjectReference Include="..\..\src\NeversoftMultitool\NeversoftMultitool.csproj" />
 	</ItemGroup>
 </Project>

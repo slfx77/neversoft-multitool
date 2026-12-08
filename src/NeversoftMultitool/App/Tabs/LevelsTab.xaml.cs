@@ -301,7 +301,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         var world = _preview?.IsWorldPreview == true;
         if (_preview?.IsAdoptingPresentation != true)
         {
-            var mesh = _preview?.IsNativeMeshPreview == true;
+            // The native mesh host also carries the message of a row that has no picture.
+            var mesh = _preview?.IsNativeMeshPreview == true || _preview?.ShowsNativeMessage == true;
             ModelViewer.Visibility = world || mesh ? Visibility.Collapsed : Visibility.Visible;
             NativeMapMeshHost.Visibility = mesh ? Visibility.Visible : Visibility.Collapsed;
             NativeLevelHost.Visibility = world ? Visibility.Visible : Visibility.Collapsed;
@@ -870,7 +871,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             return;
         }
 
-        var hasGlb = _preview?.HasPreview == true || ModelViewer.LastGlbBytes is { Length: > 0 };
+        // Only a drawn picture counts; the viewer keeps the bytes of a model it could not draw.
+        var hasGlb = _preview?.HasPreview == true;
         var checkedCount = _items.Count(i => i is { IsChecked: true, IsImageOnlyLevel: false });
         RenderPngButton.IsEnabled = available && (hasGlb || checkedCount > 0);
         Localization.Bind(RenderPngButton, ContentControl.ContentProperty, "UI.ExportRenderAsPNG");

@@ -111,4 +111,10 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
 
     /// <summary>The explicit capability reason for keeping the compatibility renderer.</summary>
     public string? UnsupportedReason { get; init; }
+
+    /// <summary>Why the native PS2 level view did not take this Levels row; shown with the other reasons.</summary>
+    internal MeshPreviewDecline NativeDecline { get; init; }
+
+    /// <summary>The reader's message or the BSP route's reason that goes with <see cref="NativeDecline" />.</summary>
+    internal string? NativeDeclineDetail { get; init; }
 }
