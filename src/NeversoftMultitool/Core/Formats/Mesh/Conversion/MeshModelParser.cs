@@ -768,10 +768,11 @@ public sealed class MeshModelParser : IModelParser
             splineChains, visibility.HiddenObjectIndices,
             reconstructSplineAppendages, context: geometryContext);
 
+        // Which engine plays the file decides its frame rule, not whether the caller passed options.
         if ((defaultClip ?? stillPose) is { } poseClip && document.Skeletons.Count > 0)
         {
             PsxAnimationChannelWriter.PopulatePsxAnimationClips(document, psxFile, 0, [poseClip],
-                request.PsxAnimationOptions ?? new PsxAnimationOptions());
+                PsxClipFrames.ForRequest(request.PsxAnimationOptions ?? new PsxAnimationOptions(), request));
         }
 
         if (request.IncludeLevelObjects
@@ -782,9 +783,10 @@ public sealed class MeshModelParser : IModelParser
                 visibility.HiddenObjectIndices, parkTrigger);
         }
 
-        if (request.PsxAnimationOptions is { } animationOptions
+        if (request.PsxAnimationOptions is { } requestedOptions
             && document.Skeletons.Count > 0)
         {
+            var animationOptions = PsxClipFrames.ForRequest(requestedOptions, request);
             var clips = request.PsxAnimationClips;
             if (clips is { Count: > 0 })
             {
@@ -1137,7 +1139,8 @@ public sealed class MeshModelParser : IModelParser
                     geometryContext.EngineLight,
                     geometryContext.EngineProfile.WibbleSineGate,
                     sourceGroup.Key,
-                    sourceGroup.ToArray());
+                    sourceGroup.ToArray(),
+                    PsxClipFrames.ForRequest(new PsxAnimationOptions(), request));
             }
 
             if (emittedTraffic)
@@ -1161,7 +1164,8 @@ public sealed class MeshModelParser : IModelParser
         PsxEngineLight? engineLight,
         int? wibbleSineGate,
         PsxPlacedTrafficSource source,
-        IReadOnlyList<PsxPlacedTrafficPlacement> placements)
+        IReadOnlyList<PsxPlacedTrafficPlacement> placements,
+        PsxAnimationOptions animationOptions)
     {
         var snapshot = ModelDocumentAppendSnapshot.Capture(document);
         try
@@ -1188,12 +1192,13 @@ public sealed class MeshModelParser : IModelParser
 
             var pshFile = TryLoadPsxTrafficHierarchy(levelSource, source);
             var sourceStem = Path.GetFileNameWithoutExtension(source.CompanionName);
+            // Every placed instance shares this record, so it carries the one clip's whole-frame length.
             var modelAnimation = new ModelAnimation
             {
-                Name = $"{sourceStem}_anim_0"
+                Name = $"{sourceStem}_anim_0",
+                WholeFrames = PsxClipFrames.Describe(source.Animation, animationOptions)
             };
             var clip = new PsxAnimationClip("anim_0", source.Animation);
-            var animationOptions = new PsxAnimationOptions();
 
             for (var placementIndex = 0; placementIndex < placements.Count; placementIndex++)
             {

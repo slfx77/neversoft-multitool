@@ -692,12 +692,13 @@ internal static class PsxSplineAppendageGeometry
                               && channel.Property == ModelAnimationProperty.Translation
                               && chain.ObjectIndices.Contains(channel.BoneIndex))
             .ToDictionary(static channel => channel.BoneIndex);
-        var timeline = translationChannels.Values.FirstOrDefault()?.Times;
-        if (timeline is not { Length: > 0 }
+        if (translationChannels.Values.FirstOrDefault() is not { Times.Length: > 0 } timelineChannel
             || translationChannels.Count != chain.ObjectIndices.Count)
         {
             return;
         }
+
+        var timeline = timelineChannel.Times;
 
         var bindFrames = BuildTransportFrames(chain.Centers);
         var valuesByBone = chain.ObjectIndices.ToDictionary(
@@ -776,7 +777,9 @@ internal static class PsxSplineAppendageGeometry
                 Property = ModelAnimationProperty.Rotation,
                 Times = timeline.ToArray(),
                 Values = valuesByBone[boneIndex],
-                Interpolation = ModelAnimationInterpolation.Linear
+                // A frame derived from the controllers' positions changes only when they do: one key per tick,
+                // read the way the translation keys it was built from are read.
+                Interpolation = timelineChannel.Interpolation
             });
         }
     }

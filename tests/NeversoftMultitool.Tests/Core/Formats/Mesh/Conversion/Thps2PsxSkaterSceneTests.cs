@@ -45,7 +45,10 @@ public sealed class Thps2PsxSkaterSceneTests(TestPaths paths)
         Assert.Equal(-1, bones[board].ParentIndex);
         Assert.NotNull(clip.TranslationParentIndices);
         Assert.EndsWith("_pelvis", bones[clip.TranslationParentIndices[board]].Name, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal((frames - 1) / 30f, Assert.Single(scene.Animations).DurationSeconds);
+        // Every whole frame, the last included, is held for one 30 Hz tick.
+        Assert.Equal(frames / 30f, Assert.Single(scene.Animations).DurationSeconds);
+        Assert.All(Assert.Single(scene.Animations).TransformTracks,
+            static track => Assert.Equal(SceneInterpolation.Step, track.Interpolation));
         Assert.Equal(document.TriangleCount, scene.Meshes.SelectMany(m => m.Primitives).Sum(p => p.Indices.Count / 3));
         Assert.NotEmpty(scene.Images);
         Assert.All(scene.Samplers, sampler => Assert.Equal(SceneTextureFilter.Nearest, sampler.MagFilter));

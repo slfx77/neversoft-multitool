@@ -45,7 +45,7 @@ public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
         var placement = CreateSyntheticPlacement(source, 10, Matrix4x4.Identity);
 
         var emitted = MeshModelParser.TryPopulatePsxPlacedTrafficSource(
-            document, NullAssetSource.Instance, null, null, source, [placement]);
+            document, NullAssetSource.Instance, null, null, source, [placement], new PsxAnimationOptions());
 
         Assert.False(emitted);
         AssertSeedDocumentUnchanged(document);
@@ -68,7 +68,8 @@ public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
             [
                 CreateSyntheticPlacement(rejectedSource, 20, Matrix4x4.Identity),
                 CreateSyntheticPlacement(rejectedSource, 21, invalidRoot)
-            ]);
+            ],
+            new PsxAnimationOptions());
 
         Assert.False(rejected);
         AssertSeedDocumentUnchanged(document);
@@ -83,7 +84,8 @@ public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
             [
                 CreateSyntheticPlacement(
                     validSource, 30, Matrix4x4.CreateTranslation(4f, 5f, 6f))
-            ]);
+            ],
+            new PsxAnimationOptions());
 
         Assert.True(valid);
         Assert.Equal(2, document.Skeletons.Count);
@@ -206,11 +208,16 @@ public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
         var animation = Assert.Single(document.Animations);
         Assert.Equal("c_taxi_anim_0", animation.Name);
         Assert.Equal(30, animation.Channels.Count);
+        // Two whole frames, each held for one tick: the clip lasts two ticks, one past its last key.
+        Assert.NotNull(animation.WholeFrames);
+        Assert.Equal(2, animation.WholeFrames.FrameCount);
+        Assert.Equal(2f / 30f, animation.DurationSeconds);
         Assert.All(animation.Channels, static channel =>
         {
             Assert.Equal(2, channel.KeyCount);
             Assert.Equal(0f, channel.Times[0], 6);
             Assert.Equal(1f / 30f, channel.Times[1], 6);
+            Assert.Equal(ModelAnimationInterpolation.Step, channel.Interpolation);
         });
         AssertEquivalentLocalChannels(animation, 0, 1);
         AssertEquivalentLocalChannels(animation, 0, 2);
@@ -375,8 +382,13 @@ public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
             Assert.Equal(5, rotationChannels.Length);
             Assert.All(rotationChannels, static channel =>
             {
-                var keys = channel.GetRotationSampler().GetLinearKeys().ToArray();
-                Assert.Equal(2, keys.Length);
+                var sampler = channel.GetRotationSampler();
+                Assert.Equal(AnimationInterpolationMode.STEP, sampler.InterpolationMode);
+                // The two whole frames, then the written end key that holds the second for its tick.
+                var keys = sampler.GetLinearKeys().ToArray();
+                Assert.Equal(3, keys.Length);
+                Assert.Equal(2f / 30f, keys[2].Key, 6);
+                Assert.Equal(keys[1].Value, keys[2].Value);
                 Assert.True(MathF.Abs(Quaternion.Dot(keys[0].Value, keys[1].Value)) < 0.99999f,
                     $"GLB bone {channel.TargetNode.Name} did not rotate locally.");
             });
@@ -407,8 +419,13 @@ public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
             manifest.RootElement.GetProperty("Animations").EnumerateArray());
         Assert.Equal("c_taxi_anim_0", animation.GetProperty("Name").GetString());
         Assert.Equal(30, animation.GetProperty("Channels").GetArrayLength());
+        // The helper runs the scene at the clip's tick rate, so each whole frame is one scene frame.
+        Assert.Equal(30f, animation.GetProperty("FramesPerSecond").GetSingle());
         Assert.All(animation.GetProperty("Channels").EnumerateArray(), static channel =>
-            Assert.Equal(2, channel.GetProperty("KeyCount").GetInt32()));
+        {
+            Assert.Equal(2, channel.GetProperty("KeyCount").GetInt32());
+            Assert.Equal("Step", channel.GetProperty("Interpolation").GetString());
+        });
     }
 
     private TrgFile LoadTrg(string build, string trgFileName)

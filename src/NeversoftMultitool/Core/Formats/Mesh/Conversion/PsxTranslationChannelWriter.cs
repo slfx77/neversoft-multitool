@@ -25,13 +25,14 @@ internal static class PsxTranslationChannelWriter
         in PsxTranslationChannelContext ctx,
         PsxAnimationOptions options)
     {
+        var interpolation = PsxClipFrames.KeyInterpolation(options);
         if (ctx.FlatTranslations
             || options.EngineWorldTranslation
             || !PsxAnimationChannelWriter.ParentIndicesMatch(ctx.EngineParentIndices, ctx.GltfParentIndices,
                 ctx.BoneCount))
         {
             AppendPsxEngineWorldTranslationChannels(
-                modelAnim, in ctx, options.TranslationBoneFilter);
+                modelAnim, in ctx, options.TranslationBoneFilter, interpolation);
             return;
         }
 
@@ -45,7 +46,7 @@ internal static class PsxTranslationChannelWriter
 
             modelAnim.Channels.Add(BuildPsxTranslationChannel(
                 ctx.SkeletonIndex, bone, ctx.Skeleton.Bones[bone], ctx.Animation,
-                ctx.FrameCount, ctx.Fps, ctx.TranslationDivisor, ctx.AbsoluteTranslation));
+                ctx.FrameCount, ctx.Fps, ctx.TranslationDivisor, ctx.AbsoluteTranslation, interpolation));
         }
     }
 
@@ -71,7 +72,8 @@ internal static class PsxTranslationChannelWriter
 
     private static ModelAnimationChannel BuildPsxTranslationChannel(
         int skeletonIndex, int boneIndex, ModelBone bone, PsxAnimation animation,
-        int frameCount, float fps, float translationDivisor, bool absoluteTranslation)
+        int frameCount, float fps, float translationDivisor, bool absoluteTranslation,
+        ModelAnimationInterpolation interpolation)
     {
         var times = new float[frameCount];
         var values = new float[frameCount * 3];
@@ -98,7 +100,7 @@ internal static class PsxTranslationChannelWriter
             Property = ModelAnimationProperty.Translation,
             Times = times,
             Values = values,
-            Interpolation = ModelAnimationInterpolation.Linear
+            Interpolation = interpolation
         };
     }
 
@@ -106,7 +108,8 @@ internal static class PsxTranslationChannelWriter
     private static void AppendPsxEngineWorldTranslationChannels(
         ModelAnimation modelAnim,
         in PsxTranslationChannelContext ctx,
-        IReadOnlySet<int>? filter)
+        IReadOnlySet<int>? filter,
+        ModelAnimationInterpolation interpolation)
     {
         var rotationContext = new PsxAnimationChannelWriter.PsxRotationChannelContext(
             ctx.SkeletonIndex, ctx.Animation, ctx.GltfParentIndices, ctx.BoneCount,
@@ -130,7 +133,7 @@ internal static class PsxTranslationChannelWriter
             }
 
             modelAnim.Channels.Add(BuildSolvedWorldTranslationChannel(
-                in ctx, bone, targetWorldTranslations, gltfWorldRotations));
+                in ctx, bone, targetWorldTranslations, gltfWorldRotations, interpolation));
         }
     }
 
@@ -250,7 +253,8 @@ internal static class PsxTranslationChannelWriter
         in PsxTranslationChannelContext ctx,
         int bone,
         Vector3[,] targetWorldTranslations,
-        Quaternion[,] gltfWorldRotations)
+        Quaternion[,] gltfWorldRotations,
+        ModelAnimationInterpolation interpolation)
     {
         var times = new float[ctx.FrameCount];
         var values = new float[ctx.FrameCount * 3];
@@ -280,7 +284,7 @@ internal static class PsxTranslationChannelWriter
             Property = ModelAnimationProperty.Translation,
             Times = times,
             Values = values,
-            Interpolation = ModelAnimationInterpolation.Linear
+            Interpolation = interpolation
         };
     }
 

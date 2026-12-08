@@ -67,9 +67,10 @@ public sealed class PsxAnimationCompositionTests
             .ToArray();
 
         Assert.Equal([0, 1, 2], rotationBones);
+        // The PlayStation engine holds each whole frame for one tick (PsxClipFrames).
         Assert.All(
             document.Animations[0].Channels.Where(static c => c.Property == ModelAnimationProperty.Rotation),
-            static c => Assert.Equal(ModelAnimationInterpolation.Linear, c.Interpolation));
+            static c => Assert.Equal(ModelAnimationInterpolation.Step, c.Interpolation));
 
         // Mid and leaf channels should compose with root to keep the leaf
         // at engine-local identity.
