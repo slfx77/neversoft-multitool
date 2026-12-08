@@ -163,6 +163,8 @@
           <local:FilesImageSurface x:Name="FilesImage" Grid.Row="0" Visibility="Collapsed" />
           <local:FilesModelSurface x:Name="FilesModel" Grid.Row="0" Visibility="Collapsed"
                                    AutomationProperties.AutomationId="Files.Preview.Model" />
+          <local:FilesVideoSurface x:Name="FilesVideo" Grid.Row="0" Visibility="Collapsed"
+                                   AutomationProperties.AutomationId="Files.Preview.Video" />
           <layout:ResponsiveSelectorBar x:Name="FilesPreviewModeBar" Grid.Row="1" Margin="4,4,4,0"
                                         Visibility="Collapsed"
                                         AutomationProperties.AutomationId="Files.Preview.Mode"
@@ -207,7 +209,8 @@
       <layout:AssetBrowserLayout.RailPages>
         <!--
           Extraction settings, always on the rail as in BMT (glyph and caption of BMT's ExtractionRailButton): the
-          Textures and Bitmaps sections, the output folder and Extract for the checked files (FilesExtractionPane).
+          Textures, Bitmaps and Video sections, the output folder and Extract for the checked files
+          (FilesExtractionPane).
         -->
         <layout:PanelRailPage x:Name="FilesExtractionPage" CaptionKey="Files.Panel.Extraction" Glyph="&#xEDE1;"
                               AutomationId="Files.Panel.Extraction">

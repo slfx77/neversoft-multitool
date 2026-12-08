@@ -34,7 +34,6 @@
         <tabs:UnpackTab x:Name="UnpackTabContent" VerticalAlignment="Stretch" Visibility="Collapsed"/>
         <tabs:AudioConverterTab x:Name="AudioConverterTabContent" VerticalAlignment="Stretch" Visibility="Collapsed"/>
         <tabs:HashReviewerTab x:Name="HashReviewerTabContent" VerticalAlignment="Stretch" Visibility="Collapsed"/>
-        <tabs:VideoConverterTab x:Name="VideoConverterTabContent" VerticalAlignment="Stretch" Visibility="Collapsed"/>
         <tabs:ScriptDecompilerTab x:Name="ScriptDecompilerTabContent" VerticalAlignment="Stretch" Visibility="Collapsed"/>
         <tabs:MeshConverterTab x:Name="MeshConverterTabContent" VerticalAlignment="Stretch" Visibility="Collapsed"/>
         <tabs:LevelsTab x:Name="LevelsTabContent" VerticalAlignment="Stretch" Visibility="Collapsed"/>

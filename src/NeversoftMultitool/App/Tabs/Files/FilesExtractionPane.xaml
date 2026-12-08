@@ -10,9 +10,9 @@
   xmlns:operations="using:Slfx77.Multitool.WinUI.Operations">
   <!--
     The Extraction settings rail page of Explore > Assets, in BMT's shape (AssetBrowserTab.xaml:739-853): one expander
-    per media kind that has moved in (Textures, Bitmaps), the output folder, then the progress and the commands under
-    the scrolling settings. Extract is BMT's Start (AssetBrowserTab.xaml:847): it exports the checked texture files and
-    converts the checked bitmap files; the bottom strip's Extract selected opens this page (plan N2).
+    per media kind that has moved in (Textures, Bitmaps, Video), the output folder, then the progress and the commands
+    under the scrolling settings. Extract is BMT's Start (AssetBrowserTab.xaml:847): it exports the checked texture
+    files and converts the checked bitmap and video files; the bottom strip's Extract selected opens this page (N2).
   -->
   <Grid>
     <Grid.RowDefinitions>
@@ -46,6 +46,22 @@
           <TextBlock Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
                      AutomationProperties.AutomationId="Files.Extraction.Bitmaps.Help"
                      loc:LiveText.Keys="Text=Files.Extraction.Bitmaps.Help" />
+        </Expander>
+        <!--
+          The Video view had no option of its own either: every checked video is converted to MP4 under the name that
+          view gave it. Conversion needs ffmpeg; while it is missing the view's notice stays open here (its text set
+          from code: InfoBar's Title and Message are outside LiveText's vocabulary) and Extract converts no video.
+        -->
+        <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                  IsExpanded="True" AutomationProperties.AutomationId="Files.Extraction.Video"
+                  loc:LiveText.Keys="Header=Explore.Video;AutomationProperties.Name=Explore.Video">
+          <StackPanel Spacing="6">
+            <TextBlock Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                       AutomationProperties.AutomationId="Files.Extraction.Video.Help"
+                       loc:LiveText.Keys="Text=UI.ConvertSFDPSSBIKTGRSMOVID1VidAndSTRPS1MDECVideoFilesToMP4" />
+            <InfoBar x:Name="FfmpegNotice" Severity="Warning" IsOpen="False" IsClosable="False"
+                     AutomationProperties.AutomationId="Files.Extraction.Video.FfmpegMissing" />
+          </StackPanel>
         </Expander>
         <operations:OutputFolderControl x:Name="OutputFolder" />
       </StackPanel>
