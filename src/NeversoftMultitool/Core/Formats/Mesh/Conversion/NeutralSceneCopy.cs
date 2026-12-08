@@ -57,7 +57,7 @@ internal static class NeutralSceneCopy
             token.ThrowIfCancellationRequested();
             var extras = texture.NativeChecksum is { } checksum
                 ? SceneJson.Serialize(new JsonObject { ["neversoftNativeChecksum"] = checksum }) : null;
-            images.Add(new SceneImage(texture.Name, texture.PngBytes, extras));
+            images.Add(new SceneImage(texture.Name, texture.PngBytes, extras, texture.AuthoredLowerMips));
             if (includeSamplers)
             {
                 var filter = texture.NearestFilter ? SceneTextureFilter.Nearest : SceneTextureFilter.Automatic;
