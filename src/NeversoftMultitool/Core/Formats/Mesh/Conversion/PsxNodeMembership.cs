@@ -45,6 +45,10 @@ internal enum PsxNodeRangeKind
 /// <param name="Pass">The writer call that emitted the range.</param>
 /// <param name="Kind">What the range draws.</param>
 /// <param name="File">The PS1 file whose meshes and faces the nodes were written from.</param>
+/// <param name="FileName">
+///     The name the game loads <paramref name="File" /> under (<c>skhan_o.psx</c>, <c>items.psx</c>), or null when the
+///     writer call was given none.
+/// </param>
 /// <param name="ObjectIndex">The object in <paramref name="File" />, or null for a traffic super's whole file.</param>
 /// <param name="MeshIndex">The object's mesh in <paramref name="File" />, or null for a traffic super's whole file.</param>
 /// <param name="TriggerNodeIndex">The TRG node that placed it, or null for an unplaced object.</param>
@@ -54,6 +58,7 @@ internal sealed record PsxNodeRange(
     PsxNodePass Pass,
     PsxNodeRangeKind Kind,
     PsxMeshFile File,
+    string? FileName,
     int? ObjectIndex,
     int? MeshIndex,
     int? TriggerNodeIndex,

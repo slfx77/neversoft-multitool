@@ -720,6 +720,8 @@ public sealed class MeshModelParser : IModelParser
             {
                 ThpsPsxLevel = request.ThpsPsxLevel,
                 ParkDepthBias = PsxParkDepthBias.Create(request.ThpsPsxLevel, parkTrigger),
+                SpooledAsEnvironment = PsxEnvironmentSpool.IsSpooledAsEnvironment(request.Source, request.FileName,
+                    parkTrigger),
                 EngineProfile = engineProfile,
                 SpiderManShell = spiderManShell,
                 // The writer below leaves these parts out; a still picture then asks for nothing of theirs.
@@ -772,7 +774,7 @@ public sealed class MeshModelParser : IModelParser
             document, psxFile, textureProvider, pshFile,
             forceFlatSkeleton, request.PsxFlatBoneIndices, splineClaw,
             splineChains, visibility.HiddenObjectIndices,
-            reconstructSplineAppendages, context: geometryContext);
+            reconstructSplineAppendages, context: geometryContext, sourceFileName: request.FileName);
 
         // Which engine plays the file decides its frame rule, not whether the caller passed options.
         if ((defaultClip ?? stillPose) is { } poseClip && document.Skeletons.Count > 0)
@@ -938,7 +940,8 @@ public sealed class MeshModelParser : IModelParser
                     objectPlacements: itemsPlacements.ToDictionary(
                         static pair => pair.Key,
                         static pair => (IReadOnlyList<PsxLevelObjectPlacement>)pair.Value),
-                    pass: PsxNodePass.Items);
+                    pass: PsxNodePass.Items,
+                    sourceFileName: PsxItemsBankSubstitution.ItemsFileName);
             }
 
             PopulatePsxPlacedTraffic(
@@ -1043,7 +1046,8 @@ public sealed class MeshModelParser : IModelParser
                 skyObjectIndices: sky.ObjectIndices,
                 skyLayerOrder: sky.LayerOrder,
                 skyColor: sky.SkyColor,
-                pass: PsxNodePass.AlternateSky);
+                pass: PsxNodePass.AlternateSky,
+                sourceFileName: resolution.BankCompanionName);
             request.CancellationToken.ThrowIfCancellationRequested();
 
             var emittedMeshes = document.Meshes.Skip(meshStart).ToArray();
@@ -1267,8 +1271,8 @@ public sealed class MeshModelParser : IModelParser
                     throw new InvalidDataException(
                         $"Traffic BADDY {placement.TriggerNodeIndex} emitted no animation channels.");
                 }
-                ranges.Add(new PsxNodeRange(PsxNodePass.Traffic, PsxNodeRangeKind.Traffic, source.MeshFile, null, null,
-                    placement.TriggerNodeIndex, nodeStart, document.Nodes.Count));
+                ranges.Add(new PsxNodeRange(PsxNodePass.Traffic, PsxNodeRangeKind.Traffic, source.MeshFile,
+                    source.CompanionName, null, null, placement.TriggerNodeIndex, nodeStart, document.Nodes.Count));
             }
 
             document.Animations.Add(modelAnimation);
@@ -1532,7 +1536,8 @@ public sealed class MeshModelParser : IModelParser
                         VisibilityOverrides = request.VisibilityOverrides
                     },
                     placedCoplanarOverlays: placedCoplanarOverlays,
-                    pass: PsxNodePass.ObjectBank);
+                    pass: PsxNodePass.ObjectBank,
+                    sourceFileName: companionName);
             }
         }
         catch (Exception ex)

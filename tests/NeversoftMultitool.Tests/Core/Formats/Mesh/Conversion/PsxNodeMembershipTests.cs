@@ -116,7 +116,7 @@ public sealed class PsxNodeMembershipTests(TestPaths paths)
     }
 
     private static PsxNodeRange Range(PsxMeshFile file, int first, int end) =>
-        new(PsxNodePass.Geometry, PsxNodeRangeKind.Object, file, 0, 0, null, first, end);
+        new(PsxNodePass.Geometry, PsxNodeRangeKind.Object, file, null, 0, 0, null, first, end);
 
     private static PsxMeshFile EmptyFile() => new()
     {

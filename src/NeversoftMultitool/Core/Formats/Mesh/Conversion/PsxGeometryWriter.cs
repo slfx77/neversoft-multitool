@@ -48,7 +48,8 @@ internal static class PsxGeometryWriter
         PsxGhostEmissionOptions? ghostOptions = null,
         IReadOnlyDictionary<PsxPlacedFaceInstanceKey, PsxCoplanarOverlayAssignment>?
             placedCoplanarOverlays = null,
-        PsxNodePass pass = PsxNodePass.Geometry)
+        PsxNodePass pass = PsxNodePass.Geometry,
+        string? sourceFileName = null)
     {
         if (PsxGeometryHelpers.UsesCombinedPsxCharacterAssembly(psxFile))
         {
@@ -184,7 +185,7 @@ internal static class PsxGeometryWriter
                         context.EngineProfile.WibbleSineGate);
                     var kind = ghostFaces is null ? PsxNodeRangeKind.Object : PsxNodeRangeKind.Ghost;
                     context.Membership.Add(new PsxNodeRange(pass, isSky ? PsxNodeRangeKind.Sky : kind,
-                        psxFile, objectIndex, obj.MeshIndex,
+                        psxFile, sourceFileName, objectIndex, obj.MeshIndex,
                         placement.TriggerNodeIndex == PsxLevelObjectPlacementResolver.BankInstanceNodeIndex
                             ? null : placement.TriggerNodeIndex,
                         firstNode, document.Nodes.Count));
@@ -219,7 +220,7 @@ internal static class PsxGeometryWriter
                     colourPulses: context.ColourPulses,
                     wibbleSineGate: context.EngineProfile.WibbleSineGate);
                 context.Membership.Add(new PsxNodeRange(pass, isSky ? PsxNodeRangeKind.Sky : PsxNodeRangeKind.Object,
-                    psxFile, objectIndex, obj.MeshIndex, null, firstNode, document.Nodes.Count));
+                    psxFile, sourceFileName, objectIndex, obj.MeshIndex, null, firstNode, document.Nodes.Count));
             }
         }
 

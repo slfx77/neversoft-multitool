@@ -12,6 +12,12 @@ public sealed record PsxNativeSource(
     internal PsxParkDepthBias? ParkDepthBias { get; init; }
 
     /// <summary>
+    ///     Whether the level's trigger script loads <see cref="File" /> into an environment region, the region pair
+    ///     every build passes to both surface-effect routines (<see cref="PsxEnvironmentSpool" />).
+    /// </summary>
+    internal bool SpooledAsEnvironment { get; init; }
+
+    /// <summary>
     ///     The engine facts of the game's executable the document was written with: the wibble sine gate and whether
     ///     static items took the default light. Adapters that read <see cref="File" /> again use it to agree with the
     ///     writer.
