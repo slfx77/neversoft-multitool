@@ -114,7 +114,8 @@ public sealed class Thps3PsxRosterTests(TestPaths paths)
         // Both retail palette entries are opaque after BGR555 quantization and PNG material conversion.
         Assert.Equal(new Rgba32(gray, gray, gray, 255), deck[10, 14]);
         Assert.True(PsxSkaterSceneAdapter.TryAdapt(doc, body, out var scene, out var reason, token), reason);
-        Assert.Equal((frames - 1) / 30f, Assert.Single(scene.Animations).DurationSeconds);
+        // Every whole frame, the last included, is held for one 30 Hz tick.
+        Assert.Equal(frames / 30f, Assert.Single(scene.Animations).DurationSeconds);
         var evaluator = ScenePoseEvaluator.CreateRetainingSourceMaterials(scene, token);
         var pose = evaluator.CreateWorkspace(0, token);
         evaluator.EvaluateClip(pose, 0, ThpsPsxRoster.SelectTick, token);

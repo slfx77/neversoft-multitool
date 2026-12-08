@@ -31,6 +31,8 @@ internal static class PsxAnimationChannelWriter
     ///     origin from anim data each frame with no bind fallback. Clips whose
     ///     translation streams are entirely zero (placeholder data) keep the
     ///     bind pose instead of collapsing every bone onto its parent.
+    ///     Keys sit at whole-frame times and follow <see cref="PsxClipFrames" />:
+    ///     Step for the PlayStation engine, which holds each frame for one tick.
     /// </summary>
     public static void PopulatePsxAnimations(
         ModelDocument document,
@@ -64,7 +66,11 @@ internal static class PsxAnimationChannelWriter
 
         foreach (var clip in animations)
         {
-            var modelAnim = new ModelAnimation { Name = clip.Name };
+            var modelAnim = new ModelAnimation
+            {
+                Name = clip.Name,
+                WholeFrames = PsxClipFrames.Describe(clip.Animation, options)
+            };
             if (AppendPsxAnimationClipChannels(
                     modelAnim, document, psxFile, skeletonIndex, clip, options))
             {
@@ -122,7 +128,7 @@ internal static class PsxAnimationChannelWriter
             translationDivisor *= options.TranslationDivisorScale;
         }
 
-        var fps = options.Fps <= 0f ? PsxAnimationBank.DefaultPreviewFps : options.Fps;
+        var fps = PsxClipFrames.Rate(options);
 
         // FLAT supers (no HIER chunk — Apocalypse/THPS1-proto era) are a
         // decomp-proven exception to hierarchical composition: the renderer
@@ -184,7 +190,7 @@ internal static class PsxAnimationChannelWriter
                 skeletonIndex, animation, gltfParentIndices, boneCount,
                 frameCount, fps, options.RotationCompose, options.LegacyRotationChain,
                 options.RotationScale);
-            AppendPsxRotationChannels(modelAnimation, rotationContext);
+            AppendPsxRotationChannels(modelAnimation, rotationContext, PsxClipFrames.KeyInterpolation(options));
         }
 
         if (!options.SkipTranslation && PsxTranslationChannelWriter.HasTranslationData(animation, boneCount))
@@ -354,7 +360,8 @@ internal static class PsxAnimationChannelWriter
         return engineLocal;
     }
 
-    private static void AppendPsxRotationChannels(ModelAnimation modelAnim, in PsxRotationChannelContext ctx)
+    private static void AppendPsxRotationChannels(ModelAnimation modelAnim, in PsxRotationChannelContext ctx,
+        ModelAnimationInterpolation interpolation)
     {
         var mask = ComputeRotationChannelMask(in ctx);
         var engineLocal = MaterialiseEngineLocalRotations(in ctx);
@@ -366,12 +373,12 @@ internal static class PsxAnimationChannelWriter
                 continue;
             }
 
-            modelAnim.Channels.Add(BuildCorrectedRotationChannel(in ctx, engineLocal, bone));
+            modelAnim.Channels.Add(BuildCorrectedRotationChannel(in ctx, engineLocal, bone, interpolation));
         }
     }
 
     private static ModelAnimationChannel BuildCorrectedRotationChannel(
-        in PsxRotationChannelContext ctx, Quaternion[,] engineLocal, int bone)
+        in PsxRotationChannelContext ctx, Quaternion[,] engineLocal, int bone, ModelAnimationInterpolation interpolation)
     {
         var parent = ctx.ParentIndices[bone];
         var hasUsableParent = !ctx.Legacy && parent >= 0 && parent < ctx.BoneCount;
@@ -421,7 +428,7 @@ internal static class PsxAnimationChannelWriter
             Property = ModelAnimationProperty.Rotation,
             Times = times,
             Values = values,
-            Interpolation = ModelAnimationInterpolation.Linear
+            Interpolation = interpolation
         };
     }
 

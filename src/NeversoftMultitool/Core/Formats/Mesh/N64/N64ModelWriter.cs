@@ -103,15 +103,18 @@ public static class N64ModelWriter
             // Policies, not recovered N64 playback behavior: use the
             // established PSX 30 fps preview cadence, and for tweened 0x2A
             // endings use the shared CycleAnim wrap. N64 timing and per-clip
-            // loop/clamp mode remain unproven. Translation deliberately stays
-            // at shell.ScaleDivisor (/36 for a super). Only render vertices
-            // receive the binding plan's render-vertex correction.
+            // loop/clamp mode remain unproven, so the PlayStation whole-frame
+            // rule is not assumed either: these keys stay interpolated.
+            // Translation deliberately stays at shell.ScaleDivisor (/36 for a
+            // super). Only render vertices receive the binding plan's
+            // render-vertex correction.
             PsxAnimationChannelWriter.PopulatePsxAnimations(
                 document,
                 shell,
                 0,
                 decodedAnimations,
-                new PsxAnimationOptions(Fps: PsxAnimationBank.DefaultPreviewFps));
+                new PsxAnimationOptions(Fps: PsxAnimationBank.DefaultPreviewFps,
+                    FramePlayback: PsxFramePlayback.Interpolated));
         }
 
         // A structurally eligible bank alone is not enough to alter geometry.

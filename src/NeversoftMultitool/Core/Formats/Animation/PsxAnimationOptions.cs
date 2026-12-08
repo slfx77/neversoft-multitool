@@ -68,6 +68,14 @@ namespace NeversoftMultitool.Core.Formats.Animation;
 ///     True = RunAnim clamp: the window backs up one interval and holds the
 ///     last stored keyframe, matching one-shot playback.
 /// </param>
+/// <param name="FramePlayback">
+///     How the engine steps through the clip. <see cref="PsxFramePlayback.WholeFrames" /> (default) is the
+///     PlayStation engine: Step keys at <c>k / Fps</c>, and a clip length of <c>FrameCount / Fps</c> recorded on
+///     the model animation. The ports' playback timing was not read, so they keep
+///     <see cref="PsxFramePlayback.Interpolated" />: the N64 writer passes it, and the model parser sets it, whatever
+///     the caller passed, for every file the PlayStation engine is not known to play (N-Gage, a Dreamcast, Xbox or
+///     Windows port, or no executable in reach).
+/// </param>
 public sealed record PsxAnimationOptions(
     bool SkipRotation = false,
     bool SkipTranslation = false,
@@ -79,4 +87,5 @@ public sealed record PsxAnimationOptions(
     float TranslationDivisorScale = 1f,
     bool AbsoluteTranslation = true,
     bool EngineWorldTranslation = false,
-    bool OneShot = false);
+    bool OneShot = false,
+    PsxFramePlayback FramePlayback = PsxFramePlayback.WholeFrames);

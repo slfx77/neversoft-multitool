@@ -57,7 +57,12 @@ public sealed class ThpsPsxSkaterCommandTests(TestPaths paths)
             var saved = ModelRoot.Load(Path.Combine(output.FullName, "hawk.glb"));
             var action = Assert.Single(saved.LogicalAnimations);
             Assert.Equal(PsxSkaterSelectPose.ClipName, action.Name);
-            Assert.Equal(28f / 30, action.Duration, 5);
+            // 29 whole frames stepped at 30 Hz; the written end key holds frame 28 for its tick.
+            Assert.Equal(29f / 30, action.Duration, 5);
+            Assert.All(action.Channels, static channel => Assert.Equal(AnimationInterpolationMode.STEP,
+                channel.TargetNodePath == PropertyPath.rotation
+                    ? channel.GetRotationSampler().InterpolationMode
+                    : channel.GetTranslationSampler().InterpolationMode));
             Assert.Equal(19, Assert.Single(saved.LogicalSkins).JointsCount);
             Assert.NotEmpty(saved.LogicalImages);
         }

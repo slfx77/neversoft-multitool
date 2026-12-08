@@ -31,8 +31,9 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
 ///         first, for the main executable of a console port whose image carries the default item light: 1ST_READ.BIN
 ///         (Dreamcast) or default.xbe (Xbox). Only that light is read from it
 ///         (<see cref="PsxEngineProfile.ReadPort" />). The nearest folder holding one decides; a folder holding two
-///         gives <see cref="PsxEngineProfile.Unknown" />. No other executable name is looked for: Spider-Man for
-///         Windows (SpideyPC.exe) and THPS for N-Gage do not carry the light.
+///         gives <see cref="PsxEngineProfile.Unknown" />. No other executable name is looked for here: Spider-Man for
+///         Windows (SpideyPC.exe) and THPS for N-Gage do not carry the light. <see cref="FindExecutableKind" />, which
+///         tells PlayStation files from the ports' for the clip frame rule, also knows SpideyPC.exe.
 ///     </para>
 ///     <para>
 ///         Profiles, and each file's answer to whether it names an archive, are kept in memory per path and read
@@ -59,6 +60,9 @@ internal static class PsxEngineProfileResolver
 
     /// <summary>The main executables of the console ports read for the default item light: Dreamcast, then Xbox.</summary>
     private static readonly string[] PortExecutableNames = ["1ST_READ.BIN", "default.xbe"];
+
+    /// <summary>The main executables of the console ports whose clip playback was not read: Dreamcast, Xbox, Windows.</summary>
+    private static readonly string[] PortPlaybackExecutableNames = [.. PortExecutableNames, "SpideyPC.exe"];
 
     /// <summary>Profiles per executable path, and whether the file was read as a port's executable.</summary>
     private static readonly ConcurrentDictionary<(string Path, bool Port), CachedProfile> Profiles = new();
@@ -120,6 +124,44 @@ internal static class PsxEngineProfileResolver
         return FindPortExecutable(passed, token) is { } portExecutable
             ? ReadCached(portExecutable, port: true, token)
             : PsxEngineProfile.Unknown;
+    }
+
+    /// <summary>
+    ///     Tells which kind of executable plays a model source, searching the folders <see cref="Resolve" /> searches
+    ///     in the same order: a PlayStation executable in any of them first, then a console port's main executable.
+    /// </summary>
+    /// <param name="source">A loose file, or a member of an archive on disk.</param>
+    /// <param name="token">Cancels between folders.</param>
+    /// <returns>
+    ///     The kind found, or <see cref="PsxEngineExecutable.None" /> when the source has no folder on disk or no
+    ///     folder searched holds either kind.
+    /// </returns>
+    /// <remarks>
+    ///     Unlike the profile search this also knows Spider-Man for Windows (SpideyPC.exe): it carries no default item
+    ///     light, but it is a port whose clip playback was not read.
+    /// </remarks>
+    internal static PsxEngineExecutable FindExecutableKind(AssetSource source, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        token.ThrowIfCancellationRequested();
+        var passed = new List<DirectoryInfo>();
+        var current = FindStartFolder(source) is { } folder ? TryOpenFolder(folder) : null;
+        for (var level = 0; level <= MaximumParentLevels && current is not null; level++)
+        {
+            token.ThrowIfCancellationRequested();
+            if (TryFindExecutable(current.FullName) is not null)
+            {
+                return PsxEngineExecutable.PlayStation;
+            }
+
+            passed.Add(current);
+            current = current.Parent;
+        }
+
+        return passed.Any(static folder => ListFiles(folder).Any(static file =>
+                PortPlaybackExecutableNames.Contains(file.Name, StringComparer.OrdinalIgnoreCase)))
+            ? PsxEngineExecutable.Port
+            : PsxEngineExecutable.None;
     }
 
     /// <summary>The folder on disk that holds a loose file, or the outermost archive file a member belongs to.</summary>

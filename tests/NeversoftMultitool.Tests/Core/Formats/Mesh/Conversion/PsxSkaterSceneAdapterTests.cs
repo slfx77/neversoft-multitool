@@ -35,15 +35,20 @@ public sealed class PsxSkaterSceneAdapterTests(TestPaths paths)
         Assert.Equal(skeleton.Bones.Select(b => b.InverseBindMatrix), skin.InverseBindMatrices);
         var original = Assert.Single(document.Animations);
         Assert.Equal(PsxSkaterSelectPose.ClipName, original.Name);
+        // 29 whole frames: the last key is frame 28, and the clip holds it for one tick.
         Assert.Equal(28f / 30f, original.Channels.Max(channel => channel.Times[^1]));
+        Assert.Equal(29f / 30f, original.DurationSeconds);
         var actual = Assert.Single(scene.Animations);
         Assert.Equal(original.Name, actual.Name);
+        Assert.Equal(29f / 30f, actual.DurationSeconds);
         Assert.Equal(original.Channels.Count, actual.TransformTracks.Count);
         foreach (var (a, b) in original.Channels.Zip(actual.TransformTracks))
         {
             Assert.Equal(skin.JointNodeIndices[a.BoneIndex], b.NodeIndex);
             Assert.Equal(a.Times, b.Times);
             Assert.Equal(a.Values, b.Values);
+            Assert.Equal(ModelAnimationInterpolation.Step, a.Interpolation);
+            Assert.Equal(SceneInterpolation.Step, b.Interpolation);
         }
 
         var copy = Assert.Single(scene.Meshes);
@@ -89,6 +94,41 @@ public sealed class PsxSkaterSceneAdapterTests(TestPaths paths)
         Assert.True(Vector3.Dot(-opening.Forward, forward) > .95f);
     }
 
+    [Fact]
+    public void SelectClipHoldsEachWholeFrameForOneTick()
+    {
+        var path = paths.FindSampleFile("Tony Hawk's Pro Skater (1999-8-22, PSX - Final)", "hawk.psx");
+        Assert.SkipWhen(path is null, "The original THPS1 PlayStation disc files are unavailable.");
+        var source = new FileSystemAssetSource(path);
+        var token = TestContext.Current.CancellationToken;
+        var document = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = source, FileName = source.EntryName, OutputStem = "hawk", SourceKind = ModelSourceKind.Psx,
+            CancellationToken = token
+        });
+        Assert.True(PsxSkaterSceneAdapter.TryAdapt(document, path, out var scene, out var reason, token), reason);
+        var frames = Assert.Single(document.Animations).WholeFrames;
+        Assert.NotNull(frames);
+        Assert.Equal(29, frames.FrameCount);
+        Assert.Equal(frames.DurationSeconds, Assert.Single(scene.Animations).DurationSeconds);
+
+        // CSuper::UpdateFrame keeps only the whole frame, so halfway to the next tick the game still shows frame k.
+        var evaluator = new ScenePoseEvaluator(scene, token);
+        var atFrame = evaluator.CreateWorkspace(0, token);
+        var between = evaluator.CreateWorkspace(0, token);
+        for (var frame = 0; frame < frames.FrameCount; frame++)
+        {
+            evaluator.EvaluateClip(atFrame, 0, frame / 30f, token);
+            evaluator.EvaluateClip(between, 0, (frame + .5f) / 30f, token);
+            Assert.Equal(atFrame.WorldMatrices.ToArray(), between.WorldMatrices.ToArray());
+        }
+
+        // Just before the clip ends, the last frame is still shown: it is held for a whole tick like every other.
+        evaluator.EvaluateClip(atFrame, 0, (frames.FrameCount - 1) / 30f, token);
+        evaluator.EvaluateClip(between, 0, frames.DurationSeconds - 1e-4f, token);
+        Assert.Equal(atFrame.WorldMatrices.ToArray(), between.WorldMatrices.ToArray());
+    }
+
     [CorpusFact]
     public void StandaloneGameplayStaysEditableAndFrontEndCarriesItsOwnAction()
     {
@@ -112,6 +152,7 @@ public sealed class PsxSkaterSceneAdapterTests(TestPaths paths)
         var action = Assert.Single(Parse(new IsolatedBank(menu)).Animations);
         Assert.Equal(PsxSkaterSelectPose.ClipName, action.Name);
         Assert.Equal(28f / 30f, action.Channels.Max(channel => channel.Times[^1]));
+        Assert.Equal(29f / 30f, action.DurationSeconds);
 
         var original = new FileSystemAssetSource(path);
         Assert.Empty(Parse(original, []).Animations);
