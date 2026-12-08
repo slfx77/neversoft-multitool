@@ -33,7 +33,8 @@ internal static class HavokCollisionFile
             new(ApplyDirection(child.X), ApplyDirection(child.Y), ApplyDirection(child.Z), Apply(child.Translation));
     }
 
-    internal static Surface[] Read(AssetSource source, CancellationToken token)
+    internal static Surface[] Read(AssetSource source, CancellationToken token,
+        IReadOnlyDictionary<uint, Matrix4x4?>? project8ObjectOverrides = null)
     {
         using var input = source.OpenRead(token);
         if (input.Length > MaxBytes)
@@ -42,12 +43,18 @@ internal static class HavokCollisionFile
         }
         var bytes = new byte[(int)input.Length];
         input.ReadExactly(bytes);
-        return Read(bytes, token);
+        return Read(bytes, token, project8ObjectOverrides);
     }
 
-    internal static Surface[] Read(ReadOnlyMemory<byte> data, CancellationToken token)
+    internal static Surface[] Read(ReadOnlyMemory<byte> data, CancellationToken token,
+        IReadOnlyDictionary<uint, Matrix4x4?>? project8ObjectOverrides = null)
     {
         var pack = HavokCollisionPackfile.Read(data, token);
+        if (project8ObjectOverrides is not null && (pack.IsProvingGround || pack.IsXbox360))
+        {
+            throw new NotSupportedException("The selected object overrides require Project 8 PS3 collision.");
+        }
+        var selected = project8ObjectOverrides is null ? null : new HashSet<uint>();
         var physics = ReadPhysicsRoot(pack);
         var systems = ReadArray(pack, physics + 0x0C, sizeof(int));
         var surfaces = new List<Surface>();
@@ -63,7 +70,7 @@ internal static class HavokCollisionFile
             for (var bodyIndex = 0; bodyIndex < bodies.Count; bodyIndex++)
             {
                 var body = GetObject(pack, bodies.Start + bodyIndex * sizeof(int), "hkRigidBody");
-                ReadOwnerShape(pack, body, 0xB0, surfaces, token);
+                ReadOwnerShape(pack, body, 0xB0, surfaces, token, project8ObjectOverrides, selected);
             }
             var phantoms = ReadArray(pack, system + 0x2C, sizeof(int));
             for (var phantomIndex = 0; phantomIndex < phantoms.Count; phantomIndex++)
@@ -94,11 +101,34 @@ internal static class HavokCollisionFile
     }
 
     private static void ReadOwnerShape(HavokCollisionPackfile pack, int owner, int transformOffset,
-        List<Surface> surfaces, CancellationToken token)
+        List<Surface> surfaces, CancellationToken token,
+        IReadOnlyDictionary<uint, Matrix4x4?>? overrides = null, HashSet<uint>? selected = null)
     {
         var transform = ReadTransform(pack, owner + transformOffset);
         var shapeOffset = pack.IsProvingGround ? 0x10 : 0x1C;
-        ReadShape(pack, ReadPointer(pack, owner + shapeOffset), transform, surfaces, 0, token);
+        var shape = ReadPointer(pack, owner + shapeOffset);
+        if (overrides is not null && pack.ClassAt(shape) == "hkMoppBvTreeShape")
+        {
+            var key = BinaryPrimitives.ReadUInt32BigEndian(pack.Data(shape + 8, sizeof(uint)));
+            if (overrides.TryGetValue(key, out var placement))
+            {
+                // The authored Training bodies are local-space, mesh-backed trees.
+                if (!transform.IsIdentity || !selected!.Add(key))
+                {
+                    throw new InvalidDataException("The selected Project 8 collision owner is ambiguous or already placed.");
+                }
+                _ = GetObject(pack, shape + 0x10, "hkStorageMeshShape");
+                _ = GetObject(pack, shape + 0x14, "hkMoppCode");
+                if (placement is not { } matrix)
+                {
+                    return;
+                }
+                transform = new ShapeTransform(Vector3.TransformNormal(Vector3.UnitX, matrix),
+                    Vector3.TransformNormal(Vector3.UnitY, matrix), Vector3.TransformNormal(Vector3.UnitZ, matrix),
+                    matrix.Translation);
+            }
+        }
+        ReadShape(pack, shape, transform, surfaces, 0, token);
     }
 
     internal static ShapeTransform ReadTransform(HavokCollisionPackfile pack, int address)
@@ -140,7 +170,7 @@ internal static class HavokCollisionFile
                 var pointerOffset = pack.IsProvingGround ? 0x18 : 0x14;
                 ReadShape(pack, ReadPointer(pack, shape + pointerOffset), childTransform, surfaces, depth + 1, token);
                 break;
-            case "hkConvexTranslateShape" when !pack.IsProvingGround && !pack.IsXbox360:
+            case "hkConvexTranslateShape" when !pack.IsProvingGround:
                 surfaces.Add(ReadTranslatedSphere(pack, shape, transform));
                 break;
             case "hkBoxShape":
@@ -217,7 +247,7 @@ internal static class HavokCollisionFile
         var child = GetObject(pack, shape + 0x14, "hkSphereShape");
         var radius = ReadConvexRadius(pack, child);
         var translation = pack.Data(shape + 0x20, 16);
-        // These PS3 wrappers repeat the child's sphere radius and add only an XYZ translation.
+        // These Project 8 wrappers repeat the child's sphere radius and add only an XYZ translation.
         if (!transform.IsIdentity || BinaryPrimitives.ReadUInt32BigEndian(translation[12..]) != 0 ||
             !float.IsFinite(radius) || radius <= 0 || ReadConvexRadius(pack, shape) != radius)
         {
@@ -375,9 +405,12 @@ internal static class HavokCollisionFile
     private static void ReadProvingGroundPrimitives(HavokCollisionPackfile pack, int descriptor, int storage,
         ShapeTransform transform, List<Surface> surfaces, int depth, CancellationToken token)
     {
-        if (pack.Data(descriptor + 0x18, 2).ContainsAnyExcept((byte)0) || !ReadTransform(pack, descriptor + 0x20).IsIdentity)
+        var transformFlags = pack.Data(descriptor + 0x18, 2);
+        // ShapesSubpart stores offsetSet and rotationSet as booleans. The retail
+        // Skate Lounge sets both on its identity subpart; child shapes own their transforms.
+        if (transformFlags[0] > 1 || transformFlags[1] > 1 || !ReadTransform(pack, descriptor + 0x20).IsIdentity)
         {
-            throw new NotSupportedException("Proving Ground primitive subparts with a transform or flags are unsupported.");
+            throw new NotSupportedException("Unsupported Proving Ground primitive subpart transform or invalid boolean flags.");
         }
 
         var children = ReadArray(pack, descriptor + 0x10, sizeof(int));

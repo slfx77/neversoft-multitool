@@ -95,12 +95,14 @@ public sealed class HavokCollisionTests(TestPaths paths)
     }
 
     [CorpusTheory]
-    [InlineData("z_cretepark", 0x9257FB42u, 0x344C4166u, 373)]
-    [InlineData("z_ghetto", 0x8037407Eu, 0x262CFA5Au, 1343)]
-    public void Project8TranslatedSpheresKeepTheirAuthoredCentersAndRadii(string zone, uint key, uint parent,
-        int expectedSurfaces)
+    [InlineData(Project8Ps3, Ps3Data, ".ps3", "z_cretepark", 0x9257FB42u, 0x344C4166u, 373)]
+    [InlineData(Project8X360, X360Data, ".xen", "z_cretepark", 0x9257FB42u, 0x344C4166u, 373)]
+    [InlineData(Project8Ps3, Ps3Data, ".ps3", "z_ghetto", 0x8037407Eu, 0x262CFA5Au, 1343)]
+    [InlineData(Project8X360, X360Data, ".xen", "z_ghetto", 0x8037407Eu, 0x262CFA5Au, 1343)]
+    public void Project8TranslatedSpheresKeepTheirAuthoredCentersAndRadii(string build, string data,
+        string suffix, string zone, uint key, uint parent, int expectedSurfaces)
     {
-        var input = Collision(Project8Ps3, Ps3Data + $"ZONES/{zone}.pak.ps3");
+        var input = Collision(build, data + $"ZONES/{zone}.pak{suffix}");
         using var archive = ArchiveFileSystem.TryOpen(input);
         Assert.NotNull(archive);
         var backend = ArchiveAssetBackend.TryBorrowLegacy(archive);
