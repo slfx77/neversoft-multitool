@@ -67,6 +67,15 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     public bool HasTextureWibbles { get; private set; }
 
     /// <summary>
+    ///     Whether the WebView2 page started and can draw a model. False before <see cref="InitializeAsync" /> finished,
+    ///     after it failed (a machine without the WebView2 runtime) and after disposal; a model loaded then draws nothing.
+    /// </summary>
+    public bool IsAvailable => _webViewInitialized && !_disposed;
+
+    /// <summary>Why the last initialization failed, or null when it succeeded or has not failed.</summary>
+    public string? UnavailableReason { get; private set; }
+
+    /// <summary>
     ///     Tears the WebView2 down. Each live viewer owns a browser process that
     ///     outlives the window unless it is closed explicitly, so a second viewer
     ///     (the Levels tab) would otherwise leave a second orphan behind.
@@ -209,6 +218,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
                 return;
             }
             _webViewInitialized = true;
+            UnavailableReason = null;
             await RefreshViewerLanguageAsync();
             await ApplySurfaceAnimationSettingsAsync();
             await ApplyWireframeSettingAsync();
@@ -220,6 +230,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         {
             if (!_disposed)
             {
+                UnavailableReason = ex.Message;
                 SetError($"WebView2 init failed: {ex.Message}");
             }
         }

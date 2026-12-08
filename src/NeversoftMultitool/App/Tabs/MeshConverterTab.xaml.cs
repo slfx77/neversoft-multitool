@@ -2600,7 +2600,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             return;
         }
 
-        var hasGlb = _preview?.HasPreview == true || ModelViewer.LastGlbBytes != null;
+        // Only a drawn picture counts; the viewer keeps the bytes of a model it could not draw.
+        var hasGlb = _preview?.HasPreview == true;
         var checkedCount = _items.Count(i => i.IsChecked);
         RenderPngButton.IsEnabled = hasGlb || checkedCount > 0 || selectedEntry?.IsArtworkOnlySkater == true;
         if (selectedEntry?.IsArtworkOnlySkater == true)

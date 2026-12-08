@@ -9,6 +9,7 @@ using NeversoftMultitool.Core.Rendering;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Lifetime;
+using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Direct3D12;
@@ -130,6 +131,9 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     /// <summary>Whether the current published preview uses the shared world renderer.</summary>
     internal bool IsWorldPreview => _current is { Published: true, NativeShown: true, IsNativeWorld: true } request && IsCurrent(request);
     internal bool IsNativeMeshPreview => _current is { Published: true, NativeShown: true, IsNativeWorld: false } request && IsCurrent(request);
+
+    /// <summary>Whether the native model host shows why the current row has no picture, in place of a blank viewer.</summary>
+    internal bool ShowsNativeMessage => _current is { MessageShown: true } request && IsCurrent(request);
     internal bool FocusThawViewport() => _current is { Published: true, NativeShown: true, ThawShown: true } request &&
         IsCurrent(request) && _thaw?.FocusViewport() == true;
 
@@ -548,7 +552,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                     {
                         await Task.Run(() => NativeSceneMaterialAdmission.Validate(scene, scene.DefaultSceneIndex, token), token);
                     }
-                    catch (NotSupportedException) when (result.SourceDocument is { } document)
+                    catch (NotSupportedException refusal) when (result.SourceDocument is { } document)
                     {
                         var compatibility = await Task.Run(() => ModelExportService.BuildGlbBytes(
                             result.ReadAnimatedCompatibilityDocument?.Invoke(token) ?? document), token);
@@ -556,12 +560,14 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                         {
                             throw new InvalidDataException("The selected animation produced no geometry.");
                         }
+                        // The material admission's reason is shown with the compatibility picture, not discarded.
                         result = result with
                         {
                             GlbBytes = compatibility.GlbBytes,
                             SharedScene = null,
                             DrawRouteFactory = null,
-                            ApplicationTextures = null
+                            ApplicationTextures = null,
+                            UnsupportedReason = refusal.Message
                         };
                     }
                 }
@@ -926,10 +932,20 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                     RequireCurrent(request, token);
                     entry.TriangleCount = result.Triangles;
                     _previewSourcePath = entry.FilePath;
-                    request.Published = request.NativeShown || request.GlbBytes is { Length: > 0 };
+                    // Published only while a picture is drawn; a compatibility viewer that could not start draws none.
+                    request.Published = MeshPreviewRefusal.IsPublished(request.NativeShown, request.Compatibility);
                     publicationChanged?.Invoke(request.Published);
                     RequireCurrent(request, token);
-                    _viewer.SetInfo(result.Description);
+                    // A row whose message replaced the picture keeps it; without a native host it is the viewer's text.
+                    if (request.Compatibility == MeshPreviewRefusal.Outcome.Drawn)
+                    {
+                        _viewer.SetInfo(MeshPreviewRefusal.CompatibilityInfo(Strings(request), result.Description,
+                            RefusalReason(request)));
+                    }
+                    else if (request.Compatibility is null)
+                    {
+                        _viewer.SetInfo(result.Description);
+                    }
                     PreviewChanged?.Invoke(this, EventArgs.Empty);
                     return result.VisibilityGroups;
                 }
@@ -940,14 +956,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                     RequireCurrent(request, token);
                     await _viewer.ClearAsync();
                     RequireCurrent(request, token);
-                    _viewer.Visibility = Visibility.Visible;
-                    if (_nativeHost is not null)
-                    {
-                        _nativeHost.Visibility = Visibility.Collapsed;
-                    }
-                    _world?.SetVisible(false);
-                    _thaw?.HideLevelHost();
-                    _viewer.SetError($"Preview failed: {error.Message}");
+                    ShowMessage(request, MeshPreviewRefusal.Describe(Strings(request), MeshPreviewRefusal.Outcome.Failed,
+                        null, error.Message, null, null));
                     request.Status.ReportFailure(nameof(MeshConverterTabPreview), error);
                     PreviewChanged?.Invoke(this, EventArgs.Empty);
                     return null;
@@ -981,10 +991,11 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         var lease = owner.AcquireLease();
         _sourceLeases.Add(lease);
         DdmWorldDocumentSource? source;
+        string? refusal = null;
         try
         {
             source = await Task.Run(() => DdmWorldDocumentSource.TryCreateSourceNative(document, identity,
-                request.Snapshot!.Generation, lease, out var admitted, out _, request.Lifetime.Token, token)
+                request.Snapshot!.Generation, lease, out var admitted, out refusal, request.Lifetime.Token, token)
                     ? admitted : null, token);
         }
         catch (Exception failure)
@@ -995,6 +1006,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         }
         if (source is null)
         {
+            // The placed-scene adapter's reason goes with the compatibility picture or the native host's message.
+            request.WorldRefusal = refusal;
             await ReleaseSourceAsync(lease);
             return false;
         }
@@ -1023,11 +1036,18 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Encodes only on compatibility demand and submits under the same source and request authority.</summary>
+    /// <remarks>
+    ///     A row without encoded geometry, or a compatibility viewer that could not start, shows why on the native host
+    ///     and leaves the request unpublished (<see cref="MeshPreviewRefusal" />); otherwise the viewer draws the row and
+    ///     the refusal reason goes on the line under its picture.
+    /// </remarks>
     private async Task ShowCompatibilityAsync(PreviewRequest request, CancellationToken token)
     {
         RequireCurrent(request, token);
         request.NativeShown = false;
         request.ThawShown = false;
+        request.Compatibility = null;
+        request.MessageShown = false;
         _world?.SetVisible(false);
         _thaw?.HideLevelHost();
         if (_nativeHost is not null)
@@ -1037,25 +1057,62 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         _viewer.Visibility = Visibility.Visible;
         var bytes = await EncodeCompatibilityAsync(request, token);
         RequireCurrent(request, token);
-        if (bytes is not { Length: > 0 })
+        if (bytes is { Length: > 0 })
+        {
+            await _viewer.InitializeAsync();
+            RequireCurrent(request, token);
+        }
+        var outcome = MeshPreviewRefusal.Compatibility(bytes is { Length: > 0 }, _viewer.IsAvailable);
+        request.Compatibility = outcome;
+        if (outcome != MeshPreviewRefusal.Outcome.Drawn)
         {
             await _viewer.ClearAsync();
             RequireCurrent(request, token);
-            _viewer.SetInfo("No geometry in this file");
-            _viewer.SetError(request.Result?.Error ?? request.NativeFailure?.Message);
+            ShowMessage(request, MeshPreviewRefusal.Describe(Strings(request), outcome, RefusalReason(request),
+                request.Result?.Error, request.NativeFailure?.Message, _viewer.UnavailableReason));
             return;
         }
-        await _viewer.InitializeAsync();
-        RequireCurrent(request, token);
-        await _viewer.LoadGlbAsync(bytes, request.IsLevel, request.WalkEyeHeight, request.PreserveCamera, token);
+        await _viewer.LoadGlbAsync(bytes!, request.IsLevel, request.WalkEyeHeight, request.PreserveCamera, token);
         RequireCurrent(request, token);
         await _viewer.SetWireframeEnabledAsync(_wireframe);
         RequireCurrent(request, token);
         if (request.NativeFailure is { } error)
         {
-            _viewer.SetError($"Native preview failed: {error.Message}");
+            _viewer.SetError(MeshPreviewRefusal.NativeFailure(Strings(request), error.Message));
         }
     }
+
+    /// <summary>Shows why the request has no picture: on the native model host, or on the viewer without one.</summary>
+    /// <param name="request">The current request, which stays unpublished.</param>
+    /// <param name="message">The localized message.</param>
+    private void ShowMessage(PreviewRequest request, ScenePreviewMessage message)
+    {
+        request.NativeShown = false;
+        request.ThawShown = false;
+        _world?.SetVisible(false);
+        _thaw?.HideLevelHost();
+        if (_nativeHost is null)
+        {
+            // The compatibility-only controller has no native host; its viewer keeps showing text without a WebView.
+            _viewer.Visibility = Visibility.Visible;
+            _viewer.SetInfo(message.Summary);
+            _viewer.SetError(message.Reason);
+            return;
+        }
+        _viewer.Visibility = Visibility.Collapsed;
+        _nativeHost.SetMessage(message);
+        _nativeHost.Visibility = Visibility.Visible;
+        request.MessageShown = true;
+    }
+
+    /// <summary>Gets the display-language catalog of the request's window.</summary>
+    private static DisplayLanguage Strings(PreviewRequest request) => request.Status.Localization.Language;
+
+    /// <summary>Joins why the native view did not take the request's row, or null when nothing names a reason.</summary>
+    private static string? RefusalReason(PreviewRequest request) => request.Result is not { } result
+        ? request.WorldRefusal
+        : MeshPreviewRefusal.Reason(Strings(request), result.NativeDecline, result.NativeDeclineDetail,
+            request.WorldRefusal ?? result.UnsupportedReason);
 
     /// <summary>Creates the compatibility payload from the original source inside the sole worker slot.</summary>
     private async Task<byte[]?> EncodeCompatibilityAsync(PreviewRequest request, CancellationToken token)
@@ -1250,7 +1307,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                 RequireCurrent(request, token);
                 await ShowCompatibilityAsync(request, token);
                 RequireCurrent(request, token);
-                request.Published = request.GlbBytes is { Length: > 0 };
+                request.Published = MeshPreviewRefusal.IsPublished(request.NativeShown, request.Compatibility);
                 PreviewChanged?.Invoke(this, EventArgs.Empty);
                 return true;
             }, static _ => { }, request.Lifetime.Token);
@@ -1267,7 +1324,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                     await _viewer.ClearAsync();
                     if (IsCurrent(request))
                     {
-                        _viewer.SetError($"Preview failed: {failure.Message}");
+                        ShowMessage(request, MeshPreviewRefusal.Describe(Strings(request),
+                            MeshPreviewRefusal.Outcome.Failed, null, failure.Message, error.Message, null));
                         PreviewChanged?.Invoke(this, EventArgs.Empty);
                         if (IsCurrent(request))
                         {
@@ -1350,6 +1408,14 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     /// <summary>Starts cancellation and native invalidation before any await and retains the old lifetime through drainage.</summary>
     private Task InvalidateAsync(PreviewRequest? previous, bool clearViewer)
     {
+        // A message about the previous row never stays beside the next one. It stood in for the viewer, so the next
+        // row starts from the viewer and its loading text, as it did before messages moved to the native host.
+        _nativeHost?.SetMessage(null);
+        if (previous is { MessageShown: true } && _nativeHost is not null)
+        {
+            _nativeHost.Visibility = Visibility.Collapsed;
+            _viewer.Visibility = Visibility.Visible;
+        }
         var cancellation = Start(() => previous?.Lifetime.CancelAsync() ?? Task.CompletedTask);
         var drain = Start(_preparation.CancelAndDrainAsync);
         var nativeClear = Start(() => _native?.ClearAsync() ?? Task.CompletedTask);
@@ -1581,6 +1647,12 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         internal bool ThawShown { get; set; }
         internal bool IsNativeWorld => ThawShown || WorldSource is not null;
         internal bool Published { get; set; }
+        /// <summary>Gets or sets what the compatibility path showed, or null while it was not taken.</summary>
+        internal MeshPreviewRefusal.Outcome? Compatibility { get; set; }
+        /// <summary>Gets or sets whether the native model host shows why this request has no picture.</summary>
+        internal bool MessageShown { get; set; }
+        /// <summary>Gets or sets the placed-scene adapter's reason for not taking the row.</summary>
+        internal string? WorldRefusal { get; set; }
         internal Exception? NativeFailure { get; set; }
         internal Task<byte[]?>? CaptureTask { get; set; }
         internal Task? FallbackTask { get; set; }

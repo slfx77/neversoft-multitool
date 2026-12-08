@@ -105,9 +105,12 @@ internal static class MeshConverterTabFileConverter
         }
 
         var effectiveWorldzoneScale = MeshGuiCoordinateScalePolicy.Resolve(entry.IsPakWorldzone, worldzoneScale);
+        // Why the native PS2 level view did not take the row, shown with the preview instead of only in the debugger.
+        var levelDecline = MeshPreviewDecline.None;
+        string? levelDetail = null;
         if (preferNativePs2Level && Ps2LevelPreviewSource.TryPrepareThaw(entry, preparationSource,
                 worldzoneTimeOfDay, effectiveWorldzoneScale, visibilityOverrides, includeLevelObjects, includeCollisionOverlay,
-                texturePath, ReadDocument, cancellationToken) is { } thaw)
+                texturePath, ReadDocument, out levelDecline, out levelDetail, cancellationToken) is { } thaw)
         {
             return thaw;
         }
@@ -116,12 +119,22 @@ internal static class MeshConverterTabFileConverter
             ? NdsSkaterModel.BuildSelectionPose(skater, cancellationToken, animateNdsSelection)
             : ReadDocument(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        if (preferNativePs2Level && entry.IsRwBsp && !(includeCollisionOverlay && entry.HasSupportedCollisionOverlayCompanion) &&
-            texturePath is null && (preparationSource is null || ReferenceEquals(preparationSource, entry.Source)) &&
-            GetNativeSourceIdentity(entry) is { } sourceIdentity &&
-            Ps2LevelPreviewSource.TryPrepareFoundry(entry, document, sourceIdentity, cancellationToken) is { } foundry)
+        if (preferNativePs2Level && entry.IsRwBsp && (preparationSource is null || ReferenceEquals(preparationSource, entry.Source)))
         {
-            return foundry;
+            if (includeCollisionOverlay && entry.HasSupportedCollisionOverlayCompanion)
+            {
+                levelDecline = MeshPreviewDecline.CollisionOverlayShown;
+            }
+            else if (texturePath is not null)
+            {
+                levelDecline = MeshPreviewDecline.ExplicitTexturePath;
+            }
+            else if (GetNativeSourceIdentity(entry) is { } sourceIdentity &&
+                Ps2LevelPreviewSource.TryPrepareFoundry(entry, document, sourceIdentity, out levelDecline, out levelDetail,
+                    cancellationToken) is { } foundry)
+            {
+                return foundry;
+            }
         }
 
         if (skaterPngOnly)
@@ -150,7 +163,9 @@ internal static class MeshConverterTabFileConverter
         {
             return new MeshPreviewResult(null, document.TriangleCount, groups, null, entry.FormatDisplay)
             {
-                UnsupportedReason = unsupportedReason
+                UnsupportedReason = unsupportedReason,
+                NativeDecline = levelDecline,
+                NativeDeclineDetail = levelDetail
             };
         }
         var (glbBytes, count) = ModelExportService.BuildGlbBytes(document);
@@ -158,7 +173,9 @@ internal static class MeshConverterTabFileConverter
         return new MeshPreviewResult(glbBytes, count, groups, null,
             $"{entry.FormatDisplay} | {count:N0} triangles | {(glbBytes?.Length ?? 0) / 1024:N0} KB")
         {
-            UnsupportedReason = unsupportedReason
+            UnsupportedReason = unsupportedReason,
+            NativeDecline = levelDecline,
+            NativeDeclineDetail = levelDetail
         };
 
         ModelDocument ReadDocument(CancellationToken token) => Parser.Parse(CreateImportRequest(entry, worldzoneTimeOfDay,
