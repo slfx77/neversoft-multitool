@@ -116,6 +116,17 @@ public static class QbSectionParser
     /// <remarks>Declared fileSize remains the exclusive parsing limit. Only script blobs, decompressed bodies and
     /// recognized token/string content are materialized; scalar and string scanning buffers are fixed-size.</remarks>
     internal static List<QbToken> ParseToTokens(BorrowedBinaryReader reader, string fileName = "", bool sectionedWideStrings = false)
+        => ParseToTokensCore(reader, fileName, sectionedWideStrings, includeScriptBodies: true);
+
+    /// <summary>Reads literal globals using the normal value grammar, without interpreting unrelated compiled functions.</summary>
+    /// <remarks>Script carrier pointers, lengths and declared-file boundaries are still validated. Script declarations
+    /// and inline function fields are omitted, not represented as empty executable functions.</remarks>
+    internal static List<QbToken> ParseLiteralGlobals(BorrowedBinaryReader reader, string fileName = "",
+        Action<uint, long, uint, uint>? visitScript = null)
+        => ParseToTokensCore(reader, fileName, sectionedWideStrings: false, includeScriptBodies: false, visitScript);
+
+    private static List<QbToken> ParseToTokensCore(BorrowedBinaryReader reader, string fileName,
+        bool sectionedWideStrings, bool includeScriptBodies, Action<uint, long, uint, uint>? visitScript = null)
     {
         reader.CheckCancellation();
         Span<byte> header = stackalloc byte[28];
@@ -178,12 +189,12 @@ public static class QbSectionParser
         var ps3WideStrings = bigEndian && newEncoding &&
             (sectionedWideStrings || fileName.EndsWith(".qb.ps3", StringComparison.OrdinalIgnoreCase) ||
              fileName.EndsWith(".sqb.ps3", StringComparison.OrdinalIgnoreCase));
-        var ctx = new Context(reader, bigEndian, newEncoding, 0, fileSize, ps3WideStrings);
+        var ctx = new Context(reader, bigEndian, newEncoding, 0, fileSize, ps3WideStrings, includeScriptBodies);
         long pos = 28;
         while (pos + 20 <= fileSize)
         {
             var sectionStart = pos;
-            pos = EmitSection(ctx, pos, tokens);
+            pos = EmitSection(ctx, pos, tokens, visitScript);
             if (pos > fileSize)
             {
                 throw new InvalidDataException(
@@ -200,7 +211,8 @@ public static class QbSectionParser
         return kind is >= ItemKind.SectionInteger and <= ItemKind.SectionQbKeyStringQs;
     }
 
-    private static long EmitSection(Context ctx, long pos, List<QbToken> tokens)
+    private static long EmitSection(Context ctx, long pos, List<QbToken> tokens,
+        Action<uint, long, uint, uint>? visitScript)
     {
         var kind = ctx.KindAt(pos);
         if (kind is null || !IsSection(kind.Value))
@@ -214,6 +226,13 @@ public static class QbSectionParser
         {
             var ptr = ctx.Pointer(pos + 12);
             VerifyPointer(ptr, pos + 20, pos);
+            if (!ctx.IncludeScriptBodies)
+            {
+                var storedSize = ctx.U32(ptr + 8);
+                ctx.RequireRange(ptr, 12L + storedSize);
+                visitScript?.Invoke(key, ptr + 12, ctx.U32(ptr + 4), storedSize);
+                return Align4(ptr + 12 + storedSize);
+            }
             tokens.Add(new QbToken { Type = QbTokenType.KeywordScript, Offset = pos });
             tokens.Add(new QbToken { Type = QbTokenType.Name, Offset = pos + 4, NameChecksum = key });
             return EmitScriptBody(ctx, pos + 20, tokens);
@@ -441,6 +460,13 @@ public static class QbSectionParser
                 var scriptData = ctx.Pointer(ptr + 8);
                 var scriptNext = ctx.U32(ptr + 12) == 0 ? 0 : ctx.Pointer(ptr + 12);
                 VerifyPointer(scriptData, ptr + 16, ptr);
+                if (!ctx.IncludeScriptBodies)
+                {
+                    ctx.RequireRange(scriptData, scriptSize);
+                    end = scriptData + scriptSize;
+                    ptr = scriptNext;
+                    continue;
+                }
                 if (scriptKey != 0)
                 {
                     tokens.Add(new QbToken { Type = QbTokenType.Name, Offset = ptr + 4, NameChecksum = scriptKey });
@@ -812,19 +838,22 @@ public static class QbSectionParser
     /// <param name="pointerBase">The original absolute or inline-structure-relative pointer base.</param>
     /// <param name="limit">The unchanged exclusive declared or script-body parse limit.</param>
     /// <param name="ps3WideStrings">Whether StringW fields in this owner use UTF-16BE.</param>
+    /// <param name="includeScriptBodies">Whether compiled functions are tokenized rather than bounded and omitted.</param>
     private readonly ref struct Context(
         BorrowedBinaryReader reader,
         bool bigEndian,
         bool newEncoding,
         long pointerBase,
         long limit,
-        bool ps3WideStrings = false)
+        bool ps3WideStrings = false,
+        bool includeScriptBodies = true)
     {
         /// <summary>The original captured input, borrowed without acquiring or releasing its owner.</summary>
         private BorrowedBinaryReader Reader { get; } = reader;
         public bool BigEndian { get; } = bigEndian;
         public bool NewEncoding { get; } = newEncoding;
         public bool Ps3WideStrings { get; } = ps3WideStrings;
+        public bool IncludeScriptBodies { get; } = includeScriptBodies;
         public CancellationToken CancellationToken => Reader.CancellationToken;
         public TraversalState Traversal { get; } = new();
 
