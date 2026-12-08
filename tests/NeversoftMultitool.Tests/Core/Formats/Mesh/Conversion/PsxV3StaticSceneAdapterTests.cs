@@ -201,7 +201,7 @@ public sealed class PsxV3StaticSceneAdapterTests(TestPaths paths)
         Assert.False(PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(document, path, out var scene,
             out var reason, TestContext.Current.CancellationToken));
         Assert.Null(scene);
-        Assert.Equal("Skeletons and selected animations retain their existing PSX compatibility presentation.", reason);
+        Assert.Equal("Animated PSX models are not drawn natively yet.", reason);
         AssertRefused(document);
         Assert.Equal(CopcarHash, SourceHash(path));
     }

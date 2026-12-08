@@ -3,6 +3,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
+using NeversoftMultitool.Core.Settings;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Media.Images;
 using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
@@ -311,7 +312,7 @@ internal static class PsxV6StaticSceneAdapter
         }
         if (source.Skeletons.Count != 0 || source.Animations.Count != 0 || (packetProfile && native.File.IsSuperModel))
         {
-            return "Skeletons and selected animations retain their existing PSX compatibility presentation.";
+            return NeversoftStrings.Get("Psx.NativePreview.Animated");
         }
         if (revision == 4 && native.File.HasHierarchy)
             return "The rigid PSX v4 profile requires independent object placements.";

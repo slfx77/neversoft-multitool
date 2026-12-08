@@ -50,7 +50,7 @@ public sealed class MeshPreviewRefusalTests
     [Fact]
     public void RefusedRowWithoutAViewerSaysWhyAndStaysUnpublished()
     {
-        const string adapterReason = "Skeletons and selected animations retain their existing PSX compatibility presentation.";
+        const string adapterReason = "Animated PSX models are not drawn natively yet.";
         var outcome = MeshPreviewRefusal.Compatibility(true, false);
         Assert.Equal(MeshPreviewRefusal.Outcome.ViewerUnavailable, outcome);
         Assert.False(MeshPreviewRefusal.IsPublished(false, outcome));
@@ -63,6 +63,26 @@ public sealed class MeshPreviewRefusalTests
             message.Reason);
         Assert.Empty(message.NotDrawn);
         Assert.False(message.IsLoading);
+    }
+
+    /// <summary>
+    ///     The guest has no WebView2 Runtime, and the viewer's start then failed with a null reference: the missing
+    ///     runtime is named in its place, after the adapter's reason. A start that fails with the runtime installed is
+    ///     unexpected and keeps its own message.
+    /// </summary>
+    [Fact]
+    public void MissingRuntimeIsNamedInPlaceOfTheStartFailure()
+    {
+        const string adapterReason = "Animated PSX models are not drawn natively yet.";
+        var missing = MeshPreviewRefusal.Describe(Echo, MeshPreviewRefusal.Outcome.ViewerUnavailable, adapterReason,
+            null, null, "Object reference not set to an instance of an object.", true);
+        Assert.Equal("MeshPreview.Message.Refused", missing.Summary);
+        Assert.Equal(adapterReason + "\nMeshPreview.Reason.ViewerRuntimeMissing", missing.Reason);
+        Assert.Equal("MeshPreview.Reason.ViewerRuntimeMissing", MeshPreviewRefusal.RuntimeMissingKey);
+        var unexpected = MeshPreviewRefusal.Describe(Echo, MeshPreviewRefusal.Outcome.ViewerUnavailable,
+            adapterReason, null, null, "The page did not answer.", false);
+        Assert.Equal(adapterReason + "\nMeshPreview.Reason.ViewerUnavailable(The page did not answer.)",
+            unexpected.Reason);
     }
 
     /// <summary>
@@ -202,6 +222,7 @@ public sealed class MeshPreviewRefusalTests
     [InlineData("MeshPreview.Reason.NativeFailure", 1)]
     [InlineData("MeshPreview.Reason.ViewerUnavailable", 1)]
     [InlineData("MeshPreview.Reason.ViewerUnavailableUnknown", 0)]
+    [InlineData("MeshPreview.Reason.ViewerRuntimeMissing", 0)]
     [InlineData("MeshPreview.NativeViewReason", 1)]
     [InlineData("MeshPreview.Decline.LevelObjectsHidden", 0)]
     [InlineData("MeshPreview.Decline.CollisionOverlay", 0)]

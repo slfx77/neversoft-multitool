@@ -880,6 +880,7 @@
   "MeshPreview.Reason.NativeFailure": "Native preview failed: {0}",
   "MeshPreview.Reason.ViewerUnavailable": "The compatibility viewer could not start: {0}",
   "MeshPreview.Reason.ViewerUnavailableUnknown": "The compatibility viewer could not start.",
+  "MeshPreview.Reason.ViewerRuntimeMissing": "The compatibility viewer needs the Microsoft Edge WebView2 Runtime, which is not installed on this computer.",
   "MeshPreview.NativeViewReason": "Native view: {0}",
   "MeshPreview.Decline.LevelObjectsHidden": "The native PS2 level view cannot hide the level objects.",
   "MeshPreview.Decline.CollisionOverlay": "The native PS2 level view does not draw the collision overlay.",

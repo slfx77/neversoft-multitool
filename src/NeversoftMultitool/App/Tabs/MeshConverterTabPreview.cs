@@ -1069,7 +1069,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             await _viewer.ClearAsync();
             RequireCurrent(request, token);
             ShowMessage(request, MeshPreviewRefusal.Describe(Strings(request), outcome, RefusalReason(request),
-                request.Result?.Error, request.NativeFailure?.Message, _viewer.UnavailableReason));
+                request.Result?.Error, request.NativeFailure?.Message, _viewer.UnavailableReason,
+                _viewer.RuntimeMissing));
             return;
         }
         await _viewer.LoadGlbAsync(bytes!, request.IsLevel, request.WalkEyeHeight, request.PreserveCamera, token);

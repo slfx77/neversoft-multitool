@@ -25,6 +25,14 @@ namespace NeversoftMultitool;
 /// </remarks>
 internal static class MeshPreviewRefusal
 {
+    /// <summary>
+    ///     The sentence for a computer without the Microsoft Edge WebView2 Runtime, which the compatibility viewer needs.
+    /// </summary>
+    internal const string RuntimeMissingKey = "MeshPreview.Reason.ViewerRuntimeMissing";
+
+    /// <summary>The sentence for a compatibility viewer that could not start and gave no cause.</summary>
+    internal const string UnknownStartFailureKey = "MeshPreview.Reason.ViewerUnavailableUnknown";
+
     /// <summary>What the compatibility path shows for a row the native view did not draw.</summary>
     internal enum Outcome
     {
@@ -125,11 +133,17 @@ internal static class MeshPreviewRefusal
     /// <param name="reason">Why the native view did not take the row (<see cref="Reason" />), or null.</param>
     /// <param name="error">The preparation's own diagnostic or the failure's message, or null.</param>
     /// <param name="nativeFailure">The native view's failure message, or null.</param>
-    /// <param name="viewerFailure">Why the compatibility viewer could not start, or null when unknown.</param>
+    /// <param name="viewerFailure">
+    ///     Why the compatibility viewer could not start, the failure's own message, or null when unknown.
+    /// </param>
+    /// <param name="viewerRuntimeMissing">
+    ///     Whether the viewer could not start because the computer has no WebView2 Runtime; that is said in place of
+    ///     <paramref name="viewerFailure" />.
+    /// </param>
     /// <returns>The summary and the reasons, one per line, without duplicates.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The outcome is drawn or not defined.</exception>
     internal static ScenePreviewMessage Describe(IStringCatalog strings, Outcome outcome, string? reason,
-        string? error, string? nativeFailure, string? viewerFailure)
+        string? error, string? nativeFailure, string? viewerFailure, bool viewerRuntimeMissing = false)
     {
         ArgumentNullException.ThrowIfNull(strings);
         var lines = new List<string>();
@@ -161,9 +175,7 @@ internal static class MeshPreviewRefusal
                     ? strings.GetString("MeshPreview.Reason.NotOffered")
                     : null));
                 Add(lines, nativeFailure is null ? null : NativeFailure(strings, nativeFailure));
-                Add(lines, string.IsNullOrWhiteSpace(viewerFailure)
-                    ? strings.GetString("MeshPreview.Reason.ViewerUnavailableUnknown")
-                    : strings.Format("MeshPreview.Reason.ViewerUnavailable", viewerFailure));
+                Add(lines, ViewerFailure(strings, viewerFailure, viewerRuntimeMissing));
                 break;
             case Outcome.Failed:
                 summary = strings.GetString("MeshPreview.Message.Failed");
@@ -176,6 +188,23 @@ internal static class MeshPreviewRefusal
         }
 
         return new ScenePreviewMessage(summary, Join(lines));
+    }
+
+    /// <summary>Gets the line that says why the compatibility viewer could not start.</summary>
+    /// <param name="strings">The window's display-language catalog.</param>
+    /// <param name="failure">The start's own failure message, or null when unknown.</param>
+    /// <param name="runtimeMissing">Whether the computer has no WebView2 Runtime.</param>
+    /// <returns>The missing runtime when it is missing, else the failure's message, else that the cause is unknown.</returns>
+    private static string ViewerFailure(IStringCatalog strings, string? failure, bool runtimeMissing)
+    {
+        if (runtimeMissing)
+        {
+            return strings.GetString(RuntimeMissingKey);
+        }
+
+        return string.IsNullOrWhiteSpace(failure)
+            ? strings.GetString(UnknownStartFailureKey)
+            : strings.Format("MeshPreview.Reason.ViewerUnavailable", failure);
     }
 
     /// <summary>Adds a line that says something and is not already there.</summary>

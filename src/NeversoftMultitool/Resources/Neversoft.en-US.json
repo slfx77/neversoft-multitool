@@ -15,5 +15,6 @@
   "Psx.SurfaceEffects.WibbleCoordinate": "Texture wibbles are not drawn natively: a wibbled corner's stored texture coordinate is not its record's base texel.",
   "Psx.SurfaceEffects.WibbleNeverSettles": "Texture wibbles are not drawn natively: a wibbled face moves in a 256-texel window, where this game's tile wrap, which has no step limit, would never finish once the face crosses the window's edge.",
   "Psx.SurfaceEffects.SpriteCorners": "Colour pulses and texture wibbles on sprite corners are not drawn natively.",
-  "Psx.SurfaceEffects.Budget": "Colour pulses and texture wibbles are not drawn natively: their corners exceed the native preview's per-frame stream budget."
+  "Psx.SurfaceEffects.Budget": "Colour pulses and texture wibbles are not drawn natively: their corners exceed the native preview's per-frame stream budget.",
+  "Psx.NativePreview.Animated": "Animated PSX models are not drawn natively yet."
 }
