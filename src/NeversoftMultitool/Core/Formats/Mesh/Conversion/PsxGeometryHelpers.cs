@@ -252,9 +252,12 @@ internal static class PsxGeometryHelpers
         // must stay on the per-object level path — routing them through the
         // combined skinned assembly scatters hundreds of meshes across bind
         // pivots ("dust" renders). IsSuperModel mirrors the animation-chunk
-        // flag that selects the runtime super path.
+        // flag that selects the runtime super path. A super without HIER (a flat super: Apocalypse, the THPS1
+        // prototype) is a character too: the engine draws part i as model i with pose record i (Apocalypse
+        // 0x8007F340 -> 0x80084578; docs/formats/psx-animation.md), stitched or not.
         return psxFile.HasStitchedReferences ||
-               psxFile is { HasHierarchy: true, IsSuperModel: true };
+               psxFile is { HasHierarchy: true, IsSuperModel: true } ||
+               psxFile is { HasHierarchy: false, IsSuperModel: true };
     }
 
     internal static HashSet<int> BuildPsxLodVariantSet(PsxMeshFile psxFile)

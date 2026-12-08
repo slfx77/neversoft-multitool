@@ -42,13 +42,13 @@ internal static class PsxCharacterClipAdmission
         token.ThrowIfCancellationRequested();
         scene = null;
         notDrawn = [];
-        if (document.NativeSource is not PsxNativeSource { File: { Version: 3 or 4, IsSuperModel: true, HasHierarchy: true } } native ||
+        if (document.NativeSource is not PsxNativeSource { File: { Version: 3 or 4, IsSuperModel: true } } native ||
             document.SourceKind != ModelSourceKind.Psx || document.Skeletons.Count != 1 ||
             document.Skeletons[0].BindMode != ModelSkeletonBindMode.Standard || document.Skeletons[0].Bones.Count == 0 ||
             document.Nodes.Count != 1 || document.Nodes[0].MeshIndex != 0 || document.Meshes.Count != 1 ||
             document.Meshes[0].Primitives.Count == 0)
         {
-            reason = "A PlayStation character needs one hierarchy of parts and one mesh bound to it.";
+            reason = "A PlayStation character needs its parts on one skeleton and one mesh bound to it.";
             return false;
         }
         if (document.PerspectiveCameras.Count != 0 || document.NativeMetadata.Count != 0 ||

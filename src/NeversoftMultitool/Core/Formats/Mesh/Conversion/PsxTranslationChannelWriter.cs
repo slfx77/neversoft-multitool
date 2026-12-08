@@ -17,8 +17,8 @@ internal static class PsxTranslationChannelWriter
     ///     local path would compose through the wrong parents — the world-solve
     ///     path is required; for matching hierarchies both paths are equivalent,
     ///     so the cheaper local emission is kept. Flat supers always take the
-    ///     world-solve path: their engine world position carries the
-    ///     rotated-bind term that per-node local emission cannot express.
+    ///     world-solve path: the engine places every part with its own pose
+    ///     record against the object matrix, with no parent chain.
     /// </summary>
     internal static void EmitPsxTranslationChannels(
         ModelAnimation modelAnim,
@@ -206,9 +206,9 @@ internal static class PsxTranslationChannelWriter
         }
 
         // Root bones (and every part of a flat super, whose engine parent
-        // table is forced flat): the pose T IS the absolute world-unit part
-        // origin — the flat-super renderer (Apocalypse 0x8008445c) adds only
-        // a pHierarchy bind vector that ships ~zero in real data.
+        // table is flat): the pose T IS the absolute part origin. The
+        // flat-super renderer (Apocalypse 0x8007F340 -> 0x80084578) adds T
+        // after the rotation, with no bind vector.
         var rawTranslation = ctx.Animation.GetBoneTranslation(bone, frame);
         var parent = ctx.EngineParentIndices[bone];
         if (PsxAnimationChannelWriter.IsUsableParent(parent, bone, ctx.BoneCount))
