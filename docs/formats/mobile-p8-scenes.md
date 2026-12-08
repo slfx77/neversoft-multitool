@@ -4,6 +4,13 @@ The scene reader supports **all 88 imported Project 8 J2ME packages**: the origi
 
 `p8-scene original.jar -o output/p8` exports five static authored-scene overviews, individual visual layers, decoded logical images, source-defined procedural slope tiles when present, and a `scene.json` per level. `--level 0` selects one level. A crop such as `--level 0 --x 0 --y 0 --width 128 --height 160` retains native decoded sprite pixels; `--scale` chooses an integer sample step. Overviews automatically choose an integer step to keep both axes at most 2,048 pixels. Image filenames in the manifest are relative to the command's output root.
 
+`p8-scene original.jar --events-only --level 0 -o output/p8` writes one
+`route-events.json` for the selected level. Omit `--level` for all five levels.
+The report records each event's offset, route span, and payload within the
+original level resource. Type 4 choices expose their set bits and authored
+selector tags. Type 5 redirects expose their destination distance. Unqualified
+payloads keep their original bytes. Crop options apply to image exports.
+
 This is a static scene export. Skater poses, moving entities, gameplay events and camera tracking are not simulated. Camera-zero coordinates independently project each authored layer; cropping that projection does not simulate a moving parallax camera. Backdrop colors extend beyond the native viewport for the overview. Integer triangle coverage is the tool's rasterizer, so native MIDP triangle-edge equality is not asserted. Source event payloads and path coordinates remain available for later implementation.
 
 ## Primary evidence
@@ -55,6 +62,17 @@ The backdrop's first fill subtracts an inset field (`u:I` in the 128-pixel refer
 A level begins with u16 route length multiplied by fifty, u8 strip count and u8 environment index. Each strip has four u16 section boundaries covering segments, five-byte intervals and variable events. Boundaries must be contiguous and consume the entire resource.
 
 Segments encode a shape byte and flags byte. Flags select repeated templates, explicit length, reuse of previous route/world endpoints, X mirroring, and compact signed endpoint deltas. Template coordinates and explicit positions use factors of ten; route progress and segment lengths use factors of fifty. Shape 2 adds a signed angle and signed offset. Event kinds 0/1/4 have length `5 + byte[4]`, kinds 2/3 length 5, kind 5 length 6, and other kinds length 4. Event payload bytes remain hexadecimal metadata with their source offset and record kind.
+
+In the original Infusio 01.01.01 package (`085129bd`), Java `a.class` loads the route into
+`q:[B` in `g(I)V`. Its `c(I)I` dispatch at bytecode offset 8 independently confirms the
+record lengths. The route evaluator `a(IIIIIIZZ)I` reads type 4 as a route choice. After
+selecting the `E`, `M` or `H` payload section, it reads the first byte as a mask and
+enumerates its set-bit indices in ascending order (offsets 801 to 1286). The same method
+reads a type 5 payload as a big-endian route distance in units of 50 (offsets 1893 to
+1959). The 52 catalogued packages contain 10,244 events in 260 levels. The corpus includes
+7,176 type 4 records and no type 5 records. The manifest continues to export the full
+source bytes. The remaining event fields and variant-specific game behavior need further
+checks.
 
 **Route length is distance along a traversal path. It is not the level's horizontal extent.** Overview bounds come from the projected authored drawing primitives, including sprite extents and decorations. Original world coordinates, path endpoints, route distances, and source-resource offsets are preserved separately.
 
