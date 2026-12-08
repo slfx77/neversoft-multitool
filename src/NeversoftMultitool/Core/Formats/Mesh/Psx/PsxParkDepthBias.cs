@@ -4,10 +4,13 @@ using NeversoftMultitool.Core.Formats.Trg;
 namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
 
 /// <summary>Resolves the signed ordering-table displacement for a static retail park item.</summary>
+/// <remarks>
+///     The park preview's subset of <see cref="PsxOrderingBias" />, kept as the WebView's ordering faces were written:
+///     a face whose bias is not proven, or whose THPS2 third slot has no item byte, gets no ordering face. The start
+///     globals come from the same proof (<see cref="PsxOrderingBias.ReadStartGlobals" />).
+/// </remarks>
 internal sealed class PsxParkDepthBias
 {
-    private const int SetFirst = 0xA6;
-    private const int SetSecond = 0xA9;
     private readonly bool _thps2;
     private readonly short? _first;
     private readonly short? _second;
@@ -28,22 +31,8 @@ internal sealed class PsxParkDepthBias
                 StringComparison.OrdinalIgnoreCase))
             return new PsxParkDepthBias(thps2, null, null);
 
-        var startups = trigger.Nodes.Where(node => node.TypeId == TrgNodeMetadata.TypeAutoexec).ToArray();
-        var startNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var startup in startups)
-        {
-            if (startup.Commands is null) continue;
-            var prefix = startup.Commands.TakeWhile(AdvancesToNextCommand).ToArray();
-            if (startup.Commands.Skip(prefix.Length).Any(command => command.Opcode is 0x8C or 0xB0))
-                return new PsxParkDepthBias(thps2, null, null);
-            foreach (var command in prefix.Where(command => command.Opcode is 0x8C or 0xB0))
-                startNames.Add((string)command.Args![0]);
-        }
-        if (startNames.Any(name => trigger.Nodes.Count(node => node.TypeId == TrgNodeMetadata.TypeRestart &&
-                string.Equals(node.Name, name, StringComparison.OrdinalIgnoreCase)) != 1))
-            return new PsxParkDepthBias(thps2, null, null);
-        return new PsxParkDepthBias(thps2, ReadGlobal(trigger, startNames, SetFirst),
-            ReadGlobal(trigger, startNames, SetSecond));
+        var (first, second) = PsxOrderingBias.ReadStartGlobals(trigger);
+        return new PsxParkDepthBias(thps2, first, second);
     }
 
     internal bool TryGetBias(PsxMeshObject item, ushort faceFlags, out int sourceUnits)
@@ -62,43 +51,4 @@ internal sealed class PsxParkDepthBias
     }
 
     private static int? Resolve(sbyte itemValue, short? global) => itemValue == 0 ? global : itemValue << 5;
-
-    // These original ExecuteCommandList handlers only consume the recorded arguments and
-    // advance. Bound the initializer proof here: the decoder leaves conditional commands
-    // such as IfPulseCount (0x94) and IfCareerFlag (0xCC) in the same flat list as writes.
-    private static bool AdvancesToNextCommand(TrgCommand command) => command.Opcode switch
-    {
-        0x02 => command.Args is null || command.Args.All(value => value is string),
-        0x68 => command.Args is [ushort, ushort, ushort],
-        0x7E or 0x80 or 0x8C or 0x8E or 0xB0 or 0xB2 => command.Args is [string],
-        0x93 or 0x9D or SetFirst or SetSecond => command.Args is [ushort],
-        0xC8 => command.Args is [ushort, ushort],
-        _ => false
-    };
-
-    private static short? ReadGlobal(TrgFile trigger, HashSet<string> startNames, int opcode)
-    {
-        if (startNames.Count == 0) return null;
-        short? value = null;
-        var initialized = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var node in trigger.Nodes)
-        {
-            if (node.Commands is null) continue;
-            foreach (var command in node.Commands)
-            {
-                if (command.Opcode != opcode) continue;
-                // Both retail TRG interpreters load an unsigned halfword and store it into
-                // the signed bias register. Conflicting writes need the active game state.
-                if (command.Args is not [ushort word]) return null;
-                var next = unchecked((short)word);
-                if (value.HasValue && value.Value != next) return null;
-                value = next;
-            }
-            if (node.TypeId == TrgNodeMetadata.TypeRestart && node.Name is { } name &&
-                startNames.Contains(name) && node.Commands.TakeWhile(AdvancesToNextCommand)
-                    .Any(command => command.Opcode == opcode))
-                initialized.Add(name);
-        }
-        return startNames.All(initialized.Contains) ? value : null;
-    }
 }

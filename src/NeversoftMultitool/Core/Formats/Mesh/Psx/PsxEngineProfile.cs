@@ -56,6 +56,11 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
 ///         executable listed above has the routines except the 2000-2-4 disc's launcher (SCED_026.36); a port's
 ///         executable is not read for them.
 ///     </para>
+///     <para>
+///         How the build places a face in its ordering table is read by <see cref="PsxOrderingTableReader" />: the bias
+///         slot layout, the negative clamp and whether item bytes fill the slots. Every PlayStation executable listed
+///         above gives it except the 2000-2-4 disc's launcher; a port's executable is not read for it.
+///     </para>
 /// </remarks>
 /// <param name="WibbleSineGate">
 ///     The amplitude nibble from which the load-time routine keeps an axis's sine, or null when the executable has
@@ -70,11 +75,16 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
 ///     How the build runs colour pulses and texture wibbles, or null when the executable was not read or its
 ///     routines were not found.
 /// </param>
+/// <param name="OrderingTable">
+///     How the build places a face in its ordering table (<see cref="PsxOrderingTableReader" />), or null when the
+///     executable was not read or its bias selection and slot fills were not matched: ordering not read.
+/// </param>
 internal sealed record PsxEngineProfile(
     int? WibbleSineGate,
     bool HasDefaultItemLight,
     PsxSpriteExpansion? SpriteExpansion = null,
-    PsxSurfaceEffectProfile? SurfaceEffects = null)
+    PsxSurfaceEffectProfile? SurfaceEffects = null,
+    PsxOrderingTable? OrderingTable = null)
 {
     /// <summary>The PS-X EXE header size; the code and data of the image start here.</summary>
     private const int CodeOffset = 0x800;
@@ -126,7 +136,8 @@ internal sealed record PsxEngineProfile(
 
         var image = executable[CodeOffset..];
         return new PsxEngineProfile(ReadWibbleSineGate(image), image.IndexOf(DefaultItemLight) >= 0,
-            PsxSpriteExpansionReader.Read(executable, out _), PsxSurfaceEffectReader.Read(executable));
+            PsxSpriteExpansionReader.Read(executable, out _), PsxSurfaceEffectReader.Read(executable),
+            PsxOrderingTableReader.Read(executable, out _));
     }
 
     /// <summary>Reads the default item light alone from a console port's main executable.</summary>

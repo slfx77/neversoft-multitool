@@ -43,4 +43,11 @@ public sealed record PsxNativeSource(
     ///     a character assembly and for documents not built by the PS1 parse.
     /// </summary>
     internal PsxNodeMembership NodeMembership { get; init; } = new();
+
+    /// <summary>
+    ///     The ordering-table inputs of every face each PS1 primitive draws, filled while the document is written when
+    ///     the build's ordering facts were read (<see cref="PsxEngineProfile.OrderingTable" />), with the level's
+    ///     globals once its trigger script is read. Empty for a character assembly and for an unread build.
+    /// </summary>
+    internal PsxOrderingFaceTable OrderingFaces { get; init; } = new();
 }
