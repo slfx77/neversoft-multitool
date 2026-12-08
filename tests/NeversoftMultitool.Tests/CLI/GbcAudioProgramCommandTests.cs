@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -10,14 +11,24 @@ namespace NeversoftMultitool.Tests.CLI;
 
 public sealed class GbcAudioProgramCommandTests(TestPaths paths)
 {
-    [Fact]
-    public void NativeForwardSwitchExportsItsExactStateWritesActionsAndSourceTables()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NativeForwardSwitchExportsItsExactStateWritesActionsAndSourceTables(bool zipped)
     {
         WithSource((root, romPath, statePath, callsPath, native) =>
         {
             var output = Path.Combine(root, "export");
-            var protectedInputs = new[] { romPath, statePath, callsPath }.Select(Identity).ToArray();
-            Assert.Equal(0, GbcAudioProgramCommand.Execute(romPath, statePath, "0x3f", callsPath, 70, output));
+            var cartridge = romPath;
+            if (zipped)
+            {
+                cartridge = Path.Combine(root, "source.zip");
+                using var archive = ZipFile.Open(cartridge, ZipArchiveMode.Create);
+                archive.CreateEntryFromFile(romPath, "cartridge/game.GBC", CompressionLevel.Fastest);
+            }
+            var inputs = new[] { cartridge, romPath, statePath, callsPath }.Distinct().ToArray();
+            var protectedInputs = inputs.Select(Identity).ToArray();
+            Assert.Equal(0, GbcAudioProgramCommand.Execute(cartridge, statePath, "0x3f", callsPath, 70, output));
             Assert.Equal(11, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
             using var events = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "gbc-audio-program.json")));
             using var manifest = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "gbc-audio-program-manifest.json")));
@@ -58,7 +69,7 @@ public sealed class GbcAudioProgramCommandTests(TestPaths paths)
                 var raw = File.ReadAllBytes(Path.Combine(output, source.GetProperty("artifact").GetProperty("path").GetString()!));
                 Assert.Equal(rom.AsSpan(range.GetProperty("romOffset").GetInt32(), range.GetProperty("bytes").GetInt32()).ToArray(), raw);
             }
-            Assert.Equal(protectedInputs, new[] { romPath, statePath, callsPath }.Select(Identity));
+            Assert.Equal(protectedInputs, inputs.Select(Identity));
         });
     }
 

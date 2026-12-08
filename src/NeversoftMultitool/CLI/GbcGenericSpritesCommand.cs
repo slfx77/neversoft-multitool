@@ -39,7 +39,8 @@ public static partial class GbcGenericSpritesCommand
         {
             if (context is < 0) throw new ArgumentOutOfRangeException(nameof(context));
             input = Path.GetFullPath(input);
-            using var handle = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var handle = GbcCartridgeInput.Open(input, token,
+                static length => length is 1048576 or 2097152);
             if (handle.Length is not (1048576 or 2097152)) throw new InvalidDataException("Unsupported generic sprite cartridge extent");
             var rom = new byte[(int)handle.Length];
             handle.ReadExactly(rom);
