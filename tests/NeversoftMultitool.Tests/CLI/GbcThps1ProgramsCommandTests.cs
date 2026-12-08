@@ -2,6 +2,7 @@
 using System.CommandLine;
 using System.Globalization;
 using System.IO.Compression;
+using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
