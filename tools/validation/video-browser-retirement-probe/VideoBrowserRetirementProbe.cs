@@ -30,7 +30,6 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
     private static readonly Type PresentationType = typeof(SfdFileEntry).Assembly.GetType(
         "NeversoftMultitool.VideoBrowserPresentation", throwOnError: true)!;
     private readonly string _receipt;
-    private readonly bool _bitmapReset;
     private readonly bool _audioReset;
     private readonly string _fixtureDirectory;
     private readonly Grid _root = new() { Padding = new Thickness(24), RowSpacing = 12 };
@@ -44,17 +43,10 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
 
     /// <summary>Reserves new bounded evidence and mounts the shared native controls without loading user settings.</summary>
     /// <param name="receipt">A new JSON file in an existing evidence directory.</param>
-    /// <param name="bitmapReset">Selects only the bounded bitmap-tab checks; the default video assertions are unchanged.</param>
     /// <param name="audioReset">Selects the optional real audio-tab source-retirement checks.</param>
-    internal VideoBrowserRetirementProbe(string receipt, bool bitmapReset = false, bool audioReset = false)
+    internal VideoBrowserRetirementProbe(string receipt, bool audioReset = false)
     {
-        var optionalModes = (bitmapReset ? 1 : 0) + (audioReset ? 1 : 0);
-        if (optionalModes > 1)
-        {
-            throw new ArgumentException("Only one optional probe mode may be selected.");
-        }
         _receipt = receipt;
-        _bitmapReset = bitmapReset;
         _audioReset = audioReset;
         _fixtureDirectory = receipt + ".fixture";
         using var reservation = File.Open(receipt, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
@@ -64,7 +56,7 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
         Grid.SetRow(_host, 1);
         _root.Children.Add(_host);
         Content = _root;
-        Title = bitmapReset ? "NMT bitmap source retirement probe" : "NMT video browser retirement probe";
+        Title = "NMT video browser retirement probe";
         if (audioReset)
         {
             Title = "NMT audio source retirement probe";
@@ -98,7 +90,6 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
         finally
         {
             _heldDecoder?.Release();
-            _bitmapJobRelease.TrySetResult();
             try
             {
                 await DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
@@ -110,10 +101,8 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
         }
         Succeeded = failure is null && !_closing && _observations.All(observation => observation.Passed);
         var receiptStatus = Succeeded ? "passed" : "failed";
-        var actualPresentation = _bitmapReset ? typeof(BitmapConverterTab).FullName : PresentationType.FullName;
-        var scope = _bitmapReset
-            ? "Actual bitmap-tab empty-folder generation, controlled native reset failure, explicit cleanup retry, and held input job; not bitmap decoding, conversion output, or full window shutdown."
-            : "Native video browser retirement; not codec, playback, or outer-tab fault qualification.";
+        var actualPresentation = PresentationType.FullName;
+        var scope = "Native video browser retirement; not codec, playback, or outer-tab fault qualification.";
         if (_audioReset)
         {
             actualPresentation = typeof(AudioConverterTab).FullName;
@@ -152,10 +141,6 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
         if (_audioReset)
         {
             await CheckAudioSourceRetirementAsync();
-        }
-        else if (_bitmapReset)
-        {
-            await CheckBitmapSourceRetirementAsync(input);
         }
         else
         {
@@ -484,7 +469,6 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
         {
             await CleanupAudioAsync();
         }
-        await CleanupBitmapAsync();
         foreach (var fixture in _presentations)
         {
             await ((IAsyncDisposable)fixture.Presentation).DisposeAsync();
@@ -514,7 +498,6 @@ internal sealed partial class VideoBrowserRetirementProbe : Window, IAsyncDispos
     {
         _closing = true;
         _heldDecoder?.Release();
-        _bitmapJobRelease.TrySetResult();
     }
 
     /// <summary>Hashes one built assembly or four-byte owned fixture without retaining an extra complete file buffer.</summary>

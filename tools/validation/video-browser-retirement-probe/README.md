@@ -5,14 +5,19 @@ Current R11 Audio9 passes all nine controlled observations with normal exit0, pr
 ## Modes and current coverage
 
 Pass a new receipt path and at most one mode. Omitting the mode keeps the
-existing 26-observation Video cohort. `--bitmap-reset` selects its 13 authored
-Bitmap observations; they remain unexecuted. `--audio-reset` selects the nine
+existing 26-observation Video cohort. `--audio-reset` selects the nine
 controlled Audio observations qualified by R11 above.
 
 The `--image-expansion` mode, an unbuilt and unexecuted candidate that drove the
 Texture tab's expansion scenarios, left with that tab (plan A.5 batch N2: Textures
 moved into Explore > Assets). Its [source plan](../../../docs/complexity/texture-expansion-streaming-20261019.json)
 and [harness note](../../../docs/texture-expansion-native-probe-20261020.md) stay as history.
+
+The `--bitmap-reset` mode, whose 13 authored Bitmap observations were never
+executed, drove the Bitmaps tab's source retirement and left with that tab (plan
+A.5 batch N3b: Bitmaps moved into Explore > Assets). Its
+[source plan](../../../docs/complexity/bitmap-source-retirement-probe-20261019.json)
+and [harness note](../../../docs/bitmap-source-retirement-probe-20261020.md) stay as history.
 
 The following sections preserve the earlier attempts under their actual source;
 their old candidate/next-step wording is historical rather than current status.
@@ -157,8 +162,7 @@ source/range evidence is in
 The existing executable accepts a new JSON receipt path followed by at most one optional mode:
 
 - No flag: unchanged video scenarios.
-- `--bitmap-reset`: existing bitmap scenarios.
-- `--audio-reset`: five bounded audio scenarios below. Both flags together are rejected before application launch.
+- `--audio-reset`: five bounded audio scenarios below. Any other second argument is rejected before application launch.
 
 Audio uses the actual `AudioConverterTab`, real configured window/status/localization services,
 production provider order, actual browser snapshots and `ExploreSourceLifetime`. The actual folder

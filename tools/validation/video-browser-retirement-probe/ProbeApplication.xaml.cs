@@ -6,7 +6,6 @@ namespace NeversoftMultitool.Validation.VideoBrowserRetirement;
 public sealed partial class ProbeApplication : Application
 {
     private readonly string? _receipt;
-    private readonly bool _bitmapReset;
     private readonly bool _audioReset;
     private readonly Action<VideoBrowserRetirementProbe>? _publishWindow;
 
@@ -30,16 +29,14 @@ public sealed partial class ProbeApplication : Application
     /// <summary>Initializes actual compiled resources and retains the explicit evidence destination and window callback.</summary>
     /// <param name="receipt">The already validated new JSON receipt path.</param>
     /// <param name="publishWindow">Retains the actual window for the process's final result.</param>
-    /// <param name="bitmapReset">Runs the real bitmap-tab source-retirement checks instead of the unchanged video cohort.</param>
     /// <param name="audioReset">Runs only the optional actual audio-tab source-retirement checks.</param>
     internal ProbeApplication(string receipt, Action<VideoBrowserRetirementProbe> publishWindow,
-        bool bitmapReset = false, bool audioReset = false) : this()
+        bool audioReset = false) : this()
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(receipt);
         ArgumentNullException.ThrowIfNull(publishWindow);
         _receipt = receipt;
         _publishWindow = publishWindow;
-        _bitmapReset = bitmapReset;
         _audioReset = audioReset;
     }
 
@@ -51,14 +48,14 @@ public sealed partial class ProbeApplication : Application
         {
             throw new InvalidOperationException("The native probe requires its explicit evidence and window context.");
         }
-        if (_bitmapReset || _audioReset)
+        if (_audioReset)
         {
             Resources.MergedDictionaries.Add(new ResourceDictionary
             {
                 Source = new Uri("ms-appx:///App/Styles/TabStyles.xaml")
             });
         }
-        var window = new VideoBrowserRetirementProbe(_receipt, _bitmapReset, _audioReset);
+        var window = new VideoBrowserRetirementProbe(_receipt, _audioReset);
         _publishWindow(window);
         window.Activate();
     }
