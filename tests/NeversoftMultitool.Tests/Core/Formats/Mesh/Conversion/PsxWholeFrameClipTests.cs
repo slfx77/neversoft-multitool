@@ -125,14 +125,20 @@ public sealed class PsxWholeFrameClipTests(TestPaths paths)
         }
     }
 
-    /// <summary>The same Spider-Man figure steps on the PlayStation disc and keeps linear keys on the Dreamcast port.</summary>
+    /// <summary>
+    ///     A figure steps only where its build's frame rule is read: the same Spider-Man figure steps on the PlayStation
+    ///     disc and keeps linear keys on the Dreamcast port, and Spider-Man 2's PAL image, whose rate is not settled,
+    ///     keeps linear keys while the NTSC revision steps.
+    /// </summary>
     /// <param name="build">The sample build.</param>
     /// <param name="file">The figure file's name in that build.</param>
     /// <param name="expected">How every channel of its first own clip is read between keys.</param>
     [Theory]
     [InlineData("Spider-Man (2000-9-1, PSX - Final)", "carnage.psx", ModelAnimationInterpolation.Step)]
     [InlineData("Spider-Man (2001-1-16, DC - Prototype)", "CARNAGE.PSX", ModelAnimationInterpolation.Linear)]
-    public void ASpiderManFigureStepsOnlyOnThePlayStation(string build, string file,
+    [InlineData("Spider-Man 2 - Enter Electro (2001-8-15, PSX - Final)", "mj.psx", ModelAnimationInterpolation.Linear)]
+    [InlineData("Spider-Man 2 - Enter Electro (2001-9-28, PSX - Rev1)", "mj.psx", ModelAnimationInterpolation.Step)]
+    public void AFigureStepsOnlyWhereItsFrameRuleIsRead(string build, string file,
         ModelAnimationInterpolation expected)
     {
         var token = TestContext.Current.CancellationToken;
