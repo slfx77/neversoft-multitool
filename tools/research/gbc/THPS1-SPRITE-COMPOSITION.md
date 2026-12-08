@@ -1,5 +1,10 @@
 # THPS1 script/artwork composition boundary
 
+This earlier source review is now implemented by the tested
+[`GbcThps1SpriteBridge`](THPS1-SPRITE-BRIDGE.md). The source contracts and
+limitations below remain applicable; its historical implementation status
+is superseded by that document.
+
 This source/API review introduces no production bridge, emulator run, clock
 or implicit artwork completion. The ROM SHA-256 is
 a365aa4da19001f6894ce64ba1cf184e9144362353cdf3db3eae49ac8a8a347c.
