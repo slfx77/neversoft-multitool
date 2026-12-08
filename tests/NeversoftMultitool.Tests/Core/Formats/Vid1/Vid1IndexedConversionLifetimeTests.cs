@@ -26,7 +26,7 @@ public sealed class Vid1IndexedConversionLifetimeTests
         });
 
         var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            Vid1VideoConverter.PipeNativeFramesAsync(sink, source, frameLimit: 3, allowEarlyPipeClose: true,
+            Vid1VideoConverter.PipeNativeFramesAsync(sink, source, frameLimit: 3,
                 progress: null, cancellationToken: cancellation.Token));
 
         Assert.Equal(cancellation.Token, error.CancellationToken);
@@ -39,9 +39,9 @@ public sealed class Vid1IndexedConversionLifetimeTests
         Assert.True(sink.CanWrite);
     }
 
-    /// <summary>A source read failure after a completed frame remains an error even when an early encoder close is allowed.</summary>
+    /// <summary>A source read failure after a completed frame reaches the caller.</summary>
     [Fact]
-    public async Task SourceIoFailureIsNotMistakenForPermittedEarlyPipeClose()
+    public async Task SourceIoFailureReachesCaller()
     {
         using var input = new Vid1PosterTestStream(Vid1DecodedMediaTestFixture.IntraVideo(3)) { MaximumRead = 3 };
         var source = Vid1VideoStream.Open(input, null, cancellationToken: TestContext.Current.CancellationToken);
@@ -52,7 +52,7 @@ public sealed class Vid1IndexedConversionLifetimeTests
         });
 
         var error = await Assert.ThrowsAsync<IOException>(() =>
-            Vid1VideoConverter.PipeNativeFramesAsync(sink, source, frameLimit: 3, allowEarlyPipeClose: true,
+            Vid1VideoConverter.PipeNativeFramesAsync(sink, source, frameLimit: 3,
                 progress: null, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Same(failure, error);
@@ -62,29 +62,18 @@ public sealed class Vid1IndexedConversionLifetimeTests
         Assert.True(sink.CanWrite);
     }
 
-    /// <summary>Only an explicitly permitted encoder pipe close suppresses the exact exception raised by a sink write.</summary>
-    /// <param name="allowEarlyPipeClose">Whether the encoder may stop accepting frames without failing the producer.</param>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task SinkIoFailureIsSuppressedOnlyWhenEarlyCloseIsAllowed(bool allowEarlyPipeClose)
+    /// <summary>An encoder write failure reaches the caller before incomplete output can be published.</summary>
+    [Fact]
+    public async Task EncoderIoFailureReachesCaller()
     {
         using var input = new Vid1PosterTestStream(Vid1DecodedMediaTestFixture.IntraVideo(3));
         var source = Vid1VideoStream.Open(input, null, cancellationToken: TestContext.Current.CancellationToken);
         var failure = new IOException("Synthetic encoder pipe failure.");
         using var sink = new ObservedSink(failure: failure);
-        if (allowEarlyPipeClose)
-        {
-            await Vid1VideoConverter.PipeNativeFramesAsync(sink, source, frameLimit: 3, allowEarlyPipeClose: true,
-                progress: null, cancellationToken: TestContext.Current.CancellationToken);
-        }
-        else
-        {
-            var error = await Assert.ThrowsAsync<IOException>(() =>
-                Vid1VideoConverter.PipeNativeFramesAsync(sink, source, frameLimit: 3, allowEarlyPipeClose: false,
-                    progress: null, cancellationToken: TestContext.Current.CancellationToken));
-            Assert.Same(failure, error);
-        }
+        var error = await Assert.ThrowsAsync<IOException>(() =>
+            Vid1VideoConverter.PipeNativeFramesAsync(sink, source, frameLimit: 3,
+                progress: null, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Same(failure, error);
 
         Assert.Equal(1, sink.WriteAttempts);
         Assert.Equal(0, sink.Length);

@@ -13,7 +13,7 @@ namespace NeversoftMultitool.Core.Formats.Vid1;
 internal sealed class Vid1PreparedAudio : ISeekableAudioSource, IAudioAnalysisIdentityProvider
 {
     /// <summary>The selected-track remux and actual FFmpeg PCM16 command used for every replay.</summary>
-    internal const string DecoderRecipe = "vid1-track-ogg-remux/v2;" +
+    internal const string DecoderRecipe = "vid1-track-ogg-remux/v3;" +
         "-loglevel error -f ogg -i pipe:0 -f s16le -acodec pcm_s16le pipe:1";
 
     private const string AnalysisRecipe = DecoderRecipe + ";PcmStreamAudioSource/signed16le-to-float32/v1";
