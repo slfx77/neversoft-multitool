@@ -19,6 +19,9 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     private const string GlyphPlay = "\uE768";
     private const string GlyphPause = "\uE769";
 
+    /// <summary>The WebView2 loader's answer when it finds no runtime: HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND).</summary>
+    private const int RuntimeNotFoundHResult = unchecked((int)0x80070002);
+
     private string _controlMode = "fly";
     private bool _disposed;
     private double _duration;
@@ -72,7 +75,16 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     /// </summary>
     public bool IsAvailable => _webViewInitialized && !_disposed;
 
-    /// <summary>Why the last initialization failed, or null when it succeeded or has not failed.</summary>
+    /// <summary>
+    ///     Whether the last initialization found no Microsoft Edge WebView2 Runtime on this computer; the preview then
+    ///     says so in place of <see cref="UnavailableReason" />.
+    /// </summary>
+    public bool RuntimeMissing { get; private set; }
+
+    /// <summary>
+    ///     Why the last initialization failed unexpectedly, as the failure's own message; null when it succeeded, has not
+    ///     failed, failed without a cause, or found no runtime (<see cref="RuntimeMissing" />).
+    /// </summary>
     public string? UnavailableReason { get; private set; }
 
     /// <summary>
@@ -177,9 +189,24 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     {
         try
         {
+            // Without the runtime the start fails without naming the cause, so the WebView2 loader is asked first.
+            if (!IsRuntimeInstalled())
+            {
+                ShowRuntimeMissing();
+                return;
+            }
+
             await ModelWebView.EnsureCoreWebView2Async();
             if (_disposed)
             {
+                return;
+            }
+
+            // The control can report a failed start through CoreWebView2Initialized and return without a CoreWebView2;
+            // reading it then would show a null reference in place of the cause.
+            if (ModelWebView.CoreWebView2 is null)
+            {
+                ShowStartFailed();
                 return;
             }
 
@@ -218,6 +245,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
                 return;
             }
             _webViewInitialized = true;
+            RuntimeMissing = false;
             UnavailableReason = null;
             await RefreshViewerLanguageAsync();
             await ApplySurfaceAnimationSettingsAsync();
@@ -230,10 +258,46 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         {
             if (!_disposed)
             {
+                // A failure with a runtime installed is unexpected, so its own message is kept.
+                RuntimeMissing = false;
                 UnavailableReason = ex.Message;
                 SetError($"WebView2 init failed: {ex.Message}");
             }
         }
+    }
+
+    /// <summary>
+    ///     Asks the WebView2 loader for the runtime the viewer would start: no version, or the loader's not-found answer,
+    ///     means none is installed. Any other probe failure lets the start try, so the probe never blocks a runtime that
+    ///     is there.
+    /// </summary>
+    /// <returns>Whether a runtime is installed, or may be.</returns>
+    private static bool IsRuntimeInstalled()
+    {
+        try
+        {
+            return !string.IsNullOrEmpty(CoreWebView2Environment.GetAvailableBrowserVersionString());
+        }
+        catch (Exception error)
+        {
+            return error.HResult != RuntimeNotFoundHResult;
+        }
+    }
+
+    /// <summary>Records that no runtime is installed and says so on the viewer, in the display language.</summary>
+    private void ShowRuntimeMissing()
+    {
+        RuntimeMissing = true;
+        UnavailableReason = null;
+        SetError(LiveText.Strings.Catalog.GetString(MeshPreviewRefusal.RuntimeMissingKey));
+    }
+
+    /// <summary>Records a start that failed without a cause and says so on the viewer, in the display language.</summary>
+    private void ShowStartFailed()
+    {
+        RuntimeMissing = false;
+        UnavailableReason = null;
+        SetError(LiveText.Strings.Catalog.GetString(MeshPreviewRefusal.UnknownStartFailureKey));
     }
 
     /// <summary>

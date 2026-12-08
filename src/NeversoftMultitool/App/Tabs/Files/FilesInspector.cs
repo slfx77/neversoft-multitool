@@ -11,8 +11,10 @@ namespace NeversoftMultitool;
 ///     expander under the preview, closed at first so the picture has the pane (plan A.3.1: Details becomes an expander
 ///     under the preview, as AWE Files does, until the mock-ups place it), and the Render page on the asset layout's
 ///     rail while a 3D view is up (owner, December 7: Save image and the render settings go on a Render rail page shown
-///     only with a 3D view). The chosen tab stays chosen from one model to the next; when Display goes, Details is
-///     shown, and when Render goes while it is open, the rail opens Preview.
+///     only with a 3D view). While the Render page is open the picture stays above it, as BMT keeps the previewed movie
+///     above Extraction settings (Shared <see cref="AssetBrowserLayout.ShowPreviewWithPage" />): Save image captures
+///     and the camera moves the view on screen, so the view must stay there. The chosen tab stays chosen from one model
+///     to the next; when Display goes, Details is shown, and when Render goes while it is open, the rail opens Preview.
 /// </summary>
 /// <remarks>Use on the UI thread.</remarks>
 internal sealed class FilesInspector : IDisposable
@@ -68,6 +70,7 @@ internal sealed class FilesInspector : IDisposable
         bar.SelectionChanged += OnSelectionChanged;
         properties.Expanding += OnPropertiesExpanding;
         properties.Collapsed += OnPropertiesCollapsed;
+        layout.RailPageChanged += OnRailPageChanged;
         _propertiesRow.Height = properties.IsExpanded ? OpenRowHeight : GridLength.Auto;
         SetViewerPanels(false);
     }
@@ -102,7 +105,7 @@ internal sealed class FilesInspector : IDisposable
         Apply();
     }
 
-    /// <summary>Stops following the tab bar and the expander.</summary>
+    /// <summary>Stops following the tab bar, the expander and the rail.</summary>
     public void Dispose()
     {
         if (_disposed)
@@ -114,6 +117,21 @@ internal sealed class FilesInspector : IDisposable
         _bar.SelectionChanged -= OnSelectionChanged;
         _properties.Expanding -= OnPropertiesExpanding;
         _properties.Collapsed -= OnPropertiesCollapsed;
+        _layout.RailPageChanged -= OnRailPageChanged;
+    }
+
+    /// <summary>
+    ///     Keeps the picture above the Render page while that page is open, and lets any other page fill the pane alone.
+    ///     The rail raises this for every page change, including the change to Preview when Render is removed while open.
+    /// </summary>
+    /// <param name="sender">The asset layout.</param>
+    /// <param name="args">Unused.</param>
+    private void OnRailPageChanged(object? sender, EventArgs args)
+    {
+        if (!_disposed)
+        {
+            _layout.ShowPreviewWithPage(ReferenceEquals(_layout.OpenRailPage, _render));
+        }
     }
 
     /// <summary>Shows the chosen tab's pane.</summary>
