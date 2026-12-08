@@ -5,12 +5,19 @@ using Slfx77.Multitool.Core.Models;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Carries the corner sources of a PS1 v4 sprite primitive into a packet scene as two vertex streams.</summary>
+/// <summary>Carries the corner sources of a PS1 v3 or v4 sprite primitive into a packet scene as two vertex streams.</summary>
 /// <remarks>
-///     A sprite primitive of a packet scene has four attributes: the packet colour and primitive flags every packet
-///     primitive has, then the anchor (XYZ, with the corner's half-width in W) and the mate (XYZ, with one in W) of
-///     each vertex, in the primitive's own space. The vertex positions stay the head-on bake, which Shared's bounds,
-///     selection and collision read; the packet route draws from the two streams instead.
+///     <para>
+///         A sprite primitive of a packet scene has four attributes: the packet colour and primitive flags every
+///         packet primitive has, then the anchor (XYZ, with the corner's half-width in W) and the mate (XYZ, with one
+///         in W) of each vertex, in the primitive's own space. The vertex positions stay the head-on bake, which
+///         Shared's bounds, selection and collision read; the packet route draws from the two streams instead.
+///     </para>
+///     <para>
+///         The expansion is established for v4 and for v3: Apocalypse's sprite handler is word for word
+///         Spider-Man's, and its sprite vertices are the same 8-byte records. The stream semantics keep the names
+///         they had when only v4 sprites were drawn.
+///     </para>
 /// </remarks>
 internal static class PsxSpriteCornerStreams
 {
@@ -29,11 +36,13 @@ internal static class PsxSpriteCornerStreams
     /// <summary>The mate stream's place among the attributes.</summary>
     internal const int MateAttribute = 3;
 
-    /// <summary>The only source revision whose corner expansion is established.</summary>
-    internal const ushort Revision = 4;
-
     private const int Components = 4;
     private const int TupleBytes = Components * sizeof(float);
+
+    /// <summary>Whether a source revision's corner expansion is established: v3 and v4.</summary>
+    /// <param name="revision">The source revision of a file or packet scene.</param>
+    /// <returns>True for 3 and 4.</returns>
+    internal static bool IsEstablishedRevision(ushort revision) => revision is 3 or 4;
 
     /// <summary>Whether an emitted primitive carries sprite corner sources.</summary>
     /// <param name="primitive">The emitted primitive.</param>
@@ -49,12 +58,13 @@ internal static class PsxSpriteCornerStreams
     /// <summary>Checks that an emitted sprite primitive can be drawn by expanding every one of its vertices.</summary>
     /// <param name="primitive">The emitted primitive.</param>
     /// <param name="revision">The source revision of the packet scene being built.</param>
-    /// <returns>A capability reason, or null for an ordinary primitive and for a complete v4 sprite primitive.</returns>
+    /// <returns>A capability reason, or null for an ordinary primitive and for a complete v3 or v4 sprite primitive.</returns>
     /// <remarks>
     ///     The writer tags every primitive of a sprite mesh with the mesh's axis descriptor and records corner
-    ///     sources only for a v4 file, so a primitive with that descriptor and no corner record either draws only the
-    ///     mesh's ordinary positions or comes from a file of another revision. The record also carries the writer's
-    ///     verdict on the item that draws the primitive, which covers a mesh of a file other than the document's first.
+    ///     sources only for a v3 or v4 file, so a primitive with that descriptor and no corner record either draws only
+    ///     the mesh's ordinary positions or comes from a file of another revision. The record also carries the
+    ///     writer's verdict on the item that draws the primitive, which covers a mesh of a file other than the
+    ///     document's first.
     /// </remarks>
     internal static string? SourceReason(ModelPrimitive primitive, ushort revision)
     {
@@ -65,17 +75,17 @@ internal static class PsxSpriteCornerStreams
             return null;
         }
 
-        if (revision != Revision)
+        if (!IsEstablishedRevision(revision))
         {
-            return "Sprite corners are expanded only in a PSX v4 packet scene; this revision's sprites require " +
-                   "their existing PSX presentation.";
+            return "Sprite corners are expanded only in a PSX v3 or v4 packet scene; this revision's sprites " +
+                   "require their existing PSX presentation.";
         }
 
         if (declared.Length == 0)
         {
             return "A primitive of a sprite mesh has no record of what its corners are expanded from: it draws " +
-                   "only the mesh's ordinary positions, or its file's revision is not 4. Both require the existing " +
-                   "PSX presentation.";
+                   "only the mesh's ordinary positions, or its file's revision is neither 3 nor 4. Both require the " +
+                   "existing PSX presentation.";
         }
 
         if (declared.Length != 1)
@@ -120,7 +130,7 @@ internal static class PsxSpriteCornerStreams
     /// <exception cref="InvalidDataException">A vertex of a sprite primitive has no corner source.</exception>
     internal static SceneAttributeStream[] Copy(ModelPrimitive primitive, ushort revision, CancellationToken token)
     {
-        if (revision != Revision ||
+        if (!IsEstablishedRevision(revision) ||
             primitive.NativeMetadata.OfType<PsxSpriteCornerMetadata>().FirstOrDefault() is not { } metadata)
         {
             return [];

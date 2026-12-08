@@ -336,39 +336,41 @@ public sealed class PsxEngineProfileTests(TestPaths paths)
     /// <summary>
     ///     Every PlayStation build on hand: the gate, light and sprite expansion read from its executable, and the same
     ///     profile resolved for a model in the disc's CD folder when the build has one. Every sprite expansion read has
-    ///     R11 10485 and PixelAspectX 4096 (<see cref="PsxSpriteExpansionReaderTests" /> covers the refusals).
+    ///     R11 10485; a build with SetResolution stretches row 0 by PixelAspectY / 4096 and Apocalypse by 8/5
+    ///     (<see cref="PsxSpriteExpansionReaderTests" /> covers the refusals).
     /// </summary>
     /// <param name="build">The build folder.</param>
     /// <param name="executable">The executable's file name in that build.</param>
     /// <param name="gate">The expected wibble sine gate, or null for none.</param>
     /// <param name="light">Whether the executable carries the default item light.</param>
-    /// <param name="spriteAspectY">The expected sprite expansion's PixelAspectY, or null for no expansion.</param>
+    /// <param name="spriteNumerator">The expected sprite expansion's row-0 stretch numerator, or null for no expansion.</param>
+    /// <param name="spriteDenominator">The expected row-0 stretch denominator.</param>
     [CorpusTheory]
-    [InlineData("Apocalypse (1998-10-13, PSX - Final)", "SLUS_003.73", null, false, null)]
-    [InlineData("Spider-Man (1999-12-15, PSX - Prototype)", "PSX.EXE", null, true, null)]
-    [InlineData("Spider-Man (2000-2-4, PSX - Prototype)", "SCED_026.36", null, false, null)]
-    [InlineData("Spider-Man (2000-2-4, PSX - Prototype)", "HARNESS.EXE", null, true, null)]
-    [InlineData("Spider-Man (2000-4-29, PSX - Prototype)", "PSX.EXE", 6, true, null)]
-    [InlineData("Spider-Man (2000-6-12, PSX - Prototype)", "PSX.EXE", 6, true, null)]
-    [InlineData("Spider-Man (2000-9-1, PSX - Final)", "SLUS_008.75", 6, true, 6553)]
-    [InlineData("Spider-Man 2 - Enter Electro (2001-8-13, PSX - Prototype)", "SLUS_013.78", 6, true, 6553)]
-    [InlineData("Spider-Man 2 - Enter Electro (2001-8-15, PSX - Final)", "SLES_036.23", 6, true, 6144)]
-    [InlineData("Spider-Man 2 - Enter Electro (2001-9-28, PSX - Rev1)", "SLUS_013.78", 6, true, 6553)]
-    [InlineData("Tony Hawk's Pro Skater (1999-1-4, PSX - Prototype)", "PSX.EXE", null, true, null)]
-    [InlineData("Tony Hawk's Pro Skater (1999-8-22, PSX - Final)", "SLUS_008.60", null, true, null)]
-    [InlineData("Tony Hawk's Pro Skater 2 (2000-3-29, PSX - Prototype)", "SLUS_900.86", 6, true, null)]
-    [InlineData("Tony Hawk's Pro Skater 2 (2000-5-9, PSX - Demo)", "PSX.EXE", 2, true, null)]
-    [InlineData("Tony Hawk's Pro Skater 2 (2000-6-2, PSX - Prototype)", "SLUS_900.86", 6, true, null)]
-    [InlineData("Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)", "SLUS_010.66", 2, true, 6553)]
-    [InlineData("Tony Hawk's Pro Skater 3 (2001-10-3, PSX - Final)", "SLUS_014.19", 2, true, 6553)]
-    [InlineData("Tony Hawk's Pro Skater 4 (2002-9-28, PSX - Final)", "SLUS_014.85", 2, true, 6553)]
+    [InlineData("Apocalypse (1998-10-13, PSX - Final)", "SLUS_003.73", null, false, 8, 5)]
+    [InlineData("Spider-Man (1999-12-15, PSX - Prototype)", "PSX.EXE", null, true, 6553, 4096)]
+    [InlineData("Spider-Man (2000-2-4, PSX - Prototype)", "SCED_026.36", null, false, null, 4096)]
+    [InlineData("Spider-Man (2000-2-4, PSX - Prototype)", "HARNESS.EXE", null, true, null, 4096)]
+    [InlineData("Spider-Man (2000-4-29, PSX - Prototype)", "PSX.EXE", 6, true, 6553, 4096)]
+    [InlineData("Spider-Man (2000-6-12, PSX - Prototype)", "PSX.EXE", 6, true, 6553, 4096)]
+    [InlineData("Spider-Man (2000-9-1, PSX - Final)", "SLUS_008.75", 6, true, 6553, 4096)]
+    [InlineData("Spider-Man 2 - Enter Electro (2001-8-13, PSX - Prototype)", "SLUS_013.78", 6, true, 6553, 4096)]
+    [InlineData("Spider-Man 2 - Enter Electro (2001-8-15, PSX - Final)", "SLES_036.23", 6, true, 6144, 4096)]
+    [InlineData("Spider-Man 2 - Enter Electro (2001-9-28, PSX - Rev1)", "SLUS_013.78", 6, true, 6553, 4096)]
+    [InlineData("Tony Hawk's Pro Skater (1999-1-4, PSX - Prototype)", "PSX.EXE", null, true, 6553, 4096)]
+    [InlineData("Tony Hawk's Pro Skater (1999-8-22, PSX - Final)", "SLUS_008.60", null, true, 6553, 4096)]
+    [InlineData("Tony Hawk's Pro Skater 2 (2000-3-29, PSX - Prototype)", "SLUS_900.86", 6, true, 6553, 4096)]
+    [InlineData("Tony Hawk's Pro Skater 2 (2000-5-9, PSX - Demo)", "PSX.EXE", 2, true, 6553, 4096)]
+    [InlineData("Tony Hawk's Pro Skater 2 (2000-6-2, PSX - Prototype)", "SLUS_900.86", 6, true, 6553, 4096)]
+    [InlineData("Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)", "SLUS_010.66", 2, true, 6553, 4096)]
+    [InlineData("Tony Hawk's Pro Skater 3 (2001-10-3, PSX - Final)", "SLUS_014.19", 2, true, 6553, 4096)]
+    [InlineData("Tony Hawk's Pro Skater 4 (2002-9-28, PSX - Final)", "SLUS_014.85", 2, true, 6553, 4096)]
     public void ShippedExecutablesGiveTheirBuildsProfile(string build, string executable, int? gate, bool light,
-        int? spriteAspectY)
+        int? spriteNumerator, int spriteDenominator)
     {
         var path = paths.FindSampleFile(build, executable);
         Assert.SkipWhen(path is null, $"{build} {executable} is not available.");
         var expected = new PsxEngineProfile(gate, light,
-            spriteAspectY is { } aspectY ? new PsxSpriteExpansion(10485, 4096, aspectY) : null);
+            spriteNumerator is { } numerator ? new PsxSpriteExpansion(10485, numerator, spriteDenominator) : null);
 
         var read = PsxEngineProfile.Read(File.ReadAllBytes(path));
         Assert.Equal(expected, read with { SurfaceEffects = null });

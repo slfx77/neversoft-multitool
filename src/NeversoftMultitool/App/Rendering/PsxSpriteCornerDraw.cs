@@ -9,7 +9,7 @@ using ModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Rendering;
 
-/// <summary>Holds what the PS1 packet route needs to expand a v4 scene's sprite corners in its vertex stage.</summary>
+/// <summary>Holds what the PS1 packet route needs to expand a v3 or v4 scene's sprite corners in its vertex stage.</summary>
 /// <remarks>
 ///     <para>
 ///         A sprite primitive is drawn by the PSX_SPRITE_CORNER variant of <see cref="PsxV3StaticShader" />, which
@@ -25,7 +25,7 @@ namespace NeversoftMultitool.Rendering;
 ///     <para>
 ///         Shared's bounds, draw order, selection geometry and collision read the posed positions, which stay the
 ///         head-on bake. A drawn corner lies within c times its half-width of its anchor (c is 1.6 for the NTSC
-///         builds and 1.7065 for the PAL one), so those consumers are off by at most that distance.
+///         builds and Apocalypse and 1.7065 for the PAL one), so those consumers are off by at most that distance.
 ///     </para>
 /// </remarks>
 internal sealed class PsxSpriteCornerDraw
@@ -80,8 +80,11 @@ internal sealed class PsxSpriteCornerDraw
     /// </summary>
     internal string? Omission => _omission;
 
-    /// <summary>Reads a validated v4 packet scene's sprite primitives and expansion scales.</summary>
-    /// <param name="scene">The scene, after <see cref="PsxV6StaticSceneAdapter.ValidateV4Scene" /> has accepted it.</param>
+    /// <summary>Reads a validated v3 or v4 packet scene's sprite primitives and expansion scales.</summary>
+    /// <param name="scene">
+    ///     The scene, after <see cref="PsxV6StaticSceneAdapter.ValidateV3Scene" /> or
+    ///     <see cref="PsxV6StaticSceneAdapter.ValidateV4Scene" /> has accepted it.
+    /// </param>
     /// <returns>The draw state, or null when the scene holds no sprite primitive.</returns>
     internal static PsxSpriteCornerDraw? TryCreate(ModelDocument scene)
     {

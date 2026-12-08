@@ -16,6 +16,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 ///     Checks native admission of a PS1 v4 sprite mesh through the production writer: the board of Spider-Man final
 ///     l3a1a_o mesh 4 is admitted with its corner sources as two more vertex streams and the build's expansion
 ///     constants in the scene, and everything whose expansion is not established stays refused with its own reason.
+///     The same board in a v3 file is admitted as a v3 packet scene with Apocalypse's constants.
 /// </summary>
 public sealed class PsxV4SpriteCornerSceneAdapterTests
 {
@@ -24,7 +25,10 @@ public sealed class PsxV4SpriteCornerSceneAdapterTests
     private const string ExistingRefusal = "Source sprites and stitched references require their existing PSX presentation.";
 
     /// <summary>The constants Spider-Man final's executable gives.</summary>
-    private static readonly PsxSpriteExpansion Expansion = new(10485, 4096, 6553);
+    private static readonly PsxSpriteExpansion Expansion = new(10485, 6553, 4096);
+
+    /// <summary>The constants Apocalypse's executable gives: row 0 stretched by 8/5.</summary>
+    private static readonly PsxSpriteExpansion ApocalypseExpansion = new(10485, 8, 5);
 
     /// <summary>
     ///     The writer records, beside the axis descriptor, what each of the six emitted vertices is expanded from, and
@@ -184,17 +188,37 @@ public sealed class PsxV4SpriteCornerSceneAdapterTests
         }
     }
 
-    /// <summary>A v3 file's sprites get no corner record and keep the refusal they always had.</summary>
+    /// <summary>
+    ///     A v3 file's sprite mesh (Apocalypse's sprite handler is word for word Spider-Man's) gets the same corner
+    ///     record and is admitted as a v3 packet scene, with the v3 packet streams, the two corner streams and the
+    ///     build's constants; a v3 scene does not pass as v4. Without the constants it is refused for that reason.
+    /// </summary>
     [Fact]
-    public void AV3SpriteMeshStaysRefused()
+    public void AV3SpriteMeshIsAdmittedWithTheBuildsConstants()
     {
-        var source = Fixture(revision: 3);
+        var token = TestContext.Current.CancellationToken;
+        var source = Fixture(revision: 3, constants: ApocalypseExpansion);
 
-        Assert.Empty(source.Meshes[0].Primitives[0].NativeMetadata.OfType<PsxSpriteCornerMetadata>());
-        Assert.False(PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(source, Identity, out var scene, out var reason,
-            TestContext.Current.CancellationToken));
-        Assert.Null(scene);
-        Assert.Equal(ExistingRefusal, reason);
+        Assert.Single(source.Meshes[0].Primitives[0].NativeMetadata.OfType<PsxSpriteCornerMetadata>());
+        Assert.True(PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(source, Identity, out var scene, out var reason,
+            token), reason);
+        var primitive = Assert.Single(Assert.Single(scene.Meshes).Primitives);
+        string[] semantics =
+        [
+            PsxV3PacketAttributes.ColorSemantic, PsxV3PacketAttributes.FlagsSemantic,
+            PsxSpriteCornerStreams.AnchorSemantic, PsxSpriteCornerStreams.MateSemantic
+        ];
+        Assert.Equal(semantics, primitive.Attributes.Select(static attribute => attribute.Semantic));
+        Assert.Equal(new Vector4(0f, -529 / 2.25f, 0f, 400f), ReadTuple(primitive.Attributes[2], 0));
+        Assert.Equal(ApocalypseExpansion, PsxSpriteCornerScene.ReadScene(scene));
+        PsxV6StaticSceneAdapter.ValidateV3Scene(scene, token);
+        Assert.Throws<InvalidDataException>(() => PsxV6StaticSceneAdapter.ValidateV4Scene(scene, token));
+
+        var withoutConstants = Fixture(revision: 3, expansion: false);
+        Assert.False(PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(withoutConstants, Identity, out var refused,
+            out reason, token));
+        Assert.Null(refused);
+        Assert.Equal(PsxSpriteCornerAdmission.MissingExpansionReason, reason);
     }
 
     /// <summary>A node that turns a sprite mesh is refused: the game expands corners only for an item it draws unrotated.</summary>
@@ -335,9 +359,10 @@ public sealed class PsxV4SpriteCornerSceneAdapterTests
     /// <param name="itemFlags">The placing item's flags.</param>
     /// <param name="expansion">Whether the build's executable established the expansion constants.</param>
     /// <param name="revision">The file's revision.</param>
+    /// <param name="constants">The constants the executable gave, Spider-Man final's unless given.</param>
     /// <returns>The emitted document; its vertices hold model units already, so the file's divisors are one.</returns>
     private static ModelDocument Fixture(short angleX = 0, short angleY = 0, short angleZ = 0, uint itemFlags = 0,
-        bool expansion = true, ushort revision = 4)
+        bool expansion = true, ushort revision = 4, PsxSpriteExpansion? constants = null)
     {
         var file = new PsxMeshFile
         {
@@ -377,7 +402,7 @@ public sealed class PsxV4SpriteCornerSceneAdapterTests
                 }
             ]
         };
-        var profile = new PsxEngineProfile(6, true, expansion ? Expansion : null);
+        var profile = new PsxEngineProfile(6, true, expansion ? constants ?? Expansion : null);
         var source = new ModelDocument
         {
             Name = "board",
