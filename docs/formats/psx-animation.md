@@ -436,6 +436,37 @@ Read from `SLES_036.23` (2001-8-15), and compared instruction by instruction wit
 - What sets `+0x110` bit `0x10`.
 - The rate of the other frame-step caller, `0x80068B6C`.
 
+### Spider-Man 2 2001-8-15 (`SLES_036.23`): frame rate on this image
+
+Read without running it, with Ghidra's PS-X loader (December 8, 2026).
+
+**Result.** This image plays animation at about **43.1 frames per second**. That is exactly 12071675/16777216
+animation frames per vblank (921/1280 before integer truncation) at 2 vblanks per game frame, on its NTSC-timed
+display. If it ran at 50 Hz, it would be about 36.0 frames per second. Its clips are the same bytes as on the NTSC
+discs, so the extra speed comes from the code, not the data. The NTSC builds play the same clips at 30 Hz.
+
+- **Display.** The game asks for PAL, with `SetVideoMode(1)` at `0x80077778`. But `GetVideoMode` `0x80096FD0`
+  always returns 0, so `PutDispEnv` `0x8008E98C` never sets the GP1(08h) PAL bit (`ori 0x8` at `0x8008EAA0` is
+  skipped).
+  - The vertical-start offsets 19/16 are 0/0 here (`0x8008EC00`/`0x8008EC04`).
+  - In 2001-9-28 the getter reads the stored mode word, and the offsets are 19/16.
+  - The display therefore runs on NTSC timing. The vblank interrupt follows it, which is hardware behaviour.
+  - Whether retail `SLES_036.23` has these bytes is not established.
+- **Two compensations, both active.** Both are on the one path that sets `dt`, so the compensation is applied
+  twice.
+  - The vblank callback `0x800690D8` is the only one installed (`0x800777BC`). It adds 307/256 to `Xblanks`
+    (`0x80069134`).
+  - The time step `0x80064350` reads that counter for `dt`.
+  - The frame step `0x800641A4` then multiplies the speed by 6/5 unconditionally, before its `dt` test.
+  - At 2 vblanks per frame, `dt` is 3 on 51 of 128 frames. The step is 1.2 or 1.8 frames, about 1.44 on average.
+- **Data.** All 81 `.psx` files on the 2001-8-15 disc that carry an animation chunk are byte-identical to
+  2001-9-28's, including `mj.psx` and `spidey.psx`. The 20 files that differ are level files with no animation
+  chunk.
+  - Not established: whether the game reads `CD.WAD`, which differs in size between the discs, rather than the
+    loose files.
+
+Until this rate is adopted, NMT keeps this image's clips interpolated (`PsxClipFrames.HasUnsettledFrameRate`).
+
 ## Confirmed: scales
 
 - **Rotation**: PSY-Q angle units, low 12 bits = 360°. The decompiled
