@@ -100,6 +100,12 @@ public static class SkaCommand
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (skePath is null && animationSkePath is null && skinPath is null && texPath is null && sknPath is null &&
+            PspProject8MenuAnimationExport.TryExport(input, output, format, blenderHelperPath, verbose, cancellationToken)
+                is { } menuExitCode)
+        {
+            return menuExitCode;
+        }
 
         var isThps4PcSkin = skinPath != null && Thps4PcDatSceneFile.IsSkinFileName(skinPath);
         var isThug2XbxSkin = skinPath != null && Thug2XbxSkinAnimation.IsSkinName(skinPath);

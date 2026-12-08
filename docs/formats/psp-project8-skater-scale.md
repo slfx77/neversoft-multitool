@@ -35,3 +35,16 @@ clips for the THPS7 human rig. The clips are in `z_mainmenu.pak.psp` at keys
 `2952F64A` and `B049A6A4`. NMT uses the starting clip for named models and
 posed portraits. This also covers the gameplay outfits of Mike Vallely
 (0.98), Christian Hosoi, Kevin Staab, and Zombie.
+
+## Menu animation library
+
+`ska "<path to datap.wad or z_mainmenu.pak.psp>" -o "<directory>"` uses the
+installation's original key tables and 52-joint `THPS7_human` rig. The
+export contains 44 named actions registered by `z_mainmenu_startup` through
+`animload_THPS7_FrontEnd` and `animload_THPS7_SuperModels`. Use `--verbose`
+to list the action names. GLB and direct Blender export preserve the
+declared clip duration when the last pose is held. A loose menu PAK needs
+its original sibling resources in the extracted `datap` tree.
+
+`Ped_F_Idle_01` belongs to the SuperModels registry. The one-track
+platform animation at key `0A7BDBEF` has a separate role in the same PAK.
