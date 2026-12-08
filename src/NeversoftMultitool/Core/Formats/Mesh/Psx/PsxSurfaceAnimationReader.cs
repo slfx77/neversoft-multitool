@@ -10,12 +10,22 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
 ///     Colour pulses evaluate the serialized playhead and accumulator as the
 ///     authored pre-tick state — some assets deliberately start partway
 ///     through a key interval (fire that would be black at key zero).
-///     Whether that state is BAKED into the palette depends on the file class:
-///     EVERY loaded region ticks its pulses every frame — M3d_RenderSetup
-///     calls M3d_PreprocessPulsingColours for both env regions, the
-///     <c>_o.psx</c> object-bank region, AND the items region (THPS2 proto
-///     0x80095740-70; Spider-Man final 0x80076228-58; the only gates are
-///     "region loaded" and "has pulse data") — so ALL parses bake. The
+///     Every parse bakes that state into the palette. The game ticks only the
+///     regions its routines are passed (<c>PsxSurfaceEffectRegions</c>, read
+///     from all sixteen PS1 executables on 2026-12-07): M3d_RenderSetup passes
+///     both environment regions and the object region to the pulse routine in
+///     every build, and the items region too except in Apocalypse and THPS1
+///     (THPS2 proto 0x80095740-70; Spider-Man final 0x80076228-58); Spider-Man
+///     passes some named effect objects from its frame routine. Which file is
+///     in which region is read only in part: the items file by its spooled
+///     name, and in THPS2 final, THPS3 and THPS4 the object region as the
+///     "&lt;level&gt;_O" file the level script names (trigger command 0x8E),
+///     after the items load has set it to 255, on which both routines return
+///     there. That <c>_g.psx</c> fills an environment region and <c>_o.psx</c>
+///     the object region elsewhere is inferred from the names. A file the game
+///     never ticks shows its stored colour table, which the bake replaces, so
+///     the native packet route refuses to animate a file whose region it does
+///     not take to tick. The
 ///     2026-07-22 raw-palette rule for banks mis-attributed the l1a1 "?"'s
 ///     in-game dark blue to the bank copy; that colour is the ITEMS-region
 ///     copy's own staggered-blue pulse, and the bank duplicate never reaches

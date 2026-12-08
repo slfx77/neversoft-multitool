@@ -240,6 +240,7 @@
   <!-- Exclude GUI code from cross-platform build -->
   <ItemGroup>
     <EmbeddedResource Include="Resources\Explore.en-US.json" LogicalName="NeversoftMultitool.Explore.en-US.json" WithCulture="false" />
+    <EmbeddedResource Include="Resources\Neversoft.en-US.json" LogicalName="NeversoftMultitool.Neversoft.en-US.json" WithCulture="false" />
   </ItemGroup>
 
   <ItemGroup Condition="!$(TargetFramework.Contains('windows'))">

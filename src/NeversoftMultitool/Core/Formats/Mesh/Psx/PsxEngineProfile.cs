@@ -45,6 +45,14 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
 ///         (SLUS_014.85) give (10485, 4096, 6553). Every other PS1 executable listed above gives none, and a port's
 ///         executable is not read for it.
 ///     </para>
+///     <para>
+///         How the build runs colour pulses and texture wibbles is read by <see cref="PsxSurfaceEffectReader" />: the
+///         16-step tile-wrap cap, the return on region 255, the counter the render setup latches, the regions it
+///         passes, the video mode the code sets and the lit helper of ProcessPolys. With the wibble gate they give the
+///         build's <see cref="SurfaceEffectVariant" />. Every PlayStation
+///         executable listed above has the routines except the 2000-2-4 disc's launcher (SCED_026.36); a port's
+///         executable is not read for them.
+///     </para>
 /// </remarks>
 /// <param name="WibbleSineGate">
 ///     The amplitude nibble from which the load-time routine keeps an axis's sine, or null when the executable has
@@ -55,10 +63,15 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
 ///     The constants with which the build expands sprite corners in screen space, or null when the executable does
 ///     not establish them.
 /// </param>
+/// <param name="SurfaceEffects">
+///     How the build runs colour pulses and texture wibbles, or null when the executable was not read or its
+///     routines were not found.
+/// </param>
 internal sealed record PsxEngineProfile(
     int? WibbleSineGate,
     bool HasDefaultItemLight,
-    PsxSpriteExpansion? SpriteExpansion = null)
+    PsxSpriteExpansion? SpriteExpansion = null,
+    PsxSurfaceEffectProfile? SurfaceEffects = null)
 {
     /// <summary>The PS-X EXE header size; the code and data of the image start here.</summary>
     private const int CodeOffset = 0x800;
@@ -87,6 +100,12 @@ internal sealed record PsxEngineProfile(
     /// </summary>
     internal static PsxEngineProfile Unknown { get; } = new(null, false);
 
+    /// <summary>
+    ///     The way this build runs colour pulses and texture wibbles, or null when its routines were not read or no
+    ///     executable on hand combines its facts this way.
+    /// </summary>
+    internal PsxSurfaceEffectVariant? SurfaceEffectVariant => SurfaceEffects?.Variant(WibbleSineGate);
+
     /// <summary>Whether an image starts with the PS-X EXE magic.</summary>
     /// <param name="image">The file, or at least its first eight bytes.</param>
     /// <returns>Whether it is a PlayStation executable.</returns>
@@ -104,7 +123,7 @@ internal sealed record PsxEngineProfile(
 
         var image = executable[CodeOffset..];
         return new PsxEngineProfile(ReadWibbleSineGate(image), image.IndexOf(DefaultItemLight) >= 0,
-            PsxSpriteExpansionReader.Read(executable, out _));
+            PsxSpriteExpansionReader.Read(executable, out _), PsxSurfaceEffectReader.Read(executable));
     }
 
     /// <summary>Reads the default item light alone from a console port's main executable.</summary>

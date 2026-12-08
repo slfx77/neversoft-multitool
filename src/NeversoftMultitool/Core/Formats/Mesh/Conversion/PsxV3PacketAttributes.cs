@@ -106,7 +106,9 @@ internal static class PsxV3PacketAttributes
     /// <param name="token">Cancels corner and triangle validation.</param>
     /// <remarks>
     ///     A v4 primitive may carry four attributes, and then only as a sprite primitive: its third and fourth
-    ///     must be exactly the streams <see cref="PsxSpriteCornerStreams.Validate" /> accepts.
+    ///     must be exactly the streams <see cref="PsxSpriteCornerStreams.Validate" /> accepts. A primitive of an
+    ///     animated scene may carry a third, its surface-effect stream, which
+    ///     <see cref="PsxPacketSurfaceEffects.ValidateAttribute" /> checks against the scene's table.
     /// </remarks>
     internal static void Validate(ScenePrimitive primitive, bool textured, (int Width, int Height) image, bool repeatU,
         bool repeatV, ushort revision, CancellationToken token)
@@ -116,7 +118,8 @@ internal static class PsxV3PacketAttributes
         {
             PsxSpriteCornerStreams.Validate(primitive, token);
         }
-        if ((primitive.Attributes.Count != 2 && !sprite) ||
+        var surface = !sprite && PsxPacketSurfaceEffects.IsDeclared(primitive);
+        if ((primitive.Attributes.Count != (surface ? 3 : 2) && !sprite) ||
             !HasLayout(primitive.Attributes[0], ColorSemanticFor(revision), 4, primitive.Vertices.Count) ||
             !HasLayout(primitive.Attributes[1], FlagsSemanticFor(revision), 3, primitive.Vertices.Count))
         {

@@ -326,10 +326,11 @@ public sealed class PsxEngineProfileTests(TestPaths paths)
         var expected = new PsxEngineProfile(gate, light);
         var token = TestContext.Current.CancellationToken;
 
-        Assert.Equal(expected, PsxEngineProfileResolver.Resolve(new FileSystemAssetSource(path), token));
+        // The surface-effect facts are pinned by PsxSurfaceEffectReaderTests.
+        Assert.Equal(expected, PsxEngineProfileResolver.Resolve(new FileSystemAssetSource(path), token) with { SurfaceEffects = null });
         // A member of the game's archive starts from the folder that holds the archive.
-        Assert.Equal(expected,
-            PsxEngineProfileResolver.ResolveFromFolder(Path.GetDirectoryName(Path.GetDirectoryName(path))!, token));
+        Assert.Equal(expected, PsxEngineProfileResolver.ResolveFromFolder(Path.GetDirectoryName(Path.GetDirectoryName(path))!,
+            token) with { SurfaceEffects = null });
     }
 
     /// <summary>
@@ -369,13 +370,14 @@ public sealed class PsxEngineProfileTests(TestPaths paths)
         var expected = new PsxEngineProfile(gate, light,
             spriteAspectY is { } aspectY ? new PsxSpriteExpansion(10485, 4096, aspectY) : null);
 
-        Assert.Equal(expected, PsxEngineProfile.Read(File.ReadAllBytes(path)));
+        var read = PsxEngineProfile.Read(File.ReadAllBytes(path));
+        Assert.Equal(expected, read with { SurfaceEffects = null });
 
         var cd = Path.Combine(Path.GetDirectoryName(path)!, "CD");
         var model = Directory.Exists(cd) ? Directory.EnumerateFiles(cd, "*.psx").FirstOrDefault() : null;
         if (model is not null)
         {
-            Assert.Equal(expected,
+            Assert.Equal(read,
                 PsxEngineProfileResolver.Resolve(new FileSystemAssetSource(model), TestContext.Current.CancellationToken));
         }
     }

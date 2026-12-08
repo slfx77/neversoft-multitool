@@ -181,6 +181,31 @@ internal static class PsxPacketBlend
                material.AlphaCutoff == CoverageCutoff;
     }
 
+    /// <summary>Reads each material's PS1 blend equation.</summary>
+    /// <param name="scene">The validated packet scene.</param>
+    /// <returns>One equation or minus one per material, or null when no surface is semi-transparent.</returns>
+    internal static int[]? ReadRates(SharedModelDocument scene)
+    {
+        int[]? rates = null;
+        for (var index = 0; index < scene.Materials.Count; index++)
+        {
+            if (!TryReadRate(scene.Materials[index], out var rate))
+            {
+                continue;
+            }
+
+            if (rates is null)
+            {
+                rates = new int[scene.Materials.Count];
+                Array.Fill(rates, -1);
+            }
+
+            rates[index] = rate;
+        }
+
+        return rates;
+    }
+
     /// <summary>Tells whether a packet scene needs blending in display space.</summary>
     /// <param name="scene">An admitted packet scene.</param>
     /// <returns>True when at least one material is a semi-transparent group.</returns>

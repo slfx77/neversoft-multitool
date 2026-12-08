@@ -1,0 +1,19 @@
+{
+  "Psx.SurfaceEffects.ExecutableNotRead": "Colour pulses and texture wibbles are not drawn natively: the game's executable was not found, or its pulse and wibble routines, its clock or its video mode were not read.",
+  "Psx.SurfaceEffects.VariantNotRead": "Colour pulses and texture wibbles are not drawn natively: no executable on hand runs them the way this game's executable does.",
+  "Psx.SurfaceEffects.RegionNotRead": "Colour pulses and texture wibbles are not drawn natively: which region the game loads {0} into, if any, was not read.",
+  "Psx.SurfaceEffects.NamedLookup": "Texture wibbles are not drawn natively: this game wibbles {0} only through a lookup of its region by name, and never pulses it.",
+  "Psx.SurfaceEffects.TwoPlayerObject": "Colour pulses and texture wibbles are not drawn natively: {0} is a two-player object file, which the level script makes the object region only in a two-player game.",
+  "Psx.SurfaceEffects.ItemsPulsesNotRun": "The items file's colour pulses are not drawn natively: this game never runs them, and the parse does not keep the stored colour table.",
+  "Psx.SurfaceEffects.ItemsWibblesNotRun": "The items file's texture wibbles are not drawn natively: this game never runs them, and the parse does not keep the faces' own texture coordinates.",
+  "Psx.SurfaceEffects.AllZeroIntervals": "Colour pulses are not drawn natively: a pulse whose intervals are all zero never leaves the game's walk.",
+  "Psx.SurfaceEffects.PulseTable": "Colour pulses are not drawn natively: the pulsed corners have no complete pulse table.",
+  "Psx.SurfaceEffects.PulseKeys": "Colour pulses are not drawn natively: a pulse's packet keys are not whole colour-table bytes.",
+  "Psx.SurfaceEffects.PulseFrameZero": "Colour pulses are not drawn natively: a pulsed corner's stored colour is not its pulse's colour at the stored state.",
+  "Psx.SurfaceEffects.LitPulseNotRead": "Colour pulses on engine-lit corners are not drawn natively: how this game's executable colours a lit corner from its colour table was not read.",
+  "Psx.SurfaceEffects.WibbleWindow": "Texture wibbles are not drawn natively: a wibbled face does not address its texture through a repeating texture window of 8 to 256 texels.",
+  "Psx.SurfaceEffects.WibbleCoordinate": "Texture wibbles are not drawn natively: a wibbled corner's stored texture coordinate is not its record's base texel.",
+  "Psx.SurfaceEffects.WibbleNeverSettles": "Texture wibbles are not drawn natively: a wibbled face moves in a 256-texel window, where this game's tile wrap, which has no step limit, would never finish once the face crosses the window's edge.",
+  "Psx.SurfaceEffects.SpriteCorners": "Colour pulses and texture wibbles on sprite corners are not drawn natively.",
+  "Psx.SurfaceEffects.Budget": "Colour pulses and texture wibbles are not drawn natively: their corners exceed the native preview's per-frame stream budget."
+}

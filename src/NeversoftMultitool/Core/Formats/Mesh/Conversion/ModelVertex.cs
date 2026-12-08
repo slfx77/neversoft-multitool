@@ -67,4 +67,13 @@ public readonly record struct ModelVertex(
     ///     textured, Gouraud, and packet-valid flags.
     /// </summary>
     public int ColourPulseChannel { get; init; }
+
+    /// <summary>
+    ///     The pulse that rewrites this engine-lit corner's colour-table entry, and the light the engine stored for its
+    ///     normal, or null. The game multiplies the pulsed entry by that light every frame, so the PS1 packet route
+    ///     pulses the corner through it (<see cref="PsxPacketPulseClock.Lit" />). <see cref="ColourPulseChannel" />
+    ///     stays 0 for such a corner, because the GLB and .blend channel tables carry no light, so those writers keep
+    ///     the frame-zero colour they always wrote.
+    /// </summary>
+    internal PsxLitColourPulse? PsxLitPulse { get; init; }
 }

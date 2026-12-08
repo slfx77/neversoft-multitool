@@ -55,12 +55,20 @@ internal static class PsxV6SceneAdapter
     /// <param name="scene">The independently owned scene, or null after refusal.</param>
     /// <param name="unsupportedReason">An unmapped source-domain reason.</param>
     /// <param name="cancellationToken">Cancels source copying.</param>
-    /// <param name="stillFrame">Copies colour pulses and texture wibbles as their stored colours and coordinates, for one picture.</param>
+    /// <param name="stillFrame">
+    ///     Keeps colour pulses and texture wibbles: as their stored colours and coordinates for one picture, or, with
+    ///     <paramref name="surfaces" />, as the start of the animation the packet route draws.
+    /// </param>
+    /// <param name="surfaces">
+    ///     The admitted surface table and corner streams of an interactive view, or null; with it the scene carries the
+    ///     table, the streams and the presentation clock that keeps the view drawing.
+    /// </param>
     /// <returns>True only after complete structural validation.</returns>
     internal static bool TryAdaptPacketStatic(ModelDocument document, string? sourceIdentity, ushort revision,
         [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
-        CancellationToken cancellationToken = default, bool stillFrame = false) =>
-        TryAdaptCore(document, sourceIdentity, revision, false, stillFrame, out scene, out unsupportedReason, cancellationToken);
+        CancellationToken cancellationToken = default, bool stillFrame = false, PsxPacketSurfaceEffects? surfaces = null) =>
+        TryAdaptCore(document, sourceIdentity, revision, false, stillFrame, out scene, out unsupportedReason, cancellationToken,
+            surfaces);
 
     /// <summary>Shares source-preserving structural copying between explicitly selected revision profiles.</summary>
     /// <param name="document">The original emitted document.</param>
@@ -71,10 +79,11 @@ internal static class PsxV6SceneAdapter
     /// <param name="scene">The completed owned scene, or null after refusal.</param>
     /// <param name="unsupportedReason">An explicit unmapped-domain reason.</param>
     /// <param name="cancellationToken">Cancels copying and final validation.</param>
+    /// <param name="surfaces">A packet scene's admitted surface table and corner streams, or null.</param>
     /// <returns>True only after the complete structural copy succeeds.</returns>
     private static bool TryAdaptCore(ModelDocument document, string? sourceIdentity, ushort revision, bool nativeSurfaceClock,
         bool stillFrame, [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, PsxPacketSurfaceEffects? surfaces = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
@@ -112,7 +121,7 @@ internal static class PsxV6SceneAdapter
             ? PsxPacketBlend.AppendRuntimeImages(document, images, samplers, cancellationToken)
             : null;
         var materials = CopyMaterials(document, blendImages, cancellationToken);
-        var meshes = CopyMeshes(document, materials, revision, pulses is not null, cancellationToken);
+        var meshes = CopyMeshes(document, materials, revision, pulses is not null, cancellationToken, surfaces);
         var (nodes, skins, jointNodes, roots) = CopyHierarchy(document, meshSkins, cancellationToken,
             packetProfile ? PsxPacketOverlay.Separations(document, cancellationToken) : null);
         var scenes = NeutralSceneCopy.Scenes(document).Select(source =>
@@ -121,6 +130,12 @@ internal static class PsxV6SceneAdapter
         if (nativeSurfaceClock && pulses is not null) animations = [PsxNativeColourPulse.CreatePresentationClock()];
         var extras = PsxStaticSceneClassification.Create(revision);
         if (pulses is not null) extras[PsxNativeColourPulse.ExtrasKey] = pulses.ToJson();
+        // An interactive packet view's admitted pulses and wibbles: their table, and the clock that keeps it drawing.
+        if (packetProfile && surfaces is not null)
+        {
+            animations = [PsxPacketSurfaceEffects.CreatePresentationClock()];
+            extras[PsxPacketSurfaceEffects.ExtrasKey] = surfaces.ToJson();
+        }
         PsxSpriteCornerScene.AddExtras(extras, document);
         var candidate = new SharedModelDocument("PSX", document.Name, scenes, nodes, meshes, materials,
             images, samplers, animations, sourceIdentity: sourceIdentity, skins: skins,
@@ -344,9 +359,10 @@ internal static class PsxV6SceneAdapter
     /// <param name="revision">Copies packet colors and flags instead of the v6 lighting stream.</param>
     /// <param name="colourPulses">Retains the validated v6 one-based pulse code as an independent corner stream.</param>
     /// <param name="token">Cancels corner copying and influence allocation.</param>
+    /// <param name="surfaces">Appends a packet primitive's surface-effect stream when it has one, or null.</param>
     /// <returns>Meshes in original order without smoothing, welding, triangulation or winding changes.</returns>
     private static SceneMesh[] CopyMeshes(ModelDocument document, List<SceneMaterial> materials,
-        ushort revision, bool colourPulses, CancellationToken token)
+        ushort revision, bool colourPulses, CancellationToken token, PsxPacketSurfaceEffects? surfaces = null)
     {
         var meshes = new SceneMesh[document.Meshes.Count];
         for (var meshIndex = 0; meshIndex < meshes.Length; meshIndex++)
@@ -372,7 +388,9 @@ internal static class PsxV6SceneAdapter
                     SceneColorEncoding.FloatingPoint, extrasJson: SourceIndex("primitive", index),
                     skinInfluences: primitive.Skin is { } skin ? DffSkinnedSceneAdapter.CopyInfluences(skin, token) : null)
                 {
-                    Attributes = revision != 6 ? PsxV3PacketAttributes.Copy(primitive, revision, token)
+                    Attributes = revision != 6
+                        ? [.. PsxV3PacketAttributes.Copy(primitive, revision, token),
+                            .. PsxPacketSurfaceEffects.CopyAttributes(surfaces, meshIndex, index)]
                         : colourPulses ? [.. LightingAttributes(primitive, token), PsxNativeColourPulse.CopyAttribute(primitive, token)]
                         : LightingAttributes(primitive, token)
                 };
