@@ -122,6 +122,64 @@ internal static class MeshNativeScenePresentation
         }
     }
 
+    /// <summary>
+    ///     Starts the scene's clip now or, while the view is still presenting its first frame (a software adapter, as in
+    ///     the Windows Sandbox, can still be busy when adoption returns), on the view's next state changes. A refusal
+    ///     without a failure leaves the scene drawn at its first frame instead of failing the preview.
+    /// </summary>
+    /// <param name="view">The view that adopted the scene.</param>
+    /// <param name="scene">The adopted scene.</param>
+    /// <param name="timeline">The unrestricted clock for a scene with independent material cycles.</param>
+    /// <param name="playsOnce">Whether the source family's end-of-clip policy plays the clip once and holds its end.</param>
+    /// <exception cref="Exception">The view's own failure, when it has one.</exception>
+    internal static void StartAnimationWhenReady(NativeSceneView view, SharedModelDocument scene,
+        SceneAnimationTimeline? timeline, bool playsOnce)
+    {
+        if (TryStartAnimation(view, scene, timeline, playsOnce))
+        {
+            return;
+        }
+
+        var request = view.Snapshot.RequestIdentity;
+
+        void Retry(object? sender, EventArgs e)
+        {
+            if (view.Snapshot.RequestIdentity != request || view.Snapshot.Failure is not null ||
+                TryStartAnimation(view, scene, timeline, playsOnce))
+            {
+                view.StateChanged -= Retry;
+            }
+        }
+
+        view.StateChanged += Retry;
+    }
+
+    /// <summary>Starts the clip or timeline once; false when the view refused it without a failure of its own.</summary>
+    private static bool TryStartAnimation(NativeSceneView view, SharedModelDocument scene,
+        SceneAnimationTimeline? timeline, bool playsOnce)
+    {
+        bool started;
+        if (timeline is not null)
+        {
+            started = view.PlayTimeline(timeline);
+        }
+        else if (scene.Animations.Count > 0 && scene.Animations[0].DurationSeconds is > 0f and { } duration)
+        {
+            started = view.Play(0, duration, loop: scene.SourceFormat != "Zodiac" && !playsOnce);
+        }
+        else
+        {
+            return true;
+        }
+
+        if (!started && view.Snapshot.Failure is { } failure)
+        {
+            throw failure;
+        }
+
+        return started;
+    }
+
     /// <summary>Uses shared finite framing with explicit NMT model-view orientation and navigation bounds.</summary>
     /// <param name="bounds">The scene's measured bounds.</param>
     /// <param name="aspect">The viewport's width divided by its height.</param>

@@ -680,7 +680,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             return;
         }
 
-        MeshNativeScenePresentation.StartAnimation(view, scene, timeline, playsOnce);
+        MeshNativeScenePresentation.StartAnimationWhenReady(view, scene, timeline, playsOnce);
     }
 
     /// <summary>Copies mutable options before the worker observes them.</summary>
