@@ -506,7 +506,7 @@
                 Click="InputBrowse_Click"  loc:LiveText.Keys="Content=UI.BrowseFolder" />
         <Button
                 MinWidth="120"
-                Click="SelectArchive_Click"  loc:LiveText.Keys="Content=UI.SelectArchive" />
+                Click="SelectArchive_Click"  loc:LiveText.Keys="Content=UI.SelectFile" />
       </StackPanel>
     </Grid>
   </Grid>

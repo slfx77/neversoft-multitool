@@ -329,7 +329,7 @@
                 Click="InputBrowse_Click"  loc:LiveText.Keys="Content=UI.BrowseFolder" />
         <Button
                 MinWidth="120"
-                Click="SelectArchive_Click"  loc:LiveText.Keys="Content=UI.SelectArchiveROM" />
+                Click="SelectArchive_Click"  loc:LiveText.Keys="Content=UI.SelectFile" />
       </StackPanel>
 
       <operations:OutputFolderControl x:Name="AudioOutputFolder"
