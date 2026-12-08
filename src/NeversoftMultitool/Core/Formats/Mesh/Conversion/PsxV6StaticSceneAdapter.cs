@@ -48,7 +48,7 @@ internal static class PsxV6StaticSceneAdapter
     /// <param name="scene">The independently owned scene, or null after refusal.</param>
     /// <param name="unsupportedReason">An explicit unsupported-domain reason.</param>
     /// <param name="cancellationToken">Cancels admission and copying.</param>
-    /// <param name="stillFrame">Admits colour pulses and texture wibbles at their stored state, for one picture.</param>
+    /// <param name="stillFrame">Keeps pulses and wibbles at their stored state for one picture, not as their build runs them.</param>
     /// <returns>True only after v3 packet-domain and geometry validation.</returns>
     internal static bool TryAdaptV3ForNativePreview(ModelDocument source, string? identity,
         [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
@@ -61,7 +61,7 @@ internal static class PsxV6StaticSceneAdapter
     /// <param name="scene">The independently owned scene, or null after refusal.</param>
     /// <param name="unsupportedReason">An explicit unsupported-domain reason.</param>
     /// <param name="cancellationToken">Cancels admission and copying.</param>
-    /// <param name="stillFrame">Admits colour pulses and texture wibbles at their stored state, for one picture.</param>
+    /// <param name="stillFrame">Keeps pulses and wibbles at their stored state for one picture, not as their build runs them.</param>
     /// <returns>True only after v4 packet-domain and geometry validation.</returns>
     internal static bool TryAdaptV4ForNativePreview(ModelDocument source, string? identity,
         [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
@@ -72,7 +72,7 @@ internal static class PsxV6StaticSceneAdapter
     /// <param name="source">The original parser result.</param>
     /// <param name="identity">The exact caller-supplied source identity.</param>
     /// <param name="revision">The expected original revision, selecting the packet or v6 rendering profile.</param>
-    /// <param name="stillFrame">Lets a packet scene keep animated surfaces at their stored state.</param>
+    /// <param name="stillFrame">Lets a packet scene keep animated surfaces at their stored state for one picture.</param>
     /// <param name="scene">The completed scene, or null after refusal.</param>
     /// <param name="unsupportedReason">An unmapped-domain reason.</param>
     /// <param name="cancellationToken">Cancels source admission and copying.</param>
@@ -85,14 +85,21 @@ internal static class PsxV6StaticSceneAdapter
         cancellationToken.ThrowIfCancellationRequested();
         scene = null;
         stillFrame &= revision != 6;
-        unsupportedReason = UnsupportedReason(source, revision, stillFrame, cancellationToken);
+        // Every other refusal comes first, with a packet file's pulses and wibbles taken as kept; only then are they
+        // admitted, as stored for a still or as the build runs them for an interactive view.
+        unsupportedReason = UnsupportedReason(source, revision, revision != 6, cancellationToken);
         if (unsupportedReason is not null)
+        {
+            return false;
+        }
+        if (!PsxPacketSurfaceAdmission.TryAdmit(source, revision, stillFrame, out var surfaces, out var keepsSurfaces,
+                out unsupportedReason, cancellationToken))
         {
             return false;
         }
         var copied = revision != 6
             ? PsxV6SceneAdapter.TryAdaptPacketStatic(source, identity, revision, out var candidate, out unsupportedReason,
-                cancellationToken, stillFrame)
+                cancellationToken, keepsSurfaces, surfaces)
             : PsxV6SceneAdapter.TryAdaptV6Native(source, identity, out candidate, out unsupportedReason, cancellationToken);
         if (!copied)
         {
@@ -143,8 +150,14 @@ internal static class PsxV6StaticSceneAdapter
         if (packetProfile && pulses is not null)
             throw new InvalidDataException("PS1 packet rendering requires a static color palette.");
         if (pulses is not null) PsxNativeColourPulse.ValidatePresentationClock(scene);
+        // A packet scene's own surface table and clock, which its per-frame corner streams are drawn from.
+        var surfaces = packetProfile ? PsxPacketSurfaceEffects.ReadScene(scene, cancellationToken) : null;
+        if (surfaces is not null)
+        {
+            PsxPacketSurfaceEffects.ValidatePresentationClock(scene);
+        }
         if (scene.Skins.Count != 0 ||
-            (pulses is null && scene.Animations.Count != 0) || scene.NativeStates.Count != 0 || scene.LayerSets.Count != 0 ||
+            (pulses is null && surfaces is null && scene.Animations.Count != 0) || scene.NativeStates.Count != 0 || scene.LayerSets.Count != 0 ||
             scene.Palettes.Count != 0 || scene.Cameras.Count != 0 || scene.ReflectedFaces is not null ||
             scene.Units is not null || scene.SourceBasis is not null || scene.Meshes.Count == 0 || scene.Nodes.Count == 0)
         {
@@ -225,6 +238,7 @@ internal static class PsxV6StaticSceneAdapter
             foreach (var primitive in mesh.Primitives)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                var surfaceStream = surfaces is not null && PsxPacketSurfaceEffects.IsDeclared(primitive) ? 1 : 0;
                 if (primitive.MaterialIndex is not { } material || (uint)material >= (uint)scene.Materials.Count ||
                     primitive.SkinInfluences is not null || primitive.MorphTargets.Count != 0 ||
                     primitive.Tangents is not null || primitive.AdditionalTextureCoordinates.Count != 0 ||
@@ -232,7 +246,7 @@ internal static class PsxV6StaticSceneAdapter
                     primitive.PrimaryColorAttributeIndex is not null || primitive.Purpose != ScenePrimitivePurpose.Render ||
                     primitive.NormalMode != SceneNormalMode.Vertex || primitive.Vertices.Count == 0 ||
                     primitive.Indices.Count == 0 ||
-                    (primitive.Attributes.Count != (packetProfile || pulses is not null ? 2 : 1) &&
+                    (primitive.Attributes.Count - surfaceStream != (packetProfile || pulses is not null ? 2 : 1) &&
                      !(revision == 4 && PsxSpriteCornerStreams.IsDeclared(primitive))))
                 {
                     throw new InvalidDataException(packetProfile
@@ -251,6 +265,10 @@ internal static class PsxV6StaticSceneAdapter
                         bound is { } u && scene.Samplers[u.SamplerIndex].WrapU == SceneTextureWrap.Repeat,
                         bound is { } v && scene.Samplers[v.SamplerIndex].WrapV == SceneTextureWrap.Repeat,
                         revision, cancellationToken);
+                    if (surfaceStream != 0)
+                    {
+                        surfaces!.ValidateAttribute(primitive, cancellationToken);
+                    }
                     continue;
                 }
                 var lighting = primitive.Attributes[0];
@@ -279,7 +297,7 @@ internal static class PsxV6StaticSceneAdapter
     /// <summary>Refuses source behavior before structural copying, without rewriting any retained domain.</summary>
     /// <param name="source">The existing parser output and native source declarations.</param>
     /// <param name="revision">The required source revision and associated rendering profile.</param>
-    /// <param name="stillFrame">Whether a packet scene may keep colour pulses and texture wibbles at their stored state.</param>
+    /// <param name="stillFrame">Whether a packet scene keeps its pulses and wibbles, stored or admitted to animate.</param>
     /// <param name="token">Cancels between source meshes, faces, materials and emitted corners.</param>
     /// <returns>A capability reason, or null when the additional static profile checks pass.</returns>
     private static string? UnsupportedReason(ModelDocument source, ushort revision, bool stillFrame, CancellationToken token)

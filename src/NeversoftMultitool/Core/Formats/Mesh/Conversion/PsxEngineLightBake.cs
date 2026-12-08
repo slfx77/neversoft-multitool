@@ -71,6 +71,26 @@ internal static class PsxEngineLightBake
     }
 
     /// <summary>
+    ///     The light the engine stores for one corner of a lit face of a static item, which multiplies whatever the
+    ///     corner's colour-table entry holds when the face is drawn.
+    /// </summary>
+    /// <param name="mesh">The face's mesh.</param>
+    /// <param name="face">The lit face.</param>
+    /// <param name="slot">The corner, 0 to 3.</param>
+    /// <param name="light">The rig the item is drawn with.</param>
+    /// <param name="itemTransform">The item's placement in glTF space; only its rotation is used.</param>
+    /// <returns>The stored light, or null for a malformed face whose normal is missing, which keeps its authored colour.</returns>
+    internal static (int R, int G, int B)? StoredCornerLight(
+        PsxMesh mesh,
+        PsxFace face,
+        int slot,
+        PsxEngineLight light,
+        Matrix4x4 itemTransform)
+    {
+        return CornerNormal(mesh, face, slot) is { } normal ? light.StoredLight(ToWorld(normal, itemTransform)) : null;
+    }
+
+    /// <summary>
     ///     Lights one corner of a lit face of a SKINNED character. A corner that uses its own normal takes the
     ///     attachment-resolved normal — the same normal the skinned writer exports — so a stitched corner's colour
     ///     agrees with its shipped NORMAL.

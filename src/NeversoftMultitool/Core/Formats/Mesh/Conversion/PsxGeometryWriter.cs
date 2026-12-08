@@ -809,6 +809,15 @@ internal static class PsxGeometryWriter
             ? MakePsxVertex(version, mesh, face, 3, c3, p3, texDims, normalWelder, spriteResolver, k3, sourceDynamicLighting, blendRate,
                 packetUsesTexturedScale, perCornerLight, wibbleSineGate)
             : default;
+        // A lit corner whose entry pulses keeps its pulse and stored light for the packet route alone.
+        if (bakeEngineLight && colourPulses != null)
+        {
+            var lit = PsxLitColourPulse.Resolve(psxFile, mesh, face, engineLight!, lightBasis);
+            v0 = v0 with { PsxLitPulse = lit.C0 };
+            v1 = v1 with { PsxLitPulse = lit.C1 };
+            v2 = v2 with { PsxLitPulse = lit.C2 };
+            v3 = face.IsQuad ? v3 with { PsxLitPulse = lit.C3 } : v3;
+        }
 
         if (face.IsSemiTransparent)
         {

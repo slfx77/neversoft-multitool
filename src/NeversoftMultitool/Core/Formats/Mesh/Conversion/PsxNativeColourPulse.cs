@@ -65,10 +65,19 @@ internal sealed class PsxNativeColourPulse
 
     /// <summary>Identifies the exact native-only surface clock without accepting an unrelated animation clip.</summary>
     /// <param name="scene">An already structurally admitted immutable scene.</param>
-    /// <returns>True only when the complete pulse table and exact presentation clock are retained.</returns>
+    /// <returns>
+    ///     True only when the complete v6 pulse table, or an animated PS1 packet scene's surface table
+    ///     (<see cref="PsxPacketSurfaceEffects" />), and its exact presentation clock are retained.
+    /// </returns>
     /// <exception cref="InvalidDataException">Retained pulse metadata or the presentation clock is malformed.</exception>
     internal static bool HasPresentationClock(SharedModelDocument scene)
     {
+        if (PsxPacketSurfaceEffects.ReadScene(scene) is not null)
+        {
+            PsxPacketSurfaceEffects.ValidatePresentationClock(scene);
+            return true;
+        }
+
         if (ReadScene(scene) is null) return false;
         ValidatePresentationClock(scene);
         return true;
