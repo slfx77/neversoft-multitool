@@ -8,15 +8,15 @@ namespace NeversoftMultitool.Validation.VideoBrowserRetirement;
 internal static class Program
 {
     /// <summary>Runs one native probe and returns a failure code unless its assertions and cleanup both finish.</summary>
-    /// <param name="args">One new JSON receipt path, optionally followed by --audio-reset.</param>
+    /// <param name="args">One new JSON receipt path followed by --audio-reset.</param>
     /// <returns>Zero only after all behavioral checks and ordinary window closure succeed.</returns>
     [STAThread]
     private static int Main(string[] args)
     {
-        var audioReset = args.Length == 2 && args[1] == "--audio-reset";
-        if (args.Length != 1 && !audioReset)
+        // The default video browser mode left with the Video tab (plan A.5 batch N4b); the audio mode remains.
+        if (args.Length != 2 || args[1] != "--audio-reset")
         {
-            Console.Error.WriteLine("Expected one new JSON receipt path and one optional mode: --audio-reset.");
+            Console.Error.WriteLine("Expected one new JSON receipt path followed by the mode --audio-reset.");
             return 2;
         }
 
@@ -37,7 +37,7 @@ internal static class Program
                 _ = parameters;
                 SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(
                     DispatcherQueue.GetForCurrentThread()));
-                _ = new ProbeApplication(receipt, created => window = created, audioReset);
+                _ = new ProbeApplication(receipt, created => window = created);
             });
             return window?.Succeeded == true ? 0 : 1;
         }
