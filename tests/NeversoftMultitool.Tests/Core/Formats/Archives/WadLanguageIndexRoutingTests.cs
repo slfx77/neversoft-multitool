@@ -152,7 +152,7 @@ public sealed class WadLanguageIndexRoutingTests
         var scan = Method(tab, "private async Task RunAudioScanAsync(");
         Assert.Contains("ScanArchive(path, source, token)", scan);
         var archiveScan = Method(tab, "private static AudioScanResult ScanArchive(");
-        Assert.Contains("sourceOwner.BorrowArchive()", archiveScan);
+        Assert.Contains("sourceOwner.BorrowArchive(includeCut: false,", archiveScan);
         Assert.DoesNotContain("ArchiveAssetBackend.TryOpen", archiveScan);
         Assert.Contains("string.IsNullOrEmpty(Path.GetExtension(archiveEntry.Name))", archiveScan);
         // Extensionless archive entries stream through the DSP source probe (2cd4a62b) instead of a byte check.
