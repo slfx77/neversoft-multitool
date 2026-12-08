@@ -257,7 +257,8 @@ public sealed class KatSourceInputTests
         var end = source.IndexOf("\n    }", start, StringComparison.Ordinal);
         Assert.True(end > start);
         var preview = source[start..end];
-        const string guard = "if (item is AudioFileEntry { AudioFormat: \"VAB\" or \"KAT\" })\n        {\n            return null;";
+        const string guard =
+            "if (item is AudioFileEntry { AudioFormat: \"VAB\" or \"KAT\" } or AudioFileEntry { GbcWaveCatalog: not null })\n        {\n            return null;";
         var guardIndex = preview.IndexOf(guard, StringComparison.Ordinal);
         Assert.True(guardIndex >= 0);
         var admissionIndex = preview.IndexOf("var conversionDir =", StringComparison.Ordinal);

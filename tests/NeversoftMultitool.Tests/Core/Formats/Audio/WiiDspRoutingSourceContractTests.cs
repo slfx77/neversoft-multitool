@@ -271,13 +271,13 @@ public sealed class WiiDspRoutingSourceContractTests
     {
         var source = ReadSource("App/Tabs/AudioConverterTab.xaml.cs");
         var archive = Method(source, "private static AudioScanResult ScanArchive(");
-        AssertBefore(archive, "sourceOwner.BorrowArchive()", "pending.Enqueue(backend)");
+        AssertBefore(archive, "sourceOwner.BorrowArchive(includeCut: false,", "pending.Enqueue(backend)");
         AssertBefore(archive, "sourceOwner.OpenNested(current, archiveEntry, token)", "pending.Enqueue(nested)");
         Assert.DoesNotContain("ArchiveAssetBackend.TryOpen", archive);
         var folder = Method(source, "private static AudioScanResult ScanFolder(");
         AssertBefore(folder, "source.OpenFolderArchive(cartridgePath, token, \".nds\", ArchiveAssetType.Nds)",
             "ScanArchive(cartridgePath, source, token, cartridge,");
-        Assert.Contains("var backend = folderCartridge ?? sourceOwner.BorrowArchive()", archive);
+        Assert.Contains("var backend = folderCartridge ?? sourceOwner.BorrowArchive(includeCut: false,", archive);
         var selection = Method(ReadSource("App/Tabs/AudioBrowserPresentation.cs"),
             "private static AssetReference GetReference(");
         AssertBefore(selection, "source.GetReference(archive)", "new AssetReference(folder.Id,");
