@@ -93,6 +93,16 @@ internal static class MeshAnimatedPreviewPreparation
                 };
             }
         }
+        // A PlayStation figure or skater plays the chosen clip natively; what it cannot draw is left out by name.
+        if (preferNative && character is { IsPsx: true, PsxIsSuperModel: true } &&
+            MeshConverterTabFileConverter.GetNativeSourceIdentity(character) is { } psxIdentity &&
+            PsxCharacterAnimationPreview.Prepare(character, document, psxIdentity,
+                $"{character.FormatDisplay} | {animation.DisplayName} | " +
+                $"{animation.DurationSec:0.00} s | {document.TriangleCount:N0} triangles",
+                oneShot, out unsupportedReason, token) is { } psx)
+        {
+            return psx;
+        }
         var (glb, triangles) = new GltfModelExporter().BuildGlbBytes(document);
         token.ThrowIfCancellationRequested();
         if (triangles == 0 || glb is null)

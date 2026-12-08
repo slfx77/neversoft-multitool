@@ -673,14 +673,14 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     /// <remarks>Static previews remain unchanged. The existing native clock and transport own looping and seeking;
     /// hidden panes do not start playback and source replacement retains the presenter's existing retirement path.</remarks>
     private void StartNativeAnimation(NativeSceneView view, Slfx77.Multitool.Core.Models.ModelDocument scene,
-        SceneAnimationTimeline? timeline)
+        SceneAnimationTimeline? timeline, bool playsOnce)
     {
         if (!_active)
         {
             return;
         }
 
-        MeshNativeScenePresentation.StartAnimation(view, scene, timeline);
+        MeshNativeScenePresentation.StartAnimation(view, scene, timeline, playsOnce);
     }
 
     /// <summary>Copies mutable options before the worker observes them.</summary>
@@ -811,9 +811,18 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                             }
                             MeshNativeScenePresentation.SeekShopIdle(_nativeHost.View, result, token);
                             request.NativeShown = true;
+                            if (result.NotDrawn is { Count: > 0 } notDrawn)
+                            {
+                                // The picture is drawn without these parts; the message names them beside it.
+                                _nativeHost.SetMessage(new ScenePreviewMessage(
+                                    Strings(request).GetString("MeshPreview.Message.PartsNotDrawn"), notDrawn: notDrawn));
+                            }
                             _nativeHost.View.SetWireframe(_wireframe);
                             _native.SetPresentationActive(_active);
-                            if (!result.HasNdsSelectionAnimation) StartNativeAnimation(_nativeHost.View, scene, timeline);
+                            if (!result.HasNdsSelectionAnimation)
+                            {
+                                StartNativeAnimation(_nativeHost.View, scene, timeline, result.PlaysClipOnce);
+                            }
                         }
                         catch (Exception error) when (error is not OperationCanceledException && IsCurrent(request))
                         {

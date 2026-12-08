@@ -99,9 +99,11 @@ internal static class MeshNativeScenePresentation
     /// <param name="scene">The exact document whose first clip the presenter already sampled.</param>
     /// <param name="timeline">The unrestricted clock for a scene with independent material cycles.</param>
     /// <exception cref="InvalidOperationException">The view rejects the playback.</exception>
-    /// <remarks>Static scenes are left unchanged. Zodiac clips play once; every other clip loops.</remarks>
+    /// <param name="playsOnce">Whether the source family's end-of-clip policy plays the clip once and holds its end.</param>
+    /// <remarks>Static scenes are left unchanged. Zodiac clips, and clips the policy plays once, play once; every other
+    /// clip loops.</remarks>
     internal static void StartAnimation(NativeSceneView view, SharedModelDocument scene,
-        SceneAnimationTimeline? timeline)
+        SceneAnimationTimeline? timeline, bool playsOnce = false)
     {
         if (timeline is not null)
         {
@@ -114,7 +116,7 @@ internal static class MeshNativeScenePresentation
         }
 
         if (scene.Animations.Count > 0 && scene.Animations[0].DurationSeconds is > 0f and { } duration &&
-            !view.Play(0, duration, loop: scene.SourceFormat != "Zodiac"))
+            !view.Play(0, duration, loop: scene.SourceFormat != "Zodiac" && !playsOnce))
         {
             throw view.Snapshot.Failure ?? new InvalidOperationException("Native animation playback was rejected.");
         }
