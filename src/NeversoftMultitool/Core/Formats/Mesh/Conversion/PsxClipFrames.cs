@@ -51,9 +51,8 @@ internal static class PsxClipFrames
     ///     interpolated keys whatever the caller passed: a file the N-Gage port plays (a member of an N-Gage archive,
     ///     or an N-Gage startup scene); a file whose disc or install holds a console port's executable (Dreamcast,
     ///     Xbox or Windows); and a file with no executable in the folders searched, which is not known to be a
-    ///     PlayStation file, because the ports read the same PSX files. Spider-Man 2's 2001-8-15 PAL image keeps them
-    ///     too: it steps 6/5 of the speed and counts 307/256 Xblanks per vblank, about 1.44 frames per game frame, and
-    ///     whether it runs at 50 or 60 Hz is not read, so its frame rate is not settled (docs/formats/psx-animation.md).
+    ///     PlayStation file, because the ports read the same PSX files. Spider-Man 2's 2001-8-15 PAL image keeps whole
+    ///     frames at its own rate (<see cref="PalClockFramesPerSecond" />).
     /// </summary>
     /// <param name="options">The options the caller passed, or the defaults.</param>
     /// <param name="request">The parse the clips belong to.</param>
@@ -65,19 +64,26 @@ internal static class PsxClipFrames
             return options;
         }
 
-        return request.NgageStartupSelection is not null
-               || request.Source is ArchiveAssetSource { Backend.Type: ArchiveAssetType.Dtrz }
-               || PsxEngineProfileResolver.FindExecutableKind(request.Source, request.CancellationToken)
-               != PsxEngineExecutable.PlayStation
-               || HasUnsettledFrameRate(request)
-            ? options with { FramePlayback = PsxFramePlayback.Interpolated }
+        if (request.NgageStartupSelection is not null
+            || request.Source is ArchiveAssetSource { Backend.Type: ArchiveAssetType.Dtrz }
+            || PsxEngineProfileResolver.FindExecutableKind(request.Source, request.CancellationToken)
+            != PsxEngineExecutable.PlayStation)
+        {
+            return options with { FramePlayback = PsxFramePlayback.Interpolated };
+        }
+
+        return PsxEngineProfileResolver.Resolve(request.Source, request.CancellationToken).SurfaceEffectVariant ==
+               PsxSurfaceEffectVariant.GateSixPalClock
+            ? options with { Fps = PalClockFramesPerSecond }
             : options;
     }
 
-    /// <summary>Whether the file's PlayStation build is one whose frame rate is not settled: the PAL build's clock.</summary>
-    /// <param name="request">The parse the clips belong to.</param>
-    /// <returns>True for Spider-Man 2's 2001-8-15 PAL image, whose clock steps 307/256 Xblanks per vblank.</returns>
-    private static bool HasUnsettledFrameRate(MeshImportRequest request) =>
-        PsxEngineProfileResolver.Resolve(request.Source, request.CancellationToken).SurfaceEffectVariant ==
-        PsxSurfaceEffectVariant.GateSixPalClock;
+    /// <summary>
+    ///     The whole-frame rate of Spider-Man 2's 2001-8-15 PAL image (SLES_036.23), on the same nominal 60 vblanks a
+    ///     second as every other build's 30 Hz. Its display runs on NTSC timing (GetVideoMode always returns 0), its
+    ///     vblank callback adds 307/256 Xblanks a vblank, and its frame step multiplies the speed by 6/5, so a clip
+    ///     advances 12071675/16777216 frames a vblank: about 43.17 frames a second, with the NTSC discs' clip data
+    ///     (docs/formats/psx-animation.md). Every stored frame is held for one step of that rate.
+    /// </summary>
+    internal const float PalClockFramesPerSecond = 60f * 12071675f / 16777216f;
 }
