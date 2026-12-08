@@ -52,23 +52,25 @@ public sealed class FntFile
     public required FntGlyph[] Glyphs { get; init; }
 
     /// <summary>
-    ///     The embedded 16-entry CLUT, or empty for
-    ///     <see cref="FntLayout.CompactWithoutPalette" />, which ships none.
+    ///     The embedded 16-entry PS1 CLUT. Version-1 fonts store their palette in
+    ///     <see cref="IndexedAtlas" />.
     /// </summary>
     public required ushort[] Palette { get; init; }
 
     /// <summary>Total bytes consumed, which always equals the source length.</summary>
     public required int SerializedSize { get; init; }
 
-    /// <summary>Uppercase SHA-256 of the whole source file.</summary>
-    public required string SerializedSha256 { get; init; }
+    /// <summary>Legacy inspection manifest checksum.</summary>
+    public string? SerializedSha256 { get; init; }
 
-    /// <summary>
-    ///     True when the pixel values index <see cref="Palette" />; false when the layout ships
-    ///     no CLUT, in which case what the values denote is unproven and the exporter renders
-    ///     them as coverage.
-    /// </summary>
-    public bool HasPalette => Layout == FntLayout.PalettedWithAdvance;
+    /// <summary>Source atlas metadata for the version-1 indexed layouts.</summary>
+    public FntIndexedAtlas? IndexedAtlas { get; init; }
+
+    /// <summary>Number of entries in the embedded palette, if present.</summary>
+    public int PaletteColorCount => IndexedAtlas is { } atlas ? atlas.Palette.Length / 4 : Palette.Length;
+
+    /// <summary>Whether pixel values index an embedded palette.</summary>
+    public bool HasPalette => PaletteColorCount != 0;
 
     /// <summary>
     ///     Reads a <c>.fnt</c>, trying the canonical paletted layout first and the reduced
@@ -102,6 +104,55 @@ public sealed class FntFile
     {
         return Measure(data, FntLayout.PalettedWithAdvance, out _)
                || Measure(data, FntLayout.CompactWithoutPalette, out _);
+    }
+
+    /// <summary>Whether a file name has a supported Neversoft bitmap font suffix.</summary>
+    public static bool HasFileName(string fileName) =>
+        fileName.EndsWith(".fnt", StringComparison.OrdinalIgnoreCase)
+        || HasIndexedAtlasFileName(fileName);
+
+    internal static bool HasIndexedAtlasFileName(string fileName) => IndexedLayout(fileName) is not null;
+
+    /// <summary>Probes the input layout selected by its file name without decoding pixels.</summary>
+    public static bool IsFnt(ReadOnlySpan<byte> data, string fileName) =>
+        HasIndexedAtlasFileName(fileName) ? FntIndexedAtlasReader.IsFont(data) : IsFnt(data);
+
+    /// <summary>Reads a named font, using the platform suffix for indexed atlas alpha.</summary>
+    public static bool TryParse(ReadOnlySpan<byte> data, string fileName, out FntFile font) =>
+        IndexedLayout(fileName) is { } layout
+            ? FntIndexedAtlasReader.TryRead(data, layout, out font)
+            : TryParse(data, out font);
+
+    internal static int CountGlyphs(ReadOnlySpan<byte> data, string fileName)
+    {
+        if (HasIndexedAtlasFileName(fileName))
+        {
+            return FntIndexedAtlasReader.CountGlyphs(data);
+        }
+
+        return Measure(data, FntLayout.PalettedWithAdvance, out var records)
+               || Measure(data, FntLayout.CompactWithoutPalette, out records) ? records.Length : 0;
+    }
+
+    /// <summary>Keeps the platform in outputs when same-named fonts coexist.</summary>
+    public static string GetOutputStem(string path)
+    {
+        var fileName = Path.GetFileName(path);
+        return HasIndexedAtlasFileName(fileName)
+            ? fileName
+            : Path.GetFileNameWithoutExtension(fileName);
+    }
+
+    private static FntLayout? IndexedLayout(string fileName)
+    {
+        if (fileName.EndsWith(".fnt.ps2", StringComparison.OrdinalIgnoreCase))
+        {
+            return FntLayout.Ps2IndexedAtlas;
+        }
+
+        return fileName.EndsWith(".fnt.psp", StringComparison.OrdinalIgnoreCase)
+            ? FntLayout.PspIndexedAtlas
+            : null;
     }
 
     private static bool TryParseLayout(ReadOnlySpan<byte> data, FntLayout layout, out FntFile font)

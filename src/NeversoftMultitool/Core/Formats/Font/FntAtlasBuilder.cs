@@ -98,10 +98,21 @@ public static class FntAtlasBuilder
         return rgba;
     }
 
-    /// <summary>Converts one stored 4-bit pixel value to RGBA.</summary>
+    /// <summary>Converts one stored pixel value to RGBA.</summary>
     public static void ToRgba(FntFile font, byte value, Span<byte> rgba)
     {
         ArgumentNullException.ThrowIfNull(font);
+
+        if (font.IndexedAtlas is { } indexed)
+        {
+            indexed.Palette.AsSpan(value * 4, 4).CopyTo(rgba);
+            if (font.Layout == FntLayout.Ps2IndexedAtlas)
+            {
+                rgba[3] = (byte)Math.Min(rgba[3] * 2, byte.MaxValue);
+            }
+
+            return;
+        }
 
         if (!font.HasPalette)
         {

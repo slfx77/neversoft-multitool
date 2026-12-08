@@ -54,7 +54,7 @@ internal static class TextureTabTextureOperations
             return true;
         }
 
-        if (TextureSourceDecoding.IsSingleImageFileName(name))
+        if (TextureSourceDecoding.IsSingleImageFileName(name) || FntFile.HasFileName(name))
         {
             return true;
         }
@@ -84,7 +84,6 @@ internal static class TextureTabTextureOperations
                || ext.Equals(".pvr", StringComparison.OrdinalIgnoreCase)
                || ext.Equals(".tex", StringComparison.OrdinalIgnoreCase)
                || ext.Equals(".img", StringComparison.OrdinalIgnoreCase)
-               || ext.Equals(".fnt", StringComparison.OrdinalIgnoreCase)
                || ext.Equals(".gba", StringComparison.OrdinalIgnoreCase)
                || ext.Equals(".gbc", StringComparison.OrdinalIgnoreCase);
     }
@@ -111,8 +110,7 @@ internal static class TextureTabTextureOperations
         {
             return TextureFileFormat.N64Tex;
         }
-        // Must precede the PSX fallthrough below, which would otherwise claim .fnt.
-        if (OrdinalFileName.HasSuffix(fileName, ".fnt"))
+        if (FntFile.HasFileName(fileName))
         {
             return TextureFileFormat.Fnt;
         }
@@ -413,7 +411,7 @@ internal static class TextureTabTextureOperations
                 }
             case TextureFileFormat.Fnt:
                 {
-                    var font = TextureSourceDecoding.TryParseFnt(data);
+                    var font = TextureSourceDecoding.TryParseFnt(data, source.EntryName);
                     if (font == null || textureIndex < 0 || textureIndex >= font.Glyphs.Length)
                     {
                         return null;
@@ -651,13 +649,14 @@ internal static class TextureTabTextureOperations
 
     private static List<PsxTextureEntry> BuildFntEntries(byte[] data, PsxFileEntry parent)
     {
-        var font = TextureSourceDecoding.TryParseFnt(data);
+        var font = TextureSourceDecoding.TryParseFnt(data, parent.FileName);
         if (font == null)
         {
             return [];
         }
 
-        var paletteType = font.HasPalette ? "4bpp CLUT" : "4bpp unpaletted";
+        var paletteType = font.IndexedAtlas is not null ? "8bpp CLUT"
+            : font.HasPalette ? "4bpp CLUT" : "4bpp unpaletted";
         return font.Glyphs
             .Select(glyph => new PsxTextureEntry
             {
@@ -667,9 +666,9 @@ internal static class TextureTabTextureOperations
                 Height = glyph.Height,
                 PaletteType = paletteType,
                 Index = glyph.Index,
-                // Glyphs are addressed by index, never by character: Font::CharMap is runtime
-                // state and its ordering differs between builds of the same game.
-                ResolvedName = $"glyph {glyph.Index:D3}"
+                ResolvedName = glyph.SourceCode is { } code
+                    ? $"glyph {glyph.Index:D3} · code {code}"
+                    : $"glyph {glyph.Index:D3}"
             })
             .ToList();
     }

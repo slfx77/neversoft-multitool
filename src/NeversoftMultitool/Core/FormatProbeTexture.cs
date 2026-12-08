@@ -150,13 +150,17 @@ internal static class FormatProbeTexture
             return ProbePs2TexFile(filePath);
         }
 
+        if (FntFile.HasFileName(name))
+        {
+            return ProbeFntFile(filePath);
+        }
+
         var ext = Path.GetExtension(filePath);
         return ext.ToLowerInvariant() switch
         {
             ".psx" => ProbePsxFile(filePath),
             ".tex" or ".img" => ProbePs2TexFile(filePath),
             ".pvr" => ProbePvrFile(filePath),
-            ".fnt" => ProbeFntFile(filePath),
             ".gba" => ProbeGbaRom(filePath),
             ".gbc" => ProbeGbcImages(filePath),
             ".rle" or ".bmr" => new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "RLE Bitmap"),
@@ -236,9 +240,7 @@ internal static class FormatProbeTexture
     }
 
     /// <summary>
-    ///     Validates content rather than trusting the extension: <c>.fnt</c> is shared with
-    ///     unrelated THAW and THPS3-PS2 formats, so a scan must say which of them a file is
-    ///     instead of listing it as supported and failing later.
+    ///     Validates the layout before reporting a font as supported.
     /// </summary>
     private static FormatProbe.FormatProbeResult ProbeFntFile(string filePath)
     {
@@ -247,12 +249,12 @@ internal static class FormatProbeTexture
             return HeaderReadFailure();
         }
 
-        return FntFile.IsFnt(data)
+        return FntFile.IsFnt(data, filePath)
             ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "Neversoft Bitmap Font")
             : new FormatProbe.FormatProbeResult(
                 FormatProbe.FormatSupport.Unsupported,
                 "Bitmap Font",
-                "Not a PS1-era Neversoft bitmap font (THAW and THPS3-PS2 reuse the .fnt extension)");
+                "Unrecognized Neversoft bitmap font layout for this file name");
     }
 
     private static FormatProbe.FormatProbeResult ProbePsxFile(string filePath)

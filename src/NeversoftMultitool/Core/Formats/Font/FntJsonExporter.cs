@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 
 namespace NeversoftMultitool.Core.Formats.Font;
 
-/// <summary>Writes deterministic schema-v1 inspection JSON for PS1-era Neversoft bitmap fonts.</summary>
+/// <summary>Writes deterministic inspection JSON for Neversoft bitmap fonts.</summary>
 public static partial class FntJsonExporter
 {
     public const string SchemaName = "neversoft.bitmapFont";
@@ -27,6 +27,13 @@ public static partial class FntJsonExporter
         ArgumentNullException.ThrowIfNull(font);
         ArgumentNullException.ThrowIfNull(atlas);
 
+        var indexed = font.IndexedAtlas;
+        if (indexed is not null && characterMapMode is not null)
+        {
+            throw new ArgumentException("The font stores its own character codes. --charmap applies to legacy fonts.",
+                nameof(characterMapMode));
+        }
+
         var characters = characterMapMode is { } mode
             ? FntCharacterMap.Characters(mode, font.Glyphs.Length)
             : null;
@@ -43,19 +50,22 @@ public static partial class FntJsonExporter
             {
                 FntLayout.PalettedWithAdvance => "palettedWithAdvance",
                 FntLayout.CompactWithoutPalette => "compactWithoutPalette",
+                FntLayout.Ps2IndexedAtlas => "ps2IndexedAtlasV1",
+                FntLayout.PspIndexedAtlas => "pspIndexedAtlasV1",
                 _ => throw new InvalidDataException($"Unsupported font layout {font.Layout}")
             },
-            PixelFormat = font.HasPalette ? "clut4" : "unpaletted4",
-            PixelNibbleOrder = font.HasPalette ? "lowNibbleFirst" : "highNibbleFirst",
+            PixelFormat = indexed is not null ? "clut8" : font.HasPalette ? "clut4" : "unpaletted4",
+            PixelNibbleOrder = indexed is not null ? null : font.HasPalette ? "lowNibbleFirst" : "highNibbleFirst",
             // How the exporter chose to render the values, not a claim about what they mean:
             // with no CLUT in the file and no decompiled Dreamcast loader, coverage and
             // palette-index readings are indistinguishable from the bytes.
             PixelInterpretation = font.HasPalette ? "paletteIndex" : "coverageAlphaOnWhite",
             GlyphCount = font.Glyphs.Length,
-            CharacterMapStatus = characterMapMode is null ? "notApplied" : "appliedFromCallerArgument",
+            CharacterMapStatus = indexed is not null ? "storedCodes"
+                : characterMapMode is null ? "notApplied" : "appliedFromCallerArgument",
             CharacterMapMode = characterMapMode is { } applied ? (int)applied : null,
-            CharacterMapNote = CharacterMapNoteText,
-            CharacterMapCandidates = Enum.GetValues<FntCharacterMap.Mode>()
+            CharacterMapNote = indexed is null ? CharacterMapNoteText : null,
+            CharacterMapCandidates = indexed is not null ? [] : Enum.GetValues<FntCharacterMap.Mode>()
                 .Select(candidate => new ManifestCharacterMapCandidate
                 {
                     Mode = (int)candidate,
@@ -75,8 +85,15 @@ public static partial class FntJsonExporter
                 Height = atlas.Height,
                 Padding = atlas.Padding
             },
+            SourceAtlas = indexed is null ? null : new ManifestSourceAtlas
+            {
+                Width = indexed.Width,
+                Height = indexed.Height,
+                DefaultHeight = indexed.DefaultHeight,
+                DefaultBaseline = indexed.DefaultBaseline
+            },
             Palette = font.HasPalette
-                ? Enumerable.Range(0, font.Palette.Length)
+                ? Enumerable.Range(0, font.PaletteColorCount)
                     .Select(index => ToManifestPaletteEntry(font, index))
                     .ToArray()
                 : null,
@@ -106,10 +123,23 @@ public static partial class FntJsonExporter
     /// </summary>
     private static ManifestPaletteEntry ToManifestPaletteEntry(FntFile font, int index)
     {
-        var entry = font.Palette[index];
         Span<byte> rgba = stackalloc byte[4];
         FntAtlasBuilder.ToRgba(font, (byte)index, rgba);
+        if (font.IndexedAtlas is { } indexed)
+        {
+            return new ManifestPaletteEntry
+            {
+                Index = index,
+                Raw = "0x" + Convert.ToHexString(indexed.Palette.AsSpan(index * 4, 4)),
+                Red = rgba[0],
+                Green = rgba[1],
+                Blue = rgba[2],
+                Alpha = rgba[3],
+                SemiTransparentFlag = null
+            };
+        }
 
+        var entry = font.Palette[index];
         return new ManifestPaletteEntry
         {
             Index = index,
@@ -132,7 +162,7 @@ public static partial class FntJsonExporter
     {
         // The prototype loader only reads the paletted layout, so it says nothing about how a
         // palette-less font would build its fallback. Claim nothing there.
-        if (!font.HasPalette)
+        if (font.Layout != FntLayout.PalettedWithAdvance)
         {
             return null;
         }
@@ -164,7 +194,10 @@ public static partial class FntJsonExporter
             PixelDataOffset = glyph.PixelDataOffset,
             PixelDataLength = glyph.PixelDataLength,
             AtlasX = cell.X,
-            AtlasY = cell.Y
+            AtlasY = cell.Y,
+            SourceCode = glyph.SourceCode,
+            SourceX = glyph.SourceX,
+            SourceY = glyph.SourceY
         };
     }
 
@@ -177,17 +210,22 @@ public static partial class FntJsonExporter
         public required string Source { get; init; }
         public required string ByteOrder { get; init; }
         public required int SerializedSize { get; init; }
-        public required string SerializedSha256 { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public required string? SerializedSha256 { get; init; }
         public required string Layout { get; init; }
         public required string PixelFormat { get; init; }
-        public required string PixelNibbleOrder { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public required string? PixelNibbleOrder { get; init; }
         public required string PixelInterpretation { get; init; }
         public required int GlyphCount { get; init; }
         public required string CharacterMapStatus { get; init; }
         public required int? CharacterMapMode { get; init; }
-        public required string CharacterMapNote { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public required string? CharacterMapNote { get; init; }
         public required ManifestCharacterMapCandidate[] CharacterMapCandidates { get; init; }
         public required ManifestAtlas Atlas { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public ManifestSourceAtlas? SourceAtlas { get; init; }
         public required ManifestPaletteEntry[]? Palette { get; init; }
         public required ManifestFallbackGlyph? FallbackGlyph { get; init; }
         public required ManifestGlyph[] Glyphs { get; init; }
@@ -214,6 +252,15 @@ public static partial class FntJsonExporter
         public required int Padding { get; init; }
     }
 
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
+    private sealed class ManifestSourceAtlas
+    {
+        public required int Width { get; init; }
+        public required int Height { get; init; }
+        public required int DefaultHeight { get; init; }
+        public required int DefaultBaseline { get; init; }
+    }
+
     // Public getters form the JSON manifest and are read by System.Text.Json.
     [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class ManifestPaletteEntry
@@ -224,7 +271,8 @@ public static partial class FntJsonExporter
         public required int Green { get; init; }
         public required int Blue { get; init; }
         public required int Alpha { get; init; }
-        public required bool SemiTransparentFlag { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public required bool? SemiTransparentFlag { get; init; }
     }
 
     // Public getters form the JSON manifest and are read by System.Text.Json.
@@ -255,6 +303,12 @@ public static partial class FntJsonExporter
         public required int PixelDataLength { get; init; }
         public required int AtlasX { get; init; }
         public required int AtlasY { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? SourceCode { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? SourceX { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? SourceY { get; init; }
     }
     /// <summary>Roots the complete exported JSON shape without reflection during trimmed CLI publication.</summary>
     [JsonSourceGenerationOptions(

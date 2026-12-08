@@ -29,9 +29,9 @@ public static class FntOutput
         ArgumentNullException.ThrowIfNull(font);
 
         var atlas = FntAtlasBuilder.Build(font, maxAtlasWidth, padding);
-        var atlasFileName = stem + AtlasSuffix;
+        var atlasFileName = stem + (font.IndexedAtlas is null ? AtlasSuffix : ".png");
         var atlasPath = Path.Combine(outputDirectory, atlasFileName);
-        var manifestPath = Path.Combine(outputDirectory, stem + ManifestSuffix);
+        var manifestPath = Path.Combine(outputDirectory, stem + (font.IndexedAtlas is null ? ManifestSuffix : ".json"));
 
         // Materialize the manifest before touching the filesystem, so a serialization failure
         // cannot leave an atlas on disk with no metrics beside it.
