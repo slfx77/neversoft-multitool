@@ -160,7 +160,7 @@ public sealed class FilesTreeSourceTests
     {
         var tree = SmallTree.Create();
         BrowseNode? listed = tree.Psx;
-        var source = new FilesTreeSource(tree.Root, "Root", 7, false, () => listed);
+        var source = new FilesTreeSource(tree.Root, "Root", 7, false, () => listed, null);
         Assert.Same(tree.Psx, source.ListedLevel);
         listed = null;
         Assert.Null(source.ListedLevel);
@@ -176,12 +176,12 @@ public sealed class FilesTreeSourceTests
         Assert.False(source.CanOpen(tree.Archive));
     }
 
-    /// <summary>The source over a hand-made tree, its root closed unless asked.</summary>
+    /// <summary>The source over a hand-made tree without checks, its root closed unless asked.</summary>
     /// <param name="tree">The tree.</param>
     /// <param name="startsExpanded">Whether the root row starts open.</param>
     /// <returns>The source.</returns>
     private static FilesTreeSource Source(SmallTree tree, bool startsExpanded = false) =>
-        new(tree.Root, "Root", 7, startsExpanded, () => tree.Root);
+        new(tree.Root, "Root", 7, startsExpanded, () => tree.Root, null);
 
     /// <summary>A listed entry under a node of the made-up source.</summary>
     /// <param name="parent">The entry's parent.</param>

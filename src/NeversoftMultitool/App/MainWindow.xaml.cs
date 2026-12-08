@@ -69,7 +69,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         Localization = new LocalizationController(DisplayLanguage);
         InitializeComponent();
         _workflowStatus = new WorkflowStatusController(
-            ["Files", "Textures", "RleBitmaps", "MeshConverter", "AudioConverter", "VideoConverter", "Levels",
+            ["Files", "RleBitmaps", "MeshConverter", "AudioConverter", "VideoConverter", "Levels",
                 "ScriptDecompiler", "Archives", "Unpack", "HashReviewer"],
             DispatchStatus, PresentStatus, () => _windowLifetime?.IsClosing == true);
         _windowProgress = new WindowProgressController(action => DispatcherQueue.TryEnqueue(() => action()),
@@ -90,7 +90,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         ArchiveExtractorTabContent.StatusAuthorityChanged = RefreshWorkflowStatus;
         UnpackTabContent.StatusAuthorityChanged = RefreshWorkflowStatus;
         HashReviewerTabContent.StatusAuthorityChanged = RefreshWorkflowStatus;
-        TextureTabContent.ConfigureStatus(CreateWorkflowServices("Textures"));
         var filesServices = CreateWorkflowServices("Files");
         FilesTabContent.ConfigureStatus(filesServices);
         RleBitmapTabContent.ConfigureStatus(CreateWorkflowServices("RleBitmaps"));
@@ -165,7 +164,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         AudioConverterTabContent.ConfigureMediaDecoders(_mediaDecoders);
         AudioConverterTabContent.ConfigureThumbnailCache(_thumbnailCache);
         VideoConverterTabContent.ConfigureMediaDecoders(_mediaDecoders);
-        TextureTabContent.ConfigureThumbnailCache(_thumbnailCache);
         FilesTabContent.ConfigureThumbnailCache(_thumbnailCache);
         RleBitmapTabContent.ConfigureThumbnailCache(_thumbnailCache);
         VideoConverterTabContent.ConfigureThumbnailCache(_thumbnailCache);
@@ -175,10 +173,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                 FilesTabContent.LoadExploreArchiveAsync, FilesTabContent.ResetExploreAsync,
                 FilesTabContent.LoadExploreFolderAsync, FilesTabContent.LoadExploreArchiveAsync)
                 { BindStatus = FilesTabContent.ConfigureStatus },
-            ["Textures"] = new(TextureTabContent, TextureTabContent.LoadExploreFolderAsync,
-                TextureTabContent.LoadExploreArchiveAsync, TextureTabContent.ResetExploreAsync,
-                TextureTabContent.LoadExploreFolderAsync, TextureTabContent.LoadExploreArchiveAsync)
-                { BindStatus = TextureTabContent.ConfigureStatus, BindSourceActions = TextureTabContent.ConfigureSourceActions },
             ["RleBitmaps"] = new(RleBitmapTabContent, RleBitmapTabContent.LoadExploreFolderAsync,
                 RleBitmapTabContent.LoadExploreArchiveAsync, RleBitmapTabContent.ResetExploreAsync,
                 RleBitmapTabContent.LoadExploreFolderAsync, RleBitmapTabContent.LoadExploreArchiveAsync)
@@ -271,7 +265,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         var shellDisposal = _shellActions.DisposeAsync();
         var workspaceDisposal = _exploreWorkspace?.DisposeAsync() ?? ValueTask.CompletedTask;
         var videoDisposal = VideoConverterTabContent.DisposeAsync();
-        var textureDisposal = TextureTabContent.DisposeAsync();
         var filesDisposal = FilesTabContent.DisposeAsync();
         var audioDisposal = AudioConverterTabContent.DisposeAsync();
         var bitmapDisposal = RleBitmapTabContent.DisposeAsync();
@@ -285,14 +278,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         try
         {
             await videoDisposal;
-        }
-        catch (Exception exception)
-        {
-            failures.Add(exception);
-        }
-        try
-        {
-            await textureDisposal;
         }
         catch (Exception exception)
         {

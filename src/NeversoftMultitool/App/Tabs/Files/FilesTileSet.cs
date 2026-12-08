@@ -14,15 +14,19 @@ namespace NeversoftMultitool;
 internal sealed class FilesTileSet
 {
     private readonly Func<BrowseNode, bool> _hasArtwork;
+    private readonly Action<FilesTile> _made;
     private readonly Dictionary<BrowseNode, FilesTile> _tiles = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>Starts without tiles.</summary>
     /// <param name="hasArtwork">Whether a picture can be made for a node, which every tile asks when it is realized.</param>
-    /// <exception cref="ArgumentNullException">The test is null.</exception>
-    internal FilesTileSet(Func<BrowseNode, bool> hasArtwork)
+    /// <param name="made">Receives each tile once, as it is made, to bind its check.</param>
+    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    internal FilesTileSet(Func<BrowseNode, bool> hasArtwork, Action<FilesTile> made)
     {
         ArgumentNullException.ThrowIfNull(hasArtwork);
+        ArgumentNullException.ThrowIfNull(made);
         _hasArtwork = hasArtwork;
+        _made = made;
     }
 
     /// <summary>How many tiles were made for the shown tree.</summary>
@@ -44,6 +48,7 @@ internal sealed class FilesTileSet
 
         tile = new FilesTile(node, catalog, _hasArtwork);
         _tiles.Add(node, tile);
+        _made(tile);
         return tile;
     }
 

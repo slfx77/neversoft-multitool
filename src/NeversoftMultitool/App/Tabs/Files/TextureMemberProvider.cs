@@ -27,6 +27,15 @@ internal sealed class TextureMemberProvider : IBrowseMemberProvider
     }
 
     /// <summary>
+    ///     The texture name rule of Files' classifier: texture media for every name the texture exporters claim
+    ///     (<see cref="TextureTabTextureOperations.IsTextureFile" />).
+    /// </summary>
+    /// <param name="fileName">A file name.</param>
+    /// <returns>Texture when the exporters claim the name.</returns>
+    internal static BrowseMedia NameRule(string fileName) =>
+        TextureTabTextureOperations.IsTextureFile(fileName) ? BrowseMedia.Texture : BrowseMedia.None;
+
+    /// <summary>
     ///     Claims every texture file whose format can hold several textures. Formats that always hold one picture
     ///     (PNG and BMP, PVR, a carved N64 record) are not claimed, so double-clicking them reads nothing.
     /// </summary>

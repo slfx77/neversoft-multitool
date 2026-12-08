@@ -6,33 +6,22 @@ using Slfx77.Multitool.Core.Assets;
 namespace NeversoftMultitool.Tests.Core.Browse;
 
 /// <summary>
-///     What the Files view's Extract exports for a selected node, and the relative paths the texture exporters receive,
-///     which must be the ones the Textures view gave the same files so the outputs land where they did.
+///     Which nodes the Files view's Extract reads as texture files, and the relative paths the texture exporters receive,
+///     which must be the ones the Textures view gave the same files so the outputs land where they did. Which checked
+///     files an Extract reads is <see cref="FilesChecksTests" />.
 /// </summary>
 public sealed class FilesTextureFilesTests
 {
     /// <summary>
-    ///     A folder covers every texture file listed under it, in display order, a PSX container included; plain files,
-    ///     archives not opened yet and the members of a listed container add nothing.
+    ///     A texture file has bytes of its own: a listed PSX container and a PNG are texture files; a texture member, a
+    ///     model and a folder are not.
     /// </summary>
     [Fact]
-    public void AFolderCoversTheTextureFilesListedUnderIt()
+    public void TextureFilesAreFilesWithTextureMedia()
     {
         var tree = Sample.Create();
-        Assert.Equal([tree.Bank, tree.Logo, tree.Psx], FilesTextureFiles.Under(tree.Root));
-        Assert.Equal([tree.Bank, tree.Logo], FilesTextureFiles.Under(tree.Cd));
-        Assert.Empty(FilesTextureFiles.Under(tree.Wad));
-        Assert.Empty(FilesTextureFiles.Under(tree.Model));
-    }
-
-    /// <summary>A texture file covers itself, and a selected texture member stands for its container.</summary>
-    [Fact]
-    public void AFileCoversItselfAndAMemberItsContainer()
-    {
-        var tree = Sample.Create();
-        Assert.Equal([tree.Logo], FilesTextureFiles.Under(tree.Logo));
-        Assert.Equal([tree.Bank], FilesTextureFiles.Under(tree.Member));
         Assert.True(FilesTextureFiles.IsTextureFile(tree.Bank));
+        Assert.True(FilesTextureFiles.IsTextureFile(tree.Logo));
         Assert.False(FilesTextureFiles.IsTextureFile(tree.Member));
         Assert.False(FilesTextureFiles.IsTextureFile(tree.Model));
         Assert.False(FilesTextureFiles.IsTextureFile(tree.Cd));

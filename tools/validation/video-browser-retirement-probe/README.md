@@ -7,24 +7,12 @@ Current R11 Audio9 passes all nine controlled observations with normal exit0, pr
 Pass a new receipt path and at most one mode. Omitting the mode keeps the
 existing 26-observation Video cohort. `--bitmap-reset` selects its 13 authored
 Bitmap observations; they remain unexecuted. `--audio-reset` selects the nine
-controlled Audio observations qualified by R11 above. Those counts and behaviors
-are unchanged by the new mode.
+controlled Audio observations qualified by R11 above.
 
-`--image-expansion` is a new, **unbuilt/unexecuted** source candidate. It exercises
-the real Texture tab's ten planned expansion scenarios using tiny authored image
-fixtures, actual decoders, browser generations and source leases. Marked
-read/cursor/cancellation checks cover only part of requirement8: deterministic
-snapshot-cleanup failure injection remains open. The original ten requirements
-are retained in the [source plan](../../../docs/complexity/texture-expansion-streaming-20261019.json).
-
-For this mode only, a normal exit0 means its authored observations and cleanup
-passed. The receipt separately records `coverageStatus=COVERAGE_INCOMPLETE`,
-`snapshotCleanupFailureCovered=false`, `fullTenItemAcceptance=false` and
-`overallAccepted=false`. A successful measured subset cannot establish complete
-Texture acceptance. Existing modes retain their original result schema and exit
-behavior. No new real-game image, native interaction, playback or release result
-is claimed by source preparation. The [scoped harness note](../../../docs/texture-expansion-native-probe-20261020.md)
-records the exact witness mapping and limits.
+The `--image-expansion` mode, an unbuilt and unexecuted candidate that drove the
+Texture tab's expansion scenarios, left with that tab (plan A.5 batch N2: Textures
+moved into Explore > Assets). Its [source plan](../../../docs/complexity/texture-expansion-streaming-20261019.json)
+and [harness note](../../../docs/texture-expansion-native-probe-20261020.md) stay as history.
 
 The following sections preserve the earlier attempts under their actual source;
 their old candidate/next-step wording is historical rather than current status.

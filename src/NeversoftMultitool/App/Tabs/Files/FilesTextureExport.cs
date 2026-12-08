@@ -23,7 +23,7 @@ internal sealed record FilesTextureExport(BrowseTree Tree, IReadOnlyList<BrowseN
     /// </summary>
     /// <param name="rows">The texture rows shared with the preview and the tile pictures.</param>
     /// <param name="tree">The tree shown.</param>
-    /// <param name="files">The selection's texture files (<see cref="FilesTextureFiles.Under" />).</param>
+    /// <param name="files">The checked texture files (<see cref="FilesChecks.CaptureTextureFiles" />).</param>
     /// <param name="outputDirectory">The output folder captured now.</param>
     /// <param name="options">The Textures section's options captured now.</param>
     /// <returns>The export, or null when no file can be read.</returns>

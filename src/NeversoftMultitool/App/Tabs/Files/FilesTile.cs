@@ -115,8 +115,12 @@ internal sealed class FilesTile : ThumbnailItem<BrowseNode>, IDisposable
         RefreshMetadata(catalog);
     }
 
-    /// <summary>Releases the tile's native artwork state when its tree is replaced.</summary>
-    public void Dispose() => Reset();
+    /// <summary>Releases the tile's native artwork state and its check's callbacks when its tree is replaced.</summary>
+    public void Dispose()
+    {
+        ClearExportCheck();
+        Reset();
+    }
 
     /// <summary>The Segoe Fluent Icons glyph for a node without artwork.</summary>
     /// <param name="node">The node.</param>

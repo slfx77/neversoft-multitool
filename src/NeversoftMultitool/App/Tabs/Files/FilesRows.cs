@@ -23,6 +23,8 @@ internal sealed class FilesRows
     private readonly Func<IStringCatalog> _catalog;
     private readonly LazyTileCollection<BrowseNode, FilesTile> _items;
     private readonly FilesTileSet _tiles;
+    private (string Query, IReadOnlySet<string>? ShownTypes) _asked = (string.Empty, null);
+    private long _answered;
     private CancellationTokenSource? _ordering;
     private bool _publishing;
     private long _request;
@@ -32,12 +34,13 @@ internal sealed class FilesRows
     /// <summary>Starts without rows.</summary>
     /// <param name="catalog">The window's current catalog, read when a tile is made.</param>
     /// <param name="hasArtwork">Whether a picture can be made for a node.</param>
+    /// <param name="made">Receives each tile once, as it is made, to bind its check.</param>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    internal FilesRows(Func<IStringCatalog> catalog, Func<BrowseNode, bool> hasArtwork)
+    internal FilesRows(Func<IStringCatalog> catalog, Func<BrowseNode, bool> hasArtwork, Action<FilesTile> made)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         _catalog = catalog;
-        _tiles = new FilesTileSet(hasArtwork);
+        _tiles = new FilesTileSet(hasArtwork, made);
         _items = new LazyTileCollection<BrowseNode, FilesTile>(TileFor, _tiles.Find, static tile => tile.Node);
     }
 
@@ -61,6 +64,39 @@ internal sealed class FilesRows
 
     /// <summary>Every tile made so far.</summary>
     internal IReadOnlyCollection<FilesTile> Tiles => _tiles.Made;
+
+    /// <summary>
+    ///     The nodes Select all checks while the search or the type filter is on, as BMT's: the rows they show. While a
+    ///     large level's order is still being worked out, the rows shown are not yet this search's, so the level is
+    ///     searched now, as BMT searches the box's own text then. Makes no tile.
+    /// </summary>
+    /// <returns>The shown nodes, or null while neither search nor the type filter is on.</returns>
+    internal BrowseNode[]? FilteredNodes()
+    {
+        var (query, shownTypes) = _asked;
+        if (string.IsNullOrWhiteSpace(query) && shownTypes is null)
+        {
+            return null;
+        }
+
+        if (_rows is not { } rows)
+        {
+            return [];
+        }
+
+        if (_answered != _request)
+        {
+            return rows.Order(query, shownTypes, default, _typeTexts, CancellationToken.None);
+        }
+
+        var nodes = new BrowseNode[_items.Count];
+        for (var row = 0; row < nodes.Length; row++)
+        {
+            nodes[row] = _items.NodeAt(row);
+        }
+
+        return nodes;
+    }
 
     /// <summary>
     ///     Adopts a level's rows; they are shown when <see cref="OrderAsync" /> publishes their order. Until then a
@@ -95,6 +131,7 @@ internal sealed class FilesRows
     internal async Task OrderAsync(string query, IReadOnlySet<string>? shownTypes, FilesSort sort,
         CancellationToken lifetime)
     {
+        _asked = (query, shownTypes);
         if (_rows is not { } rows)
         {
             return;
@@ -106,6 +143,7 @@ internal sealed class FilesRows
         if (rows.Count <= FilesLevelRows.SynchronousRows)
         {
             Publish(rows.Order(query, shownTypes, sort, typeTexts, CancellationToken.None));
+            _answered = request;
             return;
         }
 
@@ -134,6 +172,7 @@ internal sealed class FilesRows
         if (order is not null && request == _request && ReferenceEquals(rows, _rows))
         {
             Publish(order);
+            _answered = request;
         }
     }
 
