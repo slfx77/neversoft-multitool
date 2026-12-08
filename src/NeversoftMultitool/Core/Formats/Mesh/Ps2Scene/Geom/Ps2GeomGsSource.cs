@@ -77,7 +77,11 @@ internal static class Ps2GeomGsSource
             return false;
         }
         var low = BinaryPrimitives.ReadUInt64LittleEndian(tag);
+        var descriptors = BinaryPrimitives.ReadUInt64LittleEndian(tag[8..]);
+        // Retail THAW V4_32 setup tags repeat the V3_32 write count in the upper descriptor word.
+        // The GS uses only the first descriptor for NREG=1. Require that exact form or a plain A+D tag.
+        var repeatedCountDescriptor = ((ulong)(uint)registerCount << 32) | 0xE;
         return (low & 0x7FFF) == (uint)registerCount && ((low >> 58) & 3) == 0 &&
-               ((low >> 60) & 15) == 1 && BinaryPrimitives.ReadUInt64LittleEndian(tag[8..]) == 0xE;
+               ((low >> 60) & 15) == 1 && (descriptors == 0xE || descriptors == repeatedCountDescriptor);
     }
 }

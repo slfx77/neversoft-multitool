@@ -60,6 +60,29 @@ public sealed class Ps2GeomGsSourceTests
     }
 
     [Theory]
+    [InlineData(0x000000030000000EUL, true)]
+    [InlineData(0x000000020000000EUL, false)]
+    [InlineData(0x000000030000001EUL, false)]
+    [InlineData(0x800000030000000EUL, false)]
+    public void RetailSetupDescriptorOnlyAllowsMatchingRepeatedCount(ulong descriptor, bool recognized)
+    {
+        var data = Block(false, 0, (0x06, 0xABC), (0x4E, 0x100000001), (0x45, 0));
+        BinaryPrimitives.WriteUInt64LittleEndian(data.AsSpan(12), descriptor);
+
+        var scan = Ps2GeomMdlBatchScanner.ScanBatchForGsContext(data, 0, data.Length);
+        Assert.True(scan.HasValue);
+        var expected = GsRegisterMask.Tex0 | (recognized ? GsRegisterMask.Zbuf1 | GsRegisterMask.Dthe : GsRegisterMask.None);
+        var context = scan.Value.MergeWith(default);
+        Assert.Equal(expected, context.Present);
+        Assert.Equal(0xABCUL, context.Tex0);
+        Assert.Equal(recognized ? 0x100000001UL : 0UL, context.Zbuf1);
+        Assert.Equal(0UL, context.Dthe);
+        var direct = Ps2GeomVifVertexDecoder.ExtractGsContextFromVif(data, 0, data.Length);
+        Assert.Equal(expected, direct.Present);
+        Assert.Equal(0xABCUL, direct.Tex0);
+    }
+
+    [Theory]
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
