@@ -25,7 +25,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
 ///         three or four pulse calls followed by one or two wibble calls: the environment regions, the object region
 ///         and, with a fourth pulse call, the items region; the second wibble call is the items region's. Its latch
 ///         and the counter behind it are read by <see cref="PsxXblankClockReader" />, and the display's video mode by
-///         <see cref="PsxVideoModeReader" />; either left unread leaves the whole profile unread.
+///         <see cref="PsxVideoModeReader" />; either left unread leaves the whole profile unread. The calls outside the
+///         run, and the named files they pass, are read by <see cref="PsxSurfaceEffectRegionReader" />.
 ///     </para>
 ///     <para>
 ///         M3dAsm_ProcessPolys draws an engine-lit Gouraud corner through a helper that loads the corner's colour-table
@@ -87,15 +88,21 @@ internal static class PsxSurfaceEffectReader
 
         var code = new PsxMipsCode(executable);
         if (!TryFindRoutines(in code, out var wibble, out var pulse, out var caps, out var region255) ||
-            !TryReadRenderSetup(in code, wibble, pulse, out var firstCall, out var itemsPulse, out var itemsWibble) ||
+            !TryReadRenderSetup(in code, wibble, pulse, out var firstCall, out var lastCall, out var itemsPulse,
+                out var itemsWibble) ||
             !PsxXblankClockReader.TryRead(in code, firstCall, out var step, out var accumulates) ||
             !PsxVideoModeReader.TryRead(in code, out var pal))
         {
             return null;
         }
 
+        var named = PsxSurfaceEffectRegionReader.Read(in code, wibble, pulse, firstCall, lastCall, out var everyCallRead);
         return new PsxSurfaceEffectProfile(caps, region255, step, accumulates, pal, itemsPulse, itemsWibble,
-            LightsColourTableEntries(in code));
+            LightsColourTableEntries(in code))
+        {
+            NamedRegions = named,
+            EveryCallRead = everyCallRead
+        };
     }
 
     /// <summary>Finds the pulse routine by its GPL and colour store, then the wibble routine that ends where it starts.</summary>
@@ -162,9 +169,9 @@ internal static class PsxSurfaceEffectReader
 
     /// <summary>Reads which regions the render setup passes from its one run of pulse calls then wibble calls.</summary>
     private static bool TryReadRenderSetup(in PsxMipsCode code, int wibble, int pulse, out int firstCall,
-        out bool itemsPulse, out bool itemsWibble)
+        out int lastCall, out bool itemsPulse, out bool itemsWibble)
     {
-        firstCall = -1;
+        firstCall = lastCall = -1;
         itemsPulse = itemsWibble = false;
         var callWibble = code.Call(wibble);
         var callPulse = code.Call(pulse);
@@ -186,6 +193,7 @@ internal static class PsxSurfaceEffectReader
                     itemsPulse = pulses == 4;
                     itemsWibble = wibbles == 2;
                     firstCall = runStart;
+                    lastCall = last;
                 }
 
                 pulses = wibbles = 0;

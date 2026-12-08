@@ -56,6 +56,21 @@ internal sealed record PsxSurfaceEffectProfile(
     internal const int PalXblankStep = 307;
 
     /// <summary>
+    ///     The files the code names as regions it passes to the two routines outside the render setup, with the
+    ///     routines each is passed to (<see cref="PsxSurfaceEffectRegionReader" />): in SLUS_008.75 expgrnd and ring
+    ///     to the wibble routine, and fire, firedome and firering to both.
+    /// </summary>
+    internal PsxSurfaceEffectNamedRegions NamedRegions { get; init; } = PsxSurfaceEffectNamedRegions.None;
+
+    /// <summary>
+    ///     Whether every call to the two routines in the executable was read: each is in the render setup's run, is
+    ///     one of M3d_Render's calls on the environment regions, or reads a global the code sets only to a named file's
+    ///     region (<see cref="NamedRegions" />) or to -1. Then the executable passes no other region. The overlays are
+    ///     not read (<see cref="PsxSurfaceEffectRegionReader" />).
+    /// </summary>
+    internal bool EveryCallRead { get; init; }
+
+    /// <summary>
     ///     The vertical blanks per second of the display the code sets: 50 for PAL, 60000/1001 for NTSC.
     /// </summary>
     /// <remarks>

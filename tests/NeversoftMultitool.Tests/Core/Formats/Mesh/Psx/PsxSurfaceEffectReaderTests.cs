@@ -70,7 +70,10 @@ public sealed class PsxSurfaceEffectReaderTests(TestPaths paths)
     /// <summary>ProcessPolys' lit helper: <c>DCPL; andi t0,t0,0x3FC; addu t0,t0,s4; lw t0,0(t0); mtc2 t0,$6</c>.</summary>
     private static readonly uint[] LitHelper = [0x4A680029, 0x310803FC, 0x01144021, 0x8D080000, 0x48883000, ReturnToCaller, Nop];
 
-    /// <summary>Each fact is read from the structure that holds it.</summary>
+    /// <summary>
+    ///     Each fact is read from the structure that holds it; the image calls the routines only from the render setup,
+    ///     so every call is read and no region is named.
+    /// </summary>
     /// <param name="caps">Whether the wibble routine caps its tile wrap.</param>
     /// <param name="region255">Whether both routines return on region 255.</param>
     /// <param name="pulses">How many pulse calls the render setup makes.</param>
@@ -90,8 +93,10 @@ public sealed class PsxSurfaceEffectReaderTests(TestPaths paths)
             AccumulatorStep = accumulates ? step : null
         }));
 
-        Assert.Equal(new PsxSurfaceEffectProfile(caps, region255, step, accumulates, false, pulses == 4, wibbles == 2, false),
-            profile);
+        Assert.Equal(new PsxSurfaceEffectProfile(caps, region255, step, accumulates, false, pulses == 4, wibbles == 2, false)
+        {
+            EveryCallRead = true
+        }, profile);
     }
 
     /// <summary>A second pulse routine, or two routines that disagree on region 255, give no facts.</summary>

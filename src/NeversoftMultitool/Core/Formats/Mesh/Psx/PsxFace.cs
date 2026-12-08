@@ -84,6 +84,20 @@ public sealed class PsxFace
     /// </summary>
     public PsxTextureWibble? TextureWibble { get; internal set; }
 
+    /// <summary>
+    ///     Whether every corner the face draws (three for a triangle, four for a quad) stored, as its own texture
+    ///     coordinate, the base texel its wibble record gives that corner, so that the coordinates
+    ///     <see cref="ApplyTextureWibble" /> leaves on the face are the ones a game that never runs the wibble shows.
+    ///     True for a face without a record and for the v6 ports, whose faces keep their own coordinates.
+    /// </summary>
+    /// <remarks>
+    ///     A face that animates its texture (flag bit 5) keeps the file's own coordinates texture-local at load
+    ///     (ParsePSX, Spider-Man final 0x80074E84-0x80074F58), and only the wibble routine rewrites them, from the
+    ///     record's base. In the Spider-Man final files whose wibbles never run (expscorp, items) every wibbled corner
+    ///     stores its base, as do ring, firering, firedome, expgrnd, fire and torch.
+    /// </remarks>
+    internal bool StoredCoordinatesMatchWibbleBase { get; private set; } = true;
+
     internal PsxTextureCoordinate[] TextureCoordinates { get; init; } =
     [
         default,
@@ -99,16 +113,25 @@ public sealed class PsxFace
 
     internal void ApplyTextureWibble(PsxTextureWibble wibble)
     {
+        // A second record on the face compares with the first one's base, which equals the face's own coordinates
+        // only when the first comparison held.
+        var matches = TextureWibble is null || StoredCoordinatesMatchWibbleBase;
         TextureWibble = wibble;
         if (wibble.UsesFaceTextureCoordinates)
         {
+            StoredCoordinatesMatchWibbleBase = matches;
             return;
         }
 
+        var drawnCorners = IsQuad ? 4 : 3;
         for (var slot = 0; slot < Math.Min(TextureCoordinates.Length, wibble.Vertices.Length); slot++)
         {
             var vertex = wibble.Vertices[slot];
+            var stored = TextureCoordinates[slot];
+            matches &= slot >= drawnCorners || (stored.U == vertex.U && stored.V == vertex.V);
             TextureCoordinates[slot] = new PsxTextureCoordinate(vertex.U, vertex.V);
         }
+
+        StoredCoordinatesMatchWibbleBase = matches;
     }
 }
