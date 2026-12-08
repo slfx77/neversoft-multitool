@@ -19,6 +19,7 @@ using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mobile;
 using NeversoftMultitool.Core.Rendering;
 using NeversoftMultitool.Core.Rendering.Level2d;
@@ -622,7 +623,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             var path = await status.PickFileAsync(
             [
                 ".ps2", ".ps3", ".psp", ".xen", ".ngc", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".gba", ".gbc",
-                ".dat", ".nds", ".gob", ".dz", ".jar", ".0"
+                ".dat", ".nds", ".gob", ".dz", ".jar", ".0", ".zip", PspLevelFile.Suffix
             ]);
             return _disposed || path is null || Ps3ParkRows.IsOtherPs3File(path) || Xbox360ParkRows.IsOtherXenFile(path)
                 ? null : new ExploreSourceRequest(path, true);
