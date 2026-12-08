@@ -47,7 +47,8 @@ internal static class PsxGeometryWriter
         uint? skyColor = null,
         PsxGhostEmissionOptions? ghostOptions = null,
         IReadOnlyDictionary<PsxPlacedFaceInstanceKey, PsxCoplanarOverlayAssignment>?
-            placedCoplanarOverlays = null)
+            placedCoplanarOverlays = null,
+        PsxNodePass pass = PsxNodePass.Geometry)
     {
         if (PsxGeometryHelpers.UsesCombinedPsxCharacterAssembly(psxFile))
         {
@@ -156,6 +157,7 @@ internal static class PsxGeometryWriter
                                    PsxLevelObjectPlacementResolver.BankInstanceNodeIndex
                         ? $"{nodeNamePrefix}_{objectIndex:D3}"
                         : $"{nodeNamePrefix}_{objectIndex:D3}_node_{placement.TriggerNodeIndex:D3}";
+                    var firstNode = document.Nodes.Count;
                     PopulatePsxMeshNode(
                         document,
                         psxFile,
@@ -180,12 +182,19 @@ internal static class PsxGeometryWriter
                         skyLayerIndex,
                         context.ColourPulses,
                         context.EngineProfile.WibbleSineGate);
+                    var kind = ghostFaces is null ? PsxNodeRangeKind.Object : PsxNodeRangeKind.Ghost;
+                    context.Membership.Add(new PsxNodeRange(pass, isSky ? PsxNodeRangeKind.Sky : kind,
+                        psxFile, objectIndex, obj.MeshIndex,
+                        placement.TriggerNodeIndex == PsxLevelObjectPlacementResolver.BankInstanceNodeIndex
+                            ? null : placement.TriggerNodeIndex,
+                        firstNode, document.Nodes.Count));
                 }
             }
             else
             {
                 var transform = Matrix4x4.CreateTranslation(
                     PsxMeshSemantics.ToGltfPosition(PsxMeshSemantics.GetObjectOffset(psxFile, obj)));
+                var firstNode = document.Nodes.Count;
                 PopulatePsxMeshNode(
                     document,
                     psxFile,
@@ -209,6 +218,8 @@ internal static class PsxGeometryWriter
                     skyLayerIndex: skyLayerIndex,
                     colourPulses: context.ColourPulses,
                     wibbleSineGate: context.EngineProfile.WibbleSineGate);
+                context.Membership.Add(new PsxNodeRange(pass, isSky ? PsxNodeRangeKind.Sky : PsxNodeRangeKind.Object,
+                    psxFile, objectIndex, obj.MeshIndex, null, firstNode, document.Nodes.Count));
             }
         }
 
@@ -1211,13 +1222,20 @@ internal static class PsxGeometryWriter
         /// </summary>
         internal PsxEngineProfile EngineProfile { get; init; } = PsxEngineProfile.Unknown;
 
+        /// <summary>
+        ///     The node ranges every writer call of this import emits, shared
+        ///     with the document's <see cref="PsxNativeSource.NodeMembership" />.
+        /// </summary>
+        internal PsxNodeMembership Membership { get; init; } = new();
+
         internal RollbackPoint CaptureRollbackPoint()
         {
             return new RollbackPoint(
                 TextureDimensions.ToArray(),
                 Materials.ToArray(),
                 UntexturedMaterialIndex,
-                ColourPulses.Count);
+                ColourPulses.Count,
+                Membership.Count);
         }
 
         internal void Restore(RollbackPoint rollbackPoint)
@@ -1236,12 +1254,14 @@ internal static class PsxGeometryWriter
 
             UntexturedMaterialIndex = rollbackPoint.UntexturedMaterialIndex;
             ColourPulses.Truncate(rollbackPoint.ColourPulseCount);
+            Membership.Truncate(rollbackPoint.MembershipCount);
         }
 
         internal readonly record struct RollbackPoint(
             KeyValuePair<uint, (int Width, int Height)>[] TextureDimensions,
             KeyValuePair<PsxMaterialKey, int>[] Materials,
             int? UntexturedMaterialIndex,
-            int ColourPulseCount);
+            int ColourPulseCount,
+            int MembershipCount);
     }
 }

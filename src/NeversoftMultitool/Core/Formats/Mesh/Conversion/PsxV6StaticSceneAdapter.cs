@@ -157,8 +157,10 @@ internal static class PsxV6StaticSceneAdapter
         {
             PsxPacketSurfaceEffects.ValidatePresentationClock(scene);
         }
+        // Layer sets come only from the document's member groups (PsxSceneLayerSets).
         if (scene.Skins.Count != 0 ||
-            (pulses is null && surfaces is null && scene.Animations.Count != 0) || scene.NativeStates.Count != 0 || scene.LayerSets.Count != 0 ||
+            (pulses is null && surfaces is null && scene.Animations.Count != 0) || scene.NativeStates.Count != 0 ||
+            scene.LayerSets.Any(static set => !PsxSceneLayerSets.IsPsxSet(set)) ||
             scene.Palettes.Count != 0 || scene.Cameras.Count != 0 || scene.ReflectedFaces is not null ||
             scene.Units is not null || scene.SourceBasis is not null || scene.Meshes.Count == 0 || scene.Nodes.Count == 0)
         {
@@ -365,65 +367,10 @@ internal static class PsxV6StaticSceneAdapter
         // so a mesh reached only through another mesh's NextLOD is never drawn. A lit face carries the engine
         // light in its packet colour (PsxEngineLightBake); a file whose game executable does not prove the rig is refused.
         var unlit = packetProfile && PsxEngineLight.ForStaticItems(native.File, native.EngineProfile) is null;
-        foreach (var mesh in native.File.Meshes)
+        if (PsxPacketFaceAdmission.FirstReason(native.File, Enumerable.Range(0, native.File.Meshes.Count), revision,
+                stillFrame, unlit, resolvedHashes, native.EngineProfile.SpriteExpansion, token) is { } faceReason)
         {
-            token.ThrowIfCancellationRequested();
-            if (unlit && (mesh.UsesDynamicLighting || (mesh.Flags & 4) != 0))
-            {
-                return "Native PS1 packet preview has no engine light rig for this game's source dynamic lighting.";
-            }
-            if (mesh.StitchFailureCount != 0)
-            {
-                return "Source sprites and stitched references require their existing PSX presentation.";
-            }
-            // A v3 or v4 mesh with sprite vertices is admitted whole or refused for its own reason: its corners must be
-            // in the one established arrangement, which holds no other vertex type, on items the game draws unrotated,
-            // in a build whose executable gave the expansion constants.
-            var spriteMesh = PsxSpriteCornerStreams.IsEstablishedRevision(revision) && mesh.HasSpriteVertices;
-            if (spriteMesh && PsxSpriteCornerAdmission.SourceReason(native.File, mesh,
-                    native.EngineProfile.SpriteExpansion) is { } spriteReason)
-            {
-                return spriteReason;
-            }
-            foreach (var vertex in spriteMesh ? [] : mesh.Vertices)
-            {
-                token.ThrowIfCancellationRequested();
-                if ((revision == 4 && vertex.Type != 0) || vertex.IsSpriteVertex || PsxMeshSemantics.IsExactStitchedReference(vertex.Type))
-                {
-                    return "Source sprites and stitched references require their existing PSX presentation.";
-                }
-            }
-            // A PS1 file also holds faces this document does not draw: invisible faces, other levels of detail
-            // and hidden objects, whose textures no primitive binds. An emitted textured corner without its
-            // image fails the packet corner check below; the v6 profile keeps requiring every face's texture.
-            foreach (var face in mesh.Faces.Concat(mesh.InvisibleFaces))
-            {
-                token.ThrowIfCancellationRequested();
-                if (unlit && PsxEngineLightBake.IsLit(face))
-                {
-                    return "Native PS1 packet preview has no engine light rig for this game's source face lighting.";
-                }
-                if (packetProfile && !PsxV3PacketAttributes.HasSupportedSourcePacket(face, native.File.GouraudPalette))
-                {
-                    return "PS1 packet preview requires modulated polygons with complete Gouraud palettes and supported GPU commands.";
-                }
-                var semiTransparentFlag = (face.Flags & PsxFaceFlags.SemiTransparent) != 0;
-                // The packet route draws the four PS1 blend equations; the v6 profile has no source blend state.
-                if ((packetProfile ? face.IsSemiTransparent != semiTransparentFlag : face.IsSemiTransparent || semiTransparentFlag) ||
-                    (face.TextureWibble is not null && !stillFrame))
-                {
-                    return "Source face semi-transparency and surface wibbles require their existing PSX presentation.";
-                }
-                // The face flag says whether the face is textured; its identifier says which texture. An index
-                // past the checksum table names none, while checksum 0 is checked like any other.
-                var hasTexturePayload = (face.Flags & PsxFaceFlags.TexturePayload) != 0;
-                if (face.IsTextured != hasTexturePayload ||
-                    (!packetProfile && (face.IsTextured || hasTexturePayload) &&
-                     (face.TextureId is not { } textureId || !resolvedHashes.Contains(textureId))))
-                {
-                    return "A source textured face must retain its resolved material-bound image; untextured fallbacks are not native substitutes.";
-                }
-            }
+            return faceReason;
         }
         foreach (var material in source.Materials)
         {
