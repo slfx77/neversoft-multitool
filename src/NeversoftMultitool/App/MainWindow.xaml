@@ -30,7 +30,6 @@
         <ContentPresenter x:Name="ExploreWorkspaceHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
         <ContentPresenter x:Name="GlobalPreferencesHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
         <tabs:FilesTab x:Name="FilesTabContent" VerticalAlignment="Stretch" Visibility="Collapsed"/>
-        <tabs:BitmapConverterTab x:Name="RleBitmapTabContent" VerticalAlignment="Stretch" Visibility="Collapsed"/>
         <tabs:ArchiveExtractorTab x:Name="ArchiveExtractorTabContent" VerticalAlignment="Stretch" Visibility="Collapsed"/>
         <tabs:UnpackTab x:Name="UnpackTabContent" VerticalAlignment="Stretch" Visibility="Collapsed"/>
         <tabs:AudioConverterTab x:Name="AudioConverterTabContent" VerticalAlignment="Stretch" Visibility="Collapsed"/>

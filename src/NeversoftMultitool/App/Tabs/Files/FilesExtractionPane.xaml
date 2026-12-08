@@ -10,9 +10,9 @@
   xmlns:operations="using:Slfx77.Multitool.WinUI.Operations">
   <!--
     The Extraction settings rail page of Explore > Assets, in BMT's shape (AssetBrowserTab.xaml:739-853): one expander
-    per media kind that has moved in (Textures so far), the output folder, then the progress and the commands under the
-    scrolling settings. Extract is BMT's Start (AssetBrowserTab.xaml:847): it exports the checked texture files; the
-    bottom strip's Extract selected opens this page (plan N2).
+    per media kind that has moved in (Textures, Bitmaps), the output folder, then the progress and the commands under
+    the scrolling settings. Extract is BMT's Start (AssetBrowserTab.xaml:847): it exports the checked texture files and
+    converts the checked bitmap files; the bottom strip's Extract selected opens this page (plan N2).
   -->
   <Grid>
     <Grid.RowDefinitions>
@@ -36,6 +36,17 @@
                       loc:LiveText.Keys="Content=UI.IncludeMipAtlas" />
           </StackPanel>
         </Expander>
+        <!--
+          The Bitmaps view had no option of its own: a bitmap's width is set beside its picture on the Preview page
+          (FilesImageSurface), and the conversion reads it from there. The section says so.
+        -->
+        <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                  IsExpanded="True" AutomationProperties.AutomationId="Files.Extraction.Bitmaps"
+                  loc:LiveText.Keys="Header=Explore.Bitmaps;AutomationProperties.Name=Explore.Bitmaps">
+          <TextBlock Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                     AutomationProperties.AutomationId="Files.Extraction.Bitmaps.Help"
+                     loc:LiveText.Keys="Text=Files.Extraction.Bitmaps.Help" />
+        </Expander>
         <operations:OutputFolderControl x:Name="OutputFolder" />
       </StackPanel>
     </ScrollViewer>
@@ -48,7 +59,7 @@
                  AutomationProperties.LiveSetting="Polite" />
       <ctk:WrapPanel HorizontalSpacing="8" VerticalSpacing="4">
         <Button x:Name="ExtractButton" IsEnabled="False" AutomationProperties.AutomationId="Files.Extract"
-                loc:LiveText.Keys="Content=UI.Extract;ToolTipService.ToolTip=Files.Extract.CheckedHelp;AutomationProperties.HelpText=Files.Extract.CheckedHelp" />
+                loc:LiveText.Keys="Content=UI.Extract;ToolTipService.ToolTip=Files.Extract.CheckedFilesHelp;AutomationProperties.HelpText=Files.Extract.CheckedFilesHelp" />
         <Button x:Name="CancelButton" IsEnabled="False" AutomationProperties.AutomationId="Files.Extract.Cancel"
                 loc:LiveText.Keys="Content=UI.Cancel" />
       </ctk:WrapPanel>

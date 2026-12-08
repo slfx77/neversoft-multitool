@@ -64,6 +64,32 @@ public sealed class FilesChecksTests
     }
 
     /// <summary>
+    ///     A bitmap only the bitmap rules claim is counted and converted by the Bitmaps section; a PNG, which the texture
+    ///     rules claim too, is exported with the textures, as Files previews it, and is never converted twice.
+    /// </summary>
+    [Fact]
+    public async Task ABitmapIsConvertedAndAPngGoesWithTheTextures()
+    {
+        await using var folder = BrowseTestFolder.Create();
+        var tree = Sample.Create();
+        var title = Sample.Leaf(tree.Cd, "title.rle", BrowseMedia.Bitmap);
+        var loading = Sample.Leaf(tree.Cd, "loading.png", BrowseMedia.Texture | BrowseMedia.Bitmap);
+        tree.Cd.SetChildren([tree.Wad, tree.Model, tree.Logo, tree.Bank, title, loading]);
+        var checks = new FilesChecks(await folder.OpenFolderAsync(TestContext.Current.CancellationToken), tree.Root);
+        checks.Set(tree.Cd, true);
+        // The PSX, its two textures, the two PNGs and the RLE; the model and the unopened WAD are not read.
+        Assert.Equal(6, checks.CheckedCount);
+        Assert.Equal([title], checks.CaptureBitmapFiles());
+        Assert.Equal([tree.Bank, loading, tree.Logo], checks.CaptureTextureFiles());
+        checks.Set(title, false);
+        Assert.Empty(checks.CaptureBitmapFiles());
+        Assert.Equal(5, checks.CheckedCount);
+        checks.Set(title, true);
+        checks.Retire();
+        Assert.Empty(checks.CaptureBitmapFiles());
+    }
+
+    /// <summary>
     ///     A checked archive that opens checks its new entries once the checks are synced, and a mixed PSX keeps its own
     ///     checks; the tree pane then follows a new owner. Nothing changes until something has opened.
     /// </summary>

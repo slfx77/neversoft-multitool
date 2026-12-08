@@ -148,11 +148,8 @@ function Select-SidebarItem([System.Windows.Automation.AutomationElement]$Root, 
 
 function Get-AssetDestination([string]$Name) {
     # Keep the existing human-readable -AssetKind values while accepting stable category identifiers.
+    # Textures and bitmaps have no category of their own any more; -NavItem Assets opens Explore > Assets, which holds them.
     $destinations = @{
-        'Textures' = 'Textures'
-        'Bitmaps' = 'RleBitmaps'
-        'RLE Bitmaps' = 'RleBitmaps'
-        'RleBitmaps' = 'RleBitmaps'
         'Meshes and characters' = 'MeshConverter'
         'Meshes & Characters' = 'MeshConverter'
         'Meshes' = 'MeshConverter'
@@ -232,8 +229,8 @@ try {
         elseif ($NavItem.StartsWith('Explore.') -or $NavItem -eq 'Navigation.Settings') {
             Select-SidebarItem $window $NavItem
         }
-        elseif ($NavItem -in @('Textures', 'Bitmaps', 'RLE Bitmaps', 'RleBitmaps', 'Meshes and characters',
-                              'Meshes & Characters', 'Meshes', 'MeshConverter', 'Audio', 'AudioConverter', 'Video', 'VideoConverter')) {
+        elseif ($NavItem -in @('Meshes and characters', 'Meshes & Characters', 'Meshes', 'MeshConverter', 'Audio',
+                              'AudioConverter', 'Video', 'VideoConverter')) {
             Select-SidebarItem $window (Get-AssetDestination $NavItem)
         }
         else { Invoke-Element (Find-ByName $window $NavItem) }
