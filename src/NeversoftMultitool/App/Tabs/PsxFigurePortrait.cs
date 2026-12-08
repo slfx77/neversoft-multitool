@@ -14,8 +14,10 @@ namespace NeversoftMultitool;
 /// </summary>
 /// <remarks>
 ///     The crop is the shared head rule's (<see cref="PortraitHeadNode" />), measured from the figure's head part
-///     (<see cref="PsxFigureHead" />) and framed by the shared tile style. A figure whose file names no head part that
-///     the import draws, such as Mysterio, keeps its whole-figure tile. Model pictures (PNG) show the whole figure.
+///     (<see cref="PsxFigureHead" />) with everything the file attaches to it, and framed by the shared tile style. A
+///     figure whose file names its hips but no head, such as Mysterio, is framed from the head the shared rule finds:
+///     the top of his chest above his arms, with the bowl. A figure whose file names a head part the import leaves out,
+///     or names neither head nor hips, keeps its whole-figure tile. Model pictures (PNG) show the whole figure.
 /// </remarks>
 internal sealed class PsxFigurePortrait
 {
@@ -37,6 +39,12 @@ internal sealed class PsxFigurePortrait
     internal IReadOnlyList<int> HeadParts => _head?.Parts ?? [];
 
     /// <summary>
+    ///     Whether the tile is cropped to a head the shared rule finds, for a figure that names its hips but no head
+    ///     (<see cref="PsxFigureHead.FindsHead" />). It is known from the prepared model, before any capture.
+    /// </summary>
+    internal bool FindsHead => _head?.FindsHead ?? false;
+
+    /// <summary>
     ///     The figure's front in the stored pose: the front the tile's whole-figure frame takes for the same model.
     /// </summary>
     internal Vector3 RestFront { get; }
@@ -48,8 +56,8 @@ internal sealed class PsxFigurePortrait
     /// <param name="frame">The tile's camera; null when the tile keeps the whole figure.</param>
     /// <param name="token">Cancels the measurement.</param>
     /// <returns>
-    ///     False when no drawn head part measures (<see cref="PsxFigureHead.TryMeasure" />) or the crop cannot be
-    ///     represented by the camera; the tile then shows the whole figure.
+    ///     False when no drawn head part or found head measures (<see cref="PsxFigureHead.TryMeasure" />) or the crop
+    ///     cannot be represented by the camera; the tile then shows the whole figure.
     /// </returns>
     internal bool TryFrame(ScenePoseWorkspace pose, Bounds3 bounds, float aspect,
         [NotNullWhen(true)] out CameraFrame? frame, CancellationToken token)

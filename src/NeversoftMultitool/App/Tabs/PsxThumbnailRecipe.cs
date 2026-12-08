@@ -14,7 +14,7 @@ internal static class PsxThumbnailRecipe
 
     private const string WholeFigure = FigureStill + "whole-figure;studio;matte";
 
-    private const string HeadCrop = "head-crop-v1";
+    private const string HeadCrop = "head-crop-v2";
 
     private const string PropSuper =
         "nmt-psx-prop-super-still-v1;unlit-without-lit-face;abr-1-3;part-masks;rest;isometric;transparent";
@@ -24,8 +24,8 @@ internal static class PsxThumbnailRecipe
     /// <summary>
     ///     The recipe of a still PlayStation character: a figure is pictured like a portrait, at the start of the clip
     ///     it stands in when the parse gave it one, cropped to its face and upper shoulders when its file names a head
-    ///     part the import draws and whole otherwise; any other super, such as a turret, is pictured like a static prop
-    ///     from the side its file faces.
+    ///     part the import draws, or names its hips but no head so that the shared head rule finds one, and whole
+    ///     otherwise; any other super, such as a turret, is pictured like a static prop from the side its file faces.
     /// </summary>
     /// <param name="prepared">The prepared still character.</param>
     /// <param name="figure">
@@ -33,8 +33,10 @@ internal static class PsxThumbnailRecipe
     /// </param>
     /// <returns>The recipe that replaces the static one.</returns>
     /// <remarks>
-    ///     The head crop is named from the prepared model alone: its head parts, its rest front and the version of the
-    ///     shared head rule. What a capture measured never enters the recipe, so one model has one recipe.
+    ///     The head crop is named from the prepared model alone: its head parts, or <c>found</c> for a head the shared
+    ///     rule finds, its rest front and the version of the shared head rule. What a capture measured never enters the
+    ///     recipe, so one model has one recipe. Version 2 of the crop passes the file's hierarchy to the shared rule and
+    ///     asks it to find a head.
     /// </remarks>
     internal static string ForStillCharacter(MeshPreviewResult prepared, PsxFigurePortrait? figure)
     {
@@ -44,12 +46,14 @@ internal static class PsxThumbnailRecipe
             return PropSuper + (prepared.FacesPositiveZ ? ";front:+Z" : ";front:-Z");
         }
 
-        if (figure is not { HeadParts: { Count: > 0 } heads })
+        if (figure is null || (figure.HeadParts.Count == 0 && !figure.FindsHead))
         {
             return WholeFigure;
         }
 
-        var parts = string.Join("+", heads.Select(static part => part.ToString(CultureInfo.InvariantCulture)));
+        var parts = figure.HeadParts.Count == 0
+            ? "found"
+            : string.Join("+", figure.HeadParts.Select(static part => part.ToString(CultureInfo.InvariantCulture)));
         var front = figure.RestFront.Z > 0 ? "+Z" : "-Z";
         return $"{FigureStill}{HeadCrop};parts={parts};rest-front:{front};{PortraitHeadNode.RecipeVersion};studio;matte";
     }
