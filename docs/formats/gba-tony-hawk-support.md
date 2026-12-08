@@ -172,7 +172,8 @@ NeversoftMultitool gba-dhj-model downhill-jam.gba --output one-pose --index 19 -
 ```
 
 Audio is reachable from the CLI and from the desktop Audio tab for all seven
-games. The tab lists a GAX ROM as one expandable row whose children are its
+games. Open the `.gba` cartridge directly in Audio or browse its install
+folder. The tab lists a GAX ROM as one expandable row whose children are its
 songs then its stored samples, under exactly the stems the commands write:
 
 ```text

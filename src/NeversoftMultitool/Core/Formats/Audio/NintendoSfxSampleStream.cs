@@ -1,20 +1,17 @@
 // SPDX-License-Identifier: 0BSD
 
-using Slfx77.Multitool.Core.IO;
-
 namespace NeversoftMultitool.Core.Formats.Audio;
 
 /// <summary>Exposes one raw bank allocation with the decoder header assembled from its original script.</summary>
-internal sealed class NintendoSfxSampleStream(Stream bank, NintendoSfxSample sample, byte[] header) : Stream
+internal sealed class NintendoSfxSampleStream(Stream payload, byte[] header) : Stream
 {
-    private readonly BorrowedReadOnlyRangeStream _payload = new(bank, sample.Offset, sample.EncodedLength);
     private long _position;
     private bool _disposed;
 
     public override bool CanRead => !_disposed;
     public override bool CanSeek => !_disposed;
     public override bool CanWrite => false;
-    public override long Length { get; } = header.LongLength + sample.EncodedLength;
+    public override long Length { get; } = header.LongLength + payload.Length;
     public override long Position
     {
         get => _position;
@@ -46,8 +43,8 @@ internal sealed class NintendoSfxSampleStream(Stream bank, NintendoSfxSample sam
             return copied;
         }
 
-        _payload.Position = _position - header.Length;
-        var read = _payload.Read(buffer[copied..]);
+        payload.Position = _position - header.Length;
+        var read = payload.Read(buffer[copied..]);
         _position += read;
         return copied + read;
     }
@@ -73,7 +70,7 @@ internal sealed class NintendoSfxSampleStream(Stream bank, NintendoSfxSample sam
         if (disposing && !_disposed)
         {
             _disposed = true;
-            _payload.Dispose();
+            payload.Dispose();
         }
         base.Dispose(disposing);
     }

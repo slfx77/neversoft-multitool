@@ -26,16 +26,18 @@ internal static class NintendoSfxAudioCommand
             foreach (var sample in samples)
             {
                 token.ThrowIfCancellationRequested();
-                TransactionalOutputFile.RejectSourceAliases(Path.Combine(output, sample.Stem + ".wav"),
+                var stem = Path.GetFileNameWithoutExtension(sample.EntryName);
+                TransactionalOutputFile.RejectSourceAliases(Path.Combine(output, stem + ".wav"),
                     bank.ProtectedPaths, token);
             }
             Directory.CreateDirectory(output);
             AudioCommand.WriteMessage(catalog, "CLI.Audio.Found", samples.Count);
             var totals = new AudioCommand.ConversionTotals(verbose, catalog);
-            foreach (var (sample, stem) in samples)
+            foreach (var sample in samples)
             {
                 token.ThrowIfCancellationRequested();
-                totals.Observe(stem, bank.Export(sample, stem, output, token));
+                var stem = Path.GetFileNameWithoutExtension(sample.EntryName);
+                totals.Observe(stem, sample.Export(stem, output, token));
             }
             return totals.Complete(samples.Count);
         }
@@ -48,10 +50,9 @@ internal static class NintendoSfxAudioCommand
         }
     }
 
-    private static IReadOnlyList<(NintendoSfxSample Sample, string Stem)> Select(NintendoSfxBank bank, string? selection)
+    private static IReadOnlyList<NintendoSfxSampleSource> Select(NintendoSfxBank bank, string? selection)
     {
-        var rows = bank.Samples.Select((s, index) =>
-            (Sample: s, Stem: FormattableString.Invariant($"{bank.Name}_{s.Checksum:X8}_{index:D3}"))).ToArray();
+        var rows = Enumerable.Range(0, bank.Samples.Count).Select(bank.GetSampleSource).ToArray();
         if (selection is null)
         {
             return rows;

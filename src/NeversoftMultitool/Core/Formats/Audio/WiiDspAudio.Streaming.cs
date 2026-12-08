@@ -203,6 +203,14 @@ public static partial class WiiDspAudio
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(source);
+        if (source is NintendoSfxSampleSource sample)
+        {
+            return sample.Export(outputStem, outputDirectory, cancellationToken);
+        }
+        if (source is ProvingGroundWiiStereoSource stereo)
+        {
+            return stereo.Export(outputStem, outputDirectory, cancellationToken);
+        }
         if (source.FileSystemPath is { } path)
         {
             return ConvertToWav(path, outputStem, outputDirectory, cancellationToken);
@@ -282,11 +290,7 @@ public static partial class WiiDspAudio
 
             input.Position = sourceStart;
 
-            if (string.IsNullOrWhiteSpace(outputStem) || outputStem is "." or ".."
-                                                      || outputStem.IndexOfAny([
-                                                          '/', '\\', ':', '"', '<', '>', '|', '*', '?'
-                                                      ]) >= 0
-                                                      || outputStem.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            if (!IsPlainOutputStem(outputStem))
             {
                 return new AudioConvertResult { ErrorMessage = "Output stem must be a plain file-name stem." };
             }
