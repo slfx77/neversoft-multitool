@@ -17,6 +17,7 @@ using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Audio;
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Gbc;
 using NeversoftMultitool.Core.Settings;
 using NeversoftMultitool.CLI;
 
@@ -27,7 +28,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     // .nds/.gob: the DS carts' sound effects ship as Nitro .swav waves inside the
     // GOB container, which is reachable only through the cart or its .gfc pair.
     private static readonly string[] ArchiveExtensions =
-        [".ps2", ".pak", ".wad", ".pre", ".prx", ".pkr", ".nds", ".gob", ".jar", ".raw", ".dz", ".dat", ".0", ".z64", ".gba"];
+    [
+        ".ps2", ".pak", ".wad", ".pre", ".prx", ".pkr", ".nds", ".gob", ".jar", ".raw", ".dz", ".dat", ".0",
+        ".z64", ".gba", ".gbc", ".zip", ".ngc", ".hdp", ..HandheldAudioFormatSupport.Extensions
+    ];
 
     private readonly Dictionary<AudioFileEntry, Task<bool>> _childLoads = [];
 
@@ -623,7 +627,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private static AudioScanResult ScanFolder(string path, ExploreSourceLifetime source, CancellationToken token)
     {
         Dictionary<string, LatePlatformAudioProbeResult?> latePlatformMetadata = new(StringComparer.Ordinal);
-        var (files, cartridges) = AudioConverterTabOperations.FindAudioFiles(path, latePlatformMetadata, token);
+        var (files, cartridges, nintendoBanks, wiiStreamWads) = AudioConverterTabOperations.FindAudioFiles(path, latePlatformMetadata, token);
         List<ScanSummaryDialog.UnsupportedFile> unsupported = [];
         List<string> supported = [];
         Dictionary<string, StandardAudioFormatSupport.ProbeResult?> standardMetadata = new(StringComparer.Ordinal);
@@ -631,6 +635,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         {
             token.ThrowIfCancellationRequested();
             if (!AudioConverterTabOperations.IsN64RomCandidate(file) && !AudioConverterTabOperations.IsSfxCueSheet(file)
+                && !GbcThps3WaveAudition.HasCartridgeExtension(file)
                 && !latePlatformMetadata.ContainsKey(file))
             {
                 StandardAudioFormatSupport.ProbeResult? metadata = null;
@@ -680,13 +685,35 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 LatePlatformMetadata = lateMetadata
             };
         }), source, token) with { Unsupported = unsupported };
-        if (cartridges.Count == 0)
+        if (cartridges.Count == 0 && nintendoBanks.Count == 0 && wiiStreamWads.Count == 0)
         {
             return loose;
         }
 
         // Pair each source's cue sheets with its own banks before combining the folder's rows.
         List<AudioScanResult> scans = [loose];
+        foreach (var wadPath in wiiStreamWads)
+        {
+            token.ThrowIfCancellationRequested();
+            var relative = Path.GetRelativePath(path, wadPath);
+            var scan = new AudioScanResult([], 0, 0, 0) { Unsupported = unsupported };
+            scans.Add(AddProvingGroundWiiWadRows(scan, wadPath, Path.GetDirectoryName(relative), relative, source, token));
+        }
+        foreach (var bankPath in nintendoBanks)
+        {
+            token.ThrowIfCancellationRequested();
+            var relative = Path.GetRelativePath(path, bankPath);
+            try
+            {
+                scans.Add(new AudioScanResult(NintendoSfxAudioRows.Read(bankPath, relative, source, token), 0, 0, 0));
+            }
+            catch (Exception error) when ((error is IOException or InvalidDataException or NotSupportedException or UnauthorizedAccessException)
+                                          && AudioSourceInput.GetRetirement(error) is null)
+            {
+                token.ThrowIfCancellationRequested();
+                unsupported.Add(new ScanSummaryDialog.UnsupportedFile(relative, error.Message));
+            }
+        }
         foreach (var cartridgePath in cartridges)
         {
             token.ThrowIfCancellationRequested();
@@ -725,15 +752,29 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private static AudioScanResult ScanArchive(string path, ExploreSourceLifetime sourceOwner, CancellationToken token,
         ArchiveAssetBackend? folderCartridge = null, string? folderParent = null)
     {
-        if (AudioConverterTabOperations.IsN64RomCandidate(path) ||
-            (Path.GetExtension(path).Equals(".gba", StringComparison.OrdinalIgnoreCase) &&
+        var pathExtension = Path.GetExtension(path);
+        if (ProvingGroundWiiStreamBank.HasIndexName(path))
+        {
+            return new AudioScanResult(ProvingGroundWiiAudioRows.ReadIndex(path, folderParent, sourceOwner, token), 0, 0, 0);
+        }
+        if (folderCartridge is null && HandheldAudioFormatSupport.DetectFormat(pathExtension) is { } handheldFormat)
+        {
+            return ScanLooseHandheld(path, handheldFormat, sourceOwner, token);
+        }
+
+        if (NintendoSfxBank.HasBankName(path))
+        {
+            return new AudioScanResult(NintendoSfxAudioRows.Read(path, Path.GetFileName(path), sourceOwner, token), 0, 0, 0);
+        }
+        if (AudioConverterTabOperations.IsN64RomCandidate(path) || GbcThps3WaveAudition.HasCartridgeExtension(path) ||
+            (pathExtension.Equals(".gba", StringComparison.OrdinalIgnoreCase) &&
              AudioConverterTabOperations.IsAudioFile(path, null, token)))
         {
-            var name = Path.GetFileName(path);
-            return BuildAudioScan([new AudioScanAsset(name, name, name, new FileInfo(path).Length,
-                new FileSystemAssetSource(path))], sourceOwner, token);
+            return BuildLooseAudioScan(new FileSystemAssetSource(path), sourceOwner, token);
         }
-        var backend = folderCartridge ?? sourceOwner.BorrowArchive() ?? throw new NotSupportedException("Unsupported audio archive.");
+        var backend = folderCartridge ?? sourceOwner.BorrowArchive(includeCut: false,
+            includeZip: pathExtension.Equals(".zip", StringComparison.OrdinalIgnoreCase))
+            ?? throw new NotSupportedException("Unsupported audio archive.");
         var assets = new List<AudioScanAsset>();
 
         // Breadth-first over nested archives, like the Texture tab: a DS cart's
@@ -769,7 +810,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 try
                 {
                     // Retain strict Bink metadata from the original occurrence without a complete payload read.
-                    if (isDee)
+                    if (GbcThps3WaveAudition.HasCartridgeExtension(archiveEntry.Name))
+                    {
+                        isNamedAudio = archiveEntry.Size == GbcThps3AudioCatalog.SupportedRomBytes;
+                    }
+                    else if (isDee)
                     {
                         var metadata = Thps4PcDeeAudio.ProbeSource(source, token);
                         isNamedAudio = metadata != null;
@@ -889,7 +934,55 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             }
         }
 
-        return BuildAudioScan(assets, sourceOwner, token);
+        var scan = BuildAudioScan(assets, sourceOwner, token);
+        return ProvingGroundWiiAudioRows.HasWadName(path)
+            ? AddProvingGroundWiiWadRows(scan, path, folderParent, Path.GetFileName(path), sourceOwner, token)
+            : scan;
+    }
+
+    private static AudioScanResult AddProvingGroundWiiWadRows(AudioScanResult scan, string wadPath,
+        string? relativeFolder, string displayPath, ExploreSourceLifetime sourceOwner, CancellationToken token)
+    {
+        try
+        {
+            var rows = ProvingGroundWiiAudioRows.ReadWad(wadPath, relativeFolder, sourceOwner, token);
+            return rows.Count == 0 ? scan : scan with { Entries = [.. scan.Entries, .. rows] };
+        }
+        catch (Exception error) when ((error is IOException or InvalidDataException or NotSupportedException or UnauthorizedAccessException)
+                                      && AudioSourceInput.GetRetirement(error) is null)
+        {
+            token.ThrowIfCancellationRequested();
+            scan.Unsupported.Add(new ScanSummaryDialog.UnsupportedFile(displayPath, error.Message));
+            return scan;
+        }
+    }
+
+    private static AudioScanResult ScanLooseHandheld(string path, string format, ExploreSourceLifetime owner,
+        CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var source = new FileSystemAssetSource(path);
+        var probe = format == "AT3"
+            ? FormatProbe.ProbeAudio(path)
+            : FormatProbeAudio.ProbeNintendoDsSource(source, token);
+        token.ThrowIfCancellationRequested();
+        if (probe.Support == FormatProbe.FormatSupport.Unsupported)
+        {
+            return new AudioScanResult([], 0, 0, 0)
+            {
+                Unsupported = [new ScanSummaryDialog.UnsupportedFile(source.EntryName, probe.UnsupportedReason ?? "Unknown format")]
+            };
+        }
+
+        return BuildLooseAudioScan(source, owner, token);
+    }
+
+    private static AudioScanResult BuildLooseAudioScan(FileSystemAssetSource source, ExploreSourceLifetime owner,
+        CancellationToken token)
+    {
+        var name = source.EntryName;
+        return BuildAudioScan([new AudioScanAsset(name, name, name, new FileInfo(source.FileSystemPath).Length, source)],
+            owner, token);
     }
 
     /// <summary>
@@ -1200,6 +1293,14 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             }
 
             var extension = Path.GetExtension(asset.FileName).ToLowerInvariant();
+            if (extension == ".gbc")
+            {
+                if (GbcWaveAudioRows.TryCreate(asset.Source, asset.RelativePath, asset.Size, cancellationToken) is { } waveBank)
+                {
+                    entries.Add(waveBank);
+                }
+                continue;
+            }
             var cueSheets = sheetsByBank.TryGetValue(index, out var ownedSheets)
                 ? ownedSheets
                     .OrderBy(static sheet => sheet.RelativePath, StringComparer.OrdinalIgnoreCase)
@@ -2242,6 +2343,13 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 }
                 preparedPath = preparedFile.FilePath;
                 originalName = EntryLeaf(xaParent.FileName);
+            }
+            else if (item is AudioFileEntry { Source: ProvingGroundWiiStereoSource stereo })
+            {
+                preparedFile = await Task.Run(() => ProvingGroundWiiAudioRows.PreparePlaybackAsync(stereo,
+                    cancellationToken), cancellationToken);
+                preparedPath = preparedFile.FilePath;
+                originalName = Path.ChangeExtension(stereo.EntryName, ".wav");
             }
             else if (item is AudioFileEntry { AudioFormat: "DSP", AudioNotice: null } dspParent &&
                      (preparedFile = await Task.Run(() => DspPlaybackPreparation.TryPrepareAsync(

@@ -1,4 +1,5 @@
 using NeversoftMultitool.CLI;
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Audio;
 using Slfx77.Multitool.Core.Operations;
 
@@ -53,7 +54,7 @@ internal sealed class AudioConverterTabConversionOperation :
         }
     }
 
-    /// <summary>Preserves all-source MIDI, SMAF and OTA collision checks before any converter can write.</summary>
+    /// <summary>Protects source files required by the batch before any converter can write.</summary>
     /// <param name="batch">The original captured rows, naming plan and backend options.</param>
     /// <param name="token">The admitted Shared job's cancellation token.</param>
     private static void Preflight(AudioConverterTabConversionBatch batch, CancellationToken token)
@@ -84,5 +85,25 @@ internal sealed class AudioConverterTabConversionOperation :
             batch.Entries.Select((entry, index) => (entry, index))
                 .Where(item => item.entry.AudioFormat == "OTA")
                 .Select(item => Path.Combine(batch.OutputDir, batch.OutputStems[item.index] + ".wav")), token);
+
+        var nintendoSources = batch.SourceCatalog.Select(static row => row.Source).OfType<NintendoSfxSampleSource>()
+            .DistinctBy(static source => source.BankPath, StringComparer.OrdinalIgnoreCase)
+            .SelectMany(static source => source.ProtectedPaths).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (nintendoSources.Length == 0)
+        {
+            return;
+        }
+
+        // Only existing output files can alias the physical bank or its companion files.
+        var outputs = batch.OutputStems.Select(stem => Path.Combine(batch.OutputDir, stem + ".wav"))
+            .Concat(midiOutputs).Concat(smafOutputs).Distinct(StringComparer.OrdinalIgnoreCase);
+        foreach (var output in outputs)
+        {
+            token.ThrowIfCancellationRequested();
+            if (File.Exists(output))
+            {
+                TransactionalOutputFile.RejectSourceAliases(output, nintendoSources, token);
+            }
+        }
     }
 }

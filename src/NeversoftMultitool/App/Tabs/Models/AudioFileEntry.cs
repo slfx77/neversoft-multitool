@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Audio;
+using NeversoftMultitool.Core.Formats.Gbc;
 
 namespace NeversoftMultitool;
 
@@ -33,6 +34,7 @@ public class AudioFileEntry : BaseFileEntry, IListEntry
 
     internal IReadOnlyList<AudioCueSheetBinding> CueSheets { get; init; } = [];
     internal N64RomAudioSession? N64Session { get; init; }
+    internal GbcThps3AudioCatalog? GbcWaveCatalog { get; init; }
 
     /// <summary>Catalog diagnostics or export result, retained on the parent row.</summary>
     public string? Details
@@ -88,7 +90,7 @@ public class AudioFileEntry : BaseFileEntry, IListEntry
     ///     channel — single-channel XA stays a flat, directly-previewable row.
     /// </summary>
     public bool IsExpandable =>
-        AudioFormat is "VAB" or "KAT" or "FSB3" or "THAW XMA" or "GAX" or "Zodiac SFX" or "N64 ROM"
+        GbcWaveCatalog is not null || AudioFormat is "VAB" or "KAT" or "FSB3" or "THAW XMA" or "GAX" or "Zodiac SFX" or "N64 ROM"
         || (AudioFormat == "XA" && CachedChildren is { Count: > 0 });
 
     public bool IsExpanded

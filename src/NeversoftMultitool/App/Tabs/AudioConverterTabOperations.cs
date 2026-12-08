@@ -4,6 +4,7 @@ using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Audio;
 using NeversoftMultitool.Core.Formats.Audio.Gba;
+using NeversoftMultitool.Core.Formats.Gbc;
 using NeversoftMultitool.Core.Formats.Vid1;
 
 namespace NeversoftMultitool;
@@ -60,6 +61,11 @@ internal static partial class AudioConverterTabOperations
         }
 
         var ext = Path.GetExtension(path).ToLowerInvariant();
+        if (ext == ".gbc")
+        {
+            return data?.Length == GbcThps3AudioCatalog.SupportedRomBytes ||
+                   data is null && File.Exists(path) && new FileInfo(path).Length == GbcThps3AudioCatalog.SupportedRomBytes;
+        }
         if (ext == ".dat")
         {
             return (data != null ? MobileAudioFormatSupport.Probe(data) : MobileAudioFormatSupport.Probe(path)) != null;
@@ -130,10 +136,11 @@ internal static partial class AudioConverterTabOperations
     /// <param name="inputDir">The original directory searched recursively.</param>
     /// <param name="latePlatformMetadata">Receives one completed probe per supported PS3 or Xbox 360 file.</param>
     /// <param name="cancellationToken">Cancels discovery and compound-audio metadata inspection.</param>
-    /// <returns>Loose audio candidates, including supported extensionless sources, and DS cartridges to open separately.</returns>
+    /// <returns>Loose audio candidates, DS cartridges, Nintendo sound banks and Wii stream archives to open separately.</returns>
     /// <remarks>Malformed or ordinarily unreadable compound files remain excluded. Failed input retirement
     /// propagates with its existing owner marker rather than becoming an ordinary unsupported-file result.</remarks>
-    internal static (List<string> LooseFiles, List<string> DsCartridges) FindAudioFiles(string inputDir,
+    internal static (List<string> LooseFiles, List<string> DsCartridges, List<string> NintendoSfxBanks, List<string> WiiStreamWads)
+        FindAudioFiles(string inputDir,
         IDictionary<string, LatePlatformAudioProbeResult?>? latePlatformMetadata,
         CancellationToken cancellationToken)
     {
@@ -142,12 +149,22 @@ internal static partial class AudioConverterTabOperations
         cancellationToken.ThrowIfCancellationRequested();
         List<string> audioFiles = [];
         List<string> cartridges = [];
+        List<string> nintendoBanks = [];
+        List<string> wiiStreamWads = [];
         foreach (var file in allFiles)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (Path.GetExtension(file).Equals(".nds", StringComparison.OrdinalIgnoreCase))
             {
                 cartridges.Add(file);
+            }
+            else if (NintendoSfxAudioRows.IsBankCandidate(file))
+            {
+                nintendoBanks.Add(file);
+            }
+            else if (ProvingGroundWiiAudioRows.HasWadName(file))
+            {
+                wiiStreamWads.Add(file);
             }
             else if (LatePlatformAudio.HasSupportedFileName(file))
             {
@@ -168,7 +185,7 @@ internal static partial class AudioConverterTabOperations
             .Where(static file => string.IsNullOrEmpty(Path.GetExtension(file)))
             .Where(file => IsSupportedHeaderlessAudioFile(file, cancellationToken)));
 
-        return (audioFiles, cartridges);
+        return (audioFiles, cartridges, nintendoBanks, wiiStreamWads);
     }
 
     /// <summary>Inspects one original loose compound-audio source while preserving its admission failure policy.</summary>
@@ -365,6 +382,10 @@ internal static partial class AudioConverterTabOperations
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (parent.GbcWaveCatalog is not null)
+        {
+            return GbcWaveAudioRows.Enumerate(parent);
+        }
         if (parent.AudioFormat == "N64 ROM")
         {
             return EnumerateN64Children(parent, cancellationToken);
@@ -677,6 +698,10 @@ internal static partial class AudioConverterTabOperations
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (entry.GbcWaveCatalog is not null)
+        {
+            return GbcWaveAudioRows.Export(entry, null, Path.Combine(outputDir, outputStem), outputStem, cancellationToken);
+        }
         if (entry.AudioFormat == "N64 ROM")
         {
             return ConvertN64Rom(entry, outputDir, outputStem, cancellationToken);
@@ -770,7 +795,7 @@ internal static partial class AudioConverterTabOperations
             return null; // A ROM parent has no single playable timeline.
         }
 
-        if (item is AudioFileEntry { AudioFormat: "VAB" or "KAT" })
+        if (item is AudioFileEntry { AudioFormat: "VAB" or "KAT" } or AudioFileEntry { GbcWaveCatalog: not null })
         {
             return null; // Bank parents have no single playable timeline; their sample and cue rows own playback.
         }
@@ -930,6 +955,10 @@ internal static partial class AudioConverterTabOperations
         var stem = LatePlatformAudio.HasSupportedFileName(parentEntry.FileName)
             ? LatePlatformAudio.GetSourceStem(parentEntry.FileName)
             : Path.GetFileNameWithoutExtension(parentEntry.FileName);
+        if (parentEntry.GbcWaveCatalog is not null)
+        {
+            return GbcWaveAudioRows.Export(parentEntry, sample.SampleIndex, tempDir, "thps3-gbc", cancellationToken).OutputPath;
+        }
         if (parentEntry.AudioFormat is "FSB3" or "THAW XMA")
         {
             var result = ConvertResolved(parentEntry, tempDir, stem,
