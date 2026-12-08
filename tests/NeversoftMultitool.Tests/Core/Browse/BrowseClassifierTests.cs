@@ -52,6 +52,15 @@ public sealed class BrowseClassifierTests
             CoreOnly.Classify("z_ho.pak.ps2"));
     }
 
+    /// <summary>Step 7: a RenderWare world is a model file, so a single click shows it in the 3D preview.</summary>
+    [Fact]
+    public void BspIsModel()
+    {
+        var classification = CoreOnly.Classify("level.bsp");
+        Assert.Equal(BrowseNodeKind.File, classification.Kind);
+        Assert.Equal(BrowseMedia.Model, classification.Media);
+    }
+
     [Fact]
     public void ObjectDdmIsNotModel()
     {

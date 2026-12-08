@@ -6,11 +6,30 @@ using Slfx77.Multitool.WinUI.Images;
 
 namespace NeversoftMultitool;
 
-/// <summary>The one tile per node that the Files browser keeps while a tree is shown.</summary>
+/// <summary>
+///     The one tile per node that the Files browser keeps while a tree is shown. A tile is made when the table first
+///     reads its row, so a level of tens of thousands of rows holds tiles only for the rows that were scrolled past.
+/// </summary>
 /// <remarks>Use on the UI thread.</remarks>
 internal sealed class FilesTileSet
 {
+    private readonly Func<BrowseNode, bool> _hasArtwork;
     private readonly Dictionary<BrowseNode, FilesTile> _tiles = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Starts without tiles.</summary>
+    /// <param name="hasArtwork">Whether a picture can be made for a node, which every tile asks when it is realized.</param>
+    /// <exception cref="ArgumentNullException">The test is null.</exception>
+    internal FilesTileSet(Func<BrowseNode, bool> hasArtwork)
+    {
+        ArgumentNullException.ThrowIfNull(hasArtwork);
+        _hasArtwork = hasArtwork;
+    }
+
+    /// <summary>How many tiles were made for the shown tree.</summary>
+    internal int Count => _tiles.Count;
+
+    /// <summary>Every tile made so far, for a change that touches them all, such as a new thumbnail scale.</summary>
+    internal IReadOnlyCollection<FilesTile> Made => _tiles.Values;
 
     /// <summary>The tile of a node, made on first use.</summary>
     /// <param name="node">A listed node.</param>
@@ -23,7 +42,7 @@ internal sealed class FilesTileSet
             return tile;
         }
 
-        tile = new FilesTile(node, catalog);
+        tile = new FilesTile(node, catalog, _hasArtwork);
         _tiles.Add(node, tile);
         return tile;
     }

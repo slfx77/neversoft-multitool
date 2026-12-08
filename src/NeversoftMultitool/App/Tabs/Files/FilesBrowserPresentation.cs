@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: 0BSD
 
-using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Browse;
 using NeversoftMultitool.Core.Settings;
@@ -15,30 +14,36 @@ namespace NeversoftMultitool;
 
 /// <summary>
 ///     The Files browser column: Shared's toolbar (search, list and thumbnail modes, type filter), Shared's gallery
-///     as a sortable table, and the item count. Lists a level through <see cref="FilesListing" /> on a worker and
-///     keeps one tile per node while the tree is shown (<see cref="FilesTileSet" />). The type filter keeps the
-///     person's choices across levels (<see cref="BrowseTypeChoices" />).
+///     as a table with Files' own sort headers (<see cref="FilesSortHeader" />), and the item count. A level is
+///     listed on a worker (<see cref="FilesLevelRows" />); search, the type filter and the sort are applied to its
+///     nodes, on a worker for a large level, and the gallery reads a lazy items source (<see cref="FilesRows" />), so
+///     a recursive listing of tens of thousands of files makes tiles only for the rows scrolled past, as BMT's asset
+///     browser does. The type filter keeps the person's choices across levels (<see cref="BrowseTypeChoices" />), the
+///     count line is <see cref="FilesCountLine" />, and tile pictures come from <see cref="FilesThumbnails" />.
 /// </summary>
-/// <remarks>Use on the UI thread. Search and the type filter run on the UI thread (lazy listing is a later step).</remarks>
+/// <remarks>Use on the UI thread. Only the newest listing and the newest order are shown.</remarks>
 internal sealed class FilesBrowserPresentation : IAsyncDisposable
 {
-    private readonly BrowserFilterController<FilesTile> _filter;
+    private readonly FilesCountLine _count;
     private readonly FilesFolderColumn _folderColumn;
     private readonly ThumbnailGallery _gallery;
-    private readonly TextBlock _status;
+    private readonly FilesRows _rows;
+    private readonly FilesSortHeader _sort;
     private readonly Grid _tableHost;
-    private readonly FilesTileSet _tiles = new();
     private readonly BrowserFilterToolbar _toolbar;
     private readonly BrowserTypeFilterControl _typeFilters = new();
-    private readonly Predicate<FilesTile> _typePredicate;
     private readonly BrowseTypeChoices _types = new();
     private Task? _disposal;
     private bool _disposed;
     private IStringCatalog? _fallbackCatalog;
     private CancellationTokenSource? _listing;
     private LocalizationController? _localization;
+    private long _order;
     private bool _publishing;
+    private string _query = string.Empty;
+    private bool _resetScroll;
     private long _revision;
+    private BrowseNode? _select;
     private FilesViewSettings? _settings;
     private BrowseTree? _tree;
 
@@ -48,28 +53,34 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
     /// <param name="tableHost">The table host around the gallery.</param>
     /// <param name="status">The item count line.</param>
     /// <param name="folderColumn">The Folder column, shown only while subfolder files are listed.</param>
+    /// <param name="sort">The column headers as sort buttons; disposed with this column.</param>
+    /// <param name="thumbnails">The tile pictures, connected to this column's rows; their owner retires them.</param>
     internal FilesBrowserPresentation(ThumbnailGallery gallery, BrowserFilterToolbar toolbar, Grid tableHost,
-        TextBlock status, FilesFolderColumn folderColumn)
+        TextBlock status, FilesFolderColumn folderColumn, FilesSortHeader sort, FilesThumbnails thumbnails)
     {
         _gallery = gallery;
         _toolbar = toolbar;
         _tableHost = tableHost;
-        _status = status;
+        _count = new FilesCountLine(status);
         _folderColumn = folderColumn;
-        _typePredicate = IsTypeSelected;
-        _filter = new BrowserFilterController<FilesTile>(static tile => [tile.DisplayName, tile.Node.Path]);
+        _sort = sort;
+        _rows = new FilesRows(() => Catalog, thumbnails.HasArtwork);
+        thumbnails.Connect(_rows.Owns, () => _rows.Tiles);
         Slfx77.Multitool.WinUI.Tables.FileTableBehavior.SetHeader(tableHost, gallery.ListHeader as Grid);
         Slfx77.Multitool.WinUI.Tables.FileTableBehavior.SetItemsView(tableHost, gallery.ItemsView);
         gallery.ViewMode = BrowserViewMode.List;
+        // A row is measured when it is realized; measuring every row would make every tile.
+        gallery.MeasuresUnrealizedRows = false;
         gallery.ItemsView.IsSynchronizedWithCurrentItem = false;
-        gallery.ItemsView.ItemsSource = _filter.VisibleItems;
-        gallery.ConfigurePreviewFocus(() => _disposed || _publishing || _filter.IsUpdating, _tiles.Owns);
+        gallery.ItemsView.ItemsSource = _rows.Items;
+        gallery.ConfigurePreviewFocus(() => _disposed || _publishing || _rows.IsUpdating, _rows.Owns);
         gallery.PreviewFocusChanged += OnPreviewFocusChanged;
         gallery.ItemActivated += OnItemActivated;
         toolbar.SearchChanged += OnSearchChanged;
         toolbar.SettingsFailed += OnSettingsFailed;
         toolbar.Filters = _typeFilters;
         _types.Selection.Changed += OnSearchChanged;
+        sort.Changed += OnSortChanged;
     }
 
     /// <summary>Raised when the person selects a row: the node to preview.</summary>
@@ -81,6 +92,9 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
     /// <summary>Raised when reading or saving a view setting fails.</summary>
     internal event EventHandler<Exception>? Failed;
 
+    /// <summary>Raised when search, the type filter or the sort could not be applied.</summary>
+    internal event EventHandler<Exception>? OrderFailed;
+
     /// <summary>Raised when a row to select is not shown, for example hidden by the type filter: the node.</summary>
     internal event EventHandler<BrowseNode>? SelectionMissed;
 
@@ -89,6 +103,9 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
 
     /// <summary>The level shown, or null.</summary>
     internal BrowseNode? Level { get; private set; }
+
+    /// <summary>The window's catalog, or the application catalog before the window language is attached.</summary>
+    private IStringCatalog Catalog => _localization?.Language.Catalog ?? (_fallbackCatalog ??= ExploreStrings.Create());
 
     /// <summary>Connects live captions and restores the saved view mode and Include subfolders choice.</summary>
     /// <param name="localization">The window's language owner.</param>
@@ -102,6 +119,8 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
 
         _localization = localization;
         _typeFilters.Initialize(_types.Selection, localization, "Files.TypeFilter");
+        _count.Initialize(localization);
+        _sort.Initialize(localization);
         localization.Language.Changed += OnLanguageChanged;
         OnLanguageChanged(null, EventArgs.Empty);
         var settings = new FilesViewSettings();
@@ -120,15 +139,16 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         if (note is null)
         {
             UpdateStatus();
-            return;
         }
-
-        _localization?.Bind(_status, TextBlock.TextProperty, catalog => note.Resolve(catalog));
+        else
+        {
+            _count.ShowNote(note);
+        }
     }
 
     /// <summary>Shows a node's kind again on its row after an open settled it.</summary>
     /// <param name="node">The opened node.</param>
-    internal void RefreshRow(BrowseNode node) => _tiles.Find(node)?.UpdateLanguage(Catalog);
+    internal void RefreshRow(BrowseNode node) => _rows.RefreshRow(node);
 
     /// <summary>Changes Include subfolders, saves it in the order chosen, and lists the level navigation shows again.</summary>
     /// <param name="include">The person's choice.</param>
@@ -152,7 +172,7 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
             : Task.CompletedTask;
     }
 
-    /// <summary>Lists a level on a worker, then shows it.</summary>
+    /// <summary>Lists a level on a worker, then shows it in the current search, type filter and sort.</summary>
     /// <param name="tree">The tree shown.</param>
     /// <param name="level">The level to list.</param>
     /// <param name="select">A row to select and scroll into view, such as the level left after Up; or null.</param>
@@ -169,12 +189,12 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         _tree = tree;
         var listing = CancellationTokenSource.CreateLinkedTokenSource(tree.Snapshot.CancellationToken);
         _listing = listing;
-        FilesLevelListing result;
+        FilesLevelRows rows;
         try
         {
             var include = IncludeSubfolders;
             var token = listing.Token;
-            result = await Task.Run(() => FilesListing.Create(level, include, token), token);
+            rows = await Task.Run(() => FilesLevelRows.Create(level, include, token), token);
         }
         catch (OperationCanceledException) when (listing.IsCancellationRequested)
         {
@@ -190,16 +210,22 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
             listing.Dispose();
         }
 
-        if (!_disposed && revision == _revision && ReferenceEquals(_tree, tree))
+        if (_disposed || revision != _revision || !ReferenceEquals(_tree, tree))
         {
-            Publish(result, select, newLevel);
+            return;
         }
+
+        Adopt(rows, newLevel);
+        await ApplyOrderAsync(newLevel, select);
     }
 
     /// <summary>Forgets the tree: no rows, no type options, no tiles.</summary>
     internal void Clear()
     {
         _revision++;
+        _order++;
+        _select = null;
+        _resetScroll = false;
         CancelListing();
         _tree = null;
         Level = null;
@@ -207,7 +233,7 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         try
         {
             _gallery.ClearPreviewFocus();
-            _filter.ReplaceItems([]);
+            _rows.Clear();
             _types.Clear();
             _folderColumn.Show(false);
         }
@@ -216,7 +242,6 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
             _publishing = false;
         }
 
-        _tiles.Clear();
         if (!_disposed)
         {
             _gallery.ResetScrollPositions();
@@ -229,43 +254,63 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
     /// <returns>The same task on every call.</returns>
     public ValueTask DisposeAsync() => new(_disposal ??= DisposeCoreAsync());
 
-    /// <summary>Adopts a listing: tiles, Folder column, type options, rows, count and selection.</summary>
-    /// <param name="result">The listing built on the worker.</param>
-    /// <param name="select">A row to select, or null.</param>
+    /// <summary>Adopts a listing: Folder column, type options and rows; a new level also clears search and selection.</summary>
+    /// <param name="rows">The listing built on the worker.</param>
     /// <param name="newLevel">Whether the level changed.</param>
-    private void Publish(FilesLevelListing result, BrowseNode? select, bool newLevel)
+    private void Adopt(FilesLevelRows rows, bool newLevel)
     {
-        var catalog = Catalog;
-        var tiles = new FilesTile[result.Nodes.Count];
-        for (var index = 0; index < tiles.Length; index++)
-        {
-            var tile = _tiles.Get(result.Nodes[index], catalog);
-            tile.FolderDisplay = result.Folders[index];
-            tiles[index] = tile;
-        }
-
+        var listing = rows.Listing;
         _publishing = true;
         try
         {
-            Level = result.Level;
-            _folderColumn.Show(result.IncludeSubfolders && result.HasSubfolder);
+            Level = listing.Level;
+            _folderColumn.Show(listing.IncludeSubfolders && listing.HasSubfolder);
             if (newLevel)
             {
                 _gallery.ClearPreviewFocus();
                 _toolbar.Query = string.Empty;
-                _filter.ReplaceItems([]);
-                _filter.SetFilter(string.Empty, _typePredicate);
+                _query = string.Empty;
             }
 
-            _types.ReplaceOptions(result.Options);
-            _filter.ReplaceItems(tiles);
+            _types.ReplaceOptions(listing.Options);
+            _rows.Show(rows, newLevel);
         }
         finally
         {
             _publishing = false;
         }
+    }
 
-        if (newLevel)
+    /// <summary>
+    ///     Applies search, the type filter and the sort to the shown level and, once the newest order is published,
+    ///     resets or restores the scroll position and the selection, shows the count and selects a requested row.
+    /// </summary>
+    /// <param name="resetScroll">Whether the scroll position returns to the top, for a new level.</param>
+    /// <param name="select">A row to select afterwards, or null.</param>
+    /// <returns>Completion after the order was shown or replaced.</returns>
+    private async Task ApplyOrderAsync(bool resetScroll, BrowseNode? select)
+    {
+        if (_tree is not { } tree)
+        {
+            return;
+        }
+
+        var order = ++_order;
+        // A replaced order hands its pending steps to the newest one.
+        _resetScroll |= resetScroll;
+        _select = select ?? _select;
+        var shownTypes = _types.Selection.AllSelected == true ? null : _types.Selection.SelectedIds;
+        await _rows.OrderAsync(_query, shownTypes, _sort.Sort, tree.Snapshot.CancellationToken);
+        if (_disposed || order != _order || !ReferenceEquals(_tree, tree))
+        {
+            return;
+        }
+
+        var reset = _resetScroll;
+        var target = _select;
+        _resetScroll = false;
+        _select = null;
+        if (reset)
         {
             _gallery.ResetScrollPositions();
         }
@@ -275,26 +320,40 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         }
 
         UpdateStatus();
-        if (select is not null)
+        if (target is not null)
         {
-            Select(select);
+            Select(target);
+        }
+    }
+
+    /// <summary>Applies a changed search, filter or sort, and reports a failure instead of throwing on the UI thread.</summary>
+    private async void Reorder()
+    {
+        try
+        {
+            await ApplyOrderAsync(false, null);
+        }
+        catch (Exception error)
+        {
+            OrderFailed?.Invoke(this, error);
         }
     }
 
     /// <summary>
-    ///     Selects a listed row, which previews it, and scrolls it into view. Both wait for the table's sorted
-    ///     projection, which adopts the new rows on the next dispatcher turn. A row that is not shown raises
-    ///     <see cref="SelectionMissed" /> instead.
+    ///     Selects a shown row, which previews it, and scrolls it into view on the next dispatcher turn, after the
+    ///     table adopted the published rows. A row that is not shown raises <see cref="SelectionMissed" /> instead.
     /// </summary>
     /// <param name="node">The row's node.</param>
     private void Select(BrowseNode node)
     {
-        if (_tiles.Find(node) is not { } tile)
+        var row = _rows.RowOf(node);
+        if (row < 0)
         {
             SelectionMissed?.Invoke(this, node);
             return;
         }
 
+        var tile = _rows.TileAt(row);
         var revision = _revision;
         _gallery.DispatcherQueue.TryEnqueue(() =>
         {
@@ -303,7 +362,7 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
                 return;
             }
 
-            if (_filter.VisibleItems.Contains(tile))
+            if (_rows.RowOf(node) >= 0)
             {
                 _gallery.ItemsView.SelectedItem = tile;
                 _gallery.ItemsView.ScrollIntoView(tile);
@@ -313,25 +372,6 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
                 SelectionMissed?.Invoke(this, node);
             }
         });
-    }
-
-    /// <summary>The window's catalog, or the application catalog before the window language is attached.</summary>
-    private IStringCatalog Catalog => _localization?.Language.Catalog ?? (_fallbackCatalog ??= ExploreStrings.Create());
-
-    /// <summary>Whether any of a row's types is selected in the type filter.</summary>
-    /// <param name="tile">A row.</param>
-    /// <returns>True when the row passes the type filter.</returns>
-    private bool IsTypeSelected(FilesTile tile)
-    {
-        foreach (var id in BrowseTypeIds.Of(tile.Node))
-        {
-            if (_types.IsSelected(id))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /// <summary>Applies a changed search or type filter; the toolbar's echo of a cleared search is ignored.</summary>
@@ -345,48 +385,35 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         }
 
         var query = _toolbar.Query;
-        if (ReferenceEquals(sender, _toolbar) && string.Equals(query, _filter.Query, StringComparison.Ordinal))
+        if (ReferenceEquals(sender, _toolbar) && string.Equals(query, _query, StringComparison.Ordinal))
         {
             return;
         }
 
-        _filter.SetFilter(query, _typePredicate);
-        _gallery.QueuePreviewFocusRestore();
-        UpdateStatus();
+        _query = query;
+        Reorder();
+    }
+
+    /// <summary>Sorts the shown rows by the clicked column.</summary>
+    /// <param name="sender">The sort headers.</param>
+    /// <param name="args">Unused.</param>
+    private void OnSortChanged(object? sender, EventArgs args)
+    {
+        if (!_disposed)
+        {
+            Reorder();
+        }
     }
 
     /// <summary>Shows "n items" or "shown of total items" for the current rows.</summary>
-    private void UpdateStatus()
-    {
-        if (_localization is not { } localization)
-        {
-            return;
-        }
-
-        if (_tree is null)
-        {
-            localization.SetRaw(_status, TextBlock.TextProperty, string.Empty);
-            return;
-        }
-
-        var shown = _filter.VisibleItems.Count;
-        var total = _filter.SourceCount;
-        if (shown == total)
-        {
-            localization.Bind(_status, TextBlock.TextProperty, "Files.Status.Count", total);
-        }
-        else
-        {
-            localization.Bind(_status, TextBlock.TextProperty, "Files.Status.Filtered", shown, total);
-        }
-    }
+    private void UpdateStatus() => _count.ShowCount(_tree is not null, _rows.ShownCount, _rows.TotalCount);
 
     /// <summary>Forwards the person's selection of an own row.</summary>
     /// <param name="sender">The gallery.</param>
     /// <param name="focused">The selected tile.</param>
     private void OnPreviewFocusChanged(object? sender, ThumbnailTile focused)
     {
-        if (!_disposed && focused is FilesTile tile && _tiles.Owns(tile))
+        if (!_disposed && focused is FilesTile tile && _rows.Owns(tile))
         {
             FocusChanged?.Invoke(this, tile.Node);
         }
@@ -397,20 +424,21 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
     /// <param name="activated">The activated tile.</param>
     private void OnItemActivated(object? sender, ThumbnailTile activated)
     {
-        if (!_disposed && activated is FilesTile tile && _tiles.Owns(tile))
+        if (!_disposed && activated is FilesTile tile && _rows.Owns(tile))
         {
             Activated?.Invoke(this, tile.Node);
         }
     }
 
-    /// <summary>Resolves every tile's type and size in the new language.</summary>
+    /// <summary>Resolves every made tile's type and size in the new language, and sorts by Type again.</summary>
     /// <param name="sender">The window's language owner.</param>
     /// <param name="args">Unused.</param>
     private void OnLanguageChanged(object? sender, EventArgs args)
     {
-        if (_localization is { } localization)
+        _rows.UpdateLanguage();
+        if (sender is not null && _tree is not null && _sort.Sort.Column == FilesSortColumn.Type)
         {
-            _tiles.UpdateLanguage(localization.Language.Catalog);
+            Reorder();
         }
     }
 
@@ -437,6 +465,7 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         _toolbar.SearchChanged -= OnSearchChanged;
         _toolbar.SettingsFailed -= OnSettingsFailed;
         _types.Selection.Changed -= OnSearchChanged;
+        _sort.Changed -= OnSortChanged;
         if (_localization is { } localization)
         {
             localization.Language.Changed -= OnLanguageChanged;
@@ -446,12 +475,12 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         try
         {
             Clear();
+            _sort.Dispose();
             _toolbar.Filters = null;
             _typeFilters.Dispose();
             FileTableBehavior.SetIsEnabled(_tableHost, false);
             Slfx77.Multitool.WinUI.Tables.FileTableBehavior.SetHeader(_tableHost, null);
             Slfx77.Multitool.WinUI.Tables.FileTableBehavior.SetItemsView(_tableHost, null);
-            _filter.Dispose();
         }
         catch (Exception error)
         {

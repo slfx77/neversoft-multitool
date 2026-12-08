@@ -7,9 +7,13 @@ using Slfx77.Multitool.WinUI.Images;
 
 namespace NeversoftMultitool;
 
-/// <summary>One row or tile of the Files browser, kept per node while its tree is shown.</summary>
+/// <summary>
+///     One row or tile of the Files browser, kept per node while its tree is shown. Made when the table first reads
+///     its row, not when the level is listed.
+/// </summary>
 internal sealed class FilesTile : ThumbnailItem<BrowseNode>, IDisposable
 {
+    private readonly Func<BrowseNode, bool> _hasArtwork;
     private IStringCatalog _catalog;
     private string _folder = string.Empty;
     private string? _size;
@@ -18,13 +22,16 @@ internal sealed class FilesTile : ThumbnailItem<BrowseNode>, IDisposable
     /// <summary>Shows a node with the window's current catalog.</summary>
     /// <param name="node">The node of the shown tree.</param>
     /// <param name="catalog">The window's current display catalog.</param>
-    /// <exception cref="ArgumentNullException">The node or catalog is null.</exception>
+    /// <param name="hasArtwork">Whether a picture can be made for a node; asked each time the gallery realizes the tile.</param>
+    /// <exception cref="ArgumentNullException">An argument is null.</exception>
     [SetsRequiredMembers]
-    internal FilesTile(BrowseNode node, IStringCatalog catalog)
+    internal FilesTile(BrowseNode node, IStringCatalog catalog, Func<BrowseNode, bool> hasArtwork)
     {
         ArgumentNullException.ThrowIfNull(node);
         ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(hasArtwork);
         _catalog = catalog;
+        _hasArtwork = hasArtwork;
         Reference = node;
         DisplayName = node.Name;
         RefreshMetadata(catalog);
@@ -64,14 +71,20 @@ internal sealed class FilesTile : ThumbnailItem<BrowseNode>, IDisposable
     /// <inheritdoc />
     public override string Caption => TypeDisplay;
 
-    /// <inheritdoc />
-    public override string Badge => string.Empty;
+    /// <summary>How many members a listed container holds (a PSX's textures); empty for everything else.</summary>
+    public override string Badge =>
+        Reference.Kind == BrowseNodeKind.Container && Reference.ChildState == BrowseChildState.Loaded
+            ? Reference.Children.Count.ToString("N0", _catalog.Culture)
+            : string.Empty;
 
     /// <summary>"Files.Item." and the node's path, unique where two rows share a name.</summary>
     public override string AutomationKey => FilesDisplayText.ItemAutomationId(Reference);
 
-    /// <summary>Glyph tiles only in step 2; pictures, model tiles, posters and art arrive in steps 5 to 9.</summary>
-    public override bool CanRequestThumbnail => false;
+    /// <summary>
+    ///     Whether the tile asks for a picture: textures and bitmaps from step 5; model tiles, posters and art arrive
+    ///     in steps 7 to 9. Everything else keeps its glyph.
+    /// </summary>
+    public override bool CanRequestThumbnail => _hasArtwork(Reference);
 
     /// <inheritdoc />
     public override string NoArtworkGlyph => GlyphOf(Reference);
@@ -80,7 +93,10 @@ internal sealed class FilesTile : ThumbnailItem<BrowseNode>, IDisposable
     public override string Metadata => string.Join(Environment.NewLine,
         new[] { DisplayName, Reference.Path, TypeDisplay, SizeDisplay }.Where(static text => text.Length > 0));
 
-    /// <summary>Resolves the type and size again after the window's language changed.</summary>
+    /// <summary>
+    ///     Resolves the type and size again after the window's language changed, or after an open settled the node's
+    ///     kind: a file that became a container shows its member count and its new glyph.
+    /// </summary>
     /// <param name="catalog">The replacement catalog.</param>
     /// <exception cref="ArgumentNullException">The catalog is null.</exception>
     internal void UpdateLanguage(IStringCatalog catalog)
@@ -91,6 +107,11 @@ internal sealed class FilesTile : ThumbnailItem<BrowseNode>, IDisposable
         _size = null;
         OnPropertyChanged(nameof(TypeDisplay));
         OnPropertyChanged(nameof(SizeDisplay));
+        OnPropertyChanged(nameof(Caption));
+        OnPropertyChanged(nameof(Badge));
+        OnPropertyChanged(nameof(BadgeVisibility));
+        OnPropertyChanged(nameof(NoArtworkGlyph));
+        OnPropertyChanged(nameof(PlaceholderGlyph));
         RefreshMetadata(catalog);
     }
 

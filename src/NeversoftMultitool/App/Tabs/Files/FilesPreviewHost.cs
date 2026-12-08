@@ -12,10 +12,14 @@ namespace NeversoftMultitool;
 
 /// <summary>
 ///     The Files preview and Details: exactly one preview surface is visible, chosen by
-///     <see cref="FilesPreviewRouting" />. Step 2 has the placeholder and Contents (text and hex); a node routed to a
-///     picture, player or 3D view shows Contents until those surfaces arrive (steps 5, 7, 8 and 9).
+///     <see cref="FilesPreviewRouting" /> among the placeholder, Contents (text and hex) and the media surfaces
+///     registered with <see cref="AddSurface" />: the picture (<see cref="FilesImageSurface" />, step 5), the 3D view
+///     (<see cref="FilesModelSurface" />, step 7) and the player (steps 8 and 9). A node whose media surface is missing
+///     or cannot show it falls through to the next surface its media has, then to Contents; a surface that finds out
+///     only while showing a node hands it back (<see cref="Reroute" />). A file that has a media surface and Contents
+///     offers both (<see cref="FilesPreviewMode" />).
 /// </summary>
-/// <remarks>Use on the UI thread. Only the newest selection is prepared; Contents retires its reader when hidden.</remarks>
+/// <remarks>Use on the UI thread. Only the newest selection is prepared; a surface retires what it shows when hidden.</remarks>
 internal sealed class FilesPreviewHost : IAsyncDisposable
 {
     private const string ContentsId = "contents";
@@ -23,27 +27,34 @@ internal sealed class FilesPreviewHost : IAsyncDisposable
 
     private readonly AssetContentView _contents;
     private readonly StructuredDetailsView _details;
+    private readonly Dictionary<FilesPreviewSurface, IFilesPreviewSurface> _media = [];
+    private readonly FilesPreviewMode _mode;
     private readonly TextBlock _placeholder;
     private readonly PreviewSurfaceSwitch<UIElement> _surfaces;
     private Task? _disposal;
     private bool _disposed;
     private LocalizationController? _localization;
+    private (BrowseNode Node, BrowseTree Tree)? _shown;
 
     /// <summary>Registers the surfaces; the placeholder shows until a source is listed.</summary>
     /// <param name="placeholder">The placeholder text.</param>
     /// <param name="contents">The Contents view.</param>
     /// <param name="details">The Details view.</param>
-    internal FilesPreviewHost(TextBlock placeholder, AssetContentView contents, StructuredDetailsView details)
+    /// <param name="mode">The choice between a file's media surface and its Contents; disposed with the host.</param>
+    internal FilesPreviewHost(TextBlock placeholder, AssetContentView contents, StructuredDetailsView details,
+        FilesPreviewMode mode)
     {
         _placeholder = placeholder;
         _contents = contents;
         _details = details;
+        _mode = mode;
         _surfaces = new PreviewSurfaceSwitch<UIElement>(static (surface, visible) =>
             surface.Visibility = visible ? Visibility.Visible : Visibility.Collapsed);
         _surfaces.Add(PlaceholderId, placeholder);
         _surfaces.Add(ContentsId, contents, () => new ValueTask(_contents.ClearAsync()));
         _surfaces.Failed += OnFailed;
         _contents.Failed += OnFailed;
+        _mode.Changed += OnModeChanged;
     }
 
     /// <summary>Raised when a preview could not be prepared or retired.</summary>
@@ -64,6 +75,33 @@ internal sealed class FilesPreviewHost : IAsyncDisposable
         _ = ShowNothingAsync();
     }
 
+    /// <summary>
+    ///     Registers a media surface for its route. This is where step 7 plugs in the 3D view and steps 8 and 9 the
+    ///     player: a surface registered here is shown, retired and hidden by the host like the built-in ones.
+    /// </summary>
+    /// <param name="surface">A surface for the Image, Model or Media route; one per route.</param>
+    /// <exception cref="ArgumentNullException">The surface is null.</exception>
+    /// <exception cref="ArgumentException">The route is not a media route, or a surface serves it already.</exception>
+    /// <exception cref="ObjectDisposedException">The host was disposed.</exception>
+    internal void AddSurface(IFilesPreviewSurface surface)
+    {
+        ArgumentNullException.ThrowIfNull(surface);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var kind = surface.Kind;
+        if (kind is not (FilesPreviewSurface.Image or FilesPreviewSurface.Model or FilesPreviewSurface.Media))
+        {
+            throw new ArgumentException("A media surface serves the Image, Model or Media route.", nameof(surface));
+        }
+
+        if (_media.ContainsKey(kind))
+        {
+            throw new ArgumentException("A surface serves this route already.", nameof(surface));
+        }
+
+        _surfaces.Add(kind.ToString(), surface.Element, surface.ClearAsync);
+        _media.Add(kind, surface);
+    }
+
     /// <summary>Previews a selected node and shows its Details.</summary>
     /// <param name="node">The selected node.</param>
     /// <param name="tree">The tree it belongs to.</param>
@@ -76,13 +114,21 @@ internal sealed class FilesPreviewHost : IAsyncDisposable
         }
 
         ShowDetails(node, tree);
-        var lifetime = tree.Snapshot.CancellationToken;
-        if (FilesPreviewRouting.Select(node) == FilesPreviewSurface.Placeholder)
-        {
-            return ShowPlaceholderAsync(Placeholder(node), lifetime);
-        }
+        _shown = (node, tree);
+        return ShowSurfaceAsync(node, tree);
+    }
 
-        return _surfaces.ShowAsync(ContentsId, token => PrepareContentsAsync(node, tree, token), lifetime);
+    /// <summary>
+    ///     Routes the shown node again after its surface declined it, such as a PSX the Models scanner does not read
+    ///     as a model: its surface now says it cannot show it, so the node goes to its next surface, then Contents.
+    /// </summary>
+    /// <param name="node">The declined node; nothing happens when another node is shown meanwhile.</param>
+    internal void Reroute(BrowseNode node)
+    {
+        if (!_disposed && _shown is { } shown && ReferenceEquals(shown.Node, node))
+        {
+            _ = ShowSurfaceAsync(shown.Node, shown.Tree);
+        }
     }
 
     /// <summary>Shows the level itself when no row is selected: its name and item count, and its Details.</summary>
@@ -97,6 +143,7 @@ internal sealed class FilesPreviewHost : IAsyncDisposable
         }
 
         ShowDetails(level, tree);
+        ForgetShown();
         return ShowPlaceholderAsync(Placeholder(level), tree.Snapshot.CancellationToken);
     }
 
@@ -110,6 +157,7 @@ internal sealed class FilesPreviewHost : IAsyncDisposable
         }
 
         _details.Clear();
+        ForgetShown();
         return ShowNothingAsync();
     }
 
@@ -124,6 +172,59 @@ internal sealed class FilesPreviewHost : IAsyncDisposable
         node.IsEnterable && node.ChildState == BrowseChildState.Loaded
             ? DocumentText.Resource("Files.Placeholder.Level", DocumentText.Raw(node.Name), node.Children.Count)
             : DocumentText.Resource("Files.Placeholder.Item", DocumentText.Raw(node.Name), FilesDisplayText.Type(node));
+
+    /// <summary>
+    ///     Shows a node on its surface: the first media surface that can show it, unless the person chose Contents
+    ///     for a file that has both; else the placeholder or Contents.
+    /// </summary>
+    /// <param name="node">The selected node.</param>
+    /// <param name="tree">The tree it belongs to.</param>
+    /// <returns>Completion after the surface is prepared or replaced by a newer selection.</returns>
+    private Task ShowSurfaceAsync(BrowseNode node, BrowseTree tree)
+    {
+        var lifetime = tree.Snapshot.CancellationToken;
+        var routed = FilesPreviewRouting.Select(node,
+            kind => _media.TryGetValue(kind, out var surface) && surface.CanShow(node, tree));
+        if (routed == FilesPreviewSurface.Placeholder)
+        {
+            _mode.SetAvailable(false);
+            return ShowPlaceholderAsync(Placeholder(node), lifetime);
+        }
+
+        var hasContents = FilesPreviewRouting.HasContents(node);
+        if (_media.TryGetValue(routed, out var media))
+        {
+            _mode.SetAvailable(hasContents);
+            if (!hasContents || !_mode.ShowsContents)
+            {
+                return _surfaces.ShowAsync(routed.ToString(), token => media.ShowAsync(node, tree, token), lifetime);
+            }
+        }
+        else
+        {
+            _mode.SetAvailable(false);
+        }
+
+        return _surfaces.ShowAsync(ContentsId, token => PrepareContentsAsync(node, tree, token), lifetime);
+    }
+
+    /// <summary>Forgets the selected node and hides the mode choice, when the level or nothing is shown.</summary>
+    private void ForgetShown()
+    {
+        _shown = null;
+        _mode.SetAvailable(false);
+    }
+
+    /// <summary>Shows the selected node again on the view the person chose.</summary>
+    /// <param name="sender">The mode choice.</param>
+    /// <param name="args">Unused.</param>
+    private void OnModeChanged(object? sender, EventArgs args)
+    {
+        if (!_disposed && _shown is { } shown)
+        {
+            _ = ShowSurfaceAsync(shown.Node, shown.Tree);
+        }
+    }
 
     /// <summary>Shows a node's Details; a document of a source that already retired is not shown.</summary>
     /// <param name="node">The node.</param>
@@ -220,6 +321,8 @@ internal sealed class FilesPreviewHost : IAsyncDisposable
 
         _surfaces.Failed -= OnFailed;
         _contents.Failed -= OnFailed;
+        _mode.Changed -= OnModeChanged;
+        _mode.Dispose();
         try
         {
             await _contents.DisposeAsync();

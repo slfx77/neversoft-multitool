@@ -12,43 +12,68 @@ namespace NeversoftMultitool;
 
 /// <summary>
 ///     Files: everything of the opened source in its original folder structure, with Up and the current location,
-///     Include subfolders, search, the type filter, list and thumbnail modes, Contents and Details. The work is in
-///     the collaborators; this view connects them to Explore's source and to each other.
+///     Include subfolders, search, the type filter, list and thumbnail modes, the picture and 3D previews with their
+///     Display and Render tabs (<see cref="FilesViewer" />), Contents and Details; a texture container (a PSX) opens
+///     to its textures, and its tile is its model's isometric picture. The work is in the collaborators; this view
+///     connects them to Explore's source and to each other.
 /// </summary>
 public sealed partial class FilesTab : UserControl, IAsyncDisposable
 {
+    private readonly FilesBitmapRows _bitmapRows = new();
     private readonly FilesBrowserPresentation _browser;
-    private readonly BrowseClassifier _classifier = new([TextureRule]);
+    private readonly BrowseClassifier _classifier;
+    private readonly FilesModelRows _modelRows = new();
     private readonly FilesNavigation _navigation;
     private readonly FilesPreviewHost _preview;
+    private readonly FilesStatusReport _reports = new();
+    private readonly FilesTextureRows _textureRows = new();
+    private readonly FilesThumbnails _thumbnails;
+    private readonly FilesViewer _viewer;
     private readonly long _visibilityCallback;
     private Task? _disposal;
     private bool _disposed;
     private BrowseNode? _focused;
     private CancellationTokenSource? _load;
     private LocalizationController? _localization;
-    private ScopedWindowWorkflowServices? _paneStatus;
     private Task? _reset;
     private long _revision;
-    private ScopedWindowWorkflowServices? _status;
     private BrowseTree? _tree;
 
     /// <summary>Creates the view and its collaborators; nothing is listed until Explore loads a source.</summary>
     public FilesTab()
     {
         InitializeComponent();
+        _classifier = new BrowseClassifier([TextureRule], [new TextureMemberProvider(_textureRows)]);
+        FilesImage.Configure(_textureRows, _bitmapRows, () => _reports.Current);
+        // Lanes in the order a node asks them: a PSX gets its model's isometric picture, its members their textures.
+        _thumbnails = new FilesThumbnails(FilesGallery,
+        [
+            new FilesThumbnailLane(FilesThumbnailLanes.Models, tree => new FilesModelProducer(tree, _modelRows)),
+            new FilesThumbnailLane(FilesThumbnailLanes.Pictures,
+                tree => new FilesPictureProducer(tree, _textureRows, _bitmapRows))
+        ]);
         _browser = new FilesBrowserPresentation(FilesGallery, FilesToolbar, FilesTableHost, FilesStatus,
-            new FilesFolderColumn(FilesFolderColumnDefinition, FilesFolderHeader));
+            new FilesFolderColumn(FilesFolderColumnDefinition, FilesFolderHeader),
+            new FilesSortHeader(FilesNameHeader, FilesTypeHeader, FilesSizeHeader, FilesFolderHeader), _thumbnails);
         _navigation = new FilesNavigation(FilesLocation);
-        _preview = new FilesPreviewHost(FilesPlaceholder, FilesContents, FilesDetails);
+        _preview = new FilesPreviewHost(FilesPlaceholder, FilesContents, FilesDetails,
+            new FilesPreviewMode(FilesPreviewModeBar, FilesPreviewModePreview, FilesPreviewModeContents));
+        _preview.AddSurface(FilesImage);
+        _preview.AddSurface(FilesModel);
+        _viewer = new FilesViewer(this, FilesWorkspace, FilesModel, FilesDisplay, FilesRender,
+            new FilesInspector(FilesPanels, FilesDetailsPanelItem, FilesDisplayPanelItem, FilesRenderPanelItem,
+                FilesDetails, FilesDisplay, FilesRenderScroller), _modelRows, _preview.Reroute);
         _browser.FocusChanged += OnFocusChanged;
         _browser.Activated += OnActivated;
-        _browser.Failed += OnSettingsFailed;
+        _browser.Failed += _reports.SettingsFailed;
+        _browser.OrderFailed += _reports.OrderFailed;
         _browser.SelectionMissed += OnSelectionMissed;
+        _thumbnails.Failed += _reports.ThumbnailsFailed;
+        FilesImage.BitmapWidthChanged += OnBitmapWidthChanged;
         _navigation.LevelChanged += OnLevelChanged;
         _navigation.IncludeSubfoldersChanged += OnIncludeSubfoldersChanged;
         _navigation.Opening += OnOpening;
-        _preview.Failed += OnPreviewFailed;
+        _preview.Failed += _reports.PreviewFailed;
         _visibilityCallback = RegisterPropertyChangedCallback(VisibilityProperty, OnVisibilityChanged);
     }
 
@@ -56,10 +81,12 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     /// <param name="status">The pane's status service.</param>
     internal void ConfigureStatus(ScopedWindowWorkflowServices status)
     {
-        ArgumentNullException.ThrowIfNull(status);
-        _paneStatus ??= status;
-        _status = status;
+        _reports.Configure(status);
+        _viewer.ConfigureStatus(status);
     }
+
+    /// <summary>The 3D preview and its tabs; MainWindow gives it the window's graphics and retires them through it.</summary>
+    internal FilesViewer Viewer => _viewer;
 
     /// <summary>Connects the window's language and restores the saved view mode and Include subfolders choice.</summary>
     /// <param name="localization">The window's language owner.</param>
@@ -75,6 +102,8 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         _localization = localization;
         FilesWorkspace.Initialize(localization, "Explore.Files", "UI.Properties", "Files");
         _preview.Initialize(localization);
+        FilesImage.Initialize(localization);
+        _viewer.Initialize(localization);
         _navigation.Initialize(localization, FilesBrowserColumn);
         var include = await _browser.InitializeAsync(localization);
         if (_disposed)
@@ -173,7 +202,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
             // The note said "Listing..."; it now says why nothing is listed.
             _browser.ShowNote(DocumentText.Resource("Files.Status.ListFailed", snapshot.Source.DisplayName,
                 error.Message));
-            ReportStatus("Files.Status.ListFailed", snapshot.Source.DisplayName, error.Message);
+            _reports.Report("Files.Status.ListFailed", snapshot.Source.DisplayName, error.Message);
             return;
         }
         finally
@@ -194,6 +223,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
 
         _tree = tree;
         _navigation.Attach(tree);
+        _thumbnails.Attach(tree);
         var root = tree.Root;
         var single = archive && root.Children.Count == 1 && !root.Children[0].IsFolder ? root.Children[0] : null;
         await ShowLevelAsync(root, single);
@@ -219,7 +249,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         await Task.WhenAll(_browser.ShowLevelAsync(tree, level, select, true), placeholder);
     }
 
-    /// <summary>Cancels the listing, forgets the tree and retires the preview's reader.</summary>
+    /// <summary>Cancels the listing, forgets the tree and retires the preview's reader and the tile pictures' readers.</summary>
     /// <returns>Completion; collected failures are rethrown together.</returns>
     private async Task ResetCoreAsync()
     {
@@ -232,6 +262,9 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         var cleanup = new FilesCleanup();
         cleanup.Run(_browser.Clear);
         await cleanup.RunAsync(_preview.ClearAsync);
+        // Pictures release their leases before the tree retires its scopes, and the model rows their loose files.
+        await cleanup.RunAsync(_thumbnails.DetachAsync);
+        await cleanup.RunAsync(() => _viewer.ReleaseSourceAsync().AsTask());
         if (tree is not null)
         {
             await cleanup.RunAsync(() => tree.DisposeAsync().AsTask());
@@ -261,9 +294,10 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>
-    ///     Enters a folder, or opens an archive and enters it, on double-click, double-tap or Enter. An archive that
-    ///     does not open shows its new kind and the reason, and is previewed again as the file it is; a texture or
-    ///     model whose archive name did not open stays as it was, without a note.
+    ///     Enters a folder, or opens an archive or lists a container's members and enters it, on double-click,
+    ///     double-tap or Enter. An archive that does not open shows its new kind and the reason, and is previewed again
+    ///     as the file it is; a texture or model whose archive name did not open, and a container with fewer than two
+    ///     members, stay as they were, without a note.
     /// </summary>
     /// <param name="sender">The browser.</param>
     /// <param name="node">The activated node.</param>
@@ -301,7 +335,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
                 _browser.ShowNote(null);
             }
 
-            ReportStatus("Files.Status.PreviewFailed", error.Message);
+            _reports.Report("Files.Status.PreviewFailed", error.Message);
         }
     }
 
@@ -367,7 +401,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         }
         catch (Exception error)
         {
-            ReportStatus("Files.Status.PreviewFailed", error.Message);
+            _reports.Report("Files.Status.PreviewFailed", error.Message);
         }
     }
 
@@ -394,7 +428,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         }
         catch (Exception error)
         {
-            ReportStatus("Files.Status.PreviewFailed", error.Message);
+            _reports.Report("Files.Status.PreviewFailed", error.Message);
         }
     }
 
@@ -412,50 +446,44 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Reports a preview failure in the window status.</summary>
-    /// <param name="sender">The preview.</param>
-    /// <param name="error">The failure.</param>
-    private void OnPreviewFailed(object? sender, Exception error) =>
-        ReportStatus("Files.Status.PreviewFailed", error.Message);
-
-    /// <summary>Reports a settings failure in the window status.</summary>
-    /// <param name="sender">The browser.</param>
-    /// <param name="error">The failure.</param>
-    private void OnSettingsFailed(object? sender, Exception error)
-    {
-        System.Diagnostics.Trace.TraceError("Files view settings failed: {0}", error);
-        (_paneStatus ?? _status)?.SetStatusResource("Files.Status.SettingsFailed", error.Message);
-    }
-
-    /// <summary>Writes a message to the window status for this pane.</summary>
-    /// <param name="key">The catalog key.</param>
-    /// <param name="arguments">The message's values.</param>
-    private void ReportStatus(string key, params object?[] arguments)
+    /// <summary>Draws a bitmap's tile again after the preview decoded it at another width.</summary>
+    /// <param name="sender">The picture surface.</param>
+    /// <param name="node">The bitmap's node.</param>
+    private void OnBitmapWidthChanged(object? sender, BrowseNode node)
     {
         if (!_disposed)
         {
-            _status?.SetStatusResource(key, arguments);
+            // Failures are reported through the thumbnails' Failed event.
+            _ = _thumbnails.RefreshAsync(node);
         }
     }
 
-    /// <summary>Retires the listing, preview, browser and navigation; collected failures are rethrown together.</summary>
+
+    /// <summary>Retires the listing, preview, browser, pictures and navigation; collected failures are rethrown together.</summary>
     /// <returns>Completion after every collaborator was visited.</returns>
     private async Task DisposeCoreAsync()
     {
         var cleanup = new FilesCleanup();
         await cleanup.RunAsync(ResetExploreAsync);
         _disposed = true;
+        _reports.Stop();
         _browser.FocusChanged -= OnFocusChanged;
         _browser.Activated -= OnActivated;
-        _browser.Failed -= OnSettingsFailed;
+        _browser.Failed -= _reports.SettingsFailed;
+        _browser.OrderFailed -= _reports.OrderFailed;
         _browser.SelectionMissed -= OnSelectionMissed;
+        _thumbnails.Failed -= _reports.ThumbnailsFailed;
+        FilesImage.BitmapWidthChanged -= OnBitmapWidthChanged;
         _navigation.LevelChanged -= OnLevelChanged;
         _navigation.IncludeSubfoldersChanged -= OnIncludeSubfoldersChanged;
         _navigation.Opening -= OnOpening;
-        _preview.Failed -= OnPreviewFailed;
+        _preview.Failed -= _reports.PreviewFailed;
         UnregisterPropertyChangedCallback(VisibilityProperty, _visibilityCallback);
         await cleanup.RunAsync(() => _preview.DisposeAsync().AsTask());
+        cleanup.Run(FilesImage.Dispose);
         await cleanup.RunAsync(() => _browser.DisposeAsync().AsTask());
+        await cleanup.RunAsync(() => _thumbnails.DisposeAsync().AsTask());
+        await cleanup.RunAsync(() => _viewer.DisposeAsync().AsTask());
         cleanup.Run(() =>
         {
             _navigation.Dispose();

@@ -20,7 +20,8 @@ namespace NeversoftMultitool.Core.Browse;
 ///     archive nested in an entered one only lists what its scope opened, so nothing is opened or registered on a
 ///     completed lifetime. The tree owns the scopes; <see cref="DisposeAsync" /> retires them after any open in
 ///     progress settles. Call <see cref="EnterArchiveAsync" /> on the context that reads the tree: it adopts the new
-///     children there.
+///     children there. Container files (a PSX's textures) are listed by <see cref="Members" />, which the tree
+///     disposes first.
 /// </remarks>
 internal sealed class BrowseTree : IAsyncDisposable
 {
@@ -50,6 +51,7 @@ internal sealed class BrowseTree : IAsyncDisposable
         _classifier = classifier;
         Root = listed.Root;
         FileCount = listed.FileCount;
+        Members = new BrowseMemberLevels(this);
         _index = new Dictionary<string, BrowseNode>(snapshot.Source.PathComparer);
         AddPaths(listed.Paths);
         if (listed.Scope is not null)
@@ -63,6 +65,9 @@ internal sealed class BrowseTree : IAsyncDisposable
 
     /// <summary>The root: the opened folder, or the archive or file opened as the source.</summary>
     public BrowseNode Root { get; }
+
+    /// <summary>The container files of this tree: lists a claimed file's members and owns what that opened.</summary>
+    public BrowseMemberLevels Members { get; }
 
     /// <summary>
     ///     How many entries the source listed: the folder's files, or the entries of the archive opened as the source;
@@ -120,7 +125,10 @@ internal sealed class BrowseTree : IAsyncDisposable
     }
 
     /// <summary>Finds a node by its path from the source root; the first one when several entries share the path.</summary>
-    /// <param name="path">A '/'- or '\'-separated path; empty for the root. Entries of an entered archive count.</param>
+    /// <param name="path">
+    ///     A '/'- or '\'-separated path; empty for the root. Entries of an entered archive and members of a listed
+    ///     container count.
+    /// </param>
     /// <returns>The node, or null when no listed or entered level has such a path.</returns>
     /// <exception cref="ArgumentNullException">The path is null.</exception>
     public BrowseNode? Find(string path)
@@ -132,10 +140,13 @@ internal sealed class BrowseTree : IAsyncDisposable
             return Root;
         }
 
+        BrowseNode? found;
         lock (_gate)
         {
-            return _index.GetValueOrDefault(normalized);
+            found = _index.GetValueOrDefault(normalized);
         }
+
+        return found ?? Members.Find(normalized);
     }
 
     /// <summary>
@@ -143,7 +154,7 @@ internal sealed class BrowseTree : IAsyncDisposable
     ///     under the folder opens in a new scope with every archive nested in it; an archive nested in an entered one
     ///     lists what its scope already opened.
     /// </summary>
-    /// <param name="archive">A node <see cref="BrowseNavigation.CanOpen" /> accepts: an archive, or a loose file with an archive name.</param>
+    /// <param name="archive">A node <see cref="BrowseNavigation.OpensAsArchive" /> accepts: an archive, or a loose file with an archive name.</param>
     /// <param name="progress">Receives the nested archive being opened, for an "Opening" status; or null.</param>
     /// <param name="cancellationToken">Stops opening; the tree's disposal and the source's retirement stop it too.</param>
     /// <returns>Completion once the node is Loaded or Failed; a loaded or failed node returns at once.</returns>
@@ -168,7 +179,7 @@ internal sealed class BrowseTree : IAsyncDisposable
             return;
         }
 
-        if (!BrowseNavigation.CanOpen(archive) || !Owns(archive))
+        if (!BrowseNavigation.OpensAsArchive(archive) || !Owns(archive))
         {
             throw new ArgumentException("Only an archive node of this tree can be opened.", nameof(archive));
         }
@@ -416,7 +427,7 @@ internal sealed class BrowseTree : IAsyncDisposable
     /// <summary>Whether a node belongs to this tree.</summary>
     /// <param name="node">Any node.</param>
     /// <returns>True when the node's parents reach the root.</returns>
-    private bool Owns(BrowseNode node)
+    internal bool Owns(BrowseNode node)
     {
         for (BrowseNode? current = node; current is not null; current = current.Parent)
         {
@@ -460,6 +471,17 @@ internal sealed class BrowseTree : IAsyncDisposable
             // Each open reports its own outcome to its caller; here only its end matters.
         }
 
+        List<Exception> failures = [];
+        try
+        {
+            // Members first: a container inside an archive holds that archive scope's lease.
+            await Members.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
+
         ArchiveScope[] scopes;
         lock (_gate)
         {
@@ -467,7 +489,6 @@ internal sealed class BrowseTree : IAsyncDisposable
             _scopes.Clear();
         }
 
-        List<Exception> failures = [];
         for (var index = scopes.Length - 1; index >= 0; index--)
         {
             try

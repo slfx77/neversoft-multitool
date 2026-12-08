@@ -33,7 +33,8 @@ internal static class BitmapSourceScanner
             var relativePath = Path.GetRelativePath(inputDirectory, path);
             var source = new FileSystemAssetSource(path);
             assets.Add(new BitmapScanAsset(source, Path.GetFileName(path), relativePath,
-                DetectWidth(source, token), new AssetReference(lifetime.Snapshot.Source.Id, relativePath)));
+                BitmapPreviewLoader.DetectWidth(source, token),
+                new AssetReference(lifetime.Snapshot.Source.Id, relativePath)));
         }
         token.ThrowIfCancellationRequested();
         return Order(assets);
@@ -84,7 +85,7 @@ internal static class BitmapSourceScanner
                         "nmt-bitmap-nested-v1:" + occurrence);
                     var leafName = Path.GetFileName(entry.Name.Replace('\\', '/'));
                     assets.Add(new BitmapScanAsset(source, leafName, archiveName + "::" + path,
-                        DetectWidth(source, token), reference));
+                        BitmapPreviewLoader.DetectWidth(source, token), reference));
                 }
                 else if (ArchiveTypeDetector.CanNest(entry.Name))
                 {
@@ -98,30 +99,6 @@ internal static class BitmapSourceScanner
         }
         token.ThrowIfCancellationRequested();
         return Order(assets);
-    }
-
-    /// <summary>Keeps malformed or unavailable bitmap entries visible for explicit conversion failure reporting.</summary>
-    /// <param name="source">Original source whose lifetime is retained by the caller.</param>
-    /// <param name="token">Cancels the probe before and after synchronous legacy decoding.</param>
-    /// <returns>The detected width, or zero if the source cannot be inspected.</returns>
-    private static int DetectWidth(AssetSource source, CancellationToken token)
-    {
-        token.ThrowIfCancellationRequested();
-        int width;
-        try
-        {
-            width = source.FileSystemPath is { } path && BitmapFile.IsNeversoftExtension(path)
-                && !path.EndsWith(".zlb", StringComparison.OrdinalIgnoreCase)
-                ? BitmapFile.DetectWidth(path)
-                : BitmapFile.DetectWidth(BitmapConversion.ReadBytes(source, token), source.EntryName);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or
-                                           InvalidDataException or NotSupportedException or ArgumentException)
-        {
-            width = 0;
-        }
-        token.ThrowIfCancellationRequested();
-        return width;
     }
 
     /// <summary>Uses original occurrence as the final tie-breaker without changing any displayed path.</summary>

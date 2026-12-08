@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<UserControl
+  x:Class="NeversoftMultitool.FilesModelSurface"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:loc="using:NeversoftMultitool"
+  xmlns:local="using:NeversoftMultitool"
+  xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes">
+  <!-- Nothing lies above the picture. The native view puts its own wireframe toggle and Overlays button on its
+       picture; the level viewers and the web viewer get the Files wireframe toggle at the same corner. -->
+  <Grid Margin="4">
+    <local:ModelViewerControl x:Name="ModelWeb" AutomationProperties.AutomationId="Files.Preview.Model.Web" />
+    <native:NativeScenePreview x:Name="ModelScene" Visibility="Collapsed"
+                               AutomationProperties.AutomationId="Files.Preview.Scene" />
+    <ContentControl x:Name="ModelLevel" Visibility="Collapsed" IsTabStop="False"
+                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                    AutomationProperties.AutomationId="Files.Preview.NativePlaced" />
+    <ToggleButton x:Name="ModelWireframe" Visibility="Collapsed" MinWidth="0"
+                  HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0"
+                  AutomationProperties.AutomationId="Files.Preview.Model.Wireframe"
+                  loc:LiveText.Keys="Content=UI.Wireframe;AutomationProperties.Name=UI.Wireframe" />
+  </Grid>
+</UserControl>

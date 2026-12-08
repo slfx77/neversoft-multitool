@@ -18,7 +18,33 @@ public sealed class FilesTextTests
         "Files.Status.ListFailed", "Files.Status.PreviewFailed", "Files.Status.SettingsFailed",
         "Files.Status.Opening", "Files.Status.OpenFailed", "Files.Reason.NotArchive", "Files.Reason.DiscImage",
         "Files.Placeholder.Level", "Files.Placeholder.Item", "Files.Placeholder.None", "Files.Panel.Details",
-        "Files.Column.Type", "UI.FileName", "UI.Size", "UI.Folder", "UI.Properties"
+        "Files.Column.Type", "UI.FileName", "UI.Size", "UI.Folder", "UI.Properties",
+        "Files.Status.OrderFailed", "Files.Status.ThumbnailsFailed", "Files.Reason.NotContainer",
+        "Files.Sort.Help.None", "Files.Sort.Help.Ascending", "Files.Sort.Help.Descending", "Files.Preview.Mode",
+        "Files.Preview.Mode.Preview", "Files.Preview.Mode.Contents", "TextureBrowser.Sequence",
+        "TextureBrowser.Step", "TextureBrowser.SaveStep", "TextureBrowser.SaveSequence", "UI.Width.70071bce",
+        "UI.Width", "UI.Auto", "Status.TexturePreviewFailed", "Status.TexturePreviewUnavailable",
+        "Status.BitmapPreviewFailed", "BitmapBrowser.FrameDimensions", "BitmapBrowser.FrameDimensionsLimited",
+        "BitmapBrowser.FramePreviewFailed", "BitmapBrowser.HeaderDimensions", "BitmapBrowser.AutoDimensions",
+        "BitmapBrowser.ManualDimensions",
+        // Step 7: the 3D preview, its Display and Render tabs and the model tiles.
+        "UI.Display", "UI.Render", "UI.Wireframe", "UI.MeshSkeleton", "UI.ChooseFile", "UI.ChooseFromArchive",
+        "UI.Clear", "UI.VisibilityGroups", "UI.SelectAMeshToInspectItsVisibilityGroups",
+        "UI.ChooseTheExactSkeletonThatAuthoredThisXboxPCGameCubeMeshSJointIndices",
+        "UI.ChooseAnExactSkeSkePs2SkeNgcOrSkeXbxEntryDirectlyFromAnArchive",
+        "UI.ReturnThisMeshToHistoricalRigidOutput", "Models.VisibilityGroups.Loading",
+        "Models.VisibilityGroups.Empty", "Models.VisibilityGroups.Available", "Models.VisibilityGroups.Unavailable",
+        "Models.Skeleton.Rejected", "Models.Skeleton.ChooseLaterPs3", "Models.Skeleton.ChooseXen",
+        "Models.Skeleton.ChoosePsp", "Models.Skeleton.ChooseExtracted", "Models.Skeleton.ArchiveEmptyLaterPs3",
+        "Models.Skeleton.ArchiveEmptyXen", "Models.Skeleton.ArchiveEmptyPsp", "Models.Skeleton.ArchiveEmptyExtracted",
+        "Models.Skeleton.ScanningArchive", "Models.Skeleton.Validating", "Models.Skeleton.RigidOutput",
+        "Models.Skeleton.Summary", "Models.Skeleton.ArchiveTitle", "Models.Thumbnail.Failed",
+        FilesModelViewing.WebCaptureUnavailableKey, FilesModelViewing.WorldCaptureUnavailableKey,
+        // The Display tab's visibility section headings and the skeleton layout rejections, as catalogue texts.
+        "Files.Display.VisibilitySection.LevelAreas", "Files.Display.VisibilitySection.Props",
+        "Files.Display.VisibilitySection.AlternateGeometry", "Files.Display.VisibilitySection.MenuModels",
+        "Files.Display.VisibilitySection.HiddenParts", "Files.Display.VisibilitySection.Other",
+        "Models.Skeleton.NotExactThawXen", "Models.Skeleton.NotExactLaterXen", "Models.Skeleton.NotExactLaterPs3"
     ];
 
     private static readonly IStringCatalog English = ExploreStrings.Create(CultureInfo.GetCultureInfo("en-US"));

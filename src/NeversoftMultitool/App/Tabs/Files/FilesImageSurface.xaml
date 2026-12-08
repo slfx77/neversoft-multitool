@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<UserControl
+  x:Class="NeversoftMultitool.FilesImageSurface"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:loc="using:NeversoftMultitool"
+  xmlns:images="using:Slfx77.Multitool.WinUI.Images">
+  <Grid Margin="4" RowSpacing="8">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <images:ImagePreviewControl x:Name="Picture" FilteringEnabled="False"
+                                AutomationProperties.AutomationId="Files.Preview.Image" />
+    <!-- Row 1 holds the one control group the shown picture needs: a sequence panel or the bitmap width. -->
+    <Grid x:Name="HandsetSequencePanel" Grid.Row="1" Visibility="Collapsed" ColumnSpacing="6" RowSpacing="6">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <ComboBox x:Name="HandsetSequence" HorizontalAlignment="Stretch" MinWidth="0"
+                AutomationProperties.AutomationId="Files.Preview.HandsetSequence"
+                loc:LiveText.Keys="Header=TextureBrowser.Sequence" />
+      <ComboBox x:Name="HandsetStep" Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="0"
+                AutomationProperties.AutomationId="Files.Preview.HandsetStep"
+                loc:LiveText.Keys="Header=TextureBrowser.Step" />
+      <Button x:Name="SaveHandsetStep" Grid.Column="2" VerticalAlignment="Bottom"
+              AutomationProperties.AutomationId="Files.Preview.SaveHandsetStep"
+              loc:LiveText.Keys="AutomationProperties.Name=TextureBrowser.SaveStep;ToolTipService.ToolTip=TextureBrowser.SaveStep">
+        <SymbolIcon Symbol="Save" />
+      </Button>
+      <Button x:Name="SaveHandsetSequence" Grid.Row="1" Grid.ColumnSpan="3"
+              AutomationProperties.AutomationId="Files.Preview.SaveHandsetSequence"
+              loc:LiveText.Keys="Content=TextureBrowser.SaveSequence" />
+    </Grid>
+    <Grid x:Name="GbcSequencePanel" Grid.Row="1" Visibility="Collapsed" ColumnSpacing="6">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <ComboBox x:Name="GbcSequence" HorizontalAlignment="Stretch" MinWidth="0"
+                AutomationProperties.AutomationId="Files.Preview.GbcSequence"
+                loc:LiveText.Keys="Header=TextureBrowser.Sequence" />
+      <ComboBox x:Name="GbcSequenceStep" Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="0"
+                AutomationProperties.AutomationId="Files.Preview.GbcSequenceStep"
+                loc:LiveText.Keys="Header=TextureBrowser.Step" />
+      <Button x:Name="SaveGbcSequenceStep" Grid.Column="2" VerticalAlignment="Bottom"
+              AutomationProperties.AutomationId="Files.Preview.SaveGbcSequenceStep"
+              loc:LiveText.Keys="AutomationProperties.Name=TextureBrowser.SaveStep;ToolTipService.ToolTip=TextureBrowser.SaveStep">
+        <SymbolIcon Symbol="Save" />
+      </Button>
+    </Grid>
+    <StackPanel x:Name="BitmapWidthPanel" Grid.Row="1" Visibility="Collapsed" Orientation="Horizontal"
+                Spacing="8" HorizontalAlignment="Center">
+      <TextBlock VerticalAlignment="Center" loc:LiveText.Keys="Text=UI.Width.70071bce" />
+      <NumberBox x:Name="BitmapWidth" AutomationProperties.AutomationId="Files.Preview.Bitmap.Width"
+                 loc:LiveText.Keys="AutomationName=UI.Width"
+                 Value="512"
+                 Minimum="1"
+                 Maximum="1024"
+                 SpinButtonPlacementMode="Compact"
+                 SmallChange="1"
+                 LargeChange="128"
+                 IsEnabled="False" />
+      <CheckBox x:Name="BitmapAutoWidth" AutomationProperties.AutomationId="Files.Preview.Bitmap.AutoWidth"
+                IsChecked="True"
+                MinWidth="0"
+                loc:LiveText.Keys="Content=UI.Auto" />
+    </StackPanel>
+    <TextBlock x:Name="PictureInfo" Grid.Row="2"
+               IsHitTestVisible="False"
+               HorizontalAlignment="Center"
+               Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+               FontSize="11"
+               TextWrapping="Wrap"
+               TextAlignment="Center"
+               AutomationProperties.AutomationId="Files.Preview.Image.Info"
+               AutomationProperties.LiveSetting="Polite" />
+  </Grid>
+</UserControl>
