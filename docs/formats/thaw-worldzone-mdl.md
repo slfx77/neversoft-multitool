@@ -318,6 +318,14 @@ authored flows straight through to the GS. This rules out the worldzone
 parser as the source of the opaque-shadow rendering bug; that issue lives
 downstream in per-texture alpha extraction.
 
+The packed A+D setup tags in the retail Santa Monica career and multiplayer
+main MDLs repeat `NLOOP` in the upper 32 bits of the register descriptor word.
+With `NREG=1`, descriptor `E` is the active slot. The reader accepts the
+matching repeated count and still checks the tag's loop count and format.
+The main MDLs contain 3,208 such tags in career and 2,946 in multiplayer.
+Neither main MDL supplies COLCLAMP or PABE in those tags. Their effective
+values for the multiplayer comparison need an original GS capture.
+
 #### Perspective depth
 
 The main perspective projection also uses the third 32-bit word of the uploaded
