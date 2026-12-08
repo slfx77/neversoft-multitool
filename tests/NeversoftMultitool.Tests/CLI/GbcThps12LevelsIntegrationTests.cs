@@ -51,14 +51,15 @@ public sealed class GbcThps12LevelsIntegrationTests(TestPaths paths)
                 Assert.Equal("initialBackground", raster.GetProperty("kind").GetString());
                 var source = sources[index];
                 Assert.Equal($"THPS{title}", source.TitleLabel);
+                // Both titles carry the terrain diagnostic layer; GbcLevelsCommandTests checks the THPS2 terrain grid
+                // and height profiles against their goldens, so only THPS1's raw classes are read back here.
+                Assert.Equal([Level2DLayer.Art, Level2DLayer.CollisionDiagnostic], source.Layers);
                 if (thps1 is null)
                 {
-                    Assert.Equal([Level2DLayer.Art], source.Layers);
-                    Assert.Null(source.Render(Level2DLayer.CollisionDiagnostic));
+                    Assert.NotNull(source.Render(Level2DLayer.CollisionDiagnostic));
                 }
                 else
                 {
-                    Assert.Equal([Level2DLayer.Art, Level2DLayer.CollisionDiagnostic], source.Layers);
                     CheckRawTerrainClasses(rom, thps1, source);
                 }
                 Assert.Equal(expectedHash, Hash(source.Render(Level2DLayer.Art)!.Value.Rgba));
