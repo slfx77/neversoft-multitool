@@ -345,6 +345,7 @@ internal static class BlendPackageSelection
         var copy = new ModelAnimation
         {
             Name = animation.Name,
+            WholeFrames = animation.WholeFrames,
             NativePspPose = pose,
             NativePspSkeletonIndex = poseSkeleton,
             MorphChannel = morph
