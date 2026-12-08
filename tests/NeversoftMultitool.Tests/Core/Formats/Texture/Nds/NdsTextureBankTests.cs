@@ -52,6 +52,46 @@ public sealed class NdsTextureBankTests(TestPaths paths)
     }
 
     [Fact]
+    public void NamedModelBankPreservesAnExplicitShortUpload()
+    {
+        var bank = BuildBank(8, 8, NdsTextureFormat.Palette16, 16);
+        BinaryPrimitives.WriteUInt32LittleEndian(bank.AsSpan(8 + 4), 8);
+
+        Assert.False(NdsTextureBank.TryParseValidated(bank, _ => 8, out _));
+        Assert.False(NdsTextureBank.TryParseNamedModelBank(bank, [0], _ => 32, out _));
+        Assert.True(NdsTextureBank.TryParseNamedModelBank(bank, [0], _ => 8, out var entries));
+        var entry = Assert.Single(entries);
+        Assert.Equal(8, entry.Height);
+        Assert.Equal(8, entry.PixelBytes);
+
+        BinaryPrimitives.WriteUInt32LittleEndian(bank.AsSpan(8 + 4), 7);
+        Assert.False(NdsTextureBank.TryParseNamedModelBank(bank, [0], _ => 7, out _));
+    }
+
+    [Fact]
+    public void NamedModelBankValidatesTheSlotsItsGeometryReferences()
+    {
+        var slot = BuildBank(8, 8, NdsTextureFormat.Palette16, 16);
+        var palette = slot.AsSpan(52);
+        var bank = new byte[8 + 28 * 2 + 16 * 2 + palette.Length];
+        BinaryPrimitives.WriteUInt16LittleEndian(bank, 2);
+        BinaryPrimitives.WriteUInt16LittleEndian(bank.AsSpan(2), 2);
+        slot.AsSpan(8, 28).CopyTo(bank.AsSpan(8));
+        slot.AsSpan(8, 28).CopyTo(bank.AsSpan(36));
+        BinaryPrimitives.WriteUInt32LittleEndian(bank.AsSpan(36), 1);
+        slot.AsSpan(36, 16).CopyTo(bank.AsSpan(64));
+        slot.AsSpan(36, 16).CopyTo(bank.AsSpan(80));
+        palette.CopyTo(bank.AsSpan(96));
+        long? PixelLength(uint id) => id == 1 ? 32 : 8;
+
+        Assert.False(NdsTextureBank.TryParseValidated(bank, PixelLength, out _));
+        Assert.True(NdsTextureBank.TryParseNamedModelBank(bank, [1], PixelLength, out var entries));
+        Assert.Equal(1u, entries[1].PixelId);
+        Assert.False(NdsTextureBank.TryParseNamedModelBank(bank, [0, 1], PixelLength, out _));
+        Assert.False(NdsTextureBank.TryParseNamedModelBank(bank, [2], PixelLength, out _));
+    }
+
+    [Fact]
     public void TryParse_RejectsAnUnknownFormat()
     {
         var bank = BuildBank(32, 16, NdsTextureFormat.Palette16, 16);

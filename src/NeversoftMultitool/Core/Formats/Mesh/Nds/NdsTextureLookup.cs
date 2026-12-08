@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Archives;
@@ -8,8 +9,7 @@ using NeversoftMultitool.Core.Formats.Texture.Nds;
 namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 
 /// <summary>
-///     The texture halves of a DS container: every parsed bank, and every texel blob
-///     indexed by the id its filename encodes.
+///     Resolves DS texture banks and their separate texel blobs.
 ///     A model's bank is STATED rather than inferred whenever the model's name was
 ///     recovered — the two share the model set's first id (see
 ///     <see cref="NdsModelSet" />). For a model with no recovered name the bank falls
@@ -18,58 +18,63 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 /// </summary>
 public sealed class NdsTextureLookup
 {
-    private readonly List<IReadOnlyList<NdsTextureEntry>> _banks = [];
-    private readonly Dictionary<uint, IReadOnlyList<NdsTextureEntry>> _banksByKey = [];
+    private readonly Lazy<BankCatalog> _catalog;
+    private readonly Dictionary<uint, ArchiveEntry?> _entriesByKey = [];
     private readonly IArchiveFileSystem _container;
+    private readonly ConcurrentDictionary<uint, BankCandidate> _namedBanks = new();
     private readonly Dictionary<uint, ArchiveEntry> _texels = [];
 
-    private NdsTextureLookup(IArchiveFileSystem container)
+    private NdsTextureLookup(IArchiveFileSystem container, CancellationToken cancellationToken)
     {
         _container = container;
+        foreach (var entry in container.Entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!_entriesByKey.TryAdd(entry.Crc, entry))
+            {
+                _entriesByKey[entry.Crc] = null;
+            }
+
+            var name = entry.Name;
+            if (name.EndsWith(".texture.bin", StringComparison.OrdinalIgnoreCase)
+                && uint.TryParse(name.AsSpan(0, Math.Min(8, name.Length)),
+                    NumberStyles.HexNumber, null, out var id))
+            {
+                _texels[id] = entry;
+            }
+        }
+
+        _catalog = new Lazy<BankCatalog>(() => ReadCatalog(cancellationToken));
     }
 
     public static NdsTextureLookup Build(
         IArchiveFileSystem container,
         CancellationToken cancellationToken = default)
     {
-        var catalog = new NdsTextureLookup(container);
-        foreach (var entry in container.Entries)
+        var lookup = new NdsTextureLookup(container, cancellationToken);
+        _ = lookup._catalog.Value;
+        return lookup;
+    }
+
+    /// <summary>Indexes entries for a level whose model sets carry their bank names.</summary>
+    internal static NdsTextureLookup ForLevel(
+        IArchiveFileSystem container, CancellationToken cancellationToken)
+    {
+        return new NdsTextureLookup(container, cancellationToken);
+    }
+
+    private BankCatalog ReadCatalog(CancellationToken cancellationToken)
+    {
+        var catalog = new BankCatalog();
+        foreach (var entry in _container.Entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var name = entry.Name;
-            if (name.EndsWith(".texture.bin", StringComparison.OrdinalIgnoreCase)
-                && uint.TryParse(name.AsSpan(0, Math.Min(8, name.Length)),
-                    NumberStyles.HexNumber, null, out var id))
+            if (ReadEntry(entry) is { } data
+                && NdsTextureBank.TryParseValidated(data, PixelLength, out var bank))
             {
-                catalog._texels[id] = entry;
+                catalog.Banks.Add(bank);
+                catalog.ByKey[entry.Crc] = bank;
             }
-        }
-
-        long? PixelLength(uint id)
-        {
-            return catalog._texels.TryGetValue(id, out var e) ? e.Size : null;
-        }
-
-        foreach (var entry in container.Entries)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            byte[] data;
-            try
-            {
-                data = container.ReadEntry(entry);
-            }
-            catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
-            {
-                continue;
-            }
-
-            if (!NdsTextureBank.TryParseValidated(data, PixelLength, out var bank))
-            {
-                continue;
-            }
-
-            catalog._banks.Add(bank);
-            catalog._banksByKey[entry.Crc] = bank;
         }
 
         return catalog;
@@ -82,23 +87,89 @@ public sealed class NdsTextureLookup
     /// </summary>
     public NdsTextureSource? For(ArchiveEntry entry, IReadOnlyList<NdsGeometryGroup> groups)
     {
-        if (NdsModelSet.TryParseGeometryName(GobNames.TryResolve(entry.Crc), out var idA, out _)
-            && _banksByKey.TryGetValue(NdsModelSet.TextureBankKey(idA), out var stated))
+        if (NdsModelSet.TryParseGeometryName(GobNames.TryResolve(entry.Crc), out var idA, out _))
         {
-            return new NdsTextureSource(stated, ReadTexels);
+            uint key = NdsModelSet.TextureBankKey(idA);
+            if (_entriesByKey.TryGetValue(key, out var bankEntry))
+            {
+                if ((_catalog.IsValueCreated || bankEntry is null)
+                    && _catalog.Value.ByKey.TryGetValue(key, out var stated))
+                {
+                    return new NdsTextureSource(stated, ReadTexels);
+                }
+
+                if (bankEntry is not null)
+                {
+                    var candidate = ReadNamedBank(key, bankEntry);
+                    if (candidate?.Bank is { } validated)
+                    {
+                        return new NdsTextureSource(validated, ReadTexels);
+                    }
+
+                    if (candidate?.Data is { } data)
+                    {
+                        return ResolveNamedBank(data, groups);
+                    }
+                }
+            }
         }
 
-        var joined = NdsTextureBankResolver.Resolve(groups, _banks);
-        return joined == null ? null : new NdsTextureSource(joined, ReadTexels);
-    }
-
-    private byte[]? ReadTexels(uint pixelId)
-    {
-        if (!_texels.TryGetValue(pixelId, out var entry))
+        if (!groups.Any(static group => group.Indices.Count > 0
+                                        && group.Material is { HasTexture: true, TextureIndex: >= 0 }))
         {
             return null;
         }
 
+        var joined = NdsTextureBankResolver.Resolve(groups, _catalog.Value.Banks);
+        return joined == null ? null : new NdsTextureSource(joined, ReadTexels);
+    }
+
+    private long? PixelLength(uint id)
+    {
+        return _texels.GetValueOrDefault(id)?.Size;
+    }
+
+    private BankCandidate? ReadNamedBank(uint key, ArchiveEntry entry)
+    {
+        if (_namedBanks.TryGetValue(key, out var candidate))
+        {
+            return candidate;
+        }
+
+        var data = ReadEntry(entry);
+        if (data is null)
+        {
+            return null;
+        }
+
+        candidate = NdsTextureBank.TryParseValidated(data, PixelLength, out var bank)
+            ? new BankCandidate(bank, null)
+            : new BankCandidate(null, data);
+        return _namedBanks.GetOrAdd(key, candidate);
+    }
+
+    private NdsTextureSource? ResolveNamedBank(byte[] data, IReadOnlyList<NdsGeometryGroup> groups)
+    {
+        int[] referencedSlots = groups
+            .Where(group => group.Indices.Count > 0 && group.Material.HasTexture)
+            .Select(group => group.Material.TextureIndex)
+            .Distinct()
+            .ToArray();
+        return NdsTextureBank.TryParseNamedModelBank(data, referencedSlots,
+            id => FindTexels(id)?.Size, out var named)
+            ? new NdsTextureSource(named, ReadTexels)
+            : null;
+    }
+
+    private ArchiveEntry? FindTexels(uint pixelId)
+        => _texels.GetValueOrDefault(pixelId) ??
+           _entriesByKey.GetValueOrDefault(GobNames.Hash($".\\{pixelId:x8}.texture.bin"));
+
+    private byte[]? ReadTexels(uint pixelId)
+        => FindTexels(pixelId) is { } entry ? ReadEntry(entry) : null;
+
+    private byte[]? ReadEntry(ArchiveEntry entry)
+    {
         try
         {
             return _container.ReadEntry(entry);
@@ -108,4 +179,12 @@ public sealed class NdsTextureLookup
             return null;
         }
     }
+
+    private sealed class BankCatalog
+    {
+        public List<IReadOnlyList<NdsTextureEntry>> Banks { get; } = [];
+        public Dictionary<uint, IReadOnlyList<NdsTextureEntry>> ByKey { get; } = [];
+    }
+
+    private readonly record struct BankCandidate(IReadOnlyList<NdsTextureEntry>? Bank, byte[]? Data);
 }
