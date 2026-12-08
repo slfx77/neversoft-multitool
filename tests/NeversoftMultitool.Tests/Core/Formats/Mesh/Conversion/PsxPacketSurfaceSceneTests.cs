@@ -37,6 +37,20 @@ public sealed class PsxPacketSurfaceSceneTests
         new PsxSurfaceEffectProfile(true, true, 256, false, false, true, true, true));
 
     /// <summary>
+    ///     Gate-6 facts shaped like SLUS_008.75's: every call read, ring named for the wibble routine, and the items
+    ///     region passed to the pulse routine only.
+    /// </summary>
+    private static readonly PsxEngineProfile NamedRegionBuild = GateSix with
+    {
+        SurfaceEffects = GateSix.SurfaceEffects! with
+        {
+            WibblesItems = false,
+            EveryCallRead = true,
+            NamedRegions = PsxSurfaceEffectNamedRegions.Create([new("ring", PsxSurfaceEffectKinds.Wibbles)])
+        }
+    };
+
+    /// <summary>
     ///     An object file of a gate-6 build is admitted with its surface clock, and each corner of the per-frame stream
     ///     is the pulse clock's packet colour and the wibble clock's texel centre as the last render setup before
     ///     vertical blanks 0, 1, 3, 60 and 1000 left them.
@@ -176,6 +190,56 @@ public sealed class PsxPacketSurfaceSceneTests
         Assert.NotNull(PsxPacketSurfaceEffects.ReadScene(scene, token));
     }
 
+    /// <summary>
+    ///     Where every call was read, a file whose wibbles never run is drawn still at its stored coordinates: one that
+    ///     nothing else animates carries no table or stream, and the items file keeps its pulse with no wibble record
+    ///     on any corner.
+    /// </summary>
+    /// <param name="name">The file's stem.</param>
+    /// <param name="pulsed">Whether the fixture's corner 0 is on a pulsed entry.</param>
+    [Theory]
+    [InlineData("prop", false)]
+    [InlineData("items", true)]
+    public void WibblesThatNeverRunAreDrawnStill(string name, bool pulsed)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var source = Fixture(name, NamedRegionBuild, lit: false, pulsed, storedAtBase: true);
+
+        Assert.True(PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(source, Identity, out var scene, out var reason,
+            token), reason);
+        var corners = scene.Meshes.SelectMany(static mesh => mesh.Primitives)
+            .Where(static primitive => PsxPacketSurfaceEffects.IsDeclared(primitive))
+            .SelectMany(static primitive => Enumerable.Range(0, primitive.Attributes[^1].Count)
+                .Select(index => PsxPacketSurfaceCorner.Read(primitive.Attributes[^1].GetTupleBytes(index))))
+            .ToArray();
+        Assert.All(corners, static corner => Assert.Null(corner.Wibble));
+        Assert.Equal(pulsed, corners.Any(static corner => corner.Channel != 0));
+        Assert.Equal(pulsed, PsxPacketSurfaceEffects.ReadScene(scene, token) is not null);
+    }
+
+    /// <summary>
+    ///     A never-run wibble whose face stored other coordinates than its record's base, and a never-run pulse, are
+    ///     refused for an interactive view, since the parse does not keep what the game shows; a still is admitted.
+    /// </summary>
+    /// <param name="name">The file's stem.</param>
+    /// <param name="pulsed">Whether the fixture's corner 0 is on a pulsed entry.</param>
+    /// <param name="storedAtBase">Whether the face stored its record's base texels as its own coordinates.</param>
+    [Theory]
+    [InlineData("prop", false, false)]
+    [InlineData("ring", true, true)]
+    public void EffectsThatNeverRunAndAreNotKeptAreRefused(string name, bool pulsed, bool storedAtBase)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var source = Fixture(name, NamedRegionBuild, lit: false, pulsed, storedAtBase);
+
+        Assert.False(PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(source, Identity, out var scene, out var reason,
+            token));
+        Assert.Null(scene);
+        Assert.False(string.IsNullOrWhiteSpace(reason));
+        Assert.True(PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(source, Identity, out _, out reason, token,
+            stillFrame: true), reason);
+    }
+
     private static (Vector4 Colour, Vector2 Coordinate) Corner(PsxPacketSurfaceFrame frame, int vertex)
     {
         var at = frame.Range(0, 0).Offset + vertex * PsxPacketSurfaceFrame.Stride;
@@ -192,7 +256,16 @@ public sealed class PsxPacketSurfaceSceneTests
     ///     One textured Gouraud quad in a texture window over an 8 by 8 texture, its corner 0 on the pulsed colour-table
     ///     entry and every corner wibbled by one record, written by the production writer.
     /// </summary>
-    private static ModelDocument Fixture(string name, PsxEngineProfile profile, bool lit)
+    /// <param name="name">The file's stem.</param>
+    /// <param name="profile">The build's engine profile.</param>
+    /// <param name="lit">Whether the face is engine-lit.</param>
+    /// <param name="pulsed">Whether entry 0 pulses; without the pulse it is a plain colour.</param>
+    /// <param name="storedAtBase">
+    ///     Whether the face stored the record's base texels as its own coordinates; otherwise it stored (0,0) at every
+    ///     corner.
+    /// </param>
+    private static ModelDocument Fixture(string name, PsxEngineProfile profile, bool lit, bool pulsed = true,
+        bool storedAtBase = false)
     {
         var rgba = new byte[8 * 8 * 4];
         for (var texel = 0; texel < 8 * 8; texel++)
@@ -209,7 +282,10 @@ public sealed class PsxPacketSurfaceSceneTests
         {
             Flags = (ushort)(PsxFaceFlags.TexturePayload | PsxFaceFlags.Gouraud | TextureWindow | (lit ? Lit : 0)),
             IsQuad = true, IsTextured = true, IsGouraud = true, TextureHash = TextureHash,
-            Index0 = 0, Index1 = 1, Index2 = 2, Index3 = 3, R = 0, G = 1, B = 2, Mode = 3
+            Index0 = 0, Index1 = 1, Index2 = 2, Index3 = 3, R = 0, G = 1, B = 2, Mode = 3,
+            TextureCoordinates = storedAtBase
+                ? [.. Record.Select(static corner => new PsxTextureCoordinate(corner.U, corner.V))]
+                : [default, default, default, default]
         };
         face.ApplyTextureWibble(new PsxTextureWibble
         {
@@ -229,7 +305,9 @@ public sealed class PsxPacketSurfaceSceneTests
                 new Vector4(frameZero.X / 255f, frameZero.Y / 255f, frameZero.Z / 255f, 1),
                 new Vector4(.5f, .5f, .5f, 1), new Vector4(.25f, .5f, .75f, 1), new Vector4(.75f, .25f, .5f, 1)
             ],
-            ColourPulses = [new PsxColourPulse { ColourIndex = 0, InitialKeyIndex = 0, InitialTimeAccumulator = 0, Keys = PulseKeys }],
+            ColourPulses = pulsed
+                ? [new PsxColourPulse { ColourIndex = 0, InitialKeyIndex = 0, InitialTimeAccumulator = 0, Keys = PulseKeys }]
+                : [],
             Meshes =
             [
                 new PsxMesh

@@ -683,6 +683,112 @@ The code is not the Spider-Man final's:
 - Spider-Man 2: the values of script opcodes 231 and 232 in each level, and the animated
   overlay rigs over time.
 
+## Confirmed: Spider-Man final, which regions run colour pulses and texture wibbles
+
+Read from `SLUS_008.75` (Spider-Man, 2000-9-1, NTSC) and its CD overlays without
+running them (December 8, 2026). Addresses are RAM addresses in the executable and
+file offsets in an overlay, since overlays are linked at 0. The pulse routine is
+`0x8007ABDC` and the wibble routine is `0x8007A764`. Both are the THPS2 routines
+with gate 6 and the 16-step tile-wrap cap, on the `+1` per vblank clock (variant
+`GateSix`). This section says only which regions they are given, and when.
+
+**Every call.** No routine is called through a pointer: neither address occurs as
+a data word or a `lui` pair, and these are all the `jal` sites in the executable
+and the 30 overlays.
+
+- **Render setup** `0x80075D0C`:
+  - pulses Env0, Env1, the object region and the items region
+    (`0x80076228`–`0x80076258`);
+  - wibbles the object region (`0x80076268`);
+  - never wibbles the items region.
+- **M3d_Render** (`0x80076480`) wibbles Env0 and Env1 while it draws EnviroList
+  (`0x80076568`, `0x80076578`).
+- **Frame routine** `0x8002BD5C`. It runs once per in-level main-loop pass, after
+  game logic. Right after the render setup and before anything is drawn, it
+  handles four named regions (`0x8002BE14`–`0x8002BEEC`):
+  - wibbles `expgrnd` while the counter `0x800B4E24` is non-zero;
+  - if a ring object exists (`0x800B4E44`): wibbles and pulses `firering` when the
+    ring's `+0x108` is set, and otherwise wibbles `ring`;
+  - wibbles and pulses `fire` while `0x800B4F1C` is non-zero;
+  - wibbles and pulses `firedome` while `0x800B4E5C` is non-zero.
+- **torch.bin** `+0x350` wibbles the Human Torch's own region (`torch.psx`) on
+  every update.
+- **shell.bin** `+0xC124`–`+0xC184` is the front-end character viewer. It wibbles
+  its viewer object's region, and wibbles and pulses a `fire` region it loads for
+  object type 324.
+
+**Where the named regions come from.** The region loader `0x80069A60` is the
+counterpart of `Spool_PSX`; the level script's `0x7E` and `0x80` commands call it.
+After a load it compares the name, ignoring case (`0x8005F1D4`), and keeps the slot
+for four names:
+
+| Name | Region kept in | Store at |
+| --- | --- | --- |
+| `expgrnd` | `0x800B4E28` | `0x80069C04` |
+| `fire` | `0x800B4F20` | `0x80069C2C` |
+| `firedome` | `0x800B4E60` | `0x80069C4C` |
+| `firering` | `0x800B4E64` | `0x80069C68` |
+
+Clearing the slot (`0x800695D0`) puts each back to -1. `ring` and `items` are
+loaded once at boot into protected slots: `items` into the items byte `0x800B53CC`
+(stored at `0x8006C2C0`) and `ring` into `0x800B4E40` (stored at `0x8006C2E0`).
+`webdome2` and `webdome3` are loaded at boot as well, but have no tag-6 or tag-7
+data.
+
+**Each condition is the life of the object that draws the file.**
+
+- **ring and firering.** The ring object `0x80020BE0` replaces any earlier ring and
+  records itself in `0x800B4E44`. It stores its type at `+0x108` and draws `ring`
+  for type 0 and `firering` otherwise. Its destructor clears `0x800B4E44`
+  (`0x80020F2C`).
+- **firedome.** The web dome `0x8002677C` draws `firedome` model 1 when its fire flag
+  `+0x100` is set, and counts itself in `0x800B4E5C`. Its debris (models 0, 2 and 3,
+  `0x800265E8`) are its children, and its destructor destroys them before it
+  uncounts itself.
+- **fire.** It is counted by the Symbiote overlay's `fire` object: `simby.bin`
+  constructor `+0xE5C` and destructor `+0xF04`.
+- **expgrnd.** It is counted by the explosion object `0x8001DA78`, which `thug.bin`
+  creates. That object spawns the `expgrnd` model 0 and model 1 pieces and deletes
+  itself once its model-0 piece is gone (`0x8001DBEC`).
+
+So `ring`, `firering`, `firedome` and `expgrnd` model 0 are on screen only while
+the routine runs on their region each frame. Other `expgrnd` pieces come from
+`0x8001D680`, `turret.bin` and a script command at `0x8003CFAC`, and they do not
+keep the wibble running. Only the script command can place model 2, and whether a
+level does so was not read.
+
+**Never run.** `expscorp` (loaded only by `l7a5_t.trg`) is in no global and is
+never the environment, object or items region, so neither routine ever runs on it.
+The items region is pulsed every frame but never wibbled. Its one wibble item has
+zero velocities and zero amplitudes, so the wibble would change nothing anyway.
+
+**What a never-run file shows.** `ParsePSX` (`0x80074E84`–`0x80074F58`) keeps the
+file's own UV halfwords (`+0x14`–`+0x1A`) texture-local on animated-texture faces
+(bit 5, texture window from the texture). In all six files every wibbled face has
+that bit, and its own UVs equal the wibble record's base texels: ring 54/54,
+firering 54/54, firedome 60/60, expscorp 18/18, expgrnd 72/72, items 24/24. The
+stored colour table is different: its words at pulsed indices are not the pulses'
+serialized states (firering index 1 is stored as `(168,63,0)`, while key 0 is
+`(110,10,0)`). No never-run file in this build has pulse data, though.
+
+**What NMT draws.**
+
+| File | Wibble | Pulse |
+| --- | --- | --- |
+| `ring.psx` | animated with the build clock | none in the file |
+| `firering.psx` | animated with the build clock | animated with the build clock |
+| `firedome.psx` | animated with the build clock | animated with the build clock |
+| `expgrnd.psx` | animated with the build clock | none in the file |
+| `expscorp.psx` | stored UVs (= base texels), still | none in the file |
+| `items.psx` | stored UVs (= base texels), still | animated with the build clock |
+
+**How NMT uses it (December 8, 2026).** `PsxSurfaceEffectRegionReader` reads the named regions and whether every
+call to the two routines was resolved (`PsxSurfaceEffectProfile.NamedRegions`, `EveryCallRead`) from the build's own
+code; `PsxSurfaceEffectRegions` then gives each file and effect kind Runs, NeverRuns or NotRead. A never-run wibble
+draws still at the parsed coordinates, which equal the stored ones on every wibbled face of the six files; a
+never-run pulse stays refused until the parse keeps the stored colour words. Builds where a call is unread keep their
+earlier verdicts.
+
 ## Confirmed: stitched references and sprite corners on statics (Apocalypse, THPS1, THPS2, Spider-Man, Spider-Man 2)
 
 Read without running them (December 8, 2026), using Ghidra's PS-X loader and the raw code words, from:

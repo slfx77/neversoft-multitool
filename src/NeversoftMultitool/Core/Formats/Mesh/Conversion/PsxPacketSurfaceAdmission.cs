@@ -13,8 +13,17 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <remarks>
 ///     <para>
 ///         The build must be one whose variant is known (<see cref="PsxEngineProfile.SurfaceEffectVariant" />), and
-///         the file one whose region that build is known to run (<see cref="PsxSurfaceEffectRegions" />); otherwise
-///         the file's surfaces are not understood and the reason says which part was not read.
+///         each kind of effect the file holds one the build is known to run on the file's region, or known never to run
+///         on it (<see cref="PsxSurfaceEffectRegions" />); otherwise the file's surfaces are not understood and the
+///         reason says which part was not read.
+///     </para>
+///     <para>
+///         A kind that never runs shows the file's stored state in the game. Wibbles that never run are drawn still at
+///         the parsed coordinates, which are the stored ones when every textured wibbled face stored its record's base
+///         texels as its own (<see cref="PsxFace.StoredCoordinatesMatchWibbleBase" />); their corners get no wibble
+///         record, and the checks below are not made for them. Pulses that never run are refused, as the parse bakes
+///         each pulse's serialized state over the stored colour table. A file on which nothing then animates (Spider-Man
+///         final's expscorp) is admitted without a table and drawn still.
 ///     </para>
 ///     <para>
 ///         Each corner is checked against what it stores, as the writer checks its own channels: a pulsed corner's
@@ -75,7 +84,10 @@ internal static class PsxPacketSurfaceAdmission
     /// <param name="effects">The table and streams, or null when nothing on the document moves.</param>
     /// <param name="reason">Why the surfaces cannot be drawn, or null.</param>
     /// <param name="token">Cancels between primitives and corners.</param>
-    /// <returns>Whether every pulse and wibble of the document can be drawn as the build runs it.</returns>
+    /// <returns>
+    ///     Whether every pulse and wibble of the document can be drawn as the build runs it, or still where the build
+    ///     never runs it.
+    /// </returns>
     internal static bool TryRead(ModelDocument source, PsxNativeSource native, out PsxPacketSurfaceEffects? effects,
         out string? reason, CancellationToken token)
     {
@@ -94,15 +106,26 @@ internal static class PsxPacketSurfaceAdmission
             return true;
         }
 
-        reason = (pulsed ? PsxSurfaceEffectRegions.PulseReason(source.Name, native.EngineProfile) : null) ??
-                 (wibbled ? PsxSurfaceEffectRegions.WibbleReason(source.Name, native.EngineProfile) : null);
-        if (reason is not null)
+        // Pulses that never run are refused with the rest: the parse does not keep the stored colour table.
+        if (pulsed && PsxSurfaceEffectRegions.Pulses(source.Name, native.EngineProfile, out reason) != PsxSurfaceEffectRun.Runs)
         {
             return false;
         }
 
-        // The region rules above refuse a profile without surface-effect facts.
+        var wibbles = wibbled
+            ? PsxSurfaceEffectRegions.Wibbles(source.Name, native.EngineProfile, out reason)
+            : PsxSurfaceEffectRun.Runs;
+        if (wibbles == PsxSurfaceEffectRun.NotRead ||
+            (wibbles == PsxSurfaceEffectRun.NeverRuns && !KeepsStoredCoordinates(file)))
+        {
+            return false;
+        }
+
+        reason = null;
+
+        // The region rules above give an outcome other than not read only with surface-effect facts.
         var facts = native.EngineProfile.SurfaceEffects!;
+        var wibblesRun = wibbles == PsxSurfaceEffectRun.Runs;
 
         // The engine walks every pulse of a region it runs, so one that cannot be walked hangs the game.
         if (file.ColourPulses.Any(static pulse => pulse.Keys.All(static key => key.Interval == 0)))
@@ -126,7 +149,7 @@ internal static class PsxPacketSurfaceAdmission
             {
                 token.ThrowIfCancellationRequested();
                 var primitive = mesh.Primitives[primitiveIndex];
-                if (!TryReadPrimitive(source, primitive, facts, channels, lit, out var tuples, out reason, token))
+                if (!TryReadPrimitive(source, primitive, facts, wibblesRun, channels, lit, out var tuples, out reason, token))
                 {
                     return false;
                 }
@@ -202,10 +225,13 @@ internal static class PsxPacketSurfaceAdmission
         return true;
     }
 
-    /// <summary>Builds one primitive's corner tuples, or none when nothing on it moves.</summary>
+    /// <summary>
+    ///     Builds one primitive's corner tuples, or none when nothing on it moves; a corner keeps its stored texture
+    ///     coordinate when the build never runs the file's wibbles.
+    /// </summary>
     private static bool TryReadPrimitive(ModelDocument source, ModelPrimitive primitive, PsxSurfaceEffectProfile facts,
-        List<PsxPacketSurfaceChannel> channels, Dictionary<PsxColourPulse, int> lit, out byte[]? tuples, out string? reason,
-        CancellationToken token)
+        bool wibblesRun, List<PsxPacketSurfaceChannel> channels, Dictionary<PsxColourPulse, int> lit, out byte[]? tuples,
+        out string? reason, CancellationToken token)
     {
         tuples = null;
         reason = null;
@@ -225,7 +251,7 @@ internal static class PsxPacketSurfaceAdmission
 
             PsxTextureWibbleFace? wibble = null;
             int slot = 0, width = 0, height = 0;
-            if (vertex.TextureWibble is { } motion && textureIndex is { } image)
+            if (wibblesRun && vertex.TextureWibble is { } motion && textureIndex is { } image)
             {
                 if (!motion.FaceTextureWindow || !PsxPacketSurfaceEffects.IsWindowSide(motion.TextureWidth) ||
                     !PsxPacketSurfaceEffects.IsWindowSide(motion.TextureHeight) || !RepeatsImage(source, image, motion))
@@ -332,6 +358,14 @@ internal static class PsxPacketSurfaceAdmission
 
         return true;
     }
+
+    /// <summary>
+    ///     Whether the parsed coordinates of every textured wibbled face are its stored ones, the coordinates a game
+    ///     that never runs the wibbles shows; a wibble on an untextured face changes nothing that is drawn.
+    /// </summary>
+    private static bool KeepsStoredCoordinates(PsxMeshFile file) =>
+        file.Meshes.All(static mesh => mesh.Faces.Concat(mesh.InvisibleFaces).All(static face =>
+            face.TextureWibble is null || !face.IsTextured || face.StoredCoordinatesMatchWibbleBase));
 
     /// <summary>Whether the bound image repeats on both axes at the size the wibble's coordinates were mapped with.</summary>
     private static bool RepeatsImage(ModelDocument source, int image, ModelTextureWibble motion)

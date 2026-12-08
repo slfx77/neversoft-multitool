@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: 0BSD
 
 using System.Buffers.Binary;
+using System.Diagnostics.CodeAnalysis;
+using System.Text;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
 
@@ -18,16 +20,26 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
 internal readonly ref struct PsxMipsCode
 {
     internal const uint ReturnToCaller = 0x03E00008;
+    internal const uint JOpcode = 0x02;
     internal const uint JalOpcode = 0x03;
     internal const uint BeqOpcode = 0x04;
     internal const uint AddiuOpcode = 0x09;
     internal const uint SltiOpcode = 0x0A;
+    internal const uint OriOpcode = 0x0D;
     internal const uint LuiOpcode = 0x0F;
     internal const uint LwOpcode = 0x23;
+    internal const uint SbOpcode = 0x28;
+    internal const uint ShOpcode = 0x29;
+    internal const uint SwlOpcode = 0x2A;
     internal const uint SwOpcode = 0x2B;
+    internal const uint SwrOpcode = 0x2E;
     internal const uint Swc2Opcode = 0x3A;
     internal const uint SrlFunction = 0x02;
+    internal const uint JrFunction = 0x08;
+    internal const uint JalrFunction = 0x09;
+    internal const int V0 = 2;
     internal const int A0 = 4;
+    internal const int A1 = 5;
     internal const int Gp = 28;
 
     private const int CodeOffset = 0x800;
@@ -110,6 +122,93 @@ internal readonly ref struct PsxMipsCode
     /// <param name="word">The called word.</param>
     /// <returns>The instruction.</returns>
     internal uint Call(int word) => (JalOpcode << 26) | (((LoadAddress + (uint)word * 4) >> 2) & 0x3FFFFFF);
+
+    /// <summary>
+    ///     Whether an instruction leaves the straight line of code: a branch, <c>j</c>, <c>jal</c>, <c>jr</c> or
+    ///     <c>jalr</c>.
+    /// </summary>
+    /// <param name="instruction">The instruction.</param>
+    /// <returns>Whether it does.</returns>
+    internal static bool Transfers(uint instruction)
+    {
+        var opcode = instruction >> 26;
+        return opcode is 0x01 or JOpcode or JalOpcode or (>= BeqOpcode and <= 0x07) ||
+               (opcode == 0 && (instruction & 0x3F) is JrFunction or JalrFunction);
+    }
+
+    /// <summary>Whether an instruction calls a routine, which may change any caller-saved register.</summary>
+    /// <param name="instruction">The instruction.</param>
+    /// <returns>Whether it is <c>jal</c> or <c>jalr</c>.</returns>
+    internal static bool IsCall(uint instruction) =>
+        instruction >> 26 == JalOpcode || (instruction >> 26 == 0 && (instruction & 0x3F) == JalrFunction);
+
+    /// <summary>Whether a call may change a register: at, v0-v1, a0-a3, t0-t9 and ra.</summary>
+    /// <param name="register">The register.</param>
+    /// <returns>Whether the calling convention leaves it to the called routine.</returns>
+    internal static bool IsCallerSaved(int register) => register is (>= 1 and <= 15) or 24 or 25 or 31;
+
+    /// <summary>
+    ///     The word a conditional branch or a <c>j</c> continues at, or -1 for any other instruction or a target
+    ///     outside the image. <c>jal</c> is left out: the call returns to the word after its delay slot.
+    /// </summary>
+    /// <param name="word">The instruction's word.</param>
+    /// <returns>The target word, or -1.</returns>
+    internal int BranchTarget(int word)
+    {
+        var instruction = this[word];
+        var opcode = instruction >> 26;
+        long target;
+        if (opcode is 0x01 or (>= BeqOpcode and <= 0x07))
+        {
+            target = word + 1L + Immediate(instruction);
+        }
+        else if (opcode == JOpcode)
+        {
+            var next = LoadAddress + (uint)word * 4 + 4;
+            target = (((next & 0xF0000000) | ((instruction & 0x3FFFFFF) << 2)) - (long)LoadAddress) / 4;
+        }
+        else
+        {
+            return -1;
+        }
+
+        return target >= 0 && target < Words ? (int)target : -1;
+    }
+
+    /// <summary>Reads the NUL-terminated printable ASCII string the image holds at an address.</summary>
+    /// <param name="address">The string's first byte.</param>
+    /// <param name="maximumLength">The most characters before the NUL.</param>
+    /// <param name="text">The string, or null.</param>
+    /// <returns>Whether the address is in the image and holds such a string of one character or more.</returns>
+    internal bool TryReadString(uint address, int maximumLength, [NotNullWhen(true)] out string? text)
+    {
+        text = null;
+        var offset = (long)address - LoadAddress;
+        if (offset < 0 || offset >= _code.Length)
+        {
+            return false;
+        }
+
+        var bytes = _code[(int)offset..];
+        var length = 0;
+        while (length < bytes.Length && length <= maximumLength && bytes[length] != 0)
+        {
+            if (bytes[length] is < 0x20 or > 0x7E)
+            {
+                return false;
+            }
+
+            length++;
+        }
+
+        if (length == 0 || length > maximumLength || length == bytes.Length)
+        {
+            return false;
+        }
+
+        text = Encoding.ASCII.GetString(bytes[..length]);
+        return true;
+    }
 
     /// <summary>The first word in a window that matches, or -1.</summary>
     /// <param name="start">The window's first word; a part outside the image is skipped.</param>
