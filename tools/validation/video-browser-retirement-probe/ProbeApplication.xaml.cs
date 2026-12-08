@@ -6,7 +6,6 @@ namespace NeversoftMultitool.Validation.VideoBrowserRetirement;
 public sealed partial class ProbeApplication : Application
 {
     private readonly string? _receipt;
-    private readonly bool _audioReset;
     private readonly Action<VideoBrowserRetirementProbe>? _publishWindow;
 
     /// <summary>Initializes the compiled application resources and metadata used by shared native controls.</summary>
@@ -29,15 +28,12 @@ public sealed partial class ProbeApplication : Application
     /// <summary>Initializes actual compiled resources and retains the explicit evidence destination and window callback.</summary>
     /// <param name="receipt">The already validated new JSON receipt path.</param>
     /// <param name="publishWindow">Retains the actual window for the process's final result.</param>
-    /// <param name="audioReset">Runs only the optional actual audio-tab source-retirement checks.</param>
-    internal ProbeApplication(string receipt, Action<VideoBrowserRetirementProbe> publishWindow,
-        bool audioReset = false) : this()
+    internal ProbeApplication(string receipt, Action<VideoBrowserRetirementProbe> publishWindow) : this()
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(receipt);
         ArgumentNullException.ThrowIfNull(publishWindow);
         _receipt = receipt;
         _publishWindow = publishWindow;
-        _audioReset = audioReset;
     }
 
     /// <summary>Creates and activates actual native controls after application resources and the dispatcher are ready.</summary>
@@ -48,14 +44,12 @@ public sealed partial class ProbeApplication : Application
         {
             throw new InvalidOperationException("The native probe requires its explicit evidence and window context.");
         }
-        if (_audioReset)
+        // The audio tab's XAML reads the application's tab styles.
+        Resources.MergedDictionaries.Add(new ResourceDictionary
         {
-            Resources.MergedDictionaries.Add(new ResourceDictionary
-            {
-                Source = new Uri("ms-appx:///App/Styles/TabStyles.xaml")
-            });
-        }
-        var window = new VideoBrowserRetirementProbe(_receipt, _audioReset);
+            Source = new Uri("ms-appx:///App/Styles/TabStyles.xaml")
+        });
+        var window = new VideoBrowserRetirementProbe(_receipt);
         _publishWindow(window);
         window.Activate();
     }

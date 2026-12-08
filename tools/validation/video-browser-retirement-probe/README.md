@@ -4,9 +4,14 @@ Current R11 Audio9 passes all nine controlled observations with normal exit0, pr
 
 ## Modes and current coverage
 
-Pass a new receipt path and at most one mode. Omitting the mode keeps the
-existing 26-observation Video cohort. `--audio-reset` selects the nine
-controlled Audio observations qualified by R11 above.
+Pass a new receipt path and the mode `--audio-reset`, which selects the nine
+controlled Audio observations qualified by R11 above. It is the only mode left.
+
+The default Video mode, whose 26 observations drove the Video tab's browser
+presentation (`VideoBrowserPresentation`: held source, clear retry, disposal
+retry and reentrant clear), left with that tab (plan A.5 batch N4b: Video moved
+into Explore > Assets). The probe keeps its name and its folder; the Video
+receipts already written stay as history.
 
 The `--image-expansion` mode, an unbuilt and unexecuted candidate that drove the
 Texture tab's expansion scenarios, left with that tab (plan A.5 batch N2: Textures
@@ -159,10 +164,8 @@ Every-callback behavior requires the corrected native probe to run. Scoped
 source/range evidence is in
 [audio-native-reentry-witness-20261020.json](../../../docs/complexity/audio-native-reentry-witness-20261020.json).
 
-The existing executable accepts a new JSON receipt path followed by at most one optional mode:
-
-- No flag: unchanged video scenarios.
-- `--audio-reset`: five bounded audio scenarios below. Any other second argument is rejected before application launch.
+The existing executable accepts a new JSON receipt path followed by the mode `--audio-reset`: the five
+bounded audio scenarios below. Anything else is rejected before application launch.
 
 Audio uses the actual `AudioConverterTab`, real configured window/status/localization services,
 production provider order, actual browser snapshots and `ExploreSourceLifetime`. The actual folder
@@ -185,7 +188,7 @@ workflow view-mode setting directly; this probe neither changes that mode nor in
 5. Explicit reset retries finish prerequisites once, release the original sources last and permit
    the tab's own temporary-directory removal.
 
-All modes retain the existing 40-second scenario deadline, 10-second final cleanup deadline, normal
+The mode retains the existing 40-second scenario deadline, 10-second final cleanup deadline, normal
 window closure and immutable original-fixture check. A future owner launcher must also enforce its
 process deadline and lease cleanup. Audio finalization explicitly retries at most three tab-disposal
 attempts to release controlled once-failing prerequisites after an already failed scenario; it never
