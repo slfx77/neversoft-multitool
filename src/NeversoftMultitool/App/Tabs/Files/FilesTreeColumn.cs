@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Browse;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Browsing;
@@ -16,7 +17,8 @@ namespace NeversoftMultitool;
 ///     when the gallery does not list it yet. Opening a row lists an unopened archive's or container's entries under it
 ///     without changing the gallery; an open that fails says why on the tree's second status line. Up one level and
 ///     Alt+Up (over the whole asset layout) go up from the level the gallery lists. The gallery's level and selection
-///     reach the tree silently.
+///     reach the tree silently. The tree's context menu has Expand all and Collapse all
+///     (<see cref="FilesTreeExpansion" />).
 /// </summary>
 /// <remarks>Use on the UI thread. Only rows of the bound opening act; a retired opening's late events are ignored.</remarks>
 internal sealed class FilesTreeColumn : IDisposable
@@ -26,6 +28,7 @@ internal sealed class FilesTreeColumn : IDisposable
 
     private readonly FilesActivation _activation;
     private readonly FilesBrowserPresentation _browser;
+    private readonly FilesTreeExpansion _expansion;
     private readonly FilesNavigation _navigation;
     private readonly AssetTreePane _pane;
     private readonly Func<BrowseNode, Task> _showLevel;
@@ -45,14 +48,20 @@ internal sealed class FilesTreeColumn : IDisposable
     ///     a failed open; an open that did not enter its node takes the node's expander away here.
     /// </param>
     /// <param name="showLevel">Previews the level the gallery already lists, with nothing selected.</param>
+    /// <param name="expandAll">Expand all in the tree's context menu.</param>
+    /// <param name="collapseAll">Collapse all in the tree's context menu.</param>
     internal FilesTreeColumn(AssetTreePane pane, FilesNavigation navigation, FilesBrowserPresentation browser,
-        FilesActivation activation, Func<BrowseNode, Task> showLevel)
+        FilesActivation activation, Func<BrowseNode, Task> showLevel, MenuFlyoutItem expandAll,
+        MenuFlyoutItem collapseAll)
     {
         _pane = pane;
         _navigation = navigation;
         _browser = browser;
         _activation = activation;
         _showLevel = showLevel;
+        _expansion = new FilesTreeExpansion(pane, expandAll, collapseAll,
+            () => _source is { } source && _tree is { } tree ? (source, tree) : null, ShowOpening,
+            error => Failed?.Invoke(this, error));
         activation.Declined += OnDeclined;
         pane.SelectionChanged += OnSelectionChanged;
         pane.ItemInvoked += OnItemInvoked;
@@ -85,6 +94,7 @@ internal sealed class FilesTreeColumn : IDisposable
         // Files.Tree, .TreeSource, .TreeStatus, .OpenArchive and .UpOneLevel.
         _pane.Initialize(localization, "Files");
         _pane.AcceleratorScope = acceleratorScope;
+        _expansion.Initialize(localization);
     }
 
     /// <summary>Shows a newly listed source's tree, its root open for an archive or file opened as the source.</summary>
@@ -105,6 +115,7 @@ internal sealed class FilesTreeColumn : IDisposable
     /// <summary>Removes the tree, as when the source closes, and stops the row openings in progress.</summary>
     internal void Unbind()
     {
+        _expansion.Cancel();
         _source?.Retire();
         _source = null;
         _tree = null;
@@ -155,9 +166,12 @@ internal sealed class FilesTreeColumn : IDisposable
         }
     }
 
-    /// <summary>Stops the row openings in progress, as when Files is hidden; the rows can be opened again.</summary>
+    /// <summary>
+    ///     Stops the row openings and an Expand all in progress, as when Files is hidden; the rows can be opened again.
+    /// </summary>
     internal void CancelOpenings()
     {
+        _expansion.Cancel();
         if (_disposed || _closing is not { } closing)
         {
             return;
@@ -185,6 +199,7 @@ internal sealed class FilesTreeColumn : IDisposable
         _pane.UpRequested -= OnUpRequested;
         _pane.NodeExpanding -= OnNodeExpanding;
         _pane.AcceleratorScope = null;
+        _expansion.Dispose();
     }
 
     /// <summary>

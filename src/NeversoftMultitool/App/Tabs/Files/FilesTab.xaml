@@ -13,14 +13,26 @@
   xmlns:rendering="using:Slfx77.Multitool.WinUI.Rendering">
   <!--
     Explore > Assets on BMT's columns (Shared AssetBrowserLayout): the source's own tree | the gallery | the preview,
-    with the page rail on the preview's outer edge. Ctrl+Shift+T and Ctrl+Shift+P collapse the side panes; Alt+Up goes
-    up anywhere in the layout.
+    with the page rail on the preview's outer edge: Preview, Extraction settings, and Render while a 3D view is up.
+    Ctrl+Shift+T and Ctrl+Shift+P collapse the side panes; Alt+Up goes up anywhere in the layout.
   -->
   <Grid Padding="16" VerticalAlignment="Stretch">
     <layout:AssetBrowserLayout x:Name="FilesLayout">
       <layout:AssetBrowserLayout.TreeContent>
-        <!-- Folders, archives, containers and files in their original structure; Open archive and Up one level. -->
-        <browsing:AssetTreePane x:Name="FilesTree" />
+        <!--
+          Folders, archives, containers and files in their original structure; Open archive and Up one level. The
+          context menu holds the Textures view's Expand all and Collapse all (FilesTreeExpansion).
+        -->
+        <browsing:AssetTreePane x:Name="FilesTree">
+          <browsing:AssetTreePane.ContextFlyout>
+            <MenuFlyout>
+              <MenuFlyoutItem x:Name="FilesTreeExpandAll" AutomationProperties.AutomationId="Files.Tree.ExpandAll"
+                              loc:LiveText.Keys="Text=UI.ExpandAll.a3e586be" />
+              <MenuFlyoutItem x:Name="FilesTreeCollapseAll" AutomationProperties.AutomationId="Files.Tree.CollapseAll"
+                              loc:LiveText.Keys="Text=UI.CollapseAll.25f7b372" />
+            </MenuFlyout>
+          </browsing:AssetTreePane.ContextFlyout>
+        </browsing:AssetTreePane>
       </layout:AssetBrowserLayout.TreeContent>
       <layout:AssetBrowserLayout.GalleryContent>
         <Grid RowSpacing="4">
@@ -30,7 +42,16 @@
             <RowDefinition Height="Auto" />
           </Grid.RowDefinitions>
           <browsing:BrowserFilterToolbar x:Name="FilesToolbar" SelectionCommandsVisible="False"
-                                         AutomationProperties.AutomationId="Files.BrowserToolbar" />
+                                         AutomationProperties.AutomationId="Files.BrowserToolbar">
+            <!-- BMT's Filters flyout (AssetBrowserTab.xaml:188-205): the type filter, a divider, the thumbnail cache. -->
+            <browsing:BrowserFilterToolbar.Filters>
+              <StackPanel Spacing="8" MinWidth="208" MaxWidth="400">
+                <browsing:BrowserTypeFilterControl x:Name="FilesTypeFilter" />
+                <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                <browsing:ThumbnailCacheControl x:Name="FilesThumbnailCache" />
+              </StackPanel>
+            </browsing:BrowserFilterToolbar.Filters>
+          </browsing:BrowserFilterToolbar>
           <Grid x:Name="FilesTableHost" Grid.Row="1" local:FileTableBehavior.IsEnabled="True">
             <browsing:ThumbnailGallery x:Name="FilesGallery" AutomationProperties.AutomationId="Files.Browser">
               <browsing:ThumbnailGallery.ListHeader>
@@ -171,6 +192,13 @@
         </Grid>
       </layout:AssetBrowserLayout.PreviewContent>
       <layout:AssetBrowserLayout.RailPages>
+        <!--
+          Extraction settings, always on the rail as in BMT (glyph and caption of BMT's ExtractionRailButton): the
+          Textures section, the output folder and Extract for the selection (FilesExtractionPane).
+        -->
+        <layout:PanelRailPage CaptionKey="Files.Panel.Extraction" Glyph="&#xEDE1;" AutomationId="Files.Panel.Extraction">
+          <local:FilesExtractionPane x:Name="FilesExtraction" />
+        </layout:PanelRailPage>
         <!--
           Render: Save image and the camera of the 3D preview, taken off the picture (Shared SceneRenderPane). On the
           rail only while a 3D view is up (FilesInspector); its icon keeps the old Render tab's automation id.
