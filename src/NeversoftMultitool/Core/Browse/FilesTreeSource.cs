@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: 0BSD
+
+using Slfx77.Multitool.Core.Browsing;
+
+namespace NeversoftMultitool.Core.Browse;
+
+/// <summary>
+///     The Files tree as Shared's asset tree pane shows it (BMT's Explore &gt; Assets tree column): the opened source's
+///     own folders, archives, containers and files in their original structure, every row a node of the Files tree.
+///     An archive or a container file (a PSX, a texture bank) not opened yet shows an expander: opening the row, or
+///     picking it, opens it in place and lists its entries under it. Up one level goes from the level the gallery lists.
+/// </summary>
+/// <remarks>
+///     <para>
+///         The tree shows every child a level holds; the gallery's search and type filter do not hide rows here, so
+///         the second status line always counts the whole source. Checks come with the extraction batch (plan A.5 N2):
+///         until then no row can be checked.
+///     </para>
+///     <para>
+///         Read on the UI thread, where the Files tree adopts opened children. A source retired by a new opening
+///         answers <see cref="Contains" /> with false, so a late row event is ignored.
+///     </para>
+/// </remarks>
+internal sealed class FilesTreeSource : IBrowserTreeSource<BrowseNode>
+{
+    private readonly Func<BrowseNode?> _listedLevel;
+    private bool _retired;
+
+    /// <summary>Shows one opened source.</summary>
+    /// <param name="root">The tree's root: the opened folder, or the archive or file opened as the source.</param>
+    /// <param name="sourceLabel">The first status line: the source's display name.</param>
+    /// <param name="fileCount">How many entries the source listed, for the second status line.</param>
+    /// <param name="startsExpanded">Whether the root row starts open, as BMT opens an archive opened as the source.</param>
+    /// <param name="listedLevel">The level the gallery lists now, or null before it lists one.</param>
+    /// <exception cref="ArgumentNullException">The root, the label or the level reader is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The count is negative.</exception>
+    internal FilesTreeSource(BrowseNode root, string sourceLabel, int fileCount, bool startsExpanded,
+        Func<BrowseNode?> listedLevel)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        ArgumentNullException.ThrowIfNull(sourceLabel);
+        ArgumentNullException.ThrowIfNull(listedLevel);
+        ArgumentOutOfRangeException.ThrowIfNegative(fileCount);
+        Root = root;
+        SourceLabel = sourceLabel;
+        FileCount = fileCount;
+        StartsExpanded = startsExpanded;
+        _listedLevel = listedLevel;
+    }
+
+    /// <inheritdoc />
+    public BrowseNode Root { get; }
+
+    /// <inheritdoc />
+    public bool StartsExpanded { get; }
+
+    /// <inheritdoc />
+    public string SourceLabel { get; }
+
+    /// <inheritdoc />
+    public int FileCount { get; }
+
+    /// <inheritdoc />
+    /// <remarks>The tree is not filtered, so every file is shown.</remarks>
+    public int ShownFileCount => FileCount;
+
+    /// <inheritdoc />
+    /// <remarks>Null until the extraction batch gives Files its checks.</remarks>
+    public AssetCheckSelection<BrowseNode>? Checks => null;
+
+    /// <inheritdoc />
+    public BrowseNode? ListedLevel => _retired ? null : _listedLevel();
+
+    /// <summary>
+    ///     Whether picking a node in the tree opens it in place first: an archive, or a file a member provider claims
+    ///     (a PSX, a texture bank), that has not been opened or listed yet. A file that only has an archive name (a GBA
+    ///     cart, a worldzone PAK) is not: it is previewed in its folder and opens on a double-click, as in the gallery.
+    /// </summary>
+    /// <param name="node">Any node.</param>
+    /// <returns>True for an expandable node whose entries are not known yet.</returns>
+    /// <exception cref="ArgumentNullException">The node is null.</exception>
+    internal static bool IsUnopenedContainer(BrowseNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return node.ChildState != BrowseChildState.Loaded &&
+               (node.Kind == BrowseNodeKind.Archive || node.MemberProvider is not null) &&
+               BrowseNavigation.CanOpen(node);
+    }
+
+    /// <summary>
+    ///     What picking a row asks of the gallery, by BMT's rule (a leaf shows its folder): a level (a folder, an opened
+    ///     archive, a listed container) and an unopened container are listed themselves, with nothing selected; any
+    ///     other node is selected in its parent's listing.
+    /// </summary>
+    /// <param name="node">The picked node.</param>
+    /// <returns>The level to list, opened first when it is an unopened container, and the row to select there.</returns>
+    /// <exception cref="ArgumentNullException">The node is null.</exception>
+    internal static (BrowseNode Level, BrowseNode? Select) Pick(BrowseNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        if (BrowseNavigation.CanShow(node) || IsUnopenedContainer(node) || node.Parent is not { } parent)
+        {
+            return (node, null);
+        }
+
+        return (parent, node);
+    }
+
+    /// <summary>Stops answering for this opening: its rows' late events are ignored from now on.</summary>
+    internal void Retire() => _retired = true;
+
+    /// <inheritdoc />
+    public bool Contains(BrowseNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        if (_retired)
+        {
+            return false;
+        }
+
+        for (BrowseNode? current = node; current is not null; current = current.Parent)
+        {
+            if (ReferenceEquals(current, Root))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>A level's children in display order (folders first, then natural name order; a container's members in
+    ///     its own order); nothing for a node not opened yet.</remarks>
+    public IReadOnlyList<BrowseNode> Children(BrowseNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return node.ChildState == BrowseChildState.Loaded ? node.Children : [];
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    ///     A level with children, and an unopened archive or container (<see cref="IsUnopenedContainer" />). An open that
+    ///     shows the node holds no entries (an archive name that is no archive, a PSX with one texture) takes the
+    ///     expander away at the next refresh.
+    /// </remarks>
+    public bool HasChildren(BrowseNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return node.ChildState == BrowseChildState.Loaded ? node.Children.Count > 0 : IsUnopenedContainer(node);
+    }
+
+    /// <inheritdoc />
+    public BrowseNode? Parent(BrowseNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return node.Parent;
+    }
+
+    /// <inheritdoc />
+    public string Name(BrowseNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return node.Name;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>A folder, an opened archive and a listed container: the nodes the gallery lists as a level.</remarks>
+    public bool IsLevel(BrowseNode node) => BrowseNavigation.CanShow(node);
+
+    /// <inheritdoc />
+    /// <remarks>No row is checkable until the extraction batch.</remarks>
+    public bool CanCheck(BrowseNode node) => false;
+
+    /// <inheritdoc />
+    /// <remarks>
+    ///     Every node the gallery's double-click would open (<see cref="BrowseNavigation.CanOpen" />), except one whose
+    ///     open is already running, so a double-click on a row its pick is opening does not start the open again.
+    /// </remarks>
+    public bool CanOpen(BrowseNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return !_retired && node.ChildState != BrowseChildState.Loading && BrowseNavigation.CanOpen(node);
+    }
+}

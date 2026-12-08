@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: 0BSD
+
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Settings;
 using System.Globalization;
@@ -24,6 +26,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
     private readonly SemaphoreSlim _loadGate = new(1, 1);
     private readonly ExclusiveWorkflowOperation _sourceActions;
     private readonly Dictionary<string, ExploreView> _views;
+    private readonly NavigationViewItem _assetNavigation;
     private readonly HashSet<string> _loaded = new(StringComparer.Ordinal);
     private readonly DisplayLanguage _strings;
     private readonly Grid _workspace = new();
@@ -71,21 +74,22 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
         Shell.WorkspaceContent = _workspace;
         Shell.RegisterRoute(new ExploreRouteRegistration("ScriptDecompiler", "data", new("ScriptDecompiler"), IsDefault: true));
         Shell.RegisterRoute(new ExploreRouteRegistration("Levels", "maps", new("Levels"), IsDefault: true));
-        var assetNavigation = Shell.NavigationItems.Single(item => (string)item.Tag == "assets");
-        assetNavigation.IsExpanded = true;
+        // Assets itself is Files on BMT's columns (BMT "assets.browse"); the pages below leave in N3-N5 (plan A.5).
+        Shell.RegisterRoute(new ExploreRouteRegistration("Files", "assets", new("Files"), IsDefault: true));
+        _assetNavigation = Shell.NavigationItems.Single(item => (string)item.Tag == "assets");
+        _assetNavigation.IsExpanded = true;
         foreach (var (tag, key) in new[]
                  {
-                     ("Files", "Explore.Files"),
                      ("Textures", "Explore.Textures"), ("RleBitmaps", "Explore.Bitmaps"),
                      ("MeshConverter", "Explore.Meshes"), ("AudioConverter", "Explore.Audio"),
                      ("VideoConverter", "Explore.Video")
                  })
         {
             Shell.RegisterRoute(new ExploreRouteRegistration(tag, "assets", new(tag),
-                key, "Explore.AssetKind." + tag, tag == "Textures"), window.Localization);
+                key, "Explore.AssetKind." + tag), window.Localization);
         }
 
-        Shell.SelectRoute("Textures");
+        Shell.SelectRoute("Files");
         Shell.NavigationSelectionChanged += OnNavigationChanged;
         Shell.SourceHeader = BuildSourceHeader();
         _settings = new SettingsView(window.Localization, "NeversoftMultitool", (FrameworkElement)window.Content)
@@ -109,7 +113,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
     public bool IsNavigationItem(object? item) => Shell.NavigationItems.Any(candidate => ReferenceEquals(candidate, item) ||
         candidate.MenuItems.Any(child => ReferenceEquals(child, item)));
 
-    /// <summary>Selects a native asset category or shared view from the host navigation.</summary>
+    /// <summary>Selects an asset category or shared view from the host navigation; Assets always opens Files.</summary>
     /// <param name="item">The host's selected navigation item.</param>
     /// <returns>True when the item belongs to this workspace.</returns>
     public bool TrySelectNavigation(object? item)
@@ -117,6 +121,11 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
         if (_disposed || _sourceActions.IsBusy)
         {
             return false;
+        }
+        if (ReferenceEquals(item, _assetNavigation))
+        {
+            Shell.SelectRoute("Files");
+            return true;
         }
         return Shell.TrySelectNavigationItem(item);
     }

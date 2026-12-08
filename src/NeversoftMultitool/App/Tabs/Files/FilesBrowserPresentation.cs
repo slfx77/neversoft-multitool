@@ -340,11 +340,11 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
     }
 
     /// <summary>
-    ///     Selects a shown row, which previews it, and scrolls it into view on the next dispatcher turn, after the
-    ///     table adopted the published rows. A row that is not shown raises <see cref="SelectionMissed" /> instead.
+    ///     Selects a shown row (also a file the tree picks), which previews it, and scrolls it into view on the next
+    ///     dispatcher turn, once the table adopted the rows; a row not shown raises <see cref="SelectionMissed" />.
     /// </summary>
     /// <param name="node">The row's node.</param>
-    private void Select(BrowseNode node)
+    internal void Select(BrowseNode node)
     {
         var row = _rows.RowOf(node);
         if (row < 0)

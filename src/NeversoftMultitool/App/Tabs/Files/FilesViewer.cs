@@ -5,7 +5,6 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Browse;
 using Slfx77.Multitool.WinUI.Direct3D12;
-using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Rendering;
 using Slfx77.Multitool.WinUI.Workflows;
@@ -14,9 +13,10 @@ namespace NeversoftMultitool;
 
 /// <summary>
 ///     The viewer interface of Files, laid out as BethesdaMultitool lays its viewer out (owner, December 7): nothing
-///     fixed above the picture, the wireframe toggle on the picture, Save image and the camera in the Render tab
+///     fixed above the picture, the wireframe toggle on the picture, Save image and the camera on the Render rail page
 ///     (Shared <see cref="SceneRenderPane" />), and the level settings, skeleton and visibility groups in the Display
-///     tab. It connects the 3D surface, the two tabs, the window's graphics and the Files view's visibility.
+///     tab under the preview. It connects the 3D surface, the tab and the page, the window's graphics and the Files
+///     view's visibility.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -42,28 +42,24 @@ internal sealed class FilesViewer : IAsyncDisposable
     private readonly FilesModelSurface _surface;
     private readonly FrameworkElement _view;
     private readonly long _visibilityCallback;
-    private readonly BrowserWorkspace _workspace;
     private bool _disposed;
     private LocalizationController? _localization;
     private bool _released;
     private ScopedWindowWorkflowServices? _status;
 
-    /// <summary>Connects the surface and the tabs; models are shown once the window's graphics are configured.</summary>
+    /// <summary>Connects the surface, the tab and the page; models are shown once the window's graphics are configured.</summary>
     /// <param name="view">The Files view, whose visibility starts and stops native presentation.</param>
-    /// <param name="workspace">The Files workspace, whose browser column a pick in the native view brings back.</param>
     /// <param name="surface">The 3D surface of the preview.</param>
     /// <param name="display">The Display tab.</param>
-    /// <param name="render">The Render tab's pane.</param>
-    /// <param name="inspector">The inspector's tabs.</param>
+    /// <param name="render">The Render rail page's pane.</param>
+    /// <param name="inspector">The Details and Display tabs and the Render page.</param>
     /// <param name="rows">The Models rows, shared with the model tiles.</param>
     /// <param name="reroute">Shows a node the 3D preview declined on its next surface.</param>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    internal FilesViewer(FrameworkElement view, BrowserWorkspace workspace, FilesModelSurface surface,
-        FilesDisplayPane display, SceneRenderPane render, FilesInspector inspector, FilesModelRows rows,
-        Action<BrowseNode> reroute)
+    internal FilesViewer(FrameworkElement view, FilesModelSurface surface, FilesDisplayPane display,
+        SceneRenderPane render, FilesInspector inspector, FilesModelRows rows, Action<BrowseNode> reroute)
     {
         ArgumentNullException.ThrowIfNull(view);
-        ArgumentNullException.ThrowIfNull(workspace);
         ArgumentNullException.ThrowIfNull(surface);
         ArgumentNullException.ThrowIfNull(display);
         ArgumentNullException.ThrowIfNull(render);
@@ -71,7 +67,6 @@ internal sealed class FilesViewer : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(rows);
         ArgumentNullException.ThrowIfNull(reroute);
         _view = view;
-        _workspace = workspace;
         _surface = surface;
         _display = display;
         _render = render;
@@ -80,7 +75,7 @@ internal sealed class FilesViewer : IAsyncDisposable
         _reroute = reroute;
         _model = new FilesModelPreview(surface.Web, surface.Scene, surface.LevelHost, rows);
         surface.Attach(_model);
-        // Step 6 opt-in: Save image and the camera go to the Render tab, the wireframe toggle and Overlays onto the picture.
+        // Step 6 opt-in: Save image and the camera go to the Render page, the wireframe toggle and Overlays onto the picture.
         var scene = surface.Scene;
         render.AutomationPrefix = "Files.Render";
         var capture = scene.RenderControls.DetachCaptureCommand();
@@ -131,12 +126,15 @@ internal sealed class FilesViewer : IAsyncDisposable
         ApplyCaptureReason();
     }
 
-    /// <summary>Makes the 3D preview with the window's graphics; MainWindow calls it beside Models and Levels.</summary>
+    /// <summary>
+    ///     Makes the 3D preview with the window's graphics; MainWindow calls it beside Models and Levels. A pick in the
+    ///     native view has no column to bring back: the shown file's row is in the gallery, which the asset layout never
+    ///     collapses.
+    /// </summary>
     /// <param name="graphics">The window's graphics, released after <see cref="NativeResourcesRetired" />.</param>
     /// <param name="window">The window's services for the Files pane.</param>
     internal void ConfigureNativePreview(Direct3D12Graphics graphics, IWindowWorkflowServices window) =>
-        _model.ConfigureNativePreview(graphics, window, _display.LevelSettingsHost,
-            () => _workspace.BrowserPanel.SetCollapsed(false));
+        _model.ConfigureNativePreview(graphics, window, _display.LevelSettingsHost, static () => { });
 
     /// <summary>Forgets the tree and retires the loose files' lifetime, after the preview and the tiles stopped reading.</summary>
     /// <returns>Completion of the retirement.</returns>
@@ -248,7 +246,7 @@ internal sealed class FilesViewer : IAsyncDisposable
     /// <param name="error">The failure.</param>
     private void OnFailed(object? sender, Exception error) => Report(error);
 
-    /// <summary>Shows the Display and Render tabs while a file is shown, with the file's skeleton and groups.</summary>
+    /// <summary>Shows the Display tab and the Render page while a file is shown, with the file's skeleton and groups.</summary>
     /// <param name="sender">The 3D preview.</param>
     /// <param name="entry">The shown file's Models row, or null.</param>
     private void OnEntryChanged(object? sender, MeshFileEntry? entry)
@@ -263,7 +261,7 @@ internal sealed class FilesViewer : IAsyncDisposable
     private void OnGroupsChanged(object? sender, FilesModelGroups groups) =>
         _display.ApplyGroups(groups.Entry, groups.Groups);
 
-    /// <summary>Fits the Render tab to the viewer that now draws: its camera commands and why Save image is not available.</summary>
+    /// <summary>Fits the Render page to the viewer that now draws: its camera commands and why Save image is not available.</summary>
     /// <param name="sender">The 3D preview.</param>
     /// <param name="args">Unused.</param>
     private void OnViewerChanged(object? sender, EventArgs args)
@@ -348,7 +346,7 @@ internal sealed class FilesViewer : IAsyncDisposable
         }
     }
 
-    /// <summary>Binds the Render tab's reason for the viewer that draws, or clears it.</summary>
+    /// <summary>Binds the Render page's reason for the viewer that draws, or clears it.</summary>
     private void ApplyCaptureReason()
     {
         if (_disposed)
