@@ -327,8 +327,9 @@ internal static class BlendPackageWriter
                     MorphTargets = BlendMorphPackageWriter.WriteTargets(
                         archive, mesh, meshIndex, primitiveIndex, morphTargetCount),
                     // The corner sources serve the native packet route only; the package draws the baked corners.
+                    // The rebuilt-appendage tag tells only the native view what to leave out; the package keeps it all.
                     NativeMetadata = primitive.NativeMetadata
-                        .Where(static metadata => metadata is not PsxSpriteCornerMetadata)
+                        .Where(static metadata => metadata is not (PsxSpriteCornerMetadata or PsxGeneratedAppendageMetadata))
                         .Select(NativeRenderMetadataJson.ToDictionary).ToList()
                 });
             }

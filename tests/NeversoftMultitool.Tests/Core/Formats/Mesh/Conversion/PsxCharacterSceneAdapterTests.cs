@@ -194,7 +194,8 @@ public sealed class PsxCharacterSceneAdapterTests(TestPaths paths)
     /// <summary>
     ///     A wibbled part at rest shows its clock-zero texels. Every amplitude in these records is below the game's gate
     ///     of 6, read from the disc's executable, so the loader zeroes the wave whatever the file stores, and the texels
-    ///     are the stored ones. A clip runs the clock and is refused.
+    ///     are the stored ones. No build passes a character's region to the wibble routine (the survey of all sixteen
+    ///     executables), so a playing clip draws the stored texels as well.
     /// </summary>
     [Theory]
     [InlineData("shocker")]
@@ -220,8 +221,12 @@ public sealed class PsxCharacterSceneAdapterTests(TestPaths paths)
         }
 
         var native = Assert.IsType<PsxNativeSource>(document.NativeSource);
-        Assert.False(PsxCharacterSceneAdapter.TryBuild(document, native, path, withClips: true, out _, out reason, token));
-        Assert.Contains("texture wibble", reason, StringComparison.Ordinal);
+        Assert.True(PsxCharacterSceneAdapter.TryBuild(document, native, path, withClips: true, out var playing,
+            out reason, token), reason);
+        foreach (var (part, copy) in source.Primitives.Zip(Assert.Single(playing.Meshes).Primitives))
+        {
+            Assert.Equal(part.Vertices.Select(vertex => vertex.TexCoord), copy.Vertices.Select(vertex => vertex.TexCoord));
+        }
     }
 
     /// <summary>A file that is not a character with a hierarchy is refused before any copying.</summary>

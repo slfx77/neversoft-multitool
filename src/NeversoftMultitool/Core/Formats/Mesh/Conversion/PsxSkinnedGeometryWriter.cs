@@ -68,6 +68,9 @@ internal static class PsxSkinnedGeometryWriter
         var embeddedTipPlacements = PsxSplineAppendageGeometry.FindEmbeddedTipPlacements(
             psxFile, splineChains);
         var buckets = new Dictionary<int, PsxSkinnedBucket>();
+        // Geometry rebuilt for limbs the game builds at run time is kept in primitives of its own.
+        var tubes = new Dictionary<int, PsxSkinnedBucket>();
+        var tips = new Dictionary<int, PsxSkinnedBucket>();
         // The discovered tip kit belongs to a separate PSX asset scope and
         // its small numeric texture checksums can overlap the parent character.
         // Keep its caches isolated so a parent material cannot steal a tip or
@@ -146,10 +149,10 @@ internal static class PsxSkinnedGeometryWriter
                     tubeMaterialCache)
                 : untexturedMaterial;
 
-            if (!buckets.TryGetValue(tubeMaterial, out var bucket))
+            if (!tubes.TryGetValue(tubeMaterial, out var bucket))
             {
                 bucket = new PsxSkinnedBucket();
-                buckets[tubeMaterial] = bucket;
+                tubes[tubeMaterial] = bucket;
             }
 
             PsxSplineAppendageGeometry.AppendGeneratedTubes(
@@ -182,10 +185,10 @@ internal static class PsxSkinnedGeometryWriter
                     var (materialIndex, texDims) = ResolvePsxFaceMaterial(
                         document, face, resolvedClaw.TextureProvider,
                         splineTextureDims, splineMaterialCache, untexturedMaterial);
-                    if (!buckets.TryGetValue(materialIndex, out var bucket))
+                    if (!tips.TryGetValue(materialIndex, out var bucket))
                     {
                         bucket = new PsxSkinnedBucket();
-                        buckets[materialIndex] = bucket;
+                        tips[materialIndex] = bucket;
                     }
 
                     AddPsxSkinnedFace(
@@ -198,15 +201,27 @@ internal static class PsxSkinnedGeometryWriter
         }
 
         var combinedMesh = new ModelMesh { Name = combinedMeshName };
-        foreach (var (materialIndex, bucket) in buckets)
+        foreach (var (suffix, part, group) in new[]
+                 {
+                     ("", (PsxGeneratedAppendagePart?)null, buckets),
+                     ("_tube", PsxGeneratedAppendagePart.Tube, tubes),
+                     ("_tip", PsxGeneratedAppendagePart.TipKit, tips)
+                 })
         {
-            ModelDocumentGeometryAdapter.AddPrimitive(combinedMesh, $"mat_{materialIndex:D3}", materialIndex,
-                bucket.Vertices, bucket.Indices,
-                new ModelSkinBinding
+            foreach (var (materialIndex, bucket) in group)
+            {
+                var primitive = ModelDocumentGeometryAdapter.AddPrimitive(combinedMesh, $"mat_{materialIndex:D3}{suffix}",
+                    materialIndex, bucket.Vertices, bucket.Indices,
+                    new ModelSkinBinding
+                    {
+                        SkeletonIndex = skeletonIndex,
+                        Influences = bucket.Influences.ToArray()
+                    });
+                if (part is { } rebuilt)
                 {
-                    SkeletonIndex = skeletonIndex,
-                    Influences = bucket.Influences.ToArray()
-                });
+                    primitive?.NativeMetadata.Add(new PsxGeneratedAppendageMetadata(rebuilt));
+                }
+            }
         }
 
         ModelDocumentGeometryAdapter.AddMeshNode(document, combinedMeshName, combinedMesh);

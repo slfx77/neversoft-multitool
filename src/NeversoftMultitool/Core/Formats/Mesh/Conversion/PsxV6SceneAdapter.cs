@@ -576,7 +576,7 @@ internal static class PsxV6SceneAdapter
     /// <param name="matrix">The emitted local bind, not a raw game transform.</param>
     /// <param name="components">Exact components on success; otherwise the default value.</param>
     /// <returns>False when decomposition would approximate shear, singular axes or floating-point coefficients.</returns>
-    private static bool TryExactComponents(Matrix4x4 matrix, out SceneTrs components)
+    internal static bool TryExactComponents(Matrix4x4 matrix, out SceneTrs components)
     {
         components = default;
         if (!ModelTransformDecomposition.TryDecomposeFiniteAffine(matrix, out var scale, out var rotation,
