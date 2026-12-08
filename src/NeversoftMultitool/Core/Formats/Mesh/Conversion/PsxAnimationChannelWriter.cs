@@ -130,23 +130,15 @@ internal static class PsxAnimationChannelWriter
 
         var fps = PsxClipFrames.Rate(options);
 
-        // FLAT supers (no HIER chunk — Apocalypse/THPS1-proto era) are a
-        // decomp-proven exception to hierarchical composition: the renderer
-        // composes EVERY part against the same CSuper base matrix with no
-        // bone-to-bone accumulation — part origin = PoseRot·V0_bind + PoseT
-        // (two chained MVMVAs at 0x8008445c, Apocalypse final; thps2-psx-proto
-        // docs/apocalypse_flat_super_translation.md). In shipped data the
-        // pHierarchy bind vectors are ~zero — bruce's pose T values ARE the
-        // absolute world-unit part origins (numerically verified: T ≈ obj
-        // bind positions). Parent indices are therefore forced flat.
-        //
-        // NOT the fix for the bruce/hawk arm garble: re-routing pose streams
-        // through obj.MeshIndex (pHierarchy.partIndex) was tried and REFUTED
-        // by front-view renders (biceps become shoulder slabs) and by the
-        // distance-coherence metric (22 vs 17 for positional) — with
-        // V0_bind ≈ 0 a consistent mesh+pose pairing is equivalent under
-        // either keying, so positional pairing already matches the engine.
-        // The arm posing defect has a different, still-unknown cause.
+        // FLAT supers (no HIER chunk: Apocalypse, the THPS1 prototype) compose
+        // every part against the same object matrix with no bone-to-bone
+        // accumulation. Apocalypse draws part i as model i with pose record i
+        // through 0x8007F340 -> 0x80084578: v = P*v_model + T, P read as
+        // stored (row-major cells / 4096), T added after the rotation; no bind
+        // vector (0x8008445C only answers game-code position queries). The
+        // arm garble of bruce and hawk was a transposed cell read, fixed in
+        // dbe2c457 and e85fd63a (docs/formats/psx-animation.md). Parent
+        // indices are therefore flat.
         var flatSuperEngine = !psxFile.HasHierarchy;
 
         var animation = clip.Animation;

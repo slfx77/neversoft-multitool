@@ -690,11 +690,13 @@ public sealed class MeshModelParser : IModelParser
         // a figure) come from the shell.bin beside the file, read once for this import and only for a file they can
         // apply to.
         var spiderManShell = PsxSpiderManShell.TryReadFor(request.Source, psxFile, request.CancellationToken);
-        // One still picture of a Spider-Man figure shows the clip it stands in; every other parse keeps the stored pose.
+        // One still picture of a Spider-Man figure shows the clip it stands in, and one of a flat super its first clip
+        // (the engine has no rest layout for it); every other parse keeps the stored pose.
         var stillPose = request.PsxStillPose && defaultClip is null && request.PsxAnimationClips is null &&
                         request.PsxDecodedAnimations is null
             ? PsxSpiderManIdlePose.ReadOptionalClip(request.Source, request.FileName, psxFile, psxData, spiderManShell,
-                request.CancellationToken)
+                  request.CancellationToken) ??
+              PsxFlatSuperPose.ReadOptionalClip(request.Source, psxFile, psxData, request.CancellationToken)
             : null;
         var visibility = PsxVisibilityResolver.Resolve(
             request.Source,

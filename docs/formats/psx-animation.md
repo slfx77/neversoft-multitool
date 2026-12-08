@@ -468,6 +468,109 @@ discs, so the extra speed comes from the code, not the data. The NTSC builds pla
 NMT stores this image's clips as whole frames at that rate, on the same nominal 60 vblanks a second as every
 other build's 30 Hz: 60 x 12071675/16777216, about 43.17 frames a second (`PsxClipFrames.PalClockFramesPerSecond`).
 
+## Flat supers: characters without HIER (Apocalypse, THPS1 1999-1-4 prototype)
+
+Read from `SLUS_003.73` (Apocalypse, 1998-10-13) and `PSX.EXE` (THPS 1999-1-4 prototype) without running
+them (December 8, 2026). All addresses are RAM addresses. Offsets are from the drawn object unless a
+record is named. The two images are byte-identical to `apocalypse_final.exe` and `thps1_proto.exe` in
+the THPS2 prototype decompilation.
+
+**Result.** The game draws every part of a character file that has an animation chunk (0x2A or 0x2C)
+and no HIER chunk on its own: part *i* is file model *i* drawn with pose record *i* of the current
+frame, as
+
+    v_model = P_i · v + T_i        world = R_obj · v_model + objPos
+
+`v` is the stored vertex, `P_i` the record's 3×3 (s16, 4096 = 1.0, element [r][c] at s16 index
+`3r + c`, applied to column vectors and used as stored), `T_i` the s16 triple at record `+0x12`. There
+is no parent chain, no bind vector and no use of the file's object table. In the THPS1 prototype `v`
+and `T_i` are both stored ×16 and both shifted right by 4 before the transform; in Apocalypse neither
+is.
+
+**Apocalypse draw: `0x8007F340`.** Called from the item walk `0x8007EBDC` (at `0x8007EE78`) for items
+with flags `& 2`.
+
+- `0x8007F3A0`–`0x8007F444` build one matrix for the whole character at `sp+0x48`: rotation
+  `R_view · R_obj` (`0x800854F4` on the 3×3 at `+0x144`) and translation `R_view · (objPos − camPos)`,
+  with `objPos = +4/+8/+0xC >> 12`.
+- The pose pointer (`0x8007F458`–`0x8007F4E0`) is the update buffer `*(+0x164)` when flags `& 4`, the
+  lerp buffer `0x800ED760` (`0x8007CECC`) when the clip has a tween value, and otherwise
+  `pAnimFile + entry.offset + frame·numParts·24`, with the frame byte `+0x18`, the clip byte `+0x1A`
+  and `numParts = ppModels[−1]` (`0x8007F438`).
+- The part loop takes `ppModels[i]` (`0x8007F680`), calls `0x80084578` (`0x8007F684`) and moves the
+  pose pointer on by 24 bytes.
+
+**Per-part setup: `0x80084578`.** It loads the character matrix, then the three columns of `P_i` as
+V0–V2 and multiplies: rotation `R_view · R_obj · P_i` (RTV0–2, stored back at
+`0x80084750`–`0x80084760`) and light `L · P_i` (LLV0–2). It loads `T_i` (`lh 0x12/0x14/0x16` at
+`0x80084718`) and runs RT (MVMVA sf=1, cv=TR): translation `R_view · R_obj · T_i + t`. The vertex loop
+`0x80080EF4` feeds each stored vertex to RTPS unchanged.
+
+`0x8008445C` (`base · (P · V0 + T)` with a vector from the record table at region `+0x1C`) is not part
+of drawing. It is reached only through `0x8007CC10` (58 call sites) and `0x8007CD74` (2), which return
+part positions to game code.
+
+**THPS1 prototype draw: `0x80052450`.** Called from `0x80051C10` (at `0x80051E84`). It has the same
+shape: object matrix `+0x15C` (column 0 negated during the draw when `+0x134 & 2`), the sampler
+`0x80011930` or the buffer `*(+0x17C)` when flags `& 4`, and `numParts` = u16 at region `+0x2C`. The
+per-part setup is `0x800581AC`, the THPS2 `M3dAsm_SetSuperTransforms` (289 of 292 words identical); it
+shifts `T_i` right by 4. The vertex loop `0x800543D4` is the THPS2
+`M3dAsm_TransformAndOutcodeSuperVertices` word for word; it shifts each coordinate right by 4. When the
+object origin is nearer than 1000 in view z, `0x80057FAC` and `0x80054608` keep both ×16 and shift the
+results instead.
+
+For 0x2C clips the sampler decompresses the clip once (`0x800114F8`) and then fills each part's record
+on its own: channels 3–5 into `+0x12`, and the 3×3 from channels 0–2 by `0x8005939C`, the THPS2
+`M3dMaths_RotMatrixYXZ` (only its sine table differs). With the table at `0x8008E800` holding
+`{sin, cos}` pairs it gives `Ry · Rx · Rz` for column vectors, which is NMT's YXZ composition.
+
+**Stitches.** Both loaders rewrite a vertex with pad `& 2` to `vx = vy << 3, vy = 0` (Apocalypse
+`0x8007D9C4`–`0x8007D9EC`, THPS1 `0x8005076C`–`0x8005077C`). While the parts are drawn in order, each
+pad `& 1` vertex stores its projected result one 8-byte slot further down a buffer that starts at
+`base + 0x1F38` (Apocalypse, `0x800FFB18`) or `base + 0xC78` (THPS1, `0x800963B4`), and a pad `& 2`
+vertex copies the slot `vx` bytes below the start. The disc value `vy` is therefore the number of the
+source among all pad `& 1` vertices counted part by part. The THPS1 loader also copies the pad bits and
+`vx` to per-vertex normals (`0x800507C4`–`0x8005085C`), so a stitched corner takes its source's lit
+colour; Apocalypse's normal lighting `0x80081794` does not look at the pad bits.
+
+**Tweened 0x2A clips.** `0x8007CF38` lerps all twelve shorts of each record (GPL, sf=1), and the result
+is drawn as it is. An in-between `P` is not a rotation: in `bruce.psx` its shortest column reaches
+0.826 (clip 2, frame 11, part 1), so the game draws that part up to 17% smaller across two axes.
+
+**Rest.** No part matrix comes from anywhere but a clip record or the update buffer built from one.
+The object table's positions, which NMT uses as the bind, are never drawn.
+
+**Light.** Apocalypse has no light per object. A super with flags `& 0x80` is lit by the global light
+matrix `0x800EE6F0` times `R_obj` (`0x8007F52C`), then `P_i` per part, with the colour matrix
+`0x800EE710`, far colour `0x800FFA8C` and back colour `0x800FFA94`. Game code writes them: `0x8007C978`
+(three directions, as rows) and `0x8007C9E4` (three colours, as columns) from `0x80042274`, and the
+object routine `0x8005CF0C`, which also sets the back colour to 64. The THPS1 prototype lights a super
+from the rig its `+0x3C` points to, set to `0x8008AC5C` by the item constructor `0x80033B50`: light
+rows (0, 1, 0), (0, −1, 0), (0, 0, 1); colour rows (1, 0.5625, 0.5), (0.5, 0.8125, 0.5),
+(0.125, 1, 0.5); back colour 0.125.
+
+**Checked on data.** Stitch edges (face edges whose corners different parts draw) keep their length
+under this rule: `bruce.psx` clip 0 frame 0 has a mean change of 3.9 units from the object-table
+layout, and its upper arms reach 25.3 and 30.3 units against 22.0. Reading `P` transposed tears them
+(mean 19.9, edges of 90.5 units), and so does taking pose record `obj[i].meshIndex` for model *i*
+(mean 15.2). `hawk.psx` (0x2C) and `rasta_fe.psx` (0x2A) give the same picture.
+
+**Not established.**
+
+- Which clip and frame a character shows before game code starts one. The Apocalypse super
+  constructor `0x80062F64` does not write `+0x18` or `+0x1A`.
+- Which light values Apocalypse holds while a given character is drawn, and which characters are
+  created with flags `0x80`.
+- Which normal an Apocalypse polygon reads its lit colour by at a stitched corner (`0x800817FC` was
+  not read for this).
+
+NMT draws these characters natively (December 8, 2026): the character routes no longer require HIER, every
+flat super takes the character assembly with positional part order, and a still picture shows the first
+frame of the first clip, since the game has no rest layout. Which clip the game shows first is not read.
+Not drawn as the game draws it yet: the shrink on in-between frames of tweened 0x2A clips (down to 0.826 of a
+part's length in bruce clip 2), which needs matrix keys the model document does not have.
+
+
 ## Confirmed: scales
 
 - **Rotation**: PSY-Q angle units, low 12 bits = 360°. The decompiled

@@ -80,8 +80,10 @@ internal static class PsxMeshSemantics
         // (as do count-mismatched files, where positional cannot apply).
         // HIER counts only for supers: level files carry HIER chunks for
         // their placed animated objects and are not part-ordered characters.
+        // A flat super pairs pose record i with model i whether or not it has stitches (Apocalypse 0x8007F680,
+        // THPS1 prototype 0x80052450).
         return psxFile is { HasHierarchy: true, IsSuperModel: true } ||
-               (psxFile.HasStitchedReferences &&
+               ((psxFile.HasStitchedReferences || psxFile is { HasHierarchy: false, IsSuperModel: true }) &&
                 psxFile.Objects.Count == psxFile.Meshes.Count);
     }
 

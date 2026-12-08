@@ -236,7 +236,7 @@ public sealed class PsxCharacterSceneAdapterTests(TestPaths paths)
         var document = Parse(SpiderMan, "goldfish", out var path);
         Assert.False(PsxCharacterSceneAdapter.TryAdaptRest(document, path, Path.GetFileName(path), out _, out var reason,
             TestContext.Current.CancellationToken));
-        Assert.Contains("one hierarchy of parts", reason, StringComparison.Ordinal);
+        Assert.Contains("one skeleton", reason, StringComparison.Ordinal);
     }
 
     private NmtModelDocument Parse(string build, string stem, out string path)

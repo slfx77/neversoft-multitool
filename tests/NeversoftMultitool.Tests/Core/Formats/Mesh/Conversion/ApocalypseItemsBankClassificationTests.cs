@@ -70,7 +70,7 @@ public sealed class ApocalypseItemsBankClassificationTests(TestPaths paths)
     /// <param name="feature">A source feature requiring compatibility presentation.</param>
     /// <param name="reasonFragment">The corresponding native admission refusal.</param>
     [Theory]
-    [InlineData("animated", "animations")]
+    [InlineData("animated", "Animated")]
     [InlineData("stitched", "Stitched")]
     [InlineData("lit-mesh", "lighting")]
     [InlineData("material", "neutral-white")]
