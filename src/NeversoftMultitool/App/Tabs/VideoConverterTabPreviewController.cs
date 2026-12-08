@@ -4,7 +4,6 @@ using System.Text;
 using System.Text.Json;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
-using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Media;
@@ -184,45 +183,41 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
         return staged;
     }
 
-    /// <summary>Accepts the latest selection and acquires its source lease before any asynchronous work.</summary>
-    /// <param name="entry">The selected occurrence; archive entries require their actual snapshot.</param>
+    /// <summary>Accepts the latest selection with the source lease its caller acquired before any await.</summary>
+    /// <param name="entry">The selected occurrence, readable while <paramref name="lease" /> is held.</param>
     /// <param name="ffmpegAvailable">The captured fallback capability.</param>
-    /// <param name="snapshot">The source owner, or null for standalone loose-file previews.</param>
+    /// <param name="lease">The occurrence's source lease, transferred on entry; it outlives the playback.</param>
+    /// <param name="reference">The occurrence's exact source identity, or null when its source gives none.</param>
+    /// <param name="lifetime">Live while the selection is shown; canceled by a newer one, a clear, the source.</param>
     /// <returns>The entire preparation and cleanup task, including direct STR and VID1 creation.</returns>
-    public Task ShowPreviewAsync(SfdFileEntry entry, bool ffmpegAvailable, BrowserSnapshot? snapshot = null)
+    public Task ShowPreviewAsync(SfdFileEntry entry, bool ffmpegAvailable, MediaInputLease lease,
+        AssetReference? reference, CancellationToken lifetime)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        if (_disposed)
+        ArgumentNullException.ThrowIfNull(lease);
+        var sourceOwner = new MediaInputOwner(lease);
+        if (_disposed || lifetime.IsCancellationRequested)
         {
-            return Task.CompletedTask;
-        }
-        MediaInputLease lease;
-        try { lease = VideoSourceRetention.Acquire([entry], snapshot); }
-        catch (OperationCanceledException) when (snapshot?.CancellationToken.IsCancellationRequested == true)
-        {
-            return Task.CompletedTask;
-        }
-        catch (InvalidOperationException)
-        {
-            // A queued selection from a retired source cannot replace the current preview.
-            return Task.CompletedTask;
+            // A queued selection of a retired surface or source cannot replace the current preview.
+            return sourceOwner.DisposeAsync().AsTask();
         }
         long? autoplay = _view.VideoPlayer.IsPresentationActive ? _view.VideoPlayer.PresentationVersion : null;
         var generation = checked(++_previewGeneration);
-        var sourceOwner = new MediaInputOwner(lease);
-        return RunPreviewAsync(entry, ffmpegAvailable, snapshot, sourceOwner, autoplay, generation);
+        return RunPreviewAsync(entry, ffmpegAvailable, reference, lifetime, sourceOwner, autoplay, generation);
     }
 
     /// <summary>Transfers the original source to Shared's serial preparation while native playback retains independent leases.</summary>
     /// <param name="entry">The accepted occurrence.</param><param name="ffmpegAvailable">The fallback capability.</param>
-    /// <param name="snapshot">The matching source.</param><param name="sourceOwner">The synchronously acquired source owner.</param>
+    /// <param name="reference">The exact occurrence identity, or null.</param>
+    /// <param name="lifetime">The selection's lifetime.</param>
+    /// <param name="sourceOwner">The synchronously acquired source owner.</param>
     /// <param name="autoplay">The original pane activation, never refreshed after an await.</param>
     /// <param name="generation">The preview presentation identity, independent of Shared request ownership.</param>
     /// <returns>Completion after materialization/conversion and source release.</returns>
-    private async Task RunPreviewAsync(SfdFileEntry entry, bool ffmpegAvailable, BrowserSnapshot? snapshot,
-        MediaInputOwner sourceOwner, long? autoplay, long generation)
+    private async Task RunPreviewAsync(SfdFileEntry entry, bool ffmpegAvailable, AssetReference? reference,
+        CancellationToken lifetime, MediaInputOwner sourceOwner, long? autoplay, long generation)
     {
-        var token = snapshot?.CancellationToken ?? CancellationToken.None;
+        var token = lifetime;
         var transferred = false;
         try
         {
@@ -243,8 +238,6 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
                     await _playbackRetirement;
                     selectionToken.ThrowIfCancellationRequested();
                     if (!IsCurrentPreview(generation, selectionToken)) { return; }
-                    var reference = snapshot is null ? null
-                        : VideoPosterReference.TryCreate(snapshot.Source, entry.Source, entry.RelativePath, entry.CartridgeOwner);
                     await PreparePreviewAsync(entry, ffmpegAvailable, sourceOwner, reference, autoplay, generation, selectionToken);
                 }
                 catch (OperationCanceledException) when (selectionToken.IsCancellationRequested)
@@ -252,7 +245,7 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
                     // Retired selection work cannot publish a replacement preview error.
                 }
                 catch (Exception exception) { ShowCurrentPreviewError(generation, "VideoPreview.Error", selectionToken, exception.Message); }
-            }, sourceOwner, snapshot?.CancellationToken ?? CancellationToken.None);
+            }, sourceOwner, lifetime);
             transferred = true;
             await preparation;
         }
@@ -439,7 +432,7 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
             Directory.CreateDirectory(scratchDir);
             try
             {
-                var result = VideoConverterTabOperations.ConvertFile(
+                var result = VideoConversionOperation.ConvertFile(
                     previewPath,
                     scratchDir,
                     cancellationToken: token,

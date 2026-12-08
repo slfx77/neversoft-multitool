@@ -4,19 +4,20 @@ using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Browse;
+using NeversoftMultitool.Core.Formats.Video;
 using Slfx77.Multitool.WinUI.Workflows;
 
 namespace NeversoftMultitool;
 
 /// <summary>
 ///     The Extraction settings rail page of Explore &gt; Assets: the Textures section
-///     (<see cref="TexturesExtractionSection" />), the Bitmaps section, the output folder, Extract and Cancel, and the
-///     export's progress. The output folder follows the opened source's folder, as the Textures and Bitmaps views' did,
-///     until the person types or picks one. Extract is BMT's Start (AssetBrowserTab.xaml:847): it exports the checked
-///     texture files (<see cref="FilesChecks.CaptureTextureFiles" />) through <see cref="FilesTextureExtraction" />, then
-///     converts the checked bitmap files (<see cref="FilesChecks.CaptureBitmapFiles" />) through
-///     <see cref="FilesBitmapExtraction" />. The bottom strip's Extract selected, which opens this page, is enabled with
-///     it, as BMT's extraction pane enables both.
+///     (<see cref="TexturesExtractionSection" />), the Bitmaps and Video sections, the output folder, Extract and
+///     Cancel, and the export's progress. The output folder follows the opened source's folder, as the media views'
+///     did, until the person types or picks one. Extract is BMT's Start (AssetBrowserTab.xaml:847): it exports the
+///     checked texture files (<see cref="FilesChecks.CaptureTextureFiles" />) through
+///     <see cref="FilesTextureExtraction" />, then converts the checked bitmap files through
+///     <see cref="FilesBitmapExtraction" /> and the checked video files through <see cref="FilesVideoExtraction" />.
+///     The bottom strip's Extract selected, which opens this page, is enabled with it, as BMT's pane enables both.
 /// </summary>
 /// <remarks>Use on the UI thread.</remarks>
 public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
@@ -24,6 +25,7 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
     private readonly FilesBitmapExtraction _bitmapJob;
     private readonly FilesTextureExtraction _job;
     private readonly TexturesExtractionSection _textures;
+    private readonly FilesVideoExtraction _videoJob;
     private FilesBitmapRows? _bitmapRows;
     private FilesGalleryChecks? _checks;
     private bool _disposed;
@@ -45,6 +47,8 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
         _textures = new TexturesExtractionSection(CreateSubdirectories, IncludeDds, IncludeMipAtlas);
         _job = new FilesTextureExtraction(ExtractionProgress, ExtractionStatus, UpdateCommands);
         _bitmapJob = new FilesBitmapExtraction(ExtractionProgress, ExtractionStatus, UpdateCommands);
+        _videoJob = new FilesVideoExtraction(ExtractionProgress, ExtractionStatus, UpdateCommands);
+        FfmpegNotice.IsOpen = SfdConverter.FindFfmpeg() is null;
         OutputFolder.PathChanged += OnOutputPathChanged;
         OutputFolder.BrowseRequested += OnOutputBrowseRequested;
         ExtractButton.Click += OnExtractClick;
@@ -94,6 +98,9 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
         OutputFolder.Initialize(status.Localization, "Files.Extraction.Output");
         _job.Initialize(status.Localization);
         _bitmapJob.Initialize(status.Localization);
+        _videoJob.Initialize(status.Localization);
+        status.Localization.Bind(FfmpegNotice, InfoBar.TitleProperty, "Files.Extraction.Video.FfmpegMissing.Title");
+        status.Localization.Bind(FfmpegNotice, InfoBar.MessageProperty, "Files.Extraction.Video.FfmpegMissing.Message");
     }
 
     /// <summary>A source is listed: Extract is offered, and the output folder follows the source's folder unless chosen.</summary>
@@ -124,9 +131,9 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
 
     /// <summary>
     ///     The source is being replaced: an archive listing before an export stops and Extract waits for the next
-    ///     source; a running export continues unseen, and a bitmap conversion still waiting behind it runs unseen too.
+    ///     source; a running export continues unseen, and a conversion still waiting behind it runs unseen too.
     /// </summary>
-    /// <returns>Completion after the progress is cleared and failed texture and bitmap inputs were retried.</returns>
+    /// <returns>Completion after the progress is cleared and failed texture, bitmap and video inputs retried.</returns>
     internal async Task ResetAsync()
     {
         if (_disposed)
@@ -141,7 +148,8 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
         UpdateCommands();
         var textures = _job.ResetAsync();
         var bitmaps = _bitmapJob.ResetAsync();
-        await Task.WhenAll(textures, bitmaps);
+        var videos = _videoJob.ResetAsync();
+        await Task.WhenAll(textures, bitmaps, videos);
     }
 
     /// <summary>Stops following the controls and an archive listing, then cancels and drains running exports.</summary>
@@ -171,7 +179,8 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
 
         var textures = _job.DisposeAsync().AsTask();
         var bitmaps = _bitmapJob.DisposeAsync().AsTask();
-        await Task.WhenAll(textures, bitmaps);
+        var videos = _videoJob.DisposeAsync().AsTask();
+        await Task.WhenAll(textures, bitmaps, videos);
     }
 
     /// <summary>Stops the archive listing before an export, if one runs; that Extract ends without exporting.</summary>
@@ -179,12 +188,12 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
 
     /// <summary>
     ///     Offers Extract selected while something exportable is checked and no Extract runs (its archive listing, its
-    ///     texture export or its bitmap conversion), Extract then too once there is an output folder, and Cancel while
-    ///     one runs.
+    ///     texture export or its bitmap or video conversion), Extract then too once there is an output folder, and
+    ///     Cancel while one runs.
     /// </summary>
     private void UpdateCommands()
     {
-        var busy = _run is not null || _job.IsBusy || _bitmapJob.IsBusy || _listing is not null;
+        var busy = _run is not null || _job.IsBusy || _bitmapJob.IsBusy || _videoJob.IsBusy || _listing is not null;
         var ready = !_disposed && _hasSource && !busy && _checks?.CheckedCount > 0;
         ExtractButton.IsEnabled = ready && !string.IsNullOrWhiteSpace(OutputFolder.Path);
         CancelButton.IsEnabled = !_disposed && busy;
@@ -254,24 +263,26 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
     }
 
     /// <summary>
-    ///     Exports the checked texture files and converts the checked bitmap files, as BMT's Start exports the checked
-    ///     assets. The archives under the checks that the Textures view's scan read are listed first (those nested in a
-    ///     checked archive, and checked DS carts in the opened folder), and their entries take their archive's check;
-    ///     then each checked texture file, and the container of each checked texture, is exported once, in tree order,
-    ///     and after that each checked bitmap file is converted to PNG. The bitmap files' leases are taken here, so a
-    ///     source change during the texture export does not drop the conversion waiting behind it, which then runs
-    ///     without showing on the new source's page; Cancel during the textures stops the bitmaps too. A refused
-    ///     Extract says why on the page as well as in the window status.
+    ///     Exports the checked texture files and converts the checked bitmap and video files, as BMT's Start exports
+    ///     the checked assets. The archives under the checks that the Textures view's scan read are listed first
+    ///     (nested in a checked archive, and checked DS carts in the opened folder), and their entries take their
+    ///     archive's check; then each checked texture file, and the container of each checked texture, is exported
+    ///     once, in tree order; then each checked bitmap file is converted to PNG, and each checked video file to MP4
+    ///     (with ffmpeg, as in the Video view). The bitmap and video leases are taken here, so a source change during
+    ///     an earlier part does not drop the conversions behind it, which then run without showing on the new source's
+    ///     page; Cancel stops the running part and those after it. A refused Extract says why on the page and in the
+    ///     window status.
     /// </summary>
     /// <param name="sender">Extract.</param>
     /// <param name="args">Unused.</param>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope",
-        Justification = "The bitmap conversion takes the lease set and releases it, also when refused; otherwise the finally block releases it.")]
+        Justification = "A conversion takes its leases and releases them, also when refused; else finally does.")]
     private async void OnExtractClick(object sender, RoutedEventArgs args)
     {
-        if (_disposed || _run is not null || _job.IsBusy || _bitmapJob.IsBusy || _listing is not null ||
-            _paneStatus is not { } status || _rows is not { } rows || _bitmapRows is not { } bitmapRows ||
-            _checks?.Current is not { } target || !OutputFolder.TryCapturePath(out var output) || output is null)
+        if (_disposed || _run is not null || _job.IsBusy || _bitmapJob.IsBusy || _videoJob.IsBusy ||
+            _listing is not null || _paneStatus is not { } status || _rows is not { } rows ||
+            _bitmapRows is not { } bitmapRows || _checks?.Current is not { } target ||
+            !OutputFolder.TryCapturePath(out var output) || output is null)
         {
             return;
         }
@@ -281,6 +292,7 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
         _run = run;
         UpdateCommands();
         BrowseLeaseSet? bitmapLeases = null;
+        BrowseLeaseSet? videoLeases = null;
         try
         {
             if (!await ListArchivesAsync(target.Tree, target.Checks.CheckedBranches()) || _disposed ||
@@ -296,9 +308,10 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
             var textures = FilesTextureExport.Plan(rows, now.Tree, now.Checks.CaptureTextureFiles(), output,
                 _textures.Capture());
             var bitmaps = FilesBitmapExport.Capture(bitmapRows, now.Tree, now.Checks.CaptureBitmapFiles(), output);
-            if (textures is null && bitmaps is null)
+            var videos = FilesVideoExport.Capture(now.Tree, now.Checks.CaptureVideoFiles(), output);
+            if (textures is null && bitmaps is null && videos is null)
             {
-                Report(status, "Files.Extract.NothingChecked");
+                Report(status, epoch, "Files.Extract.NothingChecked");
                 return;
             }
 
@@ -310,6 +323,16 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
                 {
                     // A scope the tree no longer holds: the source is closing, and the bitmaps are not read.
                     bitmaps = null;
+                }
+            }
+
+            if (videos is { } plannedVideos)
+            {
+                var held = new BrowseLeaseSet();
+                videoLeases = held;
+                if (!plannedVideos.Files.All(file => held.Hold(file, plannedVideos.Tree)))
+                {
+                    videos = null;
                 }
             }
 
@@ -325,15 +348,21 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
                 bitmapLeases = null;
                 await _bitmapJob.RunAsync(bitmaps, leases, status, () => epoch == _sourceEpoch);
             }
+
+            if (videos is not null && videoLeases is { } heldVideos && !_disposed && !run.IsCancellationRequested)
+            {
+                // The conversion takes the leases; without ffmpeg, or with no file its gates admit, it says why not.
+                videoLeases = null;
+                if (await _videoJob.RunAsync(videos, heldVideos, status, () => epoch == _sourceEpoch) is { } refusal)
+                {
+                    Report(status, epoch, refusal);
+                }
+            }
         }
         catch (Exception error)
         {
             Trace.TraceError("Extraction failed: {0}", error);
-            status.SetStatusResource("Files.Extract.Failed", error.Message);
-            if (epoch == _sourceEpoch)
-            {
-                _job.ShowMessage("Files.Extract.Failed", error.Message);
-            }
+            Report(status, epoch, "Files.Extract.Failed", error.Message);
         }
         finally
         {
@@ -348,10 +377,11 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
             }
 
             await ReleaseAsync(bitmapLeases);
+            await ReleaseAsync(videoLeases);
         }
     }
 
-    /// <summary>Releases bitmap leases an Extract took but did not hand to a conversion; a failure is traced.</summary>
+    /// <summary>Releases leases an Extract took but did not hand to a conversion; a failure is traced.</summary>
     /// <param name="leases">The leases, or null.</param>
     /// <returns>Completion after the release.</returns>
     private static async Task ReleaseAsync(BrowseLeaseSet? leases)
@@ -367,7 +397,7 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
         }
         catch (Exception error)
         {
-            Trace.TraceError("Bitmap leases of a stopped Extract could not be released: {0}", error);
+            Trace.TraceError("Leases of a stopped Extract could not be released: {0}", error);
         }
     }
 
@@ -417,19 +447,23 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Writes a message to the window status and shows it on the page.</summary>
+    /// <summary>Writes a message to the window status and, while its source is still open, on the page.</summary>
     /// <param name="status">The pane's status service.</param>
+    /// <param name="epoch">The <see cref="_sourceEpoch" /> of the source the message is about.</param>
     /// <param name="key">The catalog key.</param>
     /// <param name="arguments">The message's values.</param>
-    private void Report(ScopedWindowWorkflowServices status, string key, params object?[] arguments)
+    private void Report(ScopedWindowWorkflowServices status, long epoch, string key, params object?[] arguments)
     {
         status.SetStatusResource(key, arguments);
-        _job.ShowMessage(key, arguments);
+        if (epoch == _sourceEpoch)
+        {
+            _job.ShowMessage(key, arguments);
+        }
     }
 
     /// <summary>
-    ///     Stops the archive listing before an export, or asks the running export to stop; either way a bitmap
-    ///     conversion still waiting behind the textures does not start.
+    ///     Stops the archive listing before an export, or asks the running export or conversion to stop; either way a
+    ///     conversion still waiting behind it does not start.
     /// </summary>
     /// <param name="sender">Cancel.</param>
     /// <param name="args">Unused.</param>
@@ -448,13 +482,18 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
                 _bitmapJob.Cancel();
             }
 
+            if (_videoJob.IsBusy)
+            {
+                _videoJob.Cancel();
+            }
+
             return;
         }
 
         StopListing();
         if (_paneStatus is { } status)
         {
-            Report(status, "Files.Extract.Cancelled");
+            Report(status, _sourceEpoch, "Files.Extract.Cancelled");
         }
     }
 }

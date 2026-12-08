@@ -69,7 +69,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         Localization = new LocalizationController(DisplayLanguage);
         InitializeComponent();
         _workflowStatus = new WorkflowStatusController(
-            ["Files", "MeshConverter", "AudioConverter", "VideoConverter", "Levels",
+            ["Files", "MeshConverter", "AudioConverter", "Levels",
                 "ScriptDecompiler", "Archives", "Unpack", "HashReviewer"],
             DispatchStatus, PresentStatus, () => _windowLifetime?.IsClosing == true);
         _windowProgress = new WindowProgressController(action => DispatcherQueue.TryEnqueue(() => action()),
@@ -93,7 +93,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         var filesServices = CreateWorkflowServices("Files");
         FilesTabContent.ConfigureStatus(filesServices);
         AudioConverterTabContent.ConfigureStatus(CreateWorkflowServices("AudioConverter"));
-        VideoConverterTabContent.ConfigureStatus(CreateWorkflowServices("VideoConverter"));
         ScriptDecompilerTabContent.ConfigureStatus(CreateWorkflowServices("ScriptDecompiler"));
         var modelServices = CreateWorkflowServices("MeshConverter");
         var levelServices = CreateWorkflowServices("Levels");
@@ -162,9 +161,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
         AudioConverterTabContent.ConfigureMediaDecoders(_mediaDecoders);
         AudioConverterTabContent.ConfigureThumbnailCache(_thumbnailCache);
-        VideoConverterTabContent.ConfigureMediaDecoders(_mediaDecoders);
+        FilesTabContent.Video.ConfigureMediaDecoders(_mediaDecoders);
         FilesTabContent.ConfigureThumbnailCache(_thumbnailCache);
-        VideoConverterTabContent.ConfigureThumbnailCache(_thumbnailCache);
         _exploreWorkspace = new ExploreWorkspace(this, NativeContentGrid, _thumbnailCache, new Dictionary<string, ExploreView>
         {
             ["Files"] = new(FilesTabContent, FilesTabContent.LoadExploreFolderAsync,
@@ -175,10 +173,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                 AudioConverterTabContent.LoadExploreArchiveAsync, AudioConverterTabContent.ResetExploreAsync,
                 AudioConverterTabContent.LoadExploreFolderAsync, AudioConverterTabContent.LoadExploreArchiveAsync)
                 { BindStatus = AudioConverterTabContent.ConfigureStatus, BindSourceActions = AudioConverterTabContent.ConfigureSourceActions },
-            ["VideoConverter"] = new(VideoConverterTabContent, VideoConverterTabContent.LoadExploreFolderAsync,
-                VideoConverterTabContent.LoadExploreArchiveAsync, VideoConverterTabContent.ResetExploreAsync,
-                VideoConverterTabContent.LoadExploreFolderAsync, VideoConverterTabContent.LoadExploreArchiveAsync)
-                { BindStatus = VideoConverterTabContent.ConfigureStatus, BindSourceActions = VideoConverterTabContent.ConfigureSourceActions },
             ["MeshConverter"] = new(MeshConverterTabContent, MeshConverterTabContent.LoadExploreFolderAsync,
                 MeshConverterTabContent.LoadExploreArchiveAsync, MeshConverterTabContent.ResetExploreAsync,
                 MeshConverterTabContent.LoadExploreFolderAsync, MeshConverterTabContent.LoadExploreArchiveAsync, BindSource: MeshConverterTabContent.BindPreviewSource)
@@ -258,7 +252,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         catch (Exception exception) { failures.Add(exception); }
         var shellDisposal = _shellActions.DisposeAsync();
         var workspaceDisposal = _exploreWorkspace?.DisposeAsync() ?? ValueTask.CompletedTask;
-        var videoDisposal = VideoConverterTabContent.DisposeAsync();
         var filesDisposal = FilesTabContent.DisposeAsync();
         var audioDisposal = AudioConverterTabContent.DisposeAsync();
         var scriptDisposal = ScriptDecompilerTabContent.DisposeAsync();
@@ -268,14 +261,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         var scanDisposal = _meshScan?.DisposeAsync() ?? ValueTask.CompletedTask;
         var modelDisposal = MeshConverterTabContent.DisposeAsync();
         var levelDisposal = LevelsTabContent.DisposeAsync();
-        try
-        {
-            await videoDisposal;
-        }
-        catch (Exception exception)
-        {
-            failures.Add(exception);
-        }
         try
         {
             await audioDisposal;

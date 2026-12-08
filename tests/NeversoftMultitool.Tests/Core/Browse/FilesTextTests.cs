@@ -57,7 +57,15 @@ public sealed class FilesTextTests
         "Explore.Bitmaps", "Files.Extraction.Bitmaps.Help", "BitmapBrowser.Converting",
         "Status.BitmapConversionFailed", "Status.BitmapConversionCompleted", "Status.BitmapConversionCancelled",
         "Files.Extract.CheckedFilesHelp", "Files.Extract.NothingChecked", "Files.Extract.Failed",
-        "Files.Extract.Cancelled"
+        "Files.Extract.Cancelled",
+        // Step N4b: the video surface, the Video section with its ffmpeg notice, and the video conversion.
+        "Explore.Video", "UI.ConvertSFDPSSBIKTGRSMOVID1VidAndSTRPS1MDECVideoFilesToMP4",
+        "Files.Extraction.Video.FfmpegMissing.Title", "Files.Extraction.Video.FfmpegMissing.Message",
+        "Files.Preview.Video.Zoom", "UI.ZoomToFit", "UI.ClickOnAnEntryToPreview", "VideoPreview.Metadata",
+        "VideoBrowser.ValueUnknown", "VideoPreview.Error", "VideoPreview.PreparationFailed",
+        "VideoPreview.FfmpegRequired", "VideoPreview.ConversionFailed", "VideoPreview.SourceRetirementFailed",
+        "Progress.VideoConverting", "Status.VideoConversionFailed", "Status.VideoConversionCanceled",
+        "Status.VideoConversionCompleted", "Files.Extract.NoVideos"
     ];
 
     private static readonly IStringCatalog English = ExploreStrings.Create(CultureInfo.GetCultureInfo("en-US"));
@@ -165,6 +173,11 @@ public sealed class FilesTextTests
         Assert.Equal("Processed 3 file(s), 1 failed, in 0.50s",
             English.Format("Status.BitmapConversionCompleted", 3, 1, 0.5));
         Assert.Equal("Extraction failed: disk full", English.Format("Files.Extract.Failed", "disk full"));
+        Assert.Equal("Converted 2/3 files in 0.50s", English.Format("Status.VideoConversionCompleted", 2, 3, 0.5));
+        Assert.Equal("320x240 | 0:42 | 1.2 MB", English.Format("VideoPreview.Metadata", "320x240", "0:42", "1.2 MB"));
+        Assert.Equal("The checked files hold no texture, bitmap or video files to extract.",
+            English.GetString("Files.Extract.NothingChecked"));
+        Assert.Equal("The checked video files hold no video to convert.", English.GetString("Files.Extract.NoVideos"));
     }
 
     /// <summary>Opening an archive names it, then the nested archive being opened; a failed open says why.</summary>

@@ -14,10 +14,10 @@ namespace NeversoftMultitool;
 /// <summary>
 ///     Explore &gt; Assets on BMT's columns (Shared AssetBrowserLayout): the source's tree with Up one level
 ///     (<see cref="FilesTreeColumn" />); the gallery with search, type filter, list and thumbnail modes and Include
-///     subfolders; the preview with the picture and 3D surfaces, Contents, and Details and Display in a Properties
-///     expander; the Render and Extraction pages (<see cref="FilesViewer" />, <see cref="FilesExtractionPane" />); and
-///     BMT's checks and bottom strip (<see cref="FilesGalleryChecks" />). A PSX or an archive opens to its entries in
-///     the tree and the gallery; a PSX tile is its model's isometric picture. The collaborators do the work.
+///     subfolders; the preview with the picture, player and 3D surfaces, Contents, and Details and Display in a
+///     Properties expander; the Render and Extraction pages (<see cref="FilesViewer" />,
+///     <see cref="FilesExtractionPane" />); and BMT's checks and bottom strip (<see cref="FilesGalleryChecks" />).
+///     A PSX or an archive opens to its entries in the tree and the gallery; a PSX tile is its model's picture.
 /// </summary>
 public sealed partial class FilesTab : UserControl, IAsyncDisposable
 {
@@ -49,7 +49,8 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     public FilesTab()
     {
         InitializeComponent();
-        _classifier = new BrowseClassifier([TextureMemberProvider.NameRule], [new TextureMemberProvider(_textureRows)]);
+        _classifier = new BrowseClassifier([TextureMemberProvider.NameRule, FilesVideoFiles.NameRule],
+            [new TextureMemberProvider(_textureRows)]);
         FilesImage.Configure(_textureRows, _bitmapRows, () => _reports.Current);
         // Lanes in the order a node asks them: a PSX gets its model's isometric picture, its members their textures.
         _thumbnails = new FilesThumbnails(FilesGallery,
@@ -75,6 +76,8 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
             System.Diagnostics.Trace.TraceError("Files thumbnail cache could not be cleared: {0}", error);
         _preview.AddSurface(FilesImage);
         _preview.AddSurface(FilesModel);
+        _preview.AddSurface(FilesVideo);
+        FilesVideo.Configure(_preview.Reroute);
         _viewer = new FilesViewer(this, FilesModel, FilesDisplay, FilesRender,
             new FilesInspector(FilesPanels, FilesDetailsPanelItem, FilesDisplayPanelItem, FilesDetails, FilesDisplay,
                 FilesProperties, FilesPropertiesRow, FilesLayout, FilesRenderPage), _modelRows, _preview.Reroute);
@@ -108,6 +111,9 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
 
     /// <summary>The 3D preview, its tab and its page; MainWindow gives it the window's graphics and retires them through it.</summary>
     internal FilesViewer Viewer => _viewer;
+
+    /// <summary>The video player surface; MainWindow gives it the window's codecs.</summary>
+    internal FilesVideoSurface Video => FilesVideo;
 
     /// <summary>
     ///     Connects the window's language and restores the saved pane widths, collapsed panes, view mode and Include
@@ -440,17 +446,11 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     /// <param name="args">Unused.</param>
     private void FilesCheck_Click(object sender, RoutedEventArgs args) => _checks.ApplyCheck(sender);
 
-    /// <summary>Draws a bitmap's tile again after the preview decoded it at another width.</summary>
+    /// <summary>Draws a bitmap's tile again at its new width; failures reach the thumbnails' Failed event.</summary>
     /// <param name="sender">The picture surface.</param>
     /// <param name="node">The bitmap's node.</param>
-    private void OnBitmapWidthChanged(object? sender, BrowseNode node)
-    {
-        if (!_disposed)
-        {
-            // Failures are reported through the thumbnails' Failed event.
-            _ = _thumbnails.RefreshAsync(node);
-        }
-    }
+    private void OnBitmapWidthChanged(object? sender, BrowseNode node) =>
+        _ = _disposed ? Task.CompletedTask : _thumbnails.RefreshAsync(node);
 
     /// <summary>
     ///     Retires the listing, preview, browser, pictures, tree, navigation and layout; collected failures are rethrown
@@ -482,6 +482,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         UnregisterPropertyChangedCallback(VisibilityProperty, _visibilityCallback);
         await cleanup.RunAsync(() => _preview.DisposeAsync().AsTask());
         cleanup.Run(FilesImage.Dispose);
+        await cleanup.RunAsync(() => FilesVideo.DisposeAsync().AsTask());
         await cleanup.RunAsync(() => FilesThumbnailCache.DisposeAsync().AsTask());
         await cleanup.RunAsync(() => _browser.DisposeAsync().AsTask());
         await cleanup.RunAsync(() => _thumbnails.DisposeAsync().AsTask());
