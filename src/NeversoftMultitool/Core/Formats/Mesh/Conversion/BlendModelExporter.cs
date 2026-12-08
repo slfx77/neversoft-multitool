@@ -45,6 +45,10 @@ public sealed class BlendModelExporter : IModelExporter
         {
             return sharedResult;
         }
+
+        // What the package holds: the same document unless member groups hide content. Choosing it here
+        // refuses an unsupported selection before Blender starts, and the writer's own Select returns it as is.
+        var written = BlendPackageSelection.Select(document);
         var scriptPath = ResolveScriptPath()
                          ?? throw new InvalidOperationException(
                              "Blender export script was not found. Expected BlenderExporter/import_package.py next to the app.");
@@ -55,7 +59,7 @@ public sealed class BlendModelExporter : IModelExporter
         {
             try
             {
-                (_runHelper ?? RunHelper)(helperPath, scriptPath, document, stagedOutputPath, request.CancellationToken);
+                (_runHelper ?? RunHelper)(helperPath, scriptPath, written, stagedOutputPath, request.CancellationToken);
             }
             catch (Exception failure) when (failure.Data[StreamingMediaProcess.RetirementDataKey] is not IAsyncDisposable)
             {
@@ -76,12 +80,12 @@ public sealed class BlendModelExporter : IModelExporter
         return new MeshExportResult
         {
             OutputPaths = [outputPath],
-            Triangles = document.TriangleCount > 0
-                ? document.TriangleCount
-                : document.Meshes.SelectMany(static mesh => mesh.Primitives)
+            Triangles = written.TriangleCount > 0
+                ? written.TriangleCount
+                : written.Meshes.SelectMany(static mesh => mesh.Primitives)
                     .Sum(static primitive => primitive.TriangleCount),
-            MaterialCount = document.Materials.Count,
-            TextureCount = document.Textures.Count
+            MaterialCount = written.Materials.Count,
+            TextureCount = written.Textures.Count
         };
     }
 
