@@ -38,7 +38,7 @@ public sealed class Vid1IndexedConversionTests(TestPaths paths)
         using var actual = new MemoryStream();
         var progress = new List<double>();
 
-        await Vid1VideoConverter.PipeNativeFramesAsync(actual, source, limit, allowEarlyPipeClose: false,
+        await Vid1VideoConverter.PipeNativeFramesAsync(actual, source, limit,
             new VideoConversionProgress(progress.Add), token);
 
         Assert.Equal(expected.ToArray(), actual.ToArray());
@@ -48,7 +48,7 @@ public sealed class Vid1IndexedConversionTests(TestPaths paths)
         Assert.False(input.WasDisposed);
     }
 
-    /// <summary>Encoder arguments retain original geometry, invariant rounded rate, language mapping and exact path argument boundaries.</summary>
+    /// <summary>Encoder arguments preserve each track's extent, geometry, rate, mapping and path boundaries.</summary>
     /// <param name="audioTrackCount">No soundtrack or two separately selectable language tracks.</param>
     [Theory]
     [InlineData(0)]
@@ -71,7 +71,7 @@ public sealed class Vid1IndexedConversionTests(TestPaths paths)
         if (audioTrackCount > 0)
         {
             expected.AddRange(["-c:a", "aac", "-b:a", "192k", "-metadata:s:a:0", "title=Track 1",
-                "-metadata:s:a:1", "title=Track 2", "-shortest"]);
+                "-metadata:s:a:1", "title=Track 2"]);
         }
         else
         {
@@ -117,7 +117,7 @@ public sealed class Vid1IndexedConversionTests(TestPaths paths)
             var source = Vid1VideoStream.Open(input, Path.GetFileName(path), token);
             using var sink = new MemoryStream();
 
-            await Vid1VideoConverter.PipeNativeFramesAsync(sink, source, limit, allowEarlyPipeClose: false,
+            await Vid1VideoConverter.PipeNativeFramesAsync(sink, source, limit,
                 progress: null, cancellationToken: token);
 
             var frameBytes = eager.Width * eager.Height * 3;

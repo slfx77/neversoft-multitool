@@ -500,7 +500,7 @@ public static class Vid1VideoConverter
         CancellationToken cancellationToken, out string error)
     {
         return TryRunNativeEncoder(ffmpegPath, BuildNativeDecodeArguments(file.Header, audioPaths, outputPath),
-            file, inputOwner, allowEarlyPipeClose: true, progress, TimeSpan.FromSeconds(60),
+            file, inputOwner, progress, TimeSpan.FromSeconds(60),
             "native decode failed", cancellationToken, out error);
     }
 
@@ -516,7 +516,7 @@ public static class Vid1VideoConverter
         string framePattern, CancellationToken cancellationToken, out string error)
     {
         return TryRunNativeEncoder(ffmpegPath, BuildNativeFrameExportArguments(file.Header, framePattern),
-            file, inputOwner, allowEarlyPipeClose: false, progress: null, TimeSpan.FromSeconds(120),
+            file, inputOwner, progress: null, TimeSpan.FromSeconds(120),
             "native frame export failed", cancellationToken, out error);
     }
 
@@ -525,7 +525,6 @@ public static class Vid1VideoConverter
     /// <param name="arguments">Literal native encoder options.</param>
     /// <param name="file">The borrowed indexed input.</param>
     /// <param name="inputOwner">The input lease retained through all process callbacks.</param>
-    /// <param name="allowEarlyPipeClose">Whether successful early MP4 completion may close stdin.</param>
     /// <param name="progress">Optional frame-write progress.</param>
     /// <param name="completionGrace">The existing post-production completion deadline.</param>
     /// <param name="failurePrefix">The existing native decode or export failure label.</param>
@@ -533,13 +532,13 @@ public static class Vid1VideoConverter
     /// <param name="error">The result diagnostic for failures whose resources retired.</param>
     /// <returns>True after successful encoding and complete retirement.</returns>
     private static bool TryRunNativeEncoder(string ffmpegPath, IReadOnlyList<string> arguments,
-        Vid1VideoStream file, IAsyncDisposable inputOwner, bool allowEarlyPipeClose, IProgress<double>? progress,
+        Vid1VideoStream file, IAsyncDisposable inputOwner, IProgress<double>? progress,
         TimeSpan completionGrace, string failurePrefix, CancellationToken cancellationToken, out string error)
     {
         error = "";
         try
         {
-            RunNativeEncoderAsync(ffmpegPath, arguments, file, inputOwner, allowEarlyPipeClose, progress,
+            RunNativeEncoderAsync(ffmpegPath, arguments, file, inputOwner, progress,
                 completionGrace, failurePrefix, cancellationToken).GetAwaiter().GetResult();
             cancellationToken.ThrowIfCancellationRequested();
             return true;
@@ -570,14 +569,13 @@ public static class Vid1VideoConverter
     /// <param name="arguments">Literal process arguments.</param>
     /// <param name="file">The indexed source borrowed by the producer until it retires.</param>
     /// <param name="inputOwner">The input lease transferred to the shared process owner.</param>
-    /// <param name="allowEarlyPipeClose">MP4's existing shortest-track pipe policy.</param>
     /// <param name="progress">Optional frame-write progress sink.</param>
     /// <param name="completionGrace">The existing deadline after producer EOF or child exit.</param>
     /// <param name="failurePrefix">The original label for producer failures.</param>
     /// <param name="cancellationToken">Cancels production, output consumption and process completion.</param>
     /// <returns>Completion after the producer, child process, diagnostic/output drains and input lease retire.</returns>
     private static async Task RunNativeEncoderAsync(string ffmpegPath, IReadOnlyList<string> arguments,
-        Vid1VideoStream file, IAsyncDisposable inputOwner, bool allowEarlyPipeClose, IProgress<double>? progress,
+        Vid1VideoStream file, IAsyncDisposable inputOwner, IProgress<double>? progress,
         TimeSpan completionGrace, string failurePrefix, CancellationToken cancellationToken)
     {
         StreamingMediaProcess? encoder = null;
@@ -604,7 +602,7 @@ public static class Vid1VideoConverter
                 {
                     try
                     {
-                        await PipeNativeFramesAsync(stdin, file, frameLimit, allowEarlyPipeClose, progress, token)
+                        await PipeNativeFramesAsync(stdin, file, frameLimit, progress, token)
                             .ConfigureAwait(false);
                     }
                     catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -667,7 +665,7 @@ public static class Vid1VideoConverter
     /// <param name="header">Original coded dimensions and rational frame rate.</param>
     /// <param name="audioPaths">Every successfully extracted language track in original order.</param>
     /// <param name="outputPath">The private staged MP4 destination.</param>
-    /// <returns>The unchanged RGB24, H.264, AAC and stream-mapping options.</returns>
+    /// <returns>Encoder options that preserve the full duration of each mapped stream.</returns>
     internal static IReadOnlyList<string> BuildNativeDecodeArguments(Vid1VideoHeader header,
         IReadOnlyList<string> audioPaths, string outputPath)
     {
@@ -694,7 +692,6 @@ public static class Vid1VideoConverter
                 arguments.AddRange([string.Create(CultureInfo.InvariantCulture, $"-metadata:s:a:{index}"),
                     string.Create(CultureInfo.InvariantCulture, $"title=Track {index + 1}")]);
             }
-            arguments.Add("-shortest");
         }
         else
         {
@@ -730,12 +727,11 @@ public static class Vid1VideoConverter
     /// <param name="stdin">The borrowed encoder pipe, retained and closed by its process owner.</param>
     /// <param name="source">The retained indexed input, read only when the previous presentation frame has been written.</param>
     /// <param name="frameLimit">The existing debug limit, bounded by the complete video census.</param>
-    /// <param name="allowEarlyPipeClose">Preserves MP4's successful early-close policy for the encoder's shortest-track option.</param>
     /// <param name="progress">Receives the original 0.10 to 0.95 progress range after complete frame writes.</param>
     /// <param name="cancellationToken">Cancels source reads, macroblocks and pending pipe writes.</param>
-    /// <returns>Completion after the selected frame range has been written or the permitted encoder pipe closes.</returns>
+    /// <returns>Completion after the selected frame range has been written.</returns>
     internal static async Task PipeNativeFramesAsync(Stream stdin, Vid1VideoStream source, int frameLimit,
-        bool allowEarlyPipeClose, IProgress<double>? progress, CancellationToken cancellationToken = default)
+        IProgress<double>? progress, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(stdin);
         ArgumentNullException.ThrowIfNull(source);
@@ -751,16 +747,7 @@ public static class Vid1VideoConverter
             {
                 break;
             }
-            try
-            {
-                await stdin.WriteAsync(rgbBuffer, cancellationToken).ConfigureAwait(false);
-            }
-            catch (IOException) when (allowEarlyPipeClose)
-            {
-                // Only the sink's broken pipe is tolerated; source and codec failures remain conversion failures.
-                cancellationToken.ThrowIfCancellationRequested();
-                break;
-            }
+            await stdin.WriteAsync(rgbBuffer, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             progress?.Report(0.10 + 0.85 * (index + 1) / frameLimit);
         }

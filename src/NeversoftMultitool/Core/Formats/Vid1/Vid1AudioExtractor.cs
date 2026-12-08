@@ -18,7 +18,7 @@ public static class Vid1AudioExtractor
     private const int HeadChildOffset = 0x0C;
     private const int FrameHeaderSize = 0x20;
     private const int AuddPacketDataOffset = 0x14;
-    private const uint OggCrcPolynomial = 0x04C11DB7;
+    private const uint AuddSampleCountFlag = 8;
 
     public static Vid1AudioProbeResult? Probe(string inputPath, int trackIndex = 0)
     {
@@ -536,11 +536,6 @@ public static class Vid1AudioExtractor
             return false;
         }
 
-        if (!TryReadTrack(inputPath, trackIndex, out var track, out error))
-        {
-            return false;
-        }
-
         var tempRoot = Path.Combine(Path.GetTempPath(), "NeversoftMultitool", "Vid1Audio");
         var tempStem = $"{Guid.NewGuid():N}_{Path.GetFileNameWithoutExtension(inputPath)}";
         var tempOggPath = Path.Combine(tempRoot, tempStem + ".ogg");
@@ -548,9 +543,22 @@ public static class Vid1AudioExtractor
 
         try
         {
+            using var input = File.OpenRead(inputPath);
+            if (!TryScanVid1(input, out var tracks, out error))
+            {
+                return false;
+            }
+
+            if (trackIndex < 0 || trackIndex >= tracks.Count)
+            {
+                error = $"VID1 track {trackIndex} does not exist";
+                return false;
+            }
+
+            var track = tracks[trackIndex];
             Directory.CreateDirectory(tempRoot);
 
-            if (!TryWriteOggStream(track, tempOggPath, out error))
+            if (!TryWriteOggStream(input, track, tempOggPath, out error))
             {
                 return false;
             }
@@ -561,9 +569,16 @@ public static class Vid1AudioExtractor
             }
 
             var pcm = File.ReadAllBytes(tempPcmPath);
-            audio = new Vid1PcmAudio(pcm, track.SampleRate, track.Channels, track.TotalSamples);
+            audio = new Vid1PcmAudio(pcm, track.SampleRate, track.Channels,
+                track.BlockSampleCount ?? track.TotalSamples);
             error = "";
             return true;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
+                                   or ArgumentException or NotSupportedException or OverflowException)
+        {
+            error = ex.Message;
+            return false;
         }
         finally
         {
@@ -656,7 +671,7 @@ public static class Vid1AudioExtractor
             "VID1 Vorbis",
             track.SampleRate,
             track.Channels,
-            track.TotalSamples,
+            track.BlockSampleCount ?? track.TotalSamples,
             track.TrackIndex,
             trackCount);
     }
@@ -715,38 +730,6 @@ public static class Vid1AudioExtractor
 
         headerBytes = AlignToNextByte(bitOffset) / 8;
         return true;
-    }
-
-    /// <summary>Reads a single audio track, also reporting the total track count found in the file.</summary>
-    private static bool TryReadTrack(
-        string inputPath,
-        int trackIndex,
-        out Vid1AudioTrack track,
-        out string error,
-        out int trackCount)
-    {
-        track = null!;
-        trackCount = 0;
-
-        if (!TryReadTracks(inputPath, out var tracks, out error))
-        {
-            return false;
-        }
-
-        trackCount = tracks.Count;
-        if (trackIndex < 0 || trackIndex >= tracks.Count)
-        {
-            error = $"VID1 track {trackIndex} does not exist";
-            return false;
-        }
-
-        track = tracks[trackIndex];
-        return true;
-    }
-
-    private static bool TryReadTrack(string inputPath, int trackIndex, out Vid1AudioTrack track, out string error)
-    {
-        return TryReadTrack(inputPath, trackIndex, out track, out error, out _);
     }
 
     internal static bool TryReadTracks(string inputPath, out IReadOnlyList<Vid1AudioTrack> tracks, out string error)
@@ -813,9 +796,11 @@ public static class Vid1AudioExtractor
     /// <param name="error">The existing parser diagnostic on failure.</param>
     /// <param name="consumePacket">Optional synchronous consumer of an original track index and exact payload range.</param>
     /// <param name="cancellationToken">Cancels between bounded chunk, header and packet reads.</param>
+    /// <param name="completeBlock">Optional consumer of the original sample count after a nonempty block.</param>
     /// <returns>Whether every original track has complete packet framing and at least one packet.</returns>
     private static bool TryScanVid1(Stream input, out List<Vid1AudioTrack> tracks, out string error,
-        Action<int, long, int>? consumePacket = null, CancellationToken cancellationToken = default)
+        Action<int, long, int>? consumePacket = null, CancellationToken cancellationToken = default,
+        Action<int, int>? completeBlock = null)
     {
         tracks = [];
         cancellationToken.ThrowIfCancellationRequested();
@@ -863,6 +848,7 @@ public static class Vid1AudioExtractor
         }
 
         var packetCounts = new int[trackHeaders.Count];
+        var blockTiming = new Vid1BlockTiming[trackHeaders.Count];
         var scanOffset = headChunk.EndOffset;
 
         while (input.Length - scanOffset >= 8)
@@ -878,8 +864,8 @@ public static class Vid1AudioExtractor
                 return false;
             }
 
-            if (chunk.Tag == "FRAM" && !TryCollectFrameAudioPackets(input, chunk, packetCounts, consumePacket, out error,
-                    cancellationToken))
+            if (chunk.Tag == "FRAM" && !TryCollectFrameAudioPackets(input, chunk, packetCounts, blockTiming,
+                    consumePacket, completeBlock, out error, cancellationToken))
             {
                 return false;
             }
@@ -899,7 +885,11 @@ public static class Vid1AudioExtractor
         }
 
         tracks = trackHeaders
-            .Select(header => header with { AudioPacketCount = packetCounts[header.TrackIndex] })
+            .Select(header => header with
+            {
+                AudioPacketCount = packetCounts[header.TrackIndex],
+                BlockSampleCount = blockTiming[header.TrackIndex].SampleCount
+            })
             .ToList();
         error = "";
         cancellationToken.ThrowIfCancellationRequested();
@@ -958,7 +948,9 @@ public static class Vid1AudioExtractor
         Stream input,
         Vid1Chunk frameChunk,
         int[] packetCounts,
+        Vid1BlockTiming[] blockTiming,
         Action<int, long, int>? consumePacket,
+        Action<int, int>? completeBlock,
         out string error, CancellationToken cancellationToken)
     {
         error = "";
@@ -982,8 +974,8 @@ public static class Vid1AudioExtractor
             if (chunk.Tag == "AUDD")
             {
                 var trackIndex = Math.Min(audioChunkIndex, packetCounts.Length - 1);
-                if (!TryCollectAudioBlockPackets(input, chunk, trackIndex, packetCounts, consumePacket, out error,
-                        cancellationToken))
+                if (!TryCollectAudioBlockPackets(input, chunk, trackIndex, packetCounts, blockTiming,
+                        consumePacket, completeBlock, out error, cancellationToken))
                 {
                     return false;
                 }
@@ -1031,7 +1023,9 @@ public static class Vid1AudioExtractor
         Vid1Chunk auddChunk,
         int trackIndex,
         int[] packetCounts,
+        Vid1BlockTiming[] blockTiming,
         Action<int, long, int>? consumePacket,
+        Action<int, int>? completeBlock,
         out string error, CancellationToken cancellationToken)
     {
         error = "";
@@ -1049,14 +1043,19 @@ public static class Vid1AudioExtractor
         }
 
         var packetDataStart = auddChunk.Offset + AuddPacketDataOffset;
-        var declaredPacketBytes = checked((int)ReadUInt32BigEndian(input, auddChunk.Offset + 0x0C)) - 6;
+        Span<byte> metadata = stackalloc byte[8];
+        ReadAt(input, auddChunk.Offset + 0x0C, metadata);
+        var declaredPacketBytes = checked((int)BinaryPrimitives.ReadUInt32BigEndian(metadata)) - 6;
+        var timing = BinaryPrimitives.ReadUInt32BigEndian(metadata[4..]);
         if (declaredPacketBytes <= 0)
         {
+            blockTiming[trackIndex].Add(timing, lacingCount: 0, completeBlock: true);
             return true;
         }
 
         var packetDataEnd = Math.Min(auddChunk.EndOffset, packetDataStart + declaredPacketBytes);
         var currentOffset = packetDataStart;
+        var lacingCount = 0;
 
         while (currentOffset < packetDataEnd)
         {
@@ -1070,10 +1069,17 @@ public static class Vid1AudioExtractor
             if (packetSize > 0)
             {
                 packetCounts[trackIndex] = checked(packetCounts[trackIndex] + 1);
+                lacingCount = checked(lacingCount + packetSize / 255 + 1);
                 consumePacket?.Invoke(trackIndex, packetOffset, packetSize);
             }
 
             currentOffset = packetOffset + packetSize;
+        }
+
+        blockTiming[trackIndex].Add(timing, lacingCount, packetDataEnd - packetDataStart == declaredPacketBytes);
+        if (lacingCount > 0)
+        {
+            completeBlock?.Invoke(trackIndex, (int)(timing & 0xFFFF));
         }
 
         return true;
@@ -1237,28 +1243,6 @@ public static class Vid1AudioExtractor
         return true;
     }
 
-    private static bool TryWriteOggStream(Vid1AudioTrack track, string outputPath, out string error)
-    {
-        error = "";
-
-        try
-        {
-            using var output = File.Create(outputPath);
-            WriteOggHeaders(output, track);
-            for (var i = 0; i < track.AudioPackets.Count; i++)
-            {
-                WriteOggAudioPacket(output, track, track.AudioPackets[i], i, track.AudioPackets.Count);
-            }
-
-            return true;
-        }
-        catch (Exception ex)
-        {
-            error = ex.Message;
-            return false;
-        }
-    }
-
     /// <summary>Writes one track's scratch Ogg using bounded packet reads from the retained conversion source.</summary>
     /// <param name="input">Borrowed readable seekable source.</param>
     /// <param name="track">Metadata and packet count from a completed validation scan.</param>
@@ -1365,15 +1349,37 @@ public static class Vid1AudioExtractor
         cancellationToken.ThrowIfCancellationRequested();
         WriteOggHeaders(output, track);
         var packetIndex = 0;
+        var blockPackets = track.BlockSampleCount.HasValue ? new List<byte[]>() : null;
+        var granule = 0UL;
+        var sequence = 3u;
+        var serial = GetOggSerial(track.TrackIndex);
         if (!TryScanVid1(input, out _, out error, (index, offset, size) =>
             {
                 if (index == track.TrackIndex)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var packet = ReadPacket(input, offset, size);
-                    WriteOggAudioPacket(output, track, packet, packetIndex++, track.AudioPacketCount);
+                    if (blockPackets is null)
+                    {
+                        WriteOggAudioPacket(output, track, packet, packetIndex, track.AudioPacketCount);
+                    }
+                    else
+                    {
+                        blockPackets.Add(packet);
+                    }
+
+                    packetIndex++;
                 }
-            }, cancellationToken))
+            }, cancellationToken, (index, frames) =>
+            {
+                if (blockPackets is not null && index == track.TrackIndex)
+                {
+                    granule += (uint)frames;
+                    var flags = packetIndex == track.AudioPacketCount ? (byte)0x04 : (byte)0;
+                    Vid1OggPageWriter.Write(output, blockPackets, flags, granule, serial, sequence++);
+                    blockPackets.Clear();
+                }
+            }))
         {
             return false;
         }
@@ -1387,13 +1393,15 @@ public static class Vid1AudioExtractor
     /// <param name="track">The exact selected track.</param>
     private static void WriteOggHeaders(Stream output, Vid1AudioTrack track)
     {
-        var serial = 0x31564944u + (uint)track.TrackIndex;
-        WriteOggPage(output, track.IdPacket, 0x02, 0, serial, 0);
-        WriteOggPage(output, BuildCommentPacket("NeversoftMultitool"), 0, 0, serial, 1);
-        WriteOggPage(output, track.SetupPacket, 0, 0, serial, 2);
+        var serial = GetOggSerial(track.TrackIndex);
+        Vid1OggPageWriter.Write(output, [track.IdPacket], 0x02, 0, serial, 0);
+        Vid1OggPageWriter.Write(output, [BuildCommentPacket("NeversoftMultitool")], 0, 0, serial, 1);
+        Vid1OggPageWriter.Write(output, [track.SetupPacket], 0, 0, serial, 2);
     }
 
-    /// <summary>Preserves existing sequence, EOS and estimated-granule policy for one audio page.</summary>
+    private static uint GetOggSerial(int trackIndex) => 0x31564944u + (uint)trackIndex;
+
+    /// <summary>Retains estimated timing for sources without usable original audio block counts.</summary>
     /// <param name="output">Borrowed page destination.</param>
     /// <param name="track">Original track metadata.</param>
     /// <param name="packet">The sole currently retained audio payload.</param>
@@ -1411,82 +1419,8 @@ public static class Vid1AudioExtractor
                 : (ulong)Math.Max(1, (int)Math.Round((double)track.TotalSamples * (packetIndex + 1) / packetCount));
         }
 
-        WriteOggPage(output, packet, last ? (byte)0x04 : (byte)0, granule,
-            0x31564944u + (uint)track.TrackIndex, (uint)packetIndex + 3);
-    }
-
-    private static void WriteOggPage(
-        Stream output,
-        byte[] packet,
-        byte headerType,
-        ulong granulePosition,
-        uint serialNumber,
-        uint sequenceNumber)
-    {
-        if (packet.Length > 255 * 255)
-        {
-            throw new InvalidDataException("VID1 Vorbis packet is too large for the Ogg page writer");
-        }
-
-        var lacingValues = BuildLacingValues(packet.Length);
-        var header = new byte[27 + lacingValues.Length];
-
-        "OggS"u8.CopyTo(header.AsSpan(0, 4));
-        header[4] = 0;
-        header[5] = headerType;
-        BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(6, 8), granulePosition);
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(14, 4), serialNumber);
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(18, 4), sequenceNumber);
-        header[26] = checked((byte)lacingValues.Length);
-        lacingValues.CopyTo(header.AsSpan(27));
-
-        var crc = ComputeOggCrc(header, packet);
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(22, 4), crc);
-
-        output.Write(header);
-        output.Write(packet);
-    }
-
-    private static byte[] BuildLacingValues(int packetLength)
-    {
-        var fullSegments = packetLength / 255;
-        var remainder = packetLength % 255;
-        var segmentCount = fullSegments + 1;
-        var lacingValues = new byte[segmentCount];
-
-        for (var i = 0; i < fullSegments; i++)
-        {
-            lacingValues[i] = 255;
-        }
-
-        lacingValues[^1] = checked((byte)remainder);
-        return lacingValues;
-    }
-
-    private static uint ComputeOggCrc(ReadOnlySpan<byte> header, ReadOnlySpan<byte> payload)
-    {
-        var crc = 0u;
-        crc = UpdateOggCrc(crc, header[..22]);
-        crc = UpdateOggCrc(crc, [0, 0, 0, 0]);
-        crc = UpdateOggCrc(crc, header[26..]);
-        crc = UpdateOggCrc(crc, payload);
-        return crc;
-    }
-
-    private static uint UpdateOggCrc(uint crc, ReadOnlySpan<byte> bytes)
-    {
-        foreach (var value in bytes)
-        {
-            crc ^= (uint)value << 24;
-            for (var i = 0; i < 8; i++)
-            {
-                crc = (crc & 0x80000000) != 0
-                    ? (crc << 1) ^ OggCrcPolynomial
-                    : crc << 1;
-            }
-        }
-
-        return crc;
+        Vid1OggPageWriter.Write(output, [packet], last ? (byte)0x04 : (byte)0, granule,
+            GetOggSerial(track.TrackIndex), (uint)packetIndex + 3);
     }
 
     private static byte[] BuildCommentPacket(string vendor)
@@ -1849,6 +1783,26 @@ public static class Vid1AudioExtractor
         int Size,
         long EndOffset);
 
+    private struct Vid1BlockTiming
+    {
+        private long _sampleCount;
+        private bool _unavailable;
+
+        internal readonly int? SampleCount =>
+            !_unavailable && _sampleCount is > 0 and <= int.MaxValue ? (int)_sampleCount : null;
+
+        internal void Add(uint timing, int lacingCount, bool completeBlock)
+        {
+            // AUDD stores its PCM frame count beside a flag in the last four header bytes.
+            var samples = timing & 0xFFFF;
+            var validTiming = lacingCount == 0
+                ? timing == 0
+                : (timing >> 16) == AuddSampleCountFlag && samples != 0 && lacingCount <= byte.MaxValue;
+            _unavailable |= !completeBlock || !validTiming;
+            _sampleCount += samples;
+        }
+    }
+
     /// <summary>One dubbed-language audio track carried inside a VID1 container.</summary>
     internal sealed record Vid1AudioTrack(
         int TrackIndex,
@@ -1861,6 +1815,9 @@ public static class Vid1AudioExtractor
     {
         /// <summary>Packet count from a metadata-only scan; payload lists are populated only by compatibility reads.</summary>
         internal int AudioPacketCount { get; init; }
+
+        /// <summary>Stored PCM frames when every original block has usable timing and fits one Ogg page.</summary>
+        internal int? BlockSampleCount { get; init; }
     }
 
     internal sealed record Vid1PcmAudio(
