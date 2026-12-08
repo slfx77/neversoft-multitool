@@ -15,6 +15,12 @@ internal sealed record NextGenSkinAlphaMetadata(XbxNativeSkinProfile Profile, ui
         })
 {
     internal bool AlphaTestEnabled => (Flags & 0x40) == 0;
+    // The stock preview and glTF MASK compare inclusively. Advance by one float to preserve RSX GREATER.
+    internal float? ProvingGroundPreviewCutoff =>
+        Profile == XbxNativeSkinProfile.ProvingGroundPs3 && AlphaTestEnabled && CutoffByte is > 0 and < 255
+            ? MathF.BitIncrement(CutoffByte / 255f)
+            : null;
+
     internal string GltfExtrasKey => Profile switch
     {
         XbxNativeSkinProfile.LaterPs3 => "neversoftP8Ps3SkinAlpha",
@@ -89,7 +95,7 @@ internal sealed record NextGenSkinAlphaMetadata(XbxNativeSkinProfile Profile, ui
 
     internal Dictionary<string, object?> ToDictionary()
     {
-        return new Dictionary<string, object?>
+        var result = new Dictionary<string, object?>
         {
             ["kind"] = Kind,
             ["checksum"] = Checksum,
@@ -99,5 +105,12 @@ internal sealed record NextGenSkinAlphaMetadata(XbxNativeSkinProfile Profile, ui
             ["originalDiffuseAlpha"] = OriginalDiffuseAlpha,
             ["alphaTestEnabled"] = AlphaTestEnabled
         };
+        if (Profile == XbxNativeSkinProfile.ProvingGroundPs3)
+        {
+            result["alphaComparison"] = AlphaTestEnabled ? "greater" : "disabled";
+            result["depthCompare"] = (Flags & 0x10) == 0 ? "less_equal" : "always";
+            result["depthWrite"] = (Flags & 0x20) == 0;
+        }
+        return result;
     }
 }
