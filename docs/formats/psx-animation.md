@@ -172,6 +172,82 @@ re-derives it from the constants above rather than restating the answer.
 > guidance is wrong** — it conflates the vblank interrupt rate with the game
 > tick rate. Following it doubles the duration of every exported clip.
 
+## Spider-Man final: frame advance and sampling
+
+Read from `SLUS_008.75` (Spider-Man, 2000-9-1, NTSC) without running it. All
+addresses are RAM addresses. Offsets are from the animated object. The code was
+decoded with the MIPS reader used for the pulse and wibble survey (December 8, 2026).
+
+**Result.** Spider-Man final draws whole frames only. At its default speed and
+its normal pace of 2 vblanks per game frame, one animation frame passes per game
+frame, which is 30 frames per second. So its clips are stored the same way as
+THPS2's: Step keys at 30 Hz, a clip of N frames lasting N/30 s.
+
+**Frame advance: `0x8005A2DC` (the counterpart of `CSuper::UpdateFrame`).**
+The game-logic routine `0x8002BBD4` runs once per main-loop pass and walks the
+object lists through `0x8005A54C`. For each object, `0x8005A4DC` runs the time
+step `0x8005A440`, then `0x8005A2DC` if the object is animated (flags `& 2`),
+then a virtual call.
+
+- The frame is 16.16 fixed point. The whole frame is an s16 at `+0x124` and the
+  fraction a u16 at `+0x142`. The speed is a 16.16 s32 at `+0x148`. Its default,
+  `0x10000`, is set by `0x80059680` (store at `0x800596A4`).
+- There is no global `TimeScale`. Each object keeps its own `dt` at `+0x80`:
+  the number of vblanks since its last time step. `0x8005A440` takes it from
+  `Xblanks` (`0x800B546C`), caps it at 6 (`slti 7` at `0x8005A490`), and sets it
+  to 2 on an object's first step.
+- The step is `speed` when `dt <= 2` (`slti v1,3` at `0x8005A2E4`). Otherwise it
+  is `speed + speed*(dt-2)/2`, which equals `speed*dt/2` (`0x8005A2F0`–`0x8005A304`).
+- The main loop never takes less than 2 vblanks. Its length is `max(2, d+1)`
+  vblanks, from the waits at `0x8002C26C` and `0x8002C28C`. So in normal play
+  `dt = 2`, the step is `0x10000`, and the frame grows by exactly 1 per game
+  frame.
+- Slower passes are made up in proportion to the vblanks that passed, up to
+  6 vblanks (3 frames per tick). THPS2 differs: it averages over three game
+  frames and stops at 2.5 frames per tick.
+- Game code also sets other speeds: `0x20000`, `0`, a value read from a script,
+  and a value derived from movement. These change how long each whole frame
+  stays on screen. None of them produces a pose between two frames.
+
+**End rules.** Only two values of the mode byte `+0x13C` are ever stored.
+
+- **Mode 1 (cycle).** Set by `0x8005A278`. When `frame >= N`, the frame becomes
+  `frame - N`, keeping any overshoot; THPS2 resets it to 0 instead. When
+  `frame < 0`, it becomes `frame + N` (`0x8005A3A0`–`0x8005A3C4`). At the default
+  speed the frames run 0 … N−1, and the clip wraps after frame N−1 has had its
+  own tick.
+- **Mode 0 (run to a target).** Set by `0x8005A18C`. A target of −1 means N−1.
+  The frame stops on the target, and the finished flag `+0x13E` is set on the
+  same tick (`0x8005A394`). THPS2 sets that flag one call later. Spider-Man has
+  no second-target, ping-pong or bounce mode.
+
+**Sampling: `0x80010614` (the counterpart of `Decomp_GetAnimTransform`).**
+It matches THPS2's `0x80023ED0` instruction by instruction, with the offsets
+moved. Every branch picks its pose from the whole frame `+0x124`:
+
+- **Tag `0x2A`.** Returns the matrices stored for the frame at
+  `entry.offset + frame*parts*24` (`0x800106BC`).
+- **Tag `0x2C`.** Decompresses the clip once per animation change. It then
+  builds the record at `parts*frame`, but only when the frame differs from the
+  last frame it built (`+0x138`, at `0x8001092C`).
+- **Tween clips (`0x2A` with a tween flag).** These go to `0x80074310`. Its
+  weight is `((frame - key0) << 12) / interval`, computed from the whole frame
+  (`lh 0x124` at `0x80074324`). The blend is GPL with sf=1, the same as section
+  3 above.
+
+The fraction `+0x142` is read by nothing except `0x8005A2DC` itself.
+Objects with flag `0x4` take this whole-frame pose and add fixed rotation and
+translation offsets to each part (`0x8007452C`). They do not blend between
+frames.
+
+**Not established.**
+
+- Whether `dt` ever drops below 2 in play. That would need `Xblanks` to stop
+  while game logic keeps running (word `0x800B4F44` set while `0x800B4990` is
+  clear). If it happens, the step is the full speed.
+- What the game does after a mode 0 clip finishes.
+- How often a level runs passes longer than 2 vblanks.
+
 ## Confirmed: scales
 
 - **Rotation**: PSY-Q angle units, low 12 bits = 360°. The decompiled
