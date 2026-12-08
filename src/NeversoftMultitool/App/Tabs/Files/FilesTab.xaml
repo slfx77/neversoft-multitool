@@ -8,7 +8,8 @@
   xmlns:local="using:NeversoftMultitool"
   xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
   xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
-  xmlns:layout="using:Slfx77.Multitool.WinUI.Layout">
+  xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
+  xmlns:rendering="using:Slfx77.Multitool.WinUI.Rendering">
   <Grid Padding="16" VerticalAlignment="Stretch">
     <layout:BrowserWorkspace x:Name="FilesWorkspace"
                              HasInspector="True" HasCollapsiblePreview="False"
@@ -40,23 +41,19 @@
                     <!-- Collapsed (MaxWidth 0) by FilesFolderColumn unless subfolder files are listed. -->
                     <ColumnDefinition x:Name="FilesFolderColumnDefinition" Width="0.7*" MinWidth="90" />
                   </Grid.ColumnDefinitions>
-                  <Button Grid.Column="1" Margin="0,0,8,0" Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                          local:FileTableBehavior.SortProperty="FileName"
-                          AutomationProperties.AutomationId="Files.Sort.Name"
-                          loc:LiveText.Keys="Content=UI.FileName" />
-                  <Button Grid.Column="2" Margin="0,0,8,0" Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                          local:FileTableBehavior.SortProperty="TypeDisplay"
-                          AutomationProperties.AutomationId="Files.Sort.Type"
-                          loc:LiveText.Keys="Content=Files.Column.Type" />
-                  <Button Grid.Column="3" Margin="0,0,8,0" Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                          local:FileTableBehavior.SortProperty="SizeBytes"
-                          AutomationProperties.AutomationId="Files.Sort.Size"
-                          loc:LiveText.Keys="Content=UI.Size" />
+                  <!-- Files sorts its own rows (FilesSortHeader): a SortProperty would make the table read every row. -->
+                  <Button x:Name="FilesNameHeader" Grid.Column="1" Margin="0,0,8,0"
+                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                          AutomationProperties.AutomationId="Files.Sort.Name" />
+                  <Button x:Name="FilesTypeHeader" Grid.Column="2" Margin="0,0,8,0"
+                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                          AutomationProperties.AutomationId="Files.Sort.Type" />
+                  <Button x:Name="FilesSizeHeader" Grid.Column="3" Margin="0,0,8,0"
+                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                          AutomationProperties.AutomationId="Files.Sort.Size" />
                   <Button x:Name="FilesFolderHeader" Grid.Column="4" Margin="0,0,8,0"
                           Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                          local:FileTableBehavior.SortProperty="FolderDisplay"
-                          AutomationProperties.AutomationId="Files.Sort.Folder"
-                          loc:LiveText.Keys="Content=UI.Folder" />
+                          AutomationProperties.AutomationId="Files.Sort.Folder" />
                 </Grid>
               </browsing:ThumbnailGallery.ListHeader>
               <browsing:ThumbnailGallery.ListItemTemplate>
@@ -97,13 +94,35 @@
       </layout:BrowserWorkspace.BrowserContent>
       <layout:BrowserWorkspace.PreviewContent>
         <Grid x:Name="FilesPreview" AutomationProperties.AutomationId="Files.Preview">
-          <TextBlock x:Name="FilesPlaceholder" Visibility="Collapsed"
+          <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+          <!--
+            Nothing is fixed above the picture (BMT's viewer): the Preview | Contents choice lies below the surfaces,
+            shown by FilesPreviewMode only for a file that has a picture, 3D view or player and Contents.
+          -->
+          <layout:ResponsiveSelectorBar x:Name="FilesPreviewModeBar" Grid.Row="1" Margin="4,4,4,0"
+                                        Visibility="Collapsed"
+                                        AutomationProperties.AutomationId="Files.Preview.Mode"
+                                        loc:LiveText.Keys="AutomationProperties.Name=Files.Preview.Mode">
+            <SelectorBarItem x:Name="FilesPreviewModePreview" IsSelected="True"
+                             AutomationProperties.AutomationId="Files.Preview.Mode.Preview"
+                             loc:LiveText.Keys="Text=Files.Preview.Mode.Preview;AutomationProperties.Name=Files.Preview.Mode.Preview" />
+            <SelectorBarItem x:Name="FilesPreviewModeContents"
+                             AutomationProperties.AutomationId="Files.Preview.Mode.Contents"
+                             loc:LiveText.Keys="Text=Files.Preview.Mode.Contents;AutomationProperties.Name=Files.Preview.Mode.Contents" />
+          </layout:ResponsiveSelectorBar>
+          <TextBlock x:Name="FilesPlaceholder" Grid.Row="0" Visibility="Collapsed"
                      HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
                      TextAlignment="Center" Margin="16"
                      Style="{StaticResource BodyTextBlockStyle}"
                      AutomationProperties.AutomationId="Files.Preview.Placeholder" />
-          <documents:AssetContentView x:Name="FilesContents" Visibility="Collapsed"
+          <documents:AssetContentView x:Name="FilesContents" Grid.Row="0" Visibility="Collapsed"
                                       AutomationProperties.AutomationId="Files.Preview.Contents" />
+          <local:FilesImageSurface x:Name="FilesImage" Grid.Row="0" Visibility="Collapsed" />
+          <local:FilesModelSurface x:Name="FilesModel" Grid.Row="0" Visibility="Collapsed"
+                                   AutomationProperties.AutomationId="Files.Preview.Model" />
         </Grid>
       </layout:BrowserWorkspace.PreviewContent>
       <layout:BrowserWorkspace.InspectorHeader>
@@ -113,10 +132,24 @@
           <SelectorBarItem x:Name="FilesDetailsPanelItem" IsSelected="True"
                            AutomationProperties.AutomationId="Files.Panel.Details"
                            loc:LiveText.Keys="Text=Files.Panel.Details;AutomationProperties.Name=Files.Panel.Details" />
+          <!-- Display and Render are in the bar only while a model or level is shown (FilesInspector). -->
+          <SelectorBarItem x:Name="FilesDisplayPanelItem"
+                           AutomationProperties.AutomationId="Files.Panel.Display"
+                           loc:LiveText.Keys="Text=UI.Display;AutomationProperties.Name=UI.Display" />
+          <SelectorBarItem x:Name="FilesRenderPanelItem"
+                           AutomationProperties.AutomationId="Files.Panel.Render"
+                           loc:LiveText.Keys="Text=UI.Render;AutomationProperties.Name=UI.Render" />
         </layout:ResponsiveSelectorBar>
       </layout:BrowserWorkspace.InspectorHeader>
       <layout:BrowserWorkspace.InspectorContent>
-        <documents:StructuredDetailsView x:Name="FilesDetails" AutomationProperties.AutomationId="Files.Details" />
+        <Grid>
+          <documents:StructuredDetailsView x:Name="FilesDetails" AutomationProperties.AutomationId="Files.Details" />
+          <local:FilesDisplayPane x:Name="FilesDisplay" Visibility="Collapsed" />
+          <!-- Save image and the camera of the 3D preview, taken off the picture (Shared SceneRenderPane). -->
+          <ScrollViewer x:Name="FilesRenderScroller" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <rendering:SceneRenderPane x:Name="FilesRender" Margin="8,4,8,8" />
+          </ScrollViewer>
+        </Grid>
       </layout:BrowserWorkspace.InspectorContent>
     </layout:BrowserWorkspace>
   </Grid>

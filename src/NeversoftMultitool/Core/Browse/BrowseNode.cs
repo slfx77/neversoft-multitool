@@ -37,6 +37,7 @@ internal sealed class BrowseNode
         Kind = classification.Kind;
         Media = classification.Media;
         HasArchiveName = classification.HasArchiveName;
+        MemberProvider = classification.Members;
         Size = size;
         Parent = parent;
         Origin = origin;
@@ -48,8 +49,9 @@ internal sealed class BrowseNode
     /// <summary>The '/'-separated path from the source root; empty for the root.</summary>
     public string Path { get; }
 
-    /// <summary>What the node is; an open settles it: an archive that does not open becomes a file, and a file
-    ///     with an archive name that opens becomes an archive.</summary>
+    /// <summary>What the node is; an open settles it: an archive that does not open becomes a file, a file
+    ///     with an archive name that opens becomes an archive, and a file whose members are listed becomes a
+    ///     container.</summary>
     public BrowseNodeKind Kind { get; internal set; }
 
     /// <summary>What the node holds, from its name.</summary>
@@ -57,6 +59,9 @@ internal sealed class BrowseNode
 
     /// <summary>Whether the name is an archive name, even when a media rule made the node a file.</summary>
     public bool HasArchiveName { get; }
+
+    /// <summary>The provider that lists the file's members when it is activated, or null when none claims its name.</summary>
+    public IBrowseMemberProvider? MemberProvider { get; }
 
     /// <summary>The byte length the source listed, or null.</summary>
     public long? Size { get; }

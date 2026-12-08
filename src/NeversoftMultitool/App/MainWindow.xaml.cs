@@ -91,7 +91,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         UnpackTabContent.StatusAuthorityChanged = RefreshWorkflowStatus;
         HashReviewerTabContent.StatusAuthorityChanged = RefreshWorkflowStatus;
         TextureTabContent.ConfigureStatus(CreateWorkflowServices("Textures"));
-        FilesTabContent.ConfigureStatus(CreateWorkflowServices("Files"));
+        var filesServices = CreateWorkflowServices("Files");
+        FilesTabContent.ConfigureStatus(filesServices);
         RleBitmapTabContent.ConfigureStatus(CreateWorkflowServices("RleBitmaps"));
         AudioConverterTabContent.ConfigureStatus(CreateWorkflowServices("AudioConverter"));
         VideoConverterTabContent.ConfigureStatus(CreateWorkflowServices("VideoConverter"));
@@ -102,6 +103,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         LevelsTabContent.ConfigureStatus(levelServices);
         MeshConverterTabContent.ConfigureNativePreview(_nativeGraphics, modelServices);
         LevelsTabContent.ConfigureNativePreview(_nativeGraphics, levelServices);
+        FilesTabContent.Viewer.ConfigureNativePreview(_nativeGraphics, filesServices);
         InitializeDependencyControls();
         InitializeExploreWorkspace();
         NavView.SelectionChanged += NavView_SelectionChanged;
@@ -144,7 +146,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         _windowChrome = new Slfx77.Multitool.WinUI.Shell.WindowChrome(this, ApplicationFrame);
         _windowLifetime = new Slfx77.Multitool.WinUI.Shell.WindowLifetime(this, ApplicationFrame,
             DisposeWindowOwnersAsync, ReportShutdownFailure,
-            () => MeshConverterTabContent.NativeResourcesRetired && LevelsTabContent.NativeResourcesRetired && _nativeGraphics is null,
+            () => MeshConverterTabContent.NativeResourcesRetired && LevelsTabContent.NativeResourcesRetired &&
+                  FilesTabContent.Viewer.NativeResourcesRetired && _nativeGraphics is null,
             RetryNativeCleanupAsync);
 
     }
@@ -371,7 +374,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         foreach (var retire in new Func<ValueTask>[]
         {
             MeshConverterTabContent.DisposeAsync,
-            LevelsTabContent.DisposeAsync
+            LevelsTabContent.DisposeAsync,
+            FilesTabContent.Viewer.RetireNativeAsync
         })
         {
             try
@@ -401,12 +405,13 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         }
     }
 
-    /// <summary>Releases the graphics owner only after both borrowing panes prove completed native retirement.</summary>
+    /// <summary>Releases the graphics owner only after every borrowing pane (Models, Levels, Files) proves completed native retirement.</summary>
     /// <param name="failures">Receives a failed release while the same graphics owner remains available for retry.</param>
     /// <remarks>Runs on the owning UI thread. O(1) bookkeeping excludes the native owner's disposal costs.</remarks>
     private void ReleaseNativeGraphics(List<Exception> failures)
     {
-        if (_nativeGraphics is null || !MeshConverterTabContent.NativeResourcesRetired || !LevelsTabContent.NativeResourcesRetired)
+        if (_nativeGraphics is null || !MeshConverterTabContent.NativeResourcesRetired ||
+            !LevelsTabContent.NativeResourcesRetired || !FilesTabContent.Viewer.NativeResourcesRetired)
         {
             return;
         }

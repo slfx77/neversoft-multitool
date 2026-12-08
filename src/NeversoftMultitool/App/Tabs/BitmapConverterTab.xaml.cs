@@ -11,7 +11,6 @@ using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Workflows;
-using Slfx77.Multitool.Media.Images;
 using Slfx77.Multitool.WinUI.Images;
 using Slfx77.Multitool.WinUI.Operations;
 using Slfx77.Multitool.WinUI.Workflows;
@@ -503,24 +502,9 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
                 {
                     await Task.Delay(300, token);
                 }
-                return await Task.Run(() =>
-                {
-                    RleConversionResult result;
-                    ImageFrameInspection? frames = null;
-                    string? diagnostic = null;
-                    if (entry.FileName.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
-                    {
-                        (result, frames, diagnostic) = BitmapGifPreview.ReadFirst(entry.Source, BitmapGifPreview.DefaultPolicy, token);
-                    }
-                    else
-                    {
-                        result = BitmapConversion.Decode(entry.Source, entry.FileName, width, token);
-                    }
-                    token.ThrowIfCancellationRequested();
-                    var image = result.Success ? NormalizePreview(result, token) : null;
-                    token.ThrowIfCancellationRequested();
-                    return (Result: result, Image: image, Frames: frames, Diagnostic: diagnostic);
-                }, token);
+                // Files decodes bitmaps with the same loader, so a file looks the same in both views.
+                return await Task.Run(() => BitmapPreviewLoader.Decode(entry.Source, entry.FileName, width, token),
+                    token);
             }, previewResult =>
             {
                 var result = previewResult.Result;
@@ -652,28 +636,6 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         BitmapPreview.SetFrames([]);
     }
 
-    /// <summary>Normalizes decoded preview pixels on the worker without applying gallery size limits.</summary>
-    /// <param name="result">The unchanged decoder result, whose pixels must exactly match its positive dimensions.</param>
-    /// <param name="token">Cancellation observed during RGB expansion; the caller checks it again before publication.</param>
-    /// <returns>A borrowed RGBA view or one newly allocated opaque RGBA expansion of RGB pixels.</returns>
-    /// <exception cref="ArgumentException">The dimensions are invalid or the pixels do not exactly describe one image.</exception>
-    /// <exception cref="OperationCanceledException">RGB expansion is canceled before completion.</exception>
-    private static DecodedImage NormalizePreview(RleConversionResult result, CancellationToken token)
-    {
-        if (result.RgbaPixels is { Length: > 0 } rgba)
-        {
-            return new DecodedImage(result.Width, result.Height, rgba);
-        }
-
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(result.Width);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(result.Height);
-        var length = result.RgbPixels.Length;
-        if ((long)result.Width * result.Height * 3 != length)
-        {
-            throw new ArgumentException("Pixel data does not match the image dimensions.", nameof(result));
-        }
-        return new DecodedImage(result.Width, result.Height, PixelBuffers.OpaqueRgba(result.RgbPixels, token));
-    }
 
     /// <summary>Preserves the original convert-all action under shared exclusive admission.</summary>
     private async void ConvertButton_Click(object sender, RoutedEventArgs args) =>

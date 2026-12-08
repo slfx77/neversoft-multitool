@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<UserControl
+  x:Class="NeversoftMultitool.FilesDisplayPane"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:loc="using:NeversoftMultitool">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Padding="8,4,8,8" Spacing="8">
+      <!-- The level viewers' own camera and display settings: the world view's, or the PS2 worldzone renderer's. -->
+      <ContentControl x:Name="LevelSettings" Visibility="Collapsed" IsTabStop="False"
+                      HorizontalContentAlignment="Stretch"
+                      AutomationProperties.AutomationId="Files.Display.LevelSettings" />
+      <StackPanel x:Name="SkeletonSection" Spacing="6" Visibility="Collapsed">
+        <TextBlock FontWeight="SemiBold" loc:LiveText.Keys="Text=UI.MeshSkeleton" />
+        <TextBlock x:Name="SkeletonStatus"
+                   FontSize="12"
+                   TextWrapping="Wrap"
+                   TextTrimming="CharacterEllipsis"
+                   Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                   AutomationProperties.AutomationId="Files.Display.Skeleton.Status"
+                   AutomationProperties.LiveSetting="Polite" />
+        <Grid ColumnSpacing="6" RowSpacing="6">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <Button x:Name="ChooseSkeletonFile"
+                  HorizontalAlignment="Stretch"
+                  IsEnabled="False"
+                  AutomationProperties.AutomationId="Files.Display.Skeleton.ChooseFile"
+                  loc:LiveText.Keys="Content=UI.ChooseFile;AutomationProperties.Name=UI.ChooseFile;ToolTipService.ToolTip=UI.ChooseTheExactSkeletonThatAuthoredThisXboxPCGameCubeMeshSJointIndices" />
+          <Button x:Name="ChooseSkeletonFromArchive"
+                  Grid.Column="1"
+                  HorizontalAlignment="Stretch"
+                  IsEnabled="False"
+                  AutomationProperties.AutomationId="Files.Display.Skeleton.ChooseFromArchive"
+                  loc:LiveText.Keys="Content=UI.ChooseFromArchive;AutomationProperties.Name=UI.ChooseFromArchive;ToolTipService.ToolTip=UI.ChooseAnExactSkeSkePs2SkeNgcOrSkeXbxEntryDirectlyFromAnArchive" />
+          <Button x:Name="ClearSkeleton"
+                  Grid.Row="1"
+                  Grid.ColumnSpan="2"
+                  HorizontalAlignment="Stretch"
+                  IsEnabled="False"
+                  AutomationProperties.AutomationId="Files.Display.Skeleton.Clear"
+                  loc:LiveText.Keys="Content=UI.Clear;AutomationProperties.Name=UI.Clear;ToolTipService.ToolTip=UI.ReturnThisMeshToHistoricalRigidOutput" />
+        </Grid>
+      </StackPanel>
+      <TextBlock FontWeight="SemiBold" Margin="0,8,0,0" loc:LiveText.Keys="Text=UI.VisibilityGroups" />
+      <TextBlock x:Name="VisibilityStatus"
+                 FontSize="12"
+                 TextWrapping="Wrap"
+                 Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                 AutomationProperties.AutomationId="Files.Display.VisibilityGroups.Status"
+                 AutomationProperties.LiveSetting="Polite" />
+      <StackPanel x:Name="VisibilityList" Spacing="4"
+                  AutomationProperties.AutomationId="Files.Display.VisibilityGroups" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

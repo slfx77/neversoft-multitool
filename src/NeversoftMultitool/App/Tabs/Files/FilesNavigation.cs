@@ -11,8 +11,9 @@ namespace NeversoftMultitool;
 /// <summary>
 ///     Where Files is inside the opened source: Shared's location and activation over the Files tree, shown in
 ///     Shared's location bar with Up, Alt+Up and Include subfolders. Entering and going up report the new level, with
-///     the level just left to select after Up. An archive is opened in place before it is entered, off the UI thread;
-///     a newer activation, Up, leaving the tab or closing the source cancels the open.
+///     the level just left to select after Up. An archive is opened in place before it is entered, and a container
+///     file (a PSX, a texture bank) has its members listed, off the UI thread; a newer activation, Up, leaving the tab
+///     or closing the source cancels the open.
 /// </summary>
 /// <remarks>Use on the UI thread.</remarks>
 internal sealed class FilesNavigation : IDisposable
@@ -72,7 +73,7 @@ internal sealed class FilesNavigation : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         Detach();
         _location = BrowseNavigation.CreateLocation(tree.Root);
-        _activator = BrowseNavigation.CreateActivator(_location, (node, token) => OpenArchiveAsync(tree, node, token));
+        _activator = BrowseNavigation.CreateActivator(_location, (node, token) => OpenAsync(tree, node, token));
         Show();
     }
 
@@ -93,8 +94,9 @@ internal sealed class FilesNavigation : IDisposable
 
     /// <summary>
     ///     Carries out a double-click, double-tap or Enter: a loaded level is entered and reported; an archive, or a
-    ///     file whose name is an archive name, is opened first and entered when it opens (Declined when it does not,
-    ///     with the reason on the node); anything else does nothing until media plays (steps 8 and 9).
+    ///     file whose name is an archive name, is opened first and entered when it opens; a container file has its
+    ///     members listed and is entered when it has two or more (Declined otherwise, with the reason on the node);
+    ///     anything else does nothing until media plays (steps 8 and 9).
     /// </summary>
     /// <param name="node">The activated node.</param>
     /// <returns>What happened; Superseded when a newer activation, Up or a cancel came first.</returns>
@@ -131,23 +133,35 @@ internal sealed class FilesNavigation : IDisposable
         _location = null;
     }
 
-    /// <summary>The activator's open step: reports the archive and its progress, then opens it in the tree.</summary>
+    /// <summary>
+    ///     The activator's open step: reports the node and its progress, opens it in the tree as an archive, and lists
+    ///     its members when it is a container file; a file whose archive open only showed it is no archive is listed
+    ///     as a container next.
+    /// </summary>
     /// <param name="tree">The tree the activator was made for.</param>
-    /// <param name="node">The archive node.</param>
+    /// <param name="node">The archive or container node.</param>
     /// <param name="token">Canceled by a newer activation, Up, <see cref="CancelOpen" /> or disposal.</param>
     /// <returns>Completion once the node is loaded or failed.</returns>
-    private Task OpenArchiveAsync(BrowseTree tree, BrowseNode node, CancellationToken token)
+    private async Task OpenAsync(BrowseTree tree, BrowseNode node, CancellationToken token)
     {
         Opening?.Invoke(this, node.Name);
-        // Made on the UI thread, so reports arrive there; a report after the open ended is dropped.
-        var progress = new Progress<string>(text =>
+        if (BrowseNavigation.OpensAsArchive(node))
         {
-            if (!_disposed && ReferenceEquals(_activator?.Opening, node))
+            // Made on the UI thread, so reports arrive there; a report after the open ended is dropped.
+            var progress = new Progress<string>(text =>
             {
-                Opening?.Invoke(this, text);
-            }
-        });
-        return tree.EnterArchiveAsync(node, progress, token);
+                if (!_disposed && ReferenceEquals(_activator?.Opening, node))
+                {
+                    Opening?.Invoke(this, text);
+                }
+            });
+            await tree.EnterArchiveAsync(node, progress, token);
+        }
+
+        if (BrowseNavigation.OpensAsContainer(node))
+        {
+            await tree.Members.LoadAsync(node, token);
+        }
     }
 
     /// <summary>Shows the path, the Up offer and whether Include subfolders applies at the level shown.</summary>

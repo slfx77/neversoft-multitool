@@ -13,20 +13,35 @@ namespace NeversoftMultitool.Core.Browse;
 ///     and model names are also archive names (x.img.ps2, PC .dat images, GBA carts), and those must preview as
 ///     pictures and models rather than as unopened archives.
 /// </summary>
-/// <remarks>Immutable after construction and safe on any thread, so a tree can be classified on a worker.</remarks>
+/// <remarks>
+///     Immutable after construction and safe on any thread, so a tree can be classified on a worker. A member
+///     provider only claims a name here; its members are listed when the file is activated.
+/// </remarks>
 internal sealed class BrowseClassifier
 {
     private readonly BrowseNameRule[] _extraRules;
+    private readonly IBrowseMemberProvider[] _memberProviders;
 
     /// <summary>Uses the Core name rules followed by the application's own rules.</summary>
     /// <param name="extraRules">Rules whose code lives in the application, run after the Core rules; null for none.</param>
-    /// <exception cref="ArgumentException">A rule is null.</exception>
-    public BrowseClassifier(IEnumerable<BrowseNameRule>? extraRules = null)
+    /// <param name="memberProviders">
+    ///     The providers of container members, asked in order; the first that claims a name lists that file's
+    ///     members. Null for none.
+    /// </param>
+    /// <exception cref="ArgumentException">A rule or provider is null.</exception>
+    public BrowseClassifier(IEnumerable<BrowseNameRule>? extraRules = null,
+        IEnumerable<IBrowseMemberProvider>? memberProviders = null)
     {
         _extraRules = extraRules?.ToArray() ?? [];
         if (Array.Exists(_extraRules, static rule => rule is null))
         {
             throw new ArgumentException("Name rules cannot be null.", nameof(extraRules));
+        }
+
+        _memberProviders = memberProviders?.ToArray() ?? [];
+        if (Array.Exists(_memberProviders, static provider => provider is null))
+        {
+            throw new ArgumentException("Member providers cannot be null.", nameof(memberProviders));
         }
     }
 
@@ -67,6 +82,16 @@ internal sealed class BrowseClassifier
 
         var archiveName = ArchiveTypeDetector.IsArchiveFile(name);
         var kind = archiveName && media == BrowseMedia.None ? BrowseNodeKind.Archive : BrowseNodeKind.File;
-        return new BrowseClassification(kind, media, archiveName);
+        IBrowseMemberProvider? members = null;
+        foreach (var provider in _memberProviders)
+        {
+            if (provider.Claims(name, media))
+            {
+                members = provider;
+                break;
+            }
+        }
+
+        return new BrowseClassification(kind, media, archiveName, members);
     }
 }

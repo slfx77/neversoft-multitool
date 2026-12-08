@@ -37,3 +37,13 @@ internal sealed record SourceEntryOrigin(AssetReference Reference, string? Prove
 /// <param name="Entry">The exact original entry object of that archive.</param>
 internal sealed record ArchiveEntryOrigin(ArchiveScope Scope, IArchiveFileSystem FileSystem, ArchiveEntry Entry)
     : BrowseOrigin;
+
+/// <summary>
+///     One member of a container file, such as a texture of a PSX: it has no bytes of its own and is read through
+///     its container. The member scope that listed it keeps whatever the listing opened; a reader takes its lease.
+/// </summary>
+/// <param name="Container">The container file node the member belongs to.</param>
+/// <param name="Index">The member's zero-based position in the provider's listing.</param>
+/// <param name="Item">The provider's own row for the member, which its preview and thumbnail code reads.</param>
+/// <param name="Scope">The scope of the listing, owned by the tree.</param>
+internal sealed record MemberOrigin(BrowseNode Container, int Index, object Item, MemberScope Scope) : BrowseOrigin;

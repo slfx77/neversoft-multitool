@@ -70,9 +70,16 @@ internal static class FilesDisplayText
     public static DocumentText Type(BrowseNode node)
     {
         ArgumentNullException.ThrowIfNull(node);
-        return Types.GetOrAdd((node.Kind, node.Media),
-            static key => key.Kind == BrowseNodeKind.Folder ? Kind(key.Kind) : Media(key.Media) ?? Kind(key.Kind));
+        return Type(node.Kind, node.Media);
     }
+
+    /// <summary>The Type column for a kind and media, without a node: the text a sort by Type compares.</summary>
+    /// <param name="kind">The node kind.</param>
+    /// <param name="media">The node media.</param>
+    /// <returns>The type's catalog expression, the same one every node of that kind and media shows.</returns>
+    public static DocumentText Type(BrowseNodeKind kind, BrowseMedia media) =>
+        Types.GetOrAdd((kind, media),
+            static key => key.Kind == BrowseNodeKind.Folder ? Kind(key.Kind) : Media(key.Media) ?? Kind(key.Kind));
 
     /// <summary>
     ///     A row's automation identifier: "Files.Item." and the node's path from the source root, so two rows with one
