@@ -13,8 +13,9 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <remarks>
 ///     <para>
 ///         The build must be one whose variant is known (<see cref="PsxEngineProfile.SurfaceEffectVariant" />), and
-///         each kind of effect the file holds one the build is known to run on the file's region, or known never to run
-///         on it (<see cref="PsxSurfaceEffectRegions" />); otherwise the file's surfaces are not understood and the
+///         each kind of effect each drawn file holds one the build is known to run on that file's region, or known never
+///         to run on it (<see cref="PsxSurfaceEffectRegions" />): a level's geometry, object bank, items and traffic are
+///         decided apart (<see cref="PsxSurfaceEffectLoads" />). Otherwise the surfaces are not understood and the
 ///         reason says which part was not read.
 ///     </para>
 ///     <para>
@@ -95,44 +96,32 @@ internal static class PsxPacketSurfaceAdmission
         ArgumentNullException.ThrowIfNull(native);
         effects = null;
         reason = null;
-        var file = native.File;
-        var corners = source.Meshes.SelectMany(static mesh => mesh.Primitives).SelectMany(static primitive => primitive.Vertices);
-        var pulsed = file.ColourPulses.Count != 0 ||
-                     corners.Any(static vertex => vertex.ColourPulseChannel != 0 || vertex.PsxLitPulse is not null);
-        var wibbled = corners.Any(static vertex => vertex.TextureWibble is not null) ||
-                      file.Meshes.Any(static mesh => mesh.Faces.Concat(mesh.InvisibleFaces).Any(static face => face.TextureWibble is not null));
-        if (!pulsed && !wibbled)
+
+        // Each file the document draws keeps its own region: a level's geometry, its banks, its items and its traffic.
+        var loads = PsxSurfaceEffectLoads.Create(source, native);
+        var wibblesRun = new HashSet<PsxSurfaceEffectLoad>(ReferenceEqualityComparer.Instance);
+        var moves = false;
+        foreach (var load in loads.All)
+        {
+            if (!TryDecide(source, native.EngineProfile, loads, load, out var loadMoves, out var loadWibblesRun, out reason))
+            {
+                return false;
+            }
+
+            moves |= loadMoves;
+            if (loadWibblesRun)
+            {
+                wibblesRun.Add(load);
+            }
+        }
+
+        if (!moves)
         {
             return true;
         }
 
-        // Pulses that never run are refused with the rest: the parse does not keep the stored colour table.
-        if (pulsed && PsxSurfaceEffectRegions.Pulses(source.Name, native.EngineProfile, out reason) != PsxSurfaceEffectRun.Runs)
-        {
-            return false;
-        }
-
-        var wibbles = wibbled
-            ? PsxSurfaceEffectRegions.Wibbles(source.Name, native.EngineProfile, out reason)
-            : PsxSurfaceEffectRun.Runs;
-        if (wibbles == PsxSurfaceEffectRun.NotRead ||
-            (wibbles == PsxSurfaceEffectRun.NeverRuns && !KeepsStoredCoordinates(file)))
-        {
-            return false;
-        }
-
-        reason = null;
-
         // The region rules above give an outcome other than not read only with surface-effect facts.
         var facts = native.EngineProfile.SurfaceEffects!;
-        var wibblesRun = wibbles == PsxSurfaceEffectRun.Runs;
-
-        // The engine walks every pulse of a region it runs, so one that cannot be walked hangs the game.
-        if (file.ColourPulses.Any(static pulse => pulse.Keys.All(static key => key.Interval == 0)))
-        {
-            reason = NeversoftStrings.Get("Psx.SurfaceEffects.AllZeroIntervals");
-            return false;
-        }
 
         if (!TryReadChannels(source, out var channels, out reason))
         {
@@ -149,7 +138,8 @@ internal static class PsxPacketSurfaceAdmission
             {
                 token.ThrowIfCancellationRequested();
                 var primitive = mesh.Primitives[primitiveIndex];
-                if (!TryReadPrimitive(source, primitive, facts, wibblesRun, channels, lit, out var tuples, out reason, token))
+                if (!TryReadPrimitive(source, primitive, facts, wibblesRun.Contains(loads.ForMesh(meshIndex)), channels,
+                        lit, out var tuples, out reason, token))
                 {
                     return false;
                 }
@@ -175,6 +165,54 @@ internal static class PsxPacketSurfaceAdmission
             effects = new PsxPacketSurfaceEffects(facts, channels, streams);
         }
 
+        return true;
+    }
+
+    /// <summary>
+    ///     Decides one loaded file's pulses and wibbles: false when either is not read, or when pulses never run (the
+    ///     parse does not keep the stored colour table), or wibbles never run on faces that did not store their base
+    ///     texels.
+    /// </summary>
+    private static bool TryDecide(ModelDocument source, PsxEngineProfile profile, PsxSurfaceEffectLoads loads,
+        PsxSurfaceEffectLoad load, out bool moves, out bool wibblesRun, out string? reason)
+    {
+        moves = false;
+        wibblesRun = false;
+        reason = null;
+        var file = load.File;
+        var corners = loads.CornersOf(source, load);
+        var pulsed = file.ColourPulses.Count != 0 ||
+                     corners.Any(static vertex => vertex.ColourPulseChannel != 0 || vertex.PsxLitPulse is not null);
+        var wibbled = corners.Any(static vertex => vertex.TextureWibble is not null) ||
+                      file.Meshes.Any(static mesh => mesh.Faces.Concat(mesh.InvisibleFaces).Any(static face => face.TextureWibble is not null));
+        if (!pulsed && !wibbled)
+        {
+            return true;
+        }
+
+        moves = true;
+        if (pulsed && load.Pulses(profile, out reason) != PsxSurfaceEffectRun.Runs)
+        {
+            return false;
+        }
+
+        var wibbles = wibbled ? load.Wibbles(profile, out reason) : PsxSurfaceEffectRun.Runs;
+        if (wibbles == PsxSurfaceEffectRun.NotRead ||
+            (wibbles == PsxSurfaceEffectRun.NeverRuns && !KeepsStoredCoordinates(file)))
+        {
+            return false;
+        }
+
+        reason = null;
+
+        // The engine walks every pulse of a region it runs, so one that cannot be walked hangs the game.
+        if (file.ColourPulses.Any(static pulse => pulse.Keys.All(static key => key.Interval == 0)))
+        {
+            reason = NeversoftStrings.Get("Psx.SurfaceEffects.AllZeroIntervals");
+            return false;
+        }
+
+        wibblesRun = wibbles == PsxSurfaceEffectRun.Runs;
         return true;
     }
 

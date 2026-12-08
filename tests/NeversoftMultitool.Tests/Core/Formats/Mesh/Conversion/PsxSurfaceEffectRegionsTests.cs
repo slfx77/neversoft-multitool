@@ -8,7 +8,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 /// <summary>
 ///     Each file's pulses and wibbles run, never run or are not read, by its name and the build's facts: SLUS_008.75's
 ///     named regions decide its effect files only where every call was read, and a build that reads every call but
-///     names no region leaves level files without a suffix unread.
+///     names no region leaves level files without a suffix unread unless their level's trigger loads them as an
+///     environment.
 /// </summary>
 public sealed class PsxSurfaceEffectRegionsTests
 {
@@ -96,10 +97,27 @@ public sealed class PsxSurfaceEffectRegionsTests
         AssertOutcome(file, profile, pulses, wibbles);
     }
 
-    private static void AssertOutcome(string file, PsxEngineProfile profile, string pulses, string wibbles)
+    /// <summary>
+    ///     A file its level's trigger loads with command 0x80 fills an environment region, which every build passes to
+    ///     both routines, whatever its name.
+    /// </summary>
+    /// <param name="file">The file's name.</param>
+    [Theory]
+    [InlineData("skhan.psx")]
+    [InlineData("skdown_2.psx")]
+    [InlineData("city_1.psx")]
+    public void AFileTheTriggerLoadsAsAnEnvironmentRunsBoth(string file)
     {
-        Assert.Equal(Outcome(pulses), PsxSurfaceEffectRegions.Pulses(file, profile, out var pulseReason));
-        Assert.Equal(Outcome(wibbles), PsxSurfaceEffectRegions.Wibbles(file, profile, out var wibbleReason));
+        var profile = new PsxEngineProfile(null, true, null, Thps1Final);
+
+        AssertOutcome(file, profile, Runs, Runs, environment: true);
+    }
+
+    private static void AssertOutcome(string file, PsxEngineProfile profile, string pulses, string wibbles,
+        bool environment = false)
+    {
+        Assert.Equal(Outcome(pulses), PsxSurfaceEffectRegions.Pulses(file, environment, profile, out var pulseReason));
+        Assert.Equal(Outcome(wibbles), PsxSurfaceEffectRegions.Wibbles(file, environment, profile, out var wibbleReason));
         Assert.Equal(pulses == Runs, pulseReason is null);
         Assert.Equal(wibbles == Runs, wibbleReason is null);
     }

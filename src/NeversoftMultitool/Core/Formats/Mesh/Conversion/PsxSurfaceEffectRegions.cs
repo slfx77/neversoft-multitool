@@ -21,8 +21,10 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///         only.
 ///     </para>
 ///     <para>
-///         Which file fills which region is taken from the file's name, and only partly read. Read: the items region
-///         is the file spooled as "items" (THPS4: "sk4items"); in THPS2 SLUS_010.66, THPS3 and THPS4 the level
+///         Which file fills which region is read where the level's trigger script says it: a file the trigger loads
+///         with command 0x80 fills an environment region in every build read (<see cref="PsxEnvironmentSpool" />), so
+///         a level's own geometry runs both routines whatever its name. Otherwise it is taken from the file's name, and
+///         only partly read. Read: the items region is the file spooled as "items" (THPS4: "sk4items"); in THPS2 SLUS_010.66, THPS3 and THPS4 the level
 ///         script's trigger command 0x8E names "&lt;level&gt;_O" as the object region, in 20 of 25, 10 of 14 and 9 of
 ///         13 levels' trigger files, after the items load has set it to 255. THPS2's prototypes and demo also set it
 ///         only through 0x8E. Inferred, not read: that <c>*_g</c> is an environment region in every build (no build
@@ -51,14 +53,14 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///         either (SLUS_008.75: expscorp). That last rule rests on the environment regions holding the <c>*_g</c>
 ///         files, which Spider-Man's level scripts load with trigger command 0x80. Apocalypse, THPS1 and the THPS2
 ///         prototypes and demo also have every call read but name no region, and they fill their environment regions
-///         with level files without a suffix, so there such a file stays unread.
+///         with level files without a suffix, so there such a file stays unread unless its level's trigger loads it.
 ///     </para>
 ///     <para>
 ///         Where not every call was read, a file is refused with a reason unless it is an environment or object file,
 ///         or the items file and its render setup passes the routine: Spider-Man's named effect objects (webdome in the
 ///         1999-12-15 and 2000-2-4 builds; Spider-Man 2's rings and domes, beside its object list), THPS2 final's taxi
-///         and bull (wibbled through a lookup of their region by name), the two-player object files, THPS level
-///         geometry without a suffix, every other file, and the items file's routines its render setup does not pass.
+///         and bull (wibbled through a lookup of their region by name), the two-player object files, level geometry
+///         without a suffix that no trigger on hand loads, every other file, and the items file's routines its render setup does not pass.
 ///     </para>
 ///     <para>
 ///         A file whose effects never run shows its stored colour table and its faces' own texture coordinates in the
@@ -101,28 +103,36 @@ internal static class PsxSurfaceEffectRegions
 
     /// <summary>Whether the build runs a file's colour pulses.</summary>
     /// <param name="fileName">The file's name or stem.</param>
+    /// <param name="environment">
+    ///     Whether the level's trigger loads the file into an environment region (<see cref="PsxEnvironmentSpool" />).
+    /// </param>
     /// <param name="profile">The build's engine profile.</param>
     /// <param name="reason">
     ///     Null when the pulses run; otherwise why the packet route cannot draw them: what was not read, or, for pulses
     ///     that never run, that the parse does not keep the stored colour table.
     /// </param>
     /// <returns>The outcome.</returns>
-    internal static PsxSurfaceEffectRun Pulses(string? fileName, PsxEngineProfile profile, out string? reason) =>
-        Decide(fileName, profile, PsxSurfaceEffectKinds.Pulses, out reason);
+    internal static PsxSurfaceEffectRun Pulses(string? fileName, bool environment, PsxEngineProfile profile,
+        out string? reason) =>
+        Decide(fileName, environment, profile, PsxSurfaceEffectKinds.Pulses, out reason);
 
     /// <summary>Whether the build runs a file's texture wibbles.</summary>
     /// <param name="fileName">The file's name or stem.</param>
+    /// <param name="environment">
+    ///     Whether the level's trigger loads the file into an environment region (<see cref="PsxEnvironmentSpool" />).
+    /// </param>
     /// <param name="profile">The build's engine profile.</param>
     /// <param name="reason">
     ///     Null when the wibbles run; otherwise what was not read, or, for wibbles that never run, the reason the packet
     ///     route gives when a wibbled face did not store its record's base texels as its own coordinates.
     /// </param>
     /// <returns>The outcome.</returns>
-    internal static PsxSurfaceEffectRun Wibbles(string? fileName, PsxEngineProfile profile, out string? reason) =>
-        Decide(fileName, profile, PsxSurfaceEffectKinds.Wibbles, out reason);
+    internal static PsxSurfaceEffectRun Wibbles(string? fileName, bool environment, PsxEngineProfile profile,
+        out string? reason) =>
+        Decide(fileName, environment, profile, PsxSurfaceEffectKinds.Wibbles, out reason);
 
-    private static PsxSurfaceEffectRun Decide(string? fileName, PsxEngineProfile profile, PsxSurfaceEffectKinds kind,
-        out string? reason)
+    private static PsxSurfaceEffectRun Decide(string? fileName, bool environment, PsxEngineProfile profile,
+        PsxSurfaceEffectKinds kind, out string? reason)
     {
         reason = null;
         if (profile.SurfaceEffects is not { } effects)
@@ -135,6 +145,13 @@ internal static class PsxSurfaceEffectRegions
         {
             reason = NeversoftStrings.Get("Psx.SurfaceEffects.VariantNotRead");
             return PsxSurfaceEffectRun.NotRead;
+        }
+
+        // Every build passes both environment regions to the pulse routine in its render setup and to the wibble
+        // routine while the environment is drawn.
+        if (environment)
+        {
+            return PsxSurfaceEffectRun.Runs;
         }
 
         var pulses = kind == PsxSurfaceEffectKinds.Pulses;

@@ -19,7 +19,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// </summary>
 internal static class PsxItemsBankSubstitution
 {
-    private const string ItemsFileName = "items.psx";
+    internal const string ItemsFileName = "items.psx";
 
     private static readonly IReadOnlyDictionary<int, IReadOnlyList<PsxLevelObjectPlacement>>
         EmptyItems = new Dictionary<int, IReadOnlyList<PsxLevelObjectPlacement>>();
