@@ -275,41 +275,8 @@ internal sealed class MeshConverterTabAnimationPanel(
             ToolTipService.SetToolTip(sourceRigText, null);
             ApplyOperationControlState(operationActive: true);
             LiveText.Bind(statusText, TextBlock.TextProperty, "AnimationPanel.ResolvingSkeleton");
-            var (boneCount, probes) = await Task.Run(() =>
-            {
-                if (entry.HasThps4PcShopClips && entry.Thps4PcSkater is { } actor)
-                {
-                    var shop = Thps4PcShopAnimationSource.Discover(entry, actor, token);
-                    return ((int?)shop.BoneCount, shop.Probes);
-                }
-
-                if (entry.NdsSkater is { IndexedFrameCounts: { Count: > 0 } frameCounts } dsActor)
-                {
-                    IReadOnlyList<AnimationProbe> indexed = NdsSkaterModel.ListIndexedClips(dsActor, token)
-                        .Select(index =>
-                        {
-                            var frameCount = frameCounts[index];
-                            var name = NdsSkaterModel.ActionName(dsActor, index);
-                            return new AnimationProbe(new NdsAnimationSource(dsActor.Source, index), name,
-                                (frameCount - 1) / NdsAnimatedModelWriter.FramesPerSecond,
-                                BoneCount: null, MatchesSkeleton: true, FrameCount: frameCount);
-                        }).ToArray();
-                    return ((int?)null, indexed);
-                }
-
-                var bc = entry.SkeletonProbed
-                    ? entry.SkeletonBoneCount
-                    : CharacterAnimationConverter.GetSkeletonBoneCount(entry, expectedTargetRig);
-                // Discovery of PSP clips requires the same scan-owned CUT rig
-                // captured before this worker began. A replacement manual rig
-                // must never acquire authored animation ownership by suffix.
-                IReadOnlyList<AnimationProbe> anims =
-                    entry.Format.StartsWith("PSP (", StringComparison.Ordinal)
-                    && expectedTargetRig?.IsAuthoredPspCut != true
-                        ? []
-                        : AnimationDiscovery.FindForCharacter(entry.Source, bc, token);
-                return (bc, anims);
-            }, token);
+            var (boneCount, probes) = await Task.Run(() => MeshCharacterClipDiscovery.Discover(entry, expectedTargetRig, token),
+                token);
 
             if (!IsCurrentOperation(entry, expectedTargetRig, cts, generation))
             {
