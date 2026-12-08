@@ -560,7 +560,7 @@ public sealed class GltfModelExporter : IModelExporter
                 }
 
                 var node = joints[channel.BoneIndex].Node;
-                ApplyAnimationChannel(node, animation.Name, channel);
+                ApplyAnimationChannel(node, animation.Name, GltfWholeFrameHold.Close(channel, animation.WholeFrames));
             }
         }
     }

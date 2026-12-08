@@ -522,6 +522,7 @@ internal static class BlendPackageWriter
             {
                 Name = animation.Name,
                 Channels = channels,
+                FramesPerSecond = animation.WholeFrames?.FramesPerSecond,
                 NativePspPose = animation.NativePspPose?.ToJson(
                     Enumerable.Range(0, animation.NativePspPose.BoneCount).ToArray()),
                 NativePspSkeletonIndex = animation.NativePspPose == null ? null : animation.NativePspSkeletonIndex,

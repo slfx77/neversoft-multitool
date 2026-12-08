@@ -2214,8 +2214,10 @@ def _enable_psx_texture_wibble_material(material):
         return
 
     # The driver converts Blender timeline frames to the PS1's 60 Hz Xblank
-    # counter while remaining independent of the scene's chosen frame rate.
-    scene_fps = max(float(bpy.context.scene.render.fps), 1.0)
+    # counter while remaining independent of the scene's chosen frame rate
+    # (fps / fps_base, which whole_frame_rate.py can set above 1).
+    render = bpy.context.scene.render
+    scene_fps = max(float(render.fps) / max(float(render.fps_base), 1e-9), 1e-9)
     time_node = node_tree.nodes.new("ShaderNodeValue")
     time_node.label = "PS1 Xblanks"
     driver = time_node.outputs[0].driver_add("default_value").driver
@@ -3389,7 +3391,7 @@ def _make_animations(manifest, armatures, package, package_dir, joint_local_bind
     relative to the edit bone. Every translation and rotation channel is
     therefore converted through the bone's bind translation/rotation before
     FCurves are emitted. Times are converted from seconds to frames via
-    scene.render.fps.
+    the scene rate, scene.render.fps / scene.render.fps_base.
 
     The IR stores rotation values as (X, Y, Z, W) per glTF spec; Blender's
     rotation_quaternion is indexed as (W, X, Y, Z) so the components are
@@ -3403,7 +3405,8 @@ def _make_animations(manifest, armatures, package, package_dir, joint_local_bind
     if not animations:
         return
 
-    scene_fps = bpy.context.scene.render.fps
+    render = bpy.context.scene.render
+    scene_fps = render.fps / render.fps_base
     skeletons = manifest.get("Skeletons", [])
     joint_local_bindings = joint_local_bindings or {}
     actions_per_armature = {}
@@ -3717,6 +3720,10 @@ def main():
 
     _clear_scene()
     _apply_scene_metadata(manifest)
+    if any(clip.get("FramesPerSecond") is not None for clip in manifest.get("Animations", [])):
+        # Before keys, pulse drivers and the timeline convert seconds with the scene rate.
+        frame_rate = runpy.run_path(os.path.join(os.path.dirname(__file__), "whole_frame_rate.py"))
+        frame_rate["apply_scene_rate"](manifest)
     root = _root_matrix(manifest)
     colour_pulse_channels = _validated_colour_pulse_channels(manifest)
     materials = _make_materials(manifest, package, package_dir)

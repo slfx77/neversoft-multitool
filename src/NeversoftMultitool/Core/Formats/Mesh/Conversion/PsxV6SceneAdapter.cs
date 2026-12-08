@@ -501,7 +501,11 @@ internal static class PsxV6SceneAdapter
     /// <param name="document">The already interpreted source clips.</param>
     /// <param name="jointNodes">Original skeleton/bone identities mapped to appended scene nodes.</param>
     /// <param name="token">Cancels before every complete immutable channel copy.</param>
-    /// <returns>Owned animation clips whose declared duration is the latest emitted key, without inventing frame rates.</returns>
+    /// <returns>
+    ///     Owned animation clips whose declared duration is the latest emitted key, or the source's whole-frame length
+    ///     (the last frame held for one tick) when that is longer, as the GLB writer states it; no frame rate is
+    ///     invented.
+    /// </returns>
     internal static SceneAnimation[] CopyAnimations(ModelDocument document, int[][] jointNodes,
         CancellationToken token)
     {
@@ -531,7 +535,7 @@ internal static class PsxV6SceneAdapter
                 }
             }
             animations[index] = new SceneAnimation(animation.Name, [], SourceIndex("animation", index),
-                transformTracks: tracks, durationSeconds: duration);
+                transformTracks: tracks, durationSeconds: Math.Max(animation.DurationSeconds ?? 0f, duration));
         }
         return animations;
     }
