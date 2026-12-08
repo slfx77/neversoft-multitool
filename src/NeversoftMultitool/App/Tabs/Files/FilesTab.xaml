@@ -7,28 +7,30 @@
   xmlns:loc="using:NeversoftMultitool"
   xmlns:local="using:NeversoftMultitool"
   xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
+  xmlns:ctk="using:CommunityToolkit.WinUI.Controls"
   xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
   xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
   xmlns:rendering="using:Slfx77.Multitool.WinUI.Rendering">
+  <!--
+    Explore > Assets on BMT's columns (Shared AssetBrowserLayout): the source's own tree | the gallery | the preview,
+    with the page rail on the preview's outer edge. Ctrl+Shift+T and Ctrl+Shift+P collapse the side panes; Alt+Up goes
+    up anywhere in the layout.
+  -->
   <Grid Padding="16" VerticalAlignment="Stretch">
-    <layout:BrowserWorkspace x:Name="FilesWorkspace"
-                             HasInspector="True" HasCollapsiblePreview="False"
-                             InitialBrowserWidth="1.2*" BrowserMinimumWidth="240"
-                             InitialPreviewWidth="1*" PreviewMinimumWidth="220"
-                             InitialInspectorWidth="0.8*" InspectorMinimumWidth="220">
-      <layout:BrowserWorkspace.BrowserHeader>
-        <browsing:BrowserFilterToolbar x:Name="FilesToolbar" SelectionCommandsVisible="False"
-                                       AutomationProperties.AutomationId="Files.BrowserToolbar" />
-      </layout:BrowserWorkspace.BrowserHeader>
-      <layout:BrowserWorkspace.BrowserContent>
-        <Grid x:Name="FilesBrowserColumn">
+    <layout:AssetBrowserLayout x:Name="FilesLayout">
+      <layout:AssetBrowserLayout.TreeContent>
+        <!-- Folders, archives, containers and files in their original structure; Open archive and Up one level. -->
+        <browsing:AssetTreePane x:Name="FilesTree" />
+      </layout:AssetBrowserLayout.TreeContent>
+      <layout:AssetBrowserLayout.GalleryContent>
+        <Grid RowSpacing="4">
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
           </Grid.RowDefinitions>
-          <browsing:BrowserLocationBar x:Name="FilesLocation" Margin="0,0,0,8"
-                                       AutomationProperties.AutomationId="Files.Location" />
+          <browsing:BrowserFilterToolbar x:Name="FilesToolbar" SelectionCommandsVisible="False"
+                                         AutomationProperties.AutomationId="Files.BrowserToolbar" />
           <Grid x:Name="FilesTableHost" Grid.Row="1" local:FileTableBehavior.IsEnabled="True">
             <browsing:ThumbnailGallery x:Name="FilesGallery" AutomationProperties.AutomationId="Files.Browser">
               <browsing:ThumbnailGallery.ListHeader>
@@ -86,22 +88,47 @@
               </browsing:ThumbnailGallery.ListItemTemplate>
             </browsing:ThumbnailGallery>
           </Grid>
-          <TextBlock x:Name="FilesStatus" Grid.Row="2" Margin="0,8,0,0"
-                     Style="{StaticResource CaptionTextBlockStyle}"
-                     AutomationProperties.AutomationId="Files.Status"
-                     AutomationProperties.LiveSetting="Polite" />
+          <!--
+            BMT's bottom row: the count and, after it, Include subfolders, shown only at a level with a subfolder
+            (FilesNavigation). In a narrow gallery the box moves under the count. The Folder column shows only while
+            subfolder files are listed.
+          -->
+          <ctk:WrapPanel Grid.Row="2" Margin="0,4,0,0" Orientation="Horizontal" HorizontalSpacing="12"
+                         VerticalSpacing="4">
+            <TextBlock x:Name="FilesStatus" VerticalAlignment="Center" TextWrapping="Wrap"
+                       Style="{StaticResource MultitoolTabSubtitleStyle}"
+                       AutomationProperties.AutomationId="Files.Status"
+                       AutomationProperties.LiveSetting="Polite" />
+            <CheckBox x:Name="FilesIncludeSubfolders" IsChecked="True" MinWidth="0"
+                      VerticalAlignment="Center" Visibility="Collapsed"
+                      AutomationProperties.AutomationId="Files.IncludeSubfolders"
+                      loc:LiveText.Keys="Content=Browser.IncludeSubfolders;AutomationProperties.Name=Browser.IncludeSubfolders;ToolTipService.ToolTip=Browser.IncludeSubfoldersHelp;AutomationProperties.HelpText=Browser.IncludeSubfoldersHelp" />
+          </ctk:WrapPanel>
         </Grid>
-      </layout:BrowserWorkspace.BrowserContent>
-      <layout:BrowserWorkspace.PreviewContent>
-        <Grid x:Name="FilesPreview" AutomationProperties.AutomationId="Files.Preview">
+      </layout:AssetBrowserLayout.GalleryContent>
+      <layout:AssetBrowserLayout.PreviewContent>
+        <!--
+          The Preview page: one surface at a time, the Preview | Contents choice under it (FilesPreviewMode shows it only
+          for a file that has a picture, 3D view or player and Contents), then the Details and Display tabs in a closed
+          Properties expander (plan A.3.1, as AWE Files; FilesInspector sizes its row). Where Details sits waits for the
+          owner's mock-ups.
+        -->
+        <Grid x:Name="FilesPreview" Padding="8" AutomationProperties.AutomationId="Files.Preview">
           <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition x:Name="FilesPropertiesRow" Height="Auto" />
           </Grid.RowDefinitions>
-          <!--
-            Nothing is fixed above the picture (BMT's viewer): the Preview | Contents choice lies below the surfaces,
-            shown by FilesPreviewMode only for a file that has a picture, 3D view or player and Contents.
-          -->
+          <TextBlock x:Name="FilesPlaceholder" Grid.Row="0" Visibility="Collapsed"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
+                     TextAlignment="Center" Margin="16"
+                     Style="{StaticResource BodyTextBlockStyle}"
+                     AutomationProperties.AutomationId="Files.Preview.Placeholder" />
+          <documents:AssetContentView x:Name="FilesContents" Grid.Row="0" Visibility="Collapsed"
+                                      AutomationProperties.AutomationId="Files.Preview.Contents" />
+          <local:FilesImageSurface x:Name="FilesImage" Grid.Row="0" Visibility="Collapsed" />
+          <local:FilesModelSurface x:Name="FilesModel" Grid.Row="0" Visibility="Collapsed"
+                                   AutomationProperties.AutomationId="Files.Preview.Model" />
           <layout:ResponsiveSelectorBar x:Name="FilesPreviewModeBar" Grid.Row="1" Margin="4,4,4,0"
                                         Visibility="Collapsed"
                                         AutomationProperties.AutomationId="Files.Preview.Mode"
@@ -113,44 +140,48 @@
                              AutomationProperties.AutomationId="Files.Preview.Mode.Contents"
                              loc:LiveText.Keys="Text=Files.Preview.Mode.Contents;AutomationProperties.Name=Files.Preview.Mode.Contents" />
           </layout:ResponsiveSelectorBar>
-          <TextBlock x:Name="FilesPlaceholder" Grid.Row="0" Visibility="Collapsed"
-                     HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
-                     TextAlignment="Center" Margin="16"
-                     Style="{StaticResource BodyTextBlockStyle}"
-                     AutomationProperties.AutomationId="Files.Preview.Placeholder" />
-          <documents:AssetContentView x:Name="FilesContents" Grid.Row="0" Visibility="Collapsed"
-                                      AutomationProperties.AutomationId="Files.Preview.Contents" />
-          <local:FilesImageSurface x:Name="FilesImage" Grid.Row="0" Visibility="Collapsed" />
-          <local:FilesModelSurface x:Name="FilesModel" Grid.Row="0" Visibility="Collapsed"
-                                   AutomationProperties.AutomationId="Files.Preview.Model" />
+          <Expander x:Name="FilesProperties" Grid.Row="2" Margin="0,4,0,0"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                    VerticalAlignment="Stretch" VerticalContentAlignment="Stretch"
+                    AutomationProperties.AutomationId="Files.Properties"
+                    loc:LiveText.Keys="Header=UI.Properties;AutomationProperties.Name=UI.Properties">
+            <Grid>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+              </Grid.RowDefinitions>
+              <layout:ResponsiveSelectorBar x:Name="FilesPanels" Margin="4,0,4,4"
+                                            AutomationProperties.AutomationId="Files.Panels"
+                                            loc:LiveText.Keys="AutomationProperties.Name=UI.Properties">
+                <SelectorBarItem x:Name="FilesDetailsPanelItem" IsSelected="True"
+                                 AutomationProperties.AutomationId="Files.Panel.Details"
+                                 loc:LiveText.Keys="Text=Files.Panel.Details;AutomationProperties.Name=Files.Panel.Details" />
+                <!-- Display is in the bar only while a model or level is shown (FilesInspector). -->
+                <SelectorBarItem x:Name="FilesDisplayPanelItem"
+                                 AutomationProperties.AutomationId="Files.Panel.Display"
+                                 loc:LiveText.Keys="Text=UI.Display;AutomationProperties.Name=UI.Display" />
+              </layout:ResponsiveSelectorBar>
+              <Grid Grid.Row="1">
+                <documents:StructuredDetailsView x:Name="FilesDetails"
+                                                 AutomationProperties.AutomationId="Files.Details" />
+                <local:FilesDisplayPane x:Name="FilesDisplay" Visibility="Collapsed" />
+              </Grid>
+            </Grid>
+          </Expander>
         </Grid>
-      </layout:BrowserWorkspace.PreviewContent>
-      <layout:BrowserWorkspace.InspectorHeader>
-        <layout:ResponsiveSelectorBar x:Name="FilesPanels" Margin="4,0,4,4"
-                                      AutomationProperties.AutomationId="Files.Panels"
-                                      loc:LiveText.Keys="AutomationProperties.Name=UI.Properties">
-          <SelectorBarItem x:Name="FilesDetailsPanelItem" IsSelected="True"
-                           AutomationProperties.AutomationId="Files.Panel.Details"
-                           loc:LiveText.Keys="Text=Files.Panel.Details;AutomationProperties.Name=Files.Panel.Details" />
-          <!-- Display and Render are in the bar only while a model or level is shown (FilesInspector). -->
-          <SelectorBarItem x:Name="FilesDisplayPanelItem"
-                           AutomationProperties.AutomationId="Files.Panel.Display"
-                           loc:LiveText.Keys="Text=UI.Display;AutomationProperties.Name=UI.Display" />
-          <SelectorBarItem x:Name="FilesRenderPanelItem"
-                           AutomationProperties.AutomationId="Files.Panel.Render"
-                           loc:LiveText.Keys="Text=UI.Render;AutomationProperties.Name=UI.Render" />
-        </layout:ResponsiveSelectorBar>
-      </layout:BrowserWorkspace.InspectorHeader>
-      <layout:BrowserWorkspace.InspectorContent>
-        <Grid>
-          <documents:StructuredDetailsView x:Name="FilesDetails" AutomationProperties.AutomationId="Files.Details" />
-          <local:FilesDisplayPane x:Name="FilesDisplay" Visibility="Collapsed" />
-          <!-- Save image and the camera of the 3D preview, taken off the picture (Shared SceneRenderPane). -->
-          <ScrollViewer x:Name="FilesRenderScroller" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+      </layout:AssetBrowserLayout.PreviewContent>
+      <layout:AssetBrowserLayout.RailPages>
+        <!--
+          Render: Save image and the camera of the 3D preview, taken off the picture (Shared SceneRenderPane). On the
+          rail only while a 3D view is up (FilesInspector); its icon keeps the old Render tab's automation id.
+        -->
+        <layout:PanelRailPage x:Name="FilesRenderPage" CaptionKey="UI.Render" Glyph="&#xE722;"
+                              AutomationId="Files.Panel.Render">
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
             <rendering:SceneRenderPane x:Name="FilesRender" Margin="8,4,8,8" />
           </ScrollViewer>
-        </Grid>
-      </layout:BrowserWorkspace.InspectorContent>
-    </layout:BrowserWorkspace>
+        </layout:PanelRailPage>
+      </layout:AssetBrowserLayout.RailPages>
+    </layout:AssetBrowserLayout>
   </Grid>
 </UserControl>

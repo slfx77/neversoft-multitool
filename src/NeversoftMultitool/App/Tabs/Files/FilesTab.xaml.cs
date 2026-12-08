@@ -11,14 +11,17 @@ using Slfx77.Multitool.WinUI.Workflows;
 namespace NeversoftMultitool;
 
 /// <summary>
-///     Files: everything of the opened source in its original folder structure, with Up and the current location,
-///     Include subfolders, search, the type filter, list and thumbnail modes, the picture and 3D previews with their
-///     Display and Render tabs (<see cref="FilesViewer" />), Contents and Details; a texture container (a PSX) opens
-///     to its textures, and its tile is its model's isometric picture. The work is in the collaborators; this view
-///     connects them to Explore's source and to each other.
+///     Explore &gt; Assets on BMT's columns (Shared AssetBrowserLayout): the opened source's own tree
+///     (<see cref="FilesTreeColumn" />) with Up one level, the gallery with search, the type filter, list and thumbnail
+///     modes and Include subfolders, and the preview with the picture and 3D surfaces, Contents, Details and Display in
+///     a Properties expander under the picture, and the Render rail page (<see cref="FilesViewer" />). A texture
+///     container (a PSX) or an archive opens to its entries, in the tree and in the gallery, and a PSX tile is its
+///     model's isometric picture. The work is in the collaborators; this view connects them to Explore's source and to
+///     each other.
 /// </summary>
 public sealed partial class FilesTab : UserControl, IAsyncDisposable
 {
+    private readonly FilesActivation _activation;
     private readonly FilesBitmapRows _bitmapRows = new();
     private readonly FilesBrowserPresentation _browser;
     private readonly BrowseClassifier _classifier;
@@ -28,6 +31,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     private readonly FilesStatusReport _reports = new();
     private readonly FilesTextureRows _textureRows = new();
     private readonly FilesThumbnails _thumbnails;
+    private readonly FilesTreeColumn _treeColumn;
     private readonly FilesViewer _viewer;
     private readonly long _visibilityCallback;
     private Task? _disposal;
@@ -55,24 +59,28 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         _browser = new FilesBrowserPresentation(FilesGallery, FilesToolbar, FilesTableHost, FilesStatus,
             new FilesFolderColumn(FilesFolderColumnDefinition, FilesFolderHeader),
             new FilesSortHeader(FilesNameHeader, FilesTypeHeader, FilesSizeHeader, FilesFolderHeader), _thumbnails);
-        _navigation = new FilesNavigation(FilesLocation);
+        _navigation = new FilesNavigation(FilesIncludeSubfolders);
         _preview = new FilesPreviewHost(FilesPlaceholder, FilesContents, FilesDetails,
             new FilesPreviewMode(FilesPreviewModeBar, FilesPreviewModePreview, FilesPreviewModeContents));
+        _activation = new FilesActivation(_navigation, _browser, _preview, _reports, () => _tree,
+            node => ReferenceEquals(_focused, node));
+        _treeColumn = new FilesTreeColumn(FilesTree, _navigation, _browser, _activation, ShowLevelPreviewAsync);
         _preview.AddSurface(FilesImage);
         _preview.AddSurface(FilesModel);
-        _viewer = new FilesViewer(this, FilesWorkspace, FilesModel, FilesDisplay, FilesRender,
-            new FilesInspector(FilesPanels, FilesDetailsPanelItem, FilesDisplayPanelItem, FilesRenderPanelItem,
-                FilesDetails, FilesDisplay, FilesRenderScroller), _modelRows, _preview.Reroute);
+        _viewer = new FilesViewer(this, FilesModel, FilesDisplay, FilesRender,
+            new FilesInspector(FilesPanels, FilesDetailsPanelItem, FilesDisplayPanelItem, FilesDetails, FilesDisplay,
+                FilesProperties, FilesPropertiesRow, FilesLayout, FilesRenderPage), _modelRows, _preview.Reroute);
         _browser.FocusChanged += OnFocusChanged;
         _browser.Activated += OnActivated;
         _browser.Failed += _reports.SettingsFailed;
         _browser.OrderFailed += _reports.OrderFailed;
         _browser.SelectionMissed += OnSelectionMissed;
         _thumbnails.Failed += _reports.ThumbnailsFailed;
+        _treeColumn.Failed += _reports.PreviewFailed;
+        FilesLayout.SettingsFailed += _reports.SettingsFailed;
         FilesImage.BitmapWidthChanged += OnBitmapWidthChanged;
         _navigation.LevelChanged += OnLevelChanged;
         _navigation.IncludeSubfoldersChanged += OnIncludeSubfoldersChanged;
-        _navigation.Opening += OnOpening;
         _preview.Failed += _reports.PreviewFailed;
         _visibilityCallback = RegisterPropertyChangedCallback(VisibilityProperty, OnVisibilityChanged);
     }
@@ -85,10 +93,13 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         _viewer.ConfigureStatus(status);
     }
 
-    /// <summary>The 3D preview and its tabs; MainWindow gives it the window's graphics and retires them through it.</summary>
+    /// <summary>The 3D preview, its tab and its page; MainWindow gives it the window's graphics and retires them through it.</summary>
     internal FilesViewer Viewer => _viewer;
 
-    /// <summary>Connects the window's language and restores the saved view mode and Include subfolders choice.</summary>
+    /// <summary>
+    ///     Connects the window's language and restores the saved pane widths, collapsed panes, view mode and Include
+    ///     subfolders choice.
+    /// </summary>
     /// <param name="localization">The window's language owner.</param>
     /// <returns>Completion after the settings are read.</returns>
     internal async Task InitializeBrowserAsync(LocalizationController localization)
@@ -100,11 +111,12 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         }
 
         _localization = localization;
-        FilesWorkspace.Initialize(localization, "Explore.Files", "UI.Properties", "Files");
+        // Files.Layout, Files.TreePanel, Files.PreviewPanel, Files.PreviewRail; widths under Browser.Files.*.
+        FilesLayout.Initialize(localization, FilesViewSettings.OpenStore(), "Files");
+        _treeColumn.Initialize(localization, FilesLayout);
         _preview.Initialize(localization);
         FilesImage.Initialize(localization);
         _viewer.Initialize(localization);
-        _navigation.Initialize(localization, FilesBrowserColumn);
         var include = await _browser.InitializeAsync(localization);
         if (_disposed)
         {
@@ -223,6 +235,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
 
         _tree = tree;
         _navigation.Attach(tree);
+        _treeColumn.Bind(tree, archive);
         _thumbnails.Attach(tree);
         var root = tree.Root;
         var single = archive && root.Children.Count == 1 && !root.Children[0].IsFolder ? root.Children[0] : null;
@@ -230,8 +243,9 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>
-    ///     Shows the level navigation shows: its rows, and the level placeholder unless a row is selected. The rows
-    ///     are listed at once, in navigation order, while the preview may still wait for a page being read.
+    ///     Shows the level navigation shows: its rows, and the level placeholder unless a row is selected; the tree
+    ///     selects the level, or that row. The rows are listed at once, in navigation order, while the preview may still
+    ///     wait for a page being read.
     /// </summary>
     /// <param name="level">The level; a level navigation has already left is not shown.</param>
     /// <param name="select">A row to select, or null.</param>
@@ -245,6 +259,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
 
         // The old row's preview is stale; selecting the row (or missing it) replaces it.
         _focused = null;
+        _treeColumn.Show(level, select);
         var placeholder = select is null ? _preview.ShowLevelAsync(level, tree) : Task.CompletedTask;
         await Task.WhenAll(_browser.ShowLevelAsync(tree, level, select, true), placeholder);
     }
@@ -259,6 +274,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         _tree = null;
         _focused = null;
         _navigation.Detach();
+        _treeColumn.Unbind();
         var cleanup = new FilesCleanup();
         cleanup.Run(_browser.Clear);
         await cleanup.RunAsync(_preview.ClearAsync);
@@ -281,7 +297,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         load?.Cancel();
     }
 
-    /// <summary>Previews the selected row.</summary>
+    /// <summary>Previews the selected row and selects it in the tree, silently.</summary>
     /// <param name="sender">The browser.</param>
     /// <param name="node">The selected node.</param>
     private void OnFocusChanged(object? sender, BrowseNode node)
@@ -289,97 +305,38 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         if (!_disposed && _tree is { } tree)
         {
             _focused = node;
+            _treeColumn.Mirror(node);
             _ = _preview.ShowAsync(node, tree);
         }
     }
 
     /// <summary>
-    ///     Enters a folder, or opens an archive or lists a container's members and enters it, on double-click,
-    ///     double-tap or Enter. An archive that does not open shows its new kind and the reason, and is previewed again
-    ///     as the file it is; a texture or model whose archive name did not open, and a container with fewer than two
-    ///     members, stay as they were, without a note.
+    ///     Previews the level the gallery already lists, as the tree's pick of that level asks. The gallery's selected
+    ///     row is let go without a preview, so a click on it previews it again.
     /// </summary>
+    /// <param name="level">The level listed.</param>
+    /// <returns>Completion after the placeholder is shown.</returns>
+    private Task ShowLevelPreviewAsync(BrowseNode level)
+    {
+        if (_disposed || _tree is not { } tree)
+        {
+            return Task.CompletedTask;
+        }
+
+        FilesGallery.ClearPreviewFocus();
+        _focused = null;
+        return _preview.ShowLevelAsync(level, tree);
+    }
+
+    /// <summary>A double-click, double-tap or Enter on a gallery row: enters, opens or lists it (<see cref="FilesActivation" />).</summary>
     /// <param name="sender">The browser.</param>
     /// <param name="node">The activated node.</param>
-    private async void OnActivated(object? sender, BrowseNode node)
-    {
-        var tree = _tree;
-        try
-        {
-            var outcome = await _navigation.ActivateAsync(node);
-            if (_disposed || !ReferenceEquals(_tree, tree))
-            {
-                // The source was replaced meanwhile; its status belongs to the new listing.
-                return;
-            }
+    private void OnActivated(object? sender, BrowseNode node) => _ = _activation.ActivateAsync(node, null);
 
-            if (outcome == BrowserActivationOutcome.Declined && BrowseNavigation.ReportsFailure(node) &&
-                node.FailureReason is { } reason)
-            {
-                await ShowOpenFailureAsync(node, reason);
-            }
-            else if (outcome == BrowserActivationOutcome.Entered)
-            {
-                // The entered row may have become an archive; it shows again after Up.
-                _browser.RefreshRow(node);
-            }
-            else if (!_navigation.IsOpening)
-            {
-                _browser.ShowNote(null);
-            }
-        }
-        catch (Exception error)
-        {
-            if (ReferenceEquals(_tree, tree) && !_navigation.IsOpening)
-            {
-                _browser.ShowNote(null);
-            }
-
-            _reports.Report("Files.Status.PreviewFailed", error.Message);
-        }
-    }
-
-    /// <summary>Shows an archive that did not open: its row and the type options again, the reason, and its preview.</summary>
-    /// <param name="node">The node, now Failed with a reason.</param>
-    /// <param name="reason">Why it did not open.</param>
-    /// <returns>Completion after the level is listed again.</returns>
-    private async Task ShowOpenFailureAsync(BrowseNode node, DocumentText reason)
-    {
-        _browser.RefreshRow(node);
-        if (_tree is not { } tree)
-        {
-            return;
-        }
-
-        if (_navigation.Current is { } level)
-        {
-            await _browser.ShowLevelAsync(tree, level, null, !ReferenceEquals(level, _browser.Level));
-        }
-
-        if (_disposed || !ReferenceEquals(_tree, tree))
-        {
-            return;
-        }
-
-        _browser.ShowNote(DocumentText.Resource("Files.Status.OpenFailed", node.Name, reason));
-        if (ReferenceEquals(_focused, node))
-        {
-            _ = _preview.ShowAsync(node, tree);
-        }
-    }
-
-    /// <summary>Shows which archive is being opened in place of the count.</summary>
-    /// <param name="sender">The navigation.</param>
-    /// <param name="name">The archive's name, or the nested archive being opened.</param>
-    private void OnOpening(object? sender, string name)
-    {
-        if (!_disposed)
-        {
-            _browser.ShowNote(DocumentText.Resource("Files.Status.Opening", name));
-        }
-    }
-
-    /// <summary>Cancels an archive open when Files is no longer shown; the archive can be opened again.</summary>
+    /// <summary>
+    ///     Cancels the archive opens, the gallery's and the tree's, when Files is no longer shown; each archive can be
+    ///     opened again.
+    /// </summary>
     /// <param name="sender">This view.</param>
     /// <param name="property">The Visibility property.</param>
     private void OnVisibilityChanged(DependencyObject sender, DependencyProperty property)
@@ -387,6 +344,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         if (Visibility != Visibility.Visible)
         {
             _navigation.CancelOpen();
+            _treeColumn.CancelOpenings();
         }
     }
 
@@ -433,14 +391,24 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>
-    ///     Shows the level's placeholder when the row to select after Up is not shown, for example one the type filter
-    ///     hides, unless the person selected a row meanwhile.
+    ///     A row to select is not shown, for example one the type filter hides: a file picked in the tree is previewed
+    ///     all the same; after Up the level's placeholder is shown, unless the person selected a row meanwhile.
     /// </summary>
     /// <param name="sender">The browser.</param>
     /// <param name="node">The row that was not selected.</param>
     private void OnSelectionMissed(object? sender, BrowseNode node)
     {
-        if (!_disposed && _focused is null && _tree is { } tree && _navigation.Current is { } level)
+        if (_disposed || _tree is not { } tree)
+        {
+            return;
+        }
+
+        if (ReferenceEquals(node, _treeColumn.PickedFile))
+        {
+            _focused = node;
+            _ = _preview.ShowAsync(node, tree);
+        }
+        else if (_focused is null && _navigation.Current is { } level)
         {
             _ = _preview.ShowLevelAsync(level, tree);
         }
@@ -458,8 +426,10 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         }
     }
 
-
-    /// <summary>Retires the listing, preview, browser, pictures and navigation; collected failures are rethrown together.</summary>
+    /// <summary>
+    ///     Retires the listing, preview, browser, pictures, tree, navigation and layout; collected failures are rethrown
+    ///     together.
+    /// </summary>
     /// <returns>Completion after every collaborator was visited.</returns>
     private async Task DisposeCoreAsync()
     {
@@ -473,10 +443,12 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         _browser.OrderFailed -= _reports.OrderFailed;
         _browser.SelectionMissed -= OnSelectionMissed;
         _thumbnails.Failed -= _reports.ThumbnailsFailed;
+        _treeColumn.Failed -= _reports.PreviewFailed;
+        FilesLayout.SettingsFailed -= _reports.SettingsFailed;
         FilesImage.BitmapWidthChanged -= OnBitmapWidthChanged;
         _navigation.LevelChanged -= OnLevelChanged;
         _navigation.IncludeSubfoldersChanged -= OnIncludeSubfoldersChanged;
-        _navigation.Opening -= OnOpening;
+        _activation.Stop();
         _preview.Failed -= _reports.PreviewFailed;
         UnregisterPropertyChangedCallback(VisibilityProperty, _visibilityCallback);
         await cleanup.RunAsync(() => _preview.DisposeAsync().AsTask());
@@ -486,9 +458,11 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         await cleanup.RunAsync(() => _viewer.DisposeAsync().AsTask());
         cleanup.Run(() =>
         {
+            _treeColumn.Dispose();
             _navigation.Dispose();
-            FilesWorkspace.Dispose();
         });
+        // Writes the last pane width or collapsed pane before the layout retires.
+        await cleanup.RunAsync(() => FilesLayout.DisposeAsync().AsTask());
         cleanup.ThrowIfFailed("The Files view could not be retired.");
     }
 }
