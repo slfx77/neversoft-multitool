@@ -21,8 +21,9 @@ public sealed class PsxSpiderManIdlePoseTests(TestPaths paths)
     private const string TonyHawk2 = "Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)";
 
     /// <summary>
-    ///     The gameplay idle where the viewer row opens with it (scorpion's second list opens with its idle 0, though
-    ///     its first opens with 15), otherwise the first clip of the row's first list (brock's is 1).
+    ///     The gameplay idle even where the viewer opens with another clip (scorpion's first list opens with 15, Doc
+    ///     Ock's with 0), jjjj's one-frame standing clip rather than the run the viewer opens him with (10), otherwise
+    ///     the first clip of the row's first list (brock's is 1, ock_suit's 0).
     /// </summary>
     /// <param name="stem">The model file's name without extension.</param>
     /// <param name="clip">The clip the picture shows.</param>
@@ -32,7 +33,11 @@ public sealed class PsxSpiderManIdlePoseTests(TestPaths paths)
     [InlineData("police", 3)]
     [InlineData("swat", 3)]
     [InlineData("scorpion", 0)]
+    [InlineData("jjjj", 0)]
+    [InlineData("docock", 5)]
+    [InlineData("superock", 1)]
     [InlineData("brock", 1)]
+    [InlineData("ock_suit", 0)]
     public void PicksTheIdleClip(string stem, int clip)
     {
         var shell = ReadShellBeside(stem);

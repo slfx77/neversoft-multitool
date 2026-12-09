@@ -27,17 +27,38 @@ namespace NeversoftMultitool.Core.Formats.Animation;
 ///         <item><term>scorpion</term><description>scorpion.bin +0xA48 copies 0x800B519C = 1, 2, 21, 22, 0: clip 0.</description></item>
 ///     </list>
 ///     <para>
-///         A picture uses that idle when the viewer row opens with it, and otherwise the first clip of the row's first
-///         list. A file without a viewer row keeps the pose its parts are stored in: the tables above are the final's,
-///         and nothing read here ties the build of such a file to them.
+///         J. Jonah Jameson never stands still in play. l2a2_t.trg loads Jameson or JJJJ with the jonah overlay, and
+///         jonah.bin copies one of two tables whose every slot names the same moving clip: 0x800B5158 = 2, 2, 2, 2, 2
+///         (crawling, copied by the constructor at +0x314) and 0x800B5150 = 10, 10, 10, 10, 10 (running, the clip the
+///         viewer opens jjjj with). A picture of jjjj uses clip 0, the file's one clip of a single frame, in which he
+///         stands with his hands on his hips.
+///     </para>
+///     <para>
+///         Two bosses keep no such table and stand in a clip their own state machine picks when the clip before it ends:
+///     </para>
+///     <list type="table">
+///         <item>
+///             <term>docock</term>
+///             <description>docock.bin 0x80103294 (state 2, between attacks): clip 5 above 400 health (he starts at 600), else clip 0.</description>
+///         </item>
+///         <item>
+///             <term>superock</term>
+///             <description>superock.bin 0x801125B8 (state 2): clip 1 in posture 0, clip 5 in posture 1.</description>
+///         </item>
+///     </list>
+///     <para>
+///         A picture of a figure with a viewer row uses that idle (the gameplay idle wins over the viewer's opening
+///         clip), and otherwise the first clip of the row's first list, the clip the viewer loops first (ock_suit, which
+///         no overlay or EXE code loads). A file without a viewer row keeps the pose its parts are stored in: the
+///         tables above are the final's, and nothing read here ties the build of such a file to them.
 ///     </para>
 /// </remarks>
 internal static class PsxSpiderManIdlePose
 {
-    /// <summary>The lists the viewer picks its opening clip from.</summary>
-    private const int ViewerOpeningLists = 3;
-
-    /// <summary>The gameplay idle of each figure in the remarks' table, by model file name without extension.</summary>
+    /// <summary>
+    ///     The gameplay idle of each figure in the remarks' tables, and jjjj's standing clip, by model file name without
+    ///     extension.
+    /// </summary>
     private static readonly FrozenDictionary<string, int> GameplayIdles = new Dictionary<string, int>
     {
         ["henchman"] = 0,
@@ -47,15 +68,18 @@ internal static class PsxSpiderManIdlePose
         ["rhino"] = 0,
         ["lizman2"] = 0,
         ["symbi_02"] = 0,
-        ["scorpion"] = 0
+        ["scorpion"] = 0,
+        ["jjjj"] = 0,
+        ["docock"] = 5,
+        ["superock"] = 1
     }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Chooses the clip a still picture of a model file shows.</summary>
     /// <param name="shell">The shell.bin tables beside the file, or null when there are none.</param>
     /// <param name="fileName">The model file's name, such as <c>henchman.psx</c>.</param>
     /// <returns>
-    ///     The gameplay idle when the file's viewer row opens with it, else the first clip of the row's first list; null
-    ///     when the file has no viewer row or that list is missing or empty.
+    ///     The gameplay idle of a file with a viewer row, else the first clip of the row's first list; null when the file
+    ///     has no viewer row, or has no gameplay idle and that list is missing or empty.
     /// </returns>
     internal static int? ChooseClip(PsxSpiderManShell? shell, string fileName)
     {
@@ -68,13 +92,7 @@ internal static class PsxSpiderManIdlePose
 
         if (GameplayIdles.TryGetValue(stem, out var idle))
         {
-            for (var index = 0; index < Math.Min(ViewerOpeningLists, row.OpeningLists.Count); index++)
-            {
-                if (row.OpeningLists[index] is { Count: > 0 } list && list[0] == idle)
-                {
-                    return idle;
-                }
-            }
+            return idle;
         }
 
         return row.OpeningLists.Count > 0 && row.OpeningLists[0] is { Count: > 0 } first ? first[0] : null;

@@ -2,6 +2,7 @@
 
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NameHash = NeversoftMultitool.Core.QbKey.QbKey;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
@@ -61,6 +62,24 @@ public sealed class PsxCharacterSubjectTests(TestPaths paths)
         Assert.Equal(head, PsxCharacterSubject.HasAHeadPart(Parse(stem).File));
     }
 
+    /// <summary>
+    ///     A Tony Hawk skater's head is its prefix followed by head (hawk_head beside hawk_pelvis), in a hierarchy
+    ///     file and in a flat one alike: the THPS2 March prototype's hawk2.psx is version 4, the THPS1 January
+    ///     prototype's hawk.psx version 3.
+    /// </summary>
+    /// <param name="build">The build folder.</param>
+    /// <param name="stem">The model file's name without extension.</param>
+    [Theory]
+    [InlineData("Tony Hawk's Pro Skater 2 (2000-3-29, PSX - Prototype)", "hawk2")]
+    [InlineData("Tony Hawk's Pro Skater (1999-1-4, PSX - Prototype)", "hawk")]
+    public void FindsASkatersHead(string build, string stem)
+    {
+        var file = Parse(build, stem).File;
+
+        Assert.Equal(new[] { NameHash.Hash("hawk_head") },
+            PsxCharacterSubject.HeadParts(file).Select(mesh => file.MeshNameHashes[mesh]));
+    }
+
     /// <summary>The hips are the part whose name ends in Hips01 or Pelvis01; rhino.psx and the props name none.</summary>
     /// <param name="stem">The model file's name without extension.</param>
     /// <param name="hips">Whether a hips part is found.</param>
@@ -77,10 +96,12 @@ public sealed class PsxCharacterSubjectTests(TestPaths paths)
         Assert.Equal(hips, PsxCharacterSubject.HasAHipsPart(Parse(stem).File));
     }
 
-    private PsxNativeSource Parse(string stem)
+    private PsxNativeSource Parse(string stem) => Parse(SpiderMan, stem);
+
+    private PsxNativeSource Parse(string build, string stem)
     {
-        var path = paths.FindSampleFile(SpiderMan, $"{stem}.psx");
-        Assert.SkipWhen(path is null, $"The original {SpiderMan} disc files are unavailable.");
+        var path = paths.FindSampleFile(build, $"{stem}.psx");
+        Assert.SkipWhen(path is null, $"The original {build} disc files are unavailable.");
         var source = new FileSystemAssetSource(path);
         var document = new MeshModelParser().Parse(new MeshImportRequest
         {
