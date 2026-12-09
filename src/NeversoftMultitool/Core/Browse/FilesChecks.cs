@@ -19,12 +19,11 @@ namespace NeversoftMultitool.Core.Browse;
 ///         now, with the same checks: a checked node that has opened since checks its new entries.
 ///     </para>
 ///     <para>
-///         What a check exports so far: a texture file (<see cref="FilesTextureFiles.IsTextureFile" />), each member
-///         listed under one, a bitmap file (<see cref="FilesBitmapFiles.IsBitmapFile" />), a video file
-///         (<see cref="FilesVideoFiles.IsVideoFile" />), and an archive an Extract opens first
-///         (<see cref="FilesTextureFiles.OpensForTextures" />), as BMT counts a checked archive. The other media join
-///         as their extraction sections move into Assets (plan A.5 N4a and N5); until then their boxes still check,
-///         as BMT's do for an asset it does not extract.
+///         What a check extracts: every node with bytes of its own (a loose file, an archive entry, an archive) and
+///         every member, which stands for its container (<see cref="CaptureFiles" />), as BMT extracts every checked
+///         node with payload bytes. Extract writes each as it is; the Extraction page's Convert boxes decide which
+///         are converted (<see cref="FilesExtractionRules" />). The kinds checked now (<see cref="CheckedKinds" />)
+///         decide which sections that page shows.
 ///     </para>
 ///     <para>
 ///         Use on the UI thread, where the Files tree adopts opened children. Once the source is retired the checks do
@@ -33,6 +32,7 @@ namespace NeversoftMultitool.Core.Browse;
 /// </remarks>
 internal sealed class FilesChecks
 {
+    private readonly FilesCheckedKinds _kinds = new();
     private readonly BrowserSnapshot _snapshot;
     private Dictionary<AssetReference, BrowseNode> _exports = [];
     private bool _retired;
@@ -57,11 +57,14 @@ internal sealed class FilesChecks
     /// <summary>The owner the boxes follow now; null once the source is retired.</summary>
     internal AssetCheckSelection<BrowseNode>? Current { get; private set; }
 
-    /// <summary>
-    ///     How many checked nodes an export reads or opens first: texture files, texture members, bitmap files, video
-    ///     files, and archives an Extract opens; 0 once retired.
-    /// </summary>
+    /// <summary>How many checked files, archives and members an Extract writes; 0 once retired.</summary>
     internal int CheckedCount => Usable()?.SelectedCount ?? 0;
+
+    /// <summary>
+    ///     The kinds the checked nodes hold, which decide the Extraction sections: an archive checked whole counts as
+    ///     one archive, not as its entries (<see cref="FilesCheckedKinds" />); none once retired.
+    /// </summary>
+    internal FilesExtractionKinds CheckedKinds => Usable() is null ? FilesExtractionKinds.None : _kinds.Current;
 
     /// <summary>Raised after checks changed, and after a new owner was handed over.</summary>
     internal event EventHandler? Changed;
@@ -118,8 +121,8 @@ internal sealed class FilesChecks
     }
 
     /// <summary>
-    ///     The highest checked nodes: every checked node whose level is not checked whole, in tree order. An export
-    ///     lists the archives under these before it captures what to read.
+    ///     The highest checked nodes: every checked node whose level is not checked whole, in tree order. With
+    ///     Recursively extract archives on, an Extract opens the archives under these before it captures what to write.
     /// </summary>
     /// <returns>The nodes; empty without checks.</returns>
     internal IReadOnlyList<BrowseNode> CheckedBranches()
@@ -154,6 +157,66 @@ internal sealed class FilesChecks
         }
 
         return branches;
+    }
+
+    /// <summary>
+    ///     The files the checks write, captured now in tree order, each once, as BMT's extraction visits its checked
+    ///     nodes with bytes (AssetNode.IsExtractable): every checked loose file and archive entry, and the container of
+    ///     each checked member (a member's only bytes are its container's, so the container is written once however
+    ///     many of its members are checked, and converts whole). A checked archive is one file, as BMT copies an opaque
+    ///     archive, even when it was opened and its entries show checked; only a mixed archive is visited entry by
+    ///     entry. Folders and the source root have no bytes and give what lies under them.
+    /// </summary>
+    /// <param name="archiveContents">
+    ///     Recursively extract archives: an opened archive checked whole gives its checked entries instead of itself.
+    ///     A texture file opened as an archive (a GBA cart) stays one file either way.
+    /// </param>
+    /// <returns>The files; empty when nothing is checked or the source is retired.</returns>
+    internal IReadOnlyList<BrowseNode> CaptureFiles(bool archiveContents)
+    {
+        if (Usable() is not { } checks)
+        {
+            return [];
+        }
+
+        List<BrowseNode> files = [];
+        HashSet<BrowseNode> seen = new(ReferenceEqualityComparer.Instance);
+        Stack<BrowseNode> pending = new();
+        pending.Push(Root);
+        while (pending.TryPop(out var node))
+        {
+            if (!checks.ContainsNode(node))
+            {
+                continue;
+            }
+
+            var state = checks.GetState(node);
+            if (state == false)
+            {
+                continue;
+            }
+
+            if (state == true && Writes(checks, node, archiveContents))
+            {
+                var file = node.Kind == BrowseNodeKind.Member && node.Parent is { } container ? container : node;
+                if (seen.Add(file))
+                {
+                    files.Add(file);
+                }
+
+                continue;
+            }
+
+            if (node.ChildState == BrowseChildState.Loaded)
+            {
+                for (var index = node.Children.Count - 1; index >= 0; index--)
+                {
+                    pending.Push(node.Children[index]);
+                }
+            }
+        }
+
+        return files;
     }
 
     /// <summary>
@@ -247,17 +310,13 @@ internal sealed class FilesChecks
     }
 
     /// <summary>
-    ///     Whether a node is read by an export: a texture file, a member listed under one, a bitmap file, a video
-    ///     file, or an archive an Extract opens first (a .pre in an opened WAD, a DS cart in the opened folder), whose
-    ///     entries take its check once listed.
+    ///     Whether a node is extracted when checked: it has bytes of its own (a loose file, an archive entry, an
+    ///     archive), or it is a member, which stands for its container. Folders and the root are not.
     /// </summary>
     /// <param name="node">Any node.</param>
     /// <returns>True for a node that gets an export identity.</returns>
     private static bool IsExported(BrowseNode node) =>
-        FilesTextureFiles.IsTextureFile(node) || FilesBitmapFiles.IsBitmapFile(node) ||
-        FilesVideoFiles.IsVideoFile(node) || FilesTextureFiles.OpensForTextures(node) ||
-        (node.Kind == BrowseNodeKind.Member && node.Parent is { } container &&
-         FilesTextureFiles.IsTextureFile(container));
+        node.Kind == BrowseNodeKind.Member || node.Origin is SourceEntryOrigin or ArchiveEntryOrigin;
 
     /// <summary>Whether a file lies inside a texture file that is checked whole, and so is exported with it.</summary>
     /// <param name="checks">The current owner, which holds the file.</param>
@@ -274,6 +333,33 @@ internal sealed class FilesChecks
         }
 
         return false;
+    }
+
+    /// <summary>
+    ///     Whether a checked node is written itself rather than visited: a member (as its container), or a node with
+    ///     bytes, except an opened archive whose contents are asked for (one that is not a texture file) and whose
+    ///     entries the owner holds; an archive the owner holds no entry of is written whole.
+    /// </summary>
+    /// <param name="checks">The current owner.</param>
+    /// <param name="node">A node checked whole.</param>
+    /// <param name="archiveContents">Whether Recursively extract archives is on.</param>
+    /// <returns>True when the node is captured; false when its entries are visited instead.</returns>
+    private static bool Writes(AssetCheckSelection<BrowseNode> checks, BrowseNode node, bool archiveContents)
+    {
+        if (node.Kind == BrowseNodeKind.Member)
+        {
+            return true;
+        }
+
+        if (node.Origin is not (SourceEntryOrigin or ArchiveEntryOrigin))
+        {
+            return false;
+        }
+
+        // An owner is built over a whole level at once, so it holds all of an archive's entries or none.
+        return !(archiveContents && node.Kind == BrowseNodeKind.Archive && !FilesTextureFiles.IsTextureFile(node) &&
+                 node.ChildState == BrowseChildState.Loaded && node.Children.Count > 0 &&
+                 checks.ContainsNode(node.Children[0]));
     }
 
     /// <summary>
@@ -388,6 +474,7 @@ internal sealed class FilesChecks
             next.Changed += OnOwnerChanged;
         }
 
+        _kinds.Reset(next, Root);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -396,13 +483,14 @@ internal sealed class FilesChecks
     private AssetCheckSelection<BrowseNode>? Usable() =>
         _retired || _snapshot.CancellationToken.IsCancellationRequested ? null : Current;
 
-    /// <summary>Forwards a committed change of the current owner.</summary>
+    /// <summary>Counts the checked kinds from a committed change of the current owner, then forwards it.</summary>
     /// <param name="sender">The owner.</param>
     /// <param name="args">The changes.</param>
     private void OnOwnerChanged(object? sender, AssetChecksChangedEventArgs<BrowseNode> args)
     {
-        if (ReferenceEquals(sender, Current))
+        if (sender is AssetCheckSelection<BrowseNode> checks && ReferenceEquals(checks, Current))
         {
+            _kinds.Apply(checks, args.Changes);
             Changed?.Invoke(this, EventArgs.Empty);
         }
     }

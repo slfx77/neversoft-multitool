@@ -23,6 +23,7 @@ public static class BitmapFile
 
     public static bool IsNeversoftExtension(string path)
     {
+        ArgumentNullException.ThrowIfNull(path);
         return path.EndsWith(".rle", StringComparison.OrdinalIgnoreCase)
                || path.EndsWith(".bmr", StringComparison.OrdinalIgnoreCase)
                || path.EndsWith(".zlb", StringComparison.OrdinalIgnoreCase);
@@ -30,6 +31,7 @@ public static class BitmapFile
 
     public static bool IsStandardExtension(string path)
     {
+        ArgumentNullException.ThrowIfNull(path);
         return path.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase)
                || path.EndsWith(".tga", StringComparison.OrdinalIgnoreCase)
                || path.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
@@ -132,12 +134,14 @@ public static class BitmapFile
     /// </summary>
     public static bool IsTiffExtension(string path)
     {
+        ArgumentNullException.ThrowIfNull(path);
         return path.EndsWith(".tif", StringComparison.OrdinalIgnoreCase)
                || path.EndsWith(".tiff", StringComparison.OrdinalIgnoreCase);
     }
 
     public static bool IsN64ImageExtension(string path)
     {
+        ArgumentNullException.ThrowIfNull(path);
         return path.EndsWith(".img.n64", StringComparison.OrdinalIgnoreCase);
     }
 
@@ -188,6 +192,7 @@ public static class BitmapFile
     /// <summary>Write a conversion result as PNG, preserving alpha when present.</summary>
     public static void SavePng(RleConversionResult result, string outputPath)
     {
+        ArgumentNullException.ThrowIfNull(result);
         if (result.RgbaPixels is { Length: > 0 })
         {
             ImageWriter.WritePng(outputPath, result.Width, result.Height, result.RgbaPixels);
@@ -396,7 +401,10 @@ public static class BitmapFile
         // first-image policy; PNG validates all authored frames before returning its root.
         var image = ImageFrameDecoder.DecodeFirstFrame(stream, format,
             validateCompleteImage: format is not ("GIF" or "TIFF"), skipMetadata: false, cancellationToken);
-        if (format != "GIF") return image;
+        if (format != "GIF")
+        {
+            return image;
+        }
 
         // The original GIF decoder leaves skipped transparent samples at zero RGBA.
         // Native palette storage may retain RGB there; preserve the bitmap contract.
@@ -406,25 +414,30 @@ public static class BitmapFile
             : image.Pixels.ToArray();
         for (var offset = 0; offset < pixels.Length; offset += 4)
         {
-            if ((offset & 0xFFFF) == 0) cancellationToken.ThrowIfCancellationRequested();
+            if ((offset & 0xFFFF) == 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
             if (pixels[offset + 3] == 0)
+            {
                 pixels.AsSpan(offset, 3).Clear();
+            }
         }
         cancellationToken.ThrowIfCancellationRequested();
         return new DecodedImage(image.Width, image.Height, pixels);
     }
 
-    private static string StandardFormat(string name)
-    {
-        // TGA has no magic bytes. Decode with the caller's extension, never a
-        // format silently selected from the encoded contents.
-        if (IsTiffExtension(name)) return "TIFF";
-        if (name.EndsWith(".tga", StringComparison.OrdinalIgnoreCase)) return "TGA";
-        if (name.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) return "PNG";
-        if (name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
-            || name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)) return "JPEG";
-        return name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase) ? "GIF" : "BMP";
-    }
+    // TGA has no magic bytes. Decode with the caller's extension, never a
+    // format silently selected from the encoded contents.
+    internal static string StandardFormat(string name) =>
+        IsTiffExtension(name) ? "TIFF"
+        : name.EndsWith(".tga", StringComparison.OrdinalIgnoreCase) ? "TGA"
+        : name.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? "PNG"
+        : name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
+          || name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) ? "JPEG"
+        : name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase) ? "GIF"
+        : "BMP";
 
     /// <summary>
     ///     Decodes one page of a standard bitmap. Level 0 is the image itself;

@@ -9,21 +9,27 @@ using Slfx77.Multitool.Core.Assets;
 namespace NeversoftMultitool.Core.Browse;
 
 /// <summary>
-///     The bitmap files an Extract of Explore &gt; Assets converts to PNG, and the output names the Bitmaps view gave
-///     them. A bitmap file is a file only the bitmap rules claim (RLE, BMR, ZLB, TGA, JPEG, GIF, TIFF, an N64
-///     full-screen image). A GIF is one because Files' texture rule leaves it to the bitmap decoder
-///     (<see cref="FilesThumbnailLanes.IsBitmapFirst" />): an animated GIF converts its first frame, and its output is
-///     named as the Bitmaps view named it. PNG and BMP are claimed by the texture rules as well; Files previews them as
-///     textures (<see cref="FilesThumbnailLanes.IsTexture" />), so they are extracted with the textures.
+///     The bitmap files an Extract of Explore &gt; Assets converts to PNG when Convert bitmaps is on, and the output
+///     names the Bitmaps view gave them. A bitmap file is a file only the bitmap rules claim (RLE, BMR, ZLB, TGA,
+///     JPEG, GIF, TIFF, an N64 full-screen image). A GIF is one because Files' texture rule leaves it to the bitmap
+///     decoder (<see cref="FilesThumbnailLanes.IsBitmapFirst" />): an animated GIF converts its first frame, and its
+///     output is named as the Bitmaps view named it. PNG and BMP are claimed by the texture rules as well; Files
+///     previews them as textures (<see cref="FilesThumbnailLanes.IsTexture" />), so they convert with the textures.
 /// </summary>
 /// <remarks>
 ///     <para>
-///         The names come from the Bitmaps view's planner (<see cref="BitmapOutputPathPlanner" />) over the same set of
-///         names that view's scan listed: every bitmap file of an opened folder, subfolders included, and every bitmap
-///         entry of an opened archive and of the archives nested in it. Files that are not exported take part only so
-///         that the exported ones keep the names they had there: two files of one stem go into folders that mirror
-///         their source folders, and the stem of an authored PNG is never reused, so an output written into the input
-///         folder cannot replace it.
+///         The names come from the Bitmaps view's planner (<see cref="BitmapOutputPathPlanner" />) over the set of
+///         names that view's scan listed (<see cref="IsPlannedName" />): every bitmap file of an opened folder,
+///         subfolders included, and every bitmap entry of an opened archive and of the archives nested in it, except
+///         BMPs. Files that are not converted take part only so that the converted ones keep the names they had there:
+///         two files of one stem go into folders that mirror their source folders, and the stem of an authored PNG is
+///         never reused, so an output written into the input folder cannot replace it. A GIF, JPEG or TIFF kept as it
+///         is by "Do not convert common formats" stays in the set, so names stay the same from one Extract to the next.
+///     </para>
+///     <para>
+///         A BMP leaves the set: Files converts it with the textures, as "name.bmp.png", so no bitmap output can take
+///         its name. (The Bitmaps view converted BMPs itself, which is why it reserved them; THPS1's CD.WAD lists both
+///         title_h.bmp and title_h.zlb, and the reservation named the ZLB's output title_h_2.png.)
 ///     </para>
 ///     <para>
 ///         The Bitmaps view never read an archive inside an opened folder. Its entries join the set when Files exports
@@ -46,6 +52,19 @@ internal static class FilesBitmapFiles
                node.Kind != BrowseNodeKind.Member && node.Origin is SourceEntryOrigin or ArchiveEntryOrigin;
     }
 
+    /// <summary>
+    ///     Whether a name joins the set the bitmap outputs are planned over: a name the bitmap rules claim, except a
+    ///     BMP, which Files converts with the textures under a name no bitmap output can take.
+    /// </summary>
+    /// <param name="name">A file or entry name.</param>
+    /// <returns>True for RLE, BMR, ZLB, TGA, PNG, JPEG, GIF, TIFF and N64 image names.</returns>
+    /// <exception cref="ArgumentNullException">The name is null.</exception>
+    internal static bool IsPlannedName(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return BitmapFile.IsSupportedExtension(name) && !OrdinalFileName.HasSuffix(name, ".bmp");
+    }
+
     /// <summary>The folder the Bitmaps view named outputs from: the opened folder, or the opened archive's folder.</summary>
     /// <param name="source">The tree's source.</param>
     /// <returns>The folder, or null for a source without physical files.</returns>
@@ -62,8 +81,8 @@ internal static class FilesBitmapFiles
     }
 
     /// <summary>
-    ///     The full path of every loose bitmap file the source lists, under all its folders, as the Bitmaps view's
-    ///     folder scan listed them. Archives in the folder are not read.
+    ///     The full path of every loose file of the planned set (<see cref="IsPlannedName" />) the source lists, under
+    ///     all its folders, as the Bitmaps view's folder scan listed them. Archives in the folder are not read.
     /// </summary>
     /// <param name="tree">The tree shown.</param>
     /// <returns>The paths; the planner orders them itself.</returns>
@@ -83,7 +102,7 @@ internal static class FilesBitmapFiles
                 {
                     pending.Push(child);
                 }
-                else if (child.Origin is SourceEntryOrigin loose && BitmapFile.IsSupportedExtension(child.Name) &&
+                else if (child.Origin is SourceEntryOrigin loose && IsPlannedName(child.Name) &&
                          BrowseSourceFiles.PhysicalPath(tree.Snapshot.Source, loose) is { } path)
                 {
                     names.Add(path);
@@ -120,9 +139,9 @@ internal static class FilesBitmapFiles
     }
 
     /// <summary>
-    ///     Adds every bitmap entry of an entered root archive and of the archives its scope opened, as the Bitmaps
-    ///     view's archive scan listed them: a bitmap name is never opened as an archive, and any other entry the scope
-    ///     opened is read in turn.
+    ///     Adds every entry of the planned set (<see cref="IsPlannedName" />) of an entered root archive and of the
+    ///     archives its scope opened, as the Bitmaps view's archive scan listed them: such a name is never opened as an
+    ///     archive, and any other entry the scope opened is read in turn.
     /// </summary>
     /// <param name="scope">The scope; its lease must be held, which keeps every archive of it open.</param>
     /// <param name="outerFolder">The folder that holds the root archive inside an opened folder, or null.</param>
@@ -151,7 +170,7 @@ internal static class FilesBitmapFiles
                 var entry = entries[ordinal];
                 // The table slots from the root down: the order the Bitmaps view gave entries of one path.
                 var chain = current.Chain + ordinal.ToString("x8", CultureInfo.InvariantCulture);
-                if (BitmapFile.IsSupportedExtension(entry.Name))
+                if (IsPlannedName(entry.Name))
                 {
                     names.Add(new FilesBitmapName(entry,
                         Path.Join(outerFolder, current.Archive.DisplayPath + "::" + entry.FullName), chain));

@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: 0BSD
 
 using NeversoftMultitool.Core.Browse;
+using NeversoftMultitool.Tests.Core.Formats.Nds;
 using Slfx77.Multitool.Core.Assets;
 
 namespace NeversoftMultitool.Tests.Core.Browse;
 
 /// <summary>
 ///     Which nodes the Files view's Extract reads as texture files, and the relative paths the texture exporters receive,
-///     which must be the ones the Textures view gave the same files so the outputs land where they did. Which checked
-///     files an Extract reads is <see cref="FilesChecksTests" />.
+///     which must be the ones the Textures view gave the same files so the outputs land where they did; and which
+///     archives Recursively extract archives opens. Which checked files an Extract reads is
+///     <see cref="FilesChecksTests" />.
 /// </summary>
 public sealed class FilesTextureFilesTests
 {
@@ -62,6 +64,63 @@ public sealed class FilesTextureFilesTests
         Assert.False(FilesTextureFiles.OpensForTextures(tree.Cd));
     }
 
+    /// <summary>
+    ///     Recursively extract archives opens an archive that is not a texture file: a WAD, a DS cart, a .pre in an
+    ///     opened archive. A GBA cart (texture media) stays a texture file, and a container, a file and a folder are
+    ///     not archives.
+    /// </summary>
+    [Fact]
+    public void ArchivesOpenForTheirContentsButTextureFilesDoNot()
+    {
+        var tree = Sample.Create();
+        var cart = new BrowseNode("game.nds", "CD/game.nds",
+            new BrowseClassification(BrowseNodeKind.Archive, BrowseMedia.None, true), 4, tree.Cd,
+            Sample.Of("CD/game.nds"));
+        var gba = new BrowseNode("game.gba", "CD/game.gba",
+            new BrowseClassification(BrowseNodeKind.Archive, BrowseMedia.Texture, true), 4, tree.Cd,
+            Sample.Of("CD/game.gba"));
+        Assert.True(FilesTextureFiles.OpensForContents(tree.Wad));
+        Assert.True(FilesTextureFiles.OpensForContents(cart));
+        Assert.False(FilesTextureFiles.OpensForContents(gba));
+        Assert.False(FilesTextureFiles.OpensForContents(tree.Bank));
+        Assert.False(FilesTextureFiles.OpensForContents(tree.Logo));
+        Assert.False(FilesTextureFiles.OpensForContents(tree.Cd));
+    }
+
+    /// <summary>
+    ///     Opening for Recursively extract archives opens the WAD in a folder and the .pre nested in it, and a DS
+    ///     cart; a WAD without its table is recorded as failed and stays a file; a cancelled listing stops at once.
+    /// </summary>
+    [Fact]
+    public async Task ListArchivesOpensFolderArchivesNestedArchivesAndCarts()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var pre = FilesBitmapFilesTests.Pre(("images/a.tga", [1, 2, 3]));
+        var (wad, hed) = BrowseTestArchives.Wad(("pre/ap.pre", pre), ("readme.txt", [1]));
+        await using var folder = BrowseTestFolder.CreateFiles(("CD/CD.WAD", wad), ("CD/CD.HED", hed),
+            ("Carts/game.nds", NdsStreamingInputTests.BuildRom("a.bik", "b.bik")), ("Broken/LOST.WAD", [1, 2, 3, 4]));
+        await using var tree = await folder.LoadFolderTreeAsync(token);
+        using (var cancelled = new CancellationTokenSource())
+        {
+            await cancelled.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                FilesTextureFiles.ListArchivesAsync(tree, tree.Root, null, cancelled.Token));
+        }
+
+        List<string> opened = [];
+        await FilesTextureFiles.ListArchivesAsync(tree, tree.Root, new SynchronousProgress(opened.Add), token);
+        Assert.Equal(BrowseChildState.Loaded, tree.Find("CD/CD.WAD")!.ChildState);
+        Assert.Equal(BrowseChildState.Loaded, tree.Find("CD/CD.WAD/pre/ap.pre")!.ChildState);
+        Assert.NotNull(tree.Find("CD/CD.WAD/pre/ap.pre/images/a.tga"));
+        Assert.Equal(BrowseChildState.Loaded, tree.Find("Carts/game.nds")!.ChildState);
+        var lost = tree.Find("Broken/LOST.WAD")!;
+        Assert.Equal(BrowseChildState.Failed, lost.ChildState);
+        Assert.Equal(BrowseNodeKind.File, lost.Kind);
+        Assert.Contains("CD.WAD", opened);
+        Assert.Contains("ap.pre", opened);
+        Assert.Contains("game.nds", opened);
+    }
+
     /// <summary>A folder source with a CD folder, a texture bank listed as a container, a WAD, a model and textures.</summary>
     private sealed record Sample(BrowseNode Root, BrowseNode Cd, BrowseNode Bank, BrowseNode Member, BrowseNode Logo,
         BrowseNode Wad, BrowseNode Model, BrowseNode Psx)
@@ -95,5 +154,13 @@ public sealed class FilesTextureFilesTests
         }
 
         internal static SourceEntryOrigin Of(string path) => new(new AssetReference("test:", path), null);
+    }
+
+    /// <summary>Reports at once on the caller's thread, so a test sees every report when the listing returns.</summary>
+    /// <param name="report">Receives each report.</param>
+    private sealed class SynchronousProgress(Action<string> report) : IProgress<string>
+    {
+        /// <inheritdoc />
+        public void Report(string value) => report(value);
     }
 }

@@ -12,7 +12,8 @@ namespace NeversoftMultitool.Tests.Core.Browse;
 
 /// <summary>
 ///     N3b: the bitmap files Explore &gt; Assets converts, and the output names they get, which must be the names the
-///     Bitmaps view's scan and planner gave the same files; and the GIF route of the owner's ruling of 2026-12-08.
+///     Bitmaps view's scan and planner gave the same files, except that a BMP no longer takes a name (N3c); and the GIF
+///     route of the owner's ruling of 2026-12-08.
 /// </summary>
 public sealed class FilesBitmapFilesTests
 {
@@ -50,9 +51,10 @@ public sealed class FilesBitmapFilesTests
     }
 
     /// <summary>
-    ///     The outputs of a folder are named by the Bitmaps view's planner over every bitmap file of the folder, so an
-    ///     unexported PNG still keeps its stem and same-stem outputs still go into mirrored folders; the width is the
-    ///     row's as Extract captured it, typed or detected, and a format with its own dimensions gets none.
+    ///     The outputs of a folder are named by the Bitmaps view's planner over every planned name of the folder (BMPs
+    ///     left out), so an unconverted PNG still keeps its stem and same-stem outputs still go into mirrored folders;
+    ///     the width is the row's as Extract captured it, typed or detected, and a format with its own dimensions gets
+    ///     none.
     /// </summary>
     [Fact]
     public async Task FolderOutputsAreNamedAsTheBitmapsViewNamedThem()
@@ -68,9 +70,9 @@ public sealed class FilesBitmapFilesTests
         Assert.Equal([rle, tga], export.Files);
         var requests = export.CreateRequests(token);
 
-        // The Bitmaps view's scan: every supported file under the folder, planned from the folder.
+        // The Bitmaps view's scan, BMPs left out: every planned file under the folder, planned from the folder.
         var scanned = Directory.EnumerateFiles(folder.Root, "*", SearchOption.AllDirectories)
-            .Where(BitmapFile.IsSupportedExtension).ToArray();
+            .Where(FilesBitmapFiles.IsPlannedName).ToArray();
         var plans = BitmapOutputPathPlanner.Plan(scanned, folder.Root);
         string Expected(string relative) =>
             Path.Combine(output, plans[Array.IndexOf(scanned, folder.PathOf(relative))].RelativePngPath);
@@ -174,6 +176,77 @@ public sealed class FilesBitmapFilesTests
             .Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.All(requests, static request => Assert.Equal("title.png", Path.GetFileName(request.OutputPath)));
         Assert.Null(requests[1].Width);
+    }
+
+    /// <summary>
+    ///     A BMP leaves the planned names: Files converts it with the textures as "name.bmp.png", so no bitmap output
+    ///     can take its name. Every other name the bitmap rules claim stays, PNGs included, whose stems stay reserved.
+    /// </summary>
+    [Fact]
+    public void ABmpLeavesThePlannedNames()
+    {
+        Assert.False(FilesBitmapFiles.IsPlannedName("title_h.bmp"));
+        Assert.False(FilesBitmapFiles.IsPlannedName("CD.WAD::LOGO.BMP"));
+        Assert.False(FilesBitmapFiles.IsPlannedName("readme.txt"));
+        foreach (var name in new[]
+                 {
+                     "logo.png", "splash.gif", "bake.tif", "title_h.zlb", "legal.rle", "title.tga", "photo.jpg"
+                 })
+        {
+            Assert.True(FilesBitmapFiles.IsPlannedName(name), name);
+        }
+    }
+
+    /// <summary>
+    ///     THPS1's CD.WAD lists title_h.bmp beside title_h.zlb. The BMP no longer reserves the stem, so the ZLB's
+    ///     output is title_h.png, not the title_h_2.png the host run wrote.
+    /// </summary>
+    [Fact]
+    public async Task AWadBmpNoLongerTakesTheStemOfItsZlb()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var (wad, hed) = BrowseTestArchives.Wad(("title_h.bmp", [0x42, 0x4D, 0, 0]), ("title_h.zlb", [1, 2, 3, 4]));
+        await using var folder = BrowseTestFolder.CreateFiles(("CD.WAD", wad), ("CD.HED", hed));
+        await using var tree = await folder.LoadFolderTreeAsync(Classifier, token);
+        await tree.EnterArchiveAsync(tree.Find("CD.WAD")!, null, token);
+        var zlb = tree.Find("CD.WAD/title_h.zlb")!;
+        Assert.True(FilesBitmapFiles.IsBitmapFile(zlb));
+        Assert.False(FilesBitmapFiles.IsBitmapFile(tree.Find("CD.WAD/title_h.bmp")!));
+        var rows = new FilesBitmapRows();
+        rows.Get(zlb, tree)!.WidthOverride = 2;
+        var output = Path.Combine(folder.Root, "out");
+        var request = Assert.Single(FilesBitmapExport.Capture(rows, tree, [zlb], output)!.CreateRequests(token));
+        Assert.Equal(Path.Combine(output, "title_h.png"), request.OutputPath);
+    }
+
+    /// <summary>
+    ///     With a loose CD/title_h.zlb beside it, as on the disc, the two ZLBs of one stem go into folders that mirror
+    ///     their sources, each title_h.png, with no "_2".
+    /// </summary>
+    [Fact]
+    public async Task TwoZlbsOfOneStemMirrorTheirFoldersWithoutASuffix()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var (wad, hed) = BrowseTestArchives.Wad(("title_h.bmp", [0x42, 0x4D, 0, 0]), ("title_h.zlb", [1, 2, 3, 4]));
+        await using var folder = BrowseTestFolder.CreateFiles(("CD.WAD", wad), ("CD.HED", hed),
+            ("CD/title_h.zlb", [5, 6, 7, 8]), ("CD/title_h.bmp", [0x42, 0x4D, 0, 0]));
+        await using var tree = await folder.LoadFolderTreeAsync(Classifier, token);
+        await tree.EnterArchiveAsync(tree.Find("CD.WAD")!, null, token);
+        BrowseNode[] files = [tree.Find("CD.WAD/title_h.zlb")!, tree.Find("CD/title_h.zlb")!];
+        var rows = new FilesBitmapRows();
+        foreach (var file in files)
+        {
+            rows.Get(file, tree)!.WidthOverride = 2;
+        }
+
+        var output = Path.Combine(folder.Root, "out");
+        var requests = FilesBitmapExport.Capture(rows, tree, files, output)!.CreateRequests(token);
+        string[] names = [Path.Join(folder.Root, "CD.WAD::title_h.zlb"), folder.PathOf("CD/title_h.zlb")];
+        var plans = BitmapOutputPathPlanner.Plan(names, folder.Root);
+        Assert.Equal([Path.Combine(output, plans[0].RelativePngPath), Path.Combine(output, plans[1].RelativePngPath)],
+            requests.Select(static request => request.OutputPath));
+        Assert.Equal([Path.Combine(output, "CD.WAD", "title_h.png"), Path.Combine(output, "CD", "title_h.png")],
+            requests.Select(static request => request.OutputPath));
     }
 
     /// <summary>
@@ -330,7 +403,7 @@ public sealed class FilesBitmapFilesTests
     /// <summary>Authors stored PRE-v3 members in their table order.</summary>
     /// <param name="entries">Member paths and bytes, duplicate names included.</param>
     /// <returns>A small PRE archive.</returns>
-    private static byte[] Pre(params (string Name, byte[] Bytes)[] entries)
+    internal static byte[] Pre(params (string Name, byte[] Bytes)[] entries)
     {
         using var output = new MemoryStream();
         using var writer = new BinaryWriter(output);
