@@ -1038,7 +1038,8 @@ public sealed class MeshModelParser : IModelParser
                 skyLayerOrder: sky.LayerOrder,
                 skyColor: sky.SkyColor,
                 pass: PsxNodePass.AlternateSky,
-                sourceFileName: resolution.BankCompanionName);
+                sourceFileName: resolution.BankCompanionName,
+                skyStartNodeNotProven: sky.StartNodeNotProven);
             request.CancellationToken.ThrowIfCancellationRequested();
 
             var emittedMeshes = document.Meshes.Skip(meshStart).ToArray();
@@ -1528,7 +1529,9 @@ public sealed class MeshModelParser : IModelParser
                     },
                     placedCoplanarOverlays: placedCoplanarOverlays,
                     pass: PsxNodePass.ObjectBank,
-                    sourceFileName: companionName);
+                    sourceFileName: companionName,
+                    skyUnregisteredObjectIndices: sky?.UnregisteredObjectIndices,
+                    skyStartNodeNotProven: sky?.StartNodeNotProven == true);
             }
         }
         catch (Exception ex)

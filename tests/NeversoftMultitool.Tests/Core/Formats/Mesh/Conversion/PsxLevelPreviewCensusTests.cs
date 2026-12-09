@@ -2,6 +2,7 @@
 using System.Globalization;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Psx;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
@@ -9,8 +10,11 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 ///     The PS1 level census (level track, attack STEP 1): one TSV row per level of each final disc, written to
 ///     <c>TestOutput/level-census/</c>. It records what the native level view must draw and what refuses it today:
 ///     the node ranges per writer pass, sky layers and backdrop, the groups and what "all content" adds, the static
-///     adapter's verdict for a still picture and for the interactive view, and the objects whose own faces fail the
-///     static profile. It gates the level switch (L7-L9) and M1; it asserts only that levels were found.
+///     adapter's verdict for a still picture of the geometry alone (the tiles), for a still picture with the placed
+///     objects (a level PNG) and for the interactive view, what the native level leaves out
+///     (<see cref="PsxNativeSceneSubset" />), and the objects whose own faces fail the static profile. It gates the level
+///     switch (L7-L9) and M1; it asserts only that levels were found. Each level is parsed as the app's row parses
+///     it: with its build's engine profile and, for a THPS park, the park its executable's catalog names.
 /// </summary>
 public sealed class PsxLevelPreviewCensusTests(TestPaths paths)
 {
@@ -26,8 +30,8 @@ public sealed class PsxLevelPreviewCensusTests(TestPaths paths)
     private static readonly string[] Columns =
     [
         "file", "revision", "nodes", "geometry", "bank", "items", "alt_sky", "traffic", "sky_ranges", "sky_layers",
-        "backdrop", "groups", "all_content_nodes", "all_content_traffic", "still", "still_reason", "view",
-        "view_reason", "objects", "objects_failing", "first_object_reason"
+        "backdrop", "groups", "all_content_nodes", "all_content_traffic", "still", "still_reason", "still_full",
+        "still_full_reason", "view", "view_reason", "not_drawn", "objects", "objects_failing", "first_object_reason"
     ];
 
     [CorpusFact]
@@ -68,17 +72,19 @@ public sealed class PsxLevelPreviewCensusTests(TestPaths paths)
         var name = Path.GetFileName(path);
         try
         {
-            var level = Parse(path, true, null);
+            var level = Parse(path, true, null, token);
             var native = (PsxNativeSource)level.NativeSource!;
             var ranges = native.NodeMembership.Ranges;
             int Count(PsxNodePass pass) => ranges.Count(range => range.Pass == pass);
             var skyLayers = level.Meshes.SelectMany(static mesh => mesh.Primitives)
                 .SelectMany(static primitive => primitive.NativeMetadata.OfType<PsxSkyRenderMetadata>())
                 .Select(static sky => sky.LayerIndex).Distinct().Count();
-            var allContent = Parse(path, true, level.VisibilityGroups.ToDictionary(static group => group.Id, static _ => true));
+            var allContent = Parse(path, true,
+                level.VisibilityGroups.ToDictionary(static group => group.Id, static _ => true), token);
             var allRanges = ((PsxNativeSource)allContent.NativeSource!).NodeMembership.Ranges;
-            var (still, stillReason) = Verdict(Parse(path, false, null), true, token);
-            var (view, viewReason) = Verdict(level, false, token);
+            var (still, stillReason, _) = Verdict(Parse(path, false, null, token), true, token);
+            var (stillFull, stillFullReason, _) = Verdict(level, true, token);
+            var (view, viewReason, notDrawn) = Verdict(level, false, token);
             var objects = ranges.Where(static range => range.Pass != PsxNodePass.Traffic).ToArray();
             var failing = objects.Select(range => ObjectReason(range, native, token)).Where(static reason => reason is not null)
                 .ToArray();
@@ -90,7 +96,8 @@ public sealed class PsxLevelPreviewCensusTests(TestPaths paths)
                 level.NativeMetadata.OfType<PsxSkyBackdropMetadata>().Any() ? "yes" : "no",
                 Number(level.VisibilityGroups.Count), Number(allContent.Nodes.Count),
                 Number(allRanges.Count(static range => range.Pass == PsxNodePass.Traffic)),
-                still, stillReason, view, viewReason, Number(objects.Length), Number(failing.Length),
+                still, stillReason, stillFull, stillFullReason, view, viewReason, Clean(string.Join("; ", notDrawn)),
+                Number(objects.Length), Number(failing.Length),
                 failing.FirstOrDefault() ?? string.Empty);
         }
         catch (Exception error) when (error is not OperationCanceledException)
@@ -99,29 +106,60 @@ public sealed class PsxLevelPreviewCensusTests(TestPaths paths)
         }
     }
 
-    private static ModelDocument Parse(string path, bool levelObjects, IReadOnlyDictionary<string, bool>? overrides) =>
-        new MeshModelParser().Parse(new MeshImportRequest
+    private static ModelDocument Parse(string path, bool levelObjects, IReadOnlyDictionary<string, bool>? overrides,
+        CancellationToken token)
+    {
+        var source = new FileSystemAssetSource(path);
+        return new MeshModelParser().Parse(new MeshImportRequest
         {
-            Source = new FileSystemAssetSource(path),
+            Source = source,
             FileName = Path.GetFileName(path),
             OutputStem = Path.GetFileNameWithoutExtension(path),
             SourceKind = ModelSourceKind.Psx,
+            PsxEngineProfile = PsxEngineProfileResolver.Resolve(source, token),
+            ThpsPsxLevel = Park(path, token),
             IncludeLevelObjects = levelObjects,
-            VisibilityOverrides = overrides
+            VisibilityOverrides = overrides,
+            CancellationToken = token
         });
+    }
 
-    private static (string Verdict, string Reason) Verdict(ModelDocument document, bool stillFrame,
-        CancellationToken token)
+    /// <summary>The park a THPS executable's catalog names for a loose level file, as the app's row takes it
+    /// (ThpsPsxLevelRows.ApplySingle): the executable in the file's folder or, for a CD folder, the one above it.</summary>
+    private static ThpsPsxLevelCatalog.Entry? Park(string path, CancellationToken token)
+    {
+        var directory = new FileInfo(path).Directory!;
+        var executable = ThpsPsxLevelInstall.FindExecutable(directory.FullName) ??
+            (string.Equals(directory.Name, "CD", StringComparison.OrdinalIgnoreCase) && directory.Parent is { } parent
+                ? ThpsPsxLevelInstall.FindExecutable(parent.FullName) : null);
+        if (executable is null ||
+            !ThpsPsxLevelCatalog.TryMatch(ThpsPsxLevelInstall.ReadCatalog(executable, token), Path.GetFileName(path),
+                out var park))
+        {
+            return null;
+        }
+        return string.Equals(Path.GetFullPath(path),
+            ThpsPsxLevelInstall.FindLoose(Path.GetDirectoryName(executable)!, park), StringComparison.OrdinalIgnoreCase)
+            ? park : null;
+    }
+
+    /// <summary>The app's verdict for a level row: what the native level draws of it, through the static adapter.</summary>
+    private static (string Verdict, string Reason, IReadOnlyList<string> NotDrawn) Verdict(ModelDocument document,
+        bool stillFrame, CancellationToken token)
     {
         var native = (PsxNativeSource)document.NativeSource!;
+        var subset = PsxNativeSceneSubset.Create(document, token);
+        var drawn = subset.Document;
         string? reason;
         var admitted = native.File.Version switch
         {
-            3 => PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(document, "census", out _, out reason, token, stillFrame),
-            4 => PsxV6StaticSceneAdapter.TryAdaptV4ForNativePreview(document, "census", out _, out reason, token, stillFrame),
-            _ => PsxV6StaticSceneAdapter.TryAdaptForNativePreview(document, "census", out _, out reason, token)
+            3 => PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(drawn, "census", out _, out reason, token, stillFrame),
+            4 => PsxV6StaticSceneAdapter.TryAdaptV4ForNativePreview(drawn, "census", out _, out reason, token, stillFrame),
+            _ => PsxV6StaticSceneAdapter.TryAdaptForNativePreview(drawn, "census", out _, out reason, token)
         };
-        return admitted ? ("native", string.Empty) : ("refused", Clean(reason ?? string.Empty));
+        return admitted
+            ? ("native", string.Empty, subset.NotDrawn)
+            : ("refused", Clean(reason ?? string.Empty), subset.NotDrawn);
     }
 
     /// <summary>The object's own faces against the static profile, as the level subset will ask it (v6 needs the

@@ -269,22 +269,26 @@ internal static class MeshNativePreviewPreparation
             }
         }
         // One picture of a PS1 level file draws through the same route; the Levels viewer keeps its own presentation.
+        // A level draws what the native view can draw of it (its sky and clear included), and names what it leaves out.
         else if (!skaterPngOnly && (!entry.IsLevelContent || stillFrame) && document.SourceKind == ModelSourceKind.Psx &&
             MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } psxIdentity)
         {
             var revision = document.NativeSource is PsxNativeSource native ? native.File.Version : (ushort)0;
+            var subset = entry.IsLevelContent ? PsxNativeSceneSubset.Create(document, cancellationToken) : null;
+            var drawn = subset?.Document ?? document;
             SharedDocument? psxScene;
             var admitted = revision switch
             {
-                3 => PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(document, psxIdentity,
+                3 => PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(drawn, psxIdentity,
                     out psxScene, out unsupportedReason, cancellationToken, stillFrame),
-                4 => PsxV6StaticSceneAdapter.TryAdaptV4ForNativePreview(document, psxIdentity,
+                4 => PsxV6StaticSceneAdapter.TryAdaptV4ForNativePreview(drawn, psxIdentity,
                     out psxScene, out unsupportedReason, cancellationToken, stillFrame),
-                _ => PsxV6StaticSceneAdapter.TryAdaptForNativePreview(document, psxIdentity,
+                _ => PsxV6StaticSceneAdapter.TryAdaptForNativePreview(drawn, psxIdentity,
                     out psxScene, out unsupportedReason, cancellationToken)
             };
             if (admitted && psxScene is not null)
             {
+                var backdrop = PsxSceneSky.Backdrop(psxScene);
                 return new MeshPreviewResult(null, document.TriangleCount, groups, null,
                     $"{entry.FormatDisplay} | {document.TriangleCount:N0} triangles")
                 {
@@ -294,8 +298,11 @@ internal static class MeshNativePreviewPreparation
                     // PS1 blend equations work on frame-buffer values, so a blending packet scene draws in display space.
                     ColorDomain = revision != 6 && PsxPacketBlend.HasBlend(psxScene)
                         ? NativeSceneColorDomain.DisplaySrgbOpaque : NativeSceneColorDomain.LinearLightSrgb,
-                    // One picture of such a scene still gets a transparent background, like every other model.
-                    MatteStillPictures = revision != 6 && PsxPacketBlend.HasBlend(psxScene)
+                    // One picture of such a scene still gets a transparent background, like every other model, unless
+                    // the level names the colour the game clears its frame to.
+                    MatteStillPictures = revision != 6 && PsxPacketBlend.HasBlend(psxScene) && backdrop is null,
+                    Backdrop = backdrop,
+                    NotDrawn = subset?.NotDrawn ?? []
                 };
             }
         }

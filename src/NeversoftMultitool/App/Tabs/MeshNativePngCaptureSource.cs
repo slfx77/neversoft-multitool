@@ -76,6 +76,7 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
         MatteStillPictures = preparedPreview is { MatteStillPictures: true } && !useSourceCoordinates &&
             ReferenceEquals(document, preparedPreview.SharedScene) &&
             (colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque || preparedPreview.DisplayBlends is not null);
+        OpaqueBackground = preparedPreview is { Backdrop: not null } && ReferenceEquals(document, preparedPreview.SharedScene);
         ParkFocus = preparedPreview?.ParkFocus;
         Project8Park = preparedPreview?.Project8Park;
         OpeningParkCamera = preparedPreview?.OpeningParkCamera;
@@ -108,6 +109,8 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
 
     /// <summary>Gets whether a PNG of this display-space scene recovers a transparent background from two opaque captures.</summary>
     internal bool MatteStillPictures { get; }
+    /// <summary>Gets whether the picture is opaque on the colour its PS1 level clears the frame to.</summary>
+    internal bool OpaqueBackground { get; }
     /// <summary>Gets the original park subject used to frame each requested capture angle.</summary>
     internal Bounds3? ParkFocus { get; }
     internal PspProject8ParkFocus? Project8Park { get; }

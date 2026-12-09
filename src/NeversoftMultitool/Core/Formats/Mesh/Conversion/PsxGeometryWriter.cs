@@ -49,7 +49,9 @@ internal static class PsxGeometryWriter
         IReadOnlyDictionary<PsxPlacedFaceInstanceKey, PsxCoplanarOverlayAssignment>?
             placedCoplanarOverlays = null,
         PsxNodePass pass = PsxNodePass.Geometry,
-        string? sourceFileName = null)
+        string? sourceFileName = null,
+        IReadOnlySet<int>? skyUnregisteredObjectIndices = null,
+        bool skyStartNodeNotProven = false)
     {
         if (PsxGeometryHelpers.UsesCombinedPsxCharacterAssembly(psxFile))
         {
@@ -89,7 +91,7 @@ internal static class PsxGeometryWriter
                 DoubleSided = false
             });
 
-        for (var objectIndex = 0; objectIndex < psxFile.Objects.Count; objectIndex++)
+        foreach (var objectIndex in EmissionOrder(psxFile.Objects.Count, skyObjectIndices, skyLayerOrder))
         {
             var obj = psxFile.Objects[objectIndex];
             if (obj.MeshIndex >= psxFile.Meshes.Count)
@@ -106,6 +108,13 @@ internal static class PsxGeometryWriter
             var skyLayerIndex = isSky && skyLayerOrder?.TryGetValue(objectIndex, out var rank) == true
                 ? rank
                 : 0;
+            var sky = isSky
+                ? new PsxSkyRenderMetadata(skyColor, skyLayerIndex)
+                {
+                    Unregistered = skyUnregisteredObjectIndices?.Contains(objectIndex) == true,
+                    StartNodeNotProven = skyStartNodeNotProven
+                }
+                : null;
             if (objectPlacements != null)
             {
                 if (!objectPlacements.TryGetValue(objectIndex, out var placements))
@@ -177,10 +186,8 @@ internal static class PsxGeometryWriter
                         semiTransparentLiftSteps,
                         semiTransparentLiftDirections,
                         engineLight,
-                        isSky,
-                        skyColor,
+                        sky,
                         ghostFaces,
-                        skyLayerIndex,
                         context.ColourPulses,
                         context.EngineProfile.WibbleSineGate,
                         ghostFaces is null ? context.EngineProfile : null,
@@ -217,9 +224,7 @@ internal static class PsxGeometryWriter
                     semiTransparentLiftSteps,
                     semiTransparentLiftDirections,
                     engineLight,
-                    isSky,
-                    skyColor,
-                    skyLayerIndex: skyLayerIndex,
+                    sky,
                     colourPulses: context.ColourPulses,
                     wibbleSineGate: context.EngineProfile.WibbleSineGate,
                     orderingProfile: context.EngineProfile,
@@ -232,6 +237,35 @@ internal static class PsxGeometryWriter
 
         PublishColourPulseTable(document, context.ColourPulses);
         ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
+    }
+
+    /// <summary>
+    ///     The object indices in emission order: sky layers in their paint rank, each taking the slot of a sky object, and
+    ///     every other object in place. Node order is the native sky pass's draw order, and the game paints its
+    ///     background layers in registration order (<see cref="PsxSkyDomeClassifier.Result" />); THPS1's skdown registers
+    ///     object 1 before object 0.
+    /// </summary>
+    /// <param name="count">The file's object count.</param>
+    /// <param name="sky">The sky objects, or null.</param>
+    /// <param name="ranks">Each sky object's paint rank, or null.</param>
+    /// <returns>Every object index once.</returns>
+    private static int[] EmissionOrder(int count, IReadOnlySet<int>? sky, IReadOnlyDictionary<int, int>? ranks)
+    {
+        var order = Enumerable.Range(0, count).ToArray();
+        if (sky is not { Count: > 1 } || ranks is null)
+        {
+            return order;
+        }
+
+        var slots = order.Where(sky.Contains).ToArray();
+        var ranked = slots.OrderBy(index => ranks.TryGetValue(index, out var rank) ? rank : 0).ThenBy(static index => index)
+            .ToArray();
+        for (var slot = 0; slot < slots.Length; slot++)
+        {
+            order[slots[slot]] = ranked[slot];
+        }
+
+        return order;
     }
 
     /// <summary>
@@ -269,10 +303,8 @@ internal static class PsxGeometryWriter
         IReadOnlyDictionary<PsxFaceInstanceKey, int> semiTransparentLiftSteps,
         IReadOnlyDictionary<(int X, int Y, int Z), Vector3>? semiTransparentLiftDirections,
         PsxEngineLight? engineLight = null,
-        bool isSky = false,
-        uint? skyColor = null,
+        PsxSkyRenderMetadata? sky = null,
         IReadOnlyList<PsxFace>? ghostFaces = null,
-        int skyLayerIndex = 0,
         PsxColourPulseChannels? colourPulses = null,
         int? wibbleSineGate = null,
         PsxEngineProfile? orderingProfile = null,
@@ -296,6 +328,7 @@ internal static class PsxGeometryWriter
         // name (the mesh name is what survives into the GLB / three.js object
         // names) plus PsxSkyRenderMetadata for the extras channel.
         var meshName = PsxGeometryHelpers.ResolvePsxMeshName(psxFile, meshIndex);
+        var isSky = sky is not null;
         if (isSky)
         {
             meshName = $"sky__{meshName}";
@@ -389,7 +422,7 @@ internal static class PsxGeometryWriter
             {
                 foreach (var primitive in mesh.Primitives)
                 {
-                    primitive.NativeMetadata.Add(new PsxSkyRenderMetadata(skyColor, skyLayerIndex));
+                    primitive.NativeMetadata.Add(sky!);
                 }
             }
 
@@ -424,7 +457,7 @@ internal static class PsxGeometryWriter
             {
                 if (isSky)
                 {
-                    metadata.Add(new PsxSkyRenderMetadata(skyColor, skyLayerIndex));
+                    metadata.Add(sky!);
                 }
 
                 metadata.Add(new MeshDrawOrderMetadata(
