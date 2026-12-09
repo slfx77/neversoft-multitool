@@ -17,6 +17,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 internal static class DhjLevelSceneAdapter
 {
     internal const string SourceFormat = "DHJ J2ME level";
+    internal const string RiderFormat = "DHJ J2ME rider (preview lighting)";
 
     /// <summary>Snapshots both prepared documents without changing source coordinates, placement identities or sampling.</summary>
     /// <param name="source">The complete stable result from the authored DHJ course writer.</param>
@@ -45,21 +46,49 @@ internal static class DhjLevelSceneAdapter
             return false;
         }
 
+        scene = Copy(source.Scene, source.Sky, SourceFormat, identity, reverseWinding: true, token);
+        return true;
+    }
+
+    /// <summary>Admits the named riders' textured opaque rest meshes with portable Lambert lighting.</summary>
+    internal static bool TryAdaptRider(ModelDocument document, string identity,
+        [NotNullWhen(true)] out SharedDocument? scene, out string? reason, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentException.ThrowIfNullOrWhiteSpace(identity);
+        token.ThrowIfCancellationRequested();
+        scene = null;
+        reason = DocumentReason(document, false, token, rider: true);
+        if (reason is not null)
+        {
+            return false;
+        }
+
+        // The rider catalog already supplied CCW geometry. The viewer light approximates the original light program.
+        scene = Copy(document, null, RiderFormat, identity, reverseWinding: false, token);
+        return true;
+    }
+
+    private static SharedDocument Copy(ModelDocument main, ModelDocument? skyDocument, string sourceFormat, string identity,
+        bool reverseWinding, CancellationToken token)
+    {
         var nodes = new List<SceneNode>();
         var meshes = new List<SceneMesh>();
         var materials = new List<SceneMaterial>();
         var images = new List<SceneImage>();
         var samplers = new List<SceneSampler>();
         var roots = new List<int>();
-        Append(source.Scene, false);
-        Append(source.Sky, true);
-        var candidate = new SharedDocument(SourceFormat, source.Scene.Name,
-            [new SceneDefinition(source.Scene.Name, roots)], nodes, meshes, materials, images, samplers,
+        Append(main, false);
+        if (skyDocument is not null)
+        {
+            Append(skyDocument, true);
+        }
+        var candidate = new SharedDocument(sourceFormat, main.Name,
+            [new SceneDefinition(main.Name, roots)], nodes, meshes, materials, images, samplers,
             sourceIdentity: identity);
         SceneValidation.Validate(candidate, token);
         token.ThrowIfCancellationRequested();
-        scene = candidate;
-        return true;
+        return candidate;
 
         // Append the admitted document using fixed index offsets; sky roots establish the camera-following frame.
         // Each document is validated before offsets are applied: an invalid world reference must never alias a sky item.
@@ -94,13 +123,16 @@ internal static class DhjLevelSceneAdapter
                     if (primitive.Indices.Length != 0)
                     {
                         var indices = (int[])primitive.Indices.Clone();
-                        for (var index = 0; index < indices.Length; index += 3)
+                        if (reverseWinding)
                         {
-                            if ((index & 1023) == 0)
+                            for (var index = 0; index < indices.Length; index += 3)
                             {
-                                token.ThrowIfCancellationRequested();
+                                if ((index & 1023) == 0)
+                                {
+                                    token.ThrowIfCancellationRequested();
+                                }
+                                (indices[index + 1], indices[index + 2]) = (indices[index + 2], indices[index + 1]);
                             }
-                            (indices[index + 1], indices[index + 2]) = (indices[index + 2], indices[index + 1]);
                         }
                         var normalMode = primitive.HasGeneratedFaceNormals ? SceneNormalMode.Flat : SceneNormalMode.Vertex;
                         primitives.Add(new ScenePrimitive(primitive.Name, NeutralSceneCopy.Vertices(primitive, 0, null, token),
@@ -157,14 +189,16 @@ internal static class DhjLevelSceneAdapter
     /// <param name="document">One borrowed world or sky document.</param>
     /// <param name="sky">Whether every draw must retain the authored camera-following sky role.</param>
     /// <param name="token">Cancels between nodes, images, materials and geometry batches.</param>
+    /// <param name="rider">Admits named rider materials with opaque portable lighting.</param>
     /// <returns>A capability refusal, or null when the complete prepared document is supported.</returns>
-    private static string? DocumentReason(ModelDocument document, bool sky, CancellationToken token)
+    private static string? DocumentReason(ModelDocument document, bool sky, CancellationToken token, bool rider = false)
     {
         if (document.SourceKind != ModelSourceKind.Generic || document.NativeSource is not null
             || document.Skeletons.Count != 0 || document.Animations.Count != 0
             || document.PerspectiveCameras.Count != 0 || document.VisibilityGroups.Count != 0 || document.Scenes.Count > 1)
         {
-            return "DHJ native preview requires the prepared static course pose and static sky.";
+            return rider ? "DHJ rider preview requires an ordinary static rest mesh."
+                : "DHJ native preview requires the prepared static course pose and static sky.";
         }
         foreach (var root in NeutralSceneCopy.Scenes(document)[0].RootNodeIndices)
         {
@@ -209,10 +243,14 @@ internal static class DhjLevelSceneAdapter
             {
                 throw new InvalidDataException("Invalid DHJ material image.");
             }
-            if (material.TextureIndex is null || !material.Unlit || material.NativeMetadata.Count != 0
+            if (rider && material.AlphaMode != ModelAlphaMode.Opaque)
+            {
+                return "DHJ rider preview requires opaque source materials.";
+            }
+            if (material.TextureIndex is null || (!rider && !material.Unlit) || material.NativeMetadata.Count != 0
                 || material.ProvingGroundWater is not null || material.ProvingGroundSkinLayers is not null)
             {
-                return "DHJ requires its prepared textured unlit materials without additional rendering extensions.";
+                return "DHJ requires its prepared textured materials without additional rendering extensions.";
             }
         }
         var hasDraw = false;
@@ -238,7 +276,8 @@ internal static class DhjLevelSceneAdapter
                 hasDraw |= primitive.Indices.Length != 0;
             }
         }
-        return hasDraw ? null : "Both prepared DHJ world geometry and authored sky geometry are required.";
+        return hasDraw ? null : rider ? "DHJ rider preview requires rider geometry."
+            : "Both prepared DHJ world geometry and authored sky geometry are required.";
     }
 
     /// <summary>Refuses unsupported corner/primitive extensions without altering winding or prepared normals.</summary>
