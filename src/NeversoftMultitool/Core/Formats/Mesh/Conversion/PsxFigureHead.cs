@@ -118,9 +118,10 @@ internal sealed class PsxFigureHead
         token.ThrowIfCancellationRequested();
         region = null;
         facing = default;
-        // The still scene has one skin, whose joints are the file's objects in order.
+        // The still scene has one skin, whose first joints are the file's objects in order; a spline boss's added
+        // joints follow them (PsxSplineAppendageRig).
         if ((Parts.Count == 0 && !FindsHead) || !pose.HasPose || pose.Document.SourceFormat != "PSX" ||
-            pose.Document.Skins is not [var skin] || skin.JointNodeIndices.Count != _file.Objects.Count)
+            pose.Document.Skins is not [var skin] || skin.JointNodeIndices.Count < _file.Objects.Count)
         {
             return false;
         }
@@ -150,17 +151,18 @@ internal sealed class PsxFigureHead
     ///     also when the scene's skeleton is flat, and every other node is a root.
     /// </summary>
     /// <param name="nodeCount">The still scene's node count.</param>
-    /// <param name="joints">The skin's joints, joint i being object i.</param>
+    /// <param name="joints">The skin's joints, joint i being object i; joints past the object table are added roots.</param>
     /// <returns>One parent node per scene node, minus one for a root.</returns>
     /// <remarks>An object whose parent is itself or outside the object table is a root, as the skeleton writer reads it.</remarks>
     private int[] Hierarchy(int nodeCount, IReadOnlyList<int> joints)
     {
         var parents = new int[nodeCount];
         Array.Fill(parents, -1);
-        for (var part = 0; part < joints.Count; part++)
+        var objects = _file.Objects.Count;
+        for (var part = 0; part < objects; part++)
         {
             var parent = _file.Objects[part].ParentIndex;
-            parents[joints[part]] = parent >= 0 && parent < joints.Count && parent != part ? joints[parent] : -1;
+            parents[joints[part]] = parent >= 0 && parent < objects && parent != part ? joints[parent] : -1;
         }
 
         return parents;
