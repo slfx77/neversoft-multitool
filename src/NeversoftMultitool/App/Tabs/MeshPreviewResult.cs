@@ -52,6 +52,12 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     /// </summary>
     internal bool PsxPropShowsOnlyItsBack { get; init; }
 
+    /// <summary>
+    ///     A PlayStation skater pictured still because it has no character-select clip of its own (THPS1's January
+    ///     prototype). Its file stands it facing negative Z, toes toward -Z, which the import turns to positive Z.
+    /// </summary>
+    internal bool HasPsxRestSkater { get; init; }
+
     /// <summary>A PlayStation figure or skater playing a clip chosen in the Animations panel.</summary>
     internal bool HasPsxAnimatedCharacter { get; init; }
 
@@ -101,7 +107,8 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     ///     These skater and PS1 model adapters present their front along positive Z, except a PS1 prop that shows only
     ///     from behind.
     /// </summary>
-    public bool FacesPositiveZ => HasShopIdle || SourceDocument?.NativeSource is GbaModelNativeSource ||
+    public bool FacesPositiveZ => HasShopIdle || HasPsxRestSkater ||
+        SourceDocument?.NativeSource is GbaModelNativeSource ||
         (SourceDocument?.NativeSource is PsxNativeSource { File.Version: 4 } && !PsxPropShowsOnlyItsBack) ||
         SharedScene is { } scene && DffPs2SkinSceneAdapter.UsesNativeRoute(scene);
 
