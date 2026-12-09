@@ -55,8 +55,9 @@ internal sealed class PsxFigureHead
     /// </summary>
     /// <remarks>
     ///     A file that names a head the import leaves out keeps the whole figure. So does one that names neither head nor
-    ///     hips, such as a THPS2 skater opened outside its install (hawk_pelvis is no _Hips01 or _Pelvis01) or a
-    ///     character file of another game, props included.
+    ///     hips, such as a character file of another game, props included. A Tony Hawk skater names its head
+    ///     (hawk_head beside hawk_pelvis), so a skater pictured at rest, outside its install or without its own
+    ///     character-select clip, is cropped to it.
     /// </remarks>
     internal bool FindsHead { get; }
 

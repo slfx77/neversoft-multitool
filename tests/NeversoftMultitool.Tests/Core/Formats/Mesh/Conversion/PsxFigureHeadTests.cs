@@ -91,18 +91,18 @@ public sealed class PsxFigureHeadTests(TestPaths paths)
     }
 
     /// <summary>
-    ///     A THPS2 skater opened outside its install names neither a head (hawk_head is no Head01) nor its hips
-    ///     (hawk_pelvis is no _Hips01 or _Pelvis01), so no head is found and its tile keeps the whole figure.
+    ///     A THPS2 skater opened outside its install names its head (hawk_head beside hawk_pelvis) though not its hips
+    ///     (hawk_pelvis is no _Hips01 or _Pelvis01), so its tile is cropped to the head like a Spider-Man figure's.
     /// </summary>
     [Fact]
-    public void AFigureNamingNoHipsAndNoHeadKeepsTheWholeFigure()
+    public void ASkaterNamingItsHeadButNoHipsIsCroppedToTheHead()
     {
         var native = Native(Parse(TonyHawk2, "hawk2", stillPose: false, out _));
         var figure = PsxFigureHead.Find(native);
 
-        Assert.False(PsxCharacterSubject.HasAHeadPart(native.File));
+        Assert.True(PsxCharacterSubject.HasAHeadPart(native.File));
         Assert.False(PsxCharacterSubject.HasAHipsPart(native.File));
-        Assert.Empty(figure.Parts);
+        Assert.NotEmpty(figure.Parts);
         Assert.False(figure.FindsHead);
     }
 

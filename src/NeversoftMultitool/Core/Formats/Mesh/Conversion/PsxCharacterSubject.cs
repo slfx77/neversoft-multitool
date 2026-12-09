@@ -15,6 +15,9 @@ internal static class PsxCharacterSubject
     /// <summary>The two head parts whose names do not end in Head01: rhino.psx's and swat.psx's.</summary>
     private static readonly uint[] OtherHeadNames = [NameHash.Hash("Spidey_Rhino_Head"), NameHash.Hash("Spidey_Swat_Head01")];
 
+    /// <summary>What follows a figure's name prefix in its head's name: Spider-Man's Head01 and a Tony Hawk skater's head.</summary>
+    private static readonly string[] HeadNameEnds = ["Head01", "head"];
+
     /// <summary>The ends of the name of a figure's lowest body part, such as Spidey_Mysterio_Hips01.</summary>
     private static readonly string[] HipsNameEnds = ["_Hips01", "_Pelvis01"];
 
@@ -43,8 +46,8 @@ internal static class PsxCharacterSubject
 
     /// <summary>
     ///     The parts named as a head: a part's name cut after one of its underscores and followed by Head01
-    ///     (Spidey_OcThug_Hips01 gives Spidey_OcThug_Head01, Brock_Hips01 gives Brock_Head01), or one of
-    ///     <see cref="OtherHeadNames" />.
+    ///     (Spidey_OcThug_Hips01 gives Spidey_OcThug_Head01, Brock_Hips01 gives Brock_Head01) or by head, as a Tony Hawk
+    ///     skater names its parts (hawk_pelvis gives hawk_head), or one of <see cref="OtherHeadNames" />.
     /// </summary>
     /// <param name="file">The parsed file.</param>
     /// <returns>
@@ -67,10 +70,13 @@ internal static class PsxCharacterSubject
 
             for (var cut = name.IndexOf('_'); cut >= 0; cut = name.IndexOf('_', cut + 1))
             {
-                var head = NameHash.Hash(name[..(cut + 1)] + "Head01");
-                if (parts.Contains(head))
+                foreach (var ending in HeadNameEnds)
                 {
-                    heads.Add(head);
+                    var head = NameHash.Hash(name[..(cut + 1)] + ending);
+                    if (parts.Contains(head))
+                    {
+                        heads.Add(head);
+                    }
                 }
             }
         }
