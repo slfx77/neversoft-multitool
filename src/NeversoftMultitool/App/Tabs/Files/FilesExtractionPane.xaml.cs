@@ -10,12 +10,13 @@ namespace NeversoftMultitool;
 
 /// <summary>
 ///     The Extraction settings rail page of Explore &gt; Assets, BMT's (AssetBrowserTab.xaml:739-853): the Archives,
-///     Textures, Bitmaps and Video sections (<see cref="FilesExtractionSettings" />), the output folder, Extract and
-///     Cancel, and the progress. Extract is BMT's Start: it writes every checked file as it is and converts the kinds
-///     whose Convert box is on (<see cref="FilesExtractionRun" />). The output folder no longer follows the opened
-///     source, as copies into the source folder would land on themselves: while it is empty, Extract asks for one
-///     first, as BMT's "Choose destination and extract" does. The bottom strip's Extract selected, which opens this
-///     page, is enabled with Extract, as BMT's pane enables both.
+///     Textures, Bitmaps and Video sections (<see cref="FilesExtractionSettings" />), the output folder, the Extraction
+///     results (<see cref="FilesExtractionResultsTable" />), Extract and Cancel, and the progress. Extract is BMT's
+///     Start: it writes every checked file as it is and converts the kinds whose Convert box is on
+///     (<see cref="FilesExtractionRun" />). The output folder no longer follows the opened source, as copies into the
+///     source folder would land on themselves: while it is empty, Extract asks for one first, as BMT's "Choose
+///     destination and extract" does. The bottom strip's Extract selected, which opens this page, is enabled with
+///     Extract, as BMT's pane enables both.
 /// </summary>
 /// <remarks>Use on the UI thread. Nothing on the page is remembered between sessions, as in BMT.</remarks>
 public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
@@ -52,7 +53,7 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
             FfmpegNotice = FfmpegNotice
         };
         _settings.Start();
-        _run = new FilesExtractionRun(ExtractionProgress, ExtractionStatus, UpdateCommands);
+        _run = new FilesExtractionRun(ExtractionProgress, ExtractionStatus, ExtractionResults, UpdateCommands);
         OutputFolder.BrowseRequested += OnOutputBrowseRequested;
         ExtractButton.Click += OnExtractClick;
         CancelButton.Click += OnCancelClick;

@@ -18,7 +18,8 @@ namespace NeversoftMultitool;
 ///     its tree path (<see cref="FilesOriginalExport" />), with window progress, the page's bar and a status line. A
 ///     copy takes the leases of its files, which the page holds from the moment Extract is pressed, and releases them
 ///     after it drains, so it runs to the end after Explore replaces the source; a file that fails is traced and
-///     counted, and the others are still written.
+///     reported with its reason to the Extract's results (<see cref="FilesExtractionResults" />), and the others are
+///     still written. The Extract ends with one summary for all its parts (<see cref="FilesExtractionRun" />).
 /// </summary>
 /// <remarks>
 ///     Use on the UI thread. One copy runs at a time. It shares the page's bar and text with the conversions; the page
@@ -37,7 +38,7 @@ internal sealed class FilesOriginalExtraction : IAsyncDisposable
     private bool _disposed;
     private NativeExportJobStatus? _jobStatus;
     private long? _presented;
-    private ScopedWindowWorkflowServices? _reporting;
+    private FilesExtractionResults? _results;
     private long _revision;
 
     /// <summary>Connects the page's progress bar and status text; nothing runs until <see cref="RunAsync" />.</summary>
@@ -51,7 +52,7 @@ internal sealed class FilesOriginalExtraction : IAsyncDisposable
         _operation = new ExclusiveWorkflowOperation(changed, changed, error =>
         {
             Trace.TraceError("Extraction failed: {0}", error);
-            _reporting?.SetStatusResource("Files.Extract.Failed", error.Message);
+            _results?.Fault("Files.Extract.Failed", error.Message);
         });
     }
 
@@ -69,8 +70,9 @@ internal sealed class FilesOriginalExtraction : IAsyncDisposable
     }
 
     /// <summary>
-    ///     Starts a copy unless one runs; its messages go to the pane's lasting status while it is the newest. The copy
-    ///     takes the leases: they are released after it drains, or at once when it is refused.
+    ///     Starts a copy unless one runs; its progress goes to the pane's lasting status while it is the newest, and
+    ///     each file's outcome to the Extract's results. The copy takes the leases: they are released after it drains,
+    ///     or at once when it is refused.
     /// </summary>
     /// <param name="export">The planned copy.</param>
     /// <param name="leases">The leases of every file of the copy, held by the caller until now.</param>
@@ -79,25 +81,27 @@ internal sealed class FilesOriginalExtraction : IAsyncDisposable
     ///     Whether the source the copy was planned for is still the one the page shows. It is asked as the copy starts:
     ///     one that starts after another source was opened runs without the page's bar and text.
     /// </param>
+    /// <param name="results">The Extract's results, which each file and a failure of the copy as a whole go to.</param>
     /// <returns>Completion after the copy, the release of its leases and its presentation settle.</returns>
     internal async Task RunAsync(FilesOriginalExport export, BrowseLeaseSet leases,
-        ScopedWindowWorkflowServices paneStatus, Func<bool> shown)
+        ScopedWindowWorkflowServices paneStatus, Func<bool> shown, FilesExtractionResults results)
     {
         ArgumentNullException.ThrowIfNull(export);
         ArgumentNullException.ThrowIfNull(leases);
         ArgumentNullException.ThrowIfNull(paneStatus);
         ArgumentNullException.ThrowIfNull(shown);
+        ArgumentNullException.ThrowIfNull(results);
         var started = false;
         if (!_disposed && !_operation.IsBusy)
         {
             var revision = ++_revision;
             var status = paneStatus.WithStatusAuthority(() => !_disposed && revision == _revision,
                 token: CancellationToken.None);
-            _reporting = status;
+            _results = results;
             await _operation.RunAsync(() =>
             {
                 started = true;
-                return CopyAsync(export, leases, status, revision, shown);
+                return CopyAsync(export, leases, status, revision, shown, results);
             });
         }
 
@@ -172,22 +176,22 @@ internal sealed class FilesOriginalExtraction : IAsyncDisposable
         }
     }
 
-    /// <summary>Writes the files in turn, releases their leases, and shows the outcome.</summary>
+    /// <summary>Writes the files in turn, reporting each one, releases their leases, and shows the outcome.</summary>
     /// <param name="export">The planned copy.</param>
     /// <param name="leases">The files' leases, released here after the last file stopped.</param>
     /// <param name="status">This copy's status authority.</param>
     /// <param name="revision">This copy's admission.</param>
     /// <param name="shown">Whether its source is still the one the page shows; asked once, as the files start.</param>
+    /// <param name="results">The Extract's results.</param>
     /// <returns>Completion after the files and the presentation settle.</returns>
     private async Task CopyAsync(FilesOriginalExport export, BrowseLeaseSet leases,
-        ScopedWindowWorkflowServices status, long revision, Func<bool> shown)
+        ScopedWindowWorkflowServices status, long revision, Func<bool> shown, FilesExtractionResults results)
     {
         using var cts = new CancellationTokenSource();
         var token = cts.Token;
         var total = export.Files.Count;
         var tally = new CopyTally(total, 0, 0);
         long nativeRevision = 0;
-        var stopwatch = Stopwatch.StartNew();
         Exception? operationFailure = null;
         List<Exception> presentationFailures = [];
         if (_disposed || _jobStatus is not { } jobStatus)
@@ -224,16 +228,19 @@ internal sealed class FilesOriginalExtraction : IAsyncDisposable
             {
                 token.ThrowIfCancellationRequested();
                 var file = index;
+                var path = export.Files[index].Path;
                 try
                 {
                     // An archive entry may be decoded before the first byte is read, so the copy runs on a worker.
                     await Task.Run(() => export.CopyAsync(file, token), token);
                     tally = tally with { Written = tally.Written + 1 };
+                    results.Written(path);
                 }
                 catch (Exception error) when (error is not OperationCanceledException || !token.IsCancellationRequested)
                 {
-                    // One file's failure is counted; the others are still written.
-                    Trace.TraceError("Extracting {0} failed: {1}", export.Files[index].Path, error);
+                    // One file's failure is reported with its reason; the others are still written.
+                    Trace.TraceError("Extracting {0} failed: {1}", path, error);
+                    results.Failed(path, error.Message);
                 }
 
                 tally = tally with { Processed = tally.Processed + 1 };
@@ -268,18 +275,9 @@ internal sealed class FilesOriginalExtraction : IAsyncDisposable
                 : new AggregateException("Extraction and the release of its files failed.", operationFailure, error);
         }
 
-        stopwatch.Stop();
+        // The Extract's one summary, of every part, follows its last part (FilesExtractionRun).
         ShowOutcome(jobStatus, nativeRevision, revision, tally, token.IsCancellationRequested, operationFailure,
             presentationFailures);
-        if (token.IsCancellationRequested)
-        {
-            status.SetStatusResource("Files.Extract.Cancelled");
-        }
-        else
-        {
-            status.SetStatusResource("Status.FilesExtracted", tally.Written, tally.Processed - tally.Written,
-                stopwatch.Elapsed.TotalSeconds);
-        }
     }
 
     /// <summary>

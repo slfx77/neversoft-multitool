@@ -13,7 +13,10 @@ namespace NeversoftMultitool.Core.Browse;
 ///     header) means "not regular", so the file converts; a damaged file with a valid header is kept as it is, which is
 ///     the right outcome for a copy.
 /// </summary>
-/// <remarks>Run on a worker, holding the leases of the files <see cref="FilesExtractionRules.NeedsFacts" />.</remarks>
+/// <remarks>
+///     <see cref="ReadAllAsync" /> holds the leases of the files <see cref="FilesExtractionRules.NeedsFacts" /> names
+///     and reads them on a worker.
+/// </remarks>
 internal static class FilesFileProbe
 {
     private const int CopyBufferSize = 81920;
@@ -61,6 +64,44 @@ internal static class FilesFileProbe
 
         var levels = TiffMipChain.GetLevelCount(bytes);
         return new FilesFileFacts(identified && levels == 1, levels);
+    }
+
+    /// <summary>
+    ///     Reads the facts of each file whose route depends on its bytes
+    ///     (<see cref="FilesExtractionRules.NeedsFacts" />), under a lease of its own, before an Extract sends the
+    ///     files to their routes.
+    /// </summary>
+    /// <param name="tree">The tree shown.</param>
+    /// <param name="files">The captured files.</param>
+    /// <param name="choices">The Extraction page's choices.</param>
+    /// <param name="token">Stops the probe.</param>
+    /// <returns>The facts of the files read; a file whose scope is gone is not read, and converts.</returns>
+    /// <exception cref="OperationCanceledException">The token was canceled.</exception>
+    /// <exception cref="AggregateException">A lease did not release; the Extract fails and says so.</exception>
+    /// <remarks>Use on the thread that reads the tree; each file is read on a worker.</remarks>
+    internal static async Task<Dictionary<BrowseNode, FilesFileFacts>> ReadAllAsync(BrowseTree tree,
+        IReadOnlyList<BrowseNode> files, FilesExtractionChoices choices, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(tree);
+        ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(choices);
+        Dictionary<BrowseNode, FilesFileFacts> facts = new(ReferenceEqualityComparer.Instance);
+        await using var leases = new BrowseLeaseSet();
+        List<BrowseNode> read = [];
+        foreach (var file in files)
+        {
+            if (FilesExtractionRules.NeedsFacts(file, choices) && leases.Hold(file, tree))
+            {
+                read.Add(file);
+            }
+        }
+
+        foreach (var file in read)
+        {
+            facts[file] = await ReadAsync(file, tree, token);
+        }
+
+        return facts;
     }
 
     /// <summary>Opens a node's own bytes and reads its facts on a worker.</summary>

@@ -15,8 +15,10 @@ namespace NeversoftMultitool.Core.Browse;
 /// <remarks>
 ///     <para>
 ///         Each destination stays under the output folder (<see cref="ArchiveExtractionPath.GetContainedPath" />). An
-///         Extract compares every part's outputs before any part writes (<see cref="FirstShared" />), so two checked
-///         files of one destination stop it; as a second test, a file with a destination an earlier file of this
+///         Extract writes checked files of one destination that hold the same bytes once
+///         (<see cref="FilesIdenticalFiles" />), then compares every part's outputs before any part writes
+///         (<see cref="FirstShared" />), so two checked files of one destination with different bytes stop it; as a
+///         second test, a file with a destination an earlier file of this
 ///         export took fails with "Another checked file already wrote", as BMT refuses it, rather than getting a
 ///         suffix, and so does a destination the texture conversion wrote after <see cref="NoteDestinations" />. A
 ///         destination that is the input itself, or the file holding its archive, is refused. An existing file is
@@ -231,12 +233,22 @@ internal sealed class FilesOriginalExport
         }, StagedStreamPublicationPolicy.Move, overwrite: true, cancellationToken: token).ConfigureAwait(false);
     }
 
+    /// <summary>
+    ///     Where a checked file is copied: its tree path under the output folder, the path every route names its
+    ///     outputs from (<see cref="FilesIdenticalFiles" />).
+    /// </summary>
+    /// <param name="outputRoot">The output folder.</param>
+    /// <param name="file">The file.</param>
+    /// <returns>The full destination path.</returns>
+    /// <exception cref="InvalidDataException">The tree path leaves the output folder or is no valid name.</exception>
+    internal static string DestinationOf(string outputRoot, BrowseNode file) =>
+        ArchiveExtractionPath.GetContainedPath(outputRoot, file.Path, "Checked file");
+
     /// <summary>Where a file is copied: its tree path under the output folder.</summary>
     /// <param name="index">The file's index in <see cref="Files" />.</param>
     /// <returns>The full destination path.</returns>
     /// <exception cref="InvalidDataException">The tree path leaves the output folder or is no valid name.</exception>
-    private string Destination(int index) =>
-        ArchiveExtractionPath.GetContainedPath(OutputRoot, Files[index].Path, "Checked file");
+    private string Destination(int index) => DestinationOf(OutputRoot, Files[index]);
 
     /// <summary>What a destination holds now, to tell whether a part wrote it since it was noted.</summary>
     /// <param name="destination">A full destination path.</param>
