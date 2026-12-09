@@ -132,6 +132,26 @@ clocks 40/45, so assigning the prop or rider tick clock would invent behavior.
 Its source frames remain available through the existing explicit-frame MTRA
 pose exporter.
 
+## Editable rider rig
+
+The internal rider document retains the authored point identities, one joint
+per point, and the original MBAC affine transform for each of the 28 joints.
+Each affine node parents the independently editable MTRA transform channels.
+Those channels hold one pose per integer source frame. Exact repeated keys
+are omitted and the final endpoint is retained. Select the tutorial or race
+clock explicitly. The corresponding source-frame intervals are 16 ms and
+18 ms. The gameplay tick history, including skipped frames and loop resets,
+still uses `DhjAnimationTimeline`.
+
+The original-data regression compares all five rigs at the existing
+independent pose samples for both clocks, including the hold between keys.
+It checks deformed positions and source forward-transformed normals.
+The normal comparison uses the source joint matrix directly. Saved Blender
+and GLB outputs still need Shared to admit source point identities alongside
+joint-local binds in pose comparison, and to preserve MBAC's forward normal
+rule in the destination. The normal Models and named mesh export routes
+continue to use the qualified static rider document.
+
 ## Prerecorded-video applicability
 
 All **6,691 original file records** at thirteen package locations are accounted

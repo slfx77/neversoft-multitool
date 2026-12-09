@@ -25,18 +25,30 @@ public static class MascotCapsuleGeometryWriter
             actions.PatternAt(actionIndex, frame, initialPatternMask), token);
     }
 
+    /// <summary>Reads geometry in joint space and retains the original source point for each split material corner.</summary>
+    internal static (ModelDocument Geometry, List<int[]> SourcePoints) BuildJointLocalGeometry(
+        MascotCapsuleModel model, string name, MascotCapsuleTexture texture, CancellationToken token)
+    {
+        var points = new List<int[]>();
+        var geometry = BuildTransformedDocument(model, name, [], texture, 0, token, points);
+        return (geometry, points);
+    }
+
     private static ModelDocument BuildTransformedDocument(MascotCapsuleModel model, string name,
-        Matrix4x4[] matrices, MascotCapsuleTexture? texture, uint patternMask, CancellationToken token)
+        ReadOnlySpan<Matrix4x4> matrices, MascotCapsuleTexture? texture, uint patternMask, CancellationToken token,
+        List<int[]>? sourcePoints = null)
     {
         var document = new ModelDocument { Name = name, PreserveVertexNormals = model.Normals.Length > 0 };
         var positions = new Vector3[model.Vertices.Length];
         var normals = new Vector3[model.Normals.Length];
         for (var i = 0; i < model.Bones.Length; i++)
         {
+            token.ThrowIfCancellationRequested();
             var bone = model.Bones[i];
+            var transform = matrices.IsEmpty ? Matrix4x4.Identity : matrices[i];
             for (var vertex = bone.VertexStart; vertex < bone.VertexStart + bone.VertexCount; vertex++)
             {
-                positions[vertex] = Vector3.Transform(model.Vertices[vertex].ToVector3(), matrices[i]);
+                positions[vertex] = Vector3.Transform(model.Vertices[vertex].ToVector3(), transform);
                 if (!Finite(positions[vertex]))
                 {
                     throw new InvalidDataException("Nonfinite MBAC static vertex transform");
@@ -45,7 +57,7 @@ public static class MascotCapsuleGeometryWriter
                 if (normals.Length > 0)
                 {
                     normals[vertex] =
-                        Normalize(Vector3.TransformNormal(model.Normals[vertex].ToVector3(), matrices[i]));
+                        Normalize(Vector3.TransformNormal(model.Normals[vertex].ToVector3(), transform));
                 }
             }
         }
@@ -101,6 +113,7 @@ public static class MascotCapsuleGeometryWriter
             document.Materials.Add(material);
             var vertices = new List<ModelVertex>();
             var indices = new List<int>();
+            var points = sourcePoints is null ? null : new List<int>();
             foreach (var polygon in group)
             {
                 var normal = normals.Length == 0
@@ -112,6 +125,7 @@ public static class MascotCapsuleGeometryWriter
                 for (var corner = 0; corner < polygon.Indices.Length; corner++)
                 {
                     var vertex = polygon.Indices[corner];
+                    points?.Add(vertex);
                     var uv = polygon.Uv[corner];
                     vertices.Add(new ModelVertex(positions[vertex], normals.Length > 0 ? normals[vertex] : normal,
                         Vector4.One,
@@ -135,6 +149,10 @@ public static class MascotCapsuleGeometryWriter
                 MaterialIndex = materialIndex
             });
             ModelDocumentGeometryAdapter.AddMeshNode(document, mesh.Name, mesh);
+            if (points is not null)
+            {
+                sourcePoints!.Add(points.ToArray());
+            }
             document.TriangleCount += indices.Count / 3;
         }
 
