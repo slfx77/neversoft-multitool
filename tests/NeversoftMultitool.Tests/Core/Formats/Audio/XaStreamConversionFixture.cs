@@ -25,22 +25,26 @@ internal sealed class XaStreamConversionFixture : IDisposable
     /// <summary>Gets the source converter's destination.</summary>
     internal string Actual { get; }
 
-    /// <summary>Builds nonzero predictors, changed later coding bytes, and interleaved channel order.</summary>
-    /// <param name="kind">The mono, stereo, multichannel or raw compatibility case.</param>
-    /// <returns>A small complete legacy XA input.</returns>
+    /// <summary>
+    ///     Builds nonzero predictors, later sectors that switch between mono and stereo at the channel's one rate,
+    ///     and interleaved channel order. Channel 7 opens mono and turns stereo, as Spider-Man's COMPILED.XA does.
+    /// </summary>
+    /// <param name="kind">The mono, stereo, multichannel, mixed-rate or raw case.</param>
+    /// <returns>A small complete XA input.</returns>
     internal static byte[] Create(string kind) => kind switch
     {
-        "mono" => Join(Audio(2, 0, 0x21), Audio(2, 5, 0)),
-        "stereo" => Join(Audio(2, 5, 0x43), Audio(2, 0, 0)),
-        "multichannel" => Join(Audio(7, 1, 0x21), Audio(2, 0, 0x43), Audio(5, 5, 0x65),
-            NonAudio(), Audio(2, 5, 0), Audio(7, 4, 0), Audio(5, 0, 0)),
+        "mono" => Join(Audio(2, 0, 0x21), Audio(2, 0, 0)),
+        "stereo" => Join(Audio(2, 5, 0x43), Audio(2, 4, 0)),
+        "multichannel" => Join(Audio(7, 0, 0x21), Audio(2, 0, 0x43), Audio(5, 5, 0x65),
+            NonAudio(), Audio(2, 0, 0), Audio(7, 1, 0), Audio(5, 4, 0)),
+        "mixed-rate" => Join(Audio(2, 0, 0x21), Audio(2, 4, 0)),
         "raw" => Raw(),
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
     /// <summary>Creates a repeated XA subheader and eighteen filter-one groups with retained predictor history.</summary>
     /// <param name="channel">The original channel identity.</param>
-    /// <param name="coding">The coding byte whose first occurrence defines that channel's format.</param>
+    /// <param name="coding">The sector's coding byte.</param>
     /// <param name="packedSamples">Two signed ADPCM nibbles repeated in the payload.</param>
     /// <returns>One normalized audio sector.</returns>
     internal static byte[] Audio(byte channel, byte coding, byte packedSamples)

@@ -51,7 +51,10 @@ public sealed class XaMediaDecoderProviderTests
         Assert.Equal(384, exclusive.Length);
     }
 
-    /// <summary>Malformed recognized input fails, unsupported coding or multiple channels declines, and legacy raw fallback remains admitted.</summary>
+    /// <summary>
+    ///     Malformed recognized input fails; unsupported coding, a changed sample rate or multiple channels declines; a
+    ///     channel turning from mono to stereo plays as stereo; and legacy raw fallback remains admitted.
+    /// </summary>
     /// <param name="scenario">One small recognized malformed, unsupported, unrelated or fallback fixture.</param>
     [Theory]
     [InlineData("unrelated")]
@@ -59,7 +62,8 @@ public sealed class XaMediaDecoderProviderTests
     [InlineData("raw-fallback")]
     [InlineData("eight-bit")]
     [InlineData("reserved")]
-    [InlineData("changed-coding")]
+    [InlineData("changed-rate")]
+    [InlineData("mono-to-stereo")]
     [InlineData("multichannel")]
     public async Task AdmissionSeparatesCorruptionFromUnsupportedAndRawFallback(string scenario)
     {
@@ -85,6 +89,24 @@ public sealed class XaMediaDecoderProviderTests
                 var samples = new float[6];
                 Assert.Equal(3, (await decoder.ReadAudioAsync(samples, token)).FrameCount);
                 XaPlaybackTestData.AssertSamples(expected.Samples, samples, 0, 2);
+            }
+            else if (scenario == "mono-to-stereo")
+            {
+                Assert.NotNull(decoder);
+                var track = Assert.Single(decoder.Description.Tracks);
+                Assert.Equal((37800, 2), (track.Audio!.SampleRate, track.Audio.Channels));
+                var expected = XaPlaybackTestData.Reference(data);
+                Assert.Equal((37800, 2), (expected.SampleRate, expected.Channels));
+                // The mono sector is spread to both sides, then the stereo sector follows.
+                Assert.Equal(3 * XaDecoder.SamplesPerSector, expected.Samples.Length);
+                var samples = new float[expected.Samples.Length];
+                Assert.Equal(expected.Samples.Length / 2, (await decoder.ReadAudioAsync(samples, token)).FrameCount);
+                XaPlaybackTestData.AssertSamples(expected.Samples, samples, 0, 2);
+                for (var frame = 0; frame < XaDecoder.SamplesPerSector; frame++)
+                {
+                    Assert.Equal(samples[2 * frame], samples[2 * frame + 1]);
+                }
+                Assert.Contains(samples.AsSpan(0, 2 * XaDecoder.SamplesPerSector).ToArray(), sample => sample != 0);
             }
             else
             {
@@ -125,12 +147,13 @@ public sealed class XaMediaDecoderProviderTests
             return XaStreamConversionFixture.Create("multichannel");
         }
         var data = XaPlaybackTestData.Create("mono");
-        if (scenario is "eight-bit" or "reserved" or "changed-coding")
+        if (scenario is "eight-bit" or "reserved" or "changed-rate" or "mono-to-stereo")
         {
             var coding = scenario switch
             {
                 "eight-bit" => (byte)0x10,
                 "reserved" => (byte)0x80,
+                "changed-rate" => (byte)0x04,
                 _ => (byte)0x01
             };
             data[XaStreamConversionFixture.SectorBytes + 3] = coding;

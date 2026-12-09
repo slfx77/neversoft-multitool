@@ -21,7 +21,8 @@ public sealed class StrPcmCursorTests
 
         Assert.Equal(37800, cursor.SampleRate);
         Assert.Equal(2, cursor.Channels);
-        Assert.Equal(3L * SamplesPerSector / 2, cursor.FrameCount);
+        // One stereo sector, then two mono sectors each spread to both sides.
+        Assert.Equal(SamplesPerSector / 2 + 2L * SamplesPerSector, cursor.FrameCount);
         Assert.Equal(0L, cursor.FramePosition);
         Assert.Equal(data.Length / SectorBytes * 8L, input.BytesRead);
         Assert.InRange(input.MaximumRequest, 1, 8);
@@ -55,9 +56,10 @@ public sealed class StrPcmCursorTests
         Assert.False(input.WasDisposed);
     }
 
-    /// <summary>Partial and cross-sector reads retain first coding and continuous history across different XA channel bytes.</summary>
+    /// <summary>Partial and cross-sector reads follow each sector's mono or stereo coding and keep continuous history
+    /// across different XA channel bytes.</summary>
     /// <param name="riff">Whether sectors use the RIFF/CDXA container.</param>
-    /// <param name="coding">The first audio sector's format, retained despite later coding changes.</param>
+    /// <param name="coding">The first audio sector's coding; later sectors switch between mono and stereo.</param>
     [Theory]
     [InlineData(false, 0x01)]
     [InlineData(true, 0x01)]
@@ -139,6 +141,22 @@ public sealed class StrPcmCursorTests
 
         Assert.Throws<InvalidDataException>(() => new StrPcmCursor(input, TestContext.Current.CancellationToken));
 
+        Assert.InRange(input.MaximumRequest, 1, 8);
+        Assert.False(input.WasDisposed);
+    }
+
+    /// <summary>A soundtrack whose sectors change rate is refused during admission, reading only headers.</summary>
+    [Fact]
+    public void AdmissionRefusesChangedSampleRate()
+    {
+        var data = StrStreamTestFixture.Join(StrStreamTestFixture.Video(0), Audio(7, 0x01, 0x21),
+            StrStreamTestFixture.Video(1), Audio(7, 0x05, 0));
+        using var input = new StrObservedStream(data) { HeadersOnly = true, MaximumRead = 3 };
+
+        var error = Assert.Throws<NotSupportedException>(
+            () => new StrPcmCursor(input, TestContext.Current.CancellationToken));
+
+        Assert.Equal("STR soundtrack changes sample rate between sectors.", error.Message);
         Assert.InRange(input.MaximumRequest, 1, 8);
         Assert.False(input.WasDisposed);
     }
@@ -270,12 +288,13 @@ public sealed class StrPcmCursorTests
         Assert.Equal(expectedAudioFrame, aligned.AudioFrame);
     }
 
-    /// <summary>Creates nonzero predictor history followed by a zero-input sector on another channel and coding.</summary>
-    /// <param name="coding">The first sector's authoritative channel count and sample rate.</param>
+    /// <summary>Creates nonzero predictor history followed by a zero-input sector on another channel, the later sectors
+    /// switching between mono and stereo at the first sector's rate.</summary>
+    /// <param name="coding">The first sector's coding.</param>
     /// <returns>Three video sectors interleaved with three valid XA sectors.</returns>
     private static byte[] HistoryVideo(byte coding = 0x01)
     {
-        var laterCoding = (byte)(coding ^ 0x05);
+        var laterCoding = (byte)(coding ^ 0x01);
         return StrStreamTestFixture.Join(StrStreamTestFixture.Video(0), Audio(7, coding, 0x21),
             StrStreamTestFixture.Video(1), Audio(2, laterCoding, 0),
             StrStreamTestFixture.Video(2), Audio(7, laterCoding, 0x43));
@@ -305,7 +324,7 @@ public sealed class StrPcmCursorTests
 
     /// <summary>Uses the unchanged aggregate preview interpretation as an independent compatibility oracle.</summary>
     /// <param name="data">Complete normalized STR sectors, including video if present.</param>
-    /// <returns>Legacy PCM16 and the first audio sector's selected format.</returns>
+    /// <returns>Legacy PCM16 and the soundtrack's format.</returns>
     private static (short[] Samples, int SampleRate, int Channels) Reference(byte[] data)
     {
         var token = TestContext.Current.CancellationToken;

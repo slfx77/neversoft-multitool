@@ -261,21 +261,16 @@ public static class StrConverter
     /// <remarks>Both sectored XA and the legacy malformed-subheader raw fallback use bounded buffers.</remarks>
     internal static string? PrepareAudio(StrStreamReader reader, string scratchDirectory, CancellationToken cancellationToken)
     {
-        var channels = new Dictionary<int, (long Sectors, byte Coding)>();
+        var channels = new Dictionary<int, XaChannelLayout>();
         var validSubheaders = true;
         reader.VisitAudioSectors(headerMemory =>
         {
             var header = headerMemory.Span;
             validSubheaders &= header[..4].SequenceEqual(header.Slice(4, 4));
             var channel = header[1];
-            if (channels.TryGetValue(channel, out var info))
-            {
-                channels[channel] = (info.Sectors + 1, info.Coding);
-            }
-            else
-            {
-                channels.Add(channel, (1, header[3]));
-            }
+            channels[channel] = channels.TryGetValue(channel, out var layout)
+                ? layout.Add(header[3])
+                : XaChannelLayout.First(header[3]);
         }, headersOnly: true, cancellationToken: cancellationToken);
 
         if (channels.Count == 0)
@@ -289,7 +284,7 @@ public static class StrConverter
         if (!validSubheaders)
         {
             // Preserve the existing malformed/raw fallback and its scratch side effects. It never supplies muxed audio.
-            StrRawAudioFallback.Prepare(reader, channels.Values.Sum(info => info.Sectors),
+            StrRawAudioFallback.Prepare(reader, channels.Values.Sum(layout => layout.Sectors),
                 Path.Combine(scratchDirectory, ScratchAudioStem + ".wav"), cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             return null;
@@ -300,11 +295,11 @@ public static class StrConverter
         foreach (var channel in channels.Keys.Order())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var info = channels[channel];
+            var layout = channels[channel];
             var path = multipleChannels
                 ? Path.Combine(scratchDirectory, ScratchAudioStem, $"ch{channel:D2}.wav")
                 : Path.Combine(scratchDirectory, ScratchAudioStem + ".wav");
-            if (!WriteXaChannel(reader, channel, info.Coding, info.Sectors, path, cancellationToken))
+            if (!WriteXaChannel(reader, channel, layout, path, cancellationToken))
             {
                 return null;
             }
@@ -317,29 +312,31 @@ public static class StrConverter
 
     /// <summary>Writes one XA channel with sector-sized sample storage and the original continuous ADPCM history.</summary>
     /// <param name="reader">The borrowed input reader, which filters original normalized sectors.</param>
-    /// <param name="channel">The exact XA channel byte.</param><param name="coding">The first sector's unchanged coding byte.</param>
-    /// <param name="sectorCount">The validated number of matching sectors used for the PCM header.</param>
+    /// <param name="channel">The exact XA channel byte.</param>
+    /// <param name="layout">The channel's sectors and codings, which set the PCM header.</param>
     /// <param name="path">The same caller-owned scratch WAV path as the byte decoder produces.</param>
     /// <param name="cancellationToken">Cancels source reads and bounded decoding/output work.</param>
-    /// <returns>False for decoder or output failures, preserving the existing video-only fallback.</returns>
+    /// <returns>False for decoder or output failures and for a channel that changes sample rate, preserving the
+    /// existing video-only fallback.</returns>
     /// <remarks>Source read failures and cancellation propagate; partial scratch output remains owned by the caller.</remarks>
-    private static bool WriteXaChannel(StrStreamReader reader, int channel, byte coding, long sectorCount,
+    private static bool WriteXaChannel(StrStreamReader reader, int channel, XaChannelLayout layout,
         string path, CancellationToken cancellationToken)
     {
-        var stereo = (coding & 0x01) != 0;
-        var channelCount = stereo ? 2 : 1;
-        var sampleRate = (coding & 0x04) != 0 ? 18900 : 37800;
-        var history = new double[channelCount, 2];
-        var samples = new List<short>(XaDecoder.SamplesPerSector);
-        var pcm = new byte[XaDecoder.SamplesPerSector * sizeof(short)];
+        if (layout.MixedRate)
+        {
+            return false;
+        }
+
+        var history = new double[2, 2];
+        var samples = new List<short>(2 * XaDecoder.SamplesPerSector);
+        var pcm = new byte[2 * XaDecoder.SamplesPerSector * sizeof(short)];
         Exception? sourceFailure = null;
         Exception? outputFailure = null;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             using var output = File.Create(path);
-            WavWriter.WritePcm16Header(output, sampleRate, channelCount,
-                checked(sectorCount * XaDecoder.SamplesPerSector / channelCount));
+            WavWriter.WritePcm16Header(output, layout.SampleRate, layout.Channels, layout.Frames);
             try
             {
                 reader.VisitAudioSectors(sector =>
@@ -347,7 +344,8 @@ public static class StrConverter
                     try
                     {
                         samples.Clear();
-                        XaDecoder.DecodeSector(sector.Span, history, stereo, samples, cancellationToken);
+                        XaDecoder.DecodeChannelSector(sector.Span, history, layout.IsStereo, samples,
+                            cancellationToken);
                         for (var index = 0; index < samples.Count; index++)
                         {
                             BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(index * sizeof(short)), samples[index]);

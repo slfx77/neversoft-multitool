@@ -8,7 +8,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 /// <summary>Qualifies standalone XA source conversion against the unchanged byte-array API and source ownership rules.</summary>
 public sealed class XaStreamConversionTests
 {
-    /// <summary>Fragmented reads preserve complete WAV bytes, first coding, channel order and cross-sector prediction.</summary>
+    /// <summary>Fragmented reads preserve complete WAV bytes, each sector's coding, channel order and prediction.</summary>
     /// <param name="kind">The legacy encoded layout to compare.</param>
     [Theory]
     [InlineData("mono")]
@@ -341,14 +341,16 @@ public sealed class XaStreamConversionTests
         {
             AssertWave(Path.Combine(directory, "audio", "ch02.wav"), 37800, 1, 2 * XaStreamConversionFixture.SamplesPerSector,
                 XaStreamConversionFixture.SamplesPerSector);
-            AssertWave(Path.Combine(directory, "audio", "ch05.wav"), 18900, 2, 2 * XaStreamConversionFixture.SamplesPerSector,
+            // A mono sector of a stereo channel is spread to both sides: twice a stereo sector's samples.
+            AssertWave(Path.Combine(directory, "audio", "ch05.wav"), 18900, 2, 3 * XaStreamConversionFixture.SamplesPerSector,
                 XaStreamConversionFixture.SamplesPerSector);
-            AssertWave(Path.Combine(directory, "audio", "ch07.wav"), 37800, 2, 2 * XaStreamConversionFixture.SamplesPerSector,
-                XaStreamConversionFixture.SamplesPerSector);
+            AssertWave(Path.Combine(directory, "audio", "ch07.wav"), 37800, 2, 3 * XaStreamConversionFixture.SamplesPerSector,
+                2 * XaStreamConversionFixture.SamplesPerSector);
             return;
         }
         AssertWave(Path.Combine(directory, "audio.wav"), kind == "stereo" ? 18900 : 37800, kind == "mono" ? 1 : 2,
-            kind == "raw" ? 3 * 224 : 2 * XaStreamConversionFixture.SamplesPerSector,
+            kind switch { "raw" => 3 * 224, "stereo" => 3 * XaStreamConversionFixture.SamplesPerSector,
+                _ => 2 * XaStreamConversionFixture.SamplesPerSector },
             kind == "raw" ? 224 : XaStreamConversionFixture.SamplesPerSector);
     }
 

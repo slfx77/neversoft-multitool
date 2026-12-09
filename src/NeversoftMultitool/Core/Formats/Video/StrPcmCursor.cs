@@ -9,8 +9,8 @@ internal sealed class StrPcmCursor
 {
     private readonly StrSectorReader _sectors;
     private readonly byte[] _sector = new byte[StrSectorReader.SectorBytes];
-    private readonly List<short> _samples = new(XaDecoder.SamplesPerSector);
-    private readonly double[,] _history;
+    private readonly List<short> _samples = new(2 * XaDecoder.SamplesPerSector);
+    private readonly double[,] _history = new double[2, 2];
     private long _nextSector;
     private int _sampleOffset;
     private bool _faulted;
@@ -18,11 +18,11 @@ internal sealed class StrPcmCursor
     /// <summary>Validates every audio subheader and counts complete PCM frames without reading compressed payloads.</summary>
     /// <param name="input">The borrowed readable, seekable STR input.</param>
     /// <param name="cancellationToken">Cancels bounded header reads before the cursor is published.</param>
+    /// <exception cref="NotSupportedException">The soundtrack changes sample rate between sectors.</exception>
     internal StrPcmCursor(Stream input, CancellationToken cancellationToken)
     {
         _sectors = new StrSectorReader(input, cancellationToken);
-        long audioSectors = 0;
-        byte? coding = null;
+        XaChannelLayout? found = null;
         Span<byte> header = stackalloc byte[8];
         for (long sector = 0; sector < _sectors.SectorCount; sector++)
         {
@@ -33,26 +33,25 @@ internal sealed class StrPcmCursor
             }
 
             ValidateSubheader(header);
-            coding ??= header[3];
-            audioSectors++;
+            found = found?.Add(header[3]) ?? XaChannelLayout.First(header[3]);
         }
 
-        if (coding is null)
+        if (found is not { } layout)
         {
             throw new InvalidDataException("Recognized STR soundtrack produced no PCM samples.");
         }
 
-        SampleRate = (coding.Value & 0x04) != 0 ? 18900 : 37800;
-        Channels = (coding.Value & 0x01) != 0 ? 2 : 1;
-        FrameCount = checked(audioSectors * (XaDecoder.SamplesPerSector / Channels));
-        _history = new double[Channels, 2];
+        layout.RequireSingleRate("STR soundtrack");
+        SampleRate = layout.SampleRate;
+        Channels = layout.Channels;
+        FrameCount = layout.Frames;
         cancellationToken.ThrowIfCancellationRequested();
     }
 
-    /// <summary>The first audio sector's original sample rate.</summary>
+    /// <summary>The soundtrack's sample rate, the same in every audio sector.</summary>
     internal int SampleRate { get; }
 
-    /// <summary>The first audio sector's original mono or stereo layout.</summary>
+    /// <summary>Two when any audio sector is stereo (mono sectors then go to both sides), otherwise one.</summary>
     internal int Channels { get; }
 
     /// <summary>The complete PCM frame count across every audio sector, without an array-size limit.</summary>
@@ -153,7 +152,7 @@ internal sealed class StrPcmCursor
 
             _sectors.Read(_nextSector, _sector, cancellationToken);
             ValidateSubheader(_sector);
-            XaDecoder.DecodeSector(_sector, _history, Channels == 2, _samples, cancellationToken);
+            XaDecoder.DecodeChannelSector(_sector, _history, Channels == 2, _samples, cancellationToken);
             _nextSector++;
             return;
         }

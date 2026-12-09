@@ -12,12 +12,13 @@ public sealed class StrXaStreamingTests
     private const int WaveHeaderBytes = 44;
     private static readonly string[] ChannelNames = ["ch02.wav", "ch05.wav", "ch07.wav", "ch11.wav"];
 
-    /// <summary>All channel formats retain exact PCM, first coding and predictor history across interleaved sectors.</summary>
+    /// <summary>Every channel matches the byte decoder's PCM, format and predictor history across interleaved sectors,
+    /// with channels that switch between mono and stereo played as stereo.</summary>
     /// <param name="riff">Whether normalized sectors are wrapped in RIFF/CDXA.</param>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void InterleavedChannelsMatchReferenceAndRetainFirstCodingAndHistory(bool riff)
+    public void InterleavedChannelsMatchReferenceFormatsAndHistory(bool riff)
     {
         var normalized = MultiChannelVideo();
         var data = riff ? StrStreamTestFixture.Riff(normalized) : normalized;
@@ -33,10 +34,14 @@ public sealed class StrXaStreamingTests
         Assert.Equal(Path.Combine(scratch.Actual, "audio", "ch02.wav"), selected);
         Assert.Equal(ChannelNames, Directory.GetFiles(Path.Combine(scratch.Actual, "audio"), "*.wav")
             .Select(Path.GetFileName).Order(StringComparer.Ordinal));
-        AssertChannel(scratch, "ch02.wav", sampleRate: 18900, channels: 1);
-        AssertChannel(scratch, "ch05.wav", sampleRate: 18900, channels: 2);
-        AssertChannel(scratch, "ch07.wav", sampleRate: 37800, channels: 2);
-        AssertChannel(scratch, "ch11.wav", sampleRate: 37800, channels: 1);
+        AssertChannel(scratch, "ch02.wav", sampleRate: 18900, channels: 2, samples: 3 * SamplesPerSector,
+            secondSector: 2 * SamplesPerSector);
+        AssertChannel(scratch, "ch05.wav", sampleRate: 18900, channels: 2, samples: 2 * SamplesPerSector,
+            secondSector: SamplesPerSector);
+        AssertChannel(scratch, "ch07.wav", sampleRate: 37800, channels: 2, samples: 3 * SamplesPerSector,
+            secondSector: SamplesPerSector);
+        AssertChannel(scratch, "ch11.wav", sampleRate: 37800, channels: 1, samples: 2 * SamplesPerSector,
+            secondSector: SamplesPerSector);
         Assert.InRange(input.MaximumRequest, 1, SectorBytes);
         Assert.False(input.WasDisposed);
         Assert.Equal(0, reader.ReadNextFrame(cancellationToken: TestContext.Current.CancellationToken)!.FrameNumber);
@@ -50,7 +55,7 @@ public sealed class StrXaStreamingTests
     public void SingleChannelKeepsFlatOutputAndExactWaveBytes(bool riff)
     {
         var normalized = StrStreamTestFixture.Join(StrStreamTestFixture.Video(0), Audio(9, 0x05, 0x21),
-            StrStreamTestFixture.Video(1), Audio(9, 0x00, 0x00));
+            StrStreamTestFixture.Video(1), Audio(9, 0x04, 0x00));
         var data = riff ? StrStreamTestFixture.Riff(normalized) : normalized;
         using var scratch = new ScratchDirectories();
         Assert.True(ConvertReference(data, scratch.Expected).Success);
@@ -66,8 +71,28 @@ public sealed class StrXaStreamingTests
         Assert.Equal(selected, Assert.Single(Directory.GetFiles(scratch.Actual, "*", SearchOption.AllDirectories)));
         var expected = File.ReadAllBytes(Path.Combine(scratch.Expected, "audio.wav"));
         Assert.Equal(expected, File.ReadAllBytes(selected));
-        AssertWaveFormatAndHistory(expected, sampleRate: 18900, channels: 2);
+        AssertWaveFormatAndHistory(expected, sampleRate: 18900, channels: 2, samples: 3 * SamplesPerSector,
+            secondSector: SamplesPerSector);
         Assert.InRange(input.MaximumRequest, 1, SectorBytes);
+        Assert.False(input.WasDisposed);
+    }
+
+    /// <summary>A channel whose sectors change sample rate gives no audio, keeping the video-only fallback.</summary>
+    [Fact]
+    public void ChangedSampleRateKeepsVideoOnlyFallback()
+    {
+        var data = StrStreamTestFixture.Join(StrStreamTestFixture.Video(0), Audio(9, 0x01, 0x21),
+            StrStreamTestFixture.Video(1), Audio(9, 0x05, 0x00));
+        using var scratch = new ScratchDirectories();
+        using var input = new StrObservedStream(data);
+        var reader = new StrStreamReader(input, posterProfile: false,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        var selected = StrConverter.PrepareAudio(reader, scratch.Actual,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Null(selected);
+        Assert.Empty(Directory.GetFiles(scratch.Actual, "*", SearchOption.AllDirectories));
         Assert.False(input.WasDisposed);
     }
 
@@ -211,13 +236,14 @@ public sealed class StrXaStreamingTests
         Assert.False(input.WasDisposed);
     }
 
-    /// <summary>Builds four channels in nonnumeric arrival order, then changes every coding byte on its second sector.</summary>
+    /// <summary>Builds four channels in nonnumeric arrival order: channel 2 turns from mono to stereo and channel 7
+    /// from stereo to mono, each at one rate, while channels 5 and 11 keep their coding.</summary>
     private static byte[] MultiChannelVideo()
     {
         return StrStreamTestFixture.Join(StrStreamTestFixture.Video(0),
             Audio(7, 0x01, 0x21), Audio(2, 0x04, 0x43), Audio(11, 0x00, 0x32), Audio(5, 0x05, 0x65),
             StrStreamTestFixture.Video(1),
-            Audio(2, 0x01, 0x00), Audio(7, 0x04, 0x00), Audio(5, 0x00, 0x00), Audio(11, 0x05, 0x00));
+            Audio(2, 0x05, 0x00), Audio(7, 0x00, 0x00), Audio(5, 0x05, 0x00), Audio(11, 0x00, 0x00));
     }
 
     /// <summary>Places three audio sectors between video sectors so cancellation can target the second PCM input.</summary>
@@ -254,23 +280,31 @@ public sealed class StrXaStreamingTests
         return XaDecoder.ConvertToWav(StrDemuxer.ExtractAudioSectors(data), "audio", directory);
     }
 
-    /// <summary>Compares complete WAV bytes and checks the channel's independently declared first-sector format.</summary>
-    private static void AssertChannel(ScratchDirectories scratch, string name, int sampleRate, int channels)
+    /// <summary>Compares complete WAV bytes and checks the channel's independently declared format.</summary>
+    private static void AssertChannel(ScratchDirectories scratch, string name, int sampleRate, int channels,
+        int samples, int secondSector)
     {
         var expected = File.ReadAllBytes(Path.Combine(scratch.Expected, "audio", name));
         Assert.Equal(expected, File.ReadAllBytes(Path.Combine(scratch.Actual, "audio", name)));
-        AssertWaveFormatAndHistory(expected, sampleRate, channels);
+        AssertWaveFormatAndHistory(expected, sampleRate, channels, samples, secondSector);
     }
 
-    /// <summary>Checks standard PCM header fields and a nonzero first sample carried into the zero-input second sector.</summary>
-    private static void AssertWaveFormatAndHistory(byte[] wave, int sampleRate, int channels)
+    /// <summary>Checks standard PCM header fields and a nonzero first sample carried into the zero-input second sector.
+    /// A mono sector of a stereo channel fills twice its samples, once per side.</summary>
+    /// <param name="wave">The complete WAV.</param>
+    /// <param name="sampleRate">The expected rate.</param>
+    /// <param name="channels">The expected interleaved channel count.</param>
+    /// <param name="samples">The expected interleaved samples.</param>
+    /// <param name="secondSector">The interleaved sample where the second sector begins.</param>
+    private static void AssertWaveFormatAndHistory(byte[] wave, int sampleRate, int channels, int samples,
+        int secondSector)
     {
         Assert.Equal(sampleRate, BinaryPrimitives.ReadInt32LittleEndian(wave.AsSpan(24)));
         Assert.Equal(channels, BinaryPrimitives.ReadUInt16LittleEndian(wave.AsSpan(22)));
-        Assert.Equal(2 * SamplesPerSector * sizeof(short), BinaryPrimitives.ReadInt32LittleEndian(wave.AsSpan(40)));
-        Assert.Equal(WaveHeaderBytes + 2 * SamplesPerSector * sizeof(short), wave.Length);
+        Assert.Equal(samples * sizeof(short), BinaryPrimitives.ReadInt32LittleEndian(wave.AsSpan(40)));
+        Assert.Equal(WaveHeaderBytes + samples * sizeof(short), wave.Length);
         Assert.NotEqual((short)0,
-            BinaryPrimitives.ReadInt16LittleEndian(wave.AsSpan(WaveHeaderBytes + SamplesPerSector * sizeof(short))));
+            BinaryPrimitives.ReadInt16LittleEndian(wave.AsSpan(WaveHeaderBytes + secondSector * sizeof(short))));
     }
 
     /// <summary>Owns only two named scratch descendants of a unique TestOutput directory.</summary>

@@ -37,7 +37,8 @@ public sealed class XaSourcePreviewTests
             Assert.Equal([37800, 18900, 37800], metadata.Channels.Select(channel => channel.SampleRate));
             Assert.Equal([false, true, true], metadata.Channels.Select(channel => channel.IsStereo));
             Assert.Equal([2, 2, 5], metadata.Channels.Select(channel => channel.SectorCount));
-            Assert.Equal(5.0 * XaStreamConversionFixture.SamplesPerSector / 2 / 37800, metadata.DurationSeconds);
+            // Channel 7: four mono sectors of a sector's samples each and one stereo sector of half as many frames.
+            Assert.Equal(4.5 * XaStreamConversionFixture.SamplesPerSector / 37800, metadata.DurationSeconds);
         }
         else if (kind == "raw")
         {
@@ -285,11 +286,11 @@ public sealed class XaSourcePreviewTests
 
     /// <summary>Uses three extra sectors to make the final sorted channel the unique longest independent timeline.</summary>
     /// <param name="kind">The existing compatibility fixture to extend only when interleaved.</param>
-    /// <returns>A small deterministic input with changed later coding bytes retained from the original fixture.</returns>
+    /// <returns>A small deterministic input keeping the fixture's mono and stereo sectors.</returns>
     private static byte[] CreateInput(string kind) => kind == "multichannel"
         ? XaStreamConversionFixture.Join(XaStreamConversionFixture.Create(kind),
-            XaStreamConversionFixture.Audio(7, 4, 0), XaStreamConversionFixture.Audio(7, 4, 0),
-            XaStreamConversionFixture.Audio(7, 4, 0))
+            XaStreamConversionFixture.Audio(7, 0, 0), XaStreamConversionFixture.Audio(7, 0, 0),
+            XaStreamConversionFixture.Audio(7, 0, 0))
         : XaStreamConversionFixture.Create(kind);
 
     /// <summary>Places invalid leading bytes before the source cursor's admitted remaining range.</summary>

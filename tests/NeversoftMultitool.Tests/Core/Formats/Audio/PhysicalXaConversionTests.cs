@@ -18,7 +18,7 @@ public sealed class PhysicalXaConversionTests
     [InlineData("mono")]
     [InlineData("stereo")]
     [InlineData("multichannel")]
-    public async Task PhysicalConversionMatchesLegacyBytesAndFirstCoding(string kind)
+    public async Task PhysicalConversionMatchesLegacyBytesAndChannelFormats(string kind)
     {
         using var fixture = new XaStreamConversionFixture();
         var data = XaStreamConversionFixture.Create(kind);
@@ -239,7 +239,8 @@ public sealed class PhysicalXaConversionTests
         }
     }
 
-    /// <summary>States explicit first-sector coding and ascending channel-name expectations independently of either converter.</summary>
+    /// <summary>States each channel's format and ascending channel names independently of either converter: a channel
+    /// with any stereo sector is stereo, and its mono sectors count twice.</summary>
     /// <param name="directory">The physical conversion output root.</param>
     /// <param name="kind">The independently authored compatibility layout.</param>
     private static void AssertExpectedFormats(string directory, string kind)
@@ -249,15 +250,15 @@ public sealed class PhysicalXaConversionTests
             Assert.Equal(new[] { Path.Combine("audio", "ch02.wav"), Path.Combine("audio", "ch05.wav"),
                 Path.Combine("audio", "ch07.wav") }, Files(directory));
             AssertWaveFormat(Path.Combine(directory, "audio", "ch02.wav"), 37800, 1, 8064);
-            AssertWaveFormat(Path.Combine(directory, "audio", "ch05.wav"), 18900, 2, 8064);
-            AssertWaveFormat(Path.Combine(directory, "audio", "ch07.wav"), 37800, 2, 8064);
+            AssertWaveFormat(Path.Combine(directory, "audio", "ch05.wav"), 18900, 2, 12096);
+            AssertWaveFormat(Path.Combine(directory, "audio", "ch07.wav"), 37800, 2, 12096);
             return;
         }
         var format = kind switch
         {
             "raw" => (Rate: 37800, Channels: 2, Samples: 672),
             "mono" => (Rate: 37800, Channels: 1, Samples: 8064),
-            "stereo" => (Rate: 18900, Channels: 2, Samples: 8064),
+            "stereo" => (Rate: 18900, Channels: 2, Samples: 12096),
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
         Assert.Equal(ExpectedSingleOutputNames, Files(directory));

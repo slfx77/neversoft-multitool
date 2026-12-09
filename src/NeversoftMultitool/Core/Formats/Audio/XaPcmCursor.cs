@@ -4,15 +4,15 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 
 /// <summary>Reads one prepared XA channel or raw sound-group stream with bounded PCM and predictor storage.</summary>
 /// <remarks>The input is borrowed, immutable, zero-based and seekable. Its caller serializes reads and seeks.
-/// Sectored playback supports one fixed four-bit coding throughout the selected original channel.</remarks>
+/// Sectored playback supports four-bit coding at one rate throughout the selected original channel; a channel that
+/// switches between mono and stereo sectors plays as stereo (<see cref="XaChannelLayout" />).</remarks>
 internal sealed class XaPcmCursor
 {
     private readonly Stream _input;
     private readonly long _length;
     private readonly byte[] _encoded = new byte[XaDecoder.SectorSize];
-    private readonly List<short> _samples = new(XaDecoder.SamplesPerSector);
-    private readonly double[,] _history;
-    private readonly byte _coding;
+    private readonly List<short> _samples = new(2 * XaDecoder.SamplesPerSector);
+    private readonly double[,] _history = new double[2, 2];
     private long _nextOffset;
     private int _sampleOffset;
     private bool _faulted;
@@ -22,7 +22,7 @@ internal sealed class XaPcmCursor
     /// <param name="cancellationToken">Cancels bounded header admission.</param>
     /// <exception cref="ArgumentException">The input cannot be read and sought.</exception>
     /// <exception cref="InvalidDataException">An identifiable sectored input has an invalid complete layout.</exception>
-    /// <exception cref="NotSupportedException">The layout is unrecognized, has multiple channels or uses unsupported coding.</exception>
+    /// <exception cref="NotSupportedException">The layout is unrecognized, has multiple channels, changes rate or uses unsupported coding.</exception>
     /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
     /// <remarks>Valid sectored input must contain one original channel. Raw fallback keeps the legacy integral
     /// 128-byte discriminator and stereo 37800 Hz interpretation, including malformed aligned sector input.</remarks>
@@ -45,13 +45,13 @@ internal sealed class XaPcmCursor
                 throw new NotSupportedException("XA playback requires one prepared original channel.");
             }
 
-            var selected = descriptions.Single();
-            ChannelNumber = selected.Key;
-            _coding = selected.Value.Coding;
+            var (channel, layout) = descriptions.Single();
+            ChannelNumber = channel;
             ValidateCoding(cancellationToken);
-            SampleRate = (selected.Value.Coding & 0x04) != 0 ? 18900 : 37800;
-            Channels = (selected.Value.Coding & 0x01) != 0 ? 2 : 1;
-            FrameCount = checked(selected.Value.Sectors * (XaDecoder.SamplesPerSector / Channels));
+            layout.RequireSingleRate($"XA channel {channel}");
+            SampleRate = layout.SampleRate;
+            Channels = layout.Channels;
+            FrameCount = layout.Frames;
         }
         else if (_length >= XaDecoder.SoundGroupSize && _length % XaDecoder.SoundGroupSize == 0)
         {
@@ -65,17 +65,16 @@ internal sealed class XaPcmCursor
             throw new NotSupportedException("Input is not a recognized XA audio layout.");
         }
 
-        _history = new double[Channels, 2];
         cancellationToken.ThrowIfCancellationRequested();
     }
 
     /// <summary>The original channel byte, or null for the raw stereo interpretation.</summary>
     internal byte? ChannelNumber { get; }
 
-    /// <summary>The first selected sector's rate, or 37800 for raw groups.</summary>
+    /// <summary>The selected channel's rate, or 37800 for raw groups.</summary>
     internal int SampleRate { get; }
 
-    /// <summary>The first selected sector's interleaving, or stereo for raw groups.</summary>
+    /// <summary>Two when any selected sector is stereo, else one; stereo for raw groups.</summary>
     internal int Channels { get; }
 
     /// <summary>The exact complete PCM frame count without a decoded-array size limit.</summary>
@@ -157,9 +156,9 @@ internal sealed class XaPcmCursor
         _faulted = false;
     }
 
-    /// <summary>Requires the same supported coding in every selected sector before publishing the decoder.</summary>
+    /// <summary>Requires supported coding in every selected sector before publishing the decoder.</summary>
     /// <param name="cancellationToken">Cancels each eight-byte header read.</param>
-    /// <exception cref="NotSupportedException">A selected sector uses unsupported or changing coding.</exception>
+    /// <exception cref="NotSupportedException">A selected sector uses unsupported coding.</exception>
     private void ValidateCoding(CancellationToken cancellationToken)
     {
         Span<byte> header = stackalloc byte[XaDecoder.SubheaderSize];
@@ -172,10 +171,6 @@ internal sealed class XaPcmCursor
             if ((header[2] & XaDecoder.SubmodeAudio) != 0 && header[1] == ChannelNumber)
             {
                 RequireSupportedCoding(header[3]);
-                if (header[3] != _coding)
-                {
-                    throw new NotSupportedException("XA playback requires fixed coding throughout the selected channel.");
-                }
             }
         }
     }
@@ -237,13 +232,14 @@ internal sealed class XaPcmCursor
                 continue;
             }
             RequireSupportedCoding(_encoded[3]);
-            if (_encoded[3] != _coding)
+            if (XaChannelLayout.RateOf(_encoded[3]) != SampleRate ||
+                XaChannelLayout.IsStereoCoding(_encoded[3]) && Channels == 1)
             {
                 throw new InvalidDataException("Prepared XA sector coding changed after admission.");
             }
             _input.ReadExactly(_encoded.AsSpan(XaDecoder.SubheaderSize));
             cancellationToken.ThrowIfCancellationRequested();
-            XaDecoder.DecodeSector(_encoded, _history, Channels == 2, _samples, cancellationToken);
+            XaDecoder.DecodeChannelSector(_encoded, _history, Channels == 2, _samples, cancellationToken);
             return;
         }
         throw new InvalidDataException("XA input ended before its admitted PCM frame count.");

@@ -40,7 +40,7 @@ internal static class XaStreamConverter
     /// <param name="writeWave">The route's synchronous writer, receiving the original per-channel metadata and sample producer.</param>
     /// <param name="cancellationToken">The original source request token or none for physical compatibility.</param>
     /// <returns>The legacy conversion result, preserving ordinary first-error normalization and completed-channel behavior.</returns>
-    /// <remarks>Only output ownership differs between callers. Discrimination, first coding bytes, histories,
+    /// <remarks>Only output ownership differs between callers. Discrimination, channel layouts, histories,
     /// ascending channel filenames, sample counts and raw fallback reuse the same implementation.</remarks>
     private static AudioConvertResult ConvertCore(Stream input, string stem, string outputDir,
         Action<string, int, int, long, Action<Stream>, CancellationToken> writeWave,
@@ -55,15 +55,13 @@ internal static class XaStreamConverter
             {
                 var multiple = channels.Count > 1;
                 var directory = multiple ? Path.Combine(outputDir, stem) : outputDir;
-                foreach (var (channel, description) in channels.OrderBy(pair => pair.Key))
+                foreach (var (channel, layout) in channels.OrderBy(pair => pair.Key))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var stereo = (description.Coding & 0x01) != 0;
-                    var rate = (description.Coding & 0x04) != 0 ? 18900 : 37800;
-                    var samples = checked(description.Sectors * XaDecoder.SamplesPerSector);
+                    layout.RequireSingleRate($"XA channel {channel}");
                     var name = multiple ? $"ch{channel:D2}.wav" : $"{stem}.wav";
-                    writeWave(Path.Combine(directory, name), rate, stereo ? 2 : 1,
-                        samples, output => WriteChannel(input, length, output, channel, stereo, cancellationToken),
+                    writeWave(Path.Combine(directory, name), layout.SampleRate, layout.Channels, layout.Samples,
+                        output => WriteChannel(input, length, output, channel, layout.IsStereo, cancellationToken),
                         cancellationToken);
                 }
 
@@ -101,6 +99,7 @@ internal static class XaStreamConverter
     /// <returns>The completed WAV path, or null for raw, malformed or absent-channel input.</returns>
     /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
     /// <exception cref="ArgumentException">The existing PCM16 payload limit is exceeded.</exception>
+    /// <exception cref="NotSupportedException">The channel changes sample rate between sectors.</exception>
     /// <exception cref="Exception">Source access, output publication or retained retirement fails.</exception>
     /// <remarks>Unlike whole-file conversion, the legacy channel extractor does not normalize output failures.
     /// The completed WAV remains owned by the caller's preview directory and must outlive playback.</remarks>
@@ -111,18 +110,17 @@ internal static class XaStreamConverter
         var length = input.Length;
         var channels = ReadChannels(input, length, cancellationToken);
         if (channels is null || channelNumber is < byte.MinValue or > byte.MaxValue
-            || !channels.TryGetValue((byte)channelNumber, out var description))
+            || !channels.TryGetValue((byte)channelNumber, out var layout))
         {
             return null;
         }
 
         var channel = (byte)channelNumber;
-        var stereo = (description.Coding & 0x01) != 0;
-        var rate = (description.Coding & 0x04) != 0 ? 18900 : 37800;
-        var samples = checked(description.Sectors * XaDecoder.SamplesPerSector);
+        layout.RequireSingleRate($"XA channel {channel}");
         var destination = Path.Combine(outputDir, $"{stem}_ch{channelNumber:D2}.wav");
-        WriteWave(destination, protectedSourcePath, rate, stereo ? 2 : 1, samples,
-            output => WriteChannel(input, length, output, channel, stereo, cancellationToken), cancellationToken);
+        WriteWave(destination, protectedSourcePath, layout.SampleRate, layout.Channels, layout.Samples,
+            output => WriteChannel(input, length, output, channel, layout.IsStereo, cancellationToken),
+            cancellationToken);
         return destination;
     }
 
@@ -130,10 +128,10 @@ internal static class XaStreamConverter
     /// <param name="input">The borrowed zero-based seekable input.</param>
     /// <param name="length">Its complete admitted extent.</param>
     /// <param name="cancellationToken">Cancels before or after each bounded header read.</param>
-    /// <returns>Per-channel counts and first coding bytes, or null for the existing raw/unrecognized fallback.</returns>
+    /// <returns>Per-channel layouts (<see cref="XaChannelLayout" />), or null for the existing raw/unrecognized fallback.</returns>
     /// <exception cref="IOException">An original header cannot be read.</exception>
     /// <exception cref="OperationCanceledException">The request is canceled.</exception>
-    internal static Dictionary<byte, (long Sectors, byte Coding)>? ReadChannels(Stream input, long length,
+    internal static Dictionary<byte, XaChannelLayout>? ReadChannels(Stream input, long length,
         CancellationToken cancellationToken)
     {
         if (length < XaDecoder.SubheaderSize || length % XaDecoder.SectorSize != 0)
@@ -141,7 +139,7 @@ internal static class XaStreamConverter
             return null;
         }
 
-        var channels = new Dictionary<byte, (long Sectors, byte Coding)>();
+        var channels = new Dictionary<byte, XaChannelLayout>();
         Span<byte> header = stackalloc byte[XaDecoder.SubheaderSize];
         for (long offset = 0; offset < length; offset += XaDecoder.SectorSize)
         {
@@ -159,8 +157,8 @@ internal static class XaStreamConverter
             {
                 var channel = header[1];
                 channels[channel] = channels.TryGetValue(channel, out var existing)
-                    ? (existing.Sectors + 1, existing.Coding)
-                    : (1, header[3]);
+                    ? existing.Add(header[3])
+                    : XaChannelLayout.First(header[3]);
             }
         }
 
@@ -170,7 +168,7 @@ internal static class XaStreamConverter
     /// <summary>Writes one channel through the existing staged output owner and exact PCM16 header writer.</summary>
     /// <param name="destination">The final legacy channel or raw filename.</param>
     /// <param name="protectedSourcePath">The physical source protected from output replacement.</param>
-    /// <param name="sampleRate">The first coding byte's rate, or the legacy raw rate.</param>
+    /// <param name="sampleRate">The channel's rate, or the legacy raw rate.</param>
     /// <param name="channels">One or two interleaved PCM channels.</param>
     /// <param name="samples">The complete interleaved sample count.</param>
     /// <param name="writeSamples">Synchronous decoder borrowing the stage after its WAV header.</param>
@@ -205,8 +203,8 @@ internal static class XaStreamConverter
 
     /// <summary>Writes one physical compatibility WAV with the original direct overwrite and partial-file policy.</summary>
     /// <param name="destination">The same flat or per-channel output path selected by the shared orchestration.</param>
-    /// <param name="sampleRate">The original raw rate or first matching sector's coding rate.</param>
-    /// <param name="channels">The first coding byte's mono or stereo layout.</param>
+    /// <param name="sampleRate">The original raw rate or the channel's rate.</param>
+    /// <param name="channels">The channel's mono or stereo layout.</param>
     /// <param name="samples">The complete interleaved sample count, admitted before directory creation.</param>
     /// <param name="writeSamples">The existing bounded decoder borrowing this writer after its WAV header.</param>
     /// <param name="cancellationToken">None for public physical conversion; forwarded through bounded reads and writes.</param>
@@ -230,12 +228,15 @@ internal static class XaStreamConverter
         writeSamples(output);
     }
 
-    /// <summary>Decodes matching sectors in source order with one retained predictor history and one sector buffer.</summary>
+    /// <summary>
+    ///     Decodes matching sectors in source order, each with its own coding, with one retained predictor history and
+    ///     one sector buffer.
+    /// </summary>
     /// <param name="input">The borrowed admitted source range.</param>
     /// <param name="length">The complete sectored extent.</param>
     /// <param name="output">The borrowed output stage following its WAV header.</param>
     /// <param name="channel">The original XA channel byte.</param>
-    /// <param name="stereo">The first matching coding byte's channel layout.</param>
+    /// <param name="stereo">Whether the channel plays as stereo; its mono sectors then go to both sides.</param>
     /// <param name="cancellationToken">Cancels bounded reads, existing group decoding and PCM writes.</param>
     /// <exception cref="IOException">Source or output access fails.</exception>
     /// <exception cref="OperationCanceledException">The request is canceled.</exception>
@@ -243,9 +244,9 @@ internal static class XaStreamConverter
         CancellationToken cancellationToken)
     {
         var sector = new byte[XaDecoder.SectorSize];
-        var pcm = new byte[XaDecoder.SamplesPerSector * sizeof(short)];
-        var samples = new List<short>(XaDecoder.SamplesPerSector);
-        var history = new double[stereo ? 2 : 1, 2];
+        var pcm = new byte[2 * XaDecoder.SamplesPerSector * sizeof(short)];
+        var samples = new List<short>(2 * XaDecoder.SamplesPerSector);
+        var history = new double[2, 2];
         for (long offset = 0; offset < length; offset += XaDecoder.SectorSize)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -259,7 +260,7 @@ internal static class XaStreamConverter
 
             input.ReadExactly(sector.AsSpan(XaDecoder.SubheaderSize));
             cancellationToken.ThrowIfCancellationRequested();
-            XaDecoder.DecodeSector(sector, history, stereo, samples, cancellationToken);
+            XaDecoder.DecodeChannelSector(sector, history, stereo, samples, cancellationToken);
             WriteSamples(output, samples, pcm, cancellationToken);
         }
     }
