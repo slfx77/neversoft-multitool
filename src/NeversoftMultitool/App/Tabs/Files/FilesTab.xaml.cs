@@ -76,7 +76,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
             node => ReferenceEquals(_focused, node));
         _treeColumn = new FilesTreeColumn(FilesTree, _navigation, _browser, _activation, ShowLevelPreviewAsync,
             FilesTreeExpandAll, FilesTreeCollapseAll);
-        FilesExtraction.Configure(_textureRows, _bitmapRows, _checks, _treeColumn.Refresh, FilesExtractSelected);
+        FilesExtraction.Configure(_textureRows, _bitmapRows, _audioRows, _checks, _treeColumn.Refresh);
         FilesThumbnailCache.Failed += static (_, error) =>
             System.Diagnostics.Trace.TraceError("Files thumbnail cache could not be cleared: {0}", error);
         _preview.AddSurface(FilesImage);

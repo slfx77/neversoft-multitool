@@ -15,8 +15,8 @@ public sealed class FilesChecksTests
 {
     /// <summary>Every section converts and keeps nothing, so no file needs its header read.</summary>
     private static readonly FilesExtractionChoices ConvertEverything = new(ConvertTextures: true,
-        KeepCommonTextures: false, ConvertBitmaps: true, KeepCommonBitmaps: false, ConvertVideos: true,
-        ArchiveContents: false);
+        KeepCommonTextures: false, ConvertBitmaps: true, KeepCommonBitmaps: false, ConvertAudio: true,
+        ConvertVideos: true, ArchiveContents: false);
 
     /// <summary>
     ///     Checking a folder checks every entry listed under it, a listed PSX's textures included; clearing one texture

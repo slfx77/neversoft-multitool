@@ -73,7 +73,10 @@ public sealed class FilesTextTests
         "Files.Extraction.Video.Help", "Progress.ExtractingFiles", "Status.FilesExtracted",
         "Files.Extract.OutputsOverlap",
         // N3c fix round 3: BMT's Extraction results, and the reasons a file the converters wrote nothing for gives.
-        "Files.Extraction.Results", "Files.Extract.Written", "Files.Extract.NoOutput", "Files.Extract.Skipped"
+        "Files.Extraction.Results", "Files.Extract.Written", "Files.Extract.NoOutput", "Files.Extract.Skipped",
+        // Step N4a: the Audio section and the audio conversion's progress and failure.
+        "Explore.Audio", "Files.Extraction.ConvertAudio", "Files.Extraction.Format.Wav", "Files.Extraction.Audio.Help",
+        "Progress.AudioConverting", "Status.AudioConversionFailed"
     ];
 
     /// <summary>

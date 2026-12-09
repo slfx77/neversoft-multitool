@@ -10,9 +10,9 @@ namespace NeversoftMultitool;
 
 /// <summary>
 ///     The Extraction settings rail page of Explore &gt; Assets, BMT's (AssetBrowserTab.xaml:739-853): the Archives,
-///     Textures, Bitmaps and Video sections (<see cref="FilesExtractionSettings" />), the output folder, the Extraction
-///     results (<see cref="FilesExtractionResultsTable" />), Extract and Cancel, and the progress. Extract is BMT's
-///     Start: it writes every checked file as it is and converts the kinds whose Convert box is on
+///     Textures, Bitmaps, Audio and Video sections (<see cref="FilesExtractionSettings" />), the output folder, the
+///     Extraction results (<see cref="FilesExtractionResultsTable" />), Extract and Cancel, and the progress. Extract
+///     is BMT's Start: it writes every checked file as it is and converts the kinds whose Convert box is on
 ///     (<see cref="FilesExtractionRun" />). The output folder no longer follows the opened source, as copies into the
 ///     source folder would land on themselves: while it is empty, Extract asks for one first, as BMT's "Choose
 ///     destination and extract" does. The bottom strip's Extract selected, which opens this page, is enabled with
@@ -23,6 +23,7 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
 {
     private readonly FilesExtractionRun _run;
     private readonly FilesExtractionSettings _settings;
+    private FilesAudioRows? _audioRows;
     private FilesBitmapRows? _bitmapRows;
     private FilesGalleryChecks? _checks;
     private bool _disposed;
@@ -48,6 +49,8 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
             BitmapsSection = BitmapsSection,
             ConvertBitmaps = ConvertBitmaps,
             KeepCommonBitmaps = KeepCommonBitmaps,
+            AudioSection = AudioSection,
+            ConvertAudio = ConvertAudio,
             VideoSection = VideoSection,
             ConvertVideos = ConvertVideos,
             FfmpegNotice = FfmpegNotice
@@ -60,27 +63,29 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
     }
 
     /// <summary>
-    ///     Connects the texture and bitmap rows, the checks Extract writes and the bottom strip's Extract selected.
+    ///     Connects the texture, bitmap and audio rows, the checks Extract writes and the bottom strip's Extract
+    ///     selected.
     /// </summary>
     /// <param name="rows">The texture rows shared with the preview and the tile pictures.</param>
     /// <param name="bitmapRows">The bitmap rows shared with the preview and the tiles; they carry each width.</param>
-    /// <param name="checks">The source's checks as the gallery shows them.</param>
+    /// <param name="audioRows">The audio rows shared with the preview, which keep each file's admission.</param>
+    /// <param name="checks">The source's checks; their Extract selected is enabled with Extract.</param>
     /// <param name="refreshTree">Shows the archives an Extract opened in the tree, with their checks.</param>
-    /// <param name="extractSelected">Extract selected, enabled with Extract while something is checked.</param>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    internal void Configure(FilesTextureRows rows, FilesBitmapRows bitmapRows, FilesGalleryChecks checks,
-        Action refreshTree, Button extractSelected)
+    internal void Configure(FilesTextureRows rows, FilesBitmapRows bitmapRows, FilesAudioRows audioRows,
+        FilesGalleryChecks checks, Action refreshTree)
     {
         ArgumentNullException.ThrowIfNull(rows);
         ArgumentNullException.ThrowIfNull(bitmapRows);
+        ArgumentNullException.ThrowIfNull(audioRows);
         ArgumentNullException.ThrowIfNull(checks);
         ArgumentNullException.ThrowIfNull(refreshTree);
-        ArgumentNullException.ThrowIfNull(extractSelected);
         _rows = rows;
         _bitmapRows = bitmapRows;
+        _audioRows = audioRows;
         _checks = checks;
         _refreshTree = refreshTree;
-        _extractSelected = extractSelected;
+        _extractSelected = checks.ExtractSelected;
         checks.Changed += OnChecksChanged;
         FollowChecks();
     }
@@ -225,7 +230,7 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
     private async void OnExtractClick(object sender, RoutedEventArgs args)
     {
         if (_disposed || _run.IsBusy || _paneStatus is not { } status || _rows is not { } rows ||
-            _bitmapRows is not { } bitmapRows || _checks?.Current is not { } target)
+            _bitmapRows is not { } bitmapRows || _audioRows is not { } audioRows || _checks?.Current is not { } target)
         {
             return;
         }
@@ -243,8 +248,8 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
                 return;
             }
 
-            await _run.RunAsync(new FilesExtractionRequest(now.Tree, now.Checks, rows, bitmapRows, output, choices,
-                options, status, _refreshTree ?? (static () => { }), () => epoch == _sourceEpoch));
+            await _run.RunAsync(new FilesExtractionRequest(now.Tree, now.Checks, rows, bitmapRows, audioRows, output,
+                choices, options, status, _refreshTree ?? (static () => { }), () => epoch == _sourceEpoch));
         }
         catch (Exception error)
         {

@@ -55,6 +55,9 @@ internal sealed class FilesGalleryChecks : IDisposable
     /// <summary>Raised after the checks changed, a source was attached or detached, or its owner was handed over.</summary>
     internal event EventHandler? Changed;
 
+    /// <summary>Extract selected, which the Extraction settings page enables with its Extract.</summary>
+    internal Button ExtractSelected => _extractSelected;
+
     /// <summary>How many checked files, textures and archives an export reads or opens now.</summary>
     internal int CheckedCount => _checks?.CheckedCount ?? 0;
 
