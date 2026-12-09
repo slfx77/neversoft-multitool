@@ -27,8 +27,10 @@ namespace NeversoftMultitool.Rendering;
 /// <see cref="PsxSpriteCornerDraw" />. A v3 sprite primitive keeps the v3 profile's perspective-correct UVs.
 /// An animated packet scene's pulsed and wibbled primitives take their packet colour and texture coordinate from a
 /// per-frame stream the CPU evaluates as the build's routines do (<see cref="PsxPacketSurfaceStreams" />).
-/// A packet level's sky nodes draw through depthless twins of the same pipelines, first, centred on the camera by
-/// Shared (<see cref="PsxSceneSky" />).
+/// A packet level's sky nodes draw through twins of the same pipelines that do not clip at the far plane, as the
+/// engine has no far test for backgrounds, centred on the camera by Shared (<see cref="PsxSceneSky" />); without an
+/// ordering they also draw without depth, first. With a level's ordering (<see cref="PsxOrderingDraw" />) every face
+/// writes its ordering-table key as its depth and a strict test paints faces in the console's order, the sky included.
 /// These static profiles do not implement dynamic lighting, skins or geometry animation.</remarks>
 internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
 {
@@ -74,6 +76,8 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
     // A packet level's sky nodes, drawn without depth before the world (PsxSceneSky); every family is then doubled.
     private readonly bool[] _skyNodes;
     private readonly bool _hasSky;
+    // A level's ordering-table records, or null when depth decides what covers what.
+    private readonly PsxOrderingDraw? _ordering;
     private readonly RetiredResourceDisposal _resources = new();
     private NativeBufferBlocks? _pulseBuffers;
     private NativeBufferBlocks? _surfaceBlocks;
@@ -82,6 +86,8 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
     private int? _threadId;
     private uint _sampleCount;
     private uint _spriteConstantWord;
+    private uint _orderConstantWord;
+    private uint _orderRoot;
     private bool _initializationAttempted;
     private bool _initialized;
     private bool _stopping;
@@ -90,8 +96,10 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
     /// <param name="document">The owned snapshot returned by the static v6 adapter.</param>
     /// <param name="revision">Selects the original source revision and its raster and stream contracts.</param>
     /// <param name="inspectionFill">Applies a camera-facing fill to the displayed v4 color only.</param>
+    /// <param name="ordering">A packet level's ordering-table records, or null to let depth decide.</param>
     /// <exception cref="InvalidDataException">Geometry is malformed or a retained domain exceeds this shader's admission.</exception>
-    internal PsxV6StaticSceneRoute(ModelDocument document, ushort revision, bool inspectionFill = false)
+    internal PsxV6StaticSceneRoute(ModelDocument document, ushort revision, bool inspectionFill = false,
+        PsxSceneOrdering? ordering = null)
     {
         switch (revision)
         {
@@ -102,6 +110,11 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         }
         if (inspectionFill && revision != 4)
             throw new ArgumentException("Inspection fill requires a PSX v4 packet scene.", nameof(inspectionFill));
+        if (ordering is not null && revision == 6)
+        {
+            throw new ArgumentException("Ordering-table records require a PS1 packet scene.", nameof(ordering));
+        }
+        _ordering = ordering is null ? null : new PsxOrderingDraw(document, ordering);
         _revision = revision;
         _inspectionFill = inspectionFill;
         Document = document;
@@ -177,10 +190,13 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         // The sprite vertex stage reads its constants after every other variant's.
         _spriteConstantWord = checked((uint)(ConstantWordCount + extraConstants));
         var spriteConstants = _sprites is null ? 0 : PsxSpriteCornerDraw.ConstantWordCount;
+        // The ordering block follows every other.
+        _orderConstantWord = checked(_spriteConstantWord + (uint)spriteConstants);
+        var orderConstants = _ordering is null ? 0 : PsxOrderingDraw.ConstantWordCount;
         var roots = new List<RootParameter1>
         {
-            new(new RootConstants(0, 0, checked((uint)(ConstantWordCount + extraConstants + spriteConstants))),
-                ShaderVisibility.All),
+            new(new RootConstants(0, 0,
+                checked((uint)(ConstantWordCount + extraConstants + spriteConstants + orderConstants))), ShaderVisibility.All),
             new(new RootDescriptorTable1(new DescriptorRange1(DescriptorRangeType.ShaderResourceView, 1, 0)), ShaderVisibility.Pixel),
             new(new RootDescriptorTable1(new DescriptorRange1(DescriptorRangeType.Sampler, 1, 0)), ShaderVisibility.Pixel)
         };
@@ -193,9 +209,16 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
             _pulseBuffer = _pulseBuffers.EnsureBlock(0, _pulseBytes.Length);
             Marshal.Copy(_pulseBytes, 0, _pulseBuffer.MappedPointer, _pulseBytes.Length);
         }
+        if (_ordering is not null)
+        {
+            _orderRoot = checked((uint)roots.Count);
+            roots.Add(PsxOrderingDraw.RootParameter);
+            _ordering.Initialize(context.Device, _resources);
+        }
         _pipelines.Initialize(new VersionedRootSignatureDescription(new RootSignatureDescription1(
             RootSignatureFlags.AllowInputAssemblerInputLayout, roots.ToArray(), [])));
-        var displayTarget = _blendRates is null ? string.Empty : "#define PSX_DISPLAY_TARGET\n";
+        var displayTarget = (_blendRates is null ? string.Empty : "#define PSX_DISPLAY_TARGET\n") +
+            (_ordering is null ? string.Empty : PsxOrderingDraw.ShaderDefine);
         var source = _revision switch
         {
             3 => new ShaderSource("nmt-psx-v3-static.hlsl", displayTarget + PsxV3StaticShader.Source),
@@ -299,8 +322,8 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
     /// <param name="blendRate">The PS1 blend equation of a semi-transparent group's STP texels, or null for solid color.</param>
     /// <param name="sprite">Whether the vertex shader reads the sprite anchor and mate inputs.</param>
     /// <param name="surfaces">Whether colour and coordinate come from the per-frame surface stream.</param>
-    /// <param name="background">Whether it draws a sky node: no depth test and no depth write, as the engine draws a
-    ///     background layer before the world.</param>
+    /// <param name="background">Whether it draws a sky node: no far clip, and without an ordering no depth test and no
+    ///     depth write, as the engine draws a background layer before the world.</param>
     /// <returns>A complete state description without creating or submitting a pipeline.</returns>
     private GraphicsPipelineStateDescription Pipeline(byte[] vertex, byte[] pixel, int variant, uint samples,
         bool inspection, int? blendRate = null, bool sprite = false, bool surfaces = false, bool background = false)
@@ -329,15 +352,19 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
             {
                 FillMode = wireframe ? FillMode.Wireframe : FillMode.Solid,
                 CullMode = wireframe || (variant & 2) != 0 ? CullMode.None : CullMode.Back,
-                FrontCounterClockwise = (variant & 1) == 0, DepthClipEnable = true,
+                // A sky node keeps the near plane through the vertex stage's clip distance.
+                FrontCounterClockwise = (variant & 1) == 0, DepthClipEnable = !background,
                 MultisampleEnable = samples > 1, AntialiasedLineEnable = wireframe && samples == 1
             },
             DepthStencilState = new DepthStencilDescription
             {
                 // Blended texels are tested against the solid scene and leave its depth for the layers behind them.
-                DepthEnable = !background,
-                DepthWriteMask = blendRate is null && !background ? DepthWriteMask.All : DepthWriteMask.Zero,
-                DepthFunc = ComparisonFunction.LessEqual, StencilEnable = false
+                // Ordering keys differ per face, and the face with the smaller key is painted later.
+                DepthEnable = _ordering is not null || !background,
+                DepthWriteMask = blendRate is null && (_ordering is not null || !background)
+                    ? DepthWriteMask.All : DepthWriteMask.Zero,
+                DepthFunc = _ordering is null ? ComparisonFunction.LessEqual : ComparisonFunction.Less,
+                StencilEnable = false
             },
             InputLayout = new InputLayoutDescription((sprite, surfaces, _revision) switch
             {
@@ -423,6 +450,7 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         {
             _sprites!.WriteConstants(in context, _spriteConstantWord);
         }
+        _ordering?.Bind(in context, _orderRoot, _orderConstantWord);
         context.BindBaseColorLevelZeroAndSampler(1, 2);
         commands.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
         context.BindGeometry();
