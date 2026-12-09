@@ -148,6 +148,8 @@ public sealed class GltfModelExporter : IModelExporter
         var materials = document.Materials.Select(material => BuildMaterial(material, document.Textures)).ToArray();
         var (skeletonJoints, skeletonRoots) = BuildSkeletonJointTrees(document.Skeletons);
         MarkNativePoseJoints(skeletonJoints, document.Animations);
+        // Doctor Octopus's ribbon joints declare their camera-facing turn; their channels carry the baked facing.
+        GltfSplineRibbonJointExtras.Apply(skeletonJoints, document);
         // Tracks go onto every joint tree; SceneBuilder writes only trees an instance reaches, so a
         // hidden skeleton's channels are not written (GltfVisibilityMembershipTests).
         ApplyAnimations(skeletonJoints, document.Animations);

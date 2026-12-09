@@ -66,34 +66,7 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
 
         Assert.Equal(
             templateHash,
-            PsxSplineAppendageGeometry.FindTubeTextureHash(file, _ => squarePng));
-    }
-
-    [Fact]
-    public void SplineTransportFrames_RemainContinuousAcrossReferenceAxisThreshold()
-    {
-        Vector3[] centers =
-        [
-            new(0f, 0f, 0f),
-            new(0.5f, 0.85f, 0f),
-            new(0.7f, 1.85f, 0.02f),
-            new(0.55f, 2.85f, 0.08f),
-            new(0f, 3.7f, 0.15f)
-        ];
-
-        var frames = PsxSplineAppendageGeometry.BuildTransportFrames(centers);
-
-        Assert.Equal(centers.Length, frames.Count);
-        Assert.All(frames, static frame =>
-        {
-            Assert.InRange(MathF.Abs(frame.Normal.Length() - 1f), 0f, 1e-5f);
-            Assert.InRange(MathF.Abs(frame.Binormal.Length() - 1f), 0f, 1e-5f);
-            Assert.InRange(MathF.Abs(Vector3.Dot(frame.Normal, frame.Binormal)), 0f, 1e-5f);
-        });
-        for (var index = 1; index < frames.Count; index++)
-        {
-            Assert.True(Vector3.Dot(frames[index - 1].Normal, frames[index].Normal) > 0f);
-        }
+            PsxSplineAppendageGeometry.FindMappedTubeTextureHash(file, 0, _ => squarePng));
     }
 
     [CorpusFact]
@@ -180,8 +153,11 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
         Assert.Equal(firstControllerObject, chains[0].ObjectIndices[0]);
         Assert.Equal(file.Objects.Count - 1, chains[^1].ObjectIndices[^1]);
         Assert.All(chains, static chain => Assert.Equal(7, chain.ObjectIndices.Count));
+        // The tentacle builder fetches the four runs of seven as tentacles 0 to 3 in the order first, third, second,
+        // fourth (docock.bin 0x801026F0, superock.bin 0x80111A5C); Scorpion's one run is his tail.
+        int[] order = expectedChainCount == 4 ? [0, 2, 1, 3] : [0];
         Assert.Equal(
-            Enumerable.Range(firstControllerObject, expectedChainCount * 7),
+            order.SelectMany(run => Enumerable.Range(firstControllerObject + 7 * run, 7)),
             chains.SelectMany(static chain => chain.ObjectIndices));
     }
 
@@ -234,13 +210,13 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
     }
 
     [CorpusTheory]
-    [InlineData("scorpion.psx", 1, 762)]
-    [InlineData("docock.psx", 4, 1496)]
-    [InlineData("superock.psx", 4, 1536)]
-    public void SplineSupers_WithDrivingAnimation_ReplaceControllerBoxesWithSkinnedGeometry(
+    [InlineData("scorpion.psx", 1, 21)]
+    [InlineData("docock.psx", 4, 80)]
+    [InlineData("superock.psx", 4, 80)]
+    public void SplineSupers_WithDrivingAnimation_BuildTheGamesAppendagesOnAddedJoints(
         string entryName,
         int expectedChainCount,
-        int expectedTriangles)
+        int addedJoints)
     {
         using var fixture = OpenArchiveEntry(entryName);
         var file = PsxMeshFile.Parse(fixture.Source.ReadBytes());
@@ -251,23 +227,21 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
 
         var document = ParseAnimated(fixture.Source, entryName, file.Objects.Count);
 
-        Assert.Equal(expectedTriangles, document.TriangleCount);
-        Assert.Single(document.Skeletons);
-        Assert.Equal(file.Objects.Count, document.Skeletons[0].Bones.Count);
-        var emittedAnimation = Assert.Single(document.Animations);
-        Assert.NotEmpty(emittedAnimation.Channels);
+        var skeleton = Assert.Single(document.Skeletons);
+        Assert.Equal(file.Objects.Count + addedJoints, skeleton.Bones.Count);
+        Assert.NotEmpty(Assert.Single(document.Animations).Channels);
 
-        // Every controller still drives the generated tube, even though its
-        // six authored placeholder faces are no longer rendered.
-        var weightedJoints = document.Meshes
-            .SelectMany(static mesh => mesh.Primitives)
+        // The controller boxes only steer the appendage: the game hides them, and the appendage is bound to the joints
+        // the import adds after the file's own bones, which follow the boxes in every clip.
+        var primitives = document.Meshes.SelectMany(static mesh => mesh.Primitives).ToArray();
+        var weightedJoints = primitives
             .Where(static primitive => primitive.Skin != null)
             .SelectMany(static primitive => primitive.Skin!.Influences)
             .SelectMany(PositiveJointIndices)
             .ToHashSet();
         Assert.All(
             chains.SelectMany(static chain => chain.ObjectIndices),
-            controllerObject => Assert.Contains(controllerObject, weightedJoints));
+            controllerObject => Assert.DoesNotContain(controllerObject, weightedJoints));
 
         if (expectedChainCount == 4)
         {
@@ -299,107 +273,51 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
             });
             Assert.Equal(40, clawMesh.Faces.Sum(static face => face.IsQuad ? 2 : 1));
 
-            // Each of the four controller chains instances those 40 triangles.
-            // The claw's embedded 32x32 image must be resolved from claw.psx,
-            // and every emitted vertex must retain a real authored UV rather
-            // than the former all-zero placeholder coordinates.
-            var clawTextureIndex = Assert.Single(
-                    document.Textures.Select((texture, index) => (Texture: texture, Index: index)),
-                    static item => item.Texture.NativeChecksum == 0x00000002u
-                                   && item.Texture.PngBytes is { } bytes
-                                   && ModelDocumentGeometryAdapter.TryExtractPngDimensions(bytes)
-                                   == (Width: 32, Height: 32))
-                .Index;
-            var clawMaterialIndex = Assert.Single(
-                    document.Materials.Select((material, index) => (Material: material, Index: index)),
-                    item => item.Material.TextureIndex == clawTextureIndex)
-                .Index;
-            var clawPrimitive = Assert.Single(
-                document.Meshes.SelectMany(static mesh => mesh.Primitives),
-                primitive => primitive.MaterialIndex == clawMaterialIndex);
+            // Four claw instances of those 40 triangles, with the claw's own 32x32 image and its authored UVs.
+            var clawMaterialIndex = MaterialOf(document, 0x00000002u, 32);
+            var clawPrimitive = Assert.Single(primitives, primitive => primitive.MaterialIndex == clawMaterialIndex);
+            Assert.EndsWith("_claw", clawPrimitive.Name, StringComparison.Ordinal);
             Assert.Equal(expectedChainCount * 40, clawPrimitive.TriangleCount);
             Assert.All(clawPrimitive.Vertices,
                 static vertex => Assert.NotEqual(Vector2.Zero, vertex.TexCoord));
 
-            // The generated tubes must use the authored runtime strip bundled
-            // in claw.psx instead of the former flat-grey material. Selection
-            // is structural (unused square claw texture), not character-name
-            // or level-name hardcoding. Longitudinal UVs repeat the strip and
-            // the duplicated closing ring keeps every triangle local in V.
+            // The ribbons take the checksum the game sets (0x9809FFF5, listed in claw.psx), which the claw locator's
+            // structural rule (the claw's mapped hidden template face) also finds.
             var clawTextureProvider = MeshCompanionResolver.BuildPsxTextureProvider(
                 fixture.Source, "claw.psx", clawBytes);
-            const uint expectedTubeTextureHash = 0x9809FFF5u;
             Assert.Equal(
-                expectedTubeTextureHash,
-                PsxSplineAppendageGeometry.FindTubeTextureHash(
-                    claw, clawTextureProvider));
-
-            var tubeTextureIndex = Assert.Single(
-                    document.Textures.Select((texture, index) => (Texture: texture, Index: index)),
-                    static item => item.Texture.NativeChecksum == expectedTubeTextureHash
-                                   && item.Texture.PngBytes is { } bytes
-                                   && ModelDocumentGeometryAdapter.TryExtractPngDimensions(bytes)
-                                   == (Width: 64, Height: 64))
-                .Index;
-            var tubeMaterialIndex = Assert.Single(
-                    document.Materials.Select((material, index) => (Material: material, Index: index)),
-                    item => item.Material.TextureIndex == tubeTextureIndex)
-                .Index;
-            var tubePrimitive = Assert.Single(
-                document.Meshes.SelectMany(static mesh => mesh.Primitives),
-                primitive => primitive.MaterialIndex == tubeMaterialIndex);
-            Assert.Equal(expectedChainCount * 208, tubePrimitive.TriangleCount);
-            Assert.True(tubePrimitive.Vertices.Max(static vertex => vertex.TexCoord.X) > 1f);
-            Assert.Equal(0f, tubePrimitive.Vertices.Min(static vertex => vertex.TexCoord.Y));
-            Assert.Equal(1f, tubePrimitive.Vertices.Max(static vertex => vertex.TexCoord.Y));
-            Assert.All(
-                tubePrimitive.Indices.Chunk(3),
-                triangle =>
-                {
-                    var v = triangle
-                        .Select(index => tubePrimitive.Vertices[index].TexCoord.Y)
-                        .ToArray();
-                    Assert.True(v.Max() - v.Min() <= 1f / 8f + 1e-6f);
-                });
+                PsxOckRibbonBuilder.TextureHash,
+                PsxSplineAppendageGeometry.FindMappedTubeTextureHash(claw, 0, clawTextureProvider));
+            var ribbonMaterialIndex = MaterialOf(document, PsxOckRibbonBuilder.TextureHash, 64);
+            var ribbons = primitives
+                .Where(static primitive => primitive.NativeMetadata is [PsxSplineRibbonMetadata])
+                .ToArray();
+            Assert.Equal(expectedChainCount, ribbons.Length);
+            Assert.All(ribbons, ribbon =>
+            {
+                Assert.Equal(ribbonMaterialIndex, ribbon.MaterialIndex);
+                Assert.Equal(36, ribbon.TriangleCount);
+            });
         }
         else
         {
-            // Scorpion's authored hook is the sole embedded tip and every one
-            // of its faces uses the same 64x64 blue/green strip. Its generated
-            // tail uses that source-associated image rather than the white
-            // fallback material.
-            const uint expectedTailTextureHash = 0x35A7A03Du;
-            var tipPlacements = PsxSplineAppendageGeometry.FindEmbeddedTipPlacements(
-                file, chains);
-            Assert.Single(tipPlacements);
-            var textureProvider = MeshCompanionResolver.BuildPsxTextureProvider(
-                fixture.Source, entryName, fixture.Source.ReadBytes());
-            Assert.Equal(
-                expectedTailTextureHash,
-                PsxSplineAppendageGeometry.FindEmbeddedTailTextureHash(
-                    file, tipPlacements, textureProvider));
+            // Scorpion's tail uses the image his hook's 28 triangles use; the hook stays an ordinary animated part.
+            var tailMaterialIndex = MaterialOf(document, PsxScorpionTailBuilder.TextureHash, 64);
+            var tailPrimitive = Assert.Single(primitives,
+                static primitive => primitive.NativeMetadata is [PsxScorpionTailMetadata]);
+            Assert.Equal(tailMaterialIndex, tailPrimitive.MaterialIndex);
+            Assert.Contains(primitives, primitive => primitive.MaterialIndex == tailMaterialIndex &&
+                                                     primitive.NativeMetadata.Count == 0 &&
+                                                     primitive.TriangleCount == 28);
 
-            var tailTextureIndex = Assert.Single(
-                    document.Textures.Select((texture, index) => (Texture: texture, Index: index)),
-                    static item => item.Texture.NativeChecksum == expectedTailTextureHash
-                                   && item.Texture.PngBytes is { } bytes
-                                   && ModelDocumentGeometryAdapter.TryExtractPngDimensions(bytes)
-                                   == (Width: 64, Height: 64))
-                .Index;
-            var tailMaterialIndex = Assert.Single(
-                    document.Materials.Select((material, index) => (Material: material, Index: index)),
-                    item => item.Material.TextureIndex == tailTextureIndex)
-                .Index;
-            var tailPrimitive = Assert.Single(
-                document.Meshes.SelectMany(static mesh => mesh.Primitives),
-                primitive => primitive.MaterialIndex == tailMaterialIndex);
-
-            // The endpoint contributes 28 authored triangles and the tube
-            // contributes 208. Geometric normals and the explicit radial
-            // normals must point into the same hemisphere on every tube face.
-            Assert.Equal(236, tailPrimitive.TriangleCount);
-            Assert.Equal(236, CountTrianglesWithMatchingNormals(tailPrimitive));
-            Assert.True(tailPrimitive.Vertices.Max(static vertex => vertex.TexCoord.X) > 1f);
+            // The 88 single-sided faces face out through the clip as the GLB plays it: their geometric normals and the
+            // side normals agree. The game culls them by winding (NCLIP on both halves, 0x8007C5EC) and builds every
+            // ring as NMT does (X = T x U from GTE OP at 0x801274A0, U = X x T at 0x801274F4). The bind pose is the
+            // file's rest, which the game never draws: there the 21 ring joints lie on a straight line along +Z
+            // while ring 0 rides the body and ring 22 the hook at their rest placements, so the two end gaps (ring 0
+            // to 1 and ring 21 to 22) fold back and 4 of each gap's 8 triangles face in.
+            Assert.Equal(176, tailPrimitive.TriangleCount);
+            Assert.Equal(168, CountTrianglesWithMatchingNormals(tailPrimitive));
 
             var (glbBytes, _) = new GltfModelExporter().BuildGlbBytes(document);
             Assert.NotNull(glbBytes);
@@ -407,10 +325,11 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
             var model = ModelRoot.ReadGLB(stream);
             var gltfAnimation = Assert.Single(model.LogicalAnimations);
             var matchingAnimatedNormals = new List<int>();
+            // The GLB writes the tail and the hook's 28 triangles, which share the material, as one primitive.
             var bindScene = GlbModelLoader.Load(model, null, 0f);
             var bindTail = Assert.Single(
                 bindScene.Submeshes,
-                static submesh => submesh is { TriangleCount: 236, TextureWidth: 64, TextureHeight: 64 });
+                static submesh => submesh is { TriangleCount: 204, TextureWidth: 64, TextureHeight: 64 });
             matchingAnimatedNormals.Add(CountTrianglesWithMatchingNormals(bindTail));
             foreach (var amount in new[] { 0f, 0.25f, 0.5f, 0.75f, 1f })
             {
@@ -418,16 +337,16 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
                 var scene = GlbModelLoader.Load(model, gltfAnimation, time);
                 var animatedTail = Assert.Single(
                     scene.Submeshes,
-                    static submesh => submesh is { TriangleCount: 236, TextureWidth: 64, TextureHeight: 64 });
+                    static submesh => submesh is { TriangleCount: 204, TextureWidth: 64, TextureHeight: 64 });
                 matchingAnimatedNormals.Add(CountTrianglesWithMatchingNormals(animatedTail));
             }
 
-            Assert.Equal(Enumerable.Repeat(236, 6), matchingAnimatedNormals);
+            Assert.Equal([28 + 168, 204, 204, 204, 204, 204], matchingAnimatedNormals);
         }
     }
 
     [CorpusFact]
-    public void PcDocOck_FromDataPkr_OrientsClawProngsAlongTentacleTangent()
+    public void PcDocOck_FromDataPkr_AimsEachClawAlongItsLastRibbonChord()
     {
         using var fixture = OpenArchiveEntry(
             "docock.psx", PcBuildName, "data.pkr");
@@ -437,6 +356,8 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
         Assert.Equal((ushort)0x06, file.Version);
         var chains = PsxSplineAppendageGeometry.FindControllerChains(file);
         Assert.Equal(4, chains.Count);
+        var rig = PsxSplineAppendageRig.TryCreate(file, chains);
+        Assert.NotNull(rig);
 
         var clawBytes = fixture.Source.TryReadCompanion("claw.psx");
         Assert.NotNull(clawBytes);
@@ -446,11 +367,10 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
 
         // The archive-authored claw extends 26 units down local -Z from its
         // attachment origin, but only 12 units up +Z. Thus -Z is the distal
-        // prong direction; mapping +Z to the endpoint tangent points the claw
-        // back into the tentacle.
+        // prong direction, the one the game's angles (0x8005EE54) aim along
+        // the chord from sample 17 to sample 18.
         Assert.Equal((short)-26, clawMesh.Vertices.Min(static vertex => vertex.RawZ));
         Assert.Equal((short)12, clawMesh.Vertices.Max(static vertex => vertex.RawZ));
-        Assert.Equal(-1, PsxSplineAppendageGeometry.DetermineTipForwardSign(clawMesh));
 
         var document = new ModelDocument { Name = "docock" };
         var textureProvider = MeshCompanionResolver.BuildPsxTextureProvider(
@@ -470,56 +390,37 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
             null,
             true);
 
-        var clawTextureIndex = Assert.Single(
-                document.Textures.Select((texture, index) => (Texture: texture, Index: index)),
-                static item => item.Texture.NativeChecksum == 0x00000002u
-                               && item.Texture.PngBytes is { } bytes
-                               && ModelDocumentGeometryAdapter.TryExtractPngDimensions(bytes)
-                               == (Width: 32, Height: 32))
-            .Index;
-        var clawMaterialIndex = Assert.Single(
-                document.Materials.Select((material, index) => (Material: material, Index: index)),
-                item => item.Material.TextureIndex == clawTextureIndex)
-            .Index;
+        var clawMaterialIndex = MaterialOf(document, 0x00000002u, 32);
         var clawPrimitive = Assert.Single(
             document.Meshes.SelectMany(static mesh => mesh.Primitives),
             primitive => primitive.MaterialIndex == clawMaterialIndex);
         Assert.Equal(160, clawPrimitive.TriangleCount);
         Assert.NotNull(clawPrimitive.Skin);
 
-        foreach (var chain in chains)
+        var bones = Assert.Single(document.Skeletons).Bones;
+        for (var tentacle = 0; tentacle < PsxSplineAppendageRig.Tentacles; tentacle++)
         {
-            var endpointJoint = chain.ObjectIndices[^1];
-            var center = PsxMeshSemantics.ToGltfPosition(chain.Centers[^1]);
-            var tangent = Vector3.Normalize(PsxMeshSemantics.ToGltfPosition(
-                chain.Centers[^1] - chain.Centers[^2]));
+            var clawJoint = rig.ClawBone(tentacle);
+            var center = bones[clawJoint].LocalTransform.Translation;
+            var chord = Vector3.Normalize(center - bones[rig.RibbonBone(tentacle, 17)].LocalTransform.Translation);
             var projections = clawPrimitive.Vertices
                 .Zip(clawPrimitive.Skin!.Influences)
-                .Where(item => item.Second.Joint0 == endpointJoint
+                .Where(item => item.Second.Joint0 == clawJoint
                                && item.Second.Weight0 > 0f)
-                .Select(item => Vector3.Dot(item.First.Position - center, tangent))
+                .Select(item => Vector3.Dot(item.First.Position - center, chord))
                 .ToArray();
 
             Assert.NotEmpty(projections);
             Assert.True(projections.Max() > 10f);
             Assert.InRange(projections.Min(), -1e-4f, 1e-4f);
         }
-
-        // The sign correction is a rotation, not a one-axis reflection: its
-        // transformed local basis remains right-handed, preserving winding.
-        var placement = PsxSplineAppendageGeometry.CreateTipPlacement(
-            chains[0], PsxSplineAppendageGeometry.DetermineTipForwardSign(clawMesh));
-        var transformedX = placement.TransformDirection(Vector3.UnitX);
-        var transformedY = placement.TransformDirection(Vector3.UnitY);
-        var transformedZ = placement.TransformDirection(Vector3.UnitZ);
-        Assert.True(Vector3.Dot(Vector3.Cross(transformedX, transformedY), transformedZ) > 0.999f);
     }
 
     [CorpusTheory]
     [InlineData("scorpion.psx")]
     [InlineData("docock.psx")]
     [InlineData("superock.psx")]
-    public void SplineSupers_WithoutDrivingAnimation_OmitEditorRigAndGeneratedPole(
+    public void SplineSupers_WithoutDrivingAnimation_LeaveControllerBoxesUnbound(
         string entryName)
     {
         using var fixture = OpenArchiveEntry(entryName);
@@ -538,12 +439,26 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
             .SelectMany(PositiveJointIndices)
             .ToHashSet();
 
-        // The bind positions are a straight editor rig shared by all chains.
-        // Without a clip there is no honest tail/tentacle pose to generate, so
-        // omit both that rig and the misleading overlapping procedural poles.
+        // The game hides the controller boxes; the appendage built from their stored positions is bound to the
+        // added joints, never to the boxes.
         Assert.All(
             chains.SelectMany(static chain => chain.ObjectIndices),
             controllerObject => Assert.DoesNotContain(controllerObject, weightedJoints));
+    }
+
+    /// <summary>The material drawing a texture of this checksum and square size.</summary>
+    private static int MaterialOf(ModelDocument document, uint checksum, int size)
+    {
+        var textureIndex = Assert.Single(
+                document.Textures.Select((texture, index) => (Texture: texture, Index: index)),
+                item => item.Texture.NativeChecksum == checksum
+                        && item.Texture.PngBytes is { } bytes
+                        && ModelDocumentGeometryAdapter.TryExtractPngDimensions(bytes) == (Width: size, Height: size))
+            .Index;
+        return Assert.Single(
+                document.Materials.Select((material, index) => (Material: material, Index: index)),
+                item => item.Material.TextureIndex == textureIndex)
+            .Index;
     }
 
     [CorpusFact]

@@ -49,8 +49,11 @@ internal static class BlendPackageWriter
             ChildNodeIndices = node.ChildNodeIndices.ToList(),
             NativeMetadata = node.NativeMetadata.Select(NativeRenderMetadataJson.ToDictionary).ToList()
         }).ToList();
-        var skeletons = document.Skeletons.Select(CreateSkeletonManifest).ToList();
-        var animations = WriteAnimations(document, archive);
+        // Joints that turn to the camera are written in their own frames, so Blender can lock and aim their own axes.
+        var lockedBillboards = BlendNodeLockedBillboards.Collect(document);
+        var skeletons = document.Skeletons
+            .Select((skeleton, index) => CreateSkeletonManifest(skeleton, index, lockedBillboards)).ToList();
+        var animations = WriteAnimations(document, archive, lockedBillboards);
 
         var manifest =
             BlendPackageManifest.FromDocument(
@@ -113,7 +116,8 @@ internal static class BlendPackageWriter
         BlendProvingGroundSkinAttributes.Validate(primitive);
     }
 
-    private static BlendSkeletonManifest CreateSkeletonManifest(ModelSkeleton skeleton)
+    private static BlendSkeletonManifest CreateSkeletonManifest(ModelSkeleton skeleton, int skeletonIndex,
+        IReadOnlyDictionary<(int Skeleton, int Bone), Quaternion> lockedBillboards)
     {
         var jointLocal = skeleton.BindMode == ModelSkeletonBindMode.FlatJointLocalIdentityInverseBind;
         return new BlendSkeletonManifest
@@ -121,11 +125,22 @@ internal static class BlendPackageWriter
             Name = skeleton.Name,
             RootTransform = ToArray(skeleton.RootTransform),
             BindMode = jointLocal ? BlendJointLocalBinding.ManifestMode : null,
-            Bones = skeleton.Bones.Select(bone => CreateBoneManifest(bone, jointLocal)).ToList()
+            Bones = skeleton.Bones.Select((bone, boneIndex) => CreateBoneManifest(bone, jointLocal,
+                LockedBillboardFrame(lockedBillboards, jointLocal, skeletonIndex, boneIndex))).ToList()
         };
     }
 
-    private static BlendBoneManifest CreateBoneManifest(ModelBone bone, bool jointLocal)
+    /// <summary>The own frame of a joint that turns to the camera, or null for an ordinary or joint-local bone.</summary>
+    private static Quaternion? LockedBillboardFrame(
+        IReadOnlyDictionary<(int Skeleton, int Bone), Quaternion> lockedBillboards, bool jointLocal, int skeletonIndex,
+        int boneIndex)
+    {
+        return !jointLocal && lockedBillboards.TryGetValue((skeletonIndex, boneIndex), out var frame)
+            ? frame
+            : null;
+    }
+
+    private static BlendBoneManifest CreateBoneManifest(ModelBone bone, bool jointLocal, Quaternion? lockedBillboardFrame)
     {
         float[]? translation = null;
         float[]? rotation = null;
@@ -143,12 +158,16 @@ internal static class BlendPackageWriter
             scale = [s.X, s.Y, s.Z];
         }
 
+        var (localTransform, inverseBindMatrix) = lockedBillboardFrame is { } frame
+            ? BlendNodeLockedBillboards.RestInFrame(bone, frame)
+            : (bone.LocalTransform, bone.InverseBindMatrix);
         return new BlendBoneManifest
         {
             Name = bone.Name,
             ParentIndex = bone.ParentIndex,
-            LocalTransform = ToArray(bone.LocalTransform),
-            InverseBindMatrix = ToArray(bone.InverseBindMatrix),
+            LocalTransform = ToArray(localTransform),
+            InverseBindMatrix = ToArray(inverseBindMatrix),
+            NodeLockedBillboard = lockedBillboardFrame.HasValue ? BlendNodeLockedBillboards.Declaration : null,
             NativeChecksum = bone.NativeChecksum,
             BindTranslation = translation,
             BindRotation = rotation,
@@ -327,9 +346,10 @@ internal static class BlendPackageWriter
                     MorphTargets = BlendMorphPackageWriter.WriteTargets(
                         archive, mesh, meshIndex, primitiveIndex, morphTargetCount),
                     // The corner sources serve the native packet route only; the package draws the baked corners.
-                    // The rebuilt-appendage tag tells only the native view what to leave out; the package keeps it all.
+                    // The spline-appendage tags serve the native view; the bones carry the ribbon joints' facing.
                     NativeMetadata = primitive.NativeMetadata
-                        .Where(static metadata => metadata is not (PsxSpriteCornerMetadata or PsxGeneratedAppendageMetadata))
+                        .Where(static metadata =>
+                            metadata is not (PsxSpriteCornerMetadata or PsxSplineRibbonMetadata or PsxScorpionTailMetadata))
                         .Select(NativeRenderMetadataJson.ToDictionary).ToList()
                 });
             }
@@ -492,7 +512,8 @@ internal static class BlendPackageWriter
         return path;
     }
 
-    private static List<BlendAnimationManifest> WriteAnimations(ModelDocument document, ZipArchive archive)
+    private static List<BlendAnimationManifest> WriteAnimations(ModelDocument document, ZipArchive archive,
+        IReadOnlyDictionary<(int Skeleton, int Bone), Quaternion> lockedBillboards)
     {
         var animations = new List<BlendAnimationManifest>(document.Animations.Count);
         for (var animIndex = 0; animIndex < document.Animations.Count; animIndex++)
@@ -505,7 +526,11 @@ internal static class BlendPackageWriter
                 var timesPath = $"buffers/anim_{animIndex:D4}_ch_{channelIndex:D4}.times.bin";
                 var valuesPath = $"buffers/anim_{animIndex:D4}_ch_{channelIndex:D4}.values.bin";
                 WriteFloatBuffer(archive, timesPath, channel.Times);
-                WriteFloatBuffer(archive, valuesPath, channel.Values);
+                WriteFloatBuffer(archive, valuesPath,
+                    channel.Property == ModelAnimationProperty.Rotation &&
+                    lockedBillboards.TryGetValue((channel.SkeletonIndex, channel.BoneIndex), out var frame)
+                        ? BlendNodeLockedBillboards.RotationsInFrame(channel.Values, frame)
+                        : channel.Values);
                 channels.Add(new BlendAnimationChannelManifest
                 {
                     SkeletonIndex = channel.SkeletonIndex,

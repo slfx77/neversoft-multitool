@@ -707,12 +707,9 @@ public sealed class MeshModelParser : IModelParser
         // Resolve this once from the model's complete embedded animation bank.
         // The one-chain signature needs all authored slots, not merely whichever
         // preview clip the user happened to select; the result is then shared by
-        // geometry suppression, reconstruction, and generated frame rotations.
+        // geometry suppression, the run-time appendages and their per-clip joints.
         var splineChains = PsxSplineAppendageGeometry.DiscoverControllerChains(
             psxFile, request.Source, psxData);
-        var reconstructSplineAppendages = request.PsxAnimationOptions != null
-                                          && (request.PsxAnimationClips is { Count: > 0 }
-                                              || request.PsxDecodedAnimations is { Count: > 0 });
         // Every writer call below records the nodes it emits; the document keeps the record.
         var nodeMembership = new PsxNodeMembership();
         var document = ModelDocument.CreateNative(request.OutputStem, ModelSourceKind.Psx,
@@ -726,8 +723,7 @@ public sealed class MeshModelParser : IModelParser
                 SpiderManShell = spiderManShell,
                 // The writer below leaves these parts out; a still picture then asks for nothing of theirs.
                 UndrawnObjectIndices = PsxGeometryHelpers.UsesCombinedPsxCharacterAssembly(psxFile)
-                    ? PsxCharacterUndrawnObjects.Find(psxFile, splineChains, visibility.HiddenObjectIndices,
-                        reconstructSplineAppendages)
+                    ? PsxCharacterUndrawnObjects.Find(psxFile, splineChains, visibility.HiddenObjectIndices)
                     : new HashSet<int>(),
                 NodeMembership = nodeMembership
             });
@@ -746,7 +742,7 @@ public sealed class MeshModelParser : IModelParser
                                 stillPose is { Animation.AbsoluteWorldTranslations: true };
         document.VisibilityGroups.AddRange(visibility.Groups);
         PsxSplineClawLocator.ResolvedClaw? splineClaw = null;
-        if (reconstructSplineAppendages && splineChains.Count == 4)
+        if (splineChains.Count == 4)
         {
             try
             {
@@ -757,8 +753,8 @@ public sealed class MeshModelParser : IModelParser
             }
             catch (Exception ex)
             {
-                // The controller tubes remain useful when an archive lacks or
-                // truncates the optional runtime claw model.
+                // The tentacle ribbons are still drawn when an archive lacks or
+                // truncates the claw companion; the claws are then left out.
                 Debug.WriteLine(
                     $"Unable to resolve optional PSX spline claw companion: {ex.Message}");
             }
@@ -774,7 +770,7 @@ public sealed class MeshModelParser : IModelParser
             document, psxFile, textureProvider, pshFile,
             forceFlatSkeleton, request.PsxFlatBoneIndices, splineClaw,
             splineChains, visibility.HiddenObjectIndices,
-            reconstructSplineAppendages, context: geometryContext, sourceFileName: request.FileName);
+            true, context: geometryContext, sourceFileName: request.FileName);
 
         // Which engine plays the file decides its frame rule, not whether the caller passed options.
         if ((defaultClip ?? stillPose) is { } poseClip && document.Skeletons.Count > 0)
@@ -800,25 +796,19 @@ public sealed class MeshModelParser : IModelParser
             {
                 PsxAnimationChannelWriter.PopulatePsxAnimationClips(
                     document, psxFile, 0, clips, animationOptions);
-                if (reconstructSplineAppendages)
-                {
-                    PsxSplineAppendageGeometry.ApplyGeneratedFrameRotations(
-                        document, 0, splineChains, clips);
-                }
             }
             else if (request.PsxDecodedAnimations is { Count: > 0 } animations)
             {
                 PsxAnimationChannelWriter.PopulatePsxAnimations(
                     document, psxFile, 0, animations, animationOptions);
-                if (reconstructSplineAppendages)
-                {
-                    var clipsForFrames = animations
-                        .Select(static entry => new PsxAnimationClip(entry.Name, entry.Animation))
-                        .ToArray();
-                    PsxSplineAppendageGeometry.ApplyGeneratedFrameRotations(
-                        document, 0, splineChains, clipsForFrames);
-                }
             }
+        }
+
+        // The boss's code rebuilds its tentacles or tail from the controllers every frame, so the joints the writer
+        // added follow every clip the document now holds, a still pose's included.
+        if (PsxGeometryHelpers.UsesCombinedPsxCharacterAssembly(psxFile))
+        {
+            PsxSplineAppendagePoses.Bake(document, 0, psxFile, splineChains);
         }
 
         return document;

@@ -44,31 +44,31 @@ public sealed class PsxCharacterClipAdmissionTests(TestPaths paths)
     }
 
     /// <summary>
-    ///     Doctor Octopus's tentacles and Scorpion's tail are built by the game at run time; NMT's tube is its own, so the
-    ///     native view leaves the rebuilt parts out and names them, and draws every authored part.
+    ///     Doctor Octopus's tentacle ribbons and claws and Scorpion's tail are built by the game every frame and drawn as
+    ///     it builds them, with every authored part; only Scorpion's attack trail is named as not drawn.
     /// </summary>
     /// <param name="stem">The figure file's name without its extension.</param>
+    /// <param name="notDrawnLine">The one Not drawn line, or null for none.</param>
     [Theory]
-    [InlineData("docock")]
-    [InlineData("scorpion")]
-    public void RebuiltLimbsAreLeftOutAndNamed(string stem)
+    [InlineData("docock", null)]
+    [InlineData("scorpion", PsxScorpionTailMetadata.TrailNotDrawn)]
+    public void BuiltLimbsAreDrawnWithEveryAuthoredPart(string stem, string? notDrawnLine)
     {
         var token = TestContext.Current.CancellationToken;
         var document = ParseWithOwnClip(stem, out var path, out _);
         var parts = document.Meshes[0].Primitives;
         Assert.Contains(parts, static part =>
-            part.NativeMetadata is [PsxGeneratedAppendageMetadata { Part: PsxGeneratedAppendagePart.Tube }]);
+            part.NativeMetadata is [PsxSplineRibbonMetadata] or [PsxScorpionTailMetadata]);
 
         Assert.True(PsxCharacterClipAdmission.TryAdaptClips(document, path, Path.GetFileName(path), out var scene,
             out var notDrawn, out var reason, token), reason);
 
-        Assert.Contains(new PsxGeneratedAppendageMetadata(PsxGeneratedAppendagePart.Tube).NotDrawnName, notDrawn);
-        var authored = parts.Where(static part => part.NativeMetadata.Count == 0).Select(static part => part.Name)
-            .ToHashSet(StringComparer.Ordinal);
+        Assert.Equal(notDrawnLine is null ? [] : [notDrawnLine], notDrawn);
+        var written = parts.Select(static part => part.Name).ToHashSet(StringComparer.Ordinal);
         var drawn = scene.Meshes.SelectMany(static mesh => mesh.Primitives).Select(static primitive => primitive.Name)
             .ToArray();
-        Assert.All(drawn, name => Assert.Contains(name.Replace("__stp", "", StringComparison.Ordinal), authored));
-        Assert.All(authored, name => Assert.Contains(name, drawn));
+        Assert.All(drawn, name => Assert.Contains(name.Replace("__stp", "", StringComparison.Ordinal), written));
+        Assert.All(written, name => Assert.Contains(name, drawn));
     }
 
     /// <summary>The still picture's gates hold: a figure without a clip is refused with a reason.</summary>

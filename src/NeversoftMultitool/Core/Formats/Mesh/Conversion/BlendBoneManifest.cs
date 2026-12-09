@@ -10,4 +10,7 @@ internal sealed class BlendBoneManifest
     public float[]? BindTranslation { get; init; }
     public float[]? BindRotation { get; init; }
     public float[]? BindScale { get; init; }
+
+    /// <summary>Set on a bone that turns about one of its own axes toward the camera (<see cref="BlendNodeLockedBillboards" />).</summary>
+    public BlendNodeLockedBillboardManifest? NodeLockedBillboard { get; init; }
 }
