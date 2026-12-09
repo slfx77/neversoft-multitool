@@ -67,6 +67,12 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     /// <summary>The parts the native picture leaves out, by name, shown beside it; empty when everything is drawn.</summary>
     internal IReadOnlyList<string> NotDrawn { get; init; } = [];
 
+    /// <summary>
+    ///     The framebuffer clear a PS1 level names (<see cref="PsxSceneSky.Backdrop" />), as linear RGB, or null; its still
+    ///     pictures are opaque on it, as the game's frame is.
+    /// </summary>
+    internal System.Numerics.Vector3? Backdrop { get; init; }
+
     /// <summary>A still PlayStation character posed by the one clip it stands in, sampled at its start.</summary>
     internal bool HasPsxRestPose => HasPsxRestCharacter && SharedScene is { Animations.Count: 1 };
 

@@ -147,6 +147,24 @@ internal static class PsxPacketBlend
         };
     }
 
+    /// <summary>
+    ///     Copies a semi-transparent group for a sky layer: the same equation and texture without the world's
+    ///     farthest-first order, since the sky draws before the world in its own order (<see cref="PsxSceneSky" />).
+    /// </summary>
+    /// <param name="declared">A surface <see cref="CreateMaterial" /> wrote.</param>
+    /// <returns>The background copy.</returns>
+    internal static SceneMaterial CreateBackgroundMaterial(SceneMaterial declared) =>
+        new(declared.Name, declared.BaseColor, declared.Texture, declared.AlphaMode, declared.AlphaCutoff,
+            declared.DoubleSided, declared.Unlit, declared.ExtrasJson);
+
+    /// <summary>Whether a scene material is a semi-transparent group's background copy.</summary>
+    /// <param name="material">A material of the immutable packet scene.</param>
+    /// <returns>True for <see cref="CreateBackgroundMaterial" />'s shape.</returns>
+    internal static bool IsBackgroundDeclared(SceneMaterial material) =>
+        TryReadRate(material, out _) && material.RenderState is null &&
+        material.AlphaMode == (material.Texture is null ? SceneAlphaMode.Opaque : SceneAlphaMode.Mask) &&
+        material.AlphaCutoff == CoverageCutoff;
+
     /// <summary>Reads a scene material's ABR equation.</summary>
     /// <param name="material">A material of an admitted packet scene.</param>
     /// <param name="rate">The equation from zero to three.</param>
@@ -165,11 +183,18 @@ internal static class PsxPacketBlend
                value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out rate) && rate is >= 0 and <= 3;
     }
 
-    /// <summary>Checks that a scene material is exactly the declaration <see cref="CreateMaterial" /> writes.</summary>
+    /// <summary>
+    ///     Checks that a scene material is exactly the declaration <see cref="CreateMaterial" /> writes, or its
+    ///     background copy (<see cref="CreateBackgroundMaterial" />), which only sky nodes may use.
+    /// </summary>
     /// <param name="material">A material of the immutable packet scene.</param>
     /// <returns>True for a complete semi-transparent declaration.</returns>
     internal static bool IsDeclared(SceneMaterial material)
     {
+        if (IsBackgroundDeclared(material))
+        {
+            return true;
+        }
         return TryReadRate(material, out _) &&
                material.RenderState is
                {

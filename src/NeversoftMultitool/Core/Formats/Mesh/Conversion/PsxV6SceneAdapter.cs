@@ -124,6 +124,11 @@ internal static class PsxV6SceneAdapter
         var meshes = CopyMeshes(document, materials, revision, pulses is not null, cancellationToken, surfaces);
         var (nodes, skins, jointNodes, roots) = CopyHierarchy(document, meshSkins, cancellationToken,
             packetProfile ? PsxPacketOverlay.Separations(document, cancellationToken) : null);
+        if (packetProfile)
+        {
+            PsxSceneSky.Present(nodes, document);
+            PsxSceneSky.BindBackgroundMaterials(materials, meshes, document);
+        }
         var scenes = NeutralSceneCopy.Scenes(document).Select(source =>
             new SceneDefinition(source.Name, source.RootNodeIndices.Concat(roots))).ToArray();
         var animations = CopyAnimations(document, jointNodes, cancellationToken);
@@ -137,6 +142,10 @@ internal static class PsxV6SceneAdapter
             extras[PsxPacketSurfaceEffects.ExtrasKey] = surfaces.ToJson();
         }
         PsxSpriteCornerScene.AddExtras(extras, document);
+        if (packetProfile)
+        {
+            PsxSceneSky.AddExtras(extras, document);
+        }
         // Groups that list their nodes become layer sets, which only the pose admission keeps.
         var layerSets = PsxSceneLayerSets.Create(document, cancellationToken);
         var candidate = new SharedModelDocument("PSX", document.Name, scenes, nodes, meshes, materials,
@@ -180,11 +189,17 @@ internal static class PsxV6SceneAdapter
         }
         // A PS1 visibility group without member nodes is a parse option: the emitted geometry already holds the
         // selected state, and the tabs list the groups from the parser's document. One with members becomes a layer set.
-        if (document.NativeMetadata.Any(metadata => !pulseData || metadata is not PsxColourPulseTableMetadata) ||
+        // A packet level's framebuffer clear goes with the scene (PsxSceneSky).
+        if (document.NativeMetadata.Any(metadata => !(pulseData && metadata is PsxColourPulseTableMetadata) &&
+                !(packetProfile && metadata is PsxSkyBackdropMetadata)) ||
             (!packetProfile && PsxSceneLayerSets.HasParseOptionGroups(document)) ||
             document.PerspectiveCameras.Count != 0 || document.Nodes.Any(static node => node.NativeMetadata.Count != 0))
         {
             return "Native scene metadata, visibility controls and cameras require their existing PSX presentation.";
+        }
+        if (packetProfile && PsxSceneSky.SourceReason(document, token) is { } skyReason)
+        {
+            return skyReason;
         }
         if (document.Materials.Any(static material => material.NativeMetadata.Count != 0) ||
             document.Textures.Any(static texture => texture.NativePspMipLevels is not null || texture.PngBytes is not { Length: > 0 }))
@@ -283,7 +298,8 @@ internal static class PsxV6SceneAdapter
     /// <param name="pulseData">Whether colour pulse bindings are mapped or held at their stored colours.</param>
     /// <returns>
     ///     True for pulse bindings and, in a packet scene, for the glTF layer lift of a semi-transparent group, for
-    ///     a coplanar overlay layer and for the two declarations of a sprite primitive.
+    ///     a coplanar overlay layer, for the two declarations of a sprite primitive and for a sky layer, whose node
+    ///     becomes a sky node (<see cref="PsxSceneSky" />).
     /// </returns>
     /// <remarks>
     ///     The lift is already in the vertex positions; the declaration records it and draws nothing. An overlay
@@ -294,7 +310,7 @@ internal static class PsxV6SceneAdapter
     private static bool IsMappedPrimitiveMetadata(NativeRenderMetadata metadata, bool packetProfile, bool pulseData) =>
         (pulseData && metadata is PsxColourPulseMetadata) ||
         (packetProfile && metadata is PsxSemiTransparentLiftMetadata or MeshDrawOrderMetadata or
-            PsxAxialBillboardMetadata or PsxSpriteCornerMetadata);
+            PsxAxialBillboardMetadata or PsxSpriteCornerMetadata or PsxSkyRenderMetadata);
 
     /// <summary>Reads each mesh's common source palette without merging different per-primitive bindings.</summary>
     /// <param name="document">The document whose mixed-palette capability check has already passed.</param>

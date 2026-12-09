@@ -27,6 +27,8 @@ namespace NeversoftMultitool.Rendering;
 /// <see cref="PsxSpriteCornerDraw" />. A v3 sprite primitive keeps the v3 profile's perspective-correct UVs.
 /// An animated packet scene's pulsed and wibbled primitives take their packet colour and texture coordinate from a
 /// per-frame stream the CPU evaluates as the build's routines do (<see cref="PsxPacketSurfaceStreams" />).
+/// A packet level's sky nodes draw through depthless twins of the same pipelines, first, centred on the camera by
+/// Shared (<see cref="PsxSceneSky" />).
 /// These static profiles do not implement dynamic lighting, skins or geometry animation.</remarks>
 internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
 {
@@ -36,73 +38,6 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
     private const int BlendRateCount = 4;
     private const int ConstantWordCount = 20;
     private const uint SolidTexelsOnly = 4, MarkedTexelsOnly = 8, QuarterFront = 16, HalfAlpha = 32;
-    private const string ShaderText = """
-        cbuffer SourceConstants : register(b0)
-        {
-            row_major float4x4 ViewProjection;
-            uint InstanceWord;
-            uint InspectionFaces;
-            uint SurfaceFlags;
-            float AlphaCutoff;
-            #ifdef PSX_COLOUR_PULSE
-            uint SurfaceFrame;
-            #endif
-        };
-        Texture2D<float4> SourceTexture : register(t0);
-        SamplerState SourceSampler : register(s0);
-        struct VertexInput
-        {
-            float3 Position : POSITION0; float4 Color : COLOR0; float2 TexCoord : TEXCOORD0;
-            #ifdef PSX_COLOUR_PULSE
-            uint PulseCode : COLOR2;
-            #endif
-        };
-        struct PixelInput { float4 Position : SV_Position; float3 DisplayColor : COLOR0; float2 TexCoord : TEXCOORD0; };
-        float ToDisplay(float value)
-        {
-            return value <= 0.0031308 ? 12.92 * value : 1.055 * pow(value, 1.0 / 2.4) - 0.055;
-        }
-        float ToLinear(float value)
-        {
-            return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4);
-        }
-        PixelInput VSMain(VertexInput input)
-        {
-            PixelInput output;
-            output.Position = mul(float4(input.Position, 1), ViewProjection);
-            // The parser's portable color was linearized per source corner. Undo that before interpolation.
-            float4 color = input.Color;
-            #ifdef PSX_COLOUR_PULSE
-            color = SamplePulse(color, input.PulseCode, SurfaceFrame);
-            #endif
-            output.DisplayColor = float3(ToDisplay(color.r), ToDisplay(color.g), ToDisplay(color.b));
-            output.TexCoord = input.TexCoord;
-            return output;
-        }
-        float4 SampleSurface(PixelInput input)
-        {
-            // v6 PC/DC modulation uses ordinary display components, not PS1's 128-neutral packet scale.
-            float4 texel = (SurfaceFlags & 1u) != 0u
-                ? SourceTexture.Sample(SourceSampler, input.TexCoord) : float4(1, 1, 1, 1);
-            if ((SurfaceFlags & 2u) != 0u) clip(texel.a - AlphaCutoff);
-            return texel;
-        }
-        float4 PSColor(PixelInput input) : SV_Target
-        {
-            float4 texel = SampleSurface(input);
-            // Shared's sRGB target performs the final encoding after display-domain modulation.
-            float3 color = saturate(texel.rgb * saturate(input.DisplayColor));
-            return float4(ToLinear(color.r), ToLinear(color.g), ToLinear(color.b), 1);
-        }
-        uint4 PSInspection(PixelInput input, uint primitiveId : SV_PrimitiveID, bool frontFace : SV_IsFrontFace) : SV_Target
-        {
-            // The same texture, sampler and cutoff leave holes out of both color depth and picking.
-            SampleSurface(input);
-            if ((InspectionFaces == 1 && !frontFace) || (InspectionFaces == 2 && frontFace)) discard;
-            uint depth = asuint(input.Position.z);
-            return uint4(InstanceWord, primitiveId + 1u, depth, depth);
-        }
-        """;
 
     private static readonly InputElementDescription[] InputElements =
     [
@@ -136,6 +71,9 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
     private readonly byte[]? _pulseBytes;
     // Each material's PS1 blend equation or minus one; null when the scene has no semi-transparent group.
     private readonly int[]? _blendRates;
+    // A packet level's sky nodes, drawn without depth before the world (PsxSceneSky); every family is then doubled.
+    private readonly bool[] _skyNodes;
+    private readonly bool _hasSky;
     private readonly RetiredResourceDisposal _resources = new();
     private NativeBufferBlocks? _pulseBuffers;
     private NativeBufferBlocks? _surfaceBlocks;
@@ -171,6 +109,8 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         _pulseBytes = PsxNativeColourPulse.ReadScene(document)?.CreateBuffer();
         _sprites = PsxSpriteCornerStreams.IsEstablishedRevision(revision) ? PsxSpriteCornerDraw.TryCreate(document) : null;
         _surfaces = revision == 6 ? null : PsxPacketSurfaceStreams.TryCreate(document);
+        _skyNodes = revision == 6 ? new bool[document.Nodes.Count] : PsxSceneSky.SkyNodes(document);
+        _hasSky = Array.IndexOf(_skyNodes, true) >= 0;
         var declarations = new List<NativeScenePrimitiveDrawRoute>();
         for (var mesh = 0; mesh < document.Meshes.Count; mesh++)
         {
@@ -204,6 +144,8 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
     private int FamilySize => VariantCount * 2 + (_blendRates is null ? 0 : BlendRateCount * BlendVariantCount);
     /// <summary>Gets the first pipeline of the family behind the animated primitives' input layout.</summary>
     private int SurfaceFamily => FamilySize * (_sprites is null ? 1 : 2);
+    /// <summary>Gets the distance from each pipeline to its depthless twin, which draws sky nodes.</summary>
+    private int BackgroundOffset => SurfaceFamily + (_surfaces is null ? 0 : FamilySize);
     /// <summary>Gets the display-space UNORM target of a blending packet scene, or Shared's sRGB target.</summary>
     private Format ColorFormat => _blendRates is null ? Format.B8G8R8A8_UNorm_SRgb : Format.B8G8R8A8_UNorm;
 
@@ -222,8 +164,9 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         _threadId = Environment.CurrentManagedThreadId;
         _sampleCount = sampleCount;
         // A scene with sprite primitives keeps a second family of the same pipelines behind the sprite vertex stage, and
-        // an animated scene one more behind the input layout of its per-frame stream.
-        _pipelines = new ShaderPipelineResources(context.Device, SurfaceFamily + (_surfaces is null ? 0 : FamilySize));
+        // an animated scene one more behind the input layout of its per-frame stream; a scene with sky nodes keeps a
+        // depthless twin of every pipeline.
+        _pipelines = new ShaderPipelineResources(context.Device, BackgroundOffset * (_hasSky ? 2 : 1));
         _resources.Add(_pipelines, "PSX shader pipelines");
         if (_surfaces is not null)
         {
@@ -258,8 +201,8 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
             3 => new ShaderSource("nmt-psx-v3-static.hlsl", displayTarget + PsxV3StaticShader.Source),
             4 => new ShaderSource("nmt-psx-v4-static.hlsl", "#define PSX_AFFINE_UV\n" + displayTarget +
                 (_inspectionFill ? "#define PSX_INSPECTION_FILL\n" : string.Empty) + PsxV3StaticShader.Source),
-            _ => new ShaderSource("nmt-psx-v6-static.hlsl", _pulseBytes is null ? ShaderText
-                : "#define PSX_COLOUR_PULSE\n" + PsxNativeColourPulseShader.Source + "\n" + ShaderText)
+            _ => new ShaderSource("nmt-psx-v6-static.hlsl", _pulseBytes is null ? PsxV6StaticShader.Source
+                : "#define PSX_COLOUR_PULSE\n" + PsxNativeColourPulseShader.Source + "\n" + PsxV6StaticShader.Source)
         };
         var vertex = ShaderCompiler.CompileSource(source, "VSMain", "vs_5_1");
         var color = ShaderCompiler.CompileSource(source, "PSColor", "ps_5_1");
@@ -289,23 +232,28 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
     /// <param name="surfaces">Whether the input layout reads colour and coordinate from the per-frame stream.</param>
     private void CreateFamily(int first, byte[] vertex, byte[] color, byte[] inspection, bool sprite, bool surfaces = false)
     {
-        for (var variant = 0; variant < VariantCount; variant++)
+        for (var layer = 0; layer < (_hasSky ? 2 : 1); layer++)
         {
-            _pipelines!.CreateGraphics(first + variant,
-                Pipeline(vertex, color, variant, _sampleCount, false, null, sprite, surfaces));
-            _pipelines.CreateGraphics(first + variant + VariantCount,
-                Pipeline(vertex, inspection, variant, 1, true, null, sprite, surfaces));
-        }
-        for (var rate = 0; _blendRates is not null && rate < BlendRateCount; rate++)
-        {
-            if (Array.IndexOf(_blendRates, rate) < 0)
+            var background = layer != 0;
+            var start = first + (background ? BackgroundOffset : 0);
+            for (var variant = 0; variant < VariantCount; variant++)
             {
-                continue;
+                _pipelines!.CreateGraphics(start + variant,
+                    Pipeline(vertex, color, variant, _sampleCount, false, null, sprite, surfaces, background));
+                _pipelines.CreateGraphics(start + variant + VariantCount,
+                    Pipeline(vertex, inspection, variant, 1, true, null, sprite, surfaces, background));
             }
-            for (var variant = 0; variant < BlendVariantCount; variant++)
+            for (var rate = 0; _blendRates is not null && rate < BlendRateCount; rate++)
             {
-                _pipelines!.CreateGraphics(first + BlendSlot(rate, variant),
-                    Pipeline(vertex, color, variant, _sampleCount, false, rate, sprite, surfaces));
+                if (Array.IndexOf(_blendRates, rate) < 0)
+                {
+                    continue;
+                }
+                for (var variant = 0; variant < BlendVariantCount; variant++)
+                {
+                    _pipelines!.CreateGraphics(start + BlendSlot(rate, variant),
+                        Pipeline(vertex, color, variant, _sampleCount, false, rate, sprite, surfaces, background));
+                }
             }
         }
     }
@@ -351,9 +299,11 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
     /// <param name="blendRate">The PS1 blend equation of a semi-transparent group's STP texels, or null for solid color.</param>
     /// <param name="sprite">Whether the vertex shader reads the sprite anchor and mate inputs.</param>
     /// <param name="surfaces">Whether colour and coordinate come from the per-frame surface stream.</param>
+    /// <param name="background">Whether it draws a sky node: no depth test and no depth write, as the engine draws a
+    ///     background layer before the world.</param>
     /// <returns>A complete state description without creating or submitting a pipeline.</returns>
     private GraphicsPipelineStateDescription Pipeline(byte[] vertex, byte[] pixel, int variant, uint samples,
-        bool inspection, int? blendRate = null, bool sprite = false, bool surfaces = false)
+        bool inspection, int? blendRate = null, bool sprite = false, bool surfaces = false, bool background = false)
     {
         var wireframe = (variant & 4) != 0;
         var blend = BlendDescription.Opaque;
@@ -385,7 +335,8 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
             DepthStencilState = new DepthStencilDescription
             {
                 // Blended texels are tested against the solid scene and leave its depth for the layers behind them.
-                DepthEnable = true, DepthWriteMask = blendRate is null ? DepthWriteMask.All : DepthWriteMask.Zero,
+                DepthEnable = !background,
+                DepthWriteMask = blendRate is null && !background ? DepthWriteMask.All : DepthWriteMask.Zero,
                 DepthFunc = ComparisonFunction.LessEqual, StencilEnable = false
             },
             InputLayout = new InputLayoutDescription((sprite, surfaces, _revision) switch
@@ -431,7 +382,8 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         }
         // Admission keeps surface effects off sprite primitives, so a primitive is at most one of the two.
         var surfaces = !sprite && _surfaces is not null && _surfaces.Draws(instance.MeshIndex, instance.PrimitiveIndex);
-        var family = (sprite ? FamilySize : 0) + (surfaces ? SurfaceFamily : 0);
+        var family = (sprite ? FamilySize : 0) + (surfaces ? SurfaceFamily : 0) +
+            (_skyNodes[instance.NodeIndex] ? BackgroundOffset : 0);
         var materialIndex = context.Primitive.MaterialIndex!.Value;
         var material = Document.Materials[materialIndex];
         var variant = (context.WindingClockwise ? 1 : 0) | (material.DoubleSided ? 2 : 0) | (context.Wireframe ? 4 : 0);

@@ -221,13 +221,19 @@ internal static class PsxV6StaticSceneAdapter
         foreach (var node in scene.Nodes)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            // A packet level's sky layers are childless sky nodes (PsxSceneSky).
             if (node.SkinIndex is not null || node.RigidSkinBinding is not null || node.CameraIndex is not null ||
-                node.Presentation is not null || node.Billboard is not null || node.MorphWeights is not null ||
+                (node.Presentation is not null && !(packetProfile && PsxSceneSky.IsSkyNode(node))) ||
+                node.Billboard is not null || node.MorphWeights is not null ||
                 node.Granny2Transform is not null || node.LocalLinearTrs is not null ||
                 node.WorldComposition != SceneWorldComposition.Standard)
             {
                 throw new InvalidDataException("The static PSX route requires ordinary rigid node transforms without additional presentation.");
             }
+        }
+        if (packetProfile)
+        {
+            PsxSceneSky.ValidateBackgroundMaterials(scene);
         }
         // A v3 or v4 sprite primitive carries two more streams, which PsxV3PacketAttributes validates with its packets.
         PsxSpriteCornerScene.ValidateScene(scene, revision, cancellationToken);

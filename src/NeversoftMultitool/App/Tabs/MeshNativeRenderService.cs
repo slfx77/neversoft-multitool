@@ -326,8 +326,8 @@ internal static class MeshNativeRenderService
             throw new NotSupportedException(MeshRenderCommand.CollisionOverlayRequiresPs3Park);
         }
         var placedDdm = entry.HasPlacedPsxCompanion && MeshTypeDetector.DetectByName(entry.Source.EntryName).Kind == MeshFileKind.Ddm;
-        // A PS1 level file draws through the packet route as parsed, without the placed object and sky layer, which
-        // that route does not draw yet. What else it cannot draw is refused with its reason.
+        // A PS1 level file draws through the packet route with its placed objects, sky layers and clear, less what the
+        // native level leaves out and names. What else it cannot draw is refused with its reason.
         var psxLevel = entry.IsPsx && entry.IsLevelContent;
         if (!psxLevel && !entry.IsNdsLevel && entry.DhjLevel is null && !entry.IsNativeXboxOrPs3Park &&
             entry.PspRemixPark is null && entry.Thug2XbxPark is null && entry.Thps4PcPark is null &&
@@ -340,7 +340,7 @@ internal static class MeshNativeRenderService
         var result = options.AnimationPath is not null
             ? PrepareAnimation(entry, options, cancellationToken)
             : MeshConverterTabFileConverter.PreparePreview(entry, preferNative: true,
-                includeLevelObjects: options.IncludeLevelObjects && !psxLevel,
+                includeLevelObjects: options.IncludeLevelObjects,
                 includeCollisionOverlay: options.IncludeCollisionOverlay,
                 encodeCompatibility: false, preferNativeWorld: placedDdm, texturePath: options.TexturePath,
                 ddxPath: options.DdxPath, ddmTexturePath: options.DdmTexturePath,
@@ -390,7 +390,7 @@ internal static class MeshNativeRenderService
         var appearance = new NativeSceneAppearance(
             CameraPose.LookAt(new Vector3(0, 0, -1), Vector3.Zero, Vector3.UnitY),
             CameraLens.Perspective(MathF.PI / 3, 0.01f, 10),
-            sourceCoordinates ? DdmNativeSceneAdapter.Background(scene) ?? Vector3.Zero : Vector3.Zero,
+            sourceCoordinates ? DdmNativeSceneAdapter.Background(scene) ?? Vector3.Zero : result.Backdrop ?? Vector3.Zero,
             new Vector3(-0.4f, 0.8f, -0.6f), 0.75f, new Vector3(0.2f));
         double? duration = scene.Animations.Count == 1 ? scene.Animations[0].DurationSeconds : null;
         var clipTime = hasDffPose ? options.ResolveDffPoseTime(duration)

@@ -23,4 +23,18 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     over its skyline.
 /// </summary>
 public sealed record PsxSkyRenderMetadata(uint? SkyColor = null, int LayerIndex = 0)
-    : NativeRenderMetadata("psx_sky");
+    : NativeRenderMetadata("psx_sky")
+{
+    /// <summary>
+    ///     A co-located distant backdrop that no <c>0xAB</c> registers (<see cref="PsxSkyDomeClassifier.Result" />): the
+    ///     exports draw it with the sky, the native level leaves it out and names it, because no engine reading says the
+    ///     game draws it as a background.
+    /// </summary>
+    internal bool Unregistered { get; init; }
+
+    /// <summary>
+    ///     The level's registering nodes disagree and its start node is not proven, so the layer set drawn is the first
+    ///     registering node's; the native level draws it and names the doubt.
+    /// </summary>
+    internal bool StartNodeNotProven { get; init; }
+}
