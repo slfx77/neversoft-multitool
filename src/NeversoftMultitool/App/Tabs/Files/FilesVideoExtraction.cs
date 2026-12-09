@@ -19,11 +19,12 @@ namespace NeversoftMultitool;
 ///     The Video view's conversion, run for the checked video files (<see cref="FilesExtractionRules.Split" />): the
 ///     files the Video view's scans listed are converted to MP4 in turn by the same operation
 ///     (<see cref="FilesVideoConversionOperation" />), under the stems its planner gave its checked rows
-///     (<see cref="FilesVideoExport" />), with that view's window progress (each file's own progress included) and its
-///     status texts. A conversion takes the leases of its files, which the page holds from the moment Extract is
-///     pressed, and keeps them until it drains, so it runs to the end after Explore replaces the source; a marked input
-///     whose cleanup failed is retired before those leases are released, as the Video view retired it before its
-///     source.
+///     (<see cref="FilesVideoExport" />), with that view's window progress (each file's own progress included). Each
+///     file's outcome goes to the Extract's results (<see cref="FilesExtractionResults" />), which end the Extract with
+///     one summary for all its parts. A conversion takes the leases of its files, which the page holds from the moment
+///     Extract is pressed, and keeps them until it drains, so it runs to the end after Explore replaces the source; a
+///     marked input whose cleanup failed is retired before those leases are released, as the Video view retired it
+///     before its source.
 /// </summary>
 /// <remarks>
 ///     Use on the UI thread. One conversion runs at a time. It shares the page's bar and text with the texture export
@@ -52,7 +53,7 @@ internal sealed class FilesVideoExtraction : IAsyncDisposable
     private NativeExportJobStatus? _jobStatus;
     private long? _presented;
     private Exception? _reportedInputFailure;
-    private ScopedWindowWorkflowServices? _reporting;
+    private FilesExtractionResults? _results;
     private long _revision;
 
     /// <summary>Connects the page's progress bar and status text; nothing runs until <see cref="RunAsync" />.</summary>
@@ -66,7 +67,7 @@ internal sealed class FilesVideoExtraction : IAsyncDisposable
         _operation = new ExclusiveWorkflowOperation(changed, changed, error =>
         {
             Trace.TraceError("Video conversion failed: {0}", error);
-            _reporting?.SetStatusResource("Status.VideoConversionFailed", error.Message);
+            _results?.Fault("Status.VideoConversionFailed", error.Message);
         });
         // A gate's read cursor that did not close is retired like a conversion's own inputs.
         _inputs = RetainedWorkflowOperation.CreateBatchProjected(
@@ -88,8 +89,9 @@ internal sealed class FilesVideoExtraction : IAsyncDisposable
     }
 
     /// <summary>
-    ///     Starts a conversion unless one runs or ffmpeg is missing; its messages go to the pane's lasting status while
-    ///     it is the newest. It takes the leases: they are released after it drains, or at once when it is refused.
+    ///     Starts a conversion unless one runs or ffmpeg is missing; its progress goes to the pane's lasting status
+    ///     while it is the newest, each file's outcome to the Extract's results (each fails, saying why, without
+    ///     ffmpeg or a file the gates admit). It takes the leases: they go after it drains, or at once if refused.
     /// </summary>
     /// <param name="export">The planned conversion.</param>
     /// <param name="leases">The leases of every file of the conversion, held by the caller until now.</param>
@@ -98,16 +100,16 @@ internal sealed class FilesVideoExtraction : IAsyncDisposable
     ///     Whether the source the conversion was planned for is still the one the page shows. It is asked as the
     ///     conversion starts: one that starts after another source was opened runs without the page's bar and text.
     /// </param>
-    /// <returns>
-    ///     Once settled, null or the catalog key of why nothing was converted: no ffmpeg, or no file the gates admit.
-    /// </returns>
-    internal async Task<string?> RunAsync(FilesVideoExport export, BrowseLeaseSet leases,
-        ScopedWindowWorkflowServices paneStatus, Func<bool> shown)
+    /// <param name="results">The Extract's results, which each file and a failure of the conversion go to.</param>
+    /// <returns>Completion after the conversion and its presentation settle.</returns>
+    internal async Task RunAsync(FilesVideoExport export, BrowseLeaseSet leases,
+        ScopedWindowWorkflowServices paneStatus, Func<bool> shown, FilesExtractionResults results)
     {
         ArgumentNullException.ThrowIfNull(export);
         ArgumentNullException.ThrowIfNull(leases);
         ArgumentNullException.ThrowIfNull(paneStatus);
         ArgumentNullException.ThrowIfNull(shown);
+        ArgumentNullException.ThrowIfNull(results);
         var started = false;
         var refusal = SfdConverter.FindFfmpeg() is null ? "Files.Extraction.Video.FfmpegMissing.Message" : null;
         if (refusal is null && !_disposed && !_operation.IsBusy)
@@ -115,11 +117,12 @@ internal sealed class FilesVideoExtraction : IAsyncDisposable
             var revision = ++_revision;
             var status = paneStatus.WithStatusAuthority(() => !_disposed && revision == _revision,
                 token: CancellationToken.None);
-            _reporting = status;
+            _results = results;
             await _operation.RunAsync(async () =>
             {
                 started = true;
-                refusal = await ConvertAsync(export, leases, status, revision, shown) ? null : "Files.Extract.NoVideos";
+                refusal = await ConvertAsync(export, leases, status, revision, shown, results)
+                    ? null : "Files.Extract.NoVideos";
             });
         }
 
@@ -129,7 +132,10 @@ internal sealed class FilesVideoExtraction : IAsyncDisposable
             await leases.DisposeAsync();
         }
 
-        return refusal;
+        if (refusal is not null)
+        {
+            results.Refused(export.Files, refusal);
+        }
     }
 
     /// <summary>Asks the running conversion to stop; its current file stops, the outputs so far remain.</summary>
@@ -229,14 +235,15 @@ internal sealed class FilesVideoExtraction : IAsyncDisposable
     /// <param name="status">This conversion's status authority.</param>
     /// <param name="revision">This conversion's admission.</param>
     /// <param name="shown">Whether its source is still the one the page shows.</param>
+    /// <param name="results">The Extract's results.</param>
     /// <returns>False when the gates admitted none of the files, so nothing was converted; else true.</returns>
     private async Task<bool> ConvertAsync(FilesVideoExport export, BrowseLeaseSet leases,
-        ScopedWindowWorkflowServices status, long revision, Func<bool> shown)
+        ScopedWindowWorkflowServices status, long revision, Func<bool> shown, FilesExtractionResults results)
     {
         var handedOver = false;
         try
         {
-            return await RunHeldAsync(export, leases, status, revision, shown, () => handedOver = true);
+            return await RunHeldAsync(export, leases, status, revision, shown, results, () => handedOver = true);
         }
         finally
         {
@@ -256,12 +263,14 @@ internal sealed class FilesVideoExtraction : IAsyncDisposable
     /// <param name="status">This conversion's status authority.</param>
     /// <param name="revision">This conversion's admission.</param>
     /// <param name="shown">Whether its source is still the one the page shows; asked once, as the files start.</param>
+    /// <param name="results">The Extract's results, which each file goes to as it ends.</param>
     /// <param name="handedOver">Called when the input owner has taken the leases.</param>
     /// <returns>False when the gates admitted none of the files, so nothing was converted; else true.</returns>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope",
         Justification = "MediaInputLease.Own takes the lease set; the retained operation releases it after the drain.")]
     private async Task<bool> RunHeldAsync(FilesVideoExport export, BrowseLeaseSet leases,
-        ScopedWindowWorkflowServices status, long revision, Func<bool> shown, Action handedOver)
+        ScopedWindowWorkflowServices status, long revision, Func<bool> shown, FilesExtractionResults results,
+        Action handedOver)
     {
         await _inputs.RetryRetainedInputsAsync();
         if (_disposed || _jobStatus is not { } jobStatus)
@@ -276,7 +285,6 @@ internal sealed class FilesVideoExtraction : IAsyncDisposable
         var processed = 0;
         var written = 0;
         long nativeRevision = 0;
-        var stopwatch = new Stopwatch();
         Exception? operationFailure = null;
         List<Exception> presentationFailures = [];
         _reportedInputFailure = null;
@@ -297,7 +305,6 @@ internal sealed class FilesVideoExtraction : IAsyncDisposable
             // Started after the person opened another source: the window status and progress still follow it.
             _presented = shown() ? revision : null;
             using var scope = status.BeginProgressResource("Progress.VideoConverting");
-            stopwatch.Start();
             try
             {
                 _cts = cts;
@@ -350,14 +357,16 @@ internal sealed class FilesVideoExtraction : IAsyncDisposable
                     completed: item =>
                     {
                         var done = Interlocked.Increment(ref processed);
+                        var path = item.Input.Request.RelativePath; // the file's tree path
                         if (item.Result.Success)
                         {
                             Interlocked.Increment(ref written);
+                            results.Written(path);
                         }
                         else
                         {
-                            Trace.TraceError("Video conversion failed for {0}: {1}", item.Input.Request.RelativePath,
-                                item.Result.ErrorMessage);
+                            Trace.TraceError("Video conversion failed for {0}: {1}", path, item.Result.ErrorMessage);
+                            results.Failed(path, item.Result.ErrorMessage);
                         }
 
                         scope.Report(done, total);
@@ -403,18 +412,9 @@ internal sealed class FilesVideoExtraction : IAsyncDisposable
             return total != 0;
         }
 
-        stopwatch.Stop();
+        // The Extract's one summary, of every part, follows its last part (FilesExtractionRun).
         ShowOutcome(jobStatus, nativeRevision, revision, (total, processed, written), token, operationFailure,
             presentationFailures);
-        if (token.IsCancellationRequested)
-        {
-            status.SetStatusResource("Status.VideoConversionCanceled");
-        }
-        else
-        {
-            status.SetStatusResource("Status.VideoConversionCompleted", written, total, stopwatch.Elapsed.TotalSeconds);
-        }
-
         return true;
     }
 

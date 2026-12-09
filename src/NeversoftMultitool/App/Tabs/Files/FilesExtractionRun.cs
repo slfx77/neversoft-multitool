@@ -29,8 +29,9 @@ internal sealed record FilesExtractionRequest(BrowseTree Tree, FilesChecks Check
 /// <summary>
 ///     One Extract of the Files Extraction page, BMT's Start (AssetBrowserTab.xaml:847): with Recursively extract
 ///     archives on, the checked archives are opened first ("Opening x..."); then the checked files are captured
-///     (<see cref="FilesChecks.CaptureFiles" />), the files whose route depends on their bytes are probed
-///     (<see cref="FilesFileProbe" />), and each file is sent where its section says
+///     (<see cref="FilesChecks.CaptureFiles" />), files of one output path with the same bytes count once
+///     (<see cref="FilesIdenticalFiles" />), the files whose route depends on their bytes are probed
+///     (<see cref="FilesFileProbe.ReadAllAsync" />), and each file is sent where its section says
 ///     (<see cref="FilesExtractionRules.Split" />): the texture exporters, the bitmap converter and the video
 ///     conversion for the kinds set to Convert, and a copy as it is for every other file and for any file a converter
 ///     cannot read, a video the Video view's gates refuse included (<see cref="FilesVideoExport.AdmitAsync" />). An
@@ -42,9 +43,11 @@ internal sealed record FilesExtractionRequest(BrowseTree Tree, FilesChecks Check
 ///         The parts run in turn: texture conversion, then the copies, then bitmap and video conversion. The texture
 ///         export takes its leases as it starts, at once; the leases of the copies, the bitmaps and the videos are
 ///         taken when Extract is pressed, so a source change during an earlier part drops nothing behind it, which
-///         then runs without showing on the new source's page. Cancel stops the running part and those after it, and
-///         one message says so at the end, whichever part was running: "Extraction cancelled. Files already written
-///         are kept."
+///         then runs without showing on the new source's page. Each part reports each file to the Extract's results,
+///         which the page lists (<see cref="FilesExtractionResultsTable" />), and the Extract ends with one summary, on
+///         the page and in the window status alike (<see cref="FilesExtractionResults.Summary" />): the files written
+///         and failed by all parts in the whole Extract's time, a part's failure, or, whichever part Cancel stopped,
+///         "Extraction cancelled. Files already written are kept."
 ///     </para>
 ///     <para>Use on the UI thread. One Extract runs at a time; the four jobs share the page's bar and text.</para>
 /// </remarks>
@@ -54,6 +57,7 @@ internal sealed class FilesExtractionRun : IAsyncDisposable
     private readonly FilesBitmapExtraction _bitmaps;
     private readonly Action _changed;
     private readonly FilesOriginalExtraction _originals;
+    private readonly FilesExtractionResultsTable _table;
     private readonly FilesTextureExtraction _textures;
     private readonly FilesVideoExtraction _videos;
     private bool _disposed;
@@ -69,10 +73,12 @@ internal sealed class FilesExtractionRun : IAsyncDisposable
     /// <summary>Makes the four jobs over the page's progress bar and status text; nothing runs until Extract.</summary>
     /// <param name="progress">The page's progress bar.</param>
     /// <param name="statusText">The text under it.</param>
+    /// <param name="results">The page's Extraction results.</param>
     /// <param name="changed">Refreshes Extract and Cancel when a part starts or ends.</param>
-    internal FilesExtractionRun(ProgressBar progress, TextBlock statusText, Action changed)
+    internal FilesExtractionRun(ProgressBar progress, TextBlock statusText, ListView results, Action changed)
     {
         _changed = changed;
+        _table = new FilesExtractionResultsTable(results);
         _textures = new FilesTextureExtraction(progress, statusText, changed);
         _originals = new FilesOriginalExtraction(progress, statusText, changed);
         _bitmaps = new FilesBitmapExtraction(progress, statusText, changed);
@@ -87,6 +93,7 @@ internal sealed class FilesExtractionRun : IAsyncDisposable
     /// <param name="localization">The window's language owner.</param>
     internal void Initialize(LocalizationController localization)
     {
+        _table.Initialize(localization);
         _textures.Initialize(localization);
         _originals.Initialize(localization);
         _bitmaps.Initialize(localization);
@@ -95,7 +102,7 @@ internal sealed class FilesExtractionRun : IAsyncDisposable
 
     /// <summary>
     ///     Runs one Extract unless one runs. A refused or failed Extract says why on the page and in the window status;
-    ///     a cancelled one says so once, at its end.
+    ///     one that ran ends with its one summary there, a cancelled one with one message.
     /// </summary>
     /// <param name="request">What the Extract works from.</param>
     /// <returns>Completion after every part settled.</returns>
@@ -112,6 +119,9 @@ internal sealed class FilesExtractionRun : IAsyncDisposable
         using var run = new CancellationTokenSource();
         _run = run;
         _changed();
+        var clock = Stopwatch.StartNew();
+        var results = _table.Begin();
+        var ran = false;
         BrowseLeaseSet? originalLeases = null;
         BrowseLeaseSet? bitmapLeases = null;
         BrowseLeaseSet? videoLeases = null;
@@ -122,6 +132,7 @@ internal sealed class FilesExtractionRun : IAsyncDisposable
                 return;
             }
 
+            ran = true;
             var originals = plan.Originals;
             var bitmaps = plan.Bitmaps;
             var videos = plan.Videos;
@@ -143,30 +154,27 @@ internal sealed class FilesExtractionRun : IAsyncDisposable
 
             if (plan.Textures is { } textures && !Stopped(run))
             {
-                await _textures.RunAsync(textures, request.Status);
+                await _textures.RunAsync(textures, request.Status, results);
             }
 
             if (originals is not null && originalLeases is { } copied && !Stopped(run))
             {
                 // Each part takes its leases, and releases them even when it is refused.
                 originalLeases = null;
-                await _originals.RunAsync(originals, copied, request.Status, request.Shown);
+                await _originals.RunAsync(originals, copied, request.Status, request.Shown, results);
             }
 
             if (bitmaps is not null && bitmapLeases is { } converted && !Stopped(run))
             {
                 bitmapLeases = null;
-                await _bitmaps.RunAsync(bitmaps, converted, request.Status, request.Shown);
+                await _bitmaps.RunAsync(bitmaps, converted, request.Status, request.Shown, results);
             }
 
             if (videos is not null && videoLeases is { } heldVideos && !Stopped(run))
             {
-                // Without ffmpeg, or with no file its gates admit, the video part says why it converted nothing.
+                // Without ffmpeg, or with no file its gates admit, each video says why in the results.
                 videoLeases = null;
-                if (await _videos.RunAsync(videos, heldVideos, request.Status, request.Shown) is { } refusal)
-                {
-                    Report(request, refusal);
-                }
+                await _videos.RunAsync(videos, heldVideos, request.Status, request.Shown, results);
             }
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
@@ -175,11 +183,16 @@ internal sealed class FilesExtractionRun : IAsyncDisposable
         }
         catch (Exception error)
         {
+            ran = false;
             Trace.TraceError("Extraction failed: {0}", error);
             Report(request, "Files.Extract.Failed", error.Message);
         }
         finally
         {
+            // The last rows show in batches while Extract stays busy, so no new Extract begins meanwhile; a Cancel
+            // pressed after every part ended stops nothing and does not change the summary.
+            var cancelled = run.IsCancellationRequested;
+            await _table.EndAsync();
             if (ReferenceEquals(_run, run))
             {
                 _run = null;
@@ -193,10 +206,11 @@ internal sealed class FilesExtractionRun : IAsyncDisposable
             await ReleaseAsync(originalLeases);
             await ReleaseAsync(bitmapLeases);
             await ReleaseAsync(videoLeases);
-            if (run.IsCancellationRequested && !_disposed)
+            if ((ran || cancelled) && !_disposed)
             {
-                // One message for the whole Extract, in place of the running part's own (follow-up a).
-                Report(request, "Files.Extract.Cancelled");
+                // One summary for the whole Extract, of every part, or one message for Cancel (follow-up a).
+                var (key, arguments) = results.Summary(cancelled, clock.Elapsed);
+                Report(request, key, arguments);
             }
         }
     }
@@ -238,6 +252,7 @@ internal sealed class FilesExtractionRun : IAsyncDisposable
             await listing.CancelAsync();
         }
 
+        _table.Reset();
         await Task.WhenAll(_textures.ResetAsync(), _originals.ResetAsync(), _bitmaps.ResetAsync(),
             _videos.ResetAsync(), _admissionReleases.RetryFailedAsync());
     }
@@ -252,6 +267,7 @@ internal sealed class FilesExtractionRun : IAsyncDisposable
         }
 
         _disposed = true;
+        _table.Dispose();
         if (_listing is { } listing)
         {
             await listing.CancelAsync();
@@ -298,35 +314,6 @@ internal sealed class FilesExtractionRun : IAsyncDisposable
         }
     }
 
-    /// <summary>Reads the header of each file whose route depends on its bytes, under a lease of its own.</summary>
-    /// <param name="tree">The tree shown.</param>
-    /// <param name="files">The captured files.</param>
-    /// <param name="choices">The page's choices.</param>
-    /// <param name="token">Stops the probe.</param>
-    /// <returns>The facts of the files read; a file whose scope is gone is not read, and converts.</returns>
-    private static async Task<Dictionary<BrowseNode, FilesFileFacts>> ProbeAsync(BrowseTree tree,
-        IReadOnlyList<BrowseNode> files, FilesExtractionChoices choices, CancellationToken token)
-    {
-        Dictionary<BrowseNode, FilesFileFacts> facts = new(ReferenceEqualityComparer.Instance);
-        // A lease that does not release fails the Extract, which says so.
-        await using var leases = new BrowseLeaseSet();
-        List<BrowseNode> read = [];
-        foreach (var file in files)
-        {
-            if (FilesExtractionRules.NeedsFacts(file, choices) && leases.Hold(file, tree))
-            {
-                read.Add(file);
-            }
-        }
-
-        foreach (var file in read)
-        {
-            facts[file] = await FilesFileProbe.ReadAsync(file, tree, token);
-        }
-
-        return facts;
-    }
-
     /// <summary>Whether the page was disposed or Cancel was pressed, so no further part starts.</summary>
     /// <param name="run">The Extract's cancellation.</param>
     /// <returns>True when the Extract stops.</returns>
@@ -335,7 +322,8 @@ internal sealed class FilesExtractionRun : IAsyncDisposable
     /// <summary>
     ///     Opens the checked archives when asked, captures what to write, and plans each part. A file a converter
     ///     cannot read (no row, an archive family it cannot borrow, a video the gates refuse, every video while ffmpeg
-    ///     is missing) is written as it is instead. Two checked files of one output path stop the Extract here.
+    ///     is missing) is written as it is instead. Files of one output path with the same bytes are one file; two
+    ///     checked files of one output path with different bytes stop the Extract here.
     /// </summary>
     /// <param name="request">What the Extract works from.</param>
     /// <param name="token">The Extract's cancellation.</param>
@@ -355,10 +343,12 @@ internal sealed class FilesExtractionRun : IAsyncDisposable
         }
 
         // The listing refreshed the tree, whose checks then cover the archives' entries; synced here too, so the
-        // capture covers them even while no tree is bound.
+        // capture covers them even while no tree is bound. An entry an archive lists twice with the same bytes (THPS1's
+        // CD.HED) is written once, by every route.
         checks.Sync();
-        var files = checks.CaptureFiles(choices.ArchiveContents);
-        var facts = await ProbeAsync(tree, files, choices, token);
+        var files = await FilesIdenticalFiles.KeepOneAsync(tree, checks.CaptureFiles(choices.ArchiveContents),
+            request.Output, token);
+        var facts = await FilesFileProbe.ReadAllAsync(tree, files, choices, token);
         if (_disposed || token.IsCancellationRequested || !request.Shown())
         {
             return null;
@@ -367,7 +357,7 @@ internal sealed class FilesExtractionRun : IAsyncDisposable
         var split = FilesExtractionRules.Split(files, choices, facts);
         var output = request.Output;
         // The Video view's gates are asked now, before anything is written, so the copies take a video they refuse.
-        var videos = split.Videos.Count == 0 || SfdConverter.FindFfmpeg() is null ? null
+        var videos = split.Videos.Count == 0 || SfdConverter.FindFfmpeg(token) is null ? null
             : await FilesVideoExport.AdmitAsync(
                 FilesVideoExport.Capture(tree, split.Videos, output), _admissionReleases, token);
         if (_disposed || token.IsCancellationRequested || !request.Shown())

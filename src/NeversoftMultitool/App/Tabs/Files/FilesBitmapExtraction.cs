@@ -19,10 +19,12 @@ namespace NeversoftMultitool;
 ///     The Bitmaps view's conversion, run for the checked bitmap files (<see cref="FilesExtractionRules.Split" />):
 ///     each file converted to PNG in turn by the same operation (<see cref="FilesBitmapConversionOperation" />), at the
 ///     width its row carries and under the name the Bitmaps view's planner gives it (<see cref="FilesBitmapExport" />),
-///     with that view's window progress, its terminal percentage on the inline bar and its status texts. A conversion
-///     takes the leases of its files, which the page holds from the moment Extract is pressed, and keeps them until it
-///     drains, so it runs to the end after Explore replaces the source; a marked bitmap input whose cleanup failed is
-///     retired before those leases are released, as the Bitmaps view retired it before its source lease.
+///     with that view's window progress and its terminal percentage on the inline bar. Each file's outcome goes to the
+///     Extract's results (<see cref="FilesExtractionResults" />), which end the Extract with one summary for all its
+///     parts. A conversion takes the leases of its files, which the page holds from the moment Extract is pressed,
+///     and keeps them until it drains, so it runs to the end after Explore replaces the source; a marked bitmap input
+///     whose cleanup failed is retired before those leases are released, as the Bitmaps view retired it before its
+///     source lease.
 /// </summary>
 /// <remarks>
 ///     Use on the UI thread. One conversion runs at a time. It shares the page's bar and text with the texture export
@@ -51,7 +53,7 @@ internal sealed class FilesBitmapExtraction : IAsyncDisposable
     private NativeExportJobStatus? _jobStatus;
     private long? _presented;
     private Exception? _reportedInputFailure;
-    private ScopedWindowWorkflowServices? _reporting;
+    private FilesExtractionResults? _results;
     private long _revision;
 
     /// <summary>Connects the page's progress bar and status text; nothing runs until <see cref="RunAsync" />.</summary>
@@ -65,7 +67,7 @@ internal sealed class FilesBitmapExtraction : IAsyncDisposable
         _operation = new ExclusiveWorkflowOperation(changed, changed, error =>
         {
             Trace.TraceError("Bitmap conversion failed: {0}", error);
-            _reporting?.SetStatusResource("Status.BitmapConversionFailed", error.Message);
+            _results?.Fault("Status.BitmapConversionFailed", error.Message);
         });
         _inputs = RetainedWorkflowOperation.CreateBatchProjected(BitmapConversion.GetRetirement,
             static () => { }, error => _reportedInputFailure = error, () => _cts?.Cancel(), InputMessages);
@@ -85,8 +87,9 @@ internal sealed class FilesBitmapExtraction : IAsyncDisposable
     }
 
     /// <summary>
-    ///     Starts a conversion unless one runs; its messages go to the pane's lasting status while it is the newest. The
-    ///     conversion takes the leases: they are released after it drains, or at once when it is refused.
+    ///     Starts a conversion unless one runs; its progress goes to the pane's lasting status while it is the newest,
+    ///     and each file's outcome to the Extract's results. The conversion takes the leases: they are released after
+    ///     it drains, or at once when it is refused.
     /// </summary>
     /// <param name="export">The planned conversion.</param>
     /// <param name="leases">The leases of every file of the conversion, held by the caller until now.</param>
@@ -95,25 +98,27 @@ internal sealed class FilesBitmapExtraction : IAsyncDisposable
     ///     Whether the source the conversion was planned for is still the one the page shows. It is asked as the
     ///     conversion starts: one that starts after another source was opened runs without the page's bar and text.
     /// </param>
+    /// <param name="results">The Extract's results, which each file and a failure of the conversion go to.</param>
     /// <returns>Completion after the conversion and its presentation settle.</returns>
     internal async Task RunAsync(FilesBitmapExport export, BrowseLeaseSet leases,
-        ScopedWindowWorkflowServices paneStatus, Func<bool> shown)
+        ScopedWindowWorkflowServices paneStatus, Func<bool> shown, FilesExtractionResults results)
     {
         ArgumentNullException.ThrowIfNull(export);
         ArgumentNullException.ThrowIfNull(leases);
         ArgumentNullException.ThrowIfNull(paneStatus);
         ArgumentNullException.ThrowIfNull(shown);
+        ArgumentNullException.ThrowIfNull(results);
         var started = false;
         if (!_disposed && !_operation.IsBusy)
         {
             var revision = ++_revision;
             var status = paneStatus.WithStatusAuthority(() => !_disposed && revision == _revision,
                 token: CancellationToken.None);
-            _reporting = status;
+            _results = results;
             await _operation.RunAsync(() =>
             {
                 started = true;
-                return ConvertAsync(export, leases, status, revision, shown);
+                return ConvertAsync(export, leases, status, revision, shown, results);
             });
         }
 
@@ -224,14 +229,15 @@ internal sealed class FilesBitmapExtraction : IAsyncDisposable
     /// <param name="status">This conversion's status authority.</param>
     /// <param name="revision">This conversion's admission.</param>
     /// <param name="shown">Whether its source is still the one the page shows.</param>
+    /// <param name="results">The Extract's results.</param>
     /// <returns>Completion after the outputs and the presentation settle.</returns>
     private async Task ConvertAsync(FilesBitmapExport export, BrowseLeaseSet leases,
-        ScopedWindowWorkflowServices status, long revision, Func<bool> shown)
+        ScopedWindowWorkflowServices status, long revision, Func<bool> shown, FilesExtractionResults results)
     {
         var handedOver = false;
         try
         {
-            await RunHeldAsync(export, leases, status, revision, shown, () => handedOver = true);
+            await RunHeldAsync(export, leases, status, revision, shown, results, () => handedOver = true);
         }
         finally
         {
@@ -248,12 +254,14 @@ internal sealed class FilesBitmapExtraction : IAsyncDisposable
     /// <param name="status">This conversion's status authority.</param>
     /// <param name="revision">This conversion's admission.</param>
     /// <param name="shown">Whether its source is still the one the page shows; asked once, as the files start.</param>
+    /// <param name="results">The Extract's results, which each file goes to as it ends.</param>
     /// <param name="handedOver">Called when the input owner has taken the leases.</param>
     /// <returns>Completion after the outputs and the presentation settle.</returns>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope",
         Justification = "MediaInputLease.Own takes the lease set; the retained operation releases it after the action drains.")]
     private async Task RunHeldAsync(FilesBitmapExport export, BrowseLeaseSet leases,
-        ScopedWindowWorkflowServices status, long revision, Func<bool> shown, Action handedOver)
+        ScopedWindowWorkflowServices status, long revision, Func<bool> shown, FilesExtractionResults results,
+        Action handedOver)
     {
         await _inputs.RetryRetainedInputsAsync();
         if (_disposed || _jobStatus is not { } jobStatus)
@@ -266,10 +274,8 @@ internal sealed class FilesBitmapExtraction : IAsyncDisposable
         var total = export.Files.Count;
         var workerStarted = false;
         var processed = 0;
-        var failures = 0;
         var written = 0;
         long nativeRevision = 0;
-        var stopwatch = new Stopwatch();
         Exception? operationFailure = null;
         List<Exception> presentationFailures = [];
         _reportedInputFailure = null;
@@ -291,7 +297,6 @@ internal sealed class FilesBitmapExtraction : IAsyncDisposable
             // progress still follow it, the page does not.
             _presented = shown() ? revision : null;
             using var scope = status.BeginProgressResource("BitmapBrowser.Converting");
-            stopwatch.Start();
             try
             {
                 _cts = cts;
@@ -320,15 +325,18 @@ internal sealed class FilesBitmapExtraction : IAsyncDisposable
                     completed: item =>
                     {
                         var done = Interlocked.Increment(ref processed);
+                        // The requests are in the files' order.
+                        var path = export.Files[item.Index].Path;
                         if (item.Result.Success)
                         {
                             Interlocked.Increment(ref written);
+                            results.Written(path);
                         }
                         else
                         {
-                            Interlocked.Increment(ref failures);
                             Trace.TraceError("Bitmap conversion failed for {0}: {1}", item.Input.Source.DisplayName,
                                 item.Result.ErrorMessage);
+                            results.Failed(path, item.Result.ErrorMessage);
                         }
 
                         scope.Report(done, total);
@@ -374,12 +382,9 @@ internal sealed class FilesBitmapExtraction : IAsyncDisposable
                     inputFailure);
         }
 
-        stopwatch.Stop();
+        // The Extract's one summary, of every part, follows its last part (FilesExtractionRun).
         ShowOutcome(jobStatus, nativeRevision, revision, new BitmapTally(total, processed, written), token,
             operationFailure, presentationFailures);
-        status.SetStatusResource(
-            token.IsCancellationRequested ? "Status.BitmapConversionCancelled" : "Status.BitmapConversionCompleted",
-            processed, failures, stopwatch.Elapsed.TotalSeconds);
     }
 
     /// <summary>

@@ -12,8 +12,9 @@
     The Extraction settings rail page of Explore > Assets, in BMT's shape (AssetBrowserTab.xaml:739-853). Extract writes
     every checked file as it is; each section's Convert box (off) converts its kind instead, in the format chosen
     beneath it, with that kind's options enabled by it, as BMT binds them. A section shows only while its kind is
-    checked, and every section shows while Recursively extract archives is on (FilesExtractionSettings). The progress
-    and the commands stay under the scrolling settings.
+    checked, and every section shows while Recursively extract archives is on (FilesExtractionSettings). The
+    Extraction results follow the output folder, as in BMT. The progress and the commands stay under the scrolling
+    settings.
   -->
   <Grid>
     <Grid.RowDefinitions>
@@ -117,6 +118,27 @@
           </StackPanel>
         </Expander>
         <operations:OutputFolderControl x:Name="OutputFolder" />
+        <!--
+          BMT's Extraction results (AssetBrowserTab.xaml:827): one row per file of the last Extract, its path beside
+          "Extracted" or why it failed (FilesExtractionResultsTable). It shows from the first row.
+        -->
+        <ListView x:Name="ExtractionResults" Height="200" SelectionMode="None" Visibility="Collapsed"
+                  AutomationProperties.AutomationId="Files.Extraction.Results"
+                  loc:LiveText.Keys="AutomationProperties.Name=Files.Extraction.Results">
+          <ListView.ItemTemplate>
+            <DataTemplate x:DataType="loc:FilesExtractionRow">
+              <Grid Padding="2" ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="2*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{x:Bind Path}" TextTrimming="CharacterEllipsis"
+                           ToolTipService.ToolTip="{x:Bind Path}" />
+                <TextBlock Grid.Column="1" Text="{x:Bind Detail}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+              </Grid>
+            </DataTemplate>
+          </ListView.ItemTemplate>
+        </ListView>
       </StackPanel>
     </ScrollViewer>
     <!-- The progress and the result stay beside the commands: inside the scrolling settings they would be out of view. -->

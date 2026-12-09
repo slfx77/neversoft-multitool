@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Browse;
 using NeversoftMultitool.Core.Formats.Texture;
+using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Workflows;
@@ -19,10 +20,11 @@ namespace NeversoftMultitool;
 /// <summary>
 ///     The Textures view's export, run for the checked texture files (<see cref="FilesExtractionRules.Split" />):
 ///     the same requests to the same parallel texture batch (at most four files at once), the same check that no two
-///     image outputs share a name, the window progress, the inline bar with its terminal percentage and the same status
-///     texts. An accepted export holds the leases of its files until its workers drain, so it finishes after Explore
-///     replaces the source; a marked texture input whose cleanup failed is retired before those leases are released, as
-///     the Textures view retired it before its source lease.
+///     image outputs share a name, the window progress and the inline bar with its terminal percentage. Each file's
+///     outcome goes to the Extract's results (<see cref="FilesExtractionResults" />), which end the Extract with one
+///     summary for all its parts. An accepted export holds the leases of its files until its workers drain, so it
+///     finishes after Explore replaces the source; a marked texture input whose cleanup failed is retired before those
+///     leases are released, as the Textures view retired it before its source lease.
 /// </summary>
 /// <remarks>Use on the UI thread. One export runs at a time.</remarks>
 internal sealed class FilesTextureExtraction : IAsyncDisposable
@@ -47,6 +49,7 @@ internal sealed class FilesTextureExtraction : IAsyncDisposable
     private long? _presented;
     private Exception? _reportedInputFailure;
     private ScopedWindowWorkflowServices? _reporting;
+    private FilesExtractionResults? _results;
     private long _revision;
 
     /// <summary>Connects the page's progress bar and status text; nothing runs until <see cref="RunAsync" />.</summary>
@@ -60,7 +63,7 @@ internal sealed class FilesTextureExtraction : IAsyncDisposable
         _operation = new ExclusiveWorkflowOperation(changed, changed, error =>
         {
             Trace.TraceError("Texture extraction failed: {0}", error);
-            _reporting?.SetStatusResource("Status.TextureExtractionFailed", error.Message);
+            _results?.Fault("Status.TextureExtractionFailed", error.Message);
         });
         _inputs = RetainedWorkflowOperation.CreateBatchProjected(TextureSourceDecoding.GetInputRetirement,
             static () => { }, error => _reportedInputFailure = error, static () => { }, InputMessages);
@@ -80,14 +83,20 @@ internal sealed class FilesTextureExtraction : IAsyncDisposable
         }
     }
 
-    /// <summary>Starts an export unless one runs; its messages go to the pane's lasting status while it is the newest.</summary>
+    /// <summary>
+    ///     Starts an export unless one runs; its progress goes to the pane's lasting status while it is the newest, and
+    ///     each file's outcome to the Extract's results.
+    /// </summary>
     /// <param name="export">The planned export.</param>
     /// <param name="paneStatus">The pane's first status, which outlives the source.</param>
+    /// <param name="results">The Extract's results, which each file and a failure of the whole export go to.</param>
     /// <returns>Completion after the export and its presentation settle.</returns>
-    internal Task RunAsync(FilesTextureExport export, ScopedWindowWorkflowServices paneStatus)
+    internal Task RunAsync(FilesTextureExport export, ScopedWindowWorkflowServices paneStatus,
+        FilesExtractionResults results)
     {
         ArgumentNullException.ThrowIfNull(export);
         ArgumentNullException.ThrowIfNull(paneStatus);
+        ArgumentNullException.ThrowIfNull(results);
         if (_disposed || _operation.IsBusy)
         {
             return Task.CompletedTask;
@@ -97,7 +106,8 @@ internal sealed class FilesTextureExtraction : IAsyncDisposable
         var status = paneStatus.WithStatusAuthority(() => !_disposed && revision == _revision,
             token: CancellationToken.None);
         _reporting = status;
-        return _operation.RunAsync(() => ExtractAsync(export, status, revision));
+        _results = results;
+        return _operation.RunAsync(() => ExtractAsync(export, status, revision, results));
     }
 
     /// <summary>Asks the running export to stop; its workers drain and its outputs so far remain.</summary>
@@ -225,15 +235,17 @@ internal sealed class FilesTextureExtraction : IAsyncDisposable
 
     /// <summary>
     ///     Holds the files' leases, checks the image names, runs the batch and shows its outcome, as the Textures view's
-    ///     ExtractAsync did for its captured rows.
+    ///     ExtractAsync did for its captured rows, and reports each file as it ends.
     /// </summary>
     /// <param name="export">The planned export.</param>
     /// <param name="status">This export's status authority.</param>
     /// <param name="revision">This export's admission.</param>
+    /// <param name="results">The Extract's results.</param>
     /// <returns>Completion after the outputs and the presentation settle.</returns>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope",
         Justification = "MediaInputLease.Own takes the lease set; the retained operation releases it after the action drains.")]
-    private async Task ExtractAsync(FilesTextureExport export, ScopedWindowWorkflowServices status, long revision)
+    private async Task ExtractAsync(FilesTextureExport export, ScopedWindowWorkflowServices status, long revision,
+        FilesExtractionResults results)
     {
         await _inputs.RetryRetainedInputsAsync();
         if (_disposed || _jobStatus is not { } jobStatus)
@@ -245,10 +257,7 @@ internal sealed class FilesTextureExtraction : IAsyncDisposable
         var token = cts.Token;
         var held = false;
         var workerStarted = false;
-        var processed = 0;
-        var failures = 0;
         long nativeRevision = 0;
-        var stopwatch = new Stopwatch();
         IReadOnlyList<SequentialOperationItemResult<TextureExtractionRequest, TextureExtractionAttempt>> completed = [];
         Exception? operationFailure = null;
         List<Exception> presentationFailures = [];
@@ -269,15 +278,14 @@ internal sealed class FilesTextureExtraction : IAsyncDisposable
 
             if (export.ImageOutputsOverlap())
             {
-                status.SetStatusResource("Files.Extract.CheckedNamesOverlap");
-                ShowMessage("Files.Extract.CheckedNamesOverlap");
+                // Refused before any worker starts: each texture file says why in the Extract's results.
+                results.Refused(export.Files, "Files.Extract.CheckedNamesOverlap");
                 return;
             }
 
             workerStarted = true;
             _presented = revision;
             using var scope = status.BeginProgressResource("Progress.TextureExtracting");
-            stopwatch.Start();
             try
             {
                 _cts = cts;
@@ -310,6 +318,8 @@ internal sealed class FilesTextureExtraction : IAsyncDisposable
                             Trace.TraceError("Texture export failed for {0}: {1}", item.Input.RelativePath,
                                 itemFailure);
                         }
+
+                        Report(results, export.Files[item.Index].Path, item.Result);
                     },
                     progress: count =>
                     {
@@ -321,8 +331,6 @@ internal sealed class FilesTextureExtraction : IAsyncDisposable
                         ParallelOperationResult<TextureExtractionRequest, TextureExtractionAttempt>>(
                         TextureExtractionOperations.ParallelBatchId, request, token);
                 completed = result.Results;
-                processed = result.ProcessedCount;
-                failures = completed.Count(static item => !item.Result.Result.Success && !item.Result.Result.Skipped);
                 if (result.ExecutionFailure is { } executionFailure)
                 {
                     ExceptionDispatchInfo.Throw(executionFailure);
@@ -365,16 +373,31 @@ internal sealed class FilesTextureExtraction : IAsyncDisposable
                 : new AggregateException("Texture extraction and input cleanup failed.", operationFailure, inputFailure);
         }
 
+        // The Extract's one summary, of every part, follows its last part (FilesExtractionRun).
         ShowOutcome(jobStatus, nativeRevision, revision, completed, token, operationFailure, presentationFailures);
-        stopwatch.Stop();
-        if (token.IsCancellationRequested)
+    }
+
+    /// <summary>
+    ///     Reports one texture file as it ends: written, or failed with its reason. A file the exporter skipped (it
+    ///     holds no texture, or its outputs were already there and are kept) wrote nothing, so it fails, as BMT fails a
+    ///     converter without output and an existing destination.
+    /// </summary>
+    /// <param name="results">The Extract's results.</param>
+    /// <param name="path">The file's tree path.</param>
+    /// <param name="attempt">The file's outcome.</param>
+    private static void Report(FilesExtractionResults results, string path, TextureExtractionAttempt attempt)
+    {
+        if (attempt.Result.Skipped)
         {
-            status.SetStatusResource("Status.TextureExtractionCancelled");
+            results.Failed(path, DocumentText.Resource("Files.Extract.Skipped"));
+        }
+        else if (attempt.Result.Success)
+        {
+            results.Written(path);
         }
         else
         {
-            status.SetStatusResource("Status.TextureExtractionCompleted", processed, failures,
-                stopwatch.Elapsed.TotalSeconds);
+            results.Failed(path, attempt.Failure?.Message ?? attempt.Result.ErrorMessage);
         }
     }
 

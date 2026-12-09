@@ -49,22 +49,20 @@ public sealed class FilesTextTests
         "Files.Panel.Extraction",
         "Explore.Textures", "UI.CreateSubdirectories", "UI.IncludeDDS", "UI.IncludeMipAtlas", "UI.Extract", "UI.Cancel",
         "UI.ExpandAll.a3e586be", "UI.CollapseAll.25f7b372", "Progress.TextureExtracting",
-        "Status.TextureExtractionFailed", "Status.TextureExtractionCancelling", "Status.TextureExtractionCancelled",
-        "Status.TextureExtractionCompleted",
+        "Status.TextureExtractionFailed", "Status.TextureExtractionCancelling",
         // Step N2: checks, BMT's bottom strip, and Extract for the checked files.
         "UI.SelectAll", "UI.SelectNone", "Files.ExtractSelected", "Files.Extract.CheckedNamesOverlap",
         // Step N3b: the Bitmaps section, the bitmap conversion's progress and status, and Extract over both kinds.
         "Explore.Bitmaps", "Files.Extraction.Bitmaps.Help", "BitmapBrowser.Converting",
-        "Status.BitmapConversionFailed", "Status.BitmapConversionCompleted", "Status.BitmapConversionCancelled",
-        "Files.Extract.CheckedFilesHelp", "Files.Extract.NothingChecked", "Files.Extract.Failed",
+        "Status.BitmapConversionFailed", "Files.Extract.CheckedFilesHelp", "Files.Extract.NothingChecked",
+        "Files.Extract.Failed",
         "Files.Extract.Cancelled",
         // Step N4b: the video surface, the Video section with its ffmpeg notice, and the video conversion.
         "Explore.Video", "Files.Extraction.Video.FfmpegMissing.Title", "Files.Extraction.Video.FfmpegMissing.Message",
         "Files.Preview.Video.Zoom", "UI.ZoomToFit", "UI.ClickOnAnEntryToPreview", "VideoPreview.Metadata",
         "VideoBrowser.ValueUnknown", "VideoPreview.Error", "VideoPreview.PreparationFailed",
         "VideoPreview.FfmpegRequired", "VideoPreview.ConversionFailed", "VideoPreview.SourceRetirementFailed",
-        "Progress.VideoConverting", "Status.VideoConversionFailed", "Status.VideoConversionCanceled",
-        "Status.VideoConversionCompleted", "Files.Extract.NoVideos",
+        "Progress.VideoConverting", "Status.VideoConversionFailed", "Files.Extract.NoVideos",
         // Step N3c: extraction as BMT's (copies by default), the Archives section, Convert and format per section,
         // "Do not convert common formats", one short line per section, and the copy's progress and status.
         "Files.Extraction.Archives", "Files.Extraction.Archives.Recursive", "Files.Extraction.Archives.Help",
@@ -73,7 +71,19 @@ public sealed class FilesTextTests
         "Files.Extraction.KeepCommonFormats", "Files.Extraction.Textures.KeepCommonFormats.Help",
         "Files.Extraction.Bitmaps.KeepCommonFormats.Help", "Files.Extraction.Textures.Help",
         "Files.Extraction.Video.Help", "Progress.ExtractingFiles", "Status.FilesExtracted",
-        "Files.Extract.OutputsOverlap"
+        "Files.Extract.OutputsOverlap",
+        // N3c fix round 3: BMT's Extraction results, and the reasons a file the converters wrote nothing for gives.
+        "Files.Extraction.Results", "Files.Extract.Written", "Files.Extract.NoOutput", "Files.Extract.Skipped"
+    ];
+
+    /// <summary>
+    ///     The parts' own summaries, which an Extract no longer shows (it ends with one summary of every part,
+    ///     <see cref="FilesExtractionResults.Summary" />).
+    /// </summary>
+    private static readonly string[] RetiredPartSummaries =
+    [
+        "Status.TextureExtractionCancelled", "Status.TextureExtractionCompleted", "Status.BitmapConversionCompleted",
+        "Status.BitmapConversionCancelled", "Status.VideoConversionCanceled", "Status.VideoConversionCompleted"
     ];
 
     private static readonly IStringCatalog English = ExploreStrings.Create(CultureInfo.GetCultureInfo("en-US"));
@@ -176,12 +186,7 @@ public sealed class FilesTextTests
         Assert.Equal("Ps1: 3 items", English.Format("Files.Placeholder.Level", "Ps1", 3));
         Assert.Equal("bits.psx: Model", English.Format("Files.Placeholder.Item", "bits.psx", "Model"));
         Assert.Equal("Extract selected", English.GetString("Files.ExtractSelected"));
-        Assert.Equal("Processed 3 file(s), 1 failed, in 0.50s",
-            English.Format("Status.TextureExtractionCompleted", 3, 1, 0.5));
-        Assert.Equal("Processed 3 file(s), 1 failed, in 0.50s",
-            English.Format("Status.BitmapConversionCompleted", 3, 1, 0.5));
         Assert.Equal("Extraction failed: disk full", English.Format("Files.Extract.Failed", "disk full"));
-        Assert.Equal("Converted 2/3 files in 0.50s", English.Format("Status.VideoConversionCompleted", 2, 3, 0.5));
         Assert.Equal("320x240 | 0:42 | 1.2 MB", English.Format("VideoPreview.Metadata", "320x240", "0:42", "1.2 MB"));
         Assert.Equal("The checked items hold no files to extract.", English.GetString("Files.Extract.NothingChecked"));
         Assert.Equal("Extracted 3 file(s), 1 failed, in 0.50s", English.Format("Status.FilesExtracted", 3, 1, 0.5));
@@ -194,6 +199,25 @@ public sealed class FilesTextTests
             English.GetString("Files.Extract.CheckedNamesOverlap"));
         Assert.Equal(@"Two checked files would write C:\out\CD.WAD\same.bin.",
             English.Format("Files.Extract.OutputsOverlap", @"C:\out\CD.WAD\same.bin"));
+    }
+
+    /// <summary>
+    ///     The Extraction results read as BMT's ("Extraction results", "Extracted", "The converter produced no
+    ///     output."), a file the texture exporter skipped says why, and the parts' own summaries are gone from the
+    ///     catalog.
+    /// </summary>
+    [Fact]
+    public void ExtractionResultsReadAsBmtsAndThePartSummariesAreGone()
+    {
+        Assert.Equal("Extraction results", English.GetString("Files.Extraction.Results"));
+        Assert.Equal("Extracted", English.GetString("Files.Extract.Written"));
+        Assert.Equal("The converter produced no output.", English.GetString("Files.Extract.NoOutput"));
+        Assert.Equal("Nothing written: the file holds no texture, or its outputs already exist.",
+            English.GetString("Files.Extract.Skipped"));
+        foreach (var key in RetiredPartSummaries)
+        {
+            Assert.Equal(key, English.GetString(key));
+        }
     }
 
     /// <summary>
