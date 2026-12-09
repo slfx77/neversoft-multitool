@@ -186,8 +186,8 @@ public sealed class XaPlaybackPreparationTests
         if (scenario == "child")
         {
             return (XaStreamConversionFixture.Create("multichannel"),
-                XaStreamConversionFixture.Join(XaStreamConversionFixture.Audio(7, 1, 0x21),
-                    XaStreamConversionFixture.Audio(7, 4, 0)), 7);
+                XaStreamConversionFixture.Join(XaStreamConversionFixture.Audio(7, 0, 0x21),
+                    XaStreamConversionFixture.Audio(7, 1, 0)), 7);
         }
         Assert.Equal("zero", scenario);
         var first = XaStreamConversionFixture.Audio(0, 4, 0x43);

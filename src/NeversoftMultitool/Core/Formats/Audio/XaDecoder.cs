@@ -45,10 +45,12 @@ public static class XaDecoder
     /// <summary>
     ///     Channel-filtered variant: decodes only audio sectors whose sub-header
     ///     channel byte matches <paramref name="channelFilter" /> (null = all
-    ///     audio sectors, matching the unfiltered overload). Format comes from
-    ///     the first matching audio sector's coding byte. Returns null if the
-    ///     data is not sectored XA or no audio sector matches.
+    ///     audio sectors, matching the unfiltered overload). The samples are
+    ///     stereo when any matching sector is, with mono sectors on both sides
+    ///     (<see cref="XaChannelLayout" />). Returns null if the data is not
+    ///     sectored XA or no audio sector matches.
     /// </summary>
+    /// <exception cref="NotSupportedException">The matching sectors change sample rate.</exception>
     public static (short[] Samples, int SampleRate, int Channels)? DecodeToSamples(
         byte[] sectoredData, int? channelFilter)
     {
@@ -58,51 +60,38 @@ public static class XaDecoder
         }
 
         var sectorCount = sectoredData.Length / SectorSize;
-        byte? coding = null;
-        var isStereo = false;
-        double[,]? hist = null;
-        var pcmSamples = new List<short>();
-
+        XaChannelLayout? found = null;
         for (var s = 0; s < sectorCount; s++)
         {
             var sectorOffset = s * SectorSize;
-            if (!IsAudioSector(sectoredData, sectorOffset))
+            if (IsAudioSector(sectoredData, sectorOffset) &&
+                (!channelFilter.HasValue || sectoredData[sectorOffset + 1] == channelFilter.Value))
             {
-                continue;
-            }
-
-            if (channelFilter.HasValue && sectoredData[sectorOffset + 1] != channelFilter.Value)
-            {
-                continue;
-            }
-
-            if (coding == null)
-            {
-                coding = sectoredData[sectorOffset + 3];
-                isStereo = (coding.Value & 0x01) != 0;
-                hist = new double[isStereo ? 2 : 1, 2];
-            }
-
-            var audioStart = sectorOffset + SubheaderSize;
-            for (var g = 0; g < SoundGroupsPerSector; g++)
-            {
-                var groupOffset = audioStart + g * SoundGroupSize;
-                if (groupOffset + SoundGroupSize > sectoredData.Length)
-                {
-                    break;
-                }
-
-                DecodeSoundGroup(sectoredData, groupOffset, hist!, isStereo, pcmSamples);
+                var coding = sectoredData[sectorOffset + 3];
+                found = found?.Add(coding) ?? XaChannelLayout.First(coding);
             }
         }
 
-        if (coding == null)
+        if (found is not { } layout)
         {
             return null;
         }
 
-        var sampleRate = (coding.Value & 0x04) != 0 ? 18900 : 37800;
-        return (pcmSamples.ToArray(), sampleRate, isStereo ? 2 : 1);
+        layout.RequireSingleRate(channelFilter is { } channel ? $"XA channel {channel}" : "XA soundtrack");
+        var history = new double[2, 2];
+        var pcmSamples = new List<short>(checked((int)layout.Samples));
+        for (var s = 0; s < sectorCount; s++)
+        {
+            var sectorOffset = s * SectorSize;
+            if (IsAudioSector(sectoredData, sectorOffset) &&
+                (!channelFilter.HasValue || sectoredData[sectorOffset + 1] == channelFilter.Value))
+            {
+                DecodeChannelSector(sectoredData.AsSpan(sectorOffset, SectorSize), history, layout.IsStereo,
+                    pcmSamples, CancellationToken.None);
+            }
+        }
+
+        return (pcmSamples.ToArray(), layout.SampleRate, layout.Channels);
     }
 
     /// <summary>Converts completely captured physical XA through bounded sound groups and sectors.</summary>
@@ -200,9 +189,9 @@ public static class XaDecoder
     {
         var sectorCount = data.Length / SectorSize;
 
-        // Group sectors by channel and read per-channel coding info
-        var channelSectors = new Dictionary<int, List<int>>();
-        var channelCoding = new Dictionary<int, byte>();
+        // Group sectors by channel and count each channel's codings
+        var channelSectors = new Dictionary<byte, List<int>>();
+        var channelLayouts = new Dictionary<byte, XaChannelLayout>();
 
         for (var s = 0; s < sectorCount; s++)
         {
@@ -215,13 +204,17 @@ public static class XaDecoder
             var channel = data[offset + 1];
             var coding = data[offset + 3];
 
-            if (!channelSectors.ContainsKey(channel))
+            if (!channelSectors.TryGetValue(channel, out var sectors))
             {
-                channelSectors[channel] = [];
-                channelCoding[channel] = coding;
+                channelSectors[channel] = sectors = [];
+                channelLayouts[channel] = XaChannelLayout.First(coding);
+            }
+            else
+            {
+                channelLayouts[channel] = channelLayouts[channel].Add(coding);
             }
 
-            channelSectors[channel].Add(offset);
+            sectors.Add(offset);
         }
 
         var channels = channelSectors.Keys.OrderBy(k => k).ToList();
@@ -236,33 +229,20 @@ public static class XaDecoder
 
         foreach (var ch in channels)
         {
-            var coding = channelCoding[ch];
-            var isStereo = (coding & 0x01) != 0;
-            var sampleRate = (coding & 0x04) != 0 ? 18900 : 37800;
-            var outputChannels = isStereo ? 2 : 1;
-
-            var pcmSamples = new List<short>();
-            var hist = new double[isStereo ? 2 : 1, 2]; // [channel, 0=prev1/1=prev2]
+            var layout = channelLayouts[ch];
+            layout.RequireSingleRate($"XA channel {ch}");
+            var pcmSamples = new List<short>(checked((int)layout.Samples));
+            var hist = new double[2, 2]; // [channel, 0=prev1/1=prev2]
 
             foreach (var sectorOffset in channelSectors[ch])
             {
-                var audioStart = sectorOffset + SubheaderSize;
-
-                for (var g = 0; g < SoundGroupsPerSector; g++)
-                {
-                    var groupOffset = audioStart + g * SoundGroupSize;
-                    if (groupOffset + SoundGroupSize > data.Length)
-                    {
-                        break;
-                    }
-
-                    DecodeSoundGroup(data, groupOffset, hist, isStereo, pcmSamples);
-                }
+                DecodeChannelSector(data.AsSpan(sectorOffset, SectorSize), hist, layout.IsStereo, pcmSamples,
+                    CancellationToken.None);
             }
 
             var fileName = multiChannel ? $"ch{ch:D2}.wav" : $"{stem}.wav";
             var wavPath = Path.Combine(outPath, fileName);
-            WavWriter.WritePcm16(wavPath, sampleRate, outputChannels, pcmSamples.ToArray());
+            WavWriter.WritePcm16(wavPath, layout.SampleRate, layout.Channels, pcmSamples.ToArray());
             filesWritten++;
         }
 
@@ -294,8 +274,11 @@ public static class XaDecoder
 
     /// <summary>Decodes one normalized XA audio sector, retaining the caller's per-channel ADPCM history.</summary>
     /// <param name="sector">A complete borrowed 2336-byte sector, including its subheader.</param>
-    /// <param name="history">The same one- or two-channel, two-value history matrix across successive matching sectors.</param>
-    /// <param name="isStereo">The channel layout selected from this XA channel's first sector.</param>
+    /// <param name="history">
+    ///     The same two-value history matrix across successive matching sectors, with a row per channel; mono
+    ///     decoding uses the first row, so a two-row matrix serves a channel that switches between the codings.
+    /// </param>
+    /// <param name="isStereo">The sector's channel layout.</param>
     /// <param name="output">The reusable sample buffer to append to; the caller clears it after each output write.</param>
     /// <param name="cancellationToken">Cancels between sound groups; interrupted history and samples must be discarded.</param>
     /// <exception cref="ArgumentException">The sector or history dimensions cannot supply the existing decoder.</exception>
@@ -310,7 +293,8 @@ public static class XaDecoder
             throw new ArgumentException("XA decoding requires a complete normalized sector.", nameof(sector));
         }
 
-        if (history.GetLength(0) != (isStereo ? 2 : 1) || history.GetLength(1) != 2)
+        if (history.GetLength(0) is not (1 or 2) || history.GetLength(0) < (isStereo ? 2 : 1) ||
+            history.GetLength(1) != 2)
         {
             throw new ArgumentException("XA history does not match the selected channel layout.", nameof(history));
         }
@@ -322,6 +306,53 @@ public static class XaDecoder
         }
 
         cancellationToken.ThrowIfCancellationRequested();
+    }
+
+    /// <summary>
+    ///     Decodes one sector of a channel with the sector's own coding (<see cref="XaChannelLayout" />): a mono sector
+    ///     of a channel that plays as stereo goes to both sides.
+    /// </summary>
+    /// <param name="sector">A complete borrowed 2336-byte sector, including its subheader.</param>
+    /// <param name="history">The channel's two-row history, kept across its sectors.</param>
+    /// <param name="channelStereo">Whether the channel plays as stereo.</param>
+    /// <param name="output">The reusable sample buffer to append to.</param>
+    /// <param name="cancellationToken">Cancels between sound groups.</param>
+    /// <exception cref="ArgumentException">The sector is incomplete, or stereo in a mono channel.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation interrupts the sector.</exception>
+    internal static void DecodeChannelSector(ReadOnlySpan<byte> sector, double[,] history, bool channelStereo,
+        List<short> output, CancellationToken cancellationToken)
+    {
+        if (sector.Length != SectorSize)
+        {
+            throw new ArgumentException("XA decoding requires a complete normalized sector.", nameof(sector));
+        }
+
+        var stereo = XaChannelLayout.IsStereoCoding(sector[3]);
+        if (stereo && !channelStereo)
+        {
+            throw new ArgumentException("A stereo XA sector cannot play in a mono channel.", nameof(sector));
+        }
+
+        var start = output.Count;
+        DecodeSector(sector, history, stereo, output, cancellationToken);
+        if (stereo || !channelStereo)
+        {
+            return;
+        }
+
+        // Spread the mono samples over both sides, from the end so nothing is read after it is overwritten.
+        var count = output.Count - start;
+        for (var index = 0; index < count; index++)
+        {
+            output.Add(0);
+        }
+
+        for (var index = count - 1; index >= 0; index--)
+        {
+            var sample = output[start + index];
+            output[start + 2 * index + 1] = sample;
+            output[start + 2 * index] = sample;
+        }
     }
 
     /// <summary>
