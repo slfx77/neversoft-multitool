@@ -174,6 +174,21 @@ internal sealed class PsxOrderingBias
     /// <returns>The two values, or null for one not proven.</returns>
     internal static (short? First, short? Second) ReadStartGlobals(TrgFile trigger)
     {
+        return StartNodeNames(trigger) is { } startNames
+            ? (ReadGlobal(trigger, startNames, SetFirst), ReadGlobal(trigger, startNames, SetSecond))
+            : (null, null);
+    }
+
+    /// <summary>
+    ///     The RESTART nodes the level starts at: those the AUTOEXEC nodes name in the prefix of commands that only
+    ///     record their arguments and advance (0x8C or 0xB0), each name matching exactly one RESTART node. The ordering
+    ///     globals and the sky's layer set share this proof.
+    /// </summary>
+    /// <param name="trigger">The level's trigger script.</param>
+    /// <returns>The start node names, empty when no AUTOEXEC names one; null when the start is not proven.</returns>
+    internal static IReadOnlySet<string>? StartNodeNames(TrgFile trigger)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
         var startups = trigger.Nodes.Where(node => node.TypeId == TrgNodeMetadata.TypeAutoexec).ToArray();
         var startNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var startup in startups)
@@ -181,14 +196,14 @@ internal sealed class PsxOrderingBias
             if (startup.Commands is null) continue;
             var prefix = startup.Commands.TakeWhile(AdvancesToNextCommand).ToArray();
             if (startup.Commands.Skip(prefix.Length).Any(command => command.Opcode is 0x8C or 0xB0))
-                return (null, null);
+                return null;
             foreach (var command in prefix.Where(command => command.Opcode is 0x8C or 0xB0))
                 startNames.Add((string)command.Args![0]);
         }
-        if (startNames.Any(name => trigger.Nodes.Count(node => node.TypeId == TrgNodeMetadata.TypeRestart &&
-                string.Equals(node.Name, name, StringComparison.OrdinalIgnoreCase)) != 1))
-            return (null, null);
-        return (ReadGlobal(trigger, startNames, SetFirst), ReadGlobal(trigger, startNames, SetSecond));
+        return startNames.Any(name => trigger.Nodes.Count(node => node.TypeId == TrgNodeMetadata.TypeRestart &&
+            string.Equals(node.Name, name, StringComparison.OrdinalIgnoreCase)) != 1)
+            ? null
+            : startNames;
     }
 
     /// <summary>A proven value is known; a global no command sets is named by its carry rule; any other is not proven.</summary>
@@ -217,7 +232,7 @@ internal sealed class PsxOrderingBias
         _ => false
     };
 
-    private static short? ReadGlobal(TrgFile trigger, HashSet<string> startNames, int opcode)
+    private static short? ReadGlobal(TrgFile trigger, IReadOnlySet<string> startNames, int opcode)
     {
         if (startNames.Count == 0) return null;
         short? value = null;
