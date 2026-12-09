@@ -20,7 +20,10 @@ internal static class FilesPreviewRouting
         return Select(node.Kind, node.Media);
     }
 
-    /// <summary>The surface for a kind and media, first match: folder, model or level, audio or video, picture, level without media, else contents.</summary>
+    /// <summary>
+    ///     The surface for a kind and media, first match: folder, model or level, video, picture, audio, level without
+    ///     media, else contents. A cart with pictures and music shows its pictures; its sounds play as its members.
+    /// </summary>
     /// <param name="kind">The node kind.</param>
     /// <param name="media">The node media.</param>
     /// <returns>The surface.</returns>
@@ -36,7 +39,7 @@ internal static class FilesPreviewRouting
             return FilesPreviewSurface.Model;
         }
 
-        if ((media & (BrowseMedia.Video | BrowseMedia.Audio)) != 0)
+        if ((media & BrowseMedia.Video) != 0)
         {
             return FilesPreviewSurface.Media;
         }
@@ -44,6 +47,11 @@ internal static class FilesPreviewRouting
         if ((media & (BrowseMedia.Texture | BrowseMedia.Bitmap)) != 0)
         {
             return FilesPreviewSurface.Image;
+        }
+
+        if ((media & BrowseMedia.Audio) != 0)
+        {
+            return FilesPreviewSurface.Audio;
         }
 
         return kind is BrowseNodeKind.Archive or BrowseNodeKind.Container
@@ -57,7 +65,7 @@ internal static class FilesPreviewRouting
     ///     model and a texture file, shows its first texture and not its bytes.
     /// </summary>
     /// <param name="node">The selected node.</param>
-    /// <param name="isAvailable">Whether a surface can show the node; asked for Model, Media and Image only.</param>
+    /// <param name="isAvailable">Whether a surface can show the node; asked for Model, Media, Image and Audio only.</param>
     /// <returns>The first available surface, or Placeholder or Contents, which always are.</returns>
     /// <exception cref="ArgumentNullException">The node or the test is null.</exception>
     public static FilesPreviewSurface Select(BrowseNode node, Func<FilesPreviewSurface, bool> isAvailable)
@@ -69,7 +77,7 @@ internal static class FilesPreviewRouting
     /// <summary>The surface for a kind and media among the available ones; see the node overload.</summary>
     /// <param name="kind">The node kind.</param>
     /// <param name="media">The node media.</param>
-    /// <param name="isAvailable">Whether a surface can show the node; asked for Model, Media and Image only.</param>
+    /// <param name="isAvailable">Whether a surface can show the node; asked for Model, Media, Image and Audio only.</param>
     /// <returns>The first available surface, or Placeholder or Contents.</returns>
     /// <exception cref="ArgumentNullException">The test is null.</exception>
     public static FilesPreviewSurface Select(BrowseNodeKind kind, BrowseMedia media,
@@ -109,8 +117,9 @@ internal static class FilesPreviewRouting
     private static BrowseMedia MediaOf(FilesPreviewSurface surface) => surface switch
     {
         FilesPreviewSurface.Model => BrowseMedia.Model | BrowseMedia.Level,
-        FilesPreviewSurface.Media => BrowseMedia.Video | BrowseMedia.Audio,
+        FilesPreviewSurface.Media => BrowseMedia.Video,
         FilesPreviewSurface.Image => BrowseMedia.Texture | BrowseMedia.Bitmap,
+        FilesPreviewSurface.Audio => BrowseMedia.Audio,
         _ => ~BrowseMedia.None
     };
 }

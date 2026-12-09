@@ -14,10 +14,10 @@ namespace NeversoftMultitool;
 ///     The Files preview and Details: exactly one preview surface is visible, chosen by
 ///     <see cref="FilesPreviewRouting" /> among the placeholder, Contents (text and hex) and the media surfaces
 ///     registered with <see cref="AddSurface" />: the picture (<see cref="FilesImageSurface" />, step 5), the 3D view
-///     (<see cref="FilesModelSurface" />, step 7) and the player (steps 8 and 9). A node whose media surface is missing
-///     or cannot show it falls through to the next surface its media has, then to Contents; a surface that finds out
-///     only while showing a node hands it back (<see cref="Reroute" />). A file that has a media surface and Contents
-///     offers both (<see cref="FilesPreviewMode" />).
+///     (<see cref="FilesModelSurface" />, step 7), the video player and the audio player. A node whose media surface is
+///     missing or cannot show it falls through to the next surface its media has, then to Contents; a surface that
+///     finds out only while showing a node hands it back (<see cref="Reroute" />). A file that has a media surface and
+///     Contents offers both (<see cref="FilesPreviewMode" />).
 /// </summary>
 /// <remarks>Use on the UI thread. Only the newest selection is prepared; a surface retires what it shows when hidden.</remarks>
 internal sealed class FilesPreviewHost : IAsyncDisposable
@@ -79,7 +79,7 @@ internal sealed class FilesPreviewHost : IAsyncDisposable
     ///     Registers a media surface for its route. This is where step 7 plugs in the 3D view and steps 8 and 9 the
     ///     player: a surface registered here is shown, retired and hidden by the host like the built-in ones.
     /// </summary>
-    /// <param name="surface">A surface for the Image, Model or Media route; one per route.</param>
+    /// <param name="surface">A surface for the Image, Model, Media or Audio route; one per route.</param>
     /// <exception cref="ArgumentNullException">The surface is null.</exception>
     /// <exception cref="ArgumentException">The route is not a media route, or a surface serves it already.</exception>
     /// <exception cref="ObjectDisposedException">The host was disposed.</exception>
@@ -88,9 +88,11 @@ internal sealed class FilesPreviewHost : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(surface);
         ObjectDisposedException.ThrowIf(_disposed, this);
         var kind = surface.Kind;
-        if (kind is not (FilesPreviewSurface.Image or FilesPreviewSurface.Model or FilesPreviewSurface.Media))
+        if (kind is not (FilesPreviewSurface.Image or FilesPreviewSurface.Model or FilesPreviewSurface.Media or
+            FilesPreviewSurface.Audio))
         {
-            throw new ArgumentException("A media surface serves the Image, Model or Media route.", nameof(surface));
+            throw new ArgumentException("A media surface serves the Image, Model, Media or Audio route.",
+                nameof(surface));
         }
 
         if (_media.ContainsKey(kind))

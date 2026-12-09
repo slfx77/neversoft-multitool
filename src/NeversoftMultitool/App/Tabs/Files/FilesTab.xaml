@@ -165,6 +165,8 @@
                                    AutomationProperties.AutomationId="Files.Preview.Model" />
           <local:FilesVideoSurface x:Name="FilesVideo" Grid.Row="0" Visibility="Collapsed"
                                    AutomationProperties.AutomationId="Files.Preview.Video" />
+          <local:FilesAudioSurface x:Name="FilesAudio" Grid.Row="0" Visibility="Collapsed"
+                                   AutomationProperties.AutomationId="Files.Preview.Audio" />
           <layout:ResponsiveSelectorBar x:Name="FilesPreviewModeBar" Grid.Row="1" Margin="4,4,4,0"
                                         Visibility="Collapsed"
                                         AutomationProperties.AutomationId="Files.Preview.Mode"
