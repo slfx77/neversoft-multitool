@@ -236,7 +236,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
                 // Keep the new source usable even if an old cancellation callback fails.
                 if (!_disposed && !_window.IsWindowClosing)
                 {
-                    _window.SetLocalizedStatus("Status.SourceCleanup", exception.Message);
+                    _window.SetLocalizedStatus("Status.SourceCleanup", Core.Browse.ExploreSourceFailure.Reason(exception));
                 }
             }
             source = null;
@@ -276,7 +276,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
         {
             if (!_disposed && !_window.IsWindowClosing)
             {
-                _window.SetLocalizedStatus("Status.SourceOpen", exception.Message);
+                Core.Browse.ExploreSourceFailure.Report(_window.SetLocalizedStatus, exception, path);
             }
             return null;
         }
@@ -473,7 +473,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
             {
                 // Diagnostics remain observable even after this route or source retires.
                 System.Diagnostics.Trace.TraceError("Explore.{0}: {1}", selected?.PaneId, exception);
-                status?.SetStatusResource("Status.ViewLoad", exception.Message);
+                status?.SetStatusResource("Status.ViewLoad", Core.Browse.ExploreSourceFailure.Reason(exception));
             }
         }
         finally
@@ -559,6 +559,6 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
     /// <param name="exception">The original picker, source-open or presentation failure.</param>
     private void ReportSourceFailure(Exception exception)
     {
-        if (!_disposed && !_window.IsWindowClosing) { _window.SetLocalizedStatus("Status.SourceOpen", exception.Message); }
+        if (!_disposed && !_window.IsWindowClosing) { Core.Browse.ExploreSourceFailure.Report(_window.SetLocalizedStatus, exception, null); }
     }
 }
