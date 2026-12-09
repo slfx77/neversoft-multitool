@@ -37,6 +37,8 @@ internal sealed class FilesExtractionSettings : IDisposable
     internal required Expander BitmapsSection { get; init; }
     internal required CheckBox ConvertBitmaps { get; init; }
     internal required CheckBox KeepCommonBitmaps { get; init; }
+    internal required Expander AudioSection { get; init; }
+    internal required CheckBox ConvertAudio { get; init; }
     internal required Expander VideoSection { get; init; }
     internal required CheckBox ConvertVideos { get; init; }
     internal required InfoBar FfmpegNotice { get; init; }
@@ -81,6 +83,7 @@ internal sealed class FilesExtractionSettings : IDisposable
         ArchivesSection.Visibility = Visible(archives);
         TexturesSection.Visibility = Visible(everything || (kinds & FilesExtractionKinds.Texture) != 0);
         BitmapsSection.Visibility = Visible(everything || (kinds & FilesExtractionKinds.Bitmap) != 0);
+        AudioSection.Visibility = Visible(everything || (kinds & FilesExtractionKinds.Audio) != 0);
         VideoSection.Visibility = Visible(everything || (kinds & FilesExtractionKinds.Video) != 0);
     }
 
@@ -88,7 +91,8 @@ internal sealed class FilesExtractionSettings : IDisposable
     /// <returns>The choices; Convert videos is off while ffmpeg is missing.</returns>
     internal FilesExtractionChoices Capture() => new(ConvertTextures.IsChecked == true,
         KeepCommonTextures.IsChecked == true, ConvertBitmaps.IsChecked == true, KeepCommonBitmaps.IsChecked == true,
-        ConvertVideos.IsEnabled && ConvertVideos.IsChecked == true, RecursiveArchives.IsChecked == true);
+        ConvertAudio.IsChecked == true, ConvertVideos.IsEnabled && ConvertVideos.IsChecked == true,
+        RecursiveArchives.IsChecked == true);
 
     /// <summary>The Textures section's options captured now; they apply only while Convert textures is on.</summary>
     /// <returns>The options.</returns>

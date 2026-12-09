@@ -21,8 +21,8 @@ public sealed class FilesExtractionRulesTests
 
     /// <summary>Every section converts and keeps common formats, as the boxes start.</summary>
     private static readonly FilesExtractionChoices ConvertKeeping = new(ConvertTextures: true,
-        KeepCommonTextures: true, ConvertBitmaps: true, KeepCommonBitmaps: true, ConvertVideos: true,
-        ArchiveContents: false);
+        KeepCommonTextures: true, ConvertBitmaps: true, KeepCommonBitmaps: true, ConvertAudio: true,
+        ConvertVideos: true, ArchiveContents: false);
 
     /// <summary>Every section converts and keeps nothing.</summary>
     private static readonly FilesExtractionChoices ConvertAll = ConvertKeeping with
@@ -53,6 +53,13 @@ public sealed class FilesExtractionRulesTests
 
         Assert.Equal(FilesExtractionKinds.Texture | FilesExtractionKinds.Bitmap, Kinds("bake.tif", BrowseMedia.Bitmap));
         Assert.Equal(FilesExtractionKinds.Video, Kinds("intro.sfd", BrowseMedia.Video));
+        Assert.Equal(FilesExtractionKinds.Audio, Kinds("COMPILED.XA", BrowseMedia.Audio));
+        Assert.Equal(FilesExtractionKinds.Texture | FilesExtractionKinds.Audio,
+            Kinds("game.gba", BrowseMedia.Texture | BrowseMedia.Audio, BrowseNodeKind.Archive));
+        var bank = Node("sfx.vab", BrowseMedia.Audio);
+        var sound = new BrowseNode("0", "sfx.vab/0", new BrowseClassification(BrowseNodeKind.Member, BrowseMedia.Audio,
+            false), null, bank, Of("sfx.vab/0"));
+        Assert.Equal(FilesExtractionKinds.Audio, FilesExtractionRules.KindsOf(sound));
         Assert.Equal(FilesExtractionKinds.Archive, Kinds("CD.WAD", BrowseMedia.None, BrowseNodeKind.Archive));
         Assert.Equal(FilesExtractionKinds.Texture, Kinds("game.gba", BrowseMedia.Texture, BrowseNodeKind.Archive));
         Assert.Equal(FilesExtractionKinds.None, Kinds("readme.txt", BrowseMedia.None));
@@ -183,6 +190,30 @@ public sealed class FilesExtractionRulesTests
         }
     }
 
+    /// <summary>
+    ///     Audio converts with Convert audio. A GBA cart, pictures and music, converts with the textures while they
+    ///     convert, else with the audio.
+    /// </summary>
+    [Fact]
+    public void AudioConvertsAndACartTakesOneRoute()
+    {
+        var xa = Node("COMPILED.XA", BrowseMedia.Audio);
+        Assert.Equal(FilesExtractionRoute.Audio, FilesExtractionRules.Route(xa, ConvertKeeping, default));
+        Assert.Equal(FilesExtractionRoute.Original,
+            FilesExtractionRules.Route(xa, ConvertKeeping with { ConvertAudio = false }, default));
+        Assert.Equal(FilesExtractionRoute.Original, FilesExtractionRules.Route(xa, Off, default));
+        var cart = Node("game.gba", BrowseMedia.Texture | BrowseMedia.Audio, BrowseNodeKind.Archive);
+        Assert.Equal(FilesExtractionRoute.Textures, FilesExtractionRules.Route(cart, ConvertKeeping, default));
+        Assert.Equal(FilesExtractionRoute.Audio,
+            FilesExtractionRules.Route(cart, ConvertKeeping with { ConvertTextures = false }, default));
+        Assert.Equal(FilesExtractionRoute.Original,
+            FilesExtractionRules.Route(cart, Off with { ConvertVideos = true, ConvertBitmaps = true }, default));
+        // A video's sound travels with it.
+        Assert.Equal(FilesExtractionRoute.Original,
+            FilesExtractionRules.Route(Node("intro.sfd", BrowseMedia.Video), Off with { ConvertAudio = true },
+                default));
+    }
+
     /// <summary>The split keeps tree order in each part; a container whose members are checked appears once.</summary>
     [Fact]
     public async Task SplitKeepsTreeOrderAndEachContainerOnce()
@@ -204,15 +235,17 @@ public sealed class FilesExtractionRulesTests
         var title = Node("title.tga", BrowseMedia.Bitmap, BrowseNodeKind.File, root);
         var intro = Node("intro.sfd", BrowseMedia.Video, BrowseNodeKind.File, root);
         var board = Node("board.ddm", BrowseMedia.Model, BrowseNodeKind.File, root);
-        root.SetChildren([title, logo, intro, bank, board]);
+        var music = Node("music.xa", BrowseMedia.Audio, BrowseNodeKind.File, root);
+        root.SetChildren([title, logo, intro, bank, board, music]);
         var checks = new FilesChecks(await folder.OpenFolderAsync(TestContext.Current.CancellationToken), root);
-        checks.Set([members[0], members[1], logo, title, intro, board], true);
+        checks.Set([members[0], members[1], logo, title, intro, board, music], true);
         var files = checks.CaptureFiles(false);
-        Assert.Equal([board, intro, bank, logo, title], files);
+        Assert.Equal([board, intro, bank, logo, music, title], files);
         var split = FilesExtractionRules.Split(files, ConvertAll, new Dictionary<BrowseNode, FilesFileFacts>());
         Assert.Equal([board], split.Originals);
         Assert.Equal([bank, logo], split.Textures);
         Assert.Equal([title], split.Bitmaps);
+        Assert.Equal([music], split.Audio);
         Assert.Equal([intro], split.Videos);
         var kept = FilesExtractionRules.Split(files, ConvertKeeping,
             new Dictionary<BrowseNode, FilesFileFacts>(ReferenceEqualityComparer.Instance) { [logo] = Regular });

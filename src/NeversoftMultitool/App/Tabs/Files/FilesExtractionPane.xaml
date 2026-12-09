@@ -92,6 +92,25 @@
                        loc:LiveText.Keys="Text=Files.Extraction.Bitmaps.Help" />
           </StackPanel>
         </Expander>
+        <!-- Audio converts to WAV as the Audio view converted it: a bank writes each sound, an XA file each channel. -->
+        <Expander x:Name="AudioSection" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                  IsExpanded="True" Visibility="Collapsed" AutomationProperties.AutomationId="Files.Extraction.Audio"
+                  loc:LiveText.Keys="Header=Explore.Audio;AutomationProperties.Name=Explore.Audio">
+          <StackPanel Spacing="6">
+            <CheckBox x:Name="ConvertAudio" MinWidth="0" IsChecked="False"
+                      AutomationProperties.AutomationId="Files.Extraction.Audio.Convert"
+                      loc:LiveText.Keys="Content=Files.Extraction.ConvertAudio" />
+            <ComboBox SelectedIndex="0" HorizontalAlignment="Stretch"
+                      IsEnabled="{Binding IsChecked, ElementName=ConvertAudio}"
+                      AutomationProperties.AutomationId="Files.Extraction.Audio.Format"
+                      loc:LiveText.Keys="Header=Files.Extraction.OutputFormat;AutomationProperties.Name=Files.Extraction.OutputFormat">
+              <ComboBoxItem loc:LiveText.Keys="Content=Files.Extraction.Format.Wav" />
+            </ComboBox>
+            <TextBlock Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                       AutomationProperties.AutomationId="Files.Extraction.Audio.Help"
+                       loc:LiveText.Keys="Text=Files.Extraction.Audio.Help" />
+          </StackPanel>
+        </Expander>
         <!--
           Converting a video needs ffmpeg. While it is missing, Convert videos is off and disabled, so videos are
           written as they are, and the Video view's notice stays open here (its text set from code: InfoBar's Title and

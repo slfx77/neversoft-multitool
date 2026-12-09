@@ -21,7 +21,10 @@ internal enum FilesExtractionKinds
     Video = 4,
 
     /// <summary>The Archives section: an archive that is not a texture file.</summary>
-    Archive = 8
+    Archive = 8,
+
+    /// <summary>The Audio section: audio files and the sounds of their banks.</summary>
+    Audio = 16
 }
 
 /// <summary>Where Extract sends one checked file.</summary>
@@ -37,7 +40,10 @@ internal enum FilesExtractionRoute
     Bitmaps,
 
     /// <summary>The video conversion converts it to MP4.</summary>
-    Videos
+    Videos,
+
+    /// <summary>The Audio view's conversion converts it to WAV.</summary>
+    Audio
 }
 
 /// <summary>The Extraction page's choices for one Extract; nothing is remembered between sessions, as in BMT.</summary>
@@ -45,13 +51,14 @@ internal enum FilesExtractionRoute
 /// <param name="KeepCommonTextures">The Textures section's "Do not convert common formats" (PNG, BMP).</param>
 /// <param name="ConvertBitmaps">Convert bitmaps.</param>
 /// <param name="KeepCommonBitmaps">The Bitmaps section's "Do not convert common formats" (GIF, JPEG, TIFF).</param>
+/// <param name="ConvertAudio">Convert audio.</param>
 /// <param name="ConvertVideos">Convert videos.</param>
 /// <param name="ArchiveContents">Recursively extract archives: archives are opened and written entry by entry.</param>
 internal sealed record FilesExtractionChoices(bool ConvertTextures, bool KeepCommonTextures, bool ConvertBitmaps,
-    bool KeepCommonBitmaps, bool ConvertVideos, bool ArchiveContents)
+    bool KeepCommonBitmaps, bool ConvertAudio, bool ConvertVideos, bool ArchiveContents)
 {
     /// <summary>The page as it opens: nothing converts, common formats are kept, archives are written whole.</summary>
-    internal static FilesExtractionChoices Default { get; } = new(false, true, false, true, false, false);
+    internal static FilesExtractionChoices Default { get; } = new(false, true, false, true, false, false, false);
 }
 
 /// <summary>What a header probe read from a file's own bytes (<see cref="FilesFileProbe" />).</summary>
@@ -66,16 +73,19 @@ internal readonly record struct FilesFileFacts(bool IsRegular, int TiffLevels);
 /// <param name="Originals">The files written as they are.</param>
 /// <param name="Textures">The files the texture exporters convert.</param>
 /// <param name="Bitmaps">The files the bitmap converter converts.</param>
+/// <param name="Audio">The files the audio conversion converts.</param>
 /// <param name="Videos">The files the video conversion converts.</param>
 internal sealed record FilesExtractionSplit(IReadOnlyList<BrowseNode> Originals, IReadOnlyList<BrowseNode> Textures,
-    IReadOnlyList<BrowseNode> Bitmaps, IReadOnlyList<BrowseNode> Videos);
+    IReadOnlyList<BrowseNode> Bitmaps, IReadOnlyList<BrowseNode> Audio, IReadOnlyList<BrowseNode> Videos);
 
 /// <summary>
 ///     What Extract does with each checked file, as BMT's Extraction page decides it: every file is written as it is
 ///     unless its section's Convert box is on. Each section keeps the converter route Files already had, so converted
 ///     names stay as they were: texture media (PNG and BMP included, the Dec 8 ruling) goes to the texture exporters,
-///     bitmap-only media to the bitmap converter, video to the video conversion. A TIFF with more than one stored image
-///     is a texture (a mip chain) and converts through the bitmap converter, which writes its levels as _mipN.png.
+///     bitmap-only media to the bitmap converter, video to the video conversion, audio to the Audio view's conversion.
+///     A TIFF with more than one stored image is a texture (a mip chain) and converts through the bitmap converter,
+///     which writes its levels as _mipN.png. A file takes one route: a GBA cart, which holds pictures and music,
+///     converts with the textures while Convert textures is on, else with the audio.
 /// </summary>
 /// <remarks>
 ///     "Do not convert common formats" keeps a regular PNG or BMP (Textures) and a regular GIF, JPEG or single-image
@@ -91,8 +101,8 @@ internal static class FilesExtractionRules
     /// <param name="node">Any node.</param>
     /// <returns>
     ///     Texture for a texture file or a texture member; Bitmap for a bitmap file, plus Texture for a TIFF (either
-    ///     may govern it until its levels are read); Video for a video file; Archive for an archive that is not a
-    ///     texture file; None for a folder, the root and every other file.
+    ///     may govern it until its levels are read); Video for a video file; Audio for an audio file or a bank's
+    ///     sound; Archive for an archive that is not a texture file; None for a folder, the root and every other file.
     /// </returns>
     /// <exception cref="ArgumentNullException">The node is null.</exception>
     internal static FilesExtractionKinds KindsOf(BrowseNode node)
@@ -100,7 +110,9 @@ internal static class FilesExtractionRules
         ArgumentNullException.ThrowIfNull(node);
         if (node.Kind == BrowseNodeKind.Member)
         {
-            return (node.Media & BrowseMedia.Texture) != 0 ? FilesExtractionKinds.Texture : FilesExtractionKinds.None;
+            var member = (node.Media & BrowseMedia.Texture) != 0 ? FilesExtractionKinds.Texture
+                : FilesExtractionKinds.None;
+            return (node.Media & BrowseMedia.Audio) != 0 ? member | FilesExtractionKinds.Audio : member;
         }
 
         var kinds = FilesExtractionKinds.None;
@@ -122,6 +134,11 @@ internal static class FilesExtractionRules
         if (FilesVideoFiles.IsVideoFile(node))
         {
             kinds |= FilesExtractionKinds.Video;
+        }
+
+        if (FilesAudioFiles.IsAudioFile(node))
+        {
+            kinds |= FilesExtractionKinds.Audio;
         }
 
         return kinds;
@@ -179,9 +196,10 @@ internal static class FilesExtractionRules
         ArgumentNullException.ThrowIfNull(choices);
         if (FilesTextureFiles.IsTextureFile(file))
         {
+            // A GBA cart is pictures and music: with its pictures not converted, Convert audio still converts it.
             return Converts(choices.ConvertTextures, choices.KeepCommonTextures, file, facts)
                 ? FilesExtractionRoute.Textures
-                : FilesExtractionRoute.Original;
+                : AudioRoute(file, choices);
         }
 
         if (FilesBitmapFiles.IsBitmapFile(file))
@@ -197,9 +215,12 @@ internal static class FilesExtractionRules
                 : FilesExtractionRoute.Original;
         }
 
-        return FilesVideoFiles.IsVideoFile(file) && choices.ConvertVideos
-            ? FilesExtractionRoute.Videos
-            : FilesExtractionRoute.Original;
+        if (FilesVideoFiles.IsVideoFile(file))
+        {
+            return choices.ConvertVideos ? FilesExtractionRoute.Videos : FilesExtractionRoute.Original;
+        }
+
+        return AudioRoute(file, choices);
     }
 
     /// <summary>Splits the captured files by route, keeping tree order in each list.</summary>
@@ -217,6 +238,7 @@ internal static class FilesExtractionRules
         List<BrowseNode> originals = [];
         List<BrowseNode> textures = [];
         List<BrowseNode> bitmaps = [];
+        List<BrowseNode> audio = [];
         List<BrowseNode> videos = [];
         foreach (var file in files)
         {
@@ -224,14 +246,23 @@ internal static class FilesExtractionRules
             {
                 FilesExtractionRoute.Textures => textures,
                 FilesExtractionRoute.Bitmaps => bitmaps,
+                FilesExtractionRoute.Audio => audio,
                 FilesExtractionRoute.Videos => videos,
                 _ => originals
             };
             list.Add(file);
         }
 
-        return new FilesExtractionSplit(originals, textures, bitmaps, videos);
+        return new FilesExtractionSplit(originals, textures, bitmaps, audio, videos);
     }
+
+    /// <summary>Where an audio file goes, and every file no other section converts.</summary>
+    /// <param name="file">The file.</param>
+    /// <param name="choices">The page's choices.</param>
+    /// <returns>Audio for an audio file while Convert audio is on, else Original.</returns>
+    private static FilesExtractionRoute AudioRoute(BrowseNode file, FilesExtractionChoices choices) =>
+        choices.ConvertAudio && FilesAudioFiles.IsAudioFile(file) ? FilesExtractionRoute.Audio
+            : FilesExtractionRoute.Original;
 
     /// <summary>Whether a section converts a file: Convert is on, unless it keeps the file as a regular one.</summary>
     /// <param name="convert">The section's Convert box.</param>

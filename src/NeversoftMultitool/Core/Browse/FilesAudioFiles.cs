@@ -58,4 +58,18 @@ internal static class FilesAudioFiles
         return (node.Media & BrowseMedia.Audio) != 0 &&
                node.Origin is SourceEntryOrigin or ArchiveEntryOrigin or MemberOrigin;
     }
+
+    /// <summary>
+    ///     Whether a node is an audio file an Extract can convert: audio media and bytes of its own, a loose file or an
+    ///     archive entry. A bank's sound is not: its bank is the file.
+    /// </summary>
+    /// <param name="node">Any node.</param>
+    /// <returns>True for an audio file.</returns>
+    /// <exception cref="ArgumentNullException">The node is null.</exception>
+    internal static bool IsAudioFile(BrowseNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return (node.Media & BrowseMedia.Audio) != 0 && node.Kind != BrowseNodeKind.Member &&
+               node.Origin is SourceEntryOrigin or ArchiveEntryOrigin;
+    }
 }
