@@ -16,9 +16,9 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     <para>
 ///         Surfaces show their stored texels and colours, since no build passes a character's region to the wibble or
 ///         pulse routine. A figure the game draws unlit stays unlit (<see cref="PsxCharacterSceneAdapter.DrawsUnlit" />).
-///         The limbs NMT rebuilds for the game's run-time ones, the spline tubes and the tips placed along them, are left
-///         out and named in the Not drawn list (owner, December 8, 2026); the authored parts, a clip-placed tip such as
-///         Scorpion's Hook01 among them, are drawn.
+///         The parts a spline boss's code builds every frame are drawn as it builds them (owner, December 8, 2026):
+///         Doctor Octopus's camera-facing tentacle ribbons and claws and Scorpion's tail, whose last ring rides his hook,
+///         an ordinary animated part. Scorpion's trail, drawn only while he attacks, is named in the Not drawn list.
 ///     </para>
 /// </remarks>
 internal static class PsxCharacterClipAdmission

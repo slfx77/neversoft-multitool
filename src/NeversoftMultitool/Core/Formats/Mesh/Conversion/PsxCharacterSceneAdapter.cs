@@ -153,7 +153,11 @@ internal static class PsxCharacterSceneAdapter
     ///     Whether the clips play, drawing the stored texels; otherwise the picture is still and a wibble shows its
     ///     clock-zero texels.
     /// </param>
-    /// <param name="omitted">The parts left out by name: the limbs NMT rebuilds for the game's run-time ones.</param>
+    /// <param name="omitted">
+    ///     The parts left out by name: what the game draws only at moments a clip cannot show, such as Scorpion's attack
+    ///     trail. Doctor Octopus's ribbons and claws and Scorpion's tail are drawn as the game builds them; the ribbon
+    ///     joints face the camera (<see cref="PsxSplineRibbonScene" />).
+    /// </param>
     internal static bool TryBuildScene(ModelDocument document, PsxNativeSource native, string identity, bool copyClips,
         bool clockRuns, bool unlit, [NotNullWhen(true)] out SharedModelDocument? scene,
         out IReadOnlyList<string> omitted, out string? reason, CancellationToken token)
@@ -164,8 +168,7 @@ internal static class PsxCharacterSceneAdapter
         omitted = leftOut;
         var resolved = document.Textures.Select(t => t.NativeChecksum).ToHashSet();
         // A lower level of detail is never drawn, and neither are the parts the writer left out: alternate parts that
-        // were not chosen, the spline controller boxes the game hides and, without a clip, the tip a clip places
-        // (Scorpion's Hook01). Their textures and effects are not asked for.
+        // were not chosen and the spline controller boxes the game hides. Their textures and effects are not asked for.
         var notDrawn = PsxCharacterUndrawnObjects.MeshesNotDrawn(native.File, native.UndrawnObjectIndices);
         for (var meshIndex = 0; meshIndex < native.File.Meshes.Count; meshIndex++)
         {
@@ -195,10 +198,6 @@ internal static class PsxCharacterSceneAdapter
         var gains = Enumerable.Repeat(1f, document.Materials.Count).ToArray();
         foreach (var part in meshSource.Primitives)
         {
-            if (part.NativeMetadata is [PsxGeneratedAppendageMetadata])
-            {
-                continue;
-            }
             if ((uint)part.MaterialIndex >= gains.Length)
             {
                 reason = "The character has an unresolved material index.";
@@ -245,19 +244,30 @@ internal static class PsxCharacterSceneAdapter
 
         var primitives = new List<ScenePrimitive>(meshSource.Primitives.Count);
         var blendedPrimitives = new List<ScenePrimitive>();
+        // The parts a spline boss's code builds every frame are drawn; their metadata says how.
+        var ribbons = new List<PsxSplineRibbonMetadata>();
+        var ribbonMaterials = new HashSet<int>();
         foreach (var part in meshSource.Primitives)
         {
             token.ThrowIfCancellationRequested();
-            if (part.NativeMetadata is [PsxGeneratedAppendageMetadata rebuilt])
+            var builtAtRunTime = false;
+            switch (part.NativeMetadata)
             {
-                if (!leftOut.Contains(rebuilt.NotDrawnName))
-                {
-                    leftOut.Add(rebuilt.NotDrawnName);
-                }
-                continue;
+                case [PsxSplineRibbonMetadata ribbon]:
+                    ribbons.Add(ribbon);
+                    ribbonMaterials.Add(part.MaterialIndex);
+                    builtAtRunTime = true;
+                    break;
+                case [PsxScorpionTailMetadata]:
+                    if (!leftOut.Contains(PsxScorpionTailMetadata.TrailNotDrawn))
+                    {
+                        leftOut.Add(PsxScorpionTailMetadata.TrailNotDrawn);
+                    }
+                    builtAtRunTime = true;
+                    break;
             }
             if (part.Topology != ModelPrimitiveTopology.Triangles || part.Skin is not { SkeletonIndex: 0 } skin ||
-                skin.Influences.Length != part.Vertices.Length || part.NativeMetadata.Count != 0 ||
+                skin.Influences.Length != part.Vertices.Length || (part.NativeMetadata.Count != 0 && !builtAtRunTime) ||
                 part.MorphTargets is { Count: > 0 } || (uint)part.MaterialIndex >= gains.Length)
             {
                 reason = "The character's indexed triangles require complete original material and skin bindings.";
@@ -297,8 +307,10 @@ internal static class PsxCharacterSceneAdapter
                 part.Indices, part.MaterialIndex, skinInfluences: DffSkinnedSceneAdapter.CopyInfluences(skin, token)));
         }
         primitives.AddRange(blendedPrimitives);
+        PsxSplineRibbonScene.DrawUnlit(materials, ribbonMaterials);
 
         var (nodes, skins, jointNodes, roots) = PsxV6SceneAdapter.CopyHierarchy(document, [0], token);
+        PsxSplineRibbonScene.FaceCamera(nodes, jointNodes[0], ribbons);
         var definitions = NeutralSceneCopy.Scenes(document).Select(s =>
             new SceneDefinition(s.Name, s.RootNodeIndices.Concat(roots)));
         var candidate = new SharedModelDocument("PSX", document.Name, definitions, nodes,
@@ -306,10 +318,20 @@ internal static class PsxCharacterSceneAdapter
             copyClips ? PsxV6SceneAdapter.CopyAnimations(document, jointNodes, token) : [], sourceIdentity: identity, skins: skins);
         // The stock native shader multiplies the sampled material (including HDR RGB)
         // by the bounded vertex color and the texture. Alpha is independent of this gain.
+        // Pose admission keeps the ribbon joints' facing for the presentation that turns them to the camera.
         if (gains.Any(static gain => gain > 1))
+        {
             _ = ScenePoseEvaluator.CreateRetainingSourceMaterials(candidate, token);
+        }
+        else if (ribbons.Count != 0)
+        {
+            SceneValidation.ValidatePose(candidate, token);
+        }
         else
+        {
             SceneValidation.Validate(candidate, token);
+        }
+
         scene = candidate;
         return true;
     }

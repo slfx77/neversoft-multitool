@@ -2517,6 +2517,74 @@ def _apply_axial_billboard_constraint(obj, mesh, billboard_meta):
     obj["neversoft_billboard_axis"] = list(axis)
 
 
+_LOCKED_BILLBOARD_AXES = {
+    (1.0, 0.0, 0.0): ('LOCK_X', 'TRACK_X'),
+    (0.0, 1.0, 0.0): ('LOCK_Y', 'TRACK_Y'),
+    (0.0, 0.0, 1.0): ('LOCK_Z', 'TRACK_Z'),
+    (-1.0, 0.0, 0.0): (None, 'TRACK_NEGATIVE_X'),
+    (0.0, -1.0, 0.0): (None, 'TRACK_NEGATIVE_Y'),
+    (0.0, 0.0, -1.0): (None, 'TRACK_NEGATIVE_Z'),
+}
+
+
+def _locked_billboard_axes(declaration, context):
+    """Map a declared bone-local lock axis and front onto Locked Track's own-axis enums.
+
+    The package writes such a bone in its own frame, so both are one of the bone's
+    axes; anything else is refused rather than approximated."""
+    def axis_key(values, name):
+        if not isinstance(values, list) or len(values) != 3:
+            raise RuntimeError(f"{context}: {name} must be three numbers")
+        key = tuple(float(value) for value in values)
+        if key not in _LOCKED_BILLBOARD_AXES:
+            raise RuntimeError(f"{context}: {name} {key} is not one of the bone's own axes")
+        return key
+
+    lock_axis = _LOCKED_BILLBOARD_AXES[axis_key(declaration.get("Axis"), "Axis")][0]
+    track_axis = _LOCKED_BILLBOARD_AXES[axis_key(declaration.get("Front"), "Front")][1]
+    if lock_axis is None:
+        raise RuntimeError(f"{context}: the lock axis must be a positive bone axis")
+    if lock_axis[-1] == track_axis[-1]:
+        raise RuntimeError(f"{context}: the front cannot lie along the lock axis")
+    return lock_axis, track_axis
+
+
+def _apply_node_locked_billboards(manifest, armatures):
+    """Turn bones that the source faces to the camera about one of their own axes.
+
+    Doctor Octopus's tentacle ribbon points (Spider-Man PS1: the ribbon draw
+    0x8002F828 turns each point's side toward the camera position every frame)
+    arrive as bones declaring NodeLockedBillboard. Each gets a Locked Track
+    constraint: the declared axis stays locked and the declared front aims at
+    the target. The target is the scene camera when the package or the scene
+    has one. Without a camera the constraint is left with no target and does
+    nothing: the facing baked into the bones' keys (front toward source +Z)
+    stays until a camera is assigned as the constraint's target."""
+    camera = bpy.context.scene.camera
+    for skeleton_index, skeleton in enumerate(manifest.get("Skeletons", [])):
+        if not (0 <= skeleton_index < len(armatures)):
+            continue
+        armature_obj, bone_names = armatures[skeleton_index]
+        if armature_obj is None:
+            continue
+        for bone_index, bone in enumerate(skeleton.get("Bones", [])):
+            declaration = bone.get("NodeLockedBillboard")
+            if declaration is None or not (0 <= bone_index < len(bone_names)):
+                continue
+            context = f"Bone '{bone_names[bone_index]}'"
+            if declaration.get("Aim") != "CameraPosition":
+                raise RuntimeError(f"{context}: only camera-position facing is declared by the package")
+            lock_axis, track_axis = _locked_billboard_axes(declaration, context)
+            pose_bone = armature_obj.pose.bones[bone_names[bone_index]]
+            constraint = pose_bone.constraints.new(type='LOCKED_TRACK')
+            constraint.name = "neversoft_node_locked_billboard"
+            constraint.lock_axis = lock_axis
+            constraint.track_axis = track_axis
+            if camera is not None:
+                constraint.target = camera
+            pose_bone["neversoft_node_locked_billboard"] = json.dumps(declaration, separators=(',', ':'))
+
+
 def _object_build_items(manifest):
     meshes = manifest.get("Meshes", [])
     items = []
@@ -3742,6 +3810,7 @@ def main():
         _make_animations(manifest, armatures, package, package_dir, joint_local_bindings)
     else:
         selection.animate(armatures, objects, _get_action_fcurve_container, _stash_actions, _configure_animation_timeline)
+    _apply_node_locked_billboards(manifest, armatures)
     park = next((m for m in manifest.get("NativeMetadata", []) if m.get("kind") == "thps3_ps2_level_composition"), None)
     is_dhj_course = any(m.get("kind") == "dhj_level_composition" for m in manifest.get("NativeMetadata", []))
     if park or manifest.get("FrameParkOnOpen") or manifest.get("SourceKind") == "NdsLevel" or is_dhj_course:

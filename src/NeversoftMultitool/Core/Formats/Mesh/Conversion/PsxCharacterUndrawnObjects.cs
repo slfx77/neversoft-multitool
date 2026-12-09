@@ -9,11 +9,11 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     emits the geometry and the adapter that checks what a picture needs cannot disagree.
 /// </summary>
 /// <remarks>
-///     Three sources make up the set: the alternate parts that were not chosen and the parts a game mask hides
-///     (<see cref="PsxVisibilityResolver" />), the boxes that only steer a spline appendage, which the game's own
-///     masks hide (Scorpion's tail parts 17 to 23, Doctor Octopus's tentacle parts), and, when no clip places it, the
-///     tip that sits on the end of such an appendage (Scorpion's Hook01, stored far below the feet and moved onto the
-///     tail by every clip). The tail and tentacles themselves are built at run time and are not in the file.
+///     Two sources make up the set: the alternate parts that were not chosen and the parts a game mask hides
+///     (<see cref="PsxVisibilityResolver" />), and the boxes that only steer a spline appendage, which the game's own
+///     masks hide (Scorpion's tail parts 17 to 23, Doctor Octopus's tentacle parts). The tail and the tentacles
+///     themselves are built every frame from those boxes (<see cref="PsxSplineAppendageWriter" />); Scorpion's hook,
+///     Hook01, is an ordinary animated part the tail's code only reads, and is drawn like the others.
 /// </remarks>
 internal static class PsxCharacterUndrawnObjects
 {
@@ -21,20 +21,15 @@ internal static class PsxCharacterUndrawnObjects
     /// <param name="file">The parsed character file.</param>
     /// <param name="chains">The spline controller chains discovered for the file.</param>
     /// <param name="hidden">The objects the visibility choices hide, or null for none.</param>
-    /// <param name="reconstruct">Whether the import rebuilds the spline appendages from a clip, which places the tip.</param>
     /// <returns>The object indices that are not drawn.</returns>
     internal static IReadOnlySet<int> Find(PsxMeshFile file, IReadOnlyList<PsxSplineControllerChain> chains,
-        IReadOnlySet<int>? hidden, bool reconstruct)
+        IReadOnlySet<int>? hidden)
     {
+        ArgumentNullException.ThrowIfNull(file);
         var undrawn = PsxSplineAppendageGeometry.BuildControllerObjectSet(chains);
         if (hidden is not null)
         {
             undrawn.UnionWith(hidden);
-        }
-
-        if (!reconstruct)
-        {
-            undrawn.UnionWith(PsxSplineAppendageGeometry.FindEmbeddedTipPlacements(file, chains).Keys);
         }
 
         return undrawn;

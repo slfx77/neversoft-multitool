@@ -27,6 +27,13 @@ internal static class PsxSkinnedGeometryWriter
     ///     <paramref name="wibbleSineGate" /> is the import's
     ///     <see cref="PsxEngineProfile.WibbleSineGate" />, which decides each
     ///     corner's wibble amplitudes; null keeps the stored bytes.
+    ///     With <paramref name="reconstructSplineAppendages" /> the parts a
+    ///     spline boss's code builds every frame from its controller boxes are
+    ///     added as the game builds them (<see cref="PsxSplineAppendageWriter" />):
+    ///     joints after the file's own bones and their geometry in primitives of
+    ///     its own. The caller then writes those joints' channels for every clip
+    ///     (<see cref="PsxSplineAppendagePoses" />); the placed level instances,
+    ///     which share one clip record, pass false.
     /// </summary>
     internal static void PopulatePsxSkinned(
         ModelDocument document,
@@ -47,9 +54,10 @@ internal static class PsxSkinnedGeometryWriter
         string combinedMeshName = "combined_mesh")
     {
         var skeletonIndex = document.Skeletons.Count;
-        document.Skeletons.Add(BuildPsxSkeleton(
+        var skeleton = BuildPsxSkeleton(
             psxFile, pshFile, flatSkeleton, flatBoneIndices,
-            skeletonName, rootTransform, boneNamePrefix));
+            skeletonName, rootTransform, boneNamePrefix);
+        document.Skeletons.Add(skeleton);
 
         var textureDims = new Dictionary<uint, (int Width, int Height)>();
         var materialCache = new Dictionary<(uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate), int>();
@@ -63,21 +71,13 @@ internal static class PsxSkinnedGeometryWriter
         var lodVariants = PsxGeometryHelpers.BuildPsxLodVariantSet(psxFile);
         splineChains ??= PsxSplineAppendageGeometry.FindControllerChains(psxFile);
         // The same set tells the still-picture adapter which parts' textures it need not ask for.
-        var undrawnObjects = PsxCharacterUndrawnObjects.Find(
-            psxFile, splineChains, hiddenObjectIndices, reconstructSplineAppendages);
-        var embeddedTipPlacements = PsxSplineAppendageGeometry.FindEmbeddedTipPlacements(
-            psxFile, splineChains);
+        var undrawnObjects = PsxCharacterUndrawnObjects.Find(psxFile, splineChains, hiddenObjectIndices);
+        // The game builds the tentacles or the tail every frame the boss is active, so they are built at rest, in a
+        // still pose and in clips alike.
+        var appendages = reconstructSplineAppendages
+            ? PsxSplineAppendageWriter.AddJoints(skeleton, psxFile, splineChains, boneNamePrefix)
+            : null;
         var buckets = new Dictionary<int, PsxSkinnedBucket>();
-        // Geometry rebuilt for limbs the game builds at run time is kept in primitives of its own.
-        var tubes = new Dictionary<int, PsxSkinnedBucket>();
-        var tips = new Dictionary<int, PsxSkinnedBucket>();
-        // The discovered tip kit belongs to a separate PSX asset scope and
-        // its small numeric texture checksums can overlap the parent character.
-        // Keep its caches isolated so a parent material cannot steal a tip or
-        // tentacle image merely because the native hash is the same.
-        var splineTextureDims = new Dictionary<uint, (int Width, int Height)>();
-        var splineMaterialCache =
-            new Dictionary<(uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate), int>();
 
         for (var objectIndex = 0; objectIndex < psxFile.Objects.Count; objectIndex++)
         {
@@ -114,114 +114,36 @@ internal static class PsxSkinnedGeometryWriter
                 AddPsxSkinnedFace(
                     engineLight, wibbleSineGate,
                     bucket.Vertices, bucket.Indices, bucket.Influences,
-                    psxFile, objectIndex, meshIndex, psxMesh, face, texDims, sourceDynamicLighting,
-                    embeddedTipPlacements.TryGetValue(objectIndex, out var tipPlacement)
-                        ? tipPlacement
-                        : null);
-            }
-        }
-
-        if (reconstructSplineAppendages && splineChains.Count > 0)
-        {
-            var tubeTextureHash = splineClaw == null
-                ? PsxSplineAppendageGeometry.FindEmbeddedTailTextureHash(
-                    psxFile, embeddedTipPlacements, textureProvider)
-                : PsxSplineAppendageGeometry.FindTubeTextureHash(
-                    splineClaw.File, splineClaw.MeshIndex, splineClaw.TextureProvider);
-            var tubeTextureProvider = splineClaw == null
-                ? textureProvider
-                : splineClaw.TextureProvider;
-            var tubeTextureDims = splineClaw == null
-                ? textureDims
-                : splineTextureDims;
-            var tubeMaterialCache = splineClaw == null
-                ? materialCache
-                : splineMaterialCache;
-            var tubeMaterial = tubeTextureHash is { } hash
-                ? PsxGeometryHelpers.GetOrCreatePsxMaterial(
-                    document,
-                    hash,
-                    false,
-                    false,
-                    0,
-                    tubeTextureProvider,
-                    tubeTextureDims,
-                    tubeMaterialCache)
-                : untexturedMaterial;
-
-            if (!tubes.TryGetValue(tubeMaterial, out var bucket))
-            {
-                bucket = new PsxSkinnedBucket();
-                tubes[tubeMaterial] = bucket;
-            }
-
-            PsxSplineAppendageGeometry.AppendGeneratedTubes(
-                splineChains,
-                bucket.Vertices,
-                bucket.Indices,
-                bucket.Influences,
-                tubeTextureHash.HasValue);
-        }
-
-        if (reconstructSplineAppendages
-            && splineChains.Count > 1
-            && splineClaw is { ObjectIndex: >= 0 } resolvedClaw
-            && resolvedClaw.ObjectIndex < resolvedClaw.File.Objects.Count
-            && resolvedClaw.MeshIndex >= 0
-            && resolvedClaw.MeshIndex < resolvedClaw.File.Meshes.Count)
-        {
-            var clawObjectIndex = resolvedClaw.ObjectIndex;
-            var clawMeshIndex = resolvedClaw.MeshIndex;
-            var clawMesh = resolvedClaw.File.Meshes[clawMeshIndex];
-            var clawForwardSign = PsxSplineAppendageGeometry.DetermineTipForwardSign(clawMesh);
-            bool? clawDynamicLighting = resolvedClaw.File.Version == 6 ? clawMesh.UsesDynamicLighting : null;
-
-            foreach (var chain in splineChains)
-            {
-                var placement = PsxSplineAppendageGeometry.CreateTipPlacement(
-                    chain, clawForwardSign);
-                foreach (var face in clawMesh.Faces)
-                {
-                    var (materialIndex, texDims) = ResolvePsxFaceMaterial(
-                        document, face, resolvedClaw.TextureProvider,
-                        splineTextureDims, splineMaterialCache, untexturedMaterial);
-                    if (!tips.TryGetValue(materialIndex, out var bucket))
-                    {
-                        bucket = new PsxSkinnedBucket();
-                        tips[materialIndex] = bucket;
-                    }
-
-                    AddPsxSkinnedFace(
-                        engineLight, wibbleSineGate,
-                        bucket.Vertices, bucket.Indices, bucket.Influences,
-                        resolvedClaw.File, clawObjectIndex, clawMeshIndex,
-                        clawMesh, face, texDims, clawDynamicLighting, placement);
-                }
+                    psxFile, objectIndex, meshIndex, psxMesh, face, texDims, sourceDynamicLighting, null);
             }
         }
 
         var combinedMesh = new ModelMesh { Name = combinedMeshName };
-        foreach (var (suffix, part, group) in new[]
-                 {
-                     ("", (PsxGeneratedAppendagePart?)null, buckets),
-                     ("_tube", PsxGeneratedAppendagePart.Tube, tubes),
-                     ("_tip", PsxGeneratedAppendagePart.TipKit, tips)
-                 })
+        foreach (var (materialIndex, bucket) in buckets)
         {
-            foreach (var (materialIndex, bucket) in group)
-            {
-                var primitive = ModelDocumentGeometryAdapter.AddPrimitive(combinedMesh, $"mat_{materialIndex:D3}{suffix}",
-                    materialIndex, bucket.Vertices, bucket.Indices,
-                    new ModelSkinBinding
-                    {
-                        SkeletonIndex = skeletonIndex,
-                        Influences = bucket.Influences.ToArray()
-                    });
-                if (part is { } rebuilt)
+            ModelDocumentGeometryAdapter.AddPrimitive(combinedMesh, $"mat_{materialIndex:D3}",
+                materialIndex, bucket.Vertices, bucket.Indices,
+                new ModelSkinBinding
                 {
-                    primitive?.NativeMetadata.Add(new PsxGeneratedAppendageMetadata(rebuilt));
-                }
-            }
+                    SkeletonIndex = skeletonIndex,
+                    Influences = bucket.Influences.ToArray()
+                });
+        }
+
+        if (appendages is { Rig.IsTail: true } tail)
+        {
+            PsxSplineAppendageWriter.AppendTail(document, combinedMesh, skeletonIndex, tail, textureProvider,
+                textureDims, materialCache);
+        }
+        else if (appendages is { } tentacles)
+        {
+            // The claw companion is a separate PSX asset scope whose small numeric texture checksums can overlap the
+            // character's, so its textures and materials keep caches of their own.
+            PsxSplineAppendageWriter.AppendTentacles(document, combinedMesh, skeletonIndex, tentacles, splineClaw,
+                textureProvider, new PsxSplineAppendageWriter.FaceSink(
+                    new Dictionary<uint, (int Width, int Height)>(),
+                    new Dictionary<(uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate), int>(),
+                    untexturedMaterial, engineLight, wibbleSineGate));
         }
 
         ModelDocumentGeometryAdapter.AddMeshNode(document, combinedMeshName, combinedMesh);
@@ -291,7 +213,7 @@ internal static class PsxSkinnedGeometryWriter
         return skeleton;
     }
 
-    private static (int MaterialIndex, (int Width, int Height) TexDims) ResolvePsxFaceMaterial(
+    internal static (int MaterialIndex, (int Width, int Height) TexDims) ResolvePsxFaceMaterial(
         ModelDocument document,
         PsxFace face,
         MeshChecksumTextureResolver? textureProvider,
@@ -312,7 +234,7 @@ internal static class PsxSkinnedGeometryWriter
         return (materialIndex, texDims);
     }
 
-    private static void AddPsxSkinnedFace(
+    internal static void AddPsxSkinnedFace(
         PsxEngineLight? engineLight,
         int? wibbleSineGate,
         List<ModelVertex> vertices,
