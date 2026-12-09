@@ -233,7 +233,7 @@ internal static class PsxTriggerTextureLibraries
                 LazyThreadSafetyMode.ExecutionAndPublication)).Value;
     }
 
-    private static IReadOnlyList<TriggerSpools> ReadAll(IEnumerable<(string Name, Func<byte[]> Read)> triggers)
+    private static List<TriggerSpools> ReadAll(IEnumerable<(string Name, Func<byte[]> Read)> triggers)
     {
         var result = new List<TriggerSpools>();
         foreach (var (name, read) in triggers)
@@ -334,14 +334,8 @@ internal static class PsxTriggerTextureLibraries
     {
         try
         {
-            using var stream = source.TryOpenCompanion(libraryName, long.MaxValue);
-            if (stream == null)
-            {
-                return false;
-            }
-
-            var header = new byte[LibraryHeaderLength];
-            if (stream.ReadAtLeast(header, LibraryHeaderLength, false) < LibraryHeaderLength)
+            var header = source.TryReadCompanionPrefix(libraryName, LibraryHeaderLength);
+            if (header == null || header.Length < LibraryHeaderLength)
             {
                 return false;
             }

@@ -109,6 +109,39 @@ public abstract class AssetSource
         return new MemoryStream(bytes, writable: false);
     }
 
+    /// <summary>Reads the first bytes of the exact companion chosen by the existing resolver, for a header check.</summary>
+    /// <param name="nameWithExtension">The original exact companion basename.</param>
+    /// <param name="count">The most bytes to read; a shorter companion returns all of its bytes.</param>
+    /// <param name="cancellationToken">Cancels discovery, opening and the read.</param>
+    /// <returns>The leading bytes, or null for the existing absent/ambiguous result.</returns>
+    /// <remarks>A caller that decides from these bytes alone uses this instead of an opened cursor it stops reading
+    /// early, so an observing source can record exactly what the decision read.</remarks>
+    public virtual byte[]? TryReadCompanionPrefix(string nameWithExtension, int count,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        using var stream = TryOpenCompanion(nameWithExtension, long.MaxValue, cancellationToken);
+        return stream is null ? null : ReadPrefix(stream, count, cancellationToken);
+    }
+
+    /// <summary>Reads up to <paramref name="count"/> bytes from the start of an opened companion cursor.</summary>
+    private protected static byte[] ReadPrefix(Stream stream, int count, CancellationToken cancellationToken)
+    {
+        var buffer = new byte[count];
+        var read = 0;
+        while (read < count)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var chunk = stream.Read(buffer, read, count - read);
+            if (chunk == 0)
+            {
+                break;
+            }
+            read += chunk;
+        }
+        return read == count ? buffer : buffer[..read];
+    }
+
     /// <summary>
     ///     For filesystem sources only: returns a real disk path to a companion so
     ///     callers that currently need paths (e.g. legacy discovery walkers) can
