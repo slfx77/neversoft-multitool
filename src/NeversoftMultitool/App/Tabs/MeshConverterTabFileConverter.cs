@@ -181,8 +181,9 @@ internal static class MeshConverterTabFileConverter
         ModelDocument ReadDocument(CancellationToken token) => Parser.Parse(CreateImportRequest(entry, worldzoneTimeOfDay,
             effectiveWorldzoneScale, visibilityOverrides, includeLevelObjects, xbxSkeletonSelection, includeCollisionOverlay,
             preparationSource, texturePath, ddxPath, ddmTexturePath, skaAnimations, token, thps3SourceRead,
-            // Only the still-character route of MeshNativePreviewPreparation.Prepare shows the clip a figure stands in.
-            stillFrame && !skaterPngOnly && PsxCharacterPreview.IsCandidate(entry)));
+            // Only the still-character route of MeshNativePreviewPreparation.Prepare shows the clip a figure stands in; a
+            // skater takes it only when its own character-select clip is not there.
+            stillFrame && !skaterPngOnly && (PsxCharacterPreview.IsCandidate(entry) || PsxSkaterPreview.IsCandidate(entry))));
     }
 
     /// <summary>Labels the retained input without replacing the exact row used for source navigation.</summary>

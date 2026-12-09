@@ -243,6 +243,7 @@ internal static class MeshNativePreviewPreparation
                 SourceDocument = document
             };
         }
+        var skaterDeclined = false;
         if (PsxSkaterPreview.IsCandidate(entry) && MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } skaterIdentity)
         {
             var skater = PsxSkaterPreview.Prepare(document, skaterIdentity, entry.FormatDisplay,
@@ -251,10 +252,13 @@ internal static class MeshNativePreviewPreparation
             {
                 return skater;
             }
+
+            skaterDeclined = true;
         }
-        // Any other PS1 character shows at rest, or posed by the clip it stands in when the parse gave it one, both in
-        // one picture and in the viewer; a clip chosen in the Animations panel plays through its own preparation.
-        else if (!skaterPngOnly && PsxCharacterPreview.IsCandidate(entry) &&
+        // Any other PS1 character, and a skater without its own character-select clip (THPS1's January prototype),
+        // shows at rest, or posed by the clip it stands in when the parse gave it one, both in one picture and in the
+        // viewer; a clip chosen in the Animations panel plays through its own preparation.
+        if (!skaterPngOnly && (skaterDeclined || PsxCharacterPreview.IsCandidate(entry)) &&
             MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } characterIdentity)
         {
             var character = PsxCharacterPreview.PrepareRest(document, characterIdentity, entry, stillFrame,

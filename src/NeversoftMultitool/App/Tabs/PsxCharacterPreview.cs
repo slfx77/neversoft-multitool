@@ -41,6 +41,7 @@ internal static class PsxCharacterPreview
             SourceDocument = document,
             HasPsxRestCharacter = true,
             HasPsxFigure = stillFrame && figure,
+            HasPsxRestSkater = PsxSkaterPreview.IsCandidate(entry),
             // A prop is pictured from its front; one whose faces all turn the other way, from behind.
             PsxPropShowsOnlyItsBack = !figure && PsxPropFront.ShowsOnlyItsBack(document),
             // A tile is lit like a portrait over an opaque backdrop, and a blending scene is drawn opaque.
