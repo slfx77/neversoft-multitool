@@ -13,7 +13,8 @@ namespace NeversoftMultitool.Core.Formats.Video;
 internal sealed class StrDecodedMediaDecoder : IDecodedMediaDecoder, IAudioAnalysisIdentityProvider
 {
     private const string AnalysisRecipe =
-        "nmt-str-xa-v1;all-audio-sectors;first-coding;continuous-double-history;round-to-even;clamp-s16;float-divide-32768";
+        "nmt-str-xa-v2;lowest-channel-sectors;per-sector-coding;stereo-if-any-sector;continuous-double-history;" +
+        "round-to-even;clamp-s16;float-divide-32768";
     private const string VideoTrackId = "video:0";
     private const string AudioTrackId = "audio:0";
     private readonly Stream _input;
@@ -66,9 +67,17 @@ internal sealed class StrDecodedMediaDecoder : IDecodedMediaDecoder, IAudioAnaly
         StrPcmCursor? audio = null;
         if (metadata.HasAudio)
         {
-            audio = new StrPcmCursor(input, cancellationToken);
-            _sampleRate = audio.SampleRate;
-            _channels = audio.Channels;
+            try
+            {
+                audio = new StrPcmCursor(input, cancellationToken);
+                _sampleRate = audio.SampleRate;
+                _channels = audio.Channels;
+            }
+            catch (NotSupportedException)
+            {
+                // The muxed channel changes sample rate: the video still plays, as the conversion
+                // writes it without sound.
+            }
         }
 
         (int Numerator, int Denominator)? nominalFrameRate = metadata.SectorsPerFrame <= int.MaxValue
@@ -102,7 +111,7 @@ internal sealed class StrDecodedMediaDecoder : IDecodedMediaDecoder, IAudioAnaly
     /// <summary>The tracks selected by the last successful coordinated seek.</summary>
     public DecodedMediaTrackSelection Selection { get; private set; }
 
-    /// <summary>Identifies the legacy all-sector XA interpretation without touching either STR cursor.</summary>
+    /// <summary>Identifies the played channel's XA interpretation without touching either STR cursor.</summary>
     /// <param name="cancellationToken">Cancels identity publication without changing the selected tracks.</param>
     /// <returns>Complete implementation evidence, or null for deselected, absent or unidentifiable audio.</returns>
     /// <exception cref="ObjectDisposedException">Input retirement has started.</exception>

@@ -286,6 +286,34 @@ public sealed class XaStreamConversionTests
         Assert.True(cursor.WasDisposed);
     }
 
+    /// <summary>
+    ///     A channel that changes rate is left out before any WAV is written and every other channel is written, the
+    ///     ones after it included; the byte and the stream paths write the same files and name the channel left out.
+    /// </summary>
+    [Fact]
+    public void ChannelThatChangesRateIsLeftOutAndTheOthersAreWritten()
+    {
+        using var fixture = new XaStreamConversionFixture();
+        var data = XaStreamConversionFixture.Join(XaStreamConversionFixture.Audio(1, 0, 0x21),
+            XaStreamConversionFixture.Audio(3, 0, 0x21), XaStreamConversionFixture.Audio(3, 4, 0),
+            XaStreamConversionFixture.Audio(5, 0, 0x43), XaStreamConversionFixture.Audio(1, 0, 0));
+        var expected = XaDecoder.ConvertToWav(data, "audio", fixture.Expected);
+        using var cursor = new StrObservedStream(data);
+        using var source = new WavePassThroughTestSource("audio.xa", () => cursor);
+
+        var actual = XaDecoder.ConvertSourceToWav(source, "audio", fixture.Actual, TestContext.Current.CancellationToken);
+
+        AssertEquivalent(fixture, expected, actual);
+        Assert.False(actual.Success);
+        Assert.Equal(2, actual.SamplesWritten);
+        Assert.Equal("XA channel 3 changes sample rate between sectors and was not converted; 2 other channels were "
+                     + "written.", actual.ErrorMessage);
+        Assert.Equal([Path.Combine("audio", "ch01.wav"), Path.Combine("audio", "ch05.wav")],
+            XaStreamConversionFixture.Files(fixture.Actual));
+        Assert.Equal("XA channel 2 changes sample rate between sectors.",
+            XaDecoder.ConvertToWav(XaStreamConversionFixture.Create("mixed-rate"), "alone", fixture.Root).ErrorMessage);
+    }
+
     /// <summary>A failed cursor close retains the completed result and installed bytes until that exact cursor can retire.</summary>
     /// <returns>Completion after explicitly retrying the retained cursor owner.</returns>
     [Fact]

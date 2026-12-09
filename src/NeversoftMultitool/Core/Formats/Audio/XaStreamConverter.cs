@@ -13,7 +13,8 @@ internal static class XaStreamConverter
     /// <param name="stem">The existing planned output stem.</param>
     /// <param name="outputDir">The destination directory for the legacy output layout.</param>
     /// <param name="cancellationToken">Checked at each bounded read, decode, write and publication boundary.</param>
-    /// <returns>The legacy conversion result, including a zero partial count on an ordinary failure.</returns>
+    /// <returns>The legacy conversion result: a zero partial count on an ordinary failure, or the channels written
+    /// when channels that change rate were left out (<see cref="XaChannelLayout.ChannelsResult" />).</returns>
     /// <exception cref="OperationCanceledException">The request is canceled with its original token.</exception>
     /// <exception cref="Exception">An owned writer or stage cannot retire and retains its existing retirement marker.</exception>
     /// <remarks>AudioSourceInput restores original source failures outside ordinary codec/output normalization.
@@ -55,17 +56,21 @@ internal static class XaStreamConverter
             {
                 var multiple = channels.Count > 1;
                 var directory = multiple ? Path.Combine(outputDir, stem) : outputDir;
-                foreach (var (channel, layout) in channels.OrderBy(pair => pair.Key))
+                // A channel that changes rate is left out before anything is written; every other one is written.
+                var refused = channels.Where(pair => pair.Value.MixedRate).Select(pair => pair.Key).Order().ToList();
+                var written = 0;
+                foreach (var (channel, layout) in channels.Where(pair => !pair.Value.MixedRate)
+                             .OrderBy(pair => pair.Key))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    layout.RequireSingleRate($"XA channel {channel}");
                     var name = multiple ? $"ch{channel:D2}.wav" : $"{stem}.wav";
                     writeWave(Path.Combine(directory, name), layout.SampleRate, layout.Channels, layout.Samples,
                         output => WriteChannel(input, length, output, channel, layout.IsStereo, cancellationToken),
                         cancellationToken);
+                    written++;
                 }
 
-                return new AudioConvertResult { Success = true, SamplesWritten = channels.Count };
+                return XaChannelLayout.ChannelsResult(refused, written);
             }
 
             if (length < XaDecoder.SoundGroupSize || length % XaDecoder.SoundGroupSize != 0)

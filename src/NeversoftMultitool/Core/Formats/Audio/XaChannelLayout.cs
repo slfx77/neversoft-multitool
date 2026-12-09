@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: 0BSD
+
 namespace NeversoftMultitool.Core.Formats.Audio;
 
 /// <summary>
@@ -56,6 +58,30 @@ internal readonly record struct XaChannelLayout(long Sectors, long StereoSectors
         {
             throw new NotSupportedException($"{stream} changes sample rate between sectors.");
         }
+    }
+
+    /// <summary>
+    ///     The result of a conversion that wrote every channel but those that change rate: success when none does, else
+    ///     a failure that names them by number and says how many other channels were written.
+    /// </summary>
+    /// <param name="refused">The channels left out, in ascending order.</param>
+    /// <param name="written">The channels written.</param>
+    /// <returns>The conversion's result.</returns>
+    internal static AudioConvertResult ChannelsResult(IReadOnlyList<byte> refused, int written)
+    {
+        if (refused.Count == 0)
+        {
+            return new AudioConvertResult { Success = true, SamplesWritten = written };
+        }
+
+        var names = refused.Count == 1
+            ? $"XA channel {refused[0]} changes"
+            : $"XA channels {string.Join(", ", refused)} change";
+        var message = written == 0
+            ? $"{names} sample rate between sectors."
+            : $"{names} sample rate between sectors and {(refused.Count == 1 ? "was" : "were")} not converted; " +
+              $"{written} other channel{(written == 1 ? " was" : "s were")} written.";
+        return new AudioConvertResult { SamplesWritten = written, ErrorMessage = message };
     }
 
     /// <summary>Whether a coding byte is stereo.</summary>

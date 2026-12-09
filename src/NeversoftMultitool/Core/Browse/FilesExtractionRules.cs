@@ -103,6 +103,8 @@ internal static class FilesExtractionRules
     ///     Texture for a texture file or a texture member; Bitmap for a bitmap file, plus Texture for a TIFF (either
     ///     may govern it until its levels are read); Video for a video file; Audio for an audio file or a bank's
     ///     sound; Archive for an archive that is not a texture file; None for a folder, the root and every other file.
+    ///     A member also has its file's kinds, since an Extract writes the file for it: a GBA cart's picture shows the
+    ///     Audio section too, whose box can decide the cart's route.
     /// </returns>
     /// <exception cref="ArgumentNullException">The node is null.</exception>
     internal static FilesExtractionKinds KindsOf(BrowseNode node)
@@ -112,7 +114,8 @@ internal static class FilesExtractionRules
         {
             var member = (node.Media & BrowseMedia.Texture) != 0 ? FilesExtractionKinds.Texture
                 : FilesExtractionKinds.None;
-            return (node.Media & BrowseMedia.Audio) != 0 ? member | FilesExtractionKinds.Audio : member;
+            member = (node.Media & BrowseMedia.Audio) != 0 ? member | FilesExtractionKinds.Audio : member;
+            return node.Parent is { Kind: not BrowseNodeKind.Member } file ? member | KindsOf(file) : member;
         }
 
         var kinds = FilesExtractionKinds.None;
