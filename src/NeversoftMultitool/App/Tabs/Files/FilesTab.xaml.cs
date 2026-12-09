@@ -22,6 +22,7 @@ namespace NeversoftMultitool;
 public sealed partial class FilesTab : UserControl, IAsyncDisposable
 {
     private readonly FilesActivation _activation;
+    private readonly FilesAudioRows _audioRows = new();
     private readonly FilesBitmapRows _bitmapRows = new();
     private readonly FilesBrowserPresentation _browser;
     private readonly FilesGalleryChecks _checks;
@@ -49,8 +50,12 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     public FilesTab()
     {
         InitializeComponent();
-        _classifier = new BrowseClassifier([TextureMemberProvider.NameRule, FilesVideoFiles.NameRule],
-            [new TextureMemberProvider(_textureRows)]);
+        _classifier = new BrowseClassifier(
+            [TextureMemberProvider.NameRule, FilesVideoFiles.NameRule, FilesAudioFiles.NameRule],
+            [
+                new FilesMemberProviders(new TextureMemberProvider(_textureRows),
+                    new AudioMemberProvider(_audioRows, () => _tree))
+            ]);
         FilesImage.Configure(_textureRows, _bitmapRows, () => _reports.Current);
         // Lanes in the order a node asks them: a PSX gets its model's isometric picture, its members their textures.
         _thumbnails = new FilesThumbnails(FilesGallery,
@@ -77,7 +82,9 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         _preview.AddSurface(FilesImage);
         _preview.AddSurface(FilesModel);
         _preview.AddSurface(FilesVideo);
+        _preview.AddSurface(FilesAudio);
         FilesVideo.Configure(_preview.Reroute);
+        FilesAudio.Configure(_audioRows, _preview.Reroute);
         _viewer = new FilesViewer(this, FilesModel, FilesDisplay, FilesRender,
             new FilesInspector(FilesPanels, FilesDetailsPanelItem, FilesDisplayPanelItem, FilesDetails, FilesDisplay,
                 FilesProperties, FilesPropertiesRow, FilesLayout, FilesRenderPage), _modelRows, _preview.Reroute);
@@ -114,6 +121,9 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
 
     /// <summary>The video player surface; MainWindow gives it the window's codecs.</summary>
     internal FilesVideoSurface Video => FilesVideo;
+
+    /// <summary>The sound player surface; MainWindow gives it the window's codecs.</summary>
+    internal FilesAudioSurface Audio => FilesAudio;
 
     /// <summary>
     ///     Connects the window's language and restores the saved pane widths, collapsed panes, view mode and Include
@@ -483,6 +493,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         await cleanup.RunAsync(() => _preview.DisposeAsync().AsTask());
         cleanup.Run(FilesImage.Dispose);
         await cleanup.RunAsync(() => FilesVideo.DisposeAsync().AsTask());
+        await cleanup.RunAsync(() => FilesAudio.DisposeAsync().AsTask());
         await cleanup.RunAsync(() => FilesThumbnailCache.DisposeAsync().AsTask());
         await cleanup.RunAsync(() => _browser.DisposeAsync().AsTask());
         await cleanup.RunAsync(() => _thumbnails.DisposeAsync().AsTask());

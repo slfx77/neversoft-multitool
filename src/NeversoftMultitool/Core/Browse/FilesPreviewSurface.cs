@@ -14,8 +14,11 @@ internal enum FilesPreviewSurface
     /// <summary>A picture (from step 5; Contents until then).</summary>
     Image,
 
-    /// <summary>A player for audio and video (from steps 8 and 9; Contents until then).</summary>
+    /// <summary>A player for video.</summary>
     Media,
+
+    /// <summary>A player for a sound, over its waveform.</summary>
+    Audio,
 
     /// <summary>A 3D view of a model or level (from step 7; Contents until then).</summary>
     Model

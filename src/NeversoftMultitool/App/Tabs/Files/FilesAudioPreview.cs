@@ -1,0 +1,368 @@
+// SPDX-License-Identifier: 0BSD
+
+using System.Diagnostics;
+using System.Globalization;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using NeversoftMultitool.Core.Browse;
+using NeversoftMultitool.Core.Formats.Audio;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.WinUI.Localization;
+using Slfx77.Multitool.WinUI.Playback;
+
+namespace NeversoftMultitool;
+
+/// <summary>
+///     What the Files audio surface (<see cref="FilesAudioSurface" />) shows, as the Audio view showed it. The first
+///     time a file is shown its bytes are read (<see cref="FilesAudioRows" />): a file the Audio view would not have
+///     listed goes back to the Files preview and shows its Contents. A file of one sound plays; a bank (VAB, KAT, FSB,
+///     THAW XMA, Zodiac, GAX, the GBC waves, an XA of several channels) shows how to reach its sounds, and each of its
+///     members plays on a single click. Playback starts by itself when the previous sound was playing.
+/// </summary>
+/// <remarks>Use on the UI thread. Reads run on a worker under the shown node's lease.</remarks>
+internal sealed class FilesAudioPreview
+{
+    private readonly NativeMediaSession _media;
+    private readonly FilesAudioPlayback _playback;
+    private readonly NativeMediaPreview _player;
+    private readonly FilesAudioRows _rows;
+    private readonly FilesAudioView _view;
+    private Action<BrowseNode>? _decline;
+    private bool _disposed;
+    private Task _stopping = Task.CompletedTask;
+
+    /// <summary>Works with the surface's player session, its preparation and its text.</summary>
+    /// <param name="rows">The audio rows Files keeps, shared with the bank listing and Extract.</param>
+    /// <param name="media">The surface's player session.</param>
+    /// <param name="player">The surface's player.</param>
+    /// <param name="playback">Makes the player's inputs.</param>
+    /// <param name="view">The surface's icon, ring and text lines.</param>
+    internal FilesAudioPreview(FilesAudioRows rows, NativeMediaSession media, NativeMediaPreview player,
+        FilesAudioPlayback playback, FilesAudioView view)
+    {
+        _rows = rows;
+        _media = media;
+        _player = player;
+        _playback = playback;
+        _view = view;
+    }
+
+    /// <summary>The VAB rate a bank's sound plays at, 0 for the rate its tone table states.</summary>
+    internal Func<int> VabSampleRate { get; set; } = static () => 0;
+
+    /// <summary>Connects the Files preview's way back for a file the Audio view would not have listed.</summary>
+    /// <param name="decline">Shows a refused file on its next surface (FilesPreviewHost.Reroute).</param>
+    /// <exception cref="ArgumentNullException">The callback is null.</exception>
+    /// <exception cref="InvalidOperationException">The preview is already connected.</exception>
+    internal void Configure(Action<BrowseNode> decline)
+    {
+        ArgumentNullException.ThrowIfNull(decline);
+        if (_decline is not null)
+        {
+            throw new InvalidOperationException("The Files audio preview is already connected.");
+        }
+
+        _decline = decline;
+    }
+
+    /// <summary>Whether a node is an audio file not yet refused, or a sound of a bank.</summary>
+    /// <param name="node">The selected node.</param>
+    /// <returns>False for another node, a refused file, and before the codecs are connected.</returns>
+    internal bool CanShow(BrowseNode node) =>
+        !_disposed && _decline is not null && _playback.HasDecoders && FilesAudioFiles.IsAudio(node) &&
+        !_rows.IsRefused(node);
+
+    /// <summary>Shows a node: the current sound stops, the file is read once, then it plays or explains its bank.</summary>
+    /// <param name="node">The selected node, which <see cref="CanShow" /> accepted.</param>
+    /// <param name="tree">The tree it belongs to.</param>
+    /// <param name="token">The selection's token.</param>
+    /// <returns>Completion after the input was prepared, the bank explained, or the file went back.</returns>
+    internal async Task ShowAsync(BrowseNode node, BrowseTree tree, CancellationToken token)
+    {
+        if (_disposed || token.IsCancellationRequested)
+        {
+            return;
+        }
+
+        long? autoplay = _player.IsPresentationActive ? _player.PresentationVersion : null;
+        Stop();
+        ShowLoading();
+        try
+        {
+            await ShowCoreAsync(node, tree, autoplay, token);
+        }
+        catch (Exception error) when (!_disposed && !token.IsCancellationRequested)
+        {
+            // As in the Audio view, the reason shows under the player and the selection stays.
+            Trace.TraceError("Files audio preview failed for {0}: {1}", node.Path, error);
+            if (error is OperationCanceledException)
+            {
+                _view.Loading.IsActive = false;
+                _view.Icon.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                ShowFailure(error.Message);
+            }
+        }
+    }
+
+    /// <summary>Reads the file once, then plays the sound or explains the bank.</summary>
+    private async Task ShowCoreAsync(BrowseNode node, BrowseTree tree, long? autoplay, CancellationToken token)
+    {
+        if (!_rows.TryFind(node, out var parent, out var sample))
+        {
+            parent = await AdmitAsync(node, tree, token);
+            if (parent is null)
+            {
+                return;
+            }
+        }
+
+        if (sample is null && await IsBankAsync(parent!, token))
+        {
+            ShowBank(parent!);
+            return;
+        }
+
+        if (_disposed || token.IsCancellationRequested)
+        {
+            return;
+        }
+
+        IListEntry item = sample is null ? parent! : sample;
+        var vabRate = VabSampleRate();
+        var midi = MidiRenderOptions.FromSettings();
+        var key = sample is null
+            ? new AudioPreviewCacheKey(parent!, null, vabRate, parent!.AudioFormat switch
+            {
+                "MIDI" => midi.CacheIdentity,
+                "SMAF" => SmafPortableFmRenderer.RenderModel + ":" + SmafPortableFmRenderer.ExpectedTableSha256,
+                _ => null
+            })
+            : new AudioPreviewCacheKey(sample, null, vabRate);
+        ShowNames(item);
+        // A member reads its bank's bytes, so the bank's file stays readable while it plays.
+        var leased = node.Origin is MemberOrigin member ? member.Container : node;
+        await _stopping;
+        await _media.ReplaceAsync(preparation =>
+                AcquireLease(leased, tree) is { } lease
+                    ? _playback.PrepareAsync(item, lease, key, vabRate, midi, preparation)
+                    : throw new OperationCanceledException(preparation),
+            _player.IsPresentationActive && autoplay == _player.PresentationVersion, token);
+        if (!_disposed && !token.IsCancellationRequested)
+        {
+            _view.Loading.IsActive = false;
+            _view.Icon.Visibility = Visibility.Visible;
+        }
+    }
+
+    /// <summary>Shows the player's failure under the sound, as the Audio view did.</summary>
+    /// <param name="message">The decoder's or Windows' message.</param>
+    internal void ShowFailure(string message)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _view.Loading.IsActive = false;
+        _view.Icon.Visibility = Visibility.Visible;
+        LiveText.Bind(_view.Error, TextBlock.TextProperty, "Audio.PreviewFailed", message);
+        _view.Error.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Stops the sound and empties the text, back to the placeholder.</summary>
+    /// <returns>Completion after the player cleared.</returns>
+    internal async Task ClearAsync()
+    {
+        Stop();
+        _view.Placeholder.Visibility = Visibility.Visible;
+        _view.Loading.IsActive = false;
+        _view.Icon.Visibility = Visibility.Visible;
+        LiveText.SetValue(_view.Name, TextBlock.TextProperty, string.Empty);
+        LiveText.SetValue(_view.Info, TextBlock.TextProperty, string.Empty);
+        LiveText.SetValue(_view.Error, TextBlock.TextProperty, string.Empty);
+        _view.Error.Visibility = Visibility.Collapsed;
+        await _stopping;
+    }
+
+    /// <summary>Stops showing; the surface then retires the session and the inputs.</summary>
+    internal void Dispose() => _disposed = true;
+
+    /// <summary>The lease that keeps a node's bytes readable, or null when its source is closing.</summary>
+    private static MediaInputLease? AcquireLease(BrowseNode node, BrowseTree tree)
+    {
+        try
+        {
+            return BrowseAssetSources.AcquireLease(node, tree);
+        }
+        catch (Exception error) when (error is OperationCanceledException or ObjectDisposedException
+                                          or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Reads a file once under its lease; a refused file goes back to the Files preview.</summary>
+    private async Task<AudioFileEntry?> AdmitAsync(BrowseNode node, BrowseTree tree, CancellationToken token)
+    {
+        if (AcquireLease(node, tree) is not { } lease)
+        {
+            return null;
+        }
+
+        FilesAudioRows.Admission? admission;
+        await using (lease)
+        {
+            try
+            {
+                admission = await Task.Run(() => _rows.Admit(node, tree, token), token);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                return null;
+            }
+        }
+
+        if (admission is { Entry: null } && !_disposed)
+        {
+            Trace.TraceInformation("Not audio the Audio view listed ({0}): {1}", admission.Refusal, node.Path);
+            _decline?.Invoke(node);
+        }
+
+        return _disposed || token.IsCancellationRequested ? null : admission?.Entry;
+    }
+
+    /// <summary>Whether a file holds several sounds; an XA's channels are counted on a worker the first time.</summary>
+    private static async Task<bool> IsBankAsync(AudioFileEntry file, CancellationToken token)
+    {
+        if (file.AudioFormat == "XA" && file.CachedChildren is null)
+        {
+            file.CachedChildren = await Task.Run(() => AudioConverterTabOperations.EnumerateChildren(file, token), token);
+        }
+
+        return file.IsExpandable;
+    }
+
+    /// <summary>Stops the sound now; the next input waits for it.</summary>
+    private void Stop() => _stopping = Observe(_media.ClearAsync().AsTask());
+
+    /// <summary>Logs a failed stop; its retained inputs are retried by the surface.</summary>
+    private static async Task Observe(Task stopping)
+    {
+        try
+        {
+            await stopping;
+        }
+        catch (Exception error)
+        {
+            Trace.TraceError("Files audio playback retirement failed: {0}", error);
+        }
+    }
+
+    /// <summary>The ring in place of the icon, with no placeholder and no error.</summary>
+    private void ShowLoading()
+    {
+        _view.Placeholder.Visibility = Visibility.Collapsed;
+        _view.Loading.IsActive = true;
+        _view.Icon.Visibility = Visibility.Collapsed;
+        LiveText.SetValue(_view.Error, TextBlock.TextProperty, string.Empty);
+        _view.Error.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>A bank's name and how to reach its sounds.</summary>
+    private void ShowBank(AudioFileEntry bank)
+    {
+        _view.Loading.IsActive = false;
+        _view.Icon.Visibility = Visibility.Visible;
+        LiveText.SetValue(_view.Name, TextBlock.TextProperty, bank.FileName);
+        if (bank.AudioFormat == "XA")
+        {
+            LiveText.Bind(_view.Info, TextBlock.TextProperty, "AudioPreview.XaInstructions");
+        }
+        else
+        {
+            LiveText.Bind(_view.Info, TextBlock.TextProperty, "AudioPreview.BankInstructions", bank.AudioFormat);
+        }
+    }
+
+    /// <summary>The name and format line of a file or sound, as the Audio view wrote them.</summary>
+    private void ShowNames(IListEntry item)
+    {
+        if (item is AudioFileEntry file)
+        {
+            LiveText.SetValue(_view.Name, TextBlock.TextProperty, file.FileName);
+            switch (file.AudioFormat)
+            {
+                case "MIDI":
+                    LiveText.Bind(_view.Info, TextBlock.TextProperty, "AudioPreview.FormatNotice", file.AudioFormat,
+                        new ResourceArgument("AudioPreview.MidiNotice"));
+                    break;
+                case "SMAF":
+                    LiveText.Bind(_view.Info, TextBlock.TextProperty, "AudioPreview.FormatNotice", file.AudioFormat,
+                        new ResourceArgument("AudioPreview.SmafNotice"));
+                    break;
+                default:
+                    LiveText.SetValue(_view.Info, TextBlock.TextProperty, file.AudioFormat);
+                    break;
+            }
+
+            return;
+        }
+
+        var sample = (AudioSampleEntry)item;
+        var culture = CultureInfo.InvariantCulture;
+        if (sample is { CueIndex: { } cue, CueSheet: { } sheet })
+        {
+            var cueText = cue.ToString("D3", culture);
+            var index = sample.SampleIndex.ToString("D3", culture);
+            if (sample.Parent.CueSheets.Count > 1)
+            {
+                LiveText.Bind(_view.Name, TextBlock.TextProperty, "AudioPreview.NamedSheetCueName",
+                    sample.ParentFileName, sheet.FileName, cueText, index);
+            }
+            else
+            {
+                LiveText.Bind(_view.Name, TextBlock.TextProperty, "AudioPreview.CueName", sample.ParentFileName,
+                    cueText, index);
+            }
+        }
+        else
+        {
+            LiveText.SetValue(_view.Name, TextBlock.TextProperty, $"{sample.ParentFileName} — {sample.IndexDisplay}");
+        }
+
+        var channels = new ResourceArgument(sample.Channels switch
+        {
+            > 1 => "AudioPreview.Stereo",
+            1 => "AudioPreview.Mono",
+            _ => "AudioPreview.ChannelsUnknown"
+        });
+        if (sample.SampleRate > 0)
+        {
+            LiveText.Bind(_view.Info, TextBlock.TextProperty, "AudioPreview.SampleMetadata", sample.Encoding,
+                sample.SampleRate, channels);
+        }
+        else
+        {
+            LiveText.Bind(_view.Info, TextBlock.TextProperty, "AudioPreview.SampleMetadataUnknownRate",
+                sample.Encoding, channels);
+        }
+    }
+}
+
+/// <summary>The parts of the Files audio surface its preview writes to.</summary>
+/// <param name="Icon">The sound icon, hidden while the ring turns.</param>
+/// <param name="Placeholder">The "click an entry" line.</param>
+/// <param name="Loading">The ring.</param>
+/// <param name="Name">The file or sound name.</param>
+/// <param name="Info">The format line.</param>
+/// <param name="Error">The error line.</param>
+internal sealed record FilesAudioView(
+    UIElement Icon,
+    UIElement Placeholder,
+    ProgressRing Loading,
+    TextBlock Name,
+    TextBlock Info,
+    TextBlock Error);

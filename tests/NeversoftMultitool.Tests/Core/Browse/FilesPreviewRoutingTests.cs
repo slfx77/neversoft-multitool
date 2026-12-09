@@ -24,12 +24,13 @@ public sealed class FilesPreviewRoutingTests
             (BrowseNodeKind.File, BrowseMedia.Level, FilesPreviewSurface.Model),
             (BrowseNodeKind.File, BrowseMedia.Texture, FilesPreviewSurface.Image),
             (BrowseNodeKind.File, BrowseMedia.Bitmap, FilesPreviewSurface.Image),
-            (BrowseNodeKind.File, BrowseMedia.Audio, FilesPreviewSurface.Media),
+            (BrowseNodeKind.File, BrowseMedia.Audio, FilesPreviewSurface.Audio),
+            (BrowseNodeKind.File, BrowseMedia.Texture | BrowseMedia.Audio, FilesPreviewSurface.Image),
             (BrowseNodeKind.File, BrowseMedia.Video, FilesPreviewSurface.Media),
             (BrowseNodeKind.File, BrowseMedia.Script, FilesPreviewSurface.Contents),
             (BrowseNodeKind.File, BrowseMedia.None, FilesPreviewSurface.Contents),
             (BrowseNodeKind.Container, BrowseMedia.Texture, FilesPreviewSurface.Image),
-            (BrowseNodeKind.Container, BrowseMedia.Audio, FilesPreviewSurface.Media)
+            (BrowseNodeKind.Container, BrowseMedia.Audio, FilesPreviewSurface.Audio)
         ];
         Assert.Equal(cases.Select(static row => row.Expected),
             cases.Select(static row => FilesPreviewRouting.Select(row.Kind, row.Media)));
