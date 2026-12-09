@@ -294,6 +294,42 @@ internal sealed class MeshThumbnailIdentitySource : AssetSource, IDisposable
         }
     }
 
+    /// <summary>Reads a companion's leading bytes from the original source and records exactly those bytes.</summary>
+    /// <param name="nameWithExtension">The companion whose header the parser checks.</param>
+    /// <param name="count">The most bytes read.</param>
+    /// <param name="cancellationToken">Cancels opening and the read.</param>
+    /// <returns>The leading bytes, or null for a missing or ambiguous companion.</returns>
+    /// <remarks>
+    ///     The decision rests on these bytes alone, so they are the complete input to record; a companion the parse then
+    ///     reads whole is recorded again by that read. Before December 9, 2026 the header check went through an observed
+    ///     cursor it stopped reading after 16 bytes, which counted as a failed read: no Spider-Man level, no Spider-Man 2
+    ///     level and no Tony Hawk object bank got a tile.
+    /// </remarks>
+    public override byte[]? TryReadCompanionPrefix(string nameWithExtension, int count,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        EnsureReading();
+        try
+        {
+            byte[]? prefix = null;
+            using (var input = _source.TryOpenCompanion(nameWithExtension, long.MaxValue, cancellationToken))
+            {
+                if (input is not null)
+                {
+                    prefix = ReadPrefix(input, count, cancellationToken);
+                }
+            }
+            Record("companion-prefix", nameWithExtension, prefix);
+            return prefix;
+        }
+        catch
+        {
+            _readFailed = true;
+            throw;
+        }
+    }
+
     /// <summary>Answers an existence query from the original source and records the question with its answer.</summary>
     /// <param name="nameWithExtension">The companion name the parser asks about.</param>
     /// <returns>Whether the original source holds that companion.</returns>
