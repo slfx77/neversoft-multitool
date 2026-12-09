@@ -289,12 +289,29 @@ internal static class MeshNativePreviewPreparation
             if (admitted && psxScene is not null)
             {
                 var backdrop = PsxSceneSky.Backdrop(psxScene);
+                // A level paints its faces in the order its build's ordering table gives them; where the inputs are
+                // not all read, depth decides and the Not drawn list says so.
+                PsxSceneOrdering? ordering = null;
+                string? orderingReason = null;
+                if (revision != 6 && (entry.IsLevelContent || PsxSceneOrdering.HasParkFaces(drawn)))
+                {
+                    ordering = PsxSceneOrdering.TryCreate(drawn, out orderingReason, cancellationToken);
+                }
+                var notDrawn = new List<string>(subset?.NotDrawn ?? []);
+                if (ordering is not null)
+                {
+                    notDrawn.AddRange(ordering.Notes);
+                }
+                else if (orderingReason is not null)
+                {
+                    notDrawn.Add("Ordering: depth decides what covers what, as " + orderingReason);
+                }
                 return new MeshPreviewResult(null, document.TriangleCount, groups, null,
                     $"{entry.FormatDisplay} | {document.TriangleCount:N0} triangles")
                 {
                     SharedScene = psxScene,
                     SourceDocument = document,
-                    DrawRouteFactory = () => new Rendering.PsxV6StaticSceneRoute(psxScene, revision),
+                    DrawRouteFactory = () => new Rendering.PsxV6StaticSceneRoute(psxScene, revision, ordering: ordering),
                     // PS1 blend equations work on frame-buffer values, so a blending packet scene draws in display space.
                     ColorDomain = revision != 6 && PsxPacketBlend.HasBlend(psxScene)
                         ? NativeSceneColorDomain.DisplaySrgbOpaque : NativeSceneColorDomain.LinearLightSrgb,
@@ -302,7 +319,7 @@ internal static class MeshNativePreviewPreparation
                     // the level names the colour the game clears its frame to.
                     MatteStillPictures = revision != 6 && PsxPacketBlend.HasBlend(psxScene) && backdrop is null,
                     Backdrop = backdrop,
-                    NotDrawn = subset?.NotDrawn ?? []
+                    NotDrawn = notDrawn
                 };
             }
         }

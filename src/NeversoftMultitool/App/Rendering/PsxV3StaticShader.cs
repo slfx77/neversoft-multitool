@@ -10,7 +10,9 @@ namespace NeversoftMultitool.Rendering;
 /// the PS1 frame buffer holds. With PSX_SPRITE_CORNER the vertex stage places each vertex as the PS1 block path
 /// places a sprite corner: at its anchor's depth, moved in the image plane across the anchor-to-mate line; see
 /// <see cref="NeversoftMultitool.Core.Formats.Mesh.Conversion.PsxSpriteCornerProjection" />, whose ExpandInClip is
-/// the same arithmetic. That stage assumes a symmetric perspective lens behind a rigid view and a node of uniform
+/// the same arithmetic. With PSX_ORDERING each pixel's depth is its face's ordering-table key
+/// (<see cref="PsxOrderingDraw" />; <see cref="NeversoftMultitool.Core.Formats.Mesh.Conversion.PsxSceneOrdering.Key" />
+/// is the same arithmetic on the CPU). That stage assumes a symmetric perspective lens behind a rigid view and a node of uniform
 /// scale, which the route checks before each draw. This does not qualify original-console rasterization, lighting
 /// or animation.</remarks>
 internal static class PsxV3StaticShader
@@ -32,9 +34,66 @@ internal static class PsxV3StaticShader
             row_major float4x4 SpriteWorld;
             float4 SpriteScale;
         #endif
+        #ifdef PSX_ORDERING
+            // The camera and the raw depth units per level unit, the camera's forward axis, then the placed
+            // primitive's first record and the build's negative-depth rule.
+            float4 OrderEye;
+            float4 OrderForward;
+            uint4 OrderWords;
+        #endif
         };
         Texture2D<float4> SourceTexture : register(t0);
         SamplerState SourceSampler : register(s0);
+        #ifdef PSX_ORDERING
+        // One record per triangle: its face's four corners in the level, with the bias, the rank and the flags in w.
+        struct OrderFace { float4 A; float4 B; float4 C; float4 D; };
+        StructuredBuffer<OrderFace> OrderFaces : register(t2);
+        float OrderReach(float3 corner)
+        {
+            // Depth along the forward axis in raw units, truncated as the GTE shifts it.
+            return floor(dot(corner - OrderEye.xyz, OrderForward.xyz) * OrderEye.w);
+        }
+        float OrderKey(uint primitiveId)
+        {
+            OrderFace face = OrderFaces[OrderWords.x + primitiveId];
+            int bias = asint(face.A.w);
+            // A background face sits at 0x7FFF; any other takes its farthest corner, saturated to 16 bits as IR3 is.
+            bool background = (asuint(face.C.w) & 1u) != 0u;
+            float reach = background ? 32767.0 : max(max(OrderReach(face.A.xyz), OrderReach(face.B.xyz)),
+                max(OrderReach(face.C.xyz), OrderReach(face.D.xyz)));
+            int biased = (int)clamp(reach, -32768.0, 32767.0) + bias;
+            uint entry;
+            if (biased < 0)
+            {
+                entry = (OrderWords.y & 1u) != 0u ? 0u : 4095u;
+            }
+            else if (background && biased >= 16380)
+            {
+                // The sky in the console's last entry, where it is painted first: behind every far entry.
+                entry = 8063u;
+            }
+            else if (background || reach + bias <= 16383.0)
+            {
+                entry = (uint)min(biased, 16383) >> 2;
+            }
+            else
+            {
+                // Past the table's reach, where the game's camera never leaves a face: a far entry by log depth.
+                entry = 4096u + (uint)min(3966.0, floor(log2((reach + bias) / 16384.0) * 256.0));
+            }
+            // The entry, then the rank: a smaller key is painted later. The bit pattern keeps the depth normal.
+            return asfloat(0x00800000u + ((entry << 17) | asuint(face.B.w)));
+        }
+        #define PSX_ORDER_COLOR_ARGS , uint orderPrimitive : SV_PrimitiveID, out float orderDepth : SV_Depth
+        #define PSX_ORDER_COLOR_WRITE orderDepth = OrderKey(orderPrimitive);
+        #define PSX_ORDER_INSPECTION_ARGS , out float orderDepth : SV_Depth
+        #define PSX_ORDER_INSPECTION_WRITE orderDepth = OrderKey(primitiveId);
+        #else
+        #define PSX_ORDER_COLOR_ARGS
+        #define PSX_ORDER_COLOR_WRITE
+        #define PSX_ORDER_INSPECTION_ARGS
+        #define PSX_ORDER_INSPECTION_WRITE
+        #endif
         struct VertexInput
         {
             float3 Position : POSITION0;
@@ -60,6 +119,8 @@ internal static class PsxV3StaticShader
         #endif
             noperspective float4 PacketColor : COLOR1;
             nointerpolation float3 PrimitiveFlags : TEXCOORD1;
+            // The near plane, kept when a background pipeline turns depth clipping off to draw past the far plane.
+            float ClipNear : SV_ClipDistance0;
         };
         PixelInput VSMain(VertexInput input)
         {
@@ -96,6 +157,7 @@ internal static class PsxV3StaticShader
             output.PosedPosition = input.Position;
         #endif
         #endif
+            output.ClipNear = output.Position.z;
             output.TexCoord = input.TexCoord;
             output.PacketColor = input.PacketColor;
             output.PrimitiveFlags = input.PrimitiveFlags;
@@ -143,8 +205,9 @@ internal static class PsxV3StaticShader
             return 0.40 * facing;
         }
         #endif
-        float4 PSColor(PixelInput input) : SV_Target
+        float4 PSColor(PixelInput input PSX_ORDER_COLOR_ARGS) : SV_Target
         {
+            PSX_ORDER_COLOR_WRITE
         #ifdef PSX_INSPECTION_FILL
             float fill = InspectionFill(input.PosedPosition);
         #endif
@@ -180,8 +243,10 @@ internal static class PsxV3StaticShader
             if ((SurfaceFlags & 16u) != 0u) target *= 0.25;
             return float4(target, (SurfaceFlags & 32u) != 0u ? 0.5 : 1.0);
         }
-        uint4 PSInspection(PixelInput input, uint primitiveId : SV_PrimitiveID, bool frontFace : SV_IsFrontFace) : SV_Target
+        uint4 PSInspection(PixelInput input, uint primitiveId : SV_PrimitiveID, bool frontFace : SV_IsFrontFace
+            PSX_ORDER_INSPECTION_ARGS) : SV_Target
         {
+            PSX_ORDER_INSPECTION_WRITE
             SampleSurface(input);
             if ((InspectionFaces == 1 && !frontFace) || (InspectionFaces == 2 && frontFace)) discard;
             uint depth = asuint(input.Position.z);

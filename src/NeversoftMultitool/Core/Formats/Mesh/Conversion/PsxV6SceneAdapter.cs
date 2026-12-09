@@ -219,10 +219,18 @@ internal static class PsxV6SceneAdapter
         {
             return "Empty or skeleton-only PSX documents retain the existing conversion path.";
         }
+        // A park's semi-transparent faces, split for the glTF viewer's sort, draw in the packet route by the build's
+        // ordering table, which needs every drawn triangle's inputs (PsxSceneOrdering).
+        var parkFaces = packetProfile && PsxSceneOrdering.HasParkFaces(document);
+        if (parkFaces && PsxSceneOrdering.SourceReason(document, token) is { } orderingReason)
+        {
+            return "A park's faces draw by the ordering table, and " + orderingReason + ".";
+        }
         foreach (var mesh in document.Meshes)
         {
             token.ThrowIfCancellationRequested();
-            if (mesh.NativeMetadata.Count != 0 || mesh.Primitives.Count == 0)
+            if (mesh.NativeMetadata.Any(metadata => !(parkFaces && metadata is PsxParkOrderingFace)) ||
+                mesh.Primitives.Count == 0)
             {
                 return "Native mesh metadata and empty meshes are not mapped by this adapter.";
             }
