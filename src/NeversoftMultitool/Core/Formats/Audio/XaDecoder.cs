@@ -226,11 +226,12 @@ public static class XaDecoder
             : outputDir;
 
         var filesWritten = 0;
+        // A channel that changes rate is left out before anything is written; every other one is written.
+        var refused = channels.Where(ch => channelLayouts[ch].MixedRate).ToList();
 
-        foreach (var ch in channels)
+        foreach (var ch in channels.Where(ch => !channelLayouts[ch].MixedRate))
         {
             var layout = channelLayouts[ch];
-            layout.RequireSingleRate($"XA channel {ch}");
             var pcmSamples = new List<short>(checked((int)layout.Samples));
             var hist = new double[2, 2]; // [channel, 0=prev1/1=prev2]
 
@@ -246,7 +247,7 @@ public static class XaDecoder
             filesWritten++;
         }
 
-        return new AudioConvertResult { Success = true, SamplesWritten = filesWritten };
+        return XaChannelLayout.ChannelsResult(refused, filesWritten);
     }
 
     private static AudioConvertResult DecodeRaw(byte[] data, string stem, string outputDir)

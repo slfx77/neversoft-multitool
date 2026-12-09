@@ -292,7 +292,8 @@ public static class StrConverter
 
         var multipleChannels = channels.Count > 1;
         string? firstWav = null;
-        foreach (var channel in channels.Keys.Order())
+        // The first channel is muxed and its rate change refuses the sound; a later one that changes rate is left out.
+        foreach (var channel in channels.Keys.Order().Where((key, index) => index == 0 || !channels[key].MixedRate))
         {
             cancellationToken.ThrowIfCancellationRequested();
             var layout = channels[channel];

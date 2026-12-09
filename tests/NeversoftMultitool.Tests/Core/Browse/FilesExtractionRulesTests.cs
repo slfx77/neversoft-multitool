@@ -60,6 +60,11 @@ public sealed class FilesExtractionRulesTests
         var sound = new BrowseNode("0", "sfx.vab/0", new BrowseClassification(BrowseNodeKind.Member, BrowseMedia.Audio,
             false), null, bank, Of("sfx.vab/0"));
         Assert.Equal(FilesExtractionKinds.Audio, FilesExtractionRules.KindsOf(sound));
+        // A cart member has the cart's kinds too: either section's box can decide the cart's route.
+        var cart = Node("game.gba", BrowseMedia.Texture | BrowseMedia.Audio, BrowseNodeKind.Archive);
+        var picture = new BrowseNode("0", "game.gba/0", new BrowseClassification(BrowseNodeKind.Member,
+            BrowseMedia.Texture, false), null, cart, Of("game.gba/0"));
+        Assert.Equal(FilesExtractionKinds.Texture | FilesExtractionKinds.Audio, FilesExtractionRules.KindsOf(picture));
         Assert.Equal(FilesExtractionKinds.Archive, Kinds("CD.WAD", BrowseMedia.None, BrowseNodeKind.Archive));
         Assert.Equal(FilesExtractionKinds.Texture, Kinds("game.gba", BrowseMedia.Texture, BrowseNodeKind.Archive));
         Assert.Equal(FilesExtractionKinds.None, Kinds("readme.txt", BrowseMedia.None));

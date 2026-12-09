@@ -3,11 +3,16 @@ using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.Video;
 
-/// <summary>Decodes the original all-sector STR soundtrack with one sector of pending PCM and continuous XA history.</summary>
+/// <summary>
+///     Decodes an STR soundtrack with one sector of pending PCM and continuous XA history: the sectors of the lowest XA
+///     channel byte, the channel the conversion muxes (StrConverter.PrepareAudio), so preview and conversion play the
+///     same sound.
+/// </summary>
 /// <remarks>The source is borrowed, immutable and serialized with video by the shared decoded-media session.</remarks>
 internal sealed class StrPcmCursor
 {
     private readonly StrSectorReader _sectors;
+    private readonly byte _channel;
     private readonly byte[] _sector = new byte[StrSectorReader.SectorBytes];
     private readonly List<short> _samples = new(2 * XaDecoder.SamplesPerSector);
     private readonly double[,] _history = new double[2, 2];
@@ -15,14 +20,19 @@ internal sealed class StrPcmCursor
     private int _sampleOffset;
     private bool _faulted;
 
-    /// <summary>Validates every audio subheader and counts complete PCM frames without reading compressed payloads.</summary>
+    /// <summary>
+    ///     Validates every audio subheader and counts the played channel's complete PCM frames without reading
+    ///     compressed payloads.
+    /// </summary>
     /// <param name="input">The borrowed readable, seekable STR input.</param>
     /// <param name="cancellationToken">Cancels bounded header reads before the cursor is published.</param>
-    /// <exception cref="NotSupportedException">The soundtrack changes sample rate between sectors.</exception>
+    /// <exception cref="NotSupportedException">
+    ///     The played channel changes sample rate between sectors; the other channels' rates do not matter.
+    /// </exception>
     internal StrPcmCursor(Stream input, CancellationToken cancellationToken)
     {
         _sectors = new StrSectorReader(input, cancellationToken);
-        XaChannelLayout? found = null;
+        Dictionary<byte, XaChannelLayout> channels = [];
         Span<byte> header = stackalloc byte[8];
         for (long sector = 0; sector < _sectors.SectorCount; sector++)
         {
@@ -33,14 +43,18 @@ internal sealed class StrPcmCursor
             }
 
             ValidateSubheader(header);
-            found = found?.Add(header[3]) ?? XaChannelLayout.First(header[3]);
+            channels[header[1]] = channels.TryGetValue(header[1], out var known)
+                ? known.Add(header[3])
+                : XaChannelLayout.First(header[3]);
         }
 
-        if (found is not { } layout)
+        if (channels.Count == 0)
         {
             throw new InvalidDataException("Recognized STR soundtrack produced no PCM samples.");
         }
 
+        _channel = channels.Keys.Min();
+        var layout = channels[_channel];
         layout.RequireSingleRate("STR soundtrack");
         SampleRate = layout.SampleRate;
         Channels = layout.Channels;
@@ -48,10 +62,10 @@ internal sealed class StrPcmCursor
         cancellationToken.ThrowIfCancellationRequested();
     }
 
-    /// <summary>The soundtrack's sample rate, the same in every audio sector.</summary>
+    /// <summary>The soundtrack's sample rate, the same in every sector of the played channel.</summary>
     internal int SampleRate { get; }
 
-    /// <summary>Two when any audio sector is stereo (mono sectors then go to both sides), otherwise one.</summary>
+    /// <summary>Two when a sector of the played channel is stereo (mono ones go to both sides), else one.</summary>
     internal int Channels { get; }
 
     /// <summary>The complete PCM frame count across every audio sector, without an array-size limit.</summary>
@@ -129,7 +143,7 @@ internal sealed class StrPcmCursor
         _faulted = false;
     }
 
-    /// <summary>Decodes only the next required audio sector, preserving one shared history across XA channel bytes.</summary>
+    /// <summary>Decodes only the played channel's next audio sector, preserving its continuous history.</summary>
     /// <param name="cancellationToken">Cancels sector reads and existing XA sound-group decoding.</param>
     private void EnsurePending(CancellationToken cancellationToken)
     {
@@ -144,7 +158,7 @@ internal sealed class StrPcmCursor
         while (_nextSector < _sectors.SectorCount)
         {
             _sectors.Read(_nextSector, _sector.AsSpan(0, 8), cancellationToken);
-            if ((_sector[2] & 0x04) == 0)
+            if ((_sector[2] & 0x04) == 0 || _sector[1] != _channel)
             {
                 _nextSector++;
                 continue;

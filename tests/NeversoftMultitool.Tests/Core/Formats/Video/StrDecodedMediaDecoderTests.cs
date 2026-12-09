@@ -205,6 +205,61 @@ public sealed class StrDecodedMediaDecoderTests
         Assert.Equal(0, end.FrameCount);
     }
 
+    /// <summary>
+    ///     When the muxed channel (the lowest channel byte) changes sample rate, the video still plays and no audio track
+    ///     is published, as the conversion writes such a file without sound.
+    /// </summary>
+    [Fact]
+    public async Task MuxedChannelThatChangesRatePlaysTheVideoAlone()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var data = StrDecodedMediaTestFixture.Video();
+        SetAudioSector(data, frame: 2, channel: 3, coding: 0x05);
+        using var input = new MemoryStream(data);
+        await using var decoder = new StrDecodedMediaDecoder(input, cancellationToken: token);
+
+        Assert.DoesNotContain(decoder.Description.Tracks, track => track.Kind == DecodedMediaKind.Audio);
+        Assert.Equal(new DecodedMediaTrackSelection("video:0", null), decoder.Selection);
+        StrDecodedMediaTestFixture.AssertColor(Assert.IsType<VideoFrame>(await decoder.ReadVideoAsync(token)).Image, 128);
+    }
+
+    /// <summary>
+    ///     The soundtrack is the lowest channel's sectors, the channel the conversion muxes: a higher channel at another
+    ///     rate is neither played nor a reason to drop the sound.
+    /// </summary>
+    [Fact]
+    public async Task SoundtrackPlaysTheLowestChannelAndIgnoresAHigherOneAtAnotherRate()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var data = StrDecodedMediaTestFixture.Video();
+        SetAudioSector(data, frame: 1, channel: 5, coding: 0x05);
+        using var input = new MemoryStream(data);
+        await using var decoder = new StrDecodedMediaDecoder(input, cancellationToken: token);
+        var audio = Assert.Single(decoder.Description.Tracks, track => track.Kind == DecodedMediaKind.Audio);
+        Assert.Equal(new DecodedAudioFormat(37800, 2), audio.Audio);
+
+        var first = new float[StrDecodedMediaTestFixture.AudioFramesPerSector * 2];
+        Assert.Equal(StrDecodedMediaTestFixture.AudioFramesPerSector,
+            (await decoder.ReadAudioAsync(first, token)).FrameCount);
+        StrDecodedMediaTestFixture.AssertStereo(first, 0.125f, 0.25f);
+        // Frame 1's sector is channel 5, so frame 2's sector follows frame 0's.
+        var next = new float[6];
+        await decoder.ReadAudioAsync(next, token);
+        StrDecodedMediaTestFixture.AssertStereo(next, 0.375f, 0.5f);
+    }
+
+    /// <summary>Changes the channel and coding of one frame's audio sector in both copies of its subheader.</summary>
+    /// <param name="data">A fixture video with audio.</param>
+    /// <param name="frame">The frame whose audio sector changes.</param>
+    /// <param name="channel">The new channel byte.</param>
+    /// <param name="coding">The new coding byte.</param>
+    private static void SetAudioSector(byte[] data, int frame, byte channel, byte coding)
+    {
+        var offset = (frame * 10 + 1) * 2336;
+        data[offset + 1] = data[offset + 5] = channel;
+        data[offset + 3] = data[offset + 7] = coding;
+    }
+
     /// <summary>Non-frame requests align both streams, while invalid selection leaves the current cursors usable.</summary>
     [Fact]
     public async Task SeekAlignsAudioWithVideoAndSupportsTrackDeselection()

@@ -3,7 +3,10 @@ using NeversoftMultitool.Core.Formats.Video;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Video;
 
-/// <summary>Checks bounded XA playback against the existing aggregate decoder and explicit cursor lifetimes.</summary>
+/// <summary>
+///     Checks bounded XA playback of the lowest channel against the existing channel decoder, and explicit cursor
+///     lifetimes.
+/// </summary>
 public sealed class StrPcmCursorTests
 {
     private const int SectorBytes = 2336;
@@ -56,8 +59,8 @@ public sealed class StrPcmCursorTests
         Assert.False(input.WasDisposed);
     }
 
-    /// <summary>Partial and cross-sector reads follow each sector's mono or stereo coding and keep continuous history
-    /// across different XA channel bytes.</summary>
+    /// <summary>Partial and cross-sector reads follow each sector's mono or stereo coding and keep the played channel's
+    /// continuous history, passing over a higher channel's sector at another rate.</summary>
     /// <param name="riff">Whether sectors use the RIFF/CDXA container.</param>
     /// <param name="coding">The first audio sector's coding; later sectors switch between mono and stereo.</param>
     [Theory]
@@ -288,16 +291,17 @@ public sealed class StrPcmCursorTests
         Assert.Equal(expectedAudioFrame, aligned.AudioFrame);
     }
 
-    /// <summary>Creates nonzero predictor history followed by a zero-input sector on another channel, the later sectors
-    /// switching between mono and stereo at the first sector's rate.</summary>
+    /// <summary>Creates nonzero predictor history followed by a zero-input sector of the played channel, the later
+    /// sectors switching between mono and stereo at the first sector's rate, and a last sector of a higher channel at
+    /// the other rate, which is not played.</summary>
     /// <param name="coding">The first sector's coding.</param>
-    /// <returns>Three video sectors interleaved with three valid XA sectors.</returns>
+    /// <returns>Three video sectors interleaved with three valid XA sectors of channel 2, then one of channel 7.</returns>
     private static byte[] HistoryVideo(byte coding = 0x01)
     {
         var laterCoding = (byte)(coding ^ 0x01);
-        return StrStreamTestFixture.Join(StrStreamTestFixture.Video(0), Audio(7, coding, 0x21),
+        return StrStreamTestFixture.Join(StrStreamTestFixture.Video(0), Audio(2, coding, 0x21),
             StrStreamTestFixture.Video(1), Audio(2, laterCoding, 0),
-            StrStreamTestFixture.Video(2), Audio(7, laterCoding, 0x43));
+            StrStreamTestFixture.Video(2), Audio(2, laterCoding, 0x43), Audio(7, (byte)(coding ^ 0x04), 0x65));
     }
 
     /// <summary>Encodes filter-one XA sound groups so restarting prediction changes the next sector's PCM.</summary>
@@ -322,15 +326,17 @@ public sealed class StrPcmCursorTests
         return sector;
     }
 
-    /// <summary>Uses the unchanged aggregate preview interpretation as an independent compatibility oracle.</summary>
+    /// <summary>Uses the channel decoder over the lowest channel's sectors as an independent oracle.</summary>
     /// <param name="data">Complete normalized STR sectors, including video if present.</param>
-    /// <returns>Legacy PCM16 and the soundtrack's format.</returns>
+    /// <returns>Its PCM16 and the soundtrack's format.</returns>
     private static (short[] Samples, int SampleRate, int Channels) Reference(byte[] data)
     {
         var token = TestContext.Current.CancellationToken;
         using var input = new MemoryStream(data, writable: false);
         var reader = new StrStreamReader(input, posterProfile: false, cancellationToken: token);
-        return XaDecoder.DecodeToSamples(reader.ExtractAudioSectors(token))
+        var sectors = reader.ExtractAudioSectors(token);
+        var lowest = Enumerable.Range(0, sectors.Length / SectorBytes).Min(index => sectors[index * SectorBytes + 1]);
+        return XaDecoder.DecodeToSamples(sectors, lowest)
             ?? throw new InvalidOperationException("The synthetic XA compatibility fixture is invalid.");
     }
 
