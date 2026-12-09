@@ -175,6 +175,7 @@
   "Status.WindowOperationFailed": "The window operation could not complete: {0}",
   "Status.SourceCleanup": "The previous source could not finish cleanup: {0}",
   "Status.SourceOpen": "Explore could not open the source: {0}",
+  "Status.SourceNotFound": "Explore could not open the source: {0} was not found.",
   "Status.ViewLoad": "Explore could not load the selected view: {0}",
   "Status.AudioScanFailed": "Audio scanning failed: {0}",
   "Status.AudioConversionFailed": "Audio conversion failed: {0}",

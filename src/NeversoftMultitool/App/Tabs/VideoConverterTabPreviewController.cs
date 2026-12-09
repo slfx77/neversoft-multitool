@@ -1,7 +1,4 @@
 using System.Runtime.ExceptionServices;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using Slfx77.Multitool.Core.Concurrency;
@@ -25,14 +22,12 @@ namespace NeversoftMultitool;
 /// <summary>Owns native preview preparation, source leases and retirement on the UI thread.</summary>
 internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDisposable
 {
-    private static readonly TimeSpan CacheMaxAge = TimeSpan.FromDays(30);
     private const string StagingRetirementKey = "NeversoftMultitool.VideoPreview.StagingRetirement";
     private const string StagingCleanupFailureKey = "NeversoftMultitool.VideoPreview.StagingCleanupFailure";
     private static readonly IReadOnlyList<IReadOnlyList<string>> PreparationRetirementStages =
         [[WindowsFirstMediaInput.RetirementDataKey], [StreamingMediaProcess.RetirementDataKey],
          [VideoConversionOperation.InputRetirementDataKey]];
 
-    private readonly string _cacheDir;
     private readonly VideoPreviewView _view;
     private bool _disposed;
     private readonly NativeMediaSession _sharedMedia;
@@ -58,8 +53,9 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
         _sharedMedia = new NativeMediaSession(view.VideoPlayer);
         _sharedMedia.PlayerReplaced += SharedPlayerReplaced;
         _sharedMedia.Failed += SharedPlaybackFailed;
-        _cacheDir = Path.Combine(view.TempDir, "cache");
-        _ = Task.Run(PruneStaleCacheEntries, CancellationToken.None);
+        // Earlier builds kept transcodes for 30 days, and a run that ended early leaves its own folder behind.
+        var tempRoot = view.TempDir;
+        _ = Task.Run(() => PreviewTranscodeFile.SweepStale(tempRoot), CancellationToken.None);
     }
 
     /// <summary>Invoked on the UI thread when a new source finishes opening.</summary>
@@ -363,7 +359,7 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
             return;
         }
 
-        // Existing game audio conversion keeps the original stage and cache lifetime.
+        // The conversion reads the original stage, which is released when this preparation returns.
         using var previewStage = stagedPreview;
 
         if (!ffmpegAvailable)
@@ -372,10 +368,10 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
             return;
         }
 
-        string? mp4Path;
+        PreviewTranscodeFile? transcode;
         try
         {
-            mp4Path = await GetConvertedPreviewPathAsync(entry, previewPath, token);
+            transcode = await PreviewTranscodeFile.CreateAsync(previewPath, _view.TempDir, token);
         }
         catch (Exception ex)
         {
@@ -394,71 +390,63 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
 
         if (!IsCurrentPreview(generation, token))
         {
+            if (transcode is not null)
+            {
+                await DiscardTranscodeAsync(transcode, retain: true);
+            }
+
             return;
         }
 
         _view.PreviewLoading.IsActive = false;
-        if (mp4Path != null && File.Exists(mp4Path))
+        if (transcode is null)
         {
-            await _sharedMedia.ReplaceAsync(_ => Task.FromResult(PreparedMediaInput.FromFile(mp4Path)),
-                ShouldAutoPlay(autoplayVersion), token);
+            ShowCurrentPreviewError(generation, "VideoPreview.ConversionFailed", token);
             return;
         }
 
-        ShowCurrentPreviewError(generation, "VideoPreview.ConversionFailed", token);
+        var adopted = false;
+        try
+        {
+            // The input retains the transcode, which is deleted after the native source closes: on the next
+            // selection, on Clear, and when the app exits.
+            await _sharedMedia.ReplaceAsync(_ =>
+            {
+                var input = PreparedMediaInput.FromFile(transcode.Path, transcode);
+                adopted = true;
+                return Task.FromResult(input);
+            }, ShouldAutoPlay(autoplayVersion), token);
+        }
+        finally
+        {
+            if (!adopted)
+            {
+                await DiscardTranscodeAsync(transcode, retain: true);
+            }
+        }
     }
 
-    /// <summary>Reuses the existing full-transcode cache without opening a second playback session or restaging input.</summary>
-    /// <param name="entry">The same source occurrence used by the original cache identity.</param>
-    /// <param name="previewPath">The caller-retained original loose path or completed archive stage.</param>
-    /// <param name="token">The existing conversion lifetime; cancellation is checked before cache publication.</param>
-    /// <returns>The compatible cached MP4 path, or null for the original converter's no-output result.</returns>
-    /// <remarks>Codec selection, preview quality, scratch cleanup and overwrite behavior remain in the existing converter.</remarks>
-    private Task<string?> GetConvertedPreviewPathAsync(SfdFileEntry entry, string previewPath, CancellationToken token)
+    /// <summary>
+    ///     Deletes a transcode no preview adopted. On the UI thread, one that cannot be deleted now is retried with the
+    ///     other retained source owners, at the next selection and at shutdown; elsewhere the next start removes it.
+    /// </summary>
+    /// <param name="transcode">The transcode.</param>
+    /// <param name="retain">Whether a failed delete joins the retained source owners (UI thread only).</param>
+    /// <returns>Completion after the delete or its retention.</returns>
+    private async Task DiscardTranscodeAsync(PreviewTranscodeFile transcode, bool retain)
     {
-        // Converted previews cache on disk keyed by source identity, so a file
-        // previewed in an earlier session plays instantly.
-        var cachePath = GetPreviewCachePath(entry);
-        if (File.Exists(cachePath))
+        try
         {
-            return Task.FromResult<string?>(cachePath);
+            await transcode.DisposeAsync().ConfigureAwait(retain);
         }
-
-        return Task.Run(() =>
+        catch (Exception cleanup)
         {
-            // Convert into a unique scratch dir (the converter names output
-            // by stem), then move the result to its cache slot.
-            var scratchDir = Path.Combine(_view.TempDir, Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(scratchDir);
-            try
+            System.Diagnostics.Trace.TraceError("A video preview transcode could not be deleted: {0}", cleanup);
+            if (retain)
             {
-                var result = VideoConversionOperation.ConvertFile(
-                    previewPath,
-                    scratchDir,
-                    cancellationToken: token,
-                    previewQuality: true);
-                token.ThrowIfCancellationRequested();
-                if (!result.Success || result.OutputPath == null)
-                {
-                    return null;
-                }
-
-                Directory.CreateDirectory(_cacheDir);
-                File.Move(result.OutputPath, cachePath, true);
-                return cachePath;
+                RetainSourceRetirement(transcode);
             }
-            finally
-            {
-                try
-                {
-                    Directory.Delete(scratchDir, true);
-                }
-                catch
-                {
-                    /* ignore */
-                }
-            }
-        }, token);
+        }
     }
 
     /// <summary>Stops playback immediately and observes retirement for legacy synchronous callers.</summary>
@@ -603,83 +591,6 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
         }
     }
 
-    /// <summary>Preserves loose-file cache keys while separating original archive entry occurrences.</summary>
-    /// <param name="entry">The validated occurrence.</param>
-    /// <returns>The existing persistent MP4 cache location with a versioned archive identity.</returns>
-    /// <remarks>Raw archive metadata is not a content hash. Companion changes and non-file backends still need a complete persistent invalidation policy.</remarks>
-    private string GetPreviewCachePath(SfdFileEntry entry)
-    {
-        string identity;
-        if (entry.Source.FileSystemPath is { } filePath && File.Exists(filePath))
-        {
-            var info = new FileInfo(filePath);
-            identity = $"{filePath}|{info.Length}|{info.LastWriteTimeUtc.Ticks}";
-        }
-        else if (entry.Source is ArchiveAssetSource source)
-        {
-            var ordinal = -1;
-            for (var index = 0; index < source.Backend.Entries.Count; index++)
-            {
-                if (ReferenceEquals(source.Entry, source.Backend.Entries[index]))
-                {
-                    ordinal = index;
-                    break;
-                }
-            }
-            if (ordinal < 0)
-            {
-                throw new InvalidOperationException("The preview occurrence is absent from its archive table.");
-            }
-            var outer = new FileInfo(source.Backend.ArchivePath);
-            identity = JsonSerializer.Serialize(new
-            {
-                Version = "nmt-archive-preview-v2", source.Backend.ArchivePath, source.Backend.DisplayPath,
-                EntryPath = source.Entry.FullName, Ordinal = ordinal, source.Entry.Offset, source.Entry.Size,
-                source.Entry.CompressedSize, source.Entry.IsCompressed, source.Entry.InCompanion,
-                source.Entry.Crc, source.Entry.PakTypeHash, source.Entry.PakAssetChecksum,
-                ArchiveType = source.Backend.Type, OuterLength = outer.Exists ? (long?)outer.Length : null,
-                OuterModified = outer.Exists ? (long?)outer.LastWriteTimeUtc.Ticks : null
-            });
-        }
-        else
-        {
-            identity = $"{entry.FilePath}|{entry.SizeDisplay}";
-        }
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
-        return Path.Combine(_cacheDir, $"{hash}.mp4");
-    }
-
-    private void PruneStaleCacheEntries()
-    {
-        try
-        {
-            if (!Directory.Exists(_cacheDir))
-            {
-                return;
-            }
-
-            var cutoff = DateTime.UtcNow - CacheMaxAge;
-            foreach (var file in Directory.EnumerateFiles(_cacheDir, "*.mp4"))
-            {
-                try
-                {
-                    if (File.GetLastAccessTimeUtc(file) < cutoff)
-                    {
-                        File.Delete(file);
-                    }
-                }
-                catch
-                {
-                    /* ignore */
-                }
-            }
-        }
-        catch
-        {
-            /* ignore */
-        }
-    }
-
     private static bool OrdinalIsStr(string fileName)
         => fileName.EndsWith(".str", StringComparison.OrdinalIgnoreCase);
 
@@ -803,7 +714,7 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
                     NativeMediaFinalDeclineRecovery? lateRecovery = ffmpegAvailable &&
                         (requirements is null || requirements.Tracks.All(track => track.Codec is null && track.NativeId is null))
                         ? (context, inputLease, recoveryToken) => RecoverLateConvertedPreviewAsync(
-                            context, inputLease, input, entry, generation, recoveryToken)
+                            context, inputLease, input, generation, recoveryToken)
                         : null;
                     var transferred = retained ?? throw new InvalidOperationException("Prepared video ownership was lost.");
                     retained = null; // WindowsFirstMediaInput owns prerequisites on entry, including failed admission.
@@ -817,15 +728,22 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
                     {
                         // The failed attempt released its lease; caller roots still retain these exact original bytes.
                         // A provider-thrown rejection, malformed/I/O failure or retained cleanup never enters this path.
-                        var convertedPath = await GetConvertedPreviewPathAsync(entry, path, preparationToken);
-                        preparationToken.ThrowIfCancellationRequested();
-                        if (convertedPath is null || !File.Exists(convertedPath))
+                        var transcode = await PreviewTranscodeFile.CreateAsync(path, _view.TempDir, preparationToken);
+                        if (transcode is null)
                         {
                             conversionWithoutOutput = decline;
                             throw;
                         }
 
-                        return PreparedMediaInput.FromFile(convertedPath);
+                        try
+                        {
+                            return PreparedMediaInput.FromFile(transcode.Path, transcode);
+                        }
+                        catch
+                        {
+                            await DiscardTranscodeAsync(transcode, retain: true);
+                            throw;
+                        }
                     }
                 }
                 catch (Exception failure)
@@ -871,7 +789,6 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
     /// <param name="context">The exact final decline and copied original native selection.</param>
     /// <param name="inputLease">The transferred original-input lease, closed on every outcome.</param>
     /// <param name="originalInput">The exact input captured by this qualified container registration.</param>
-    /// <param name="entry">The same source occurrence used by the existing conversion cache.</param>
     /// <param name="generation">The accepted selection identity.</param>
     /// <param name="token">The existing source/replacement lifetime.</param>
     /// <returns>An owning converted input without recursive fallback, or null to preserve the exact decline.</returns>
@@ -881,14 +798,13 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
     ///     inventory check and native admission before adoption; no multitrack correspondence is inferred.
     /// </remarks>
     private async Task<PreparedMediaInput?> RecoverLateConvertedPreviewAsync(NativeMediaFinalDeclineContext context,
-        MediaInputLease inputLease, MediaDecoderInput originalInput, SfdFileEntry entry, long generation,
-        CancellationToken token)
+        MediaInputLease inputLease, MediaDecoderInput originalInput, long generation, CancellationToken token)
     {
         PreparedMediaInput? prepared = null;
         Exception? failure = null;
         try
         {
-            prepared = await PrepareLateConvertedPreviewAsync(context, originalInput, entry, generation, token)
+            prepared = await PrepareLateConvertedPreviewAsync(context, originalInput, generation, token)
                 .ConfigureAwait(false);
         }
         catch (Exception error)
@@ -918,15 +834,14 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
         return prepared;
     }
 
-    /// <summary>Validates sole source/output occurrences before admitting the existing converted cache result.</summary>
+    /// <summary>Validates sole source/output occurrences before admitting this preview's own transcode.</summary>
     /// <param name="context">The copied native observations and still-leased original input.</param>
     /// <param name="originalInput">The exact input identity registered by this qualified container route.</param>
-    /// <param name="entry">The source occurrence used by the conversion cache.</param>
     /// <param name="generation">The accepted preview identity.</param>
     /// <param name="token">The owning replacement/source lifetime.</param>
     /// <returns>An unregistered owning native input, or null when safe selection correspondence is unavailable.</returns>
     private async Task<PreparedMediaInput?> PrepareLateConvertedPreviewAsync(NativeMediaFinalDeclineContext context,
-        MediaDecoderInput originalInput, SfdFileEntry entry, long generation, CancellationToken token)
+        MediaDecoderInput originalInput, long generation, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (!ReferenceEquals(context.Input, originalInput) || !IsCurrentPreview(generation, token) ||
@@ -963,27 +878,49 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
                 return null;
             }
         }
-        var convertedPath = await GetConvertedPreviewPathAsync(entry, context.Input.PreparedPath, token).ConfigureAwait(false);
-        token.ThrowIfCancellationRequested();
-        if (convertedPath is null || !File.Exists(convertedPath) || !IsCurrentPreview(generation, token))
+        var transcode = await PreviewTranscodeFile.CreateAsync(context.Input.PreparedPath, _view.TempDir, token)
+            .ConfigureAwait(false);
+        if (transcode is null)
         {
             return null;
         }
-        // Check actual cache/output bytes rather than inferring output selection from the converter's command.
-        var converted = await FfmpegMediaProbe.ReadAsync(ffprobe, convertedPath, token).ConfigureAwait(false);
-        if (!(psmf is null ? MatchesConvertedInventory(original!, converted) :
-                PsmfPlaybackPolicy.MatchesConvertedInventory(psmf, converted.Tracks)))
+        var adopted = false;
+        try
         {
-            throw new InvalidDataException("Converted preview has an unexpected audio/video track layout.");
+            if (!IsCurrentPreview(generation, token))
+            {
+                return null;
+            }
+            // Check the actual output bytes rather than inferring output selection from the converter's command.
+            var converted = await FfmpegMediaProbe.ReadAsync(ffprobe, transcode.Path, token).ConfigureAwait(false);
+            if (!(psmf is null ? MatchesConvertedInventory(original!, converted) :
+                    PsmfPlaybackPolicy.MatchesConvertedInventory(psmf, converted.Tracks)))
+            {
+                throw new InvalidDataException("Converted preview has an unexpected audio/video track layout.");
+            }
+            var metadata = await NativeFileMediaProbe.ReadAsync(transcode.Path, token).ConfigureAwait(false);
+            if (metadata.AudioTrackCount != converted.Tracks.Count(track => track.Kind == DecodedMediaKind.Audio) ||
+                metadata.VideoTrackCount != converted.Tracks.Count(track => track.Kind == DecodedMediaKind.Video))
+            {
+                throw new InvalidDataException("Windows did not admit every converted audio/video occurrence.");
+            }
+            token.ThrowIfCancellationRequested();
+            if (!IsCurrentPreview(generation, token))
+            {
+                return null;
+            }
+            // The input retains the transcode, which is deleted after the native source closes.
+            var input = PreparedMediaInput.FromFile(transcode.Path, transcode);
+            adopted = true;
+            return input;
         }
-        var metadata = await NativeFileMediaProbe.ReadAsync(convertedPath, token).ConfigureAwait(false);
-        if (metadata.AudioTrackCount != converted.Tracks.Count(track => track.Kind == DecodedMediaKind.Audio) ||
-            metadata.VideoTrackCount != converted.Tracks.Count(track => track.Kind == DecodedMediaKind.Video))
+        finally
         {
-            throw new InvalidDataException("Windows did not admit every converted audio/video occurrence.");
+            if (!adopted)
+            {
+                await DiscardTranscodeAsync(transcode, retain: false).ConfigureAwait(false);
+            }
         }
-        token.ThrowIfCancellationRequested();
-        return IsCurrentPreview(generation, token) ? PreparedMediaInput.FromFile(convertedPath) : null;
     }
 
     /// <summary>Requires complete unambiguous original occurrences and refuses any disabled present media kind.</summary>
