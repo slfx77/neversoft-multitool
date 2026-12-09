@@ -321,6 +321,32 @@ public sealed class FilesChecksTests
     }
 
     /// <summary>
+    ///     A check of audio alone shows the Audio section, so Convert audio is in view before an Extract uses it: a
+    ///     stream checked alone counts as Audio, and so does one sound of a bank.
+    /// </summary>
+    [Fact]
+    public async Task AnAudioOnlyCheckCountsAsAudio()
+    {
+        await using var folder = BrowseTestFolder.Create();
+        var tree = Sample.Create();
+        var stream = Sample.Leaf(tree.Cd, "COMPILED.XA", BrowseMedia.Audio);
+        var voices = Sample.Leaf(tree.Cd, "shell.vab", BrowseMedia.Audio);
+        var voice = Sample.Sound(voices, "shell_000");
+        voices.Kind = BrowseNodeKind.Container;
+        voices.SetChildren([voice]);
+        tree.Cd.SetChildren([.. tree.Cd.Children, stream, voices]);
+        var checks = new FilesChecks(await folder.OpenFolderAsync(TestContext.Current.CancellationToken), tree.Root);
+        checks.Set(stream, true);
+        Assert.Equal(FilesExtractionKinds.Audio, checks.CheckedKinds);
+        checks.Set(stream, false);
+        Assert.Equal(FilesExtractionKinds.None, checks.CheckedKinds);
+        checks.Set(voice, true);
+        Assert.Equal(FilesExtractionKinds.Audio, checks.CheckedKinds);
+        checks.Set(voices, false);
+        Assert.Equal(FilesExtractionKinds.None, checks.CheckedKinds);
+    }
+
+    /// <summary>
     ///     The tree pane reads the checks through the Files tree source: every row can be checked, a click commits
     ///     through the owner, a handover is seen after the source syncs, and a retired source offers nothing.
     /// </summary>
@@ -423,6 +449,15 @@ public sealed class FilesChecksTests
             return new BrowseNode(name, path, new BrowseClassification(BrowseNodeKind.Archive, media, true), 4, parent,
                 Of(path));
         }
+
+        /// <summary>A sound listed under its bank.</summary>
+        /// <param name="bank">The sound bank.</param>
+        /// <param name="name">The sound's name.</param>
+        /// <returns>The member, not yet adopted.</returns>
+        internal static BrowseNode Sound(BrowseNode bank, string name) =>
+            new(name, bank.Path + "/" + name,
+                new BrowseClassification(BrowseNodeKind.Member, BrowseMedia.Audio, false), null, bank,
+                Of(bank.Path + "/" + name));
 
         /// <summary>A texture listed under a container.</summary>
         /// <param name="container">The texture bank.</param>

@@ -20,7 +20,7 @@ internal sealed class FilesCheckedKinds
     private static readonly FilesExtractionKinds[] Flags =
     [
         FilesExtractionKinds.Texture, FilesExtractionKinds.Bitmap, FilesExtractionKinds.Video,
-        FilesExtractionKinds.Archive
+        FilesExtractionKinds.Audio, FilesExtractionKinds.Archive
     ];
 
     private readonly Dictionary<BrowseNode, FilesExtractionKinds> _checked = new(ReferenceEqualityComparer.Instance);
