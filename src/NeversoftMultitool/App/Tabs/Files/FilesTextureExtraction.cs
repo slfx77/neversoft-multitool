@@ -17,7 +17,7 @@ using Slfx77.Multitool.WinUI.Workflows;
 namespace NeversoftMultitool;
 
 /// <summary>
-///     The Textures view's export, run for the checked texture files (<see cref="FilesChecks.CaptureTextureFiles" />):
+///     The Textures view's export, run for the checked texture files (<see cref="FilesExtractionRules.Split" />):
 ///     the same requests to the same parallel texture batch (at most four files at once), the same check that no two
 ///     image outputs share a name, the window progress, the inline bar with its terminal percentage and the same status
 ///     texts. An accepted export holds the leases of its files until its workers drain, so it finishes after Explore

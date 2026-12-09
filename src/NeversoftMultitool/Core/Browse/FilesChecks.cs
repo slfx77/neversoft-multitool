@@ -34,7 +34,6 @@ internal sealed class FilesChecks
 {
     private readonly FilesCheckedKinds _kinds = new();
     private readonly BrowserSnapshot _snapshot;
-    private Dictionary<AssetReference, BrowseNode> _exports = [];
     private bool _retired;
     private BrowseNode[] _unopened = [];
 
@@ -219,89 +218,6 @@ internal sealed class FilesChecks
         return files;
     }
 
-    /// <summary>
-    ///     The texture files the checks export, captured now in tree order: each checked texture file, and the container
-    ///     of each checked member, once. The texture exporters read a file whole, so a PSX or texture bank with only some
-    ///     of its textures checked is exported whole, as the Textures view exported its checked containers. A texture
-    ///     file checked whole that was opened as an archive (a GBA cart showing its carved levels) is exported as
-    ///     itself, as the Textures view exported the cart, not also entry by entry; an entry checked alone is exported
-    ///     alone. An archive an Extract did not open adds nothing.
-    /// </summary>
-    /// <returns>The files; empty when nothing exportable is checked or the source is retired.</returns>
-    internal IReadOnlyList<BrowseNode> CaptureTextureFiles()
-    {
-        if (Usable() is not { } checks)
-        {
-            return [];
-        }
-
-        List<BrowseNode> files = [];
-        HashSet<BrowseNode> seen = new(ReferenceEqualityComparer.Instance);
-        foreach (var identity in checks.CaptureSelected(_snapshot))
-        {
-            var node = _exports[identity];
-            var file = node.Kind == BrowseNodeKind.Member && node.Parent is { } container ? container : node;
-            if (FilesTextureFiles.IsTextureFile(file) && !InTextureFileCheckedWhole(checks, file) && seen.Add(file))
-            {
-                files.Add(file);
-            }
-        }
-
-        return files;
-    }
-
-    /// <summary>
-    ///     The bitmap files the checks export, captured now in tree order, each once: every checked bitmap file,
-    ///     however it was checked (alone, or under a checked folder or archive). An archive an Extract did not open adds
-    ///     nothing.
-    /// </summary>
-    /// <returns>The files; empty when no bitmap file is checked or the source is retired.</returns>
-    internal IReadOnlyList<BrowseNode> CaptureBitmapFiles()
-    {
-        if (Usable() is not { } checks)
-        {
-            return [];
-        }
-
-        List<BrowseNode> files = [];
-        foreach (var identity in checks.CaptureSelected(_snapshot))
-        {
-            var node = _exports[identity];
-            if (FilesBitmapFiles.IsBitmapFile(node))
-            {
-                files.Add(node);
-            }
-        }
-
-        return files;
-    }
-
-    /// <summary>
-    ///     The video files the checks export, captured now in tree order, each once: every checked video file,
-    ///     however it was checked (alone, or under a checked folder or archive). An archive an Extract did not open
-    ///     adds nothing.
-    /// </summary>
-    /// <returns>The files; empty when no video file is checked or the source is retired.</returns>
-    internal IReadOnlyList<BrowseNode> CaptureVideoFiles()
-    {
-        if (Usable() is not { } checks)
-        {
-            return [];
-        }
-
-        List<BrowseNode> files = [];
-        foreach (var identity in checks.CaptureSelected(_snapshot))
-        {
-            var node = _exports[identity];
-            if (FilesVideoFiles.IsVideoFile(node))
-            {
-                files.Add(node);
-            }
-        }
-
-        return files;
-    }
-
     /// <summary>The source is being replaced: the boxes stop following these checks, which do nothing from now on.</summary>
     internal void Retire()
     {
@@ -317,23 +233,6 @@ internal sealed class FilesChecks
     /// <returns>True for a node that gets an export identity.</returns>
     private static bool IsExported(BrowseNode node) =>
         node.Kind == BrowseNodeKind.Member || node.Origin is SourceEntryOrigin or ArchiveEntryOrigin;
-
-    /// <summary>Whether a file lies inside a texture file that is checked whole, and so is exported with it.</summary>
-    /// <param name="checks">The current owner, which holds the file.</param>
-    /// <param name="file">A captured texture file.</param>
-    /// <returns>True when an ancestor is a texture file checked whole.</returns>
-    private static bool InTextureFileCheckedWhole(AssetCheckSelection<BrowseNode> checks, BrowseNode file)
-    {
-        for (var ancestor = file.Parent; ancestor is not null; ancestor = ancestor.Parent)
-        {
-            if (FilesTextureFiles.IsTextureFile(ancestor) && checks.GetState(ancestor) == true)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
 
     /// <summary>
     ///     Whether a checked node is written itself rather than visited: a member (as its container), or a node with
@@ -411,7 +310,7 @@ internal sealed class FilesChecks
             return null;
         }
 
-        Dictionary<AssetReference, BrowseNode> exports = [];
+        var exported = 0;
         List<BrowseNode> unopened = [];
         var sourceId = _snapshot.Source.Id;
         AssetCheckSelection<BrowseNode> checks;
@@ -429,7 +328,6 @@ internal sealed class FilesChecks
             checks.Apply(_snapshot, carried);
         }
 
-        _exports = exports;
         _unopened = [.. unopened];
         return checks;
 
@@ -453,8 +351,8 @@ internal sealed class FilesChecks
 
             // Private keys per owner: an export reads the captured nodes, never these paths.
             var identity = new AssetReference(sourceId,
-                "checks/" + exports.Count.ToString("D8", CultureInfo.InvariantCulture));
-            exports.Add(identity, node);
+                "checks/" + exported.ToString("D8", CultureInfo.InvariantCulture));
+            exported++;
             return identity;
         }
     }

@@ -59,7 +59,7 @@ internal sealed class FilesBitmapExport
     /// </summary>
     /// <param name="rows">The bitmap rows shared with the preview and the tiles; they carry each width.</param>
     /// <param name="tree">The tree shown.</param>
-    /// <param name="files">The checked bitmap files (<see cref="FilesChecks.CaptureBitmapFiles" />).</param>
+    /// <param name="files">The checked bitmap files (<see cref="FilesExtractionRules.Split" />).</param>
     /// <param name="outputDirectory">The output folder captured now.</param>
     /// <returns>The plan, or null when no file can be read.</returns>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>

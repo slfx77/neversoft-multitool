@@ -16,7 +16,7 @@ using Slfx77.Multitool.WinUI.Workflows;
 namespace NeversoftMultitool;
 
 /// <summary>
-///     The Bitmaps view's conversion, run for the checked bitmap files (<see cref="FilesChecks.CaptureBitmapFiles" />):
+///     The Bitmaps view's conversion, run for the checked bitmap files (<see cref="FilesExtractionRules.Split" />):
 ///     each file converted to PNG in turn by the same operation (<see cref="FilesBitmapConversionOperation" />), at the
 ///     width its row carries and under the name the Bitmaps view's planner gives it (<see cref="FilesBitmapExport" />),
 ///     with that view's window progress, its terminal percentage on the inline bar and its status texts. A conversion

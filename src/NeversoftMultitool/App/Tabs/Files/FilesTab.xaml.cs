@@ -195,7 +195,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     public ValueTask DisposeAsync() => new(_disposal ??= DisposeCoreAsync());
 
     /// <summary>Lists a source on a worker, then shows its root; a raw file source selects its one entry.</summary>
-    /// <param name="path">The opened folder, archive or file; its folder is the extraction output until one is chosen.</param>
+    /// <param name="path">The opened folder, archive or file.</param>
     /// <param name="snapshot">The source generation.</param>
     /// <param name="archive">Whether the source is an archive or single file.</param>
     /// <returns>Completion after the root is shown, or after a newer source replaced this one.</returns>
@@ -252,7 +252,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         }
 
         _tree = tree;
-        FilesExtraction.ShowSource(archive ? Path.GetDirectoryName(path) : path);
+        FilesExtraction.ShowSource();
         _navigation.Attach(tree);
         _treeColumn.Bind(tree, archive, _checks.Attach(tree));
         _thumbnails.Attach(tree);
