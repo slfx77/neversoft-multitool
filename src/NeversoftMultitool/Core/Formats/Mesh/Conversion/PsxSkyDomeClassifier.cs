@@ -104,7 +104,7 @@ internal static class PsxSkyDomeClassifier
             return null;
         }
 
-        var checksumRanks = CollectBackgroundRegistrations(trg, out var anchor);
+        var checksumRanks = CollectBackgroundRegistrations(trg, out var anchor, out var startNodeNotProven);
         if (checksumRanks.Count == 0)
         {
             return null;
@@ -148,7 +148,11 @@ internal static class PsxSkyDomeClassifier
             }
         }
 
-        return new Result(indices, anchor, null, layerOrder);
+        return new Result(indices, anchor, null, layerOrder)
+        {
+            UnregisteredObjectIndices = claimed.ToHashSet(),
+            StartNodeNotProven = startNodeNotProven
+        };
     }
 
     /// <summary>
@@ -205,51 +209,86 @@ internal static class PsxSkyDomeClassifier
     }
 
     /// <summary>
-    ///     Every <c>0xAB BackgroundCreate</c> in the file, mapped to its paint
-    ///     rank, plus the position of the first node that registers one (the
-    ///     camera's start, used as the static sky anchor).
-    ///     A level repeats the same registration sequence in each of its RESTART
-    ///     nodes — l2a1 has three — so the rank is the command's position WITHIN
-    ///     its own node and the lowest wins. A counter running across nodes would
-    ///     give the second node's copies ranks 2 and 3 and invent an order.
+    ///     The <c>0xAB BackgroundCreate</c> commands of the one node whose command list creates the level's backgrounds,
+    ///     each checksum mapped to its paint rank (its position among that node's registrations), plus that node's
+    ///     position (the camera's start, used as the static sky anchor).
     /// </summary>
+    /// <remarks>
+    ///     The engine runs one RESTART node's list when the level starts, and that list creates the backgrounds. The node
+    ///     is the start node the AUTOEXEC commands name (<see cref="PsxOrderingBias.StartNodeNames" />, the proof the
+    ///     ordering globals use); where that is not proven, or the start node registers none, the first registering node
+    ///     in file order stands in. A level repeats the sequence in each of its RESTART nodes (l2a1 has three), but some
+    ///     register different sets (Spider-Man's l1a2, l1a2a and l8a2): there
+    ///     <paramref name="startNodeNotProven" /> says the stand-in's set is not proven to be the one drawn.
+    /// </remarks>
+    /// <param name="trg">The level's trigger script.</param>
+    /// <param name="anchor">The chosen node's position, or null when no node registers a background.</param>
+    /// <param name="startNodeNotProven">
+    ///     True when the start node is not proven to register backgrounds and the registering nodes disagree.
+    /// </param>
+    /// <returns>Each registered checksum and its rank, lowest first.</returns>
     internal static Dictionary<uint, int> CollectBackgroundRegistrations(
         TrgFile trg,
-        out TrgPosition? anchor)
+        out TrgPosition? anchor,
+        out bool startNodeNotProven)
     {
-        var checksumRanks = new Dictionary<uint, int>();
+        ArgumentNullException.ThrowIfNull(trg);
+        var registering = trg.Nodes.Where(static node => Registrations(node).Count > 0).ToArray();
         anchor = null;
-        foreach (var node in trg.Nodes)
+        startNodeNotProven = false;
+        if (registering.Length == 0)
         {
-            if (node.Commands == null)
-            {
-                continue;
-            }
+            return [];
+        }
 
-            var rank = 0;
-            foreach (var command in node.Commands)
-            {
-                if (command.Opcode != BackgroundCreateOpcode
-                    || !TryParseChecksumArg(command, out var checksum))
-                {
-                    continue;
-                }
+        var startNames = PsxOrderingBias.StartNodeNames(trg);
+        var startNodes = startNames is null
+            ? []
+            : registering.Where(node => node.TypeId == TrgNodeMetadata.TypeRestart && node.Name is { } name &&
+                                        startNames.Contains(name)).ToArray();
+        var chosen = startNodes.Length > 0 &&
+                     startNodes.All(node => Registrations(node).SequenceEqual(Registrations(startNodes[0])))
+            ? startNodes[0]
+            : null;
+        if (chosen is null)
+        {
+            chosen = registering[0];
+            startNodeNotProven = registering.Any(node => !Registrations(node).SequenceEqual(Registrations(chosen)));
+        }
 
-                if (!checksumRanks.TryGetValue(checksum, out var existing) || rank < existing)
-                {
-                    checksumRanks[checksum] = rank;
-                }
-
-                rank++;
-            }
-
-            if (rank > 0)
-            {
-                anchor ??= node.Position;
-            }
+        anchor = chosen.Position;
+        var checksumRanks = new Dictionary<uint, int>();
+        var registrations = Registrations(chosen);
+        for (var rank = 0; rank < registrations.Count; rank++)
+        {
+            checksumRanks.TryAdd(registrations[rank], rank);
         }
 
         return checksumRanks;
+    }
+
+    /// <summary>The registrations of the node that creates the level's backgrounds, and its position.</summary>
+    /// <param name="trg">The level's trigger script.</param>
+    /// <param name="anchor">The chosen node's position, or null when no node registers a background.</param>
+    /// <returns>Each registered checksum and its rank, lowest first.</returns>
+    internal static Dictionary<uint, int> CollectBackgroundRegistrations(TrgFile trg, out TrgPosition? anchor)
+    {
+        return CollectBackgroundRegistrations(trg, out anchor, out _);
+    }
+
+    /// <summary>The checksums one node's <c>0xAB BackgroundCreate</c> commands register, in command order.</summary>
+    private static List<uint> Registrations(TrgNode node)
+    {
+        var checksums = new List<uint>();
+        foreach (var command in node.Commands ?? [])
+        {
+            if (command.Opcode == BackgroundCreateOpcode && TryParseChecksumArg(command, out var checksum))
+            {
+                checksums.Add(checksum);
+            }
+        }
+
+        return checksums;
     }
 
     private static bool TryParseChecksumArg(TrgCommand command, out uint checksum)
@@ -437,5 +476,21 @@ internal static class PsxSkyDomeClassifier
         IReadOnlySet<int> ObjectIndices,
         TrgPosition? AnchorNodePosition,
         uint? SkyColor,
-        IReadOnlyDictionary<int, int> LayerOrder);
+        IReadOnlyDictionary<int, int> LayerOrder)
+    {
+        /// <summary>
+        ///     The layers no <c>0xAB</c> registers: the co-located distant backdrops the static document draws with the
+        ///     sky (<see cref="ClaimColocatedDistantBackdrops" />). The engine draws such an object, if at all, as world
+        ///     geometry; no engine reading supports drawing it as a background, so the native level leaves it out and
+        ///     names it, and the exports keep it.
+        /// </summary>
+        internal IReadOnlySet<int> UnregisteredObjectIndices { get; init; } = new HashSet<int>();
+
+        /// <summary>
+        ///     Whether the layer set comes from a stand-in node while the level's registering nodes disagree, so the set
+        ///     the game draws at the start is not proven (the overload of <c>CollectBackgroundRegistrations</c> that
+        ///     reports it).
+        /// </summary>
+        internal bool StartNodeNotProven { get; init; }
+    }
 }
