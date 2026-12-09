@@ -330,6 +330,31 @@ internal sealed class MeshThumbnailIdentitySource : AssetSource, IDisposable
         }
     }
 
+    /// <summary>Lists the original source's neighbours and records the question with the names it returned.</summary>
+    /// <param name="suffix">The name ending the loader lists.</param>
+    /// <returns>The original source's ordered basenames.</returns>
+    /// <remarks>
+    ///     A companion added, removed or renamed changes the key; each listed companion the loader then reads is recorded
+    ///     by that read. A PS1 two-player bank or a bank shared by several levels takes its texture libraries from the
+    ///     trigger scripts of its folder, which only a listing finds.
+    /// </remarks>
+    /// <exception cref="NotSupportedException">The listing exceeds the search field bounds.</exception>
+    public override IReadOnlyList<string> ListCompanions(string suffix)
+    {
+        EnsureReading();
+        try
+        {
+            var names = SnapshotSearchFields(_source.ListCompanions(suffix));
+            RecordSearchRequest("companion-list", suffix, names, null);
+            return names;
+        }
+        catch
+        {
+            _readFailed = true;
+            throw;
+        }
+    }
+
     /// <summary>Answers an existence query from the original source and records the question with its answer.</summary>
     /// <param name="nameWithExtension">The companion name the parser asks about.</param>
     /// <returns>Whether the original source holds that companion.</returns>

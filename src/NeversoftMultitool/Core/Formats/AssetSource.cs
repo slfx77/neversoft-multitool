@@ -124,6 +124,19 @@ public abstract class AssetSource
         return stream is null ? null : ReadPrefix(stream, count, cancellationToken);
     }
 
+    /// <summary>Lists the basenames of the companions beside this source that end with a suffix.</summary>
+    /// <param name="suffix">The case-insensitive name ending, such as <c>_t.trg</c>.</param>
+    /// <returns>Basenames ordered case-insensitively, then ordinally; empty when the source cannot list its neighbours.</returns>
+    /// <remarks>For loaders that find their inputs by listing a folder, such as a PS1 level's trigger scripts. Each listed
+    /// companion is then read through <see cref="TryReadCompanion(string)" />.</remarks>
+    public virtual IReadOnlyList<string> ListCompanions(string suffix) => [];
+
+    /// <summary>Orders listed basenames as the folder listings of the PS1 loaders do.</summary>
+    private protected static string[] OrderCompanionNames(IEnumerable<string> names) =>
+        names.OrderBy(static name => name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(static name => name, StringComparer.Ordinal)
+            .ToArray();
+
     /// <summary>Reads up to <paramref name="count"/> bytes from the start of an opened companion cursor.</summary>
     private protected static byte[] ReadPrefix(Stream stream, int count, CancellationToken cancellationToken)
     {

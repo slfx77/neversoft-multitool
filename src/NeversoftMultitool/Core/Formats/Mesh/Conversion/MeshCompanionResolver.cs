@@ -475,7 +475,7 @@ internal static class MeshCompanionResolver
 
         if (source is not ArchiveAssetSource archiveSource)
         {
-            return false;
+            return TryReadUniqueListedCompanion(source, acceptedBasenames, out companion, cancellationToken);
         }
 
         var selectedDirectory = ArchiveEntryDirectory(archiveSource.Entry);
@@ -507,6 +507,47 @@ internal static class MeshCompanionResolver
         companion = new OwnedPsxCompanion(
             ArchiveEntryBasename(matchedEntry.Name),
             archiveSource.Backend.ReadEntryBytes(matchedEntry));
+        return true;
+    }
+
+    /// <summary>
+    ///     The same unique-owner read for a source that lists its folder itself (a tile's observed source): it lists
+    ///     only the names ending in an accepted name, and every exact match counts, so a case-only duplicate is
+    ///     ambiguous and fails closed as on disk.
+    /// </summary>
+    private static bool TryReadUniqueListedCompanion(
+        AssetSource source,
+        HashSet<string> acceptedBasenames,
+        out OwnedPsxCompanion companion,
+        CancellationToken cancellationToken)
+    {
+        companion = default;
+        string? match = null;
+        foreach (var accepted in acceptedBasenames)
+        {
+            foreach (var name in source.ListCompanions(accepted))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!acceptedBasenames.Contains(name))
+                {
+                    continue;
+                }
+
+                if (match != null)
+                {
+                    return false;
+                }
+
+                match = name;
+            }
+        }
+
+        if (match == null || source.TryReadCompanion(match) is not { } bytes)
+        {
+            return false;
+        }
+
+        companion = new OwnedPsxCompanion(match, bytes);
         return true;
     }
 

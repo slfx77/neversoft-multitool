@@ -137,6 +137,19 @@ public sealed class FileSystemAssetSource(string filePath) : AssetSource
         return ResolveCompanionPath(nameWithExtension);
     }
 
+    /// <inheritdoc />
+    public override IReadOnlyList<string> ListCompanions(string suffix)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(suffix);
+        if (!Directory.Exists(_directory))
+        {
+            return [];
+        }
+        return OrderCompanionNames(new DirectoryInfo(_directory)
+            .EnumerateFiles("*" + suffix, new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive })
+            .Select(static file => file.Name));
+    }
+
     public override string? TryResolveCompanionPath(
         string stem,
         IReadOnlyList<string> extensions,

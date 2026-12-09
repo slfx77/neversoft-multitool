@@ -390,6 +390,11 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                             // The executable's sprite constants admit the build's sprite meshes.
                             recipe += $",sprite={sprites.R11}/{sprites.RowZeroNumerator}/{sprites.RowZeroDenominator}";
                         }
+                        if (prepared.PsxOrdering?.Table is { } table)
+                        {
+                            // A level painted in its ordering table's order depends on the executable's rule as well.
+                            recipe += $",ordering={table.ThirdSlot}/{table.ClampsNegativeDepth}/{table.ItemBiasBytes}";
+                        }
                     }
                     recipe += PsxThumbnailRecipe.SourceSuffix(prepared, entry.FileName) + ";" + NativeSceneThumbnailStyle.RecipeVersion;
                     ThumbnailCacheKey? key;

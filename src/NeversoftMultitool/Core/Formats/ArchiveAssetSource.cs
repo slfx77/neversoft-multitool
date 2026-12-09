@@ -132,6 +132,19 @@ public sealed class ArchiveAssetSource(ArchiveAssetBackend backend, ArchiveEntry
         return candidate is null ? null : new ArchiveAssetSource(Backend, candidate);
     }
 
+    /// <inheritdoc />
+    /// <remarks>Lists the entries of this entry's own archive directory, as the archive trigger index does.</remarks>
+    public override IReadOnlyList<string> ListCompanions(string suffix)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(suffix);
+        var directory = GetEntryDirectory(Entry);
+        return OrderCompanionNames(Backend.Entries
+            .Where(entry => GetEntryDirectory(entry).Equals(directory, StringComparison.OrdinalIgnoreCase))
+            .Select(static entry => GetEntryBasename(entry.Name))
+            .Where(name => name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.Ordinal));
+    }
+
     private ArchiveEntry? FindCompanionEntry(string nameWithExtension)
     {
         var basename = GetEntryBasename(nameWithExtension);

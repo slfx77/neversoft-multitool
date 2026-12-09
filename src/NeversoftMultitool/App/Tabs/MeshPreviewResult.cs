@@ -73,6 +73,12 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     /// </summary>
     internal System.Numerics.Vector3? Backdrop { get; init; }
 
+    /// <summary>
+    ///     The ordering-table records a PS1 level or park is painted by, or null when depth decides; the browser's
+    ///     inspection route draws with them as the viewer's route does.
+    /// </summary>
+    internal PsxSceneOrdering? PsxOrdering { get; init; }
+
     /// <summary>A still PlayStation character posed by the one clip it stands in, sampled at its start.</summary>
     internal bool HasPsxRestPose => HasPsxRestCharacter && SharedScene is { Animations.Count: 1 };
 
@@ -122,7 +128,7 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     public Func<INativeSceneDrawRoute>? InspectionDrawRoute() =>
         !HasPsxCharacterSelectPose && !HasPsxRestCharacter && !HasPsxAnimatedCharacter &&
         SourceDocument?.NativeSource is PsxNativeSource { File.Version: 4 } && SharedScene is { } scene
-            ? () => new Rendering.PsxV6StaticSceneRoute(scene, 4, inspectionFill: true)
+            ? () => new Rendering.PsxV6StaticSceneRoute(scene, 4, inspectionFill: true, ordering: PsxOrdering)
             : DrawRouteFactory;
 
     /// <summary>Requests placed-DDM capability admission before lazily encoding a compatibility preview.</summary>
