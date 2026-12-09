@@ -117,6 +117,14 @@ internal static class PsxTriggerTextureLibraries
             return LoadFileSystemTriggers(path);
         }
 
+        // A source that lists its neighbours itself (a tile's observed source) reads the same triggers through it.
+        var listed = source.ListCompanions(TriggerSuffix);
+        if (listed.Count > 0)
+        {
+            return ReadAll(listed.Select(name => (name, (Func<byte[]>)(() =>
+                source.TryReadCompanion(name) ?? throw new FileNotFoundException("The listed trigger is gone.", name)))));
+        }
+
         var triggers = new List<TriggerSpools>();
         var levelStems = new[] { LevelStem(context), LevelStem(region) }
             .Where(static stem => stem.Length > 0)

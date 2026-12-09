@@ -32,7 +32,7 @@ public sealed class PsxTileCensusTests(TestPaths paths)
     private static readonly string[] Columns =
     [
         "file", "revision", "objects", "meshes", "kind", "route", "tile", "tile_reason", "tile_textures",
-        "level_tile", "level_tile_reason", "view", "view_reason", "view_textures"
+        "level_tile", "level_tile_reason", "level_tile_textures", "view", "view_reason", "view_textures"
     ];
 
     [CorpusFact]
@@ -62,14 +62,13 @@ public sealed class PsxTileCensusTests(TestPaths paths)
             File.WriteAllLines(Path.Combine(output, Slug(build) + ".tsv"), lines);
             failures.AddRange(lines.Skip(1)
                 .Select(static line => line.Split('\t'))
-                .Where(static fields => fields.Length == Columns.Length
-                                        && fields[6] == "parse-error"
-                                        && fields[11] != "parse-error")
-                .Select(fields => build + ": " + fields[0] + ": " + fields[7]));
+                .Where(static fields => fields.Length == Columns.Length)
+                .Select(Failure)
+                .OfType<string>()
+                .Select(failure => build + ": " + failure));
         }
         Assert.True(files > 0, "No PS1 file was found on any final disc.");
-        Assert.True(failures.Count == 0,
-            "The tile could not parse what the viewer parses:\n" + string.Join('\n', failures));
+        Assert.True(failures.Count == 0, "Tiles fall short of the viewer:\n" + string.Join('\n', failures));
     }
 
     private static string Row(string root, string path, CancellationToken token)
@@ -96,12 +95,33 @@ public sealed class PsxTileCensusTests(TestPaths paths)
         var skaterBank = super ? PsxSkaterSelectPose.GetBankFileName(Path.GetFileName(path)) : null;
         var route = super ? RouteOf(skaterBank) : "static";
         var (tile, tileReason, tileTextures) = Take(path, true, false, super, level, skaterBank, token);
-        var (levelTile, levelTileReason, _) = level
+        var (levelTile, levelTileReason, levelTileTextures) = level
             ? Take(path, true, true, super, level, skaterBank, token)
             : (string.Empty, string.Empty, string.Empty);
         var (view, viewReason, viewTextures) = Take(path, false, true, super, level, skaterBank, token);
         return string.Join('\t', name, Number(file.Version), Number(file.Objects.Count), Number(file.Meshes.Count), kind,
-            route, tile, tileReason, tileTextures, levelTile, levelTileReason, view, viewReason, viewTextures);
+            route, tile, tileReason, tileTextures, levelTile, levelTileReason, levelTileTextures, view, viewReason,
+            viewTextures);
+    }
+
+    /// <summary>
+    ///     What a row's tile lacks against its view: a tile that cannot parse what the viewer parses, or, for a static
+    ///     file and for a level with its placed objects, fewer textures than the viewer binds. A figure's tile is its
+    ///     still pose, which leaves undrawn parts' textures out, so it is not compared.
+    /// </summary>
+    /// <param name="fields">The row's fields, one per column.</param>
+    /// <returns>The shortfall, or null.</returns>
+    private static string? Failure(string[] fields)
+    {
+        var (file, kind, tile, view, viewTextures) = (fields[0], fields[4], fields[6], fields[12], fields[14]);
+        if (tile == "parse-error" && view != "parse-error")
+        {
+            return file + ": " + fields[7];
+        }
+        var (tileVerdict, tileTextures) = kind == "level" ? (fields[9], fields[11]) : (tile, fields[8]);
+        return kind is "static" or "level" && tileVerdict == "native" && view == "native" && tileTextures != viewTextures
+            ? file + ": the tile binds " + tileTextures + " textures, the view " + viewTextures
+            : null;
     }
 
     /// <summary>Parses the file as the tile (observed source, still frame) or the viewer does and adapts it.</summary>

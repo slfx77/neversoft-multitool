@@ -312,6 +312,7 @@ internal static class MeshNativePreviewPreparation
                     SharedScene = psxScene,
                     SourceDocument = document,
                     DrawRouteFactory = () => new Rendering.PsxV6StaticSceneRoute(psxScene, revision, ordering: ordering),
+                    PsxOrdering = ordering,
                     // PS1 blend equations work on frame-buffer values, so a blending packet scene draws in display space.
                     ColorDomain = revision != 6 && PsxPacketBlend.HasBlend(psxScene)
                         ? NativeSceneColorDomain.DisplaySrgbOpaque : NativeSceneColorDomain.LinearLightSrgb,
