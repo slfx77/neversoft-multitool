@@ -16,7 +16,7 @@ using Slfx77.Multitool.WinUI.Workflows;
 namespace NeversoftMultitool;
 
 /// <summary>
-///     The Video view's conversion, run for the checked video files (<see cref="FilesChecks.CaptureVideoFiles" />): the
+///     The Video view's conversion, run for the checked video files (<see cref="FilesExtractionRules.Split" />): the
 ///     files the Video view's scans listed are converted to MP4 in turn by the same operation
 ///     (<see cref="FilesVideoConversionOperation" />), under the stems its planner gave its checked rows
 ///     (<see cref="FilesVideoExport" />), with that view's window progress (each file's own progress included) and its

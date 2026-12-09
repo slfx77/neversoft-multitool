@@ -59,13 +59,21 @@ public sealed class FilesTextTests
         "Files.Extract.CheckedFilesHelp", "Files.Extract.NothingChecked", "Files.Extract.Failed",
         "Files.Extract.Cancelled",
         // Step N4b: the video surface, the Video section with its ffmpeg notice, and the video conversion.
-        "Explore.Video", "UI.ConvertSFDPSSBIKTGRSMOVID1VidAndSTRPS1MDECVideoFilesToMP4",
-        "Files.Extraction.Video.FfmpegMissing.Title", "Files.Extraction.Video.FfmpegMissing.Message",
+        "Explore.Video", "Files.Extraction.Video.FfmpegMissing.Title", "Files.Extraction.Video.FfmpegMissing.Message",
         "Files.Preview.Video.Zoom", "UI.ZoomToFit", "UI.ClickOnAnEntryToPreview", "VideoPreview.Metadata",
         "VideoBrowser.ValueUnknown", "VideoPreview.Error", "VideoPreview.PreparationFailed",
         "VideoPreview.FfmpegRequired", "VideoPreview.ConversionFailed", "VideoPreview.SourceRetirementFailed",
         "Progress.VideoConverting", "Status.VideoConversionFailed", "Status.VideoConversionCanceled",
-        "Status.VideoConversionCompleted", "Files.Extract.NoVideos"
+        "Status.VideoConversionCompleted", "Files.Extract.NoVideos",
+        // Step N3c: extraction as BMT's (copies by default), the Archives section, Convert and format per section,
+        // "Do not convert common formats", one short line per section, and the copy's progress and status.
+        "Files.Extraction.Archives", "Files.Extraction.Archives.Recursive", "Files.Extraction.Archives.Help",
+        "Files.Extraction.ConvertTextures", "Files.Extraction.ConvertBitmaps", "Files.Extraction.ConvertVideos",
+        "Files.Extraction.OutputFormat", "Files.Extraction.Format.Png", "Files.Extraction.Format.Mp4",
+        "Files.Extraction.KeepCommonFormats", "Files.Extraction.Textures.KeepCommonFormats.Help",
+        "Files.Extraction.Bitmaps.KeepCommonFormats.Help", "Files.Extraction.Textures.Help",
+        "Files.Extraction.Video.Help", "Progress.ExtractingFiles", "Status.FilesExtracted",
+        "Files.Extract.OutputsOverlap"
     ];
 
     private static readonly IStringCatalog English = ExploreStrings.Create(CultureInfo.GetCultureInfo("en-US"));
@@ -175,9 +183,34 @@ public sealed class FilesTextTests
         Assert.Equal("Extraction failed: disk full", English.Format("Files.Extract.Failed", "disk full"));
         Assert.Equal("Converted 2/3 files in 0.50s", English.Format("Status.VideoConversionCompleted", 2, 3, 0.5));
         Assert.Equal("320x240 | 0:42 | 1.2 MB", English.Format("VideoPreview.Metadata", "320x240", "0:42", "1.2 MB"));
-        Assert.Equal("The checked files hold no texture, bitmap or video files to extract.",
-            English.GetString("Files.Extract.NothingChecked"));
+        Assert.Equal("The checked items hold no files to extract.", English.GetString("Files.Extract.NothingChecked"));
+        Assert.Equal("Extracted 3 file(s), 1 failed, in 0.50s", English.Format("Status.FilesExtracted", 3, 1, 0.5));
+        Assert.Equal("Extraction cancelled. Files already written are kept.",
+            English.GetString("Files.Extract.Cancelled"));
+        Assert.Equal("RLE, BMR and ZLB use the width set in the preview.",
+            English.GetString("Files.Extraction.Bitmaps.Help"));
         Assert.Equal("The checked video files hold no video to convert.", English.GetString("Files.Extract.NoVideos"));
+        Assert.Equal("Output names overlap. Turn on Create subdirectories, or check fewer files.",
+            English.GetString("Files.Extract.CheckedNamesOverlap"));
+        Assert.Equal(@"Two checked files would write C:\out\CD.WAD\same.bin.",
+            English.Format("Files.Extract.OutputsOverlap", @"C:\out\CD.WAD\same.bin"));
+    }
+
+    /// <summary>
+    ///     Each "Do not convert common formats" box names only the formats it keeps, and the output formats are catalog
+    ///     texts; the shared help the two boxes had is gone.
+    /// </summary>
+    [Fact]
+    public void KeepCommonHelpNamesEachBoxsOwnFormats()
+    {
+        Assert.Equal("Standard PNG and BMP files stay as they are.",
+            English.GetString("Files.Extraction.Textures.KeepCommonFormats.Help"));
+        Assert.Equal("Standard GIF, JPEG and single-image TIFF files stay as they are.",
+            English.GetString("Files.Extraction.Bitmaps.KeepCommonFormats.Help"));
+        Assert.Equal("PNG", English.GetString("Files.Extraction.Format.Png"));
+        Assert.Equal("MP4", English.GetString("Files.Extraction.Format.Mp4"));
+        const string sharedHelp = "Files.Extraction.KeepCommonFormats.Help";
+        Assert.Equal(sharedHelp, English.GetString(sharedHelp));
     }
 
     /// <summary>Opening an archive names it, then the nested archive being opened; a failed open says why.</summary>

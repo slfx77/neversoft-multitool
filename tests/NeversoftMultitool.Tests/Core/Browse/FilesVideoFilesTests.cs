@@ -6,6 +6,7 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Video;
 using NeversoftMultitool.Tests.Core.Formats.Nds;
 using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Lifetime;
 
 namespace NeversoftMultitool.Tests.Core.Browse;
 
@@ -124,6 +125,54 @@ public sealed class FilesVideoFilesTests
         Assert.All(requests, static request => Assert.IsType<FileSystemAssetSource>(request.Source));
     }
 
+    /// <summary>
+    ///     An Extract asks the gates while it plans, before any part writes, under leases of its own: only the admitted
+    ///     files stay in the video plan, so the Extract copies the others (a FontForge .sfd, an AFS bank named .str, a
+    ///     data .tgr), and the plan names each admitted file's MP4 as its conversion will. With none admitted there is
+    ///     no video plan, and every checked video is copied.
+    /// </summary>
+    [Fact]
+    public async Task PlanningKeepsAdmittedVideosAndLeavesTheRestToTheCopies()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var folder = BrowseTestFolder.CreateFiles(Loose);
+        await using var tree = await folder.LoadFolderTreeAsync(Classifier, token);
+        var output = Path.Combine(folder.Root, "out");
+        string[] admitted = ["Movies/intro.sfd", "Movies/logo.bik"];
+        string[] refused = ["Fonts/glyphs.sfd", "Movies/afs.str", "Data/level.tgr"];
+        var retained = new RetainedAsyncDisposal();
+        var files = admitted.Concat(refused).Select(path => tree.Find(path)!).ToArray();
+        var export = await FilesVideoExport.AdmitAsync(FilesVideoExport.Capture(tree, files, output), retained, token);
+        Assert.NotNull(export);
+        Assert.Equal(admitted, export.Files.Select(static file => file.Path));
+        var requests = await export.CreateRequestsAsync(token);
+        Assert.Equal(requests.Select(request => Path.Combine(output, request.OutputStem + ".mp4")),
+            export.Outputs().Select(static planned => planned.Path));
+        Assert.Null(await FilesVideoExport.AdmitAsync(
+            FilesVideoExport.Capture(tree, [.. refused.Select(path => tree.Find(path)!)], output), retained, token));
+        Assert.Null(await FilesVideoExport.AdmitAsync(null, retained, token));
+        await retained.RetryFailedAsync();
+    }
+
+    /// <summary>
+    ///     The gates read an opened archive's entries under the admission's leases; a TGR without a Bink header is left
+    ///     to the copies.
+    /// </summary>
+    [Fact]
+    public async Task PlanningReadsArchiveEntriesUnderItsOwnLeases()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var (wad, hed) = BrowseTestArchives.Wad(("movies/intro.tgr", Bink()), ("data/level.tgr", Bytes("TGR\0", 12)));
+        await using var folder = BrowseTestFolder.CreateFiles(("MOVIES.WAD", wad), ("MOVIES.HED", hed));
+        await using var tree = await folder.LoadFolderTreeAsync(Classifier, token);
+        await tree.EnterArchiveAsync(tree.Find("MOVIES.WAD")!, null, token);
+        var movie = tree.Find("MOVIES.WAD/movies/intro.tgr")!;
+        var data = tree.Find("MOVIES.WAD/data/level.tgr")!;
+        var export = await FilesVideoExport.AdmitAsync(
+            FilesVideoExport.Capture(tree, [movie, data], folder.Root), new RetainedAsyncDisposal(), token);
+        Assert.Equal([movie], export!.Files);
+    }
+
     /// <summary>An archive source's entries are named from their paths in the archive, as the Video view did.</summary>
     [Fact]
     public async Task ArchiveExportNamesEntriesFromTheirArchivePaths()
@@ -172,7 +221,10 @@ public sealed class FilesVideoFilesTests
         Assert.IsType<ArchiveAssetSource>(requests[1].Source);
     }
 
-    /// <summary>A checked folder exports each video file under it once; the checks count them as exported.</summary>
+    /// <summary>
+    ///     A checked folder gives each video file under it once, which the Video section governs; the checks count
+    ///     them, and they show the Video section.
+    /// </summary>
     [Fact]
     public async Task ChecksCaptureEveryCheckedVideoFile()
     {
@@ -180,9 +232,12 @@ public sealed class FilesVideoFilesTests
         await using var folder = BrowseTestFolder.CreateFiles(Loose);
         await using var tree = await folder.LoadFolderTreeAsync(Classifier, token);
         var checks = new FilesChecks(tree.Snapshot, tree.Root);
-        Assert.Empty(checks.CaptureVideoFiles());
+        Assert.Empty(checks.CaptureFiles(false));
         checks.Set(tree.Find("Movies")!, true);
-        var captured = checks.CaptureVideoFiles().Select(static node => node.Path).Order(StringComparer.Ordinal);
+        Assert.Equal(FilesExtractionKinds.Video, checks.CheckedKinds);
+        var captured = checks.CaptureFiles(false)
+            .Where(static node => FilesExtractionRules.KindsOf(node) == FilesExtractionKinds.Video)
+            .Select(static node => node.Path).Order(StringComparer.Ordinal);
         Assert.Equal(
         [
             "Movies/afs.str", "Movies/clip.str", "Movies/fmv.vid", "Movies/intro.sfd", "Movies/logo.bik",

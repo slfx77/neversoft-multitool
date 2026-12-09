@@ -9,10 +9,11 @@
   xmlns:ctk="using:CommunityToolkit.WinUI.Controls"
   xmlns:operations="using:Slfx77.Multitool.WinUI.Operations">
   <!--
-    The Extraction settings rail page of Explore > Assets, in BMT's shape (AssetBrowserTab.xaml:739-853): one expander
-    per media kind that has moved in (Textures, Bitmaps, Video), the output folder, then the progress and the commands
-    under the scrolling settings. Extract is BMT's Start (AssetBrowserTab.xaml:847): it exports the checked texture
-    files and converts the checked bitmap and video files; the bottom strip's Extract selected opens this page (N2).
+    The Extraction settings rail page of Explore > Assets, in BMT's shape (AssetBrowserTab.xaml:739-853). Extract writes
+    every checked file as it is; each section's Convert box (off) converts its kind instead, in the format chosen
+    beneath it, with that kind's options enabled by it, as BMT binds them. A section shows only while its kind is
+    checked, and every section shows while Recursively extract archives is on (FilesExtractionSettings). The progress
+    and the commands stay under the scrolling settings.
   -->
   <Grid>
     <Grid.RowDefinitions>
@@ -21,44 +22,96 @@
     </Grid.RowDefinitions>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
       <StackPanel Padding="8" Spacing="8">
-        <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                  IsExpanded="True" AutomationProperties.AutomationId="Files.Extraction.Textures"
+        <Expander x:Name="ArchivesSection" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                  IsExpanded="True" Visibility="Collapsed" AutomationProperties.AutomationId="Files.Extraction.Archives"
+                  loc:LiveText.Keys="Header=Files.Extraction.Archives;AutomationProperties.Name=Files.Extraction.Archives">
+          <StackPanel Spacing="6">
+            <CheckBox x:Name="RecursiveArchives" MinWidth="0" IsChecked="False"
+                      AutomationProperties.AutomationId="Files.Extraction.Archives.Recursive"
+                      loc:LiveText.Keys="Content=Files.Extraction.Archives.Recursive" />
+            <TextBlock Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                       AutomationProperties.AutomationId="Files.Extraction.Archives.Help"
+                       loc:LiveText.Keys="Text=Files.Extraction.Archives.Help" />
+          </StackPanel>
+        </Expander>
+        <Expander x:Name="TexturesSection" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                  IsExpanded="True" Visibility="Collapsed" AutomationProperties.AutomationId="Files.Extraction.Textures"
                   loc:LiveText.Keys="Header=Explore.Textures;AutomationProperties.Name=Explore.Textures">
           <StackPanel Spacing="6">
+            <CheckBox x:Name="ConvertTextures" MinWidth="0" IsChecked="False"
+                      AutomationProperties.AutomationId="Files.Extraction.Textures.Convert"
+                      loc:LiveText.Keys="Content=Files.Extraction.ConvertTextures" />
+            <ComboBox SelectedIndex="0" HorizontalAlignment="Stretch"
+                      IsEnabled="{Binding IsChecked, ElementName=ConvertTextures}"
+                      AutomationProperties.AutomationId="Files.Extraction.Textures.Format"
+                      loc:LiveText.Keys="Header=Files.Extraction.OutputFormat;AutomationProperties.Name=Files.Extraction.OutputFormat">
+              <ComboBoxItem loc:LiveText.Keys="Content=Files.Extraction.Format.Png" />
+            </ComboBox>
+            <CheckBox x:Name="KeepCommonTextures" MinWidth="0" IsChecked="True"
+                      IsEnabled="{Binding IsChecked, ElementName=ConvertTextures}"
+                      AutomationProperties.AutomationId="Files.Extraction.Textures.KeepCommon"
+                      loc:LiveText.Keys="Content=Files.Extraction.KeepCommonFormats;ToolTipService.ToolTip=Files.Extraction.Textures.KeepCommonFormats.Help;AutomationProperties.HelpText=Files.Extraction.Textures.KeepCommonFormats.Help" />
             <CheckBox x:Name="CreateSubdirectories" MinWidth="0" IsChecked="False"
+                      IsEnabled="{Binding IsChecked, ElementName=ConvertTextures}"
                       AutomationProperties.AutomationId="Files.Extraction.Textures.CreateSubdirectories"
                       loc:LiveText.Keys="Content=UI.CreateSubdirectories" />
             <CheckBox x:Name="IncludeDds" MinWidth="0" IsChecked="False"
+                      IsEnabled="{Binding IsChecked, ElementName=ConvertTextures}"
                       AutomationProperties.AutomationId="Files.Extraction.Textures.IncludeDds"
                       loc:LiveText.Keys="Content=UI.IncludeDDS" />
             <CheckBox x:Name="IncludeMipAtlas" MinWidth="0" IsChecked="False"
+                      IsEnabled="{Binding IsChecked, ElementName=ConvertTextures}"
                       AutomationProperties.AutomationId="Files.Extraction.Textures.IncludeMipAtlas"
                       loc:LiveText.Keys="Content=UI.IncludeMipAtlas" />
+            <TextBlock Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                       AutomationProperties.AutomationId="Files.Extraction.Textures.Help"
+                       loc:LiveText.Keys="Text=Files.Extraction.Textures.Help" />
+          </StackPanel>
+        </Expander>
+        <!-- A bitmap's width is set beside its picture on the Preview page (FilesImageSurface); the conversion reads it. -->
+        <Expander x:Name="BitmapsSection" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                  IsExpanded="True" Visibility="Collapsed" AutomationProperties.AutomationId="Files.Extraction.Bitmaps"
+                  loc:LiveText.Keys="Header=Explore.Bitmaps;AutomationProperties.Name=Explore.Bitmaps">
+          <StackPanel Spacing="6">
+            <CheckBox x:Name="ConvertBitmaps" MinWidth="0" IsChecked="False"
+                      AutomationProperties.AutomationId="Files.Extraction.Bitmaps.Convert"
+                      loc:LiveText.Keys="Content=Files.Extraction.ConvertBitmaps" />
+            <ComboBox SelectedIndex="0" HorizontalAlignment="Stretch"
+                      IsEnabled="{Binding IsChecked, ElementName=ConvertBitmaps}"
+                      AutomationProperties.AutomationId="Files.Extraction.Bitmaps.Format"
+                      loc:LiveText.Keys="Header=Files.Extraction.OutputFormat;AutomationProperties.Name=Files.Extraction.OutputFormat">
+              <ComboBoxItem loc:LiveText.Keys="Content=Files.Extraction.Format.Png" />
+            </ComboBox>
+            <CheckBox x:Name="KeepCommonBitmaps" MinWidth="0" IsChecked="True"
+                      IsEnabled="{Binding IsChecked, ElementName=ConvertBitmaps}"
+                      AutomationProperties.AutomationId="Files.Extraction.Bitmaps.KeepCommon"
+                      loc:LiveText.Keys="Content=Files.Extraction.KeepCommonFormats;ToolTipService.ToolTip=Files.Extraction.Bitmaps.KeepCommonFormats.Help;AutomationProperties.HelpText=Files.Extraction.Bitmaps.KeepCommonFormats.Help" />
+            <TextBlock Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                       AutomationProperties.AutomationId="Files.Extraction.Bitmaps.Help"
+                       loc:LiveText.Keys="Text=Files.Extraction.Bitmaps.Help" />
           </StackPanel>
         </Expander>
         <!--
-          The Bitmaps view had no option of its own: a bitmap's width is set beside its picture on the Preview page
-          (FilesImageSurface), and the conversion reads it from there. The section says so.
+          Converting a video needs ffmpeg. While it is missing, Convert videos is off and disabled, so videos are
+          written as they are, and the Video view's notice stays open here (its text set from code: InfoBar's Title and
+          Message are outside LiveText's vocabulary).
         -->
-        <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                  IsExpanded="True" AutomationProperties.AutomationId="Files.Extraction.Bitmaps"
-                  loc:LiveText.Keys="Header=Explore.Bitmaps;AutomationProperties.Name=Explore.Bitmaps">
-          <TextBlock Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
-                     AutomationProperties.AutomationId="Files.Extraction.Bitmaps.Help"
-                     loc:LiveText.Keys="Text=Files.Extraction.Bitmaps.Help" />
-        </Expander>
-        <!--
-          The Video view had no option of its own either: every checked video is converted to MP4 under the name that
-          view gave it. Conversion needs ffmpeg; while it is missing the view's notice stays open here (its text set
-          from code: InfoBar's Title and Message are outside LiveText's vocabulary) and Extract converts no video.
-        -->
-        <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                  IsExpanded="True" AutomationProperties.AutomationId="Files.Extraction.Video"
+        <Expander x:Name="VideoSection" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                  IsExpanded="True" Visibility="Collapsed" AutomationProperties.AutomationId="Files.Extraction.Video"
                   loc:LiveText.Keys="Header=Explore.Video;AutomationProperties.Name=Explore.Video">
           <StackPanel Spacing="6">
+            <CheckBox x:Name="ConvertVideos" MinWidth="0" IsChecked="False"
+                      AutomationProperties.AutomationId="Files.Extraction.Video.Convert"
+                      loc:LiveText.Keys="Content=Files.Extraction.ConvertVideos" />
+            <ComboBox SelectedIndex="0" HorizontalAlignment="Stretch"
+                      IsEnabled="{Binding IsChecked, ElementName=ConvertVideos}"
+                      AutomationProperties.AutomationId="Files.Extraction.Video.Format"
+                      loc:LiveText.Keys="Header=Files.Extraction.OutputFormat;AutomationProperties.Name=Files.Extraction.OutputFormat">
+              <ComboBoxItem loc:LiveText.Keys="Content=Files.Extraction.Format.Mp4" />
+            </ComboBox>
             <TextBlock Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
                        AutomationProperties.AutomationId="Files.Extraction.Video.Help"
-                       loc:LiveText.Keys="Text=UI.ConvertSFDPSSBIKTGRSMOVID1VidAndSTRPS1MDECVideoFilesToMP4" />
+                       loc:LiveText.Keys="Text=Files.Extraction.Video.Help" />
             <InfoBar x:Name="FfmpegNotice" Severity="Warning" IsOpen="False" IsClosable="False"
                      AutomationProperties.AutomationId="Files.Extraction.Video.FfmpegMissing" />
           </StackPanel>

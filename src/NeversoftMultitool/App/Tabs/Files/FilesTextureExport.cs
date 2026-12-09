@@ -23,7 +23,7 @@ internal sealed record FilesTextureExport(BrowseTree Tree, IReadOnlyList<BrowseN
     /// </summary>
     /// <param name="rows">The texture rows shared with the preview and the tile pictures.</param>
     /// <param name="tree">The tree shown.</param>
-    /// <param name="files">The checked texture files (<see cref="FilesChecks.CaptureTextureFiles" />).</param>
+    /// <param name="files">The checked texture files (<see cref="FilesExtractionRules.Split" />).</param>
     /// <param name="outputDirectory">The output folder captured now.</param>
     /// <param name="options">The Textures section's options captured now.</param>
     /// <returns>The export, or null when no file can be read.</returns>
@@ -58,12 +58,59 @@ internal sealed record FilesTextureExport(BrowseTree Tree, IReadOnlyList<BrowseN
     /// </summary>
     /// <returns>True when two outputs collide.</returns>
     internal bool ImageOutputsOverlap() => Requests
-        .Where(static request => request.Format is TextureFileFormat.StandardImage
-            or TextureFileFormat.InfospaceImages or TextureFileFormat.GbcImages or TextureFileFormat.Thps4J2MeSprites)
+        .Where(IsImage)
         .Select(ImageOutputPath)
         .OfType<string>()
         .GroupBy(static path => path, StringComparer.OrdinalIgnoreCase)
         .Any(static group => group.Count() > 1);
+
+    /// <summary>
+    ///     Each file's planned output, for the Extract's check that no two checked files write one path
+    ///     (<see cref="FilesOriginalExport.FirstShared" />): an image family's output path or folder, read under the
+    ///     files' leases held here, since a GBC cart's catalog names its folder, and the one PNG of a single-texture
+    ///     format (<see cref="FilesTextureFiles.SingleTextureOutputPath" />). A PSX or texture bank names its textures
+    ///     only as it writes them; the copies check those as they write
+    ///     (<see cref="FilesOriginalExport.NoteDestinations" />). A cart whose catalog cannot be read and a name that
+    ///     cannot be an output are left out; the export reports them when it runs.
+    /// </summary>
+    /// <returns>Each such file with its output path or folder; none when a file's scope is gone.</returns>
+    /// <remarks>Use on the thread that reads the tree.</remarks>
+    internal async Task<IReadOnlyList<(BrowseNode File, string Path)>> ReadOutputsAsync()
+    {
+        List<(BrowseNode File, string Path)> outputs = [];
+        await using var leases = new BrowseLeaseSet();
+        if (!Files.All(file => leases.Hold(file, Tree)))
+        {
+            return outputs;
+        }
+
+        for (var index = 0; index < Requests.Count; index++)
+        {
+            try
+            {
+                var request = Requests[index];
+                var path = IsImage(request)
+                    ? ImageOutputPath(request)
+                    : FilesTextureFiles.SingleTextureOutputPath(request);
+                if (path is not null)
+                {
+                    outputs.Add((Files[index], path));
+                }
+            }
+            catch (InvalidDataException)
+            {
+                // A name that cannot be an output; the export fails that file when it runs.
+            }
+        }
+
+        return outputs;
+    }
+
+    /// <summary>Whether a request writes images of a family the Textures view checks for shared names.</summary>
+    /// <param name="request">A request.</param>
+    /// <returns>True for standard images, Infospace and J2ME image banks, and GBC carts.</returns>
+    private static bool IsImage(TextureExtractionRequest request) => request.Format is TextureFileFormat.StandardImage
+        or TextureFileFormat.InfospaceImages or TextureFileFormat.GbcImages or TextureFileFormat.Thps4J2MeSprites;
 
     /// <summary>Where one image request's output lands, each family naming its own, as the Textures view checks it.</summary>
     /// <param name="request">An image-family request.</param>
