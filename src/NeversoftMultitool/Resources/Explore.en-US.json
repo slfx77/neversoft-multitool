@@ -243,6 +243,8 @@
   "Files.Display.VisibilitySection.Other": "Other",
   "Files.Panel.Extraction": "Extraction settings",
   "Files.ExtractSelected": "Extract selected",
+  "Files.SelectFolder": "Select folder and all contents",
+  "Files.SelectFolder.Help": "Check every file in this location, including files in subfolders and nested containers, even when filters hide them.",
   "Files.Extract.CheckedFilesHelp": "Writes the checked files as they are, converting the kinds set to Convert.",
   "Files.Extract.NothingChecked": "The checked items hold no files to extract.",
   "Files.Extract.Failed": "Extraction failed: {0}",

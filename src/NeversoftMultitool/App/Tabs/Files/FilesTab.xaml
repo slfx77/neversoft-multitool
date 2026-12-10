@@ -7,6 +7,7 @@
   xmlns:loc="using:NeversoftMultitool"
   xmlns:local="using:NeversoftMultitool"
   xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
+  xmlns:core="using:NeversoftMultitool.Core.Browse"
   xmlns:ctk="using:CommunityToolkit.WinUI.Controls"
   xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
   xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
@@ -56,8 +57,31 @@
               </StackPanel>
             </browsing:BrowserFilterToolbar.Filters>
           </browsing:BrowserFilterToolbar>
-          <browsing:BrowserLocationBar x:Name="FilesLocation" Grid.Row="1"
-                                       AutomationProperties.AutomationId="Files.Location" />
+          <StackPanel Grid.Row="1" Spacing="4">
+            <browsing:BrowserLocationBar x:Name="FilesLocation" AutomationProperties.AutomationId="Files.Location" />
+            <ScrollViewer x:Name="FilesLocationChipScroll" Visibility="Collapsed" HorizontalScrollMode="Auto"
+                          HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled"
+                          VerticalScrollBarVisibility="Disabled" IsTabStop="False">
+              <ItemsRepeater x:Name="FilesLocationChips" AutomationProperties.AutomationId="Files.LocationChips">
+                <ItemsRepeater.Layout>
+                  <StackLayout Orientation="Horizontal" Spacing="6" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                  <DataTemplate x:DataType="core:BrowseNode">
+                    <Button Click="FilesLocationChip_Click" MaxWidth="240" MinWidth="0"
+                            ToolTipService.ToolTip="{x:Bind Name}">
+                      <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+                    </Button>
+                  </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+              </ItemsRepeater>
+            </ScrollViewer>
+            <Button x:Name="FilesSelectFolder" Visibility="Collapsed" HorizontalAlignment="Left" MinWidth="0"
+                    Click="FilesSelectFolder_Click" AutomationProperties.AutomationId="Files.SelectFolder"
+                    loc:LiveText.Keys="ToolTipService.ToolTip=Files.SelectFolder.Help;AutomationProperties.HelpText=Files.SelectFolder.Help">
+              <TextBlock TextWrapping="Wrap" loc:LiveText.Keys="Text=Files.SelectFolder" />
+            </Button>
+          </StackPanel>
           <Grid x:Name="FilesTableHost" Grid.Row="2" local:FileTableBehavior.IsEnabled="True">
             <browsing:ThumbnailGallery x:Name="FilesGallery" AutomationProperties.AutomationId="Files.Browser"
                                        RevealUncheckedCheckForSelection="False">

@@ -74,6 +74,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
             new FilesPreviewMode(FilesPreviewModeBar, FilesPreviewModePreview, FilesPreviewModeContents));
         _activation = new FilesActivation(_navigation, _browser, _preview, _reports, () => _tree,
             node => ReferenceEquals(_focused, node));
+        _activation.Declined += OnLocationOpenDeclined;
         _treeColumn = new FilesTreeColumn(FilesTree, _navigation, _browser, _activation, ShowLevelPreviewAsync,
             FilesTreeExpandAll, FilesTreeCollapseAll, new FilesMemberListing(_textureRows));
         FilesExtraction.Configure(_textureRows, _bitmapRows, _audioRows, _checks, _treeColumn.Refresh);
@@ -291,6 +292,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
 
         // The old row's preview is stale; selecting the row (or missing it) replaces it.
         _focused = null;
+        ShowLocationActions(level);
         _treeColumn.Show(level, select);
         var placeholder = select is null ? _preview.ShowLevelAsync(level, tree) : Task.CompletedTask;
         await Task.WhenAll(_browser.ShowLevelAsync(tree, level, select, true), placeholder);
@@ -305,6 +307,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         var tree = _tree;
         _tree = null;
         _focused = null;
+        ShowLocationActions(null);
         _navigation.Detach();
         _treeColumn.Unbind();
         _checks.Detach();
@@ -400,6 +403,39 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         catch (Exception error)
         {
             _reports.Report("Files.Status.PreviewFailed", error.Message);
+        }
+    }
+
+    private void ShowLocationActions(BrowseNode? level)
+    {
+        var locations = level?.Children.Where(static node => node.IsEnterable && BrowseNavigation.CanEnter(node)).ToArray() ?? [];
+        FilesLocationChips.ItemsSource = locations;
+        FilesLocationChipScroll.Visibility = locations.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        FilesSelectFolder.Visibility = level is not null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void FilesLocationChip_Click(object sender, RoutedEventArgs args)
+    {
+        if (!_disposed && _navigation.Current is { } level && sender is Button { DataContext: BrowseNode node } &&
+            ReferenceEquals(node.Parent, level))
+        {
+            await _activation.ActivateAsync(node, null);
+        }
+    }
+
+    private void OnLocationOpenDeclined(object? sender, BrowseNode node)
+    {
+        if (_navigation.Current is { } level && ReferenceEquals(node.Parent, level))
+        {
+            ShowLocationActions(level);
+        }
+    }
+
+    private void FilesSelectFolder_Click(object sender, RoutedEventArgs args)
+    {
+        if (_checks.Current is { } current && _navigation.Current is { } level)
+        {
+            current.Checks.Set(level, true);
         }
     }
 
@@ -504,6 +540,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         FilesAudio.VabRateChanged -= OnVabRateChanged;
         _navigation.LevelChanged -= OnLevelChanged;
         _navigation.IncludeSubfoldersChanged -= OnIncludeSubfoldersChanged;
+        _activation.Declined -= OnLocationOpenDeclined;
         _activation.Stop();
         _preview.Failed -= _reports.PreviewFailed;
         UnregisterPropertyChangedCallback(VisibilityProperty, _visibilityCallback);
