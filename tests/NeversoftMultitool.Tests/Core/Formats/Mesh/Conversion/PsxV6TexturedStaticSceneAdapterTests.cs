@@ -20,6 +20,27 @@ public sealed class PsxV6TexturedStaticSceneAdapterTests
     private const uint SecondHash = 0x22222222;
     private static readonly int[] TriangleIndices = [2, 0, 1];
 
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(128f / 255f)]
+    [InlineData(1f)]
+    public void SharedDisplayProgramRetainsTheAdmittedCutoutAndSampler(float cutoff)
+    {
+        var source = Fixture(true);
+        source.Materials[0].AlphaCutoff = cutoff;
+        var baseline = Adapt(source);
+        var scene = PsxGpuProgramWriter.AttachDisplay(baseline);
+
+        Assert.Empty(ScenePs1GpuValidation.Check(scene));
+        Assert.Equal(baseline.Materials[0].Texture, scene.Materials[0].Texture);
+        Assert.Equal(SceneAlphaMode.Mask, scene.Materials[0].AlphaMode);
+        Assert.Equal(cutoff, scene.Materials[0].AlphaCutoff);
+        Assert.False(scene.Materials[0].DoubleSided);
+        Assert.True(scene.Materials[1].DoubleSided);
+        Assert.Equal(ScenePs1GpuSurfaceKind.Display, scene.Materials[0].Source?.Ps1Gpu?.Kind);
+        Assert.Same(baseline.Meshes[0], scene.Meshes[0]);
+    }
+
     /// <summary>Retains independently owned material, image, sampler, geometry and provenance domains in source order.</summary>
     /// <param name="masked">Whether the second image and its first material retain explicit cutout coverage.</param>
     [Theory]
