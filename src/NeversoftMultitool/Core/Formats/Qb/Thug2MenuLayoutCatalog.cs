@@ -47,12 +47,30 @@ internal sealed record Thug2MenuLayoutCatalog(IReadOnlyList<Thug2MenuLayout> Men
             }
         }
 
-        return new Thug2MenuLayoutCatalog(layouts, layouts.Count > 0 && layouts.All(layout =>
+        var unpackedCopies = new HashSet<string>(source.PathComparer);
+        foreach (var layout in layouts)
         {
             var path = layout.Source.Path;
-            var menu = path.LastIndexOf(MenuDirectory, StringComparison.OrdinalIgnoreCase);
-            return menu >= 0 && pcMarkers.Contains(path[..menu] + PcDataArchive) &&
-                   pcMarkers.Contains(path[..menu] + PcDataIndex);
-        }));
+            if (PcMenuRoot(path, pcMarkers) is { } root)
+            {
+                unpackedCopies.Add(root + "pre/qb_scripts/" + path[root.Length..]);
+            }
+        }
+
+        layouts.RemoveAll(layout => unpackedCopies.Contains(layout.Source.Path));
+        return new Thug2MenuLayoutCatalog(layouts,
+            layouts.Count > 0 && layouts.All(layout => PcMenuRoot(layout.Source.Path, pcMarkers) is not null));
+    }
+
+    private static string? PcMenuRoot(string path, HashSet<string> markers)
+    {
+        var menu = path.LastIndexOf(MenuDirectory, StringComparison.OrdinalIgnoreCase);
+        if (menu < 0 || menu > 0 && path[menu - 1] != '/')
+        {
+            return null;
+        }
+
+        var root = path[..menu];
+        return markers.Contains(root + PcDataArchive) && markers.Contains(root + PcDataIndex) ? root : null;
     }
 }
