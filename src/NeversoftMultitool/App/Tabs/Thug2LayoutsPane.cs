@@ -98,7 +98,7 @@ internal sealed partial class Thug2LayoutsPane : UserControl
         _detail.Show(null);
         foreach (var layout in _layouts)
         {
-            _menu.Items.Add(new ComboBoxItem { Content = layout.DisplayName, Tag = layout });
+            _menu.Items.Add(new ComboBoxItem { Content = MenuName(layout), Tag = layout });
         }
 
         if (_menu.Items.Count > 0)
@@ -107,7 +107,20 @@ internal sealed partial class Thug2LayoutsPane : UserControl
         }
     }
 
-    internal void RefreshDetail()
+    internal void RefreshLanguage()
+    {
+        foreach (var item in _menu.Items.OfType<ComboBoxItem>())
+        {
+            if (item.Tag is Thug2MenuLayout choice)
+            {
+                item.Content = MenuName(choice);
+            }
+        }
+
+        RefreshDetail();
+    }
+
+    private void RefreshDetail()
     {
         if (_menu.SelectedItem is not ComboBoxItem { Tag: Thug2MenuLayout layout })
         {
@@ -131,7 +144,7 @@ internal sealed partial class Thug2LayoutsPane : UserControl
         }
         else
         {
-            title = layout.DisplayName;
+            title = MenuName(layout);
             sections.AddRange(layout.Headers.Select(header => CallSection(layout, header)));
         }
 
@@ -177,6 +190,18 @@ internal sealed partial class Thug2LayoutsPane : UserControl
     }
 
     private string Label(string label) => _localization.Language.Catalog.GetString("GameData.Layouts." + label);
+
+    private string MenuName(Thug2MenuLayout layout)
+    {
+        var authored = layout.Headers.Select(static header => header.Caption)
+            .FirstOrDefault(static caption => caption is { Length: > 0 } && caption[0] != '<');
+        return authored ?? (layout.Script switch
+        {
+            "create_pause_menu" => Label("Pause"),
+            "create_controller_config_menu" => Label("ControllerSetup"),
+            _ => layout.Script
+        });
+    }
 
     private static string Caption(Thug2MenuCall call) => call.Caption ?? call.Id ?? call.Command;
 
