@@ -33,6 +33,9 @@ public sealed class TricksFile
     /// <summary>Opcode whose operand is an animation slot index.</summary>
     private const int AnimationOpcode = 0x01;
 
+    /// <summary>Opcode that stores an unsigned point value in the current trick.</summary>
+    private const int PointsOpcode = 0x0A;
+
     /// <summary>Opcode that closes a trick's record run.</summary>
     private const int TerminatorOpcode = 0x07;
 
@@ -247,6 +250,7 @@ public sealed class TricksFile
         ReadOnlySpan<byte> data, int start, string name, TricksDialect dialect, bool bigEndian)
     {
         var ids = new List<int>();
+        List<ushort>? points = null;
         var offset = start;
         var terminated = false;
         for (var step = 0; step < MaxRecordsPerTrick && offset < data.Length; step++)
@@ -258,7 +262,7 @@ public sealed class TricksFile
                 break;
             }
 
-            if (opcode == AnimationOpcode)
+            if (opcode is AnimationOpcode or PointsOpcode)
             {
                 var operandAt = offset + OpcodeWidth(dialect);
                 if (operandAt + 2 > data.Length)
@@ -266,7 +270,15 @@ public sealed class TricksFile
                     break;
                 }
 
-                ids.Add(ReadOperand(data, operandAt, bigEndian));
+                var operand = ReadOperand(data, operandAt, bigEndian);
+                if (opcode == AnimationOpcode)
+                {
+                    ids.Add(operand);
+                }
+                else
+                {
+                    (points ??= []).Add(unchecked((ushort)operand));
+                }
             }
 
             var next = Skip(data, offset, dialect, bigEndian);
@@ -278,7 +290,7 @@ public sealed class TricksFile
             offset = next;
         }
 
-        return new TrickEntry(name, ids, terminated);
+        return new TrickEntry(name, ids, terminated) { PointValues = points ?? [] };
     }
 
     private static int ReadOperand(ReadOnlySpan<byte> data, int offset, bool bigEndian)

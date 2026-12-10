@@ -186,12 +186,17 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings)
             [new RecordSection(Label(bio.Costume ? "Costume" : "Biography"), bio.Fields
                 .Select(static field => new RecordField(field.Label, string.Join('\n', field.Lines))).ToArray())]);
 
-    private RecordNode Trick(string path, int file, int row, TrickEntry trick) =>
-        Leaf("Tricks", file, row, trick.Name, path,
-        [
-            new RecordSection(Label("Trick"),
-                [Field("AnimationSlots", string.Join(", ", trick.AnimationIds)), Field("Complete", Label(trick.Terminated ? "Yes" : "No"))])
-        ]);
+    private RecordNode Trick(string path, int file, int row, TrickEntry trick)
+    {
+        var fields = new List<RecordField>();
+        if (trick.PointValues.Count > 0)
+        {
+            fields.Add(Field("TrickPoints", string.Join(", ", trick.PointValues.Select(value => value.ToString("N0", strings.Culture)))));
+        }
+        fields.Add(Field("AnimationSlots", string.Join(", ", trick.AnimationIds)));
+        fields.Add(Field("Complete", Label(trick.Terminated ? "Yes" : "No")));
+        return Leaf("Tricks", file, row, trick.Name, path, [new RecordSection(Label("Trick"), fields)]);
+    }
 
     private IReadOnlyList<RecordNode> Parts(string path, int file, ThpsCreateParts choices) =>
     [

@@ -79,6 +79,7 @@
   "GameData.Category.Socks": "Socks",
   "GameData.Category.Shoes": "Shoes",
   "GameData.Field.Trick": "Trick",
+  "GameData.Field.TrickPoints": "Authored point values",
   "GameData.Field.Movie": "Movie",
   "GameData.Field.MovieFile": "Movie file",
   "GameData.Field.MovieWidth": "Declared width",
