@@ -87,7 +87,7 @@ public sealed class VabSourceInputTests
     {
         using var output = new AudioConversionTestDirectory();
         var bank = CreateBank();
-        foreach (var rate in new[] { 0, 32000 })
+        foreach (var rate in new[] { 0, 11_025, 22_050, 32_000, 44_100 })
         {
             var expectedDirectory = Path.Combine(output.Path, "expected-" + rate);
             var actualDirectory = Path.Combine(output.Path, "actual-" + rate);

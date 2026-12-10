@@ -47,7 +47,7 @@ internal sealed class AudioMemberProvider : IBrowseMemberProvider
         return extension is ".vab" or ".kat" or ".xa" or ".gba" or ".gbc" ||
                Fsb3AudioBank.HasSupportedFileName(fileName) || ThawXmaBank.HasSupportedFileName(fileName) ||
                ZodiacSoundBank.HasSupportedFileName(fileName) || NintendoSfxBank.HasBankName(fileName) ||
-               ProvingGroundWiiStreamBank.HasIndexName(fileName) ||
+               ProvingGroundWiiStreamBank.HasIndexName(fileName) || ProvingGroundWiiStreamBank.HasWadName(fileName) ||
                fileName.EndsWith(FilesAudioFiles.N64WaveBankSuffix, StringComparison.OrdinalIgnoreCase);
     }
 

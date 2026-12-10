@@ -24,13 +24,16 @@ internal sealed class FilesAudioExport
     private readonly IReadOnlyList<BrowseNode> _owners;
     private readonly IReadOnlyList<string> _paths;
     private readonly IReadOnlyList<string> _stems;
+    private readonly int _vabSampleRate;
 
     /// <summary>Keeps an admitted plan and names its outputs.</summary>
     /// <param name="tree">The tree the files belong to.</param>
     /// <param name="rows">Each row with the file it comes from and its reported path, in tree order.</param>
     /// <param name="outputDirectory">The output folder.</param>
     /// <param name="midi">The MIDI settings captured when Extract was pressed.</param>
-    private FilesAudioExport(BrowseTree tree, IReadOnlyList<Row> rows, string outputDirectory, MidiRenderOptions midi)
+    /// <param name="vabSampleRate">The VAB rate chosen when Extract was pressed.</param>
+    private FilesAudioExport(BrowseTree tree, IReadOnlyList<Row> rows, string outputDirectory, MidiRenderOptions midi,
+        int vabSampleRate)
     {
         Tree = tree;
         _owners = [.. rows.Select(static row => row.File)];
@@ -39,6 +42,7 @@ internal sealed class FilesAudioExport
         _entries = [.. rows.Select(static row => row.Entry)];
         _outputDirectory = outputDirectory;
         _midi = midi;
+        _vabSampleRate = vabSampleRate;
         _stems = AudioOutputStemPlanner.Plan(
             [.. _entries.Select(static entry => new AudioOutputStemInput(entry.FileName, entry.RelativePath))]);
     }
@@ -68,6 +72,7 @@ internal sealed class FilesAudioExport
     /// <param name="tree">The tree shown.</param>
     /// <param name="files">The checked audio files (<see cref="FilesExtractionRules.Split" />).</param>
     /// <param name="outputDirectory">The output folder captured now.</param>
+    /// <param name="vabSampleRate">The captured VAB output rate.</param>
     /// <param name="retained">Keeps a release that failed.</param>
     /// <param name="token">Stops the reads.</param>
     /// <returns>The plan of the admitted files, or null when none is admitted or a file's scope is gone.</returns>
@@ -77,7 +82,7 @@ internal sealed class FilesAudioExport
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope",
         Justification = "The leases, behind a retiring cursor's owner, are released through the retained owner.")]
     internal static async Task<FilesAudioExport?> AdmitAsync(FilesAudioRows rows, BrowseTree tree,
-        IReadOnlyList<BrowseNode> files, string outputDirectory, RetainedAsyncDisposal retained,
+        IReadOnlyList<BrowseNode> files, string outputDirectory, int vabSampleRate, RetainedAsyncDisposal retained,
         CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(rows);
@@ -103,7 +108,7 @@ internal sealed class FilesAudioExport
             }
 
             var kept = await Task.Run(() => Admit(rows, tree, candidates, token), token).ConfigureAwait(false);
-            return kept.Count == 0 ? null : new FilesAudioExport(tree, kept, outputDirectory, midi);
+            return kept.Count == 0 ? null : new FilesAudioExport(tree, kept, outputDirectory, midi, vabSampleRate);
         }
         catch (Exception error) when (AudioSourceInput.GetRetirement(error) is { } cursor)
         {
@@ -148,7 +153,7 @@ internal sealed class FilesAudioExport
     }
 
     /// <summary>
-    ///     The Audio view's batch for these files: their rows, the output folder, the stems, the automatic VAB rate and
+    ///     The Audio view's batch for these files: their rows, the output folder, the stems, the selected VAB rate and
     ///     the MIDI settings, with every row as the catalog whose sources the conversion protects.
     /// </summary>
     /// <param name="captureInputFailure">Passes a conversion's failures to the input owner first.</param>
@@ -157,7 +162,7 @@ internal sealed class FilesAudioExport
     internal AudioConverterTabConversionBatch CreateBatch(Action<Exception> captureInputFailure)
     {
         ArgumentNullException.ThrowIfNull(captureInputFailure);
-        return new AudioConverterTabConversionBatch([.. _entries], _outputDirectory, 0, _midi, _stems,
+        return new AudioConverterTabConversionBatch([.. _entries], _outputDirectory, _vabSampleRate, _midi, _stems,
             captureInputFailure);
     }
 

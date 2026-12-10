@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!-- SPDX-License-Identifier: 0BSD -->
+<UserControl
+  x:Class="NeversoftMultitool.FilesVabRatePicker"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:loc="using:NeversoftMultitool">
+  <ComboBox x:Name="Rate" SelectedIndex="0" HorizontalAlignment="Stretch"
+            loc:LiveText.Keys="Header=UI.VABRate;AutomationProperties.Name=UI.VABRate">
+    <ComboBoxItem loc:LiveText.Keys="Content=UI.AutoDetected" />
+    <ComboBoxItem loc:LiveText.Keys="Content=UI.11025Hz" />
+    <ComboBoxItem loc:LiveText.Keys="Content=UI.22050Hz" />
+    <ComboBoxItem loc:LiveText.Keys="Content=UI.44100Hz" />
+  </ComboBox>
+</UserControl>

@@ -39,6 +39,7 @@ internal sealed class FilesExtractionSettings : IDisposable
     internal required CheckBox KeepCommonBitmaps { get; init; }
     internal required Expander AudioSection { get; init; }
     internal required CheckBox ConvertAudio { get; init; }
+    internal required FilesVabRatePicker VabRate { get; init; }
     internal required Expander VideoSection { get; init; }
     internal required CheckBox ConvertVideos { get; init; }
     internal required InfoBar FfmpegNotice { get; init; }
@@ -92,7 +93,10 @@ internal sealed class FilesExtractionSettings : IDisposable
     internal FilesExtractionChoices Capture() => new(ConvertTextures.IsChecked == true,
         KeepCommonTextures.IsChecked == true, ConvertBitmaps.IsChecked == true, KeepCommonBitmaps.IsChecked == true,
         ConvertAudio.IsChecked == true, ConvertVideos.IsEnabled && ConvertVideos.IsChecked == true,
-        RecursiveArchives.IsChecked == true);
+        RecursiveArchives.IsChecked == true)
+    {
+        VabSampleRate = VabRate.SampleRate
+    };
 
     /// <summary>The Textures section's options captured now; they apply only while Convert textures is on.</summary>
     /// <returns>The options.</returns>

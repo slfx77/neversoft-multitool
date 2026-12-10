@@ -11,7 +11,7 @@ namespace NeversoftMultitool.Tests.Core.Browse;
 ///     Extract writes for a checked set (each once, a member as its container, an archive as one file unless its
 ///     contents are asked for), which kinds are checked, and how checks carry over when an archive or a PSX opens.
 /// </summary>
-public sealed class FilesChecksTests
+public sealed class FilesChecksTests(TestPaths paths)
 {
     /// <summary>Every section converts and keeps nothing, so no file needs its header read.</summary>
     private static readonly FilesExtractionChoices ConvertEverything = new(ConvertTextures: true,
@@ -252,6 +252,52 @@ public sealed class FilesChecksTests
         Assert.Equal(["CD/CD.HED", "CD/CD.WAD/logo.png", "CD/CD.WAD/title_h.zlb"],
             checks.CaptureFiles(true).Select(static node => node.Path));
         Assert.Equal(["CD/CD.HED", "CD/CD.WAD"], checks.CaptureFiles(false).Select(static node => node.Path));
+    }
+
+    [Fact]
+    public async Task SelectingTheWholeSourceCapturesAudioInAnUnopenedNestedArchive()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var jar = BrowseTestArchives.Jar(("samples/tone.vag", [1, 2, 3]));
+        var (wad, hed) = BrowseTestArchives.Wad(("inner.jar", jar));
+        await using var folder = BrowseTestFolder.CreateFiles(("CD/CD.WAD", wad), ("CD/CD.HED", hed));
+        await using var tree = await folder.LoadFolderTreeAsync(new BrowseClassifier([FilesAudioFiles.NameRule]), token);
+        var checks = new FilesChecks(tree.Snapshot, tree.Root);
+        checks.Set(tree.Root, true);
+        Assert.Null(tree.Find("CD/CD.WAD/inner.jar/samples/tone.vag"));
+
+        await FilesTextureFiles.ListArchivesAsync(tree, checks.Root, null, token);
+        Assert.True(checks.Sync());
+        var files = checks.CaptureFiles(archiveContents: true);
+        var split = FilesExtractionRules.Split(files, ConvertEverything with { ArchiveContents = true },
+            new Dictionary<BrowseNode, FilesFileFacts>());
+        Assert.Equal("CD/CD.WAD/inner.jar/samples/tone.vag", Assert.Single(split.Audio).Path);
+    }
+
+    [Fact]
+    public async Task SelectingTheWholeSourceReachesAudioInsideAnUnopenedRom()
+    {
+        const string retail = "Tony Hawk's Pro Skater 2 (2001-8-21, N64 - Final)";
+        var rom = paths.FindSampleFile(retail, "Tony Hawk's Pro Skater 2 (USA).z64");
+        Assert.SkipWhen(rom is null, "Original THPS2 N64 ROM unavailable.");
+        var token = TestContext.Current.CancellationToken;
+        await using var session = new BrowserSession();
+        await session.ReplaceAsync(new FolderAssetSource(Path.GetDirectoryName(rom!)!), token);
+        var classifier = new BrowseClassifier([FilesAudioFiles.NameRule]);
+        await using var tree = await BrowseTree.LoadFolderAsync(session.Current!, classifier, token);
+        var checks = new FilesChecks(tree.Snapshot, tree.Root);
+        checks.Set(tree.Root, true);
+        Assert.Empty(checks.CaptureFiles(archiveContents: true).Where(FilesAudioFiles.IsAudioFile));
+
+        await FilesTextureFiles.ListArchivesAsync(tree, checks.Root, null, token);
+        Assert.True(checks.Sync());
+        var files = checks.CaptureFiles(archiveContents: true);
+        var split = FilesExtractionRules.Split(files, ConvertEverything with { ArchiveContents = true },
+            new Dictionary<BrowseNode, FilesFileFacts>());
+        var bank = Assert.Single(split.Audio, node => node.Name.EndsWith(FilesAudioFiles.N64WaveBankSuffix,
+            StringComparison.OrdinalIgnoreCase));
+        Assert.IsType<ArchiveEntryOrigin>(bank.Origin);
+        Assert.Contains(".z64/audio/", bank.Path, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

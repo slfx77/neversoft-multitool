@@ -2,6 +2,8 @@
 
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Audio;
+using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
 
 namespace NeversoftMultitool.Core.Browse;
@@ -9,7 +11,8 @@ namespace NeversoftMultitool.Core.Browse;
 /// <summary>
 ///     Lists an opened source for a new <see cref="BrowseTree" />, off the calling thread: a folder's files under their
 ///     folders; an archive opened as the source, entered at once in its own <see cref="ArchiveScope" />; or a plain
-///     file opened as the source, as its one entry (B6). Only names are classified.
+///     file opened as the source, as its one entry (B6). A directly opened Wii stream WAD also offers its paired
+///     stereo bank.
 /// </summary>
 internal static class BrowseSourceListing
 {
@@ -101,11 +104,15 @@ internal static class BrowseSourceListing
         var root = new BrowseNode(source.DisplayName, string.Empty, rootClassification, null, null,
             new SourceRootOrigin(source.Id));
         var builder = new BrowseLevelBuilder(root, source.PathComparer);
+        var directWiiAudio = ClassifyDirectWiiStreamWad(source, classifier, token);
         await foreach (var entry in source.EnumerateAsync(null, token).ConfigureAwait(false))
         {
             token.ThrowIfCancellationRequested();
             var parent = builder.Place(entry.Reference.Path, out var name, out var path);
-            builder.Add(new BrowseNode(name, path, classifier.Classify(name), entry.Length, parent,
+            var classification = directWiiAudio is { } audio &&
+                                 source.PathComparer.Equals(entry.Reference.Path, source.DisplayName)
+                ? audio : classifier.Classify(name);
+            builder.Add(new BrowseNode(name, path, classification, entry.Length, parent,
                 new SourceEntryOrigin(entry.Reference, entry.Provenance)));
         }
 
@@ -127,6 +134,13 @@ internal static class BrowseSourceListing
         var root = new BrowseNode(source.DisplayName, string.Empty, BrowseClassification.SourceArchive, null, null,
             new SourceRootOrigin(source.Id));
         var builder = scope.ListLevel(root, scope.Root, classifier, token);
+        if (ClassifyDirectWiiStreamWad(source, classifier, token) is { } audio)
+        {
+            var wadPath = new Uri(source.Id).LocalPath;
+            var reference = new AssetReference(source.Id, source.DisplayName);
+            builder.Add(new BrowseNode(source.DisplayName, source.DisplayName, audio, new FileInfo(wadPath).Length,
+                root, new SourceEntryOrigin(reference, wadPath)));
+        }
         var children = builder.Complete(token);
         if (source is ExploreArchiveSource)
         {
@@ -135,6 +149,20 @@ internal static class BrowseSourceListing
 
         root.AdoptOrderedChildren(children);
         return new Listed(root, builder.Paths, builder.LeafCount, scope);
+    }
+
+    /// <summary>Offers the paired stereo catalog when the original Wii stream WAD itself is opened.</summary>
+    private static BrowseClassification? ClassifyDirectWiiStreamWad(IAssetSource source, BrowseClassifier classifier,
+        CancellationToken token)
+    {
+        if (source is not ExploreArchiveSource || !ProvingGroundWiiStreamBank.HasWadName(source.DisplayName) ||
+            ProvingGroundWiiStreamBank.FindDefaultIndex(new Uri(source.Id).LocalPath, token) is not { } index)
+        {
+            return null;
+        }
+
+        var classification = classifier.Classify(index);
+        return (classification.Media & BrowseMedia.Audio) != 0 ? classification : null;
     }
 
     /// <summary>A listed source, ready for a tree.</summary>

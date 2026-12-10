@@ -57,6 +57,9 @@ internal enum FilesExtractionRoute
 internal sealed record FilesExtractionChoices(bool ConvertTextures, bool KeepCommonTextures, bool ConvertBitmaps,
     bool KeepCommonBitmaps, bool ConvertAudio, bool ConvertVideos, bool ArchiveContents)
 {
+    /// <summary>The VAB output rate, or zero to keep each sample's authored rate.</summary>
+    internal int VabSampleRate { get; init; }
+
     /// <summary>The page as it opens: nothing converts, common formats are kept, archives are written whole.</summary>
     internal static FilesExtractionChoices Default { get; } = new(false, true, false, true, false, false, false);
 }

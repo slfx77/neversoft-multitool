@@ -45,10 +45,11 @@ public sealed partial class FilesAudioSurface : UserControl, IFilesPreviewSurfac
     /// <inheritdoc />
     UIElement IFilesPreviewSurface.Element => this;
 
-    /// <summary>The VAB rate a bank's sound plays at, 0 for the rate its tone table states.</summary>
-    internal Func<int> VabSampleRate
+    /// <summary>Raised when the person changes the selected VAB preview rate.</summary>
+    internal event SelectionChangedEventHandler VabRateChanged
     {
-        set => Preview.VabSampleRate = value;
+        add => VabRate.SampleRateChanged += value;
+        remove => VabRate.SampleRateChanged -= value;
     }
 
     /// <summary>The preview, made once the rows are known.</summary>
@@ -70,9 +71,12 @@ public sealed partial class FilesAudioSurface : UserControl, IFilesPreviewSurfac
         }
 
         _preview = new FilesAudioPreview(rows, _media, Player, _playback,
-            new FilesAudioView(Icon, Placeholder, LoadingRing, FileNameText, InfoText, ErrorText));
+            new FilesAudioView(Icon, Placeholder, LoadingRing, FileNameText, InfoText, ErrorText, VabRate, MidiOptions));
         _preview.Configure(decline);
     }
+
+    /// <summary>Hosts the window's MIDI settings beside the selected MIDI's preview.</summary>
+    internal void ConfigureMidiOptions(FrameworkElement options) => MidiOptions.Content = options;
 
     /// <summary>Plays with the window's codecs after Windows, as the Audio view did.</summary>
     /// <param name="decoders">The window's codec chain.</param>

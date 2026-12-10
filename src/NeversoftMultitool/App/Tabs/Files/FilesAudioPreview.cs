@@ -47,9 +47,6 @@ internal sealed class FilesAudioPreview
         _view = view;
     }
 
-    /// <summary>The VAB rate a bank's sound plays at, 0 for the rate its tone table states.</summary>
-    internal Func<int> VabSampleRate { get; set; } = static () => 0;
-
     /// <summary>Connects the Files preview's way back for a file the Audio view would not have listed.</summary>
     /// <param name="decline">Shows a refused file on its next surface (FilesPreviewHost.Reroute).</param>
     /// <exception cref="ArgumentNullException">The callback is null.</exception>
@@ -126,14 +123,19 @@ internal sealed class FilesAudioPreview
             }
         }
 
-        if (sample is null && await IsBankAsync(parent!, token))
+        var admittedParent = parent!;
+        var isBank = sample is null && await IsBankAsync(admittedParent, token);
+        if (_disposed || token.IsCancellationRequested)
         {
-            ShowBank(parent!.FileName, parent.AudioFormat);
             return;
         }
 
-        if (_disposed || token.IsCancellationRequested)
+        var isVab = admittedParent.AudioFormat == "VAB";
+        _view.VabRate.Visibility = isVab ? Visibility.Visible : Visibility.Collapsed;
+        _view.MidiOptions.Visibility = admittedParent.AudioFormat == "MIDI" ? Visibility.Visible : Visibility.Collapsed;
+        if (isBank)
         {
+            ShowBank(admittedParent.FileName, admittedParent.AudioFormat);
             return;
         }
 
@@ -144,11 +146,11 @@ internal sealed class FilesAudioPreview
             return;
         }
 
-        IListEntry item = sample is null ? parent! : sample;
-        var vabRate = VabSampleRate();
+        IListEntry item = sample is null ? admittedParent : sample;
+        var vabRate = isVab ? _view.VabRate.SampleRate : 0;
         var midi = MidiRenderOptions.FromSettings();
         var key = sample is null
-            ? new AudioPreviewCacheKey(parent!, null, vabRate, parent!.AudioFormat switch
+            ? new AudioPreviewCacheKey(admittedParent, null, vabRate, admittedParent.AudioFormat switch
             {
                 "MIDI" => midi.CacheIdentity,
                 "SMAF" => SmafPortableFmRenderer.RenderModel + ":" + SmafPortableFmRenderer.ExpectedTableSha256,
@@ -198,6 +200,8 @@ internal sealed class FilesAudioPreview
         LiveText.SetValue(_view.Info, TextBlock.TextProperty, string.Empty);
         LiveText.SetValue(_view.Error, TextBlock.TextProperty, string.Empty);
         _view.Error.Visibility = Visibility.Collapsed;
+        _view.VabRate.Visibility = Visibility.Collapsed;
+        _view.MidiOptions.Visibility = Visibility.Collapsed;
         await _stopping;
     }
 
@@ -281,6 +285,8 @@ internal sealed class FilesAudioPreview
         _view.Placeholder.Visibility = Visibility.Collapsed;
         _view.Loading.IsActive = true;
         _view.Icon.Visibility = Visibility.Collapsed;
+        _view.VabRate.Visibility = Visibility.Collapsed;
+        _view.MidiOptions.Visibility = Visibility.Collapsed;
         LiveText.SetValue(_view.Error, TextBlock.TextProperty, string.Empty);
         _view.Error.Visibility = Visibility.Collapsed;
     }
@@ -411,10 +417,14 @@ internal sealed class FilesAudioPreview
 /// <param name="Name">The file or sound name.</param>
 /// <param name="Info">The format line.</param>
 /// <param name="Error">The error line.</param>
+/// <param name="VabRate">The sample-rate control for a VAB bank or sample.</param>
+/// <param name="MidiOptions">The window's dependency controls for MIDI.</param>
 internal sealed record FilesAudioView(
     UIElement Icon,
     UIElement Placeholder,
     ProgressRing Loading,
     TextBlock Name,
     TextBlock Info,
-    TextBlock Error);
+    TextBlock Error,
+    FilesVabRatePicker VabRate,
+    FrameworkElement MidiOptions);
