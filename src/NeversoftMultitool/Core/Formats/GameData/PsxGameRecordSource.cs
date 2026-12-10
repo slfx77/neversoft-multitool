@@ -51,6 +51,7 @@ internal sealed record PsxGameRecordSource(string Path)
             if (!name.Equals(SpiderManPsxBios.FileName, StringComparison.OrdinalIgnoreCase) &&
                 !name.Equals(TricksFileName, StringComparison.OrdinalIgnoreCase) &&
                 !name.Equals(ThpsCreatePartsFile.FileName, StringComparison.OrdinalIgnoreCase) &&
+                !name.Equals(Thps4PsxGapOverlay.FileName, StringComparison.OrdinalIgnoreCase) &&
                 !PsxLevelNameInstall.IsExecutableName(name))
             {
                 continue;
@@ -100,7 +101,19 @@ internal sealed record PsxGameRecordSource(string Path)
                 };
             }
         }
+        RemoveNestedOverlayCopies(result, source.PathComparer);
         return result;
+    }
+
+    private static void RemoveNestedOverlayCopies(List<PsxGameRecordSource> files, StringComparer comparer)
+    {
+        var overlays = files.Where(static record =>
+            record.Path.EndsWith(Thps4PsxGapOverlay.FileName, StringComparison.OrdinalIgnoreCase))
+            .ToLookup(static record => record.Path, comparer);
+        const string nested = "levelsel/" + Thps4PsxGapOverlay.FileName;
+        files.RemoveAll(record => record.Path.EndsWith(nested, StringComparison.OrdinalIgnoreCase) &&
+            overlays[record.Path[..^nested.Length] + Thps4PsxGapOverlay.FileName]
+                .Any(parent => parent.Gaps.SequenceEqual(record.Gaps)));
     }
 
     private static string Parent(string path) => path[..(path.LastIndexOf('/') + 1)];
@@ -131,6 +144,11 @@ internal sealed record PsxGameRecordSource(string Path)
             return ThpsCreatePartsFile.Read(bytes) is { } parts
                 ? new PsxGameRecordSource(path) { CreateParts = parts }
                 : null;
+        }
+        if (name.Equals(Thps4PsxGapOverlay.FileName, StringComparison.OrdinalIgnoreCase))
+        {
+            var overlayGaps = Thps4PsxGapOverlay.Read(bytes);
+            return overlayGaps.Count == 0 ? null : new PsxGameRecordSource(path) { Gaps = overlayGaps };
         }
 
         var levels = ThpsPsxLevelCatalog.ReadNames(bytes, includeSkaterDetails: true);

@@ -108,6 +108,29 @@ public sealed class PsxGameRecordSourceTests(TestPaths paths)
         Assert.Empty(ThpsPsxGapTable.Read(bytes.AsSpan(0, bytes.Length / 2)));
     }
 
+    [Fact]
+    public async Task RetailThps4ReadsGapOverlayOnceAndRetainsTheSourcePath()
+    {
+        const string build = "Tony Hawk's Pro Skater 4 (2002-9-28, PSX - Final)";
+        var executable = paths.FindSampleFile(build, "SLUS_014.85");
+        Assert.SkipWhen(executable is null, $"{build} is unavailable.");
+        var directory = Path.GetDirectoryName(executable!)!;
+        var token = TestContext.Current.CancellationToken;
+        await using var source = new FolderAssetSource(directory);
+        var files = await PsxGameRecordSource.ReadAsync(source, token);
+
+        var record = Assert.Single(files, static file => file.Gaps.Count > 0);
+        Assert.Equal("CD/levelsel.bin", record.Path);
+        Assert.Equal(285, record.Gaps.Count);
+        Assert.Equal(new ThpsPsxGap(1, 1104, 250, "[OVER THE TRENCH]", "AIR GAPS"), record.Gaps[0]);
+        Assert.Equal(new ThpsPsxGap(322, 802, 1, "[OVERBOOTHS GOAL 1]", "OTHER GAPS"), record.Gaps[^1]);
+
+        var bytes = await File.ReadAllBytesAsync(Path.Combine(directory, "CD", "levelsel.bin"), token);
+        Assert.Empty(Thps4PsxGapOverlay.Read(bytes.AsSpan(0, bytes.Length / 2)));
+        bytes[0x760] = 0;
+        Assert.Empty(Thps4PsxGapOverlay.Read(bytes));
+    }
+
     private sealed class RecordAssetSource : IAssetSource
     {
         public string Id => "records-fixture";

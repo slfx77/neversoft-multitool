@@ -220,6 +220,11 @@ internal static class ThpsPsxLevelCatalog
         var address = Word(data, field);
         if (address < LoadAddress || address - LoadAddress >= data.Length - ImageOffset) return null;
         var bytes = data[(ImageOffset + (int)(address - LoadAddress))..];
+        return PrintableText(bytes, allowEmpty, maximumLength);
+    }
+
+    internal static string? PrintableText(ReadOnlySpan<byte> bytes, bool allowEmpty, int maximumLength)
+    {
         var length = bytes[..Math.Min(bytes.Length, maximumLength + 1)].IndexOf((byte)0);
         if (length == 0 && allowEmpty) return string.Empty;
         return length < 1 || bytes[..length].ContainsAnyExceptInRange((byte)0x20, (byte)0x7E)
