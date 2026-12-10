@@ -148,14 +148,13 @@ function Select-SidebarItem([System.Windows.Automation.AutomationElement]$Root, 
 
 function Get-AssetDestination([string]$Name) {
     # Keep the existing human-readable -AssetKind values while accepting stable category identifiers.
-    # Textures, bitmaps and video have no category of their own any more; -NavItem Assets opens Explore > Assets.
+    # Textures, bitmaps, audio and video have no category of their own any more; -NavItem Assets (or Audio) opens
+    # Explore > Assets.
     $destinations = @{
         'Meshes and characters' = 'MeshConverter'
         'Meshes & Characters' = 'MeshConverter'
         'Meshes' = 'MeshConverter'
         'MeshConverter' = 'MeshConverter'
-        'Audio' = 'AudioConverter'
-        'AudioConverter' = 'AudioConverter'
     }
     if (-not $destinations.ContainsKey($Name)) { throw "Unknown asset category '$Name'" }
     return 'Explore.AssetKind.' + $destinations[$Name]
@@ -223,12 +222,13 @@ try {
         if ($NavItem -eq 'Settings') { Select-SidebarItem $window 'Navigation.Settings' }
         elseif ($NavItem -in @('Data', 'Scripts')) { Select-SidebarItem $window 'Explore.data' }
         elseif ($NavItem -in @('Maps', 'Levels')) { Select-SidebarItem $window 'Explore.maps' }
-        elseif ($NavItem -in @('Explore', 'Assets')) { Select-SidebarItem $window 'Explore.assets' }
+        elseif ($NavItem -in @('Explore', 'Assets', 'Audio', 'AudioConverter')) {
+            Select-SidebarItem $window 'Explore.assets'
+        }
         elseif ($NavItem.StartsWith('Explore.') -or $NavItem -eq 'Navigation.Settings') {
             Select-SidebarItem $window $NavItem
         }
-        elseif ($NavItem -in @('Meshes and characters', 'Meshes & Characters', 'Meshes', 'MeshConverter', 'Audio',
-                              'AudioConverter')) {
+        elseif ($NavItem -in @('Meshes and characters', 'Meshes & Characters', 'Meshes', 'MeshConverter')) {
             Select-SidebarItem $window (Get-AssetDestination $NavItem)
         }
         else { Invoke-Element (Find-ByName $window $NavItem) }
