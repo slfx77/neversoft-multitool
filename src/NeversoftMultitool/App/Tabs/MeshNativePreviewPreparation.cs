@@ -286,6 +286,17 @@ internal static class MeshNativePreviewPreparation
                 _ => PsxV6StaticSceneAdapter.TryAdaptForNativePreview(drawn, psxIdentity,
                     out psxScene, out unsupportedReason, cancellationToken)
             };
+            // A registered N-Gage level region draws through its own route, as the port's software GPU draws it.
+            string? ngageDeclined = null;
+            if (admitted && psxScene is not null && NgageLevelPreview.IsCandidate(entry, revision, cancellationToken))
+            {
+                var ngage = NgageLevelPreview.TryPrepare(entry, document, groups, drawn, psxScene,
+                    subset?.NotDrawn ?? [], out ngageDeclined, cancellationToken);
+                if (ngage is not null)
+                {
+                    return ngage;
+                }
+            }
             if (admitted && psxScene is not null)
             {
                 var backdrop = PsxSceneSky.Backdrop(psxScene);
@@ -298,6 +309,10 @@ internal static class MeshNativePreviewPreparation
                     ordering = PsxSceneOrdering.TryCreate(drawn, out orderingReason, cancellationToken);
                 }
                 var notDrawn = new List<string>(subset?.NotDrawn ?? []);
+                if (ngageDeclined is not null)
+                {
+                    notDrawn.Add("N-Gage raster: the PS1 route draws this level. " + ngageDeclined);
+                }
                 if (ordering is not null)
                 {
                     notDrawn.AddRange(ordering.Notes);

@@ -79,6 +79,12 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     /// </summary>
     internal PsxSceneOrdering? PsxOrdering { get; init; }
 
+    /// <summary>
+    ///     A registered N-Gage level region drawn through its own route (<see cref="NgageLevelPreview" />); the browser
+    ///     draws it with that route too, without the PS1 inspection fill.
+    /// </summary>
+    internal bool IsNgageLevel { get; init; }
+
     /// <summary>A still PlayStation character posed by the one clip it stands in, sampled at its start.</summary>
     internal bool HasPsxRestPose => HasPsxRestCharacter && SharedScene is { Animations.Count: 1 };
 
@@ -126,7 +132,7 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
 
     /// <summary>Adds a display-only fill to prelit v4 artwork in the browser.</summary>
     public Func<INativeSceneDrawRoute>? InspectionDrawRoute() =>
-        !HasPsxCharacterSelectPose && !HasPsxRestCharacter && !HasPsxAnimatedCharacter &&
+        !IsNgageLevel && !HasPsxCharacterSelectPose && !HasPsxRestCharacter && !HasPsxAnimatedCharacter &&
         SourceDocument?.NativeSource is PsxNativeSource { File.Version: 4 } && SharedScene is { } scene
             ? () => new Rendering.PsxV6StaticSceneRoute(scene, 4, inspectionFill: true, ordering: PsxOrdering)
             : DrawRouteFactory;

@@ -686,6 +686,8 @@ internal static class PsxGeometryWriter
             var indices = new List<int>();
             var spriteCorners = PsxSpriteCornerRecorder.TryCreate(psxFile, liftContext.ObjectIndex,
                 liftContext.SpriteResolver);
+            // Which emitted triangles are halves of one quad, for the N-Gage level route (PsxPacketQuadTable).
+            var quadHalves = new List<byte>();
             foreach (var item in group)
             {
                 var emittedIndices = indices.Count;
@@ -708,11 +710,13 @@ internal static class PsxGeometryWriter
                     liftContext.WibbleSineGate,
                     spriteCorners);
                 ordering?.RecordFace(item.Face, item.FaceIndex, (indices.Count - emittedIndices) / 3);
+                PsxPacketQuadTable.Record(quadHalves, item.Face.IsQuad, (indices.Count - emittedIndices) / 3);
             }
 
             var emitted = ModelDocumentGeometryAdapter.AddPrimitive(mesh, $"mat_{materialIndex:D3}", materialIndex,
                 vertices, indices);
             ordering?.Attach(emitted);
+            (document.NativeSource as PsxNativeSource)?.PacketQuads.Attach(emitted, quadHalves);
 
             // Tagging here covers every caller at once — the base mesh, each
             // coplanar overlay group and rank, the per-face semi-transparent
