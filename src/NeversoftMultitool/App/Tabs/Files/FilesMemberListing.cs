@@ -35,7 +35,8 @@ internal sealed class FilesMemberListing(FilesTextureRows textures)
     }
 
     private static bool IsPsx(BrowseNode node) =>
-        node.MemberProvider is TextureMemberProvider && node.Name.EndsWith(".psx", StringComparison.OrdinalIgnoreCase);
+        node.MemberProvider is not null && (node.Media & BrowseMedia.Texture) != 0 &&
+        node.Name.EndsWith(".psx", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsWad(BrowseNode node) =>
         (node.Media & BrowseMedia.Audio) == 0 && node.Name.EndsWith(".wad", StringComparison.OrdinalIgnoreCase) &&
