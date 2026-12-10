@@ -36,15 +36,15 @@ internal static class MeshNativeGifRenderer
             var timing = new GifClipTiming(duration, fps);
             var plan = await Task.Run(() => FrameClip(source, timing, size, azimuth, elevation, token), token)
                 .ConfigureAwait(false);
-            var capture = new NativeSceneCapture();
-            inputs = new MediaInputOwner(capture, inputs);
-            await StreamingGifWriter.WriteAsync(outputPath, timing, (time, cancellation) =>
+            var batch = new NativeSceneRenderBatch();
+            inputs = new MediaInputOwner(batch, inputs);
+            var job = new NativeSceneRenderJob(outputPath, source.AcquireAsync, time =>
             {
                 var sampleTime = (float)time;
-                var request = MeshNativePngRenderer.CreateCaptureRequest(source, plan,
+                return MeshNativePngRenderer.CreateCaptureRequest(source, plan,
                     [new SceneAnimationLayer(0, sampleTime)], sampleTime);
-                return capture.CaptureAsync(source.AcquireAsync, request, cancellation);
-            }, overwrite: true, cancellationToken: token).ConfigureAwait(false);
+            }, timing, Overwrite: true);
+            await batch.ExecuteAsync(job, token).ConfigureAwait(false);
             onPublished(outputPath);
             result = (timing.FrameCount, timing.Duration);
         }
