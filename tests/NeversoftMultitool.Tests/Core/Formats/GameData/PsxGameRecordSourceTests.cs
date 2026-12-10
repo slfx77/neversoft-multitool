@@ -47,6 +47,23 @@ public sealed class PsxGameRecordSourceTests(TestPaths paths)
         Assert.Equal(24, Assert.Single(files, static file => file.Path == "CD/creedit.bin").Premades.Count);
     }
 
+    [Fact]
+    public async Task RetailThps3DistinguishesMovieDeclarationsFromFilesPresentInTheSource()
+    {
+        const string build = "Tony Hawk's Pro Skater 3 (2001-10-3, PSX - Final)";
+        var executable = paths.FindSampleFile(build, "SLUS_014.19");
+        Assert.SkipWhen(executable is null, $"{build} is unavailable.");
+        await using var source = new FolderAssetSource(Path.GetDirectoryName(executable!)!);
+        var files = await PsxGameRecordSource.ReadAsync(source, TestContext.Current.CancellationToken);
+        var movies = Assert.Single(files, file => file.Path == "SLUS_014.19").Movies;
+
+        Assert.Equal(31, movies.Count);
+        Assert.Equal(19, movies.Count(movie => movie.PresentInSource));
+        Assert.Equal(new Thps3PsxMovie(3, "INTRO.STR", "Intro", 320, 240, 1534) { PresentInSource = true }, movies[3]);
+        Assert.Equal(new Thps3PsxMovie(5, "HANGAR.STR", null, 176, 48, 450), movies[5]);
+        Assert.Equal(new Thps3PsxMovie(17, "X/HAWK.STR", "Tony Hawk", 320, 240, 762) { PresentInSource = true }, movies[17]);
+    }
+
     private sealed class RecordAssetSource : IAssetSource
     {
         public string Id => "records-fixture";

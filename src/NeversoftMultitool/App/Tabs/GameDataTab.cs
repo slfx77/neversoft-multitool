@@ -95,7 +95,8 @@ internal sealed partial class GameDataTab : UserControl, IAsyncDisposable
         [
             Count("Levels", file => file.Levels.Count), Count("Skaters", file => file.Skaters.Count),
             Count("Cheats", file => file.Cheats.Count), Count("Bios", file => file.Bios.Count),
-            Count("Tricks", file => file.Tricks.Count), Count("Presets", file => file.Premades.Count),
+            Count("Tricks", file => file.Tricks.Count), Count("Movies", file => file.Movies.Count),
+            Count("Presets", file => file.Premades.Count),
             Count("CreateParts", file => file.CreateParts is { } parts
                 ? (long)parts.Heads.Count + parts.UpperBodies.Count + parts.LowerGeometries.Count +
                   parts.LowerBodies.Count + parts.Socks.Count + parts.Shoes.Count

@@ -18,6 +18,7 @@ internal sealed record PsxGameRecordSource(string Path)
     internal IReadOnlyList<SpiderManPsxCheat> Cheats { get; init; } = [];
     internal IReadOnlyList<SpiderManPsxBio> Bios { get; init; } = [];
     internal IReadOnlyList<TrickEntry> Tricks { get; init; } = [];
+    internal IReadOnlyList<Thps3PsxMovie> Movies { get; init; } = [];
     internal ThpsCreateParts? CreateParts { get; init; }
     internal IReadOnlyList<ThpsCreatePremade> Premades { get; init; } = [];
 
@@ -26,11 +27,16 @@ internal sealed record PsxGameRecordSource(string Path)
     {
         var result = new List<PsxGameRecordSource>();
         var overlays = new List<AssetReference>();
+        var movieFiles = new HashSet<string>(source.PathComparer);
         byte[]? bytes = null;
         await foreach (var entry in source.EnumerateAsync(cancellationToken: token).ConfigureAwait(false))
         {
             var path = entry.Reference.Path;
             var name = System.IO.Path.GetFileName(path);
+            if (name.EndsWith(".str", StringComparison.OrdinalIgnoreCase) && entry.Length != 0)
+            {
+                movieFiles.Add(path);
+            }
             if (entry.Length is > MaximumBytes or 0)
             {
                 continue;
@@ -79,6 +85,19 @@ internal sealed record PsxGameRecordSource(string Path)
                 }
             }
         }
+        for (var index = 0; index < result.Count; index++)
+        {
+            var file = result[index];
+            if (file.Movies.Count > 0)
+            {
+                var parent = Parent(file.Path);
+                result[index] = file with
+                {
+                    Movies = file.Movies.Select(movie => movie with { PresentInSource = movieFiles.Contains(parent + movie.Path) })
+                        .ToArray()
+                };
+            }
+        }
         return result;
     }
 
@@ -115,13 +134,14 @@ internal sealed record PsxGameRecordSource(string Path)
         var levels = ThpsPsxLevelCatalog.ReadNames(bytes, includeSkaterDetails: true);
         var skaters = ThpsPsxSkaterTable.Read(bytes, out _);
         var cheats = SpiderManPsxCheats.Read(bytes);
-        if (levels.Count == 0 && skaters.Count == 0 && cheats.Count == 0)
+        var movies = Thps3PsxMovies.Read(bytes);
+        if (levels.Count == 0 && skaters.Count == 0 && cheats.Count == 0 && movies.Count == 0)
         {
             return null;
         }
         return new PsxGameRecordSource(path)
         {
-            Levels = levels, Skaters = skaters, Cheats = cheats,
+            Levels = levels, Skaters = skaters, Cheats = cheats, Movies = movies,
             Goals = levels.Count == 0 ? [] : ThpsPsxLevelGoals.Read(bytes)
         };
     }
