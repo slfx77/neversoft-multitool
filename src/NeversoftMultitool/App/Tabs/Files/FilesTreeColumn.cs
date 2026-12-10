@@ -30,7 +30,7 @@ internal sealed class FilesTreeColumn : IDisposable
     private readonly FilesActivation _activation;
     private readonly FilesBrowserPresentation _browser;
     private readonly FilesTreeExpansion _expansion;
-    private readonly FilesMemberCounts _memberCounts;
+    private readonly FilesMemberListing _memberListing;
     private readonly FilesNavigation _navigation;
     private readonly AssetTreePane _pane;
     private readonly Func<BrowseNode, Task> _showLevel;
@@ -40,7 +40,7 @@ internal sealed class FilesTreeColumn : IDisposable
     private LocalizationController? _localization;
     private FilesTreeSource? _source;
     private BrowseTree? _tree;
-    private Task _memberCountWork = Task.CompletedTask;
+    private Task _memberListingWork = Task.CompletedTask;
 
     /// <summary>Follows the pane's picks, openings and Up; nothing is shown until a tree is bound.</summary>
     /// <param name="pane">The tree column's pane.</param>
@@ -53,16 +53,16 @@ internal sealed class FilesTreeColumn : IDisposable
     /// <param name="showLevel">Previews the level the gallery already lists, with nothing selected.</param>
     /// <param name="expandAll">Expand all in the tree's context menu.</param>
     /// <param name="collapseAll">Collapse all in the tree's context menu.</param>
-    /// <param name="memberCounts">The metadata readers for supported unopened containers.</param>
+    /// <param name="memberListing">Prepares the supported container rows before they are clicked.</param>
     internal FilesTreeColumn(AssetTreePane pane, FilesNavigation navigation, FilesBrowserPresentation browser,
         FilesActivation activation, Func<BrowseNode, Task> showLevel, MenuFlyoutItem expandAll,
-        MenuFlyoutItem collapseAll, FilesMemberCounts memberCounts)
+        MenuFlyoutItem collapseAll, FilesMemberListing memberListing)
     {
         _pane = pane;
         _navigation = navigation;
         _browser = browser;
         _activation = activation;
-        _memberCounts = memberCounts;
+        _memberListing = memberListing;
         _showLevel = showLevel;
         _expansion = new FilesTreeExpansion(pane, expandAll, collapseAll,
             () => _source is { } source && _tree is { } tree ? (source, tree) : null, ShowOpening,
@@ -108,7 +108,7 @@ internal sealed class FilesTreeColumn : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         Unbind();
-        _memberCountWork = Task.CompletedTask;
+        _memberListingWork = Task.CompletedTask;
         var source = new FilesTreeSource(tree.Root, tree.Snapshot.Source.DisplayName, tree.FileCount, archive,
             () => _navigation.Current, checks) { CountStrings = _localization?.Language };
         _source = source;
@@ -151,63 +151,74 @@ internal sealed class FilesTreeColumn : IDisposable
         source.SyncChecks();
         _pane.Refresh();
         _pane.Reveal(select ?? level);
-        CountCurrentLevel();
+        QueueMemberListing(level);
     }
 
-    internal void CountCurrentLevel()
+    internal void ListCurrentMembers()
     {
-        if (_tree is { } tree && _closing is { } closing && _navigation.Current is { } level &&
-            level.Children.Any(FilesMemberCounts.CanRead))
+        if (_navigation.Current is { } level)
         {
-            _memberCountWork = CountLevelAsync(_memberCountWork, tree, level, closing.Token);
+            QueueMemberListing(level);
         }
     }
 
-    /// <summary>Waits for the canceled source's last metadata read before it retires.</summary>
-    internal Task WaitForMemberCountsAsync() => _memberCountWork;
+    private void QueueMemberListing(BrowseNode level)
+    {
+        if (_tree is { } tree && _closing is { } closing && level.Children.Any(FilesMemberListing.CanList))
+        {
+            _memberListingWork = ListLevelAsync(_memberListingWork, tree, level, closing.Token);
+        }
+    }
 
-    private async Task CountLevelAsync(Task previous, BrowseTree tree, BrowseNode level, CancellationToken token)
+    /// <summary>Waits for the canceled source's member listing before it retires.</summary>
+    internal Task WaitForMemberListingsAsync() => _memberListingWork;
+
+    private async Task ListLevelAsync(Task previous, BrowseTree tree, BrowseNode level, CancellationToken token)
     {
         await previous;
         var changed = false;
         foreach (var child in level.Children)
         {
-            if (!CanCount(tree, level, token))
+            if (!CanList(tree, token))
             {
                 break;
             }
-            if (!FilesMemberCounts.CanRead(child))
+            if (!FilesMemberListing.CanList(child))
             {
                 continue;
             }
             try
             {
-                var count = await _memberCounts.ReadAsync(child, tree, token);
-                if (CanCount(tree, level, token) && count is { })
+                var originalKind = child.Kind;
+                var count = await _memberListing.ListAsync(child, tree, token);
+                if (CanList(tree, token))
                 {
                     child.MemberCount = count;
+                    if (child.Kind != originalKind)
+                    {
+                        _browser.RefreshRow(child);
+                    }
                     changed = true;
                 }
             }
-            catch (Exception error) when (error is OperationCanceledException or InvalidOperationException &&
-                !CanCount(tree, level, token))
+            catch (OperationCanceledException)
+            {
+                // A foreground open can supersede this one. The next row can still be prepared.
+            }
+            catch (InvalidOperationException) when (!CanList(tree, token))
             {
                 break;
             }
-            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
-            {
-                System.Diagnostics.Trace.TraceWarning("Files member count for {0}: {1}", child.Path, error.Message);
-            }
         }
-        if (changed && CanCount(tree, level, token))
+        if (changed && CanList(tree, token))
         {
-            _pane.Refresh();
+            Refresh();
         }
     }
 
-    private bool CanCount(BrowseTree tree, BrowseNode level, CancellationToken token) =>
+    private bool CanList(BrowseTree tree, CancellationToken token) =>
         !_disposed && !token.IsCancellationRequested && !tree.Snapshot.CancellationToken.IsCancellationRequested &&
-        ReferenceEquals(_tree, tree) && ReferenceEquals(_navigation.Current, level);
+        ReferenceEquals(_tree, tree);
 
     /// <summary>Selects the gallery's selected row in the tree, silently; its folders are listed, not opened.</summary>
     /// <param name="node">The row the gallery previews.</param>
@@ -398,8 +409,12 @@ internal sealed class FilesTreeColumn : IDisposable
     private async void OnNodeExpanding(object? sender, AssetTreeEventArgs args)
     {
         if (_disposed || _source is not { } source || _tree is not { } tree || _closing is not { } closing ||
-            args.Node is not BrowseNode node || !source.Contains(node) || !FilesTreeSource.IsUnopenedContainer(node) ||
-            ReferenceEquals(_navigation.OpeningNode, node))
+            args.Node is not BrowseNode node || !source.Contains(node))
+        {
+            return;
+        }
+        QueueMemberListing(node);
+        if (!FilesTreeSource.IsUnopenedContainer(node) || ReferenceEquals(_navigation.OpeningNode, node))
         {
             return;
         }
