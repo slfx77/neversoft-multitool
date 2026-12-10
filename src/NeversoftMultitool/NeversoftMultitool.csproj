@@ -278,4 +278,5 @@
       </ResolvedFileToPublish>
     </ItemGroup>
   </Target>
+  <Import Project="../../shared/Multitool.Shared/build/Multitool.ShaderPack.targets" />
 </Project>
