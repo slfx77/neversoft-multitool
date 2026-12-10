@@ -4,7 +4,7 @@ The [game compatibility matrix](game-compatibility.md) tracks NMT's remaining wo
 
 ## Explore Assets container counts
 
-Files tree rows for supported PSX texture containers and WAD archives can show member counts from their original readers before the row opens. Counts load in the background for the current location.
+Explore Assets prepares member rows and counts in the background for supported PSX texture containers and WAD archives at the current location and in folders expanded in the tree. The existing image readers decode textures when needed.
 
 ## Project 8 skaters and the American Wasteland Xbox 360 roster
 
