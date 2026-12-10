@@ -372,13 +372,7 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
 
             var actor = PsxMeshFile.Parse(path);
             Assert.NotNull(actor);
-            var usesCombinedAssembly = PsxGeometryHelpers.UsesCombinedPsxCharacterAssembly(actor);
-            Assert.Equal(fileName == "war.psx", usesCombinedAssembly);
-            if (!usesCombinedAssembly)
-            {
-                continue;
-            }
-
+            Assert.True(PsxGeometryHelpers.UsesCombinedPsxCharacterAssembly(actor));
             Assert.False(PsxInlineCollisionGeometryWriter.CanPopulate(actor));
 
             var document = new ModelDocument { Name = Path.GetFileNameWithoutExtension(fileName) };
