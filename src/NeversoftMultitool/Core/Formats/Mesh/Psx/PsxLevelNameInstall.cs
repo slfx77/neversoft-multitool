@@ -37,12 +37,21 @@ internal static class PsxLevelNameInstall
     /// </summary>
     /// <param name="install">The folder holding the disc's executable.</param>
     /// <param name="token">Cancels before the executable is read.</param>
+    /// <param name="resolveDiscLayout">Use the PlayStation profile resolver to find the owning disc executable.</param>
     /// <returns>The level table's rows, or none when there is no readable executable or no table.</returns>
-    internal static IReadOnlyList<PsxLevelName> TryReadNames(string install, CancellationToken token)
+    internal static IReadOnlyList<PsxLevelName> TryReadNames(string install, CancellationToken token,
+        bool resolveDiscLayout = false)
     {
         try
         {
-            return ReadNames(install, token);
+            if (!resolveDiscLayout)
+            {
+                return ReadNames(install, token);
+            }
+
+            return PsxEngineProfileResolver.FindPlayStationExecutable(install, token) is { } executable
+                ? ReadExecutableNames(executable, token)
+                : [];
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -61,6 +70,12 @@ internal static class PsxLevelNameInstall
         {
             return [];
         }
+        return ReadExecutableNames(executable, token);
+    }
+
+    private static IReadOnlyList<PsxLevelName> ReadExecutableNames(string executable, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
         using var input = File.OpenRead(executable);
         if (input.Length > MaximumExecutableBytes)
         {

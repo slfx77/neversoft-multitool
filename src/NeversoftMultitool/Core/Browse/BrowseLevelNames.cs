@@ -27,8 +27,7 @@ internal sealed class BrowseLevelNames
 
     /// <summary>
     ///     Names the level files of a folder source, or of a file opened as the source, wherever they sit below the
-    ///     root: a file's disc executable is in its own folder or, for the CD folder an extracted CD.WAD leaves, in
-    ///     the folder above.
+    ///     root. A file can have an executable alongside it or use the boot executable for the extracted CD tree.
     /// </summary>
     /// <param name="root">The listed root, its folders' children already adopted.</param>
     /// <param name="source">The tree's source, which gives each loose file its physical path.</param>
@@ -52,9 +51,10 @@ internal sealed class BrowseLevelNames
                     pending.Push(node);
                 }
                 else if (node.Origin is SourceEntryOrigin entry && IsLevelFile(node) &&
-                         BrowseSourceFiles.PhysicalPath(source, entry) is { } path)
+                         BrowseSourceFiles.PhysicalPath(source, entry) is { } path &&
+                         Path.GetDirectoryName(path) is { } folder)
                 {
-                    names.Name(node, PsxLevelNameInstall.Folders(path), token);
+                    names.Name(node, folder, IsExtractedDiscFolder(folder), token);
                 }
             }
         }
@@ -86,7 +86,7 @@ internal sealed class BrowseLevelNames
             token.ThrowIfCancellationRequested();
             if (!node.IsFolder && IsLevelFile(node))
             {
-                names.Name(node, [install], token);
+                names.Name(node, install, resolveDiscLayout: true, token);
             }
         }
     }
@@ -97,25 +97,33 @@ internal sealed class BrowseLevelNames
     private static bool IsLevelFile(BrowseNode node) =>
         node.LevelName is null && node.Name.EndsWith(LevelExtension, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Takes the name of the first folder whose executable lists the file; the first row wins.</summary>
-    /// <param name="node">The level file.</param>
-    /// <param name="folders">The folders that may hold its disc executable, nearest first.</param>
-    /// <param name="token">Stops before an executable is read.</param>
-    private void Name(BrowseNode node, IEnumerable<string> folders, CancellationToken token)
+    private static bool IsExtractedDiscFolder(string folder)
     {
-        foreach (var folder in folders)
+        for (DirectoryInfo? directory = new(folder); directory is not null; directory = directory.Parent)
         {
-            if (!_installs.TryGetValue(folder, out var names))
+            if (directory.Name.Equals("CD", StringComparison.OrdinalIgnoreCase))
             {
-                names = PsxLevelNameInstall.TryReadNames(folder, token);
-                _installs.Add(folder, names);
+                return true;
             }
+        }
+        return false;
+    }
 
-            if (ThpsPsxLevelCatalog.TryMatchName(names, node.Name, out var name))
-            {
-                node.LevelName = name.Name;
-                return;
-            }
+    /// <summary>Takes the name from the owning executable's first matching level row.</summary>
+    /// <param name="node">The level file.</param>
+    /// <param name="folder">The physical folder holding the file or archive.</param>
+    /// <param name="resolveDiscLayout">Resolve the disc hierarchy when the source belongs to its data tree.</param>
+    /// <param name="token">Stops before an executable is read.</param>
+    private void Name(BrowseNode node, string folder, bool resolveDiscLayout, CancellationToken token)
+    {
+        if (!_installs.TryGetValue(folder, out var names))
+        {
+            names = PsxLevelNameInstall.TryReadNames(folder, token, resolveDiscLayout);
+            _installs.Add(folder, names);
+        }
+        if (ThpsPsxLevelCatalog.TryMatchName(names, node.Name, out var name))
+        {
+            node.LevelName = name.Name;
         }
     }
 }
