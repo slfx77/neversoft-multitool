@@ -60,6 +60,8 @@
   "TextureBrowser.SequenceExported": "Saved sequence {0} to {1} (frame count {2}).",
   "Explore.Title": "Explore",
   "Explore.Data": "Data",
+  "Files.Tree.MemberCount": "{0:N0} members",
+  "Files.Tree.OneMember": "1 member",
   "Explore.Maps": "Maps",
   "Explore.Assets": "Assets",
   "Explore.OpenFolder": "Open folder...",
