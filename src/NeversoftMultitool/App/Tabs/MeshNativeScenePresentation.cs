@@ -79,6 +79,9 @@ internal static class MeshNativeScenePresentation
             ColorDomain = result.ColorDomain,
             DisplayBlends = result.DisplayBlends,
             AnimationTimeline = timeline,
+            LayerVisibility = scene.LayerSets.Count > 0 &&
+                              result.SourceDocument is { SourceKind: ModelSourceKind.Psx } psx
+                ? ModelVisibilityMembership.ResolveStates(psx, null) : null,
             InitialLightDirection = result.OpeningSkaterCamera is { } opening
                 ? MeshPreviewLighting.FromCamera(camera?.Camera.Pose ?? opening)
                 : result.HasRosterPose || DffPs2SkinSceneAdapter.UsesNativeRoute(scene)

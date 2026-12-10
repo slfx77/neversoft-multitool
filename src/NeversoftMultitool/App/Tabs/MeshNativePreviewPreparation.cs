@@ -321,8 +321,12 @@ internal static class MeshNativePreviewPreparation
                 {
                     notDrawn.Add("Ordering: depth decides what covers what, as " + orderingReason);
                 }
-                return new MeshPreviewResult(null, document.TriangleCount, groups, null,
-                    $"{entry.FormatDisplay} | {document.TriangleCount:N0} triangles")
+                var shownTriangles = ModelVisibilityMembership.HasMemberGroups(document)
+                    ? ModelVisibilityMembership.CountShownTriangles(document,
+                        ModelVisibilityMembership.ResolveStates(document, null))
+                    : document.TriangleCount;
+                return new MeshPreviewResult(null, shownTriangles, groups, null,
+                    $"{entry.FormatDisplay} | {shownTriangles:N0} triangles")
                 {
                     SharedScene = psxScene,
                     SourceDocument = document,

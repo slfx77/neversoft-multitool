@@ -704,6 +704,7 @@ public sealed class MeshModelParser : IModelParser
             psxFile,
             request.VisibilityOverrides,
             spiderManShell);
+        var retainMenuModels = request.RetainPsxMenuModels && visibility.HasOnlyMenuModels;
         // Resolve this once from the model's complete embedded animation bank.
         // The one-chain signature needs all authored slots, not merely whichever
         // preview clip the user happened to select; the result is then shared by
@@ -769,8 +770,12 @@ public sealed class MeshModelParser : IModelParser
         PsxGeometryWriter.PopulatePsx(
             document, psxFile, textureProvider, pshFile,
             forceFlatSkeleton, request.PsxFlatBoneIndices, splineClaw,
-            splineChains, visibility.HiddenObjectIndices,
+            splineChains, retainMenuModels ? null : visibility.HiddenObjectIndices,
             true, context: geometryContext, sourceFileName: request.FileName);
+        if (retainMenuModels)
+        {
+            visibility.AttachMenuModelNodes(document, nodeMembership);
+        }
 
         // Which engine plays the file decides its frame rule, not whether the caller passed options.
         if ((defaultClip ?? stillPose) is { } poseClip && document.Skeletons.Count > 0)

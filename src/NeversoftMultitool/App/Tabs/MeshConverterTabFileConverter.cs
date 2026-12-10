@@ -183,7 +183,8 @@ internal static class MeshConverterTabFileConverter
             preparationSource, texturePath, ddxPath, ddmTexturePath, skaAnimations, token, thps3SourceRead,
             // Only the still-character route of MeshNativePreviewPreparation.Prepare shows the clip a figure stands in; a
             // skater takes it only when its own character-select clip is not there.
-            stillFrame && !skaterPngOnly && (PsxCharacterPreview.IsCandidate(entry) || PsxSkaterPreview.IsCandidate(entry))));
+            stillFrame && !skaterPngOnly && (PsxCharacterPreview.IsCandidate(entry) || PsxSkaterPreview.IsCandidate(entry)),
+            retainPsxMenuModels: preferNative && !stillFrame && !entry.IsLevelContent));
     }
 
     /// <summary>Labels the retained input without replacing the exact row used for source navigation.</summary>
@@ -287,7 +288,8 @@ internal static class MeshConverterTabFileConverter
         AssetSource? preparationSource = null,
         string? texturePath = null, string? ddxPath = null, string? ddmTexturePath = null,
         IReadOnlyList<(string Name, SkaAnimation Animation)>? skaAnimations = null,
-        CancellationToken cancellationToken = default, Action<string, byte[]>? thps3SourceRead = null, bool stillPose = false)
+        CancellationToken cancellationToken = default, Action<string, byte[]>? thps3SourceRead = null, bool stillPose = false,
+        bool retainPsxMenuModels = false)
     {
         var preparedSkeleton = XbxPreparedSkeletonRequest.Create(
             entry.SupportsExplicitXbxSkeleton,
@@ -313,6 +315,7 @@ internal static class MeshConverterTabFileConverter
             PspRemixSkater = entry.PspRemixPortrait is { ModelOwner: not null } pspSkater ? pspSkater : null,
             PsxSkater = entry.PsxSkater,
             PsxStillPose = stillPose,
+            RetainPsxMenuModels = retainPsxMenuModels,
             ZodiacOutfitIndex = entry.ZodiacOutfitIndex,
             ThpsPsxLevel = entry.ThpsPsxLevel,
             Thps3SourceRead = thps3SourceRead,
