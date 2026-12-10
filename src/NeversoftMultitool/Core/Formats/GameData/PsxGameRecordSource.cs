@@ -19,6 +19,7 @@ internal sealed record PsxGameRecordSource(string Path)
     internal IReadOnlyList<SpiderManPsxBio> Bios { get; init; } = [];
     internal IReadOnlyList<TrickEntry> Tricks { get; init; } = [];
     internal IReadOnlyList<Thps3PsxMovie> Movies { get; init; } = [];
+    internal IReadOnlyList<string> GameText { get; init; } = [];
     internal ThpsCreateParts? CreateParts { get; init; }
     internal IReadOnlyList<ThpsCreatePremade> Premades { get; init; } = [];
 
@@ -135,13 +136,14 @@ internal sealed record PsxGameRecordSource(string Path)
         var skaters = ThpsPsxSkaterTable.Read(bytes, out _);
         var cheats = SpiderManPsxCheats.Read(bytes);
         var movies = Thps3PsxMovies.Read(bytes);
-        if (levels.Count == 0 && skaters.Count == 0 && cheats.Count == 0 && movies.Count == 0)
+        var text = ThpsPsxGameText.Read(bytes);
+        if (levels.Count == 0 && skaters.Count == 0 && cheats.Count == 0 && movies.Count == 0 && text.Count == 0)
         {
             return null;
         }
         return new PsxGameRecordSource(path)
         {
-            Levels = levels, Skaters = skaters, Cheats = cheats, Movies = movies,
+            Levels = levels, Skaters = skaters, Cheats = cheats, Movies = movies, GameText = text,
             Goals = levels.Count == 0 ? [] : ThpsPsxLevelGoals.Read(bytes)
         };
     }
