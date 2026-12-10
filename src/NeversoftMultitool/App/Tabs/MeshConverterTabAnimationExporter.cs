@@ -136,13 +136,15 @@ internal sealed class MeshConverterTabAnimationExporter(
     /// <param name="visibilityOverrides">The captured visibility choices, or null for source defaults.</param>
     /// <param name="animationSourceRig">The captured source rig, when applicable.</param>
     /// <param name="oneShot">Whether to preserve the existing one-shot playback conversion choice.</param>
+    /// <param name="selectPairDestination">The existing dual-format destination and overwrite confirmation, when requested.</param>
     /// <returns>Completion after dismissal or export; admitted failures retain the existing status and cleanup policy.</returns>
     public async Task ExportBlendAsync(
         MeshFileEntry character,
         IReadOnlyList<AnimationProbe> animations,
         IReadOnlyDictionary<string, bool>? visibilityOverrides = null,
         SkaAnimationSourceRig? animationSourceRig = null,
-        bool oneShot = false)
+        bool oneShot = false,
+        Func<Task<(string OutputDirectory, string? OutputStem)?>>? selectPairDestination = null)
     {
         if (isDisposed())
         {
@@ -160,9 +162,20 @@ internal sealed class MeshConverterTabAnimationExporter(
         var shop = GetShopSource(character, animations);
         var outputName = SuggestedOutputName(character, shop, animations);
         var retainedXbxTargetRig = character.XbxSkeletonSelection;
-        var outputPath = await status.PickSaveFileAsync(
-            outputName, status.Localization.Language.Catalog.GetString("Models.Export.FileType.Blender"),
-            [".blend"], CancellationToken.None);
+        var format = selectPairDestination is null ? MeshOutputFormat.Blend : MeshOutputFormat.Both;
+        string? outputPath;
+        if (selectPairDestination is null)
+        {
+            outputPath = await status.PickSaveFileAsync(
+                outputName, status.Localization.Language.Catalog.GetString("Models.Export.FileType.Blender"),
+                [".blend"], CancellationToken.None);
+        }
+        else
+        {
+            var selected = await selectPairDestination();
+            outputPath = selected is { } pair && pair.OutputStem is { } stem
+                ? Path.Combine(pair.OutputDirectory, stem + ".blend") : null;
+        }
         if (isDisposed() || outputPath == null)
         {
             return;
@@ -177,6 +190,8 @@ internal sealed class MeshConverterTabAnimationExporter(
         var outputStem = Path.GetFileNameWithoutExtension(outputPath);
 
         var operation = operationCoordinator.BeginResource("Progress.MeshAnimationBlend", indeterminate: true);
+        var published = new List<string>();
+        var sourcePath = character.NdsSkater?.Source.Backend.ArchivePath ?? character.Source.FileSystemPath;
         try
         {
             // Same reason as the GLB path: a GBA rider animates by morphing and a
@@ -185,7 +200,7 @@ internal sealed class MeshConverterTabAnimationExporter(
             // wrote only the first while reporting the checked count.
             if (character.IsHandheldMorphCharacter)
             {
-                await ExportGbaClipFilesAsync(character, animations, outputPath, MeshOutputFormat.Blend, operation,
+                await ExportGbaClipFilesAsync(character, animations, outputPath, format, operation,
                     failure => RetainFailedInput(failure, sourceOwner));
                 return;
             }
@@ -208,18 +223,17 @@ internal sealed class MeshConverterTabAnimationExporter(
                 return ModelExportOperations.Execute(document, new MeshExportRequest
                 {
                     OutputDirectory = outputDir,
-                    Format = MeshOutputFormat.Blend,
+                    Format = format,
                     OutputStem = outputStem,
-                    ProtectedSourcePaths = shop?.ProtectedInputs() ??
-                        (character.NdsSkater is { } skater ? [skater.Source.Backend.ArchivePath] : []),
+                    ProtectedSourcePaths = shop?.ProtectedInputs() ?? (sourcePath is null ? [] : [sourcePath]),
                     CancellationToken = operation.Token
-                });
+                }, outcome => published.AddRange(outcome.OutputPaths));
             }, operation.Token);
 
             if (result.OutputPaths.Count > 0)
             {
                 if (!operation.TrySetSuccessStatusResource("Status.MeshAnimationExported",
-                        animations.Count, Path.GetFileName(result.OutputPaths[0])))
+                        animations.Count, string.Join(", ", result.OutputPaths.Select(static path => Path.GetFileName(path)))))
                 {
                     operation.SetStatusResource("Status.MeshAnimationExportCanceled");
                 }
@@ -232,12 +246,26 @@ internal sealed class MeshConverterTabAnimationExporter(
         catch (OperationCanceledException failure)
         {
             RetainFailedInput(failure, sourceOwner);
-            operation.SetStatusResource("Status.MeshAnimationExportCanceled");
+            if (published.Count > 0)
+            {
+                operation.SetStatusResource("Status.MeshAnimationCanceledWithOutputs", string.Join(", ", published));
+            }
+            else
+            {
+                operation.SetStatusResource("Status.MeshAnimationExportCanceled");
+            }
         }
         catch (Exception ex)
         {
             RetainFailedInput(ex, sourceOwner);
-            operation.SetStatusResource("Status.MeshAnimationBlendFailed", ex.Message);
+            if (published.Count > 0)
+            {
+                operation.SetStatusResource("Status.MeshAnimationFailedWithOutputs", ex.Message, string.Join(", ", published));
+            }
+            else
+            {
+                operation.SetStatusResource("Status.MeshAnimationBlendFailed", ex.Message);
+            }
         }
         finally
         {

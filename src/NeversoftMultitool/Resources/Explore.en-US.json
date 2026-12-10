@@ -382,6 +382,8 @@
   "Status.MeshAnimationDiagnostic": "{0}",
   "Status.MeshAnimationConversionFailed": "Convert failed.",
   "Status.MeshAnimationExported": "Exported {0} animation(s) → {1}",
+  "Status.MeshAnimationCanceledWithOutputs": "Animation export canceled. Kept {0}.",
+  "Status.MeshAnimationFailedWithOutputs": "Animation export stopped. Kept {1}. {0}",
   "Status.MeshAnimationExportCanceled": "Export canceled",
   "Status.MeshAnimationExportFailed": "Export failed: {0}",
   "Status.MeshAnimationBlendNoOutput": "Blend export produced no output.",
