@@ -161,7 +161,7 @@ internal sealed partial class GameDataTab : UserControl, IAsyncDisposable
         }
         if (_tabs.IsFilled(DataTabKeys.Layouts))
         {
-            _layouts.RefreshDetail();
+            _layouts.RefreshLanguage();
         }
     }
 
