@@ -21,6 +21,7 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings)
         var cheats = new List<RecordNode>();
         var bios = new List<RecordNode>();
         var tricks = new List<RecordNode>();
+        var movies = new List<RecordNode>();
         var parts = new List<RecordNode>();
         var presets = new List<RecordNode>();
         for (var index = 0; index < files.Count; index++)
@@ -31,6 +32,7 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings)
             cheats.AddRange(file.Cheats.Select(cheat => Cheat(file.Path, index, cheat)));
             bios.AddRange(file.Bios.Select((bio, row) => Bio(file.Path, index, row, bio)));
             tricks.AddRange(file.Tricks.Select((trick, row) => Trick(file.Path, index, row, trick)));
+            movies.AddRange(file.Movies.Select(movie => Movie(file.Path, index, movie)));
             presets.AddRange(file.Premades.Select((preset, row) => Preset(file.Path, index, row, preset)));
             if (file.CreateParts is { } choices)
             {
@@ -41,7 +43,7 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings)
         return new[]
         {
             Group("Levels", levels), Group("Skaters", skaters), Group("Cheats", cheats), Group("Bios", bios),
-            Group("Tricks", tricks), Group("CreateParts", parts), Group("Presets", presets)
+            Group("Tricks", tricks), Group("Movies", movies), Group("CreateParts", parts), Group("Presets", presets)
         }.Where(static row => row.Count > 0).ToArray();
     }
 
@@ -98,6 +100,18 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings)
         }
         return new RecordField(string.Empty, goal.Text) { Children = fields };
     }
+
+    private RecordNode Movie(string path, int file, Thps3PsxMovie movie) =>
+        Leaf("Movies", file, movie.Index, movie.Title ?? movie.Path, path,
+        [
+            new RecordSection(Label("Movie"),
+            [
+                Number("Index", movie.Index), Field("MovieFile", movie.Path),
+                Number("MovieWidth", movie.Width), Number("MovieHeight", movie.Height),
+                Number("MovieEndFrame", movie.EndFrame),
+                Field("MovieInSource", Label(movie.PresentInSource ? "Yes" : "No"))
+            ])
+        ]);
 
     private RecordNode Skater(string path, int file, ThpsPsxSkater skater)
     {
