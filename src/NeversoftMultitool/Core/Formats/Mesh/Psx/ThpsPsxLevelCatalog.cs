@@ -144,12 +144,18 @@ internal static class ThpsPsxLevelCatalog
             var names = new PsxLevelName[parks.Count];
             foreach (var park in parks)
             {
+                var row = layout.Table + park.Index * layout.Stride;
                 var details = layout == Thps4
                     ? new PsxSkaterLevelDetails(park.Location, park.TriggerFile, null, null, null)
-                    : ReadSkaterDetails(fixedImage, layout.Table + park.Index * layout.Stride, park.Location, park.TriggerFile);
+                    : ReadSkaterDetails(fixedImage, row, park.Location, park.TriggerFile);
                 names[park.Index] = new PsxLevelName(park.Index, park.Name, park.GeometryFile)
                 {
-                    SkaterDetails = details with { MenuArtwork = park.MenuArtwork, AlternateArtwork = park.AlternateArtwork }
+                    SkaterDetails = details with
+                    {
+                        MenuArtwork = park.MenuArtwork,
+                        AlternateArtwork = park.AlternateArtwork,
+                        MedalScores = details.Competition == true ? ReadMedalScores(fixedImage, row) : null
+                    }
                 };
             }
             return names;
@@ -166,6 +172,16 @@ internal static class ThpsPsxLevelCatalog
     internal static PsxSkaterLevelDetails ReadSkaterDetails(ReadOnlySpan<byte> image, int row, string location,
         string triggerFile) =>
         new(location, triggerFile, Text(image, row + 8), ReadFlag(image, row + 0xC), ReadFlag(image, row + 0x10));
+
+    // Retail US judging routines read +0x18, +0x1C and +0x20 in SLUS_008.60 around 0x8007445C,
+    // SLUS_010.66 at 0x8007D014 and SLUS_014.19 at 0x8007EA64.
+    private static PsxMedalScores? ReadMedalScores(ReadOnlySpan<byte> image, int row)
+    {
+        var gold = Word(image, row + 0x18);
+        var silver = Word(image, row + 0x1C);
+        var bronze = Word(image, row + 0x20);
+        return gold >= silver && silver >= bronze && bronze > 0 ? new PsxMedalScores(gold, silver, bronze) : null;
+    }
 
     private static bool? ReadFlag(ReadOnlySpan<byte> image, int field) => Word(image, field) switch
     {

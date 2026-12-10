@@ -78,6 +78,11 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings)
             Add(fields, "AlternateArtwork", skater.AlternateArtwork);
         }
         var sections = new List<RecordSection> { new(Label("Level"), fields) };
+        if (level.SkaterDetails?.MedalScores is { } medals)
+        {
+            sections.Add(new RecordSection(Label("MedalScores"),
+                [Number("GoldScore", medals.Gold), Number("SilverScore", medals.Silver), Number("BronzeScore", medals.Bronze)]));
+        }
         if ((uint)level.Index < (uint)file.Goals.Count)
         {
             var goals = file.Goals[level.Index].Where(static goal => !string.IsNullOrWhiteSpace(goal.Text))
