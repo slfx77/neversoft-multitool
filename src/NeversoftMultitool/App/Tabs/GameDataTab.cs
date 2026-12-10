@@ -2,6 +2,7 @@
 
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Formats.GameData;
+using NeversoftMultitool.Core.Formats.Qb;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Presentation.DataTabs;
@@ -21,6 +22,7 @@ internal sealed partial class GameDataTab : UserControl, IAsyncDisposable
     private readonly DataTabHost _tabs = new();
     private readonly OverviewView _overview = new();
     private readonly RecordBrowserView _records = new();
+    private readonly Thug2LayoutsPane _layouts;
     private BrowserSnapshot? _source;
     private IReadOnlyList<PsxGameRecordSource> _files = [];
     private bool _disposed;
@@ -28,6 +30,7 @@ internal sealed partial class GameDataTab : UserControl, IAsyncDisposable
     internal GameDataTab(LocalizationController localization)
     {
         _localization = localization;
+        _layouts = new Thug2LayoutsPane(localization);
         _tabs.Initialize(localization);
         _overview.Initialize(localization);
         _records.Initialize(localization);
@@ -36,7 +39,8 @@ internal sealed partial class GameDataTab : UserControl, IAsyncDisposable
         _tabs.SetTabs(
         [
             new DataTabSpec(DataTabKeys.Overview, DataTabKeys.CaptionKey(DataTabKeys.Overview), () => _overview, ShowOverview),
-            new DataTabSpec(DataTabKeys.Records, DataTabKeys.CaptionKey(DataTabKeys.Records), () => _records, ShowRecords)
+            new DataTabSpec(DataTabKeys.Records, DataTabKeys.CaptionKey(DataTabKeys.Records), () => _records, ShowRecords),
+            new DataTabSpec(DataTabKeys.Layouts, DataTabKeys.CaptionKey(DataTabKeys.Layouts), () => _layouts, ShowLayoutsAsync)
         ]);
         Content = _tabs;
     }
@@ -65,6 +69,7 @@ internal sealed partial class GameDataTab : UserControl, IAsyncDisposable
         _source = null;
         _files = [];
         await _tabs.ResetSourceAsync();
+        _layouts.SetCatalog(new Thug2MenuLayoutCatalog([], false));
         if (!_disposed)
         {
             _records.SetRecords([]);
@@ -124,11 +129,39 @@ internal sealed partial class GameDataTab : UserControl, IAsyncDisposable
     private void RefreshRecords() =>
         _records.SetRecords(new PsxGameRecordPresentation(_localization.Language.Catalog).Build(_files));
 
+    private async Task ShowLayoutsAsync(DataTabFillContext context)
+    {
+        if (_disposed || _source is not { } source)
+        {
+            return;
+        }
+
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(context.Token, source.CancellationToken);
+        var token = cancellation.Token;
+        await using var lease = source.AcquireLease();
+        var catalog = await Task.Run(() => Thug2MenuLayoutCatalog.ReadAsync(source.Source, token), token);
+        token.ThrowIfCancellationRequested();
+        if (_disposed || !ReferenceEquals(_source, source))
+        {
+            return;
+        }
+
+        _layouts.SetCatalog(catalog);
+        if (catalog.Menus.Count == 0)
+        {
+            context.MarkEmpty(DocumentText.Resource("GameData.Layouts.Empty"));
+        }
+    }
+
     private void OnLanguageChanged(object? sender, EventArgs args)
     {
         if (_tabs.IsFilled(DataTabKeys.Records))
         {
             RefreshRecords();
+        }
+        if (_tabs.IsFilled(DataTabKeys.Layouts))
+        {
+            _layouts.RefreshDetail();
         }
     }
 
