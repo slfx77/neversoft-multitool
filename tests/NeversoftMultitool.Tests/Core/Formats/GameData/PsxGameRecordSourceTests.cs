@@ -42,7 +42,9 @@ public sealed class PsxGameRecordSourceTests(TestPaths paths)
         Assert.Equal("Barrel Hunt", main.Goals[main.Levels[0].Index][4].Text);
         Assert.Equal("Tony Hawk", main.Skaters[0].Name);
         Assert.Equal(20, main.Skaters.Count);
-        Assert.NotEmpty(Assert.Single(files, static file => file.Path == "CD/tricks.bin").Tricks);
+        var tricks = Assert.Single(files, static file => file.Path == "CD/tricks.bin").Tricks;
+        Assert.Contains((ushort)100, Assert.Single(tricks, trick => trick.Name == "Kickflip").PointValues);
+        Assert.Contains((ushort)500, Assert.Single(tricks, trick => trick.Name == "360 Flip").PointValues);
         Assert.NotNull(Assert.Single(files, static file => file.Path == "CD/cretex.bin").CreateParts);
         Assert.Equal(24, Assert.Single(files, static file => file.Path == "CD/creedit.bin").Premades.Count);
     }
