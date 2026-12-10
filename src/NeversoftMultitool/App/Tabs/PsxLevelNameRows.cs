@@ -32,7 +32,7 @@ internal static class PsxLevelNameRows
             {
                 if (!installs.TryGetValue(install, out var names))
                 {
-                    names = Read(install, token);
+                    names = PsxLevelNameInstall.TryReadNames(install, token);
                     installs.Add(install, names);
                 }
                 if (ThpsPsxLevelCatalog.TryMatchName(names, row.FileName, out var name))
@@ -62,26 +62,13 @@ internal static class PsxLevelNameRows
             }
             yield break;
         }
-        if (row.Source.FileSystemPath is not { } path || new FileInfo(path).Directory is not { } directory)
+        if (row.Source.FileSystemPath is not { } path)
         {
             yield break;
         }
-        yield return directory.FullName;
-        if (Names.Equals(directory.Name, "CD") && directory.Parent is { } parent)
+        foreach (var folder in PsxLevelNameInstall.Folders(path))
         {
-            yield return parent.FullName;
-        }
-    }
-
-    private static IReadOnlyList<PsxLevelName> Read(string install, CancellationToken token)
-    {
-        try
-        {
-            return PsxLevelNameInstall.ReadNames(install, token);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return [];
+            yield return folder;
         }
     }
 }

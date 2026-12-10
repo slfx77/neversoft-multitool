@@ -170,10 +170,11 @@ internal sealed class FilesTreeSource : IBrowserTreeSource<BrowseNode>
     }
 
     /// <inheritdoc />
+    /// <remarks>A level file its disc names reads "In-game name (file)", as in the gallery.</remarks>
     public string Name(BrowseNode node)
     {
         ArgumentNullException.ThrowIfNull(node);
-        return node.Name;
+        return node.DisplayName;
     }
 
     /// <inheritdoc />

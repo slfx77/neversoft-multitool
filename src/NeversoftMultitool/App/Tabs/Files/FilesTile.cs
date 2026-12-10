@@ -33,14 +33,14 @@ internal sealed class FilesTile : ThumbnailItem<BrowseNode>, IDisposable
         _catalog = catalog;
         _hasArtwork = hasArtwork;
         Reference = node;
-        DisplayName = node.Name;
+        DisplayName = node.DisplayName;
         RefreshMetadata(catalog);
     }
 
     /// <summary>The node this tile shows.</summary>
     public BrowseNode Node => Reference;
 
-    /// <summary>The Name column and its sort key.</summary>
+    /// <summary>The Name column: the file name, after a level's in-game name when its disc names it.</summary>
     public string FileName => DisplayName;
 
     /// <summary>The Type column: the media the name claims, or the kind's name.</summary>

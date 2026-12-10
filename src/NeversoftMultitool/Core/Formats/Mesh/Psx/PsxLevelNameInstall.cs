@@ -8,8 +8,47 @@ internal static class PsxLevelNameInstall
     private const string PrototypeExecutable = "PSX.EXE";
     private const string BootKey = "BOOT";
     private const string BootDevice = "cdrom:";
+    private const string ExtractedDiscFolder = "CD";
     private const int MaximumConfigBytes = 4 * 1024;
     private const int MaximumExecutableBytes = 4 * 1024 * 1024;
+
+    /// <summary>The folders that may hold the executable of the disc a loose file came from.</summary>
+    /// <param name="filePath">The loose file's path.</param>
+    /// <returns>
+    ///     The file's own folder, then the disc root when the file sits in the CD folder an extracted CD.WAD leaves
+    ///     beside the executable.
+    /// </returns>
+    internal static IEnumerable<string> Folders(string filePath)
+    {
+        if (new FileInfo(filePath).Directory is not { } directory)
+        {
+            yield break;
+        }
+        yield return directory.FullName;
+        if (directory.Name.Equals(ExtractedDiscFolder, StringComparison.OrdinalIgnoreCase) &&
+            directory.Parent is { } parent)
+        {
+            yield return parent.FullName;
+        }
+    }
+
+    /// <summary>
+    ///     Reads the level names of the executable this disc folder boots; a folder that cannot be read has none.
+    /// </summary>
+    /// <param name="install">The folder holding the disc's executable.</param>
+    /// <param name="token">Cancels before the executable is read.</param>
+    /// <returns>The level table's rows, or none when there is no readable executable or no table.</returns>
+    internal static IReadOnlyList<PsxLevelName> TryReadNames(string install, CancellationToken token)
+    {
+        try
+        {
+            return ReadNames(install, token);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
 
     /// <summary>Reads the level names of the executable this disc folder boots.</summary>
     /// <param name="install">The folder holding the disc's executable.</param>

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 
+using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using Slfx77.Multitool.Core.Documents;
 
 namespace NeversoftMultitool.Core.Browse;
@@ -17,6 +18,7 @@ namespace NeversoftMultitool.Core.Browse;
 internal sealed class BrowseNode
 {
     private IReadOnlyList<BrowseNode> _children = [];
+    private string? _levelName;
 
     /// <summary>Creates a node without children.</summary>
     /// <param name="name">The display name, one path segment.</param>
@@ -33,6 +35,7 @@ internal sealed class BrowseNode
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(origin);
         Name = name;
+        DisplayName = name;
         Path = path;
         Kind = classification.Kind;
         Media = classification.Media;
@@ -48,6 +51,23 @@ internal sealed class BrowseNode
 
     /// <summary>The '/'-separated path from the source root; empty for the root.</summary>
     public string Path { get; }
+
+    /// <summary>
+    ///     The in-game name the disc's executable gives this level file, or null. Set by
+    ///     <see cref="BrowseLevelNames" /> on the worker that lists the node's level, before the level is published.
+    /// </summary>
+    public string? LevelName
+    {
+        get => _levelName;
+        internal set
+        {
+            _levelName = value;
+            DisplayName = value is null ? Name : PsxLevelName.Title(value, Name);
+        }
+    }
+
+    /// <summary>The label of the node's rows: "In-game name (file)" for a named level file, else the name.</summary>
+    public string DisplayName { get; private set; }
 
     /// <summary>What the node is; an open settles it: an archive that does not open becomes a file, a file
     ///     with an archive name that opens becomes an archive, and a file whose members are listed becomes a

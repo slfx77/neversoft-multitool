@@ -6,8 +6,9 @@ using Slfx77.Multitool.Core.Inspection;
 namespace NeversoftMultitool.Core.Browse;
 
 /// <summary>
-///     The Details panel of a node: name, path, kind, media, size and, for a listed level, how many items it holds;
-///     for an archive that did not open, why (<see cref="BrowseNavigation.ReportsFailure" />).
+///     The Details panel of a node: name, the in-game name a disc gives a level file, path, kind, media, size and,
+///     for a listed level, how many items it holds; for an archive that did not open, why
+///     (<see cref="BrowseNavigation.ReportsFailure" />).
 /// </summary>
 internal static class FilesDetailsDocument
 {
@@ -17,7 +18,7 @@ internal static class FilesDetailsDocument
     public static IReadOnlyList<string> Keys { get; } =
     [
         "Files.Details.Name", "Files.Details.Path", "Files.Details.Kind", "Files.Details.Media", "Files.Details.Size",
-        "Files.Details.Items", "Files.Status.Count", "Files.Details.Failure"
+        "Files.Details.Items", "Files.Status.Count", "Files.Details.Failure", "Files.Details.Level"
     ];
 
     /// <summary>Describes one node of the shown tree.</summary>
@@ -38,6 +39,11 @@ internal static class FilesDetailsDocument
             Fact("Files.Details.Path", DocumentText.Raw(PathOf(node))),
             Fact("Files.Details.Kind", FilesDisplayText.Kind(node.Kind))
         };
+        if (node.LevelName is { } level)
+        {
+            facts.Insert(1, Fact("Files.Details.Level", DocumentText.Raw(level)));
+        }
+
         if (FilesDisplayText.Media(node.Media) is { } media)
         {
             facts.Add(Fact("Files.Details.Media", media));
@@ -59,7 +65,7 @@ internal static class FilesDetailsDocument
         }
 
         var domain = new InspectionDomain(sourceIdentity, generation, node, Provider, new object(), 0);
-        return new StructuredDocument(domain, DocumentText.Raw(node.Name), facts: facts);
+        return new StructuredDocument(domain, DocumentText.Raw(node.DisplayName), facts: facts);
     }
 
     /// <summary>The node's path from the source, root name first, "/" between levels.</summary>

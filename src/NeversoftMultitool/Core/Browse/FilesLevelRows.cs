@@ -147,12 +147,15 @@ internal sealed class FilesLevelRows
         return order;
     }
 
-    /// <summary>Whether a row's name or path contains the search text, as Shared's filter matches its fields.</summary>
+    /// <summary>
+    ///     Whether a row's shown name (with a level's in-game name) or path contains the search text, as Shared's
+    ///     filter matches its fields.
+    /// </summary>
     /// <param name="node">A row.</param>
     /// <param name="query">The search text.</param>
     /// <returns>True for a match.</returns>
     private static bool MatchesSearch(BrowseNode node, string query) =>
-        node.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+        node.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
         node.Path.Contains(query, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Whether one of a row's types is shown.</summary>
@@ -208,7 +211,7 @@ internal sealed class FilesLevelRows
 
             var result = sort.Column switch
             {
-                FilesSortColumn.Name => text.Compare(nodes[left].Name, nodes[right].Name),
+                FilesSortColumn.Name => text.Compare(nodes[left].DisplayName, nodes[right].DisplayName),
                 FilesSortColumn.Type => text.Compare(types![left], types[right]),
                 FilesSortColumn.Size => (nodes[left].Size ?? -1).CompareTo(nodes[right].Size ?? -1),
                 FilesSortColumn.Folder => text.Compare(folders[left], folders[right]),

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 
+using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Core.Browsing;
 
@@ -109,6 +110,7 @@ internal static class BrowseSourceListing
         }
 
         root.AdoptOrderedChildren(builder.Complete(token));
+        BrowseLevelNames.NameSource(root, source, token);
         return new Listed(root, builder.Paths, builder.LeafCount, null);
     }
 
@@ -125,7 +127,13 @@ internal static class BrowseSourceListing
         var root = new BrowseNode(source.DisplayName, string.Empty, BrowseClassification.SourceArchive, null, null,
             new SourceRootOrigin(source.Id));
         var builder = scope.ListLevel(root, scope.Root, classifier, token);
-        root.AdoptOrderedChildren(builder.Complete(token));
+        var children = builder.Complete(token);
+        if (source is ExploreArchiveSource)
+        {
+            BrowseLevelNames.NameDiscArchive(new Uri(source.Id).LocalPath, children, token);
+        }
+
+        root.AdoptOrderedChildren(children);
         return new Listed(root, builder.Paths, builder.LeafCount, scope);
     }
 
