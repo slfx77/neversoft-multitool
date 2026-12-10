@@ -139,6 +139,7 @@ function Select-SidebarItem([System.Windows.Automation.AutomationElement]$Root, 
     # Destination selection is a SelectionItem operation, including application Settings.
     if ($Id.StartsWith('Explore.')) { Expand-SidebarItem $Root 'Navigation.Explore' }
     if ($Id.StartsWith('Explore.AssetKind.')) { Expand-SidebarItem $Root 'Explore.assets' }
+    if ($Id.StartsWith('Explore.DataTool.')) { Expand-SidebarItem $Root 'Explore.data' }
     $item = Find-ById $Root $Id
     $pattern = $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
     $pattern.Select()
@@ -220,7 +221,8 @@ try {
 
     if ($NavItem) {
         if ($NavItem -eq 'Settings') { Select-SidebarItem $window 'Navigation.Settings' }
-        elseif ($NavItem -in @('Data', 'Scripts')) { Select-SidebarItem $window 'Explore.data' }
+        elseif ($NavItem -eq 'Data') { Select-SidebarItem $window 'Explore.data' }
+        elseif ($NavItem -eq 'Scripts') { Select-SidebarItem $window 'Explore.DataTool.Scripts' }
         elseif ($NavItem -in @('Maps', 'Levels')) { Select-SidebarItem $window 'Explore.maps' }
         elseif ($NavItem -in @('Explore', 'Assets', 'Audio', 'AudioConverter')) {
             Select-SidebarItem $window 'Explore.assets'

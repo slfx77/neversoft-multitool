@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: 0BSD
+
+using Microsoft.UI.Xaml.Controls;
+using NeversoftMultitool.Core.Formats.GameData;
+using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Presentation.DataTabs;
+using Slfx77.Multitool.Core.Records;
+using Slfx77.Multitool.WinUI.Data;
+using Slfx77.Multitool.WinUI.Localization;
+using Slfx77.Multitool.WinUI.Records;
+using WinRT;
+
+namespace NeversoftMultitool;
+
+/// <summary>Hosts source-scoped PS1 records in Explore's Data destination.</summary>
+[GeneratedWinRTExposedType]
+internal sealed partial class GameDataTab : UserControl, IAsyncDisposable
+{
+    private readonly LocalizationController _localization;
+    private readonly DataTabHost _tabs = new();
+    private readonly OverviewView _overview = new();
+    private readonly RecordBrowserView _records = new();
+    private BrowserSnapshot? _source;
+    private IReadOnlyList<PsxGameRecordSource> _files = [];
+    private bool _disposed;
+
+    internal GameDataTab(LocalizationController localization)
+    {
+        _localization = localization;
+        _tabs.Initialize(localization);
+        _overview.Initialize(localization);
+        _records.Initialize(localization);
+        _records.SelectionChanged += OnSelectionChanged;
+        _localization.Language.Changed += OnLanguageChanged;
+        _tabs.SetTabs(
+        [
+            new DataTabSpec(DataTabKeys.Overview, DataTabKeys.CaptionKey(DataTabKeys.Overview), () => _overview, ShowOverview),
+            new DataTabSpec(DataTabKeys.Records, DataTabKeys.CaptionKey(DataTabKeys.Records), () => _records, ShowRecords)
+        ]);
+        Content = _tabs;
+    }
+
+    internal void BindSource(BrowserSnapshot? source, bool archive) => _source = source;
+
+    /// <summary>Discovers data under the current source lease held by Explore.</summary>
+    internal async Task LoadExploreAsync(string path)
+    {
+        if (_disposed || _source is not { } source)
+        {
+            return;
+        }
+
+        var token = source.CancellationToken;
+        var files = await Task.Run(() => PsxGameRecordSource.ReadAsync(source.Source, token), token);
+        if (!_disposed && ReferenceEquals(_source, source) && !token.IsCancellationRequested)
+        {
+            _files = files;
+            _tabs.MarkSourceReady();
+        }
+    }
+
+    internal async Task ResetExploreAsync()
+    {
+        _source = null;
+        _files = [];
+        await _tabs.ResetSourceAsync();
+        if (!_disposed)
+        {
+            _records.SetRecords([]);
+            _overview.SetFacts([]);
+            _overview.SetGroups([]);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _localization.Language.Changed -= OnLanguageChanged;
+        _records.SelectionChanged -= OnSelectionChanged;
+        await ResetExploreAsync();
+        await _records.DisposeAsync();
+    }
+
+    private Task ShowOverview(DataTabFillContext context)
+    {
+        context.Token.ThrowIfCancellationRequested();
+        _overview.SetFacts([new OverviewFact(DocumentText.Resource("GameData.Source"), _source!.Source.DisplayName)]);
+        _overview.SetGroups([new OverviewGroup(DocumentText.Resource("GameData.DecodedRecords"),
+        [
+            Count("Levels", file => file.Levels.Count), Count("Skaters", file => file.Skaters.Count),
+            Count("Cheats", file => file.Cheats.Count), Count("Bios", file => file.Bios.Count),
+            Count("Tricks", file => file.Tricks.Count), Count("Presets", file => file.Premades.Count),
+            Count("CreateParts", file => file.CreateParts is { } parts
+                ? (long)parts.Heads.Count + parts.UpperBodies.Count + parts.LowerGeometries.Count +
+                  parts.LowerBodies.Count + parts.Socks.Count + parts.Shoes.Count
+                : 0)
+        ])]);
+        return Task.CompletedTask;
+    }
+
+    private OverviewCount Count(string category, Func<PsxGameRecordSource, long> selector) =>
+        new(DocumentText.Resource(PsxGameRecordPresentation.CategoryKey(category)), _files.Sum(selector));
+
+    private Task ShowRecords(DataTabFillContext context)
+    {
+        context.Token.ThrowIfCancellationRequested();
+        if (_files.Count == 0)
+        {
+            context.MarkEmpty(DocumentText.Resource("GameData.NoRecords"));
+        }
+        else
+        {
+            RefreshRecords();
+        }
+        return Task.CompletedTask;
+    }
+
+    private void RefreshRecords() =>
+        _records.SetRecords(new PsxGameRecordPresentation(_localization.Language.Catalog).Build(_files));
+
+    private void OnLanguageChanged(object? sender, EventArgs args)
+    {
+        if (_tabs.IsFilled(DataTabKeys.Records))
+        {
+            RefreshRecords();
+        }
+    }
+
+    private void OnSelectionChanged(object? sender, RecordSelection? selection)
+    {
+        if (selection is not null)
+        {
+            _records.ShowRecord(selection, selection.Record.Data as RecordDocument);
+        }
+    }
+}

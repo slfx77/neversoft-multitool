@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: 0BSD
+
+using NeversoftMultitool.Core.Formats.Animation;
+using NeversoftMultitool.Core.Formats.Mesh.Psx;
+using Slfx77.Multitool.Core.Assets;
+
+namespace NeversoftMultitool.Core.Formats.GameData;
+
+/// <summary>Decoded PlayStation records, scoped to the exact file that supplied them.</summary>
+internal sealed record PsxGameRecordSource(string Path)
+{
+    private const int MaximumBytes = 4 * 1024 * 1024;
+    private const string TricksFileName = "tricks.bin";
+
+    internal IReadOnlyList<PsxLevelName> Levels { get; init; } = [];
+    internal IReadOnlyList<IReadOnlyList<ThpsPsxLevelGoal>> Goals { get; init; } = [];
+    internal IReadOnlyList<ThpsPsxSkater> Skaters { get; init; } = [];
+    internal IReadOnlyList<SpiderManPsxCheat> Cheats { get; init; } = [];
+    internal IReadOnlyList<SpiderManPsxBio> Bios { get; init; } = [];
+    internal IReadOnlyList<TrickEntry> Tricks { get; init; } = [];
+    internal ThpsCreateParts? CreateParts { get; init; }
+    internal IReadOnlyList<ThpsCreatePremade> Premades { get; init; } = [];
+
+    /// <summary>Reads the supported executable and bio tables from a borrowed Explore source.</summary>
+    internal static async Task<IReadOnlyList<PsxGameRecordSource>> ReadAsync(IAssetSource source, CancellationToken token)
+    {
+        var result = new List<PsxGameRecordSource>();
+        var overlays = new List<AssetReference>();
+        byte[]? bytes = null;
+        await foreach (var entry in source.EnumerateAsync(cancellationToken: token).ConfigureAwait(false))
+        {
+            var path = entry.Reference.Path;
+            var name = System.IO.Path.GetFileName(path);
+            if (entry.Length is > MaximumBytes or 0)
+            {
+                continue;
+            }
+            if (name.Equals(ThpsCreatePremades.FileName, StringComparison.OrdinalIgnoreCase))
+            {
+                overlays.Add(entry.Reference);
+                continue;
+            }
+            if (!name.Equals(SpiderManPsxBios.FileName, StringComparison.OrdinalIgnoreCase) &&
+                !name.Equals(TricksFileName, StringComparison.OrdinalIgnoreCase) &&
+                !name.Equals(ThpsCreatePartsFile.FileName, StringComparison.OrdinalIgnoreCase) &&
+                !PsxLevelNameInstall.IsExecutableName(name))
+            {
+                continue;
+            }
+
+            bytes ??= new byte[MaximumBytes + 1];
+            var count = await ReadBytesAsync(source, entry.Reference, bytes, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            if (count is > 0 and <= MaximumBytes && Decode(path, name, bytes.AsSpan(0, count)) is { } record)
+            {
+                result.Add(record);
+            }
+        }
+
+        if (bytes is not null && overlays.Count > 0)
+        {
+            var parts = result.Where(static record => record.CreateParts is not null)
+                .ToLookup(static record => Parent(record.Path), source.PathComparer);
+            foreach (var overlay in overlays)
+            {
+                token.ThrowIfCancellationRequested();
+                if (parts[Parent(overlay.Path)].Take(2).ToArray() is not [{ CreateParts: { } choices }])
+                {
+                    continue;
+                }
+                var count = await ReadBytesAsync(source, overlay, bytes, token).ConfigureAwait(false);
+                if (count is > 0 and <= MaximumBytes)
+                {
+                    var presets = ThpsCreatePremades.Read(bytes.AsSpan(0, count), choices);
+                    if (presets.Count > 0)
+                    {
+                        result.Add(new PsxGameRecordSource(overlay.Path) { Premades = presets });
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
+    private static string Parent(string path) => path[..(path.LastIndexOf('/') + 1)];
+
+    private static async Task<int> ReadBytesAsync(IAssetSource source, AssetReference reference, byte[] bytes,
+        CancellationToken token)
+    {
+        await using var stream = await source.OpenReadAsync(reference, token).ConfigureAwait(false);
+        return await stream.ReadAtLeastAsync(bytes, bytes.Length, throwOnEndOfStream: false, cancellationToken: token)
+            .ConfigureAwait(false);
+    }
+
+    private static PsxGameRecordSource? Decode(string path, string name, ReadOnlySpan<byte> bytes)
+    {
+        if (name.Equals(SpiderManPsxBios.FileName, StringComparison.OrdinalIgnoreCase))
+        {
+            var sheets = SpiderManPsxBios.Read(bytes);
+            return sheets.Count == 0 ? null : new PsxGameRecordSource(path) { Bios = sheets };
+        }
+        if (name.Equals(TricksFileName, StringComparison.OrdinalIgnoreCase))
+        {
+            return TricksFile.Parse(bytes) is { Tricks.Count: > 0 } tricks
+                ? new PsxGameRecordSource(path) { Tricks = tricks.Tricks }
+                : null;
+        }
+        if (name.Equals(ThpsCreatePartsFile.FileName, StringComparison.OrdinalIgnoreCase))
+        {
+            return ThpsCreatePartsFile.Read(bytes) is { } parts
+                ? new PsxGameRecordSource(path) { CreateParts = parts }
+                : null;
+        }
+
+        var levels = ThpsPsxLevelCatalog.ReadNames(bytes);
+        var skaters = ThpsPsxSkaterTable.Read(bytes, out _);
+        var cheats = SpiderManPsxCheats.Read(bytes);
+        if (levels.Count == 0 && skaters.Count == 0 && cheats.Count == 0)
+        {
+            return null;
+        }
+        return new PsxGameRecordSource(path)
+        {
+            Levels = levels, Skaters = skaters, Cheats = cheats,
+            Goals = levels.Count == 0 ? [] : ThpsPsxLevelGoals.Read(bytes)
+        };
+    }
+}

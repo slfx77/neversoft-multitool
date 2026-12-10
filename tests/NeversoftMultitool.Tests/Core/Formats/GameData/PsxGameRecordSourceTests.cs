@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: 0BSD
+
+using System.Runtime.CompilerServices;
+using System.Text;
+using NeversoftMultitool.Core.Formats.GameData;
+using Slfx77.Multitool.Core.Assets;
+
+namespace NeversoftMultitool.Tests.Core.Formats.GameData;
+
+public sealed class PsxGameRecordSourceTests(TestPaths paths)
+{
+    [Fact]
+    public async Task ReadsExactArchiveOccurrencesAndSkipsUnrelatedPayloads()
+    {
+        await using var archive = new RecordAssetSource();
+        var files = await PsxGameRecordSource.ReadAsync(archive, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Doctor Octopus", "Black Cat"], files.Select(file => Assert.Single(file.Bios).Fields[0].Lines[0]));
+        Assert.All(files, file => Assert.Equal("disc/CD/CHARBIO.DAT", file.Path));
+        Assert.Equal(["0", "1"], archive.Opened.Select(reference => reference.OccurrenceId));
+    }
+
+    [Fact]
+    public async Task RetailThps2PublishesGoalsRosterTricksAndSameFolderPresets()
+    {
+        const string build = "Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)";
+        var executable = paths.FindSampleFile(build, "SLUS_010.66");
+        Assert.SkipWhen(executable is null, $"{build} is unavailable.");
+        await using var source = new FolderAssetSource(Path.GetDirectoryName(executable!)!);
+        var files = await PsxGameRecordSource.ReadAsync(source, TestContext.Current.CancellationToken);
+
+        var main = Assert.Single(files, static file => file.Path == "SLUS_010.66");
+        Assert.Equal(10, main.Levels.Count);
+        Assert.Equal("Barrel Hunt", main.Goals[main.Levels[0].Index][4].Text);
+        Assert.Equal("Tony Hawk", main.Skaters[0].Name);
+        Assert.Equal(20, main.Skaters.Count);
+        Assert.NotEmpty(Assert.Single(files, static file => file.Path == "CD/tricks.bin").Tricks);
+        Assert.NotNull(Assert.Single(files, static file => file.Path == "CD/cretex.bin").CreateParts);
+        Assert.Equal(24, Assert.Single(files, static file => file.Path == "CD/creedit.bin").Premades.Count);
+    }
+
+    private sealed class RecordAssetSource : IAssetSource
+    {
+        public string Id => "records-fixture";
+        public string DisplayName => "Records fixture";
+        public StringComparer PathComparer => StringComparer.OrdinalIgnoreCase;
+        internal List<AssetReference> Opened { get; } = [];
+
+        public async IAsyncEnumerable<AssetEntry> EnumerateAsync(string? prefix = null,
+            [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return new AssetEntry(new AssetReference(Id, "other.bin", "other"), 40);
+            yield return new AssetEntry(new AssetReference(Id, "elsewhere/charbio.dat", "too-large"), 64 * 1024 * 1024);
+            yield return new AssetEntry(new AssetReference(Id, "disc/CD/CHARBIO.DAT", "0"), null);
+            yield return new AssetEntry(new AssetReference(Id, "disc/CD/CHARBIO.DAT", "1"), null);
+            await Task.CompletedTask;
+        }
+
+        public ValueTask<Stream> OpenReadAsync(AssetReference reference, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Opened.Add(reference);
+            var name = reference.OccurrenceId == "0" ? "Doctor Octopus" : "Black Cat";
+            var sheet = $"\u0001spidey\0\u0002ii\0Name:\0\u0002DDd{name}\0";
+            byte[] input = [.. Encoding.ASCII.GetBytes(sheet), 0xFF];
+            return ValueTask.FromResult<Stream>(new MemoryStream(input));
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+}

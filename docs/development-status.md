@@ -2,6 +2,12 @@
 
 The [game compatibility matrix](game-compatibility.md) tracks NMT's remaining work by build and media type alongside the framework milestones. Edit ratings there. Run `python tools/scripts/sync-game-compatibility.py --stdout` to preview the README with one J2ME row per game. Follow the [release documentation policy](release-policy.md) when updating the root README for a stable release.
 
+## PlayStation game records in Explore
+
+The D2 candidate uses the Shared Overview and Records controls for the current Explore source. It adapts the existing PlayStation readers for level names and goals, skater profiles and decks, trick names and animation slots, Spider-Man cheats and character sheets, and Create-A-Skater parts and presets. The record detail names the source file. Presets require an unambiguous parts file in the same source directory.
+
+Explore > Data opens the new views. The existing TRG and QB decompiler is available under Data > Scripts.
+
 ## Project 8 skaters and the American Wasteland Xbox 360 roster
 
 Opening a Project 8 PS3 skin uses its matching geometry and texture files. For Tony, keep `pro_hawk.skin.ps3`, `pro_hawk.skiv.ps3`, `pro_hawk.tex.ps3` and `pro_hawk.tvx.ps3` together. Use `mesh pro_hawk.skin.ps3 --format blend -o out` for a static Blender model. The ordinary mesh and skinned-animation exports use the diffuse texture and color declared by each supported skin shader. The original normal maps, specular response and character customization layers still need shader support. The default PS3 SkinShader takes alpha from the diffuse texture. Nyjah’s hair discards samples below 20/255 and Bob Burnquist’s glasses use straight-alpha blending. The editable Blender shader handles the ten `pro_adams` draws that test alpha before blending. Standard glTF retains their blend and NMT records the original cutoff in the exported metadata.

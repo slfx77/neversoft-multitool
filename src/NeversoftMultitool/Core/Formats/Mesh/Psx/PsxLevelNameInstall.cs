@@ -122,7 +122,7 @@ internal static class PsxLevelNameInstall
         return null;
     }
 
-    private static bool IsExecutableName(string name) =>
+    internal static bool IsExecutableName(string name) =>
         name.Equals(PrototypeExecutable, StringComparison.OrdinalIgnoreCase) ||
         (name.Length == 11 && name[4] == '_' && name[8] == '.' && name[..4].All(char.IsAsciiLetter) &&
          name[5..8].All(char.IsAsciiDigit) && name[9..].All(char.IsAsciiDigit));
