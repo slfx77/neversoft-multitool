@@ -213,13 +213,14 @@ internal static class ThpsPsxLevelCatalog
     /// <param name="data">The trimmed executable image.</param>
     /// <param name="field">The file offset of the pointer.</param>
     /// <param name="allowEmpty">Whether an empty string is returned rather than rejected.</param>
-    /// <returns>The string, or null when the pointer leaves the image or the text is not printable ASCII up to 64 bytes.</returns>
-    internal static string? Text(ReadOnlySpan<byte> data, int field, bool allowEmpty = false)
+    /// <param name="maximumLength">The largest allowed printable string in bytes.</param>
+    /// <returns>The string, or null for an invalid image pointer, length or character.</returns>
+    internal static string? Text(ReadOnlySpan<byte> data, int field, bool allowEmpty = false, int maximumLength = 64)
     {
         var address = Word(data, field);
         if (address < LoadAddress || address - LoadAddress >= data.Length - ImageOffset) return null;
         var bytes = data[(ImageOffset + (int)(address - LoadAddress))..];
-        var length = bytes[..Math.Min(bytes.Length, 65)].IndexOf((byte)0);
+        var length = bytes[..Math.Min(bytes.Length, maximumLength + 1)].IndexOf((byte)0);
         if (length == 0 && allowEmpty) return string.Empty;
         return length < 1 || bytes[..length].ContainsAnyExceptInRange((byte)0x20, (byte)0x7E)
             ? null : Encoding.ASCII.GetString(bytes[..length]);

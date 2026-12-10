@@ -42,6 +42,7 @@ public sealed class PsxGameRecordSourceTests(TestPaths paths)
         Assert.Equal("Barrel Hunt", main.Goals[main.Levels[0].Index][4].Text);
         Assert.Equal("Tony Hawk", main.Skaters[0].Name);
         Assert.Equal(20, main.Skaters.Count);
+        Assert.Equal("End Game", main.GameText[158]);
         var tricks = Assert.Single(files, static file => file.Path == "CD/tricks.bin").Tricks;
         Assert.Contains((ushort)100, Assert.Single(tricks, trick => trick.Name == "Kickflip").PointValues);
         Assert.Contains((ushort)500, Assert.Single(tricks, trick => trick.Name == "360 Flip").PointValues);
@@ -64,6 +65,27 @@ public sealed class PsxGameRecordSourceTests(TestPaths paths)
         Assert.Equal(new Thps3PsxMovie(3, "INTRO.STR", "Intro", 320, 240, 1534) { PresentInSource = true }, movies[3]);
         Assert.Equal(new Thps3PsxMovie(5, "HANGAR.STR", null, 176, 48, 450), movies[5]);
         Assert.Equal(new Thps3PsxMovie(17, "X/HAWK.STR", "Tony Hawk", 320, 240, 762) { PresentInSource = true }, movies[17]);
+    }
+
+    [Theory]
+    [InlineData("Tony Hawk's Pro Skater (1999-8-22, PSX - Final)", "SLUS_008.60", 157, 1, 0, 3)]
+    [InlineData("Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)", "SLUS_010.66", 478, 158, 1, 19)]
+    [InlineData("Tony Hawk's Pro Skater 3 (2001-10-3, PSX - Final)", "SLUS_014.19", 511, 162, 1, 18)]
+    [InlineData("Tony Hawk's Pro Skater 4 (2002-9-28, PSX - Final)", "SLUS_014.85", 517, 155, 3, 24)]
+    public async Task RetailTextKeepsOriginalSlotsIncludingBlankAndRepeatedText(string build, string filename,
+        int count, int endGameIndex, int blankCount, int repeatedCount)
+    {
+        var executable = paths.FindSampleFile(build, filename);
+        Assert.SkipWhen(executable is null, $"{build} is unavailable.");
+        var bytes = await File.ReadAllBytesAsync(executable!, TestContext.Current.CancellationToken);
+
+        var text = ThpsPsxGameText.Read(bytes);
+
+        Assert.Equal(count, text.Count);
+        Assert.Equal("End Game", text[endGameIndex]);
+        Assert.Equal(blankCount, text.Count(string.IsNullOrWhiteSpace));
+        Assert.Equal(repeatedCount, text.Count - text.Distinct(StringComparer.Ordinal).Count());
+        Assert.Empty(ThpsPsxGameText.Read(bytes.AsSpan(0, bytes.Length / 2)));
     }
 
     private sealed class RecordAssetSource : IAssetSource
