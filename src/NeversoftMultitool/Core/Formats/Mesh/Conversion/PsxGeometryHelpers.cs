@@ -514,6 +514,8 @@ internal static class PsxGeometryHelpers
                     textureHash,
                     distinguishChecksumVariantsByContent: true,
                     nearestFilter: document.NativeSource is PsxNativeSource { ThpsPsxLevel: not null });
+                // The N-Gage level route reads the texture's CLUT and texels again (PsxTextureOriginTable).
+                PsxTextureOriginTable.Carry(document, pngBytes, textureIndex.Value);
                 if (hasAlpha)
                 {
                     alphaMode = semiTransparent ? ModelAlphaMode.Blend : ModelAlphaMode.Mask;

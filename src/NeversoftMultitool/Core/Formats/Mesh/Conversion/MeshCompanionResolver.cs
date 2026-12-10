@@ -1278,8 +1278,10 @@ internal static class MeshCompanionResolver
                 hash,
                 meshLabel,
                 preserveRuntimeSemiTransparency: true);
+            var origin = psxData;
             for (var i = 0; result == null && i < libraries.Count; i++)
             {
+                origin = libraries[i].Bytes;
                 result = PsxLibrary.ExtractTextureByHash(
                     libraries[i].Bytes,
                     hash,
@@ -1294,6 +1296,8 @@ internal static class MeshCompanionResolver
 
             var (rgba, width, height) = result.Value;
             var pngBytes = ImageWriter.WritePngToMemory(width, height, rgba);
+            // The N-Gage level route reads this texture's CLUT and texels again (PsxTextureOriginTable).
+            PsxTextureOriginTable.Remember(pngBytes, origin, hash);
             if (!boardEquipmentHashes.Contains(hash))
             {
                 return pngBytes;

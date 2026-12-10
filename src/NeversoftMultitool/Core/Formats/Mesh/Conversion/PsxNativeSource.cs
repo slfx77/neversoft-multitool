@@ -50,4 +50,17 @@ public sealed record PsxNativeSource(
     ///     globals once its trigger script is read. Empty for a character assembly and for an unread build.
     /// </summary>
     internal PsxOrderingFaceTable OrderingFaces { get; init; } = new();
+
+    /// <summary>
+    ///     Which triangles of each PS1 primitive are the two halves of one quad, filled while the document is written
+    ///     (<see cref="PsxPacketQuadTable" />). The N-Gage level route reads it to draw a quad as one polygon.
+    /// </summary>
+    internal PsxPacketQuadTable PacketQuads { get; init; } = new();
+
+    /// <summary>
+    ///     Which library each texture of the document was decoded from, filled while the document is written
+    ///     (<see cref="PsxTextureOriginTable" />). The N-Gage level route reads each texture's CLUT and texels
+    ///     again to tell which colour keys the port's fast path draws as the decoder does.
+    /// </summary>
+    internal PsxTextureOriginTable TextureOrigins { get; init; } = new();
 }
