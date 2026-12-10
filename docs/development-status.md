@@ -2,6 +2,10 @@
 
 The [game compatibility matrix](game-compatibility.md) tracks NMT's remaining work by build and media type alongside the framework milestones. Edit ratings there. Run `python tools/scripts/sync-game-compatibility.py --stdout` to preview the README with one J2ME row per game. Follow the [release documentation policy](release-policy.md) when updating the root README for a stable release.
 
+## PlayStation level records
+
+Explore Data shows the location, trigger, sound-bank name, competition status, initial lock status, and menu artwork where the executable supplies those verified Tony Hawk level fields. THPS4 uses a shorter row layout. Its records include location, trigger, and artwork.
+
 ## PlayStation game records in Explore
 
 The D2 candidate uses the Shared Overview and Records controls for the current Explore source. It adapts the existing PlayStation readers for level names and goals, skater profiles and decks, trick names and animation slots, Spider-Man cheats and character sheets, and Create-A-Skater parts and presets. The record detail names the source file. Presets require an unambiguous parts file in the same source directory.

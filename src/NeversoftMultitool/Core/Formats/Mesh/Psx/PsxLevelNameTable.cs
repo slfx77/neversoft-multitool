@@ -39,14 +39,15 @@ internal static class PsxLevelNameTable
 
     /// <summary>Reads the single level table of an executable image.</summary>
     /// <param name="image">A PS-X EXE trimmed to its declared image, as <see cref="ThpsPsxLevelCatalog.Image" /> gives it.</param>
+    /// <param name="includeSkaterDetails">Whether to read the verified lead fields of a Tony Hawk row.</param>
     /// <returns>The table's rows in order, or none when no table or more than one table is found.</returns>
-    internal static IReadOnlyList<PsxLevelName> Read(ReadOnlySpan<byte> image)
+    internal static IReadOnlyList<PsxLevelName> Read(ReadOnlySpan<byte> image, bool includeSkaterDetails = false)
     {
         var triggers = TriggerFields(image);
         var tables = new List<PsxLevelName[]>();
         foreach (var layout in Layouts)
         {
-            AddTables(image, layout, triggers, tables);
+            AddTables(image, layout, triggers, tables, includeSkaterDetails && layout.SkaterLevel);
         }
         return tables.Count == 1 ? tables[0] : [];
     }
@@ -66,7 +67,8 @@ internal static class PsxLevelNameTable
     }
 
     /// <summary>Adds each complete run of rows that starts at one of the trigger fields.</summary>
-    private static void AddTables(ReadOnlySpan<byte> image, Layout layout, List<int> triggers, List<PsxLevelName[]> tables)
+    private static void AddTables(ReadOnlySpan<byte> image, Layout layout, List<int> triggers, List<PsxLevelName[]> tables,
+        bool includeSkaterDetails)
     {
         for (var i = 0; i < triggers.Count; i++)
         {
@@ -88,7 +90,7 @@ internal static class PsxLevelNameTable
             }
             if (count >= MinimumRows && EndsTable(image, layout, start + count * stride))
             {
-                tables.Add(Rows(image, layout, start, stride, count));
+                tables.Add(Rows(image, layout, start, stride, count, includeSkaterDetails));
             }
         }
     }
@@ -118,7 +120,8 @@ internal static class PsxLevelNameTable
                ThpsPsxLevelCatalog.Text(image, field, allowEmpty: true) is { Length: 0 };
     }
 
-    private static PsxLevelName[] Rows(ReadOnlySpan<byte> image, Layout layout, int start, int stride, int count)
+    private static PsxLevelName[] Rows(ReadOnlySpan<byte> image, Layout layout, int start, int stride, int count,
+        bool includeSkaterDetails)
     {
         var rows = new PsxLevelName[count];
         for (var i = 0; i < count; i++)
@@ -126,7 +129,13 @@ internal static class PsxLevelNameTable
             var row = start + i * stride;
             var trigger = ThpsPsxLevelCatalog.Text(image, row + layout.TriggerOffset)!;
             rows[i] = new PsxLevelName(i, ThpsPsxLevelCatalog.Text(image, row)!,
-                trigger[..^2].ToLowerInvariant() + layout.GeometrySuffix);
+                trigger[..^2].ToLowerInvariant() + layout.GeometrySuffix)
+            {
+                SkaterDetails = includeSkaterDetails
+                    ? ThpsPsxLevelCatalog.ReadSkaterDetails(image, row,
+                        ThpsPsxLevelCatalog.Text(image, row + 4, allowEmpty: true)!, trigger.ToLowerInvariant() + ".trg")
+                    : null
+            };
         }
         return rows;
     }

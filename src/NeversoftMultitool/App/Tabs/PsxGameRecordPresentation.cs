@@ -58,10 +58,24 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings)
 
     private RecordNode Level(PsxGameRecordSource file, int fileIndex, PsxLevelName level)
     {
-        var sections = new List<RecordSection>
+        var fields = new List<RecordField> { Number("Index", level.Index), Field("Geometry", level.GeometryFile) };
+        if (level.SkaterDetails is { } skater)
         {
-            new(Label("Level"), [Number("Index", level.Index), Field("Geometry", level.GeometryFile)])
-        };
+            Add(fields, "Location", skater.Location);
+            Add(fields, "Trigger", skater.TriggerFile);
+            Add(fields, "SoundBank", skater.SoundBank);
+            if (skater.Competition is { } competition)
+            {
+                fields.Add(Field("Competition", Label(competition ? "Yes" : "No")));
+            }
+            if (skater.Locked is { } locked)
+            {
+                fields.Add(Field("InitiallyLocked", Label(locked ? "Yes" : "No")));
+            }
+            Add(fields, "MenuArtwork", skater.MenuArtwork);
+            Add(fields, "AlternateArtwork", skater.AlternateArtwork);
+        }
+        var sections = new List<RecordSection> { new(Label("Level"), fields) };
         if ((uint)level.Index < (uint)file.Goals.Count)
         {
             var goals = file.Goals[level.Index].Where(static goal => !string.IsNullOrWhiteSpace(goal.Text))
