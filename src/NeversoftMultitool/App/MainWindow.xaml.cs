@@ -28,6 +28,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private TextBlock GlobalStatusTextBlock => ApplicationFrame.StatusElement;
 
     private ExploreWorkspace? _exploreWorkspace;
+    private readonly GameDataTab _gameDataTab;
     private MeshTabScanSession? _meshScan;
     private Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics? _nativeGraphics;
     private readonly Slfx77.Multitool.Core.Caching.ApplicationThumbnailCache _thumbnailCache = new("NeversoftMultitool");
@@ -67,8 +68,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         Instance = this;
         Localization = new LocalizationController(DisplayLanguage);
         InitializeComponent();
+        _gameDataTab = new GameDataTab(Localization);
         _workflowStatus = new WorkflowStatusController(
-            ["Files", "MeshConverter", "Levels",
+            ["Files", "MeshConverter", "Levels", "GameData",
                 "ScriptDecompiler", "Archives", "Unpack", "HashReviewer"],
             DispatchStatus, PresentStatus, () => _windowLifetime?.IsClosing == true);
         _windowProgress = new WindowProgressController(action => DispatcherQueue.TryEnqueue(() => action()),
@@ -173,6 +175,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             ["Levels"] = new(LevelsTabContent, LevelsTabContent.LoadExploreFolderAsync, LevelsTabContent.LoadExploreArchiveAsync, LevelsTabContent.ResetExploreAsync,
                 LevelsTabContent.LoadExploreFolderAsync, LevelsTabContent.LoadExploreArchiveAsync, BindSource: LevelsTabContent.BindPreviewSource)
                 { BindStatus = LevelsTabContent.ConfigureStatus, BindSourceActions = LevelsTabContent.ConfigureSourceActions, BindNavigation = LevelsTabContent.ConfigureNavigation },
+            ["GameData"] = new(_gameDataTab, _gameDataTab.LoadExploreAsync, _gameDataTab.LoadExploreAsync,
+                _gameDataTab.ResetExploreAsync, BindSource: _gameDataTab.BindSource),
             ["ScriptDecompiler"] = new(ScriptDecompilerTabContent, ScriptDecompilerTabContent.LoadExploreFolderAsync,
                 ScriptDecompilerTabContent.LoadExploreArchiveAsync, ScriptDecompilerTabContent.ResetExploreAsync,
                 ScriptDecompilerTabContent.LoadExploreFolderAsync, ScriptDecompilerTabContent.LoadExploreArchiveAsync)
@@ -245,6 +249,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         var workspaceDisposal = _exploreWorkspace?.DisposeAsync() ?? ValueTask.CompletedTask;
         var filesDisposal = FilesTabContent.DisposeAsync();
         var scriptDisposal = ScriptDecompilerTabContent.DisposeAsync();
+        var gameDataDisposal = _gameDataTab.DisposeAsync();
         var hashReviewerDisposal = HashReviewerTabContent.DisposeAsync();
         var archiveDisposal = ArchiveExtractorTabContent.DisposeAsync();
         var unpackDisposal = UnpackTabContent.DisposeAsync();
@@ -260,6 +265,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             failures.Add(exception);
         }
         try { await filesDisposal; }
+        catch (Exception exception) { failures.Add(exception); }
+        try { await gameDataDisposal; }
         catch (Exception exception) { failures.Add(exception); }
         try { await scanDisposal; }
         catch (Exception exception) { failures.Add(exception); }

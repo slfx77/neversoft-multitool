@@ -72,7 +72,9 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
         }
 
         Shell.WorkspaceContent = _workspace;
-        Shell.RegisterRoute(new ExploreRouteRegistration("ScriptDecompiler", "data", new("ScriptDecompiler"), IsDefault: true));
+        Shell.RegisterRoute(new ExploreRouteRegistration("GameData", "data", new("GameData"), IsDefault: true));
+        Shell.RegisterRoute(new ExploreRouteRegistration("ScriptDecompiler", "data", new("ScriptDecompiler"),
+            "GameData.Scripts", "Explore.DataTool.Scripts"), window.Localization);
         Shell.RegisterRoute(new ExploreRouteRegistration("Levels", "maps", new("Levels"), IsDefault: true));
         // Assets itself is Files on BMT's columns (BMT "assets.browse"); Meshes below leaves in N5 (plan A.5).
         // Textures left in N2, once Assets had checks and Extract selected; Bitmaps in N3b, Video in N4b and Audio in
