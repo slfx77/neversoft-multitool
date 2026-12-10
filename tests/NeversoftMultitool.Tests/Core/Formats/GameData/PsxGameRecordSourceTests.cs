@@ -3,6 +3,7 @@
 using System.Runtime.CompilerServices;
 using System.Text;
 using NeversoftMultitool.Core.Formats.GameData;
+using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using Slfx77.Multitool.Core.Assets;
 
 namespace NeversoftMultitool.Tests.Core.Formats.GameData;
@@ -31,6 +32,13 @@ public sealed class PsxGameRecordSourceTests(TestPaths paths)
 
         var main = Assert.Single(files, static file => file.Path == "SLUS_010.66");
         Assert.Equal(10, main.Levels.Count);
+        var hangar = Assert.IsType<PsxSkaterLevelDetails>(main.Levels[0].SkaterDetails);
+        Assert.Equal("Mullet Falls MT", hangar.Location);
+        Assert.Equal("skhan_t.trg", hangar.TriggerFile);
+        Assert.Equal("hangar", hangar.SoundBank);
+        Assert.False(hangar.Competition);
+        Assert.False(hangar.Locked);
+        Assert.True(main.Levels[2].SkaterDetails?.Competition);
         Assert.Equal("Barrel Hunt", main.Goals[main.Levels[0].Index][4].Text);
         Assert.Equal("Tony Hawk", main.Skaters[0].Name);
         Assert.Equal(20, main.Skaters.Count);

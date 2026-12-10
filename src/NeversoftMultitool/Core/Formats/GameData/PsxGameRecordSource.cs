@@ -112,7 +112,7 @@ internal sealed record PsxGameRecordSource(string Path)
                 : null;
         }
 
-        var levels = ThpsPsxLevelCatalog.ReadNames(bytes);
+        var levels = ThpsPsxLevelCatalog.ReadNames(bytes, includeSkaterDetails: true);
         var skaters = ThpsPsxSkaterTable.Read(bytes, out _);
         var cheats = SpiderManPsxCheats.Read(bytes);
         if (levels.Count == 0 && skaters.Count == 0 && cheats.Count == 0)

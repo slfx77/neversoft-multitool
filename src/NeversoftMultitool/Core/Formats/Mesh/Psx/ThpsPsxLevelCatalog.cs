@@ -126,22 +126,53 @@ internal static class ThpsPsxLevelCatalog
 
     /// <summary>Reads the in-game level names an original PlayStation executable lists, in table order.</summary>
     /// <param name="executable">The whole PS-X EXE file.</param>
+    /// <param name="includeSkaterDetails">Whether to return the additional verified Tony Hawk level fields.</param>
     /// <returns>The US THPS1-4 parks from their fixed tables, otherwise the one table found by its row shape, or none.</returns>
     /// <remarks>A name only labels a file; it never makes the file one of the fixed parks above.</remarks>
-    internal static IReadOnlyList<PsxLevelName> ReadNames(ReadOnlySpan<byte> executable)
+    internal static IReadOnlyList<PsxLevelName> ReadNames(ReadOnlySpan<byte> executable, bool includeSkaterDetails = false)
     {
         var parks = Read(executable);
         if (parks.Count > 0)
         {
-            return [.. parks.Select(park => new PsxLevelName(park.Index, park.Name, park.GeometryFile))];
+            if (!includeSkaterDetails)
+            {
+                return [.. parks.Select(park => new PsxLevelName(park.Index, park.Name, park.GeometryFile))];
+            }
+
+            var layout = Layouts.Single(candidate => candidate.ExecutableName == parks[0].SourceExecutable);
+            var fixedImage = Image(executable);
+            var names = new PsxLevelName[parks.Count];
+            foreach (var park in parks)
+            {
+                var details = layout == Thps4
+                    ? new PsxSkaterLevelDetails(park.Location, park.TriggerFile, null, null, null)
+                    : ReadSkaterDetails(fixedImage, layout.Table + park.Index * layout.Stride, park.Location, park.TriggerFile);
+                names[park.Index] = new PsxLevelName(park.Index, park.Name, park.GeometryFile)
+                {
+                    SkaterDetails = details with { MenuArtwork = park.MenuArtwork, AlternateArtwork = park.AlternateArtwork }
+                };
+            }
+            return names;
         }
         var image = Image(executable);
         if (image.IsEmpty)
         {
             return [];
         }
-        return PsxLevelNameTable.Read(image);
+        return PsxLevelNameTable.Read(image, includeSkaterDetails);
     }
+
+    /// <summary>Reads the VAB name and the competition and initial lock fields in the THPS1–3 row layout.</summary>
+    internal static PsxSkaterLevelDetails ReadSkaterDetails(ReadOnlySpan<byte> image, int row, string location,
+        string triggerFile) =>
+        new(location, triggerFile, Text(image, row + 8), ReadFlag(image, row + 0xC), ReadFlag(image, row + 0x10));
+
+    private static bool? ReadFlag(ReadOnlySpan<byte> image, int field) => Word(image, field) switch
+    {
+        0 => false,
+        1 => true,
+        _ => null
+    };
 
     /// <summary>Finds the row whose trigger loads this geometry file; the first row wins, as in the game's own search.</summary>
     /// <param name="names">The rows of one executable's level table.</param>

@@ -127,6 +127,22 @@ public sealed class PsxLevelNameCatalogTests(TestPaths paths)
         var expected = parks.Select(park => new PsxLevelName(park.Index, park.Name, park.GeometryFile)).ToArray();
 
         Assert.Equal(expected, ThpsPsxLevelCatalog.ReadNames(bytes));
+        var detailed = ThpsPsxLevelCatalog.ReadNames(bytes, includeSkaterDetails: true);
+        Assert.Equal(expected, detailed.Select(level => level with { SkaterDetails = null }));
+        Assert.All(detailed, level =>
+        {
+            var detail = Assert.IsType<PsxSkaterLevelDetails>(level.SkaterDetails);
+            var park = parks[level.Index];
+            Assert.Equal(park.Location, detail.Location);
+            Assert.Equal(park.TriggerFile, detail.TriggerFile);
+            Assert.Equal(park.MenuArtwork, detail.MenuArtwork);
+            if (!foundByShape)
+            {
+                Assert.Null(detail.SoundBank);
+                Assert.Null(detail.Competition);
+                Assert.Null(detail.Locked);
+            }
+        });
         var byShape = PsxLevelNameTable.Read(ThpsPsxLevelCatalog.Image(bytes));
         if (foundByShape)
         {
