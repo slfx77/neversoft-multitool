@@ -42,10 +42,17 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings)
 
         return new[]
         {
-            Group("Levels", levels), Group("Skaters", skaters), Group("Cheats", cheats), Group("Bios", bios),
-            Group("Tricks", tricks), Group("Movies", movies), Group("CreateParts", parts), Group("Presets", presets)
+            Family("Characters", Group("Skaters", skaters), Group("Bios", bios), Group("Presets", presets)),
+            Family("Objects", Group("CreateParts", parts)),
+            Family("Places", Group("Levels", levels)),
+            Family("Moves", Group("Tricks", tricks)),
+            Family("Rules", Group("Cheats", cheats)),
+            Group("Movies", movies)
         }.Where(static row => row.Count > 0).ToArray();
     }
+
+    private RecordNode Family(string key, params RecordNode[] groups) =>
+        Group(key, groups.Where(static group => group.Count > 0).ToArray());
 
     private RecordNode Group(string key, IReadOnlyList<RecordNode> children) =>
         Group(key, key, children);

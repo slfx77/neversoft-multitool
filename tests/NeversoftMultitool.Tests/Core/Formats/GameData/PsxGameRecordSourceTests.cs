@@ -17,6 +17,7 @@ public sealed class PsxGameRecordSourceTests(TestPaths paths)
         var files = await PsxGameRecordSource.ReadAsync(archive, TestContext.Current.CancellationToken);
 
         Assert.Equal(["Doctor Octopus", "Black Cat"], files.Select(file => Assert.Single(file.Bios).Fields[0].Lines[0]));
+        Assert.Null(PsxGameRecordSource.SingleGameTitleKey(files));
         Assert.All(files, file => Assert.Equal("disc/CD/CHARBIO.DAT", file.Path));
         Assert.Equal(["0", "1"], archive.Opened.Select(reference => reference.OccurrenceId));
     }
@@ -31,6 +32,7 @@ public sealed class PsxGameRecordSourceTests(TestPaths paths)
         var files = await PsxGameRecordSource.ReadAsync(source, TestContext.Current.CancellationToken);
 
         var main = Assert.Single(files, static file => file.Path == "SLUS_010.66");
+        Assert.Equal("GameData.Title.Thps2", PsxGameRecordSource.SingleGameTitleKey(files));
         Assert.Equal(10, main.Levels.Count);
         var hangar = Assert.IsType<PsxSkaterLevelDetails>(main.Levels[0].SkaterDetails);
         Assert.Equal("Mullet Falls MT", hangar.Location);
@@ -57,6 +59,7 @@ public sealed class PsxGameRecordSourceTests(TestPaths paths)
         Assert.SkipWhen(executable is null, $"{build} is unavailable.");
         await using var source = new FolderAssetSource(Path.GetDirectoryName(executable!)!);
         var files = await PsxGameRecordSource.ReadAsync(source, TestContext.Current.CancellationToken);
+        Assert.Equal("GameData.Title.Thps3", PsxGameRecordSource.SingleGameTitleKey(files));
         var movies = Assert.Single(files, file => file.Path == "SLUS_014.19").Movies;
 
         Assert.Equal(31, movies.Count);
