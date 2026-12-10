@@ -147,9 +147,9 @@ function Select-SidebarItem([System.Windows.Automation.AutomationElement]$Root, 
 }
 
 function Get-AssetDestination([string]$Name) {
-    # Keep the existing human-readable -AssetKind values while accepting stable category identifiers.
-    # Textures, bitmaps, audio and video have no category of their own any more; -NavItem Assets (or Audio) opens
-    # Explore > Assets.
+    # Keep both legacy audio names pointed at Explore > Assets after the Audio page retires.
+    if ($Name -in @('Audio', 'AudioConverter')) { return 'Explore.assets' }
+
     $destinations = @{
         'Meshes and characters' = 'MeshConverter'
         'Meshes & Characters' = 'MeshConverter'
