@@ -6,13 +6,11 @@ using Slfx77.Multitool.Media.Playback;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
-/// <summary>Retains one admitted first frame and the actual PSS audio recipe around Shared's owning decoder.</summary>
+/// <summary>Retains one admitted first frame around Shared's owning decoder.</summary>
 /// <remarks>The existing decoded session serializes operations and supplies the playback clock. The private first
 /// frame copy is bounded by Shared's frame limit and prevents priming from dropping or exposing borrowed pixels.</remarks>
-internal sealed class PssDecodedMediaDecoder : IDecodedMediaDecoder, IAudioAnalysisIdentityProvider,
-    IVideoAnalysisIdentityProvider
+internal sealed class PssDecodedMediaDecoder : IDecodedMediaDecoder, IVideoAnalysisIdentityProvider
 {
-    private readonly string? _audioRecipe;
     private readonly IDecodedMediaDecoder _decoder;
     private readonly MediaInputOwner _decoderOwner;
     private VideoFrame? _firstFrame;
@@ -22,9 +20,8 @@ internal sealed class PssDecodedMediaDecoder : IDecodedMediaDecoder, IAudioAnaly
     /// <summary>Copies the first borrowed frame before taking ownership of the completed decoder.</summary>
     /// <param name="decoder">The video or Shared combined decoder already owning all retained prerequisites.</param>
     /// <param name="firstFrame">The actual first source frame, or null for a valid empty video.</param>
-    /// <param name="audioRecipe">The original layout, WAV digest and established co-start origin, or null without audio.</param>
     /// <exception cref="InvalidDataException">The first frame contradicts the admitted geometry or frame limit.</exception>
-    internal PssDecodedMediaDecoder(IDecodedMediaDecoder decoder, VideoFrame? firstFrame, string? audioRecipe = null)
+    internal PssDecodedMediaDecoder(IDecodedMediaDecoder decoder, VideoFrame? firstFrame)
     {
         ArgumentNullException.ThrowIfNull(decoder);
         if (firstFrame is not null)
@@ -39,7 +36,6 @@ internal sealed class PssDecodedMediaDecoder : IDecodedMediaDecoder, IAudioAnaly
             _firstFrame = new VideoFrame(new DecodedImage(firstFrame.Image.Width, firstFrame.Image.Height,
                 firstFrame.Image.Pixels.ToArray()), firstFrame.Timestamp, firstFrame.Duration);
         }
-        _audioRecipe = audioRecipe;
         _decoder = decoder;
         _decoderOwner = new MediaInputOwner(decoder);
     }
@@ -91,29 +87,6 @@ internal sealed class PssDecodedMediaDecoder : IDecodedMediaDecoder, IAudioAnaly
         cancellationToken.ThrowIfCancellationRequested();
         _ready = true;
         return actual;
-    }
-
-    /// <summary>Identifies the actual bounded PCM recipe without consuming audio or its retained first video frame.</summary>
-    /// <param name="cancellationToken">Cancels optional identity publication.</param>
-    /// <returns>The complete managed recipe identity, or null without selected audio or complete runtime evidence.</returns>
-    public ValueTask<AudioWaveformCacheKey?> GetAnalysisIdentityAsync(CancellationToken cancellationToken = default)
-    {
-        VerifyReady(cancellationToken);
-        if (_audioRecipe is null || Selection.AudioTrackId is null)
-        {
-            return ValueTask.FromResult<AudioWaveformCacheKey?>(null);
-        }
-        try
-        {
-            var identity = ManagedAudioAnalysisIdentity.Create(_audioRecipe);
-            cancellationToken.ThrowIfCancellationRequested();
-            return ValueTask.FromResult<AudioWaveformCacheKey?>(identity);
-        }
-        catch (NotSupportedException)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return ValueTask.FromResult<AudioWaveformCacheKey?>(null);
-        }
     }
 
     /// <summary>Retains the actual admitted pixel decoder's identity rather than inventing a separate rendering recipe.</summary>
