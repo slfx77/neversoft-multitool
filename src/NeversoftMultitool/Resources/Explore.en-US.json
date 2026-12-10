@@ -171,6 +171,7 @@
   "GameData.Field.Style": "Style",
   "GameData.Field.Switch": "Switch",
   "GameData.Field.Tapes": "Tapes to unlock",
+  "GameData.Field.MedalsToUnlock": "Medals to unlock",
   "GameData.Field.Vert": "Vert",
   "GameData.Field.YearsPro": "Years pro",
   "GameData.Field.Yes": "Yes",
