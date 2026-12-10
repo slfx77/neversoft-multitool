@@ -14,6 +14,8 @@ Records includes the original gap names, IDs, base scores and table slots in the
 
 THPS4's retail US PlayStation level-select overlay supplies 285 score and name records in 38 category tables. Records shows the original overlay as the source.
 
+The retail US PlayStation THPS1 level records include the tape and medal counts checked when unlocking a level.
+
 Competition levels in the retail US PS1 releases of THPS1, THPS2, and THPS3 show the gold, silver, and bronze score thresholds read by the judging routine.
 
 ## PlayStation game records in Explore
