@@ -137,28 +137,14 @@ public sealed class WadLanguageIndexRoutingTests
     {
         // Source contracts only: no WinUI, picker, MediaPlayer or CLI process
         // is executed by this test. Runtime backend routing is checked above.
-        var tab = ReadSource("App/Tabs/AudioConverterTab.xaml.cs");
-        Assert.Contains("\".wad\"", tab);
-        // The picker now delegates to the shared Explore source, which routes back into this tab's
-        // archive load. The archive behavior below moved with it rather than being dropped.
-        var picker = Method(tab, "private async void SelectArchive_Click(");
-        Assert.Contains("commands.RunAsync(", picker);
-        Assert.Contains("status.PickFileAsync(ArchiveExtensions)", picker);
-        Assert.Contains("new ExploreSourceRequest(path, true)", picker);
-        Assert.Contains("LoadExploreArchiveAsync(string path, BrowserSnapshot? snapshot) => LoadSourceAsync(path, snapshot, true)", tab);
-        var load = Method(tab, "private async Task LoadSourceAsync(");
-        Assert.Contains("new ExploreSourceLifetime(snapshot)", load);
-        Assert.Contains("RunAudioScanAsync(path, archive, source,", load);
-        var scan = Method(tab, "private async Task RunAudioScanAsync(");
-        Assert.Contains("ScanArchive(path, source, token)", scan);
-        var archiveScan = Method(tab, "private static AudioScanResult ScanArchive(");
-        Assert.Contains("sourceOwner.BorrowArchive(includeCut: false,", archiveScan);
-        Assert.DoesNotContain("ArchiveAssetBackend.TryOpen", archiveScan);
-        Assert.Contains("string.IsNullOrEmpty(Path.GetExtension(archiveEntry.Name))", archiveScan);
-        // Extensionless archive entries stream through the DSP source probe (2cd4a62b) instead of a byte check.
-        Assert.Contains("admittedDspMetadata = WiiDspAudio.ProbeSource(source, token);", archiveScan);
-        Assert.Contains("EntryLeaf(entryPath)", archiveScan);
-        Assert.Contains("$\"{current.DisplayPath}::{entryPath}\"", archiveScan);
+        // The Audio view left in N4a: Explore > Assets opens the WAD as an archive, and an extensionless entry
+        // whose first bytes are a sound (FilesAudioHeadersTests) is admitted by streaming the DSP source probe
+        // (2cd4a62b), then the raw VAG one, never a whole-file byte check.
+        var unnamed = Method(ReadSource("App/Tabs/Files/FilesAudioAdmission.cs"),
+            "private static Candidate? AdmitUnnamed(");
+        Assert.Contains("WiiDspAudio.ProbeSource(source, token)", unnamed);
+        Assert.Contains("VagDecoder.ProbeHeaderlessSource(source, token)", unnamed);
+        Assert.DoesNotContain("ReadAllBytes", unnamed);
         var borrowedArchive = Method(ReadSource("Core/Formats/Archives/ExploreSourceLifetime.cs"),
             "internal ArchiveAssetBackend? BorrowArchive(");
         Assert.Contains("BorrowArchive(includeCut: false, includeZip: false)", borrowedArchive);

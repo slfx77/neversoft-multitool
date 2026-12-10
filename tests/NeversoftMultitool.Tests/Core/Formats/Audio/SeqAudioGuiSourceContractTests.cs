@@ -1,8 +1,8 @@
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 /// <summary>
-///     Source-level contracts for the Windows Audio tab, which is excluded from the
-///     portable test target. These assert adapter wiring, not executed WinUI,
+///     Source-level contracts for the Windows audio adapters and Explore &gt; Assets' audio preview, which are
+///     excluded from the portable test target. These assert adapter wiring, not executed WinUI,
 ///     MediaPlayer playback, rendered PCM correctness, or native PSY-Q fidelity.
 ///     The shared SEQ adapter and synthesizer have separate behavioral tests.
 /// </summary>
@@ -18,24 +18,15 @@ public sealed class SeqAudioGuiSourceContractTests
         Assert.Contains("\".seq\"", extensions);
         Assert.Contains("\".seq\" => \"SEQ\"", Method(operations, "public static string DetectFormat("));
 
-        var tab = ReadApp("AudioConverterTab.xaml.cs");
-        Assert.Contains("LoadExploreFolderAsync(string path, BrowserSnapshot? snapshot) => LoadSourceAsync(path, snapshot, false)", tab);
-        var folder = Method(tab, "private static AudioScanResult ScanFolder(");
-        AssertBefore(folder, "FindAudioFiles(", "FormatProbe.ProbeAudio(file)");
-        var probeDispatch = Between(folder, "FormatProbe.FormatProbeResult probe;",
-            "if (probe.Support == FormatProbe.FormatSupport.Unsupported)");
-        ContainsCode(probeDispatch, "else { probe = FormatProbe.ProbeAudio(file); }");
-        var probeDecision = Between(folder, "probe = FormatProbe.ProbeAudio(file);",
-            "supported.Add(file)");
-        Assert.Contains("probe.Support == FormatProbe.FormatSupport.Unsupported", probeDecision);
-        Assert.Contains("unsupported.Add(", probeDecision);
-        Assert.Contains("probe.UnsupportedReason", probeDecision);
-        Assert.Contains("continue;", probeDecision);
-        Assert.Contains("supported.Add(file)", folder);
-        var publication = Method(tab, "private async Task RunAudioScanAsync(");
-        AssertBefore(publication, "ScanFolder(path, source, token)", "ScanSummaryDialog.ShowIfNeeded(");
-        AssertBefore(publication, "ScanSummaryDialog.ShowIfNeeded(", "source.CompleteScan()");
-        AssertBefore(publication, "source.CompleteScan()", "_browser.ReplaceItemsAsync(scan.Entries, source)");
+        // Explore > Assets admits a loose file through the same probe (the Audio view's folder scan until N4a): an
+        // unsupported SEQ is refused with the probe's reason before any row is made.
+        var loose = Method(ReadApp("Files/FilesAudioAdmission.cs"), "private static Candidate? AdmitLoose(");
+        AssertBefore(loose, "AudioConverterTabOperations.IsAudioFile(path, null, token)",
+            "FormatProbe.ProbeAudio(path)");
+        var refusal = Between(loose, "if (probe.Support == FormatProbe.FormatSupport.Unsupported)",
+            "return new Candidate");
+        Assert.Contains("refusal = probe.UnsupportedReason", refusal);
+        Assert.Contains("return null;", refusal);
     }
 
     [Fact]
@@ -199,50 +190,36 @@ public sealed class SeqAudioGuiSourceContractTests
         Assert.DoesNotContain("return null", failure);
         Assert.DoesNotContain("File.Exists", failure);
 
-        var loading = Method(ReadApp("AudioConverterTab.xaml.cs"), "private async Task RunAudioPreviewAsync(");
-        AssertBefore(loading, "await _previewJobs.RunOwnedRetainedOnContextAsync(", "catch (Exception error)");
-        AssertBefore(loading, "}, inputLease, sourceLifetime);", "catch (Exception error)");
-        var ordinaryFailure = loading[loading.IndexOf("catch (Exception error)", StringComparison.Ordinal)..];
-        AssertBefore(ordinaryFailure, "catch (Exception error)", "if (IsCurrentPreview(item, generation, token))");
-        AssertBefore(ordinaryFailure, "if (IsCurrentPreview(item, generation, token))",
-            "LiveText.Bind(PreviewErrorText, TextBlock.TextProperty, \"Audio.PreviewFailed\", error.Message)");
-        Assert.Contains("PreviewErrorText.Visibility = Visibility.Visible", ordinaryFailure);
-        Assert.DoesNotContain("_media.ReplaceAsync", ordinaryFailure);
-        Assert.DoesNotContain("_previewCache[", ordinaryFailure);
+        // Assets shows the failure under the player for the current selection only; nothing reaches the player.
+        var assetsPreview = ReadApp("Files/FilesAudioPreview.cs");
+        var show = Method(assetsPreview, "internal async Task ShowAsync(");
+        var shown = show[show.IndexOf("catch (Exception error)", StringComparison.Ordinal)..];
+        AssertBefore(shown, "when (!_disposed && !token.IsCancellationRequested)", "ShowFailure(error.Message)");
+        Assert.DoesNotContain("_media.ReplaceAsync", shown);
+        var failed = Method(assetsPreview, "internal void ShowFailure(");
+        AssertBefore(failed, "\"Audio.PreviewFailed\", message", "_view.Error.Visibility = Visibility.Visible");
     }
 
     [Fact]
     public void UnsupportedPreview_PreservesItsDiagnosticThroughCurrentSelectionGuardWithoutPlaying()
     {
         // NativeMediaSession now owns preparation/adoption. Unsupported SEQ content must still throw
-        // its specific message before publication, and the tab displays it only for the current request.
+        // its specific message before publication, and Assets displays it only for the current selection.
         var file = Method(ReadApp("AudioConverterTabOperations.cs"), "private static string? ConvertFilePreview(");
         AssertBefore(file, "parent.AudioFormat == \"SEQ\" && result is { Skipped: true }", "throw new NotSupportedException(");
         AssertBefore(file, "throw new NotSupportedException(", "File.Exists(wavPath)");
         Assert.Contains("result.ErrorMessage ?? \"Not a PSY-Q SEQ (pQES) song\"", file);
-        var tab = ReadApp("AudioConverterTab.xaml.cs");
-        var input = Method(tab, "private async Task<PreparedMediaInput> PreparePlaybackInputAsync(");
-        AssertBefore(input, "AudioConverterTabOperations.ConvertForPreview(", "_previewCache[cacheKey] = cached");
-        var inputFailure = input[input.IndexOf("catch (Exception error)", StringComparison.Ordinal)..];
+        var playback = Method(ReadApp("Files/FilesAudioPlayback.cs"),
+            "internal async Task<PreparedMediaInput> PrepareAsync(");
+        AssertBefore(playback, "AudioConverterTabOperations.ConvertForPreview(", "_rendered[key] = rendered");
+        var inputFailure = playback[playback.LastIndexOf("catch (Exception error)", StringComparison.Ordinal)..];
         Assert.Contains("throw;", inputFailure);
-        Assert.DoesNotContain("_previewCache[", inputFailure);
+        Assert.DoesNotContain("_rendered[", inputFailure);
         Assert.DoesNotContain("WindowsFirstMediaInput.CreateAsync", inputFailure);
-        var preview = Method(tab, "private async Task RunAudioPreviewAsync(");
-        // Matching selection cancellation is handled by Shared; retained cleanup failures remain observable here.
-        AssertBefore(preview, "await _previewJobs.RunOwnedRetainedOnContextAsync(", "catch (Exception error)");
-        AssertBefore(preview, "}, inputLease, sourceLifetime);", "catch (Exception error)");
-        var unsupported = preview[preview.IndexOf("catch (Exception error)", StringComparison.Ordinal)..];
-        foreach (var mutation in new[]
-                 {
-                     "PreviewLoading.IsActive = false", "AudioIcon.Visibility = Visibility.Visible",
-                     "LiveText.Bind(PreviewErrorText", "PreviewErrorText.Visibility = Visibility.Visible",
-                 })
-        {
-            AssertBefore(unsupported, "if (IsCurrentPreview(item, generation, token))", mutation);
-        }
-        Assert.Contains("\"Audio.PreviewFailed\", error.Message", unsupported);
+        var show = Method(ReadApp("Files/FilesAudioPreview.cs"), "internal async Task ShowAsync(");
+        var unsupported = show[show.IndexOf("catch (Exception error)", StringComparison.Ordinal)..];
+        AssertBefore(unsupported, "when (!_disposed && !token.IsCancellationRequested)", "ShowFailure(error.Message)");
         Assert.DoesNotContain("_media.ReplaceAsync", unsupported);
-        Assert.DoesNotContain("_previewCache[", unsupported);
         Assert.DoesNotContain("Failed to decode audio", unsupported);
         var owned = Method(ReadShared("Slfx77.Multitool.Core/Playback/OwnedPreparation.cs"),
             "private async Task CompleteAsync(");
@@ -257,24 +234,15 @@ public sealed class SeqAudioGuiSourceContractTests
     [Fact]
     public void PreviewReplacement_StopsThePreviousPlayerAndGuardsSuccessfulPublication()
     {
-        var tab = ReadApp("AudioConverterTab.xaml.cs");
-        var preview = Method(tab, "private Task LoadAudioPreview(");
-        AssertBefore(preview, "var generation = checked(++_previewGeneration)", "_previewJobs.Cancel()");
-        AssertBefore(preview, "_previewJobs.Cancel()", "StopPlayback()");
-        AssertBefore(preview, "StopPlayback()", "RunAudioPreviewAsync(");
-        Assert.Contains("_scanCts?.Token ?? new CancellationToken(true)", preview);
-        var run = Method(tab, "private async Task RunAudioPreviewAsync(");
-        AssertBefore(run, "await _previewJobs.RunOwnedRetainedOnContextAsync(async selectionToken =>", "if (IsCurrentPreview(item, generation, selectionToken))");
-        AssertBefore(run, "if (IsCurrentPreview(item, generation, selectionToken))", "await PrepareAudioPreviewAsync(");
-        AssertBefore(run, "await PrepareAudioPreviewAsync(", "}, inputLease, sourceLifetime);");
-        var prepare = Method(tab, "private async Task PrepareAudioPreviewAsync(");
-        AssertBefore(prepare, "await _playbackRetirement", "token.ThrowIfCancellationRequested()");
-        AssertBefore(prepare, "PreviewErrorText.Visibility = Visibility.Collapsed", "await _media.ReplaceAsync(");
-        Assert.Contains("AudioPlayer.IsPresentationActive && autoplayVersion == AudioPlayer.PresentationVersion", prepare);
-        var input = Method(tab, "private async Task<PreparedMediaInput> PreparePlaybackInputAsync(");
-        var converted = Between(input, "cached = await Task.Run(", "preparedPath = cached");
-        AssertBefore(converted, "cancellationToken.ThrowIfCancellationRequested()", "_previewCache[cacheKey] = cached");
-        AssertBefore(converted, "if (cached is null)", "_previewCache[cacheKey] = cached");
+        var preview = ReadApp("Files/FilesAudioPreview.cs");
+        AssertBefore(Method(preview, "internal async Task ShowAsync("), "Stop();", "await ShowCoreAsync(");
+        var core = Method(preview, "private async Task ShowCoreAsync(");
+        AssertBefore(core, "await _stopping", "await _media.ReplaceAsync(");
+        Assert.Contains("_player.IsPresentationActive && autoplay == _player.PresentationVersion", core);
+        var playback = Method(ReadApp("Files/FilesAudioPlayback.cs"),
+            "internal async Task<PreparedMediaInput> PrepareAsync(");
+        ContainsCode(playback, "token.ThrowIfCancellationRequested(); _rendered[key] = rendered");
+        AssertBefore(playback, "_rendered[key] = rendered", "WindowsFirstMediaInput.CreateAsync(");
         var session = Method(ReadShared("Slfx77.Multitool.WinUI/Playback/NativeMediaSession.cs"),
             "private async Task<bool> ReplaceCoreAsync(");
         AssertBefore(session, "await retirement", "_preparation.RunAsync(");
@@ -288,49 +256,23 @@ public sealed class SeqAudioGuiSourceContractTests
     [Fact]
     public void ClearPreview_StopsAndCancelsWorkThenResetsVisibleStateWithDisabledTransport()
     {
-        var clear = Method(ReadApp("AudioConverterTab.xaml.cs"), "private void ClearPreview()");
-        AssertBefore(clear, "StopPlayback()", "CancelPreviewRequest()");
+        var preview = ReadApp("Files/FilesAudioPreview.cs");
+        var clear = Method(preview, "internal async Task ClearAsync()");
         foreach (var reset in new[]
                  {
-                     "PreviewPlaceholderText.Visibility = Visibility.Visible",
-                     "PreviewLoading.IsActive = false", "AudioIcon.Visibility = Visibility.Visible",
-                     "LiveText.SetValue(PreviewFileNameText, TextBlock.TextProperty, string.Empty)",
-                     "LiveText.SetValue(PreviewInfoText, TextBlock.TextProperty, string.Empty)",
-                     "LiveText.SetValue(PreviewErrorText, TextBlock.TextProperty, string.Empty)",
-                     "PreviewErrorText.Visibility = Visibility.Collapsed",
+                     "_view.Placeholder.Visibility = Visibility.Visible", "_view.Loading.IsActive = false",
+                     "_view.Icon.Visibility = Visibility.Visible",
+                     "LiveText.SetValue(_view.Name, TextBlock.TextProperty, string.Empty)",
+                     "LiveText.SetValue(_view.Info, TextBlock.TextProperty, string.Empty)",
+                     "LiveText.SetValue(_view.Error, TextBlock.TextProperty, string.Empty)",
+                     "_view.Error.Visibility = Visibility.Collapsed",
                  })
         {
-            AssertBefore(clear, "CancelPreviewRequest()", reset);
+            AssertBefore(clear, "Stop();", reset);
         }
 
-        Assert.DoesNotContain("StartPlayback", clear);
-        Assert.DoesNotContain("IsEnabled = true", clear);
-
-        var tab = ReadApp("AudioConverterTab.xaml.cs");
-        var cancel = Method(tab, "private void CancelPreviewRequest()");
-        AssertBefore(cancel, "_previewGeneration = checked(_previewGeneration + 1)", "_previewJobs.Cancel()");
-        AssertBefore(cancel, "_previewToken = new CancellationToken(canceled: true)", "_previewJobs.Cancel()");
-        var run = Method(tab, "private async Task RunAudioPreviewAsync(");
-        // Shared now owns both admitted and rejected inputs; the tab must not dispose the same lease again.
-        Assert.Contains("await _previewJobs.RunOwnedRetainedOnContextAsync(", run);
-        Assert.Contains("}, inputLease, sourceLifetime);", run);
-        Assert.DoesNotContain("inputLease.DisposeAsync()", run);
-        var jobs = ReadShared("Slfx77.Multitool.Core/Concurrency/LatestOnlyJob.cs");
-        var ownedAdmission = Method(jobs, "public Task RunOwnedRetainedOnContextAsync(");
-        Assert.Contains("AdmitRetainedOnContextAsync(action, inputOwner, true, sourceLifetime)", ownedAdmission);
-        var admission = Method(jobs, "private Task AdmitRetainedOnContextAsync(");
-        AssertBefore(admission, "_retainedInputs.Add(inputOwner, ownership)", "if (rejected)");
-        var retained = Method(jobs, "private async Task RunRetainedCoreAsync(");
-        var finalizer = retained[retained.IndexOf("finally", StringComparison.Ordinal)..];
-        AssertBefore(finalizer, "await ownership.ReleaseAsync()", "_retainedInputs.Remove(inputOwner)");
-        AssertBefore(finalizer, "catch (Exception exception)", "cleanupFailure = exception");
-        Assert.Contains("ExceptionDispatchInfo.Capture(cleanupFailure).Throw()", retained);
-        var drain = Method(tab, "private async Task DrainPreviewJobsAsync(");
-        AssertBefore(drain, "await _previewJobs.CancelAndDrainAsync()", "await _previewJobs.RetryRetainedInputCleanupAsync()");
-        AssertBefore(drain, "await _previewJobs.RetryRetainedInputCleanupAsync()", "if (_previewJobs.HasRetainedInputs)");
-        Assert.Contains("throw new InvalidOperationException(\"Audio preview inputs still retain source cleanup.\")", drain);
-        var stop = Method(tab, "private void StopPlayback()");
-        Assert.Contains("_playbackRetirement = _media.ClearAsync().AsTask()", stop);
+        Assert.Contains("await _stopping", clear);
+        Assert.Contains("_stopping = Observe(_media.ClearAsync().AsTask())", preview);
         var native = ReadShared("Slfx77.Multitool.WinUI/Playback/NativeMediaSession.cs");
         var sharedClear = Method(native, "public ValueTask ClearAsync()");
         AssertBefore(sharedClear, "_version++", "_preparation.Cancel()");
@@ -343,10 +285,10 @@ public sealed class SeqAudioGuiSourceContractTests
             "SetPlayer(null);");
         Assert.Contains("NativeElement.TransportControls.IsEnabled = player is not null",
             Method(control, "internal void SetPlayer("));
-        var resetSource = Method(tab, "private async Task ResetSourceAsync()");
-        AssertBefore(resetSource, "ClearPreview()", "_parentFiles.Clear()");
-        var load = Method(tab, "private async Task LoadSourceAsync(");
-        AssertBefore(load, "await ResetExploreAsync()", "_scanTask = RunAudioScanAsync(");
+        // Leaving the sound (another selection or source) clears it before its inputs retire.
+        var surface = Method(ReadApp("Files/FilesAudioSurface.xaml.cs"),
+            "async ValueTask IFilesPreviewSurface.ClearAsync()");
+        AssertBefore(surface, "await _preview.ClearAsync()", "await _playback.RetireAsync(deleteFolder: false)");
     }
 
     /// <summary>Checks that the registered SEQ capability forwards the same request and token into the existing decoder.</summary>

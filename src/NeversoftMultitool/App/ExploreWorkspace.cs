@@ -74,17 +74,14 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
         Shell.WorkspaceContent = _workspace;
         Shell.RegisterRoute(new ExploreRouteRegistration("ScriptDecompiler", "data", new("ScriptDecompiler"), IsDefault: true));
         Shell.RegisterRoute(new ExploreRouteRegistration("Levels", "maps", new("Levels"), IsDefault: true));
-        // Assets itself is Files on BMT's columns (BMT "assets.browse"); the pages below leave in N4-N5 (plan A.5).
-        // Textures left in N2, once Assets had checks and Extract selected; Bitmaps in N3b and Video in N4b, each
-        // with its conversion.
+        // Assets itself is Files on BMT's columns (BMT "assets.browse"); Meshes below leaves in N5 (plan A.5).
+        // Textures left in N2, once Assets had checks and Extract selected; Bitmaps in N3b, Video in N4b and Audio in
+        // N4a, each with its conversion.
         Shell.RegisterRoute(new ExploreRouteRegistration("Files", "assets", new("Files"), IsDefault: true));
         _assetNavigation = Shell.NavigationItems.Single(item => (string)item.Tag == "assets");
         _assetNavigation.IsExpanded = true;
-        foreach (var (tag, key) in new[] { ("MeshConverter", "Explore.Meshes"), ("AudioConverter", "Explore.Audio") })
-        {
-            Shell.RegisterRoute(new ExploreRouteRegistration(tag, "assets", new(tag),
-                key, "Explore.AssetKind." + tag), window.Localization);
-        }
+        Shell.RegisterRoute(new ExploreRouteRegistration("MeshConverter", "assets", new("MeshConverter"),
+            "Explore.Meshes", "Explore.AssetKind.MeshConverter"), window.Localization);
 
         Shell.SelectRoute("Files");
         Shell.NavigationSelectionChanged += OnNavigationChanged;
