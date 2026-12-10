@@ -79,6 +79,7 @@ internal static class QbTokenizer
         var tokens = new List<QbToken>();
         var pos = 0;
         var length = data.Length;
+        var hasFastBranches = inlineStructs is not null || dialect == QbDialect.Thug2Menu;
 
         while (pos < length)
         {
@@ -97,7 +98,7 @@ internal static class QbTokenizer
                 continue;
             }
 
-            if (tokenByte is 0x47 or 0x48 or 0x49)
+            if (hasFastBranches && tokenByte is 0x47 or 0x48 or 0x49)
             {
                 // Classic THUG2 and sectioned script bodies both carry a u16 runtime skip.
                 // Emit if/else for their fast variants. Case/default already have their own tokens.
