@@ -136,6 +136,7 @@ public sealed class PsxLevelNameCatalogTests(TestPaths paths)
             Assert.Equal(park.Location, detail.Location);
             Assert.Equal(park.TriggerFile, detail.TriggerFile);
             Assert.Equal(park.MenuArtwork, detail.MenuArtwork);
+            Assert.Equal(detail.Competition == true, detail.MedalScores is not null);
             if (!foundByShape)
             {
                 Assert.Null(detail.SoundBank);
@@ -152,5 +153,14 @@ public sealed class PsxLevelNameCatalogTests(TestPaths paths)
         {
             Assert.Empty(byShape);
         }
+        var expectedMedals = file switch
+        {
+            ThpsPsxLevelCatalog.Thps1ExecutableName => new PsxMedalScores(15000, 10000, 5000),
+            ThpsPsxLevelCatalog.Thps2ExecutableName => new PsxMedalScores(50000, 35000, 20000),
+            ThpsPsxLevelCatalog.Thps3ExecutableName => new PsxMedalScores(50000, 35000, 20000),
+            _ => null
+        };
+        Assert.Equal(expectedMedals, detailed.FirstOrDefault(level => level.SkaterDetails?.Competition == true)
+            ?.SkaterDetails?.MedalScores);
     }
 }
