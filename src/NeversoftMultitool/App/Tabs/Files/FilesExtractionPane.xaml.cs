@@ -51,6 +51,7 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
             KeepCommonBitmaps = KeepCommonBitmaps,
             AudioSection = AudioSection,
             ConvertAudio = ConvertAudio,
+            VabRate = VabRate,
             VideoSection = VideoSection,
             ConvertVideos = ConvertVideos,
             FfmpegNotice = FfmpegNotice

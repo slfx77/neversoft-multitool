@@ -39,8 +39,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private NavigationViewItem? _presentedNavigation;
     private bool _synchronizingNavigation;
     private readonly List<WorkflowPathSelector> _blenderPathSelectors = [];
-    private WorkflowPathSelector? _midiSoundFontSelector;
-    private WorkflowPathSelector? _fluidSynthSelector;
+    private readonly List<(WorkflowPathSelector SoundFont, WorkflowPathSelector FluidSynth)> _midiPathSelectors = [];
 
 
     /// <summary>The display language owned by this window.</summary>
@@ -398,21 +397,29 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     {
         MeshConverterTabContent.ConfigureDependencyOptions(CreateBlenderOptions("Models.Export.Blender"));
         LevelsTabContent.ConfigureDependencyOptions(CreateBlenderOptions("Levels.Export.Blender"));
+        AudioConverterTabContent.ConfigureDependencyOptions(CreateMidiOptions("Audio.Midi"));
+        FilesTabContent.Audio.ConfigureMidiOptions(CreateMidiOptions("Files.Preview.Audio.Midi"));
+    }
+
+    /// <summary>Creates a dependency expander backed by the window's shared MIDI settings.</summary>
+    private Expander CreateMidiOptions(string automationPrefix)
+    {
         var midi = new StackPanel { Spacing = 8, MinWidth = 0 };
-        _midiSoundFontSelector = new WorkflowPathSelector();
-        _midiSoundFontSelector.Initialize(Localization, "Audio.Midi.SoundFont", "UI.SoundFontBank",
+        var soundFont = new WorkflowPathSelector();
+        soundFont.Initialize(Localization, automationPrefix + ".SoundFont", "UI.SoundFontBank",
             "UI.ChooseSoundFont", "UI.Clear");
-        _midiSoundFontSelector.BrowseRequested += LocateMidiSoundFont_Click;
-        _midiSoundFontSelector.ResetRequested += ClearMidiSoundFont_Click;
-        Localization.Bind(_midiSoundFontSelector, ToolTipService.ToolTipProperty, "UI.ChooseAnSf2InstrumentBank");
-        midi.Children.Add(_midiSoundFontSelector);
-        _fluidSynthSelector = new WorkflowPathSelector();
-        _fluidSynthSelector.Initialize(Localization, "Audio.Midi.FluidSynth", "UI.FluidSynthLibrary",
+        soundFont.BrowseRequested += LocateMidiSoundFont_Click;
+        soundFont.ResetRequested += ClearMidiSoundFont_Click;
+        Localization.Bind(soundFont, ToolTipService.ToolTipProperty, "UI.ChooseAnSf2InstrumentBank");
+        midi.Children.Add(soundFont);
+        var fluidSynth = new WorkflowPathSelector();
+        fluidSynth.Initialize(Localization, automationPrefix + ".FluidSynth", "UI.FluidSynthLibrary",
             "UI.ChooseFluidSynth", "UI.Clear");
-        _fluidSynthSelector.BrowseRequested += LocateFluidSynthLibrary_Click;
-        _fluidSynthSelector.ResetRequested += ClearFluidSynthLibrary_Click;
-        Localization.Bind(_fluidSynthSelector, ToolTipService.ToolTipProperty, "UI.ChooseTheNativeFluidSynthDllLibrary");
-        midi.Children.Add(_fluidSynthSelector);
+        fluidSynth.BrowseRequested += LocateFluidSynthLibrary_Click;
+        fluidSynth.ResetRequested += ClearFluidSynthLibrary_Click;
+        Localization.Bind(fluidSynth, ToolTipService.ToolTipProperty, "UI.ChooseTheNativeFluidSynthDllLibrary");
+        midi.Children.Add(fluidSynth);
+        _midiPathSelectors.Add((soundFont, fluidSynth));
         var description = new TextBlock { TextWrapping = TextWrapping.Wrap };
         description.Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"];
         Localization.Bind(description, TextBlock.TextProperty,
@@ -424,7 +431,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             HorizontalContentAlignment = HorizontalAlignment.Stretch
         };
-        AudioConverterTabContent.ConfigureDependencyOptions(CreateDependencyExpander(midiScroll, "Audio.Midi.Options", "UI.MIDIAudio"));
+        return CreateDependencyExpander(midiScroll, automationPrefix + ".Options", "UI.MIDIAudio");
     }
 
     /// <summary>Creates another instance of the same shared Blender path control for a retained export pane.</summary>
@@ -812,18 +819,20 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         var library = UserSettings.FluidSynthLibraryPath;
         var exists = await Task.Run(() => (Font: File.Exists(font), Library: File.Exists(library)));
         if (_windowLifetime?.IsClosing == true) { return; }
-        BindMidiPathStatus(_midiSoundFontSelector, font, "Dependency.SoundFontMissing", exists.Font);
-        BindMidiPathStatus(_fluidSynthSelector, library, "Dependency.FluidSynthMissing", exists.Library);
+        foreach (var (soundFont, fluidSynth) in _midiPathSelectors)
+        {
+            BindMidiPathStatus(soundFont, font, "Dependency.SoundFontMissing", exists.Font);
+            BindMidiPathStatus(fluidSynth, library, "Dependency.FluidSynthMissing", exists.Library);
+        }
     }
 
     /// <summary>Binds a captured configured path and existence result through the same live localization owner.</summary>
-    /// <param name="selector">The retained workflow control, if initialization has completed.</param>
+    /// <param name="selector">The retained workflow control.</param>
     /// <param name="path">The captured persisted path; null indicates no explicit choice.</param>
     /// <param name="missingKey">The localized description of an absent choice.</param>
     /// <param name="exists">The off-thread existence result for that exact captured path.</param>
-    private void BindMidiPathStatus(WorkflowPathSelector? selector, string? path, string missingKey, bool exists)
+    private void BindMidiPathStatus(WorkflowPathSelector selector, string? path, string missingKey, bool exists)
     {
-        if (selector is null) { return; }
         selector.CanReset = path is not null;
         var key = missingKey;
         if (path is not null)

@@ -85,6 +85,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         _preview.AddSurface(FilesAudio);
         FilesVideo.Configure(_preview.Reroute);
         FilesAudio.Configure(_audioRows, _preview.Reroute);
+        FilesAudio.VabRateChanged += OnVabRateChanged;
         _viewer = new FilesViewer(this, FilesModel, FilesDisplay, FilesRender,
             new FilesInspector(FilesPanels, FilesDetailsPanelItem, FilesDisplayPanelItem, FilesDetails, FilesDisplay,
                 FilesProperties, FilesPropertiesRow, FilesLayout, FilesRenderPage), _modelRows, _preview.Reroute);
@@ -462,6 +463,14 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     private void OnBitmapWidthChanged(object? sender, BrowseNode node) =>
         _ = _disposed ? Task.CompletedTask : _thumbnails.RefreshAsync(node);
 
+    private void OnVabRateChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (_focused is { } node)
+        {
+            _preview.Reroute(node);
+        }
+    }
+
     /// <summary>
     ///     Retires the listing, preview, browser, pictures, tree, navigation and layout; collected failures are rethrown
     ///     together.
@@ -485,6 +494,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         _treeColumn.Failed -= _reports.PreviewFailed;
         FilesLayout.SettingsFailed -= _reports.SettingsFailed;
         FilesImage.BitmapWidthChanged -= OnBitmapWidthChanged;
+        FilesAudio.VabRateChanged -= OnVabRateChanged;
         _navigation.LevelChanged -= OnLevelChanged;
         _navigation.IncludeSubfoldersChanged -= OnIncludeSubfoldersChanged;
         _activation.Stop();

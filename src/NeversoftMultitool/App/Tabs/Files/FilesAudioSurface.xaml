@@ -32,6 +32,9 @@
                TextAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                AutomationProperties.AutomationId="Files.Preview.Audio.Info"
                AutomationProperties.LiveSetting="Polite" />
+    <loc:FilesVabRatePicker x:Name="VabRate" Visibility="Collapsed"
+                            AutomationProperties.AutomationId="Files.Preview.Audio.VabRate" />
+    <ContentPresenter x:Name="MidiOptions" Visibility="Collapsed" HorizontalAlignment="Stretch" />
     <playback:NativeMediaPreview x:Name="Player" ShowAudioWaveform="True" IsAudioOnly="True"
                                  AutomationProperties.AutomationId="Files.Preview.Audio.Playback" />
     <TextBlock x:Name="ErrorText" HorizontalAlignment="Center" FontSize="11" TextWrapping="Wrap"

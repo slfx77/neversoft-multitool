@@ -36,11 +36,18 @@ internal sealed class ProvingGroundWiiStreamBank
     internal static bool HasIndexName(string path)
         => IndexNames.Contains(Path.GetFileName(path), StringComparer.OrdinalIgnoreCase);
 
+    internal static bool HasWadName(string path)
+        => string.Equals(Path.GetFileName(path), WadName, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Selects the language used when the WAD itself is opened.</summary>
+    internal static string? FindDefaultIndex(string wadPath, CancellationToken token)
+        => FindIndexes(wadPath, token).FirstOrDefault();
+
     /// <summary>Finds retail index pairs beside the original carrier, in English-first order.</summary>
     internal static IReadOnlyList<string> FindIndexes(string wadPath, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (!string.Equals(Path.GetFileName(wadPath), WadName, StringComparison.OrdinalIgnoreCase))
+        if (!HasWadName(wadPath))
         {
             return [];
         }

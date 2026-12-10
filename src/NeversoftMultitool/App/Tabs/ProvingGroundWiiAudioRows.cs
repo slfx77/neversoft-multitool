@@ -9,15 +9,12 @@ namespace NeversoftMultitool;
 /// <summary>Lists the original Wii stream pairs of one language's index as rows of their own.</summary>
 internal static class ProvingGroundWiiAudioRows
 {
-    private const string WadName = "streamsn.wad";
-
-    internal static bool HasWadName(string path) =>
-        Path.GetFileName(path).Equals(WadName, StringComparison.OrdinalIgnoreCase);
+    internal static bool HasWadName(string path) => ProvingGroundWiiStreamBank.HasWadName(path);
 
     internal static IReadOnlyList<AudioFileEntry> ReadWad(string wadPath, string? relativeFolder,
         CancellationToken token)
     {
-        var indexPath = ProvingGroundWiiStreamBank.FindIndexes(wadPath, token).FirstOrDefault();
+        var indexPath = ProvingGroundWiiStreamBank.FindDefaultIndex(wadPath, token);
         return indexPath is null ? [] : ReadIndex(indexPath, relativeFolder, token);
     }
 

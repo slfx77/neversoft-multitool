@@ -81,7 +81,8 @@ internal sealed class FilesAudioRows
             return _rows.GetValue(file, _ => rom);
         }
 
-        if (NintendoSfxBank.HasBankName(file.Name) || ProvingGroundWiiStreamBank.HasIndexName(file.Name))
+        if (NintendoSfxBank.HasBankName(file.Name) || ProvingGroundWiiStreamBank.HasIndexName(file.Name) ||
+            ProvingGroundWiiStreamBank.HasWadName(file.Name))
         {
             var bank = AdmitWiiBank(file, source, token);
             return _rows.GetValue(file, _ => bank);
@@ -137,9 +138,16 @@ internal sealed class FilesAudioRows
 
         try
         {
-            return new Admission(null, null, effects
-                ? NintendoSfxAudioRows.Read(path, file.Path, token)
-                : ProvingGroundWiiAudioRows.ReadIndex(path, file.Parent?.Path, token));
+            if (effects)
+            {
+                return new Admission(null, null, NintendoSfxAudioRows.Read(path, file.Path, token));
+            }
+
+            var folder = file.Parent?.Path;
+            var sounds = ProvingGroundWiiStreamBank.HasWadName(path)
+                ? ProvingGroundWiiAudioRows.ReadWad(path, folder, token)
+                : ProvingGroundWiiAudioRows.ReadIndex(path, folder, token);
+            return new Admission(null, null, sounds);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException
                                           or UnauthorizedAccessException)

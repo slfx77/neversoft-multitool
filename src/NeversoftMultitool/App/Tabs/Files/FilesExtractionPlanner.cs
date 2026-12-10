@@ -65,8 +65,8 @@ internal sealed class FilesExtractionPlanner
         // The Audio and Video views' gates are asked now, before anything is written, so the copies take a file they
         // refuse.
         var audio = split.Audio.Count == 0 ? null
-            : await FilesAudioExport.AdmitAsync(request.AudioRows, tree, split.Audio, output, _admissionReleases,
-                token);
+            : await FilesAudioExport.AdmitAsync(request.AudioRows, tree, split.Audio, output, choices.VabSampleRate,
+                _admissionReleases, token);
         if (Stopped())
         {
             return null;
