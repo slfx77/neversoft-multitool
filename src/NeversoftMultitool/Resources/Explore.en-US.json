@@ -89,6 +89,8 @@
   "GameData.Layouts.Thug2": "Tony Hawk's Underground 2",
   "GameData.Layouts.Pc": "PC",
   "GameData.Layouts.Menu": "Menu",
+  "GameData.Layouts.Pause": "Pause",
+  "GameData.Layouts.ControllerSetup": "Controller Setup",
   "GameData.Layouts.Items": "Menu items",
   "GameData.Layouts.Source": "Source",
   "GameData.Layouts.File": "File",
