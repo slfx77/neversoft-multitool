@@ -3,6 +3,8 @@ using System.Numerics;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
+using Slfx77.Multitool.Core.Models;
+using ModelDocument = NeversoftMultitool.Core.Formats.Mesh.Conversion.ModelDocument;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
@@ -65,6 +67,8 @@ public sealed class PsxSceneOrderingTests(TestPaths paths)
         var (path, level) = Parse(build, file, token);
         var subset = PsxNativeSceneSubset.Create(level, token);
         var revision = ((PsxNativeSource)level.NativeSource!).File.Version;
+        var ordering = PsxSceneOrdering.TryCreate(subset.Document, out var refusal, token);
+        Assert.True(ordering is not null, refusal);
         foreach (var stillFrame in new[] { false, true })
         {
             var admitted = revision == 3
@@ -74,10 +78,15 @@ public sealed class PsxSceneOrderingTests(TestPaths paths)
                     token, stillFrame);
             Assert.True(admitted, reason);
             Assert.NotNull(scene);
+            var shared = PsxGpuProgramWriter.AttachPackets(scene, subset.Document, revision, ordering);
+            Assert.NotNull(shared);
+            Assert.Empty(ScenePs1GpuValidation.Check(shared));
+            var sharedTriangles = shared.Nodes.Where(static node => node.MeshIndex.HasValue)
+                .Sum(node => shared.Meshes[node.MeshIndex!.Value].Primitives.Sum(
+                    static primitive => primitive.Ps1Ordering?.TriangleCount ?? 0));
+            Assert.Equal(ordering.TriangleCount, sharedTriangles);
         }
 
-        var ordering = PsxSceneOrdering.TryCreate(subset.Document, out var refusal, token);
-        Assert.True(ordering is not null, refusal);
         var sky = new List<(int Node, uint[] Ranks)>();
         var worldRanks = new List<uint>();
         for (var node = 0; node < subset.Document.Nodes.Count; node++)

@@ -321,12 +321,37 @@ internal static class MeshNativePreviewPreparation
                 {
                     notDrawn.Add("Ordering: depth decides what covers what, as " + orderingReason);
                 }
+                Func<INativeSceneDrawRoute> drawRoute;
+                Func<INativeSceneDrawRoute>? inspectionDrawRoute = null;
+                if (revision == 6)
+                {
+                    psxScene = PsxGpuProgramWriter.AttachDisplay(psxScene);
+                    drawRoute = ScenePs1GpuRouteFactory.ForDocument(psxScene,
+                        Rendering.PsxDisplayCornerSource.CreateFactory(psxScene));
+                }
+                else if (PsxGpuProgramWriter.AttachPackets(psxScene, drawn, revision, ordering) is { } sharedPackets)
+                {
+                    psxScene = sharedPackets;
+                    var cornerFactory = Rendering.PsxPacketCornerSource.CreateFactory(psxScene);
+                    drawRoute = ScenePs1GpuRouteFactory.ForDocument(psxScene, cornerFactory);
+                    if (revision == 4)
+                    {
+                        inspectionDrawRoute = ScenePs1GpuRouteFactory.ForDocument(psxScene, cornerFactory,
+                            new ScenePs1GpuRouteOptions { InspectionFill = true });
+                    }
+                }
+                else
+                {
+                    var packetScene = psxScene;
+                    drawRoute = () => new Rendering.PsxV6StaticSceneRoute(packetScene, revision, ordering: ordering);
+                }
                 return new MeshPreviewResult(null, document.TriangleCount, groups, null,
                     $"{entry.FormatDisplay} | {document.TriangleCount:N0} triangles")
                 {
                     SharedScene = psxScene,
                     SourceDocument = document,
-                    DrawRouteFactory = () => new Rendering.PsxV6StaticSceneRoute(psxScene, revision, ordering: ordering),
+                    DrawRouteFactory = drawRoute,
+                    PsxPacketInspectionDrawRoute = inspectionDrawRoute,
                     PsxOrdering = ordering,
                     // PS1 blend equations work on frame-buffer values, so a blending packet scene draws in display space.
                     ColorDomain = revision != 6 && PsxPacketBlend.HasBlend(psxScene)

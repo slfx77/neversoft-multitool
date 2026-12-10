@@ -306,9 +306,14 @@ internal sealed class PsxNativeColourPulse
     internal Vector4 Sample(byte code, double seconds, Vector4 original)
     {
         var frame = FrameAtTime(seconds);
-        if (code == 0) return original;
-        if (code > ChannelCount) throw new ArgumentOutOfRangeException(nameof(code));
-        var channel = _channels[code - 1];
+        return code == 0 ? original : SampleChannelAtFrame(code - 1, frame);
+    }
+
+    /// <summary>Evaluates one zero-based channel at the already resolved presentation frame.</summary>
+    internal Vector4 SampleChannelAtFrame(int index, uint frame)
+    {
+        if ((uint)index >= (uint)ChannelCount) throw new ArgumentOutOfRangeException(nameof(index));
+        var channel = _channels[index];
         var playhead = PsxColourPulseEvaluator.Locate(channel.Intervals, channel.InitialKeyIndex,
             (long)channel.InitialAccumulator + frame);
         if (playhead.Interval == 0)

@@ -446,7 +446,7 @@ public sealed class PsxV3StaticSceneAdapterTests(TestPaths paths)
         }
         if (defect == "unknown-mode")
         {
-            mode = 0;
+            mode |= 0x80;
         }
         Vector4[]? palette = defect switch
         {

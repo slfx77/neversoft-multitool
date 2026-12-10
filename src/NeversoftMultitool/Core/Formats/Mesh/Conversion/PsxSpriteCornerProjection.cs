@@ -77,28 +77,31 @@ internal static class PsxSpriteCornerProjection
     /// <param name="aspectScale">s of the rule.</param>
     /// <returns>The corner's clip position; its Z and W are the anchor's.</returns>
     internal static Vector4 ExpandInClip(Vector3 anchor, Vector3 mate, float halfWidth, Matrix4x4 world,
-        Matrix4x4 viewProjection, float cornerScale, float aspectScale)
+        Matrix4x4 viewProjection, float cornerScale, float aspectScale) =>
+        ExpandWithSurfacePosition(anchor, mate, halfWidth, world, viewProjection, cornerScale, aspectScale, out _);
+
+    /// <summary>Also returns the expanded world position used by the inspection fill.</summary>
+    internal static Vector4 ExpandWithSurfacePosition(Vector3 anchor, Vector3 mate, float halfWidth, Matrix4x4 world,
+        Matrix4x4 viewProjection, float cornerScale, float aspectScale, out Vector3 surfacePosition)
     {
         var anchorWorld = Vector4.Transform(new Vector4(anchor, 1f), world);
         var mateWorld = Vector4.Transform(new Vector4(mate, 1f), world);
         var sigma = new Vector3(world.M11, world.M12, world.M13).Length();
         var anchorClip = Vector4.Transform(anchorWorld, viewProjection);
         var mateClip = Vector4.Transform(mateWorld, viewProjection);
-        var p00 = new Vector3(viewProjection.M11, viewProjection.M21, viewProjection.M31).Length();
-        var p11 = new Vector3(viewProjection.M12, viewProjection.M22, viewProjection.M32).Length();
+        var right = new Vector3(viewProjection.M11, viewProjection.M21, viewProjection.M31);
+        var up = new Vector3(viewProjection.M12, viewProjection.M22, viewProjection.M32);
+        var p00 = right.Length();
+        var p11 = up.Length();
         var du = (mateClip.X * anchorClip.W - anchorClip.X * mateClip.W) / p00;
         var dv = (mateClip.Y * anchorClip.W - anchorClip.Y * mateClip.W) / p11;
         var n = MathF.Sqrt(aspectScale * du * aspectScale * du + dv * dv);
-        if (!(n > 0f))
-        {
-            return anchorClip;
-        }
-
-        return anchorClip + new Vector4(
-            p00 * sigma * halfWidth * cornerScale * dv / n,
-            -p11 * sigma * halfWidth * aspectScale * du / n,
-            0f,
-            0f);
+        var across = n > 0f
+            ? sigma * halfWidth * new Vector2(cornerScale * dv, -aspectScale * du) / n
+            : Vector2.Zero;
+        surfacePosition = new Vector3(anchorWorld.X, anchorWorld.Y, anchorWorld.Z) +
+            across.X * right / p00 + across.Y * up / p11;
+        return anchorClip + new Vector4(p00 * across.X, p11 * across.Y, 0f, 0f);
     }
 
     /// <summary>Checks that a world-to-clip matrix is a symmetric perspective lens behind a rigid, unmirrored view.</summary>
