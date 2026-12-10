@@ -401,7 +401,7 @@ public sealed class VagDecodedMediaDecoderTests
 
     /// <summary>Shared measures the actual end of an independent unknown-duration Replay decoder without advancing another playback cursor.</summary>
     [Fact]
-    public async Task IndependentTimelineAndAnalysisIdentityPreservePlaybackCursor()
+    public async Task IndependentTimelinePreservesPlaybackCursor()
     {
         var token = TestContext.Current.CancellationToken;
         var data = CreateData(3);
@@ -409,8 +409,6 @@ public sealed class VagDecodedMediaDecoderTests
         using var playbackInput = new StrObservedStream(data);
         await using var playback = new VagDecodedMediaDecoder(playbackInput, leaveOpen: true, cancellationToken: token);
         var before = playbackInput.BytesRead;
-        var firstIdentity = await playback.GetAnalysisIdentityAsync(token);
-        Assert.Equal(before, playbackInput.BytesRead);
         using var independentInput = new MemoryStream(data, writable: false);
         await using var independent = new DecodedMediaSession(new VagDecodedMediaDecoder(independentInput, cancellationToken: token));
 
@@ -423,7 +421,6 @@ public sealed class VagDecodedMediaDecoderTests
         var sample = new float[1];
         Assert.Equal(0, (await playback.ReadAudioAsync(sample, token)).StartFrame);
         Assert.Equal(1 / 32768f, sample[0]);
-        Assert.Equal(firstIdentity, await playback.GetAnalysisIdentityAsync(token));
     }
 
     /// <summary>A source read error stays primary when constructor cleanup also fails, with the same owner retained for retry.</summary>

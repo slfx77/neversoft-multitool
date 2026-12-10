@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: 0BSD
 
-using System.Globalization;
 using NeversoftMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Core.Media;
@@ -117,9 +116,7 @@ internal sealed class PssMediaDecoderProvider : IMediaDecoderProvider
             retained = new OwnedMediaDecoder(video, inputs);
             var combined = new CombinedDecodedMediaDecoder(video, audio, waveOwner, preparation, source);
             retained = combined;
-            var recipe = string.Create(CultureInfo.InvariantCulture,
-                $"{PssPlaybackPolicy.EnginePcmCodec}|wav-sha256={wave.Sha256}|wav-bytes={wave.Length}|ads=1|rate={pcm.SampleRate}|channels={pcm.Channels}|interleave={audioMetadata.Interleave}|origin-ticks={first.Timestamp.Ticks}");
-            var decoder = new PssDecodedMediaDecoder(combined, first, recipe);
+            var decoder = new PssDecodedMediaDecoder(combined, first);
             retained = decoder;
             cancellationToken.ThrowIfCancellationRequested();
             retained = null;
