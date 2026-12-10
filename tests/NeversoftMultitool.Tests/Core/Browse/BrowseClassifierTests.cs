@@ -123,6 +123,46 @@ public sealed class BrowseClassifierTests
             WithTextureRule.Classify("THPS2.gba"));
     }
 
+    /// <summary>
+    ///     A Wii effects bank is a sound file whose name ends like a GameCube PAK; the Audio rule claims it, so Assets
+    ///     lists its sounds instead of failing to open an archive. A real PAK of the same folder stays an archive.
+    /// </summary>
+    [Fact]
+    public void WiiEffectsBankIsAudioFileWithArchiveName()
+    {
+        var classifier = new BrowseClassifier([FilesAudioFiles.NameRule]);
+        Assert.Equal(new BrowseClassification(BrowseNodeKind.File, BrowseMedia.Audio, true),
+            classifier.Classify("sounds/pak/z_Love_sfx.pak.ngc"));
+        Assert.Equal(BrowseNodeKind.Archive, classifier.Classify("pak/qb.pak.ngc").Kind);
+    }
+
+    /// <summary>
+    ///     Each retail language's Proving Ground Wii stream index is a sound file; the WAD beside it keeps its name.
+    /// </summary>
+    [Fact]
+    public void WiiStreamIndexIsAudioFile()
+    {
+        var classifier = new BrowseClassifier([FilesAudioFiles.NameRule]);
+        Assert.Equal(new BrowseClassification(BrowseNodeKind.File, BrowseMedia.Audio, false),
+            classifier.Classify("streams/streamsnef.hdp"));
+        Assert.Equal(BrowseMedia.None, classifier.Classify("streams/streamsned.hdp").Media);
+        Assert.Equal(BrowseNodeKind.Archive, classifier.Classify("streams/streamsn.wad").Kind);
+    }
+
+    /// <summary>
+    ///     The wave bank an N64 ROM's carve names is a sound file standing for the ROM's sounds; the ROM stays an
+    ///     archive and the carve's other raw audio stays a plain file.
+    /// </summary>
+    [Fact]
+    public void N64WaveBankIsAudioFileAndRomStaysArchive()
+    {
+        var classifier = new BrowseClassifier([FilesAudioFiles.NameRule]);
+        Assert.Equal(new BrowseClassification(BrowseNodeKind.File, BrowseMedia.Audio, false),
+            classifier.Classify("audio/000.wbk.n64"));
+        Assert.Equal(BrowseMedia.None, classifier.Classify("audio/001.bin").Media);
+        Assert.Equal(BrowseNodeKind.Archive, classifier.Classify("Tony Hawk's Pro Skater (USA).z64").Kind);
+    }
+
     /// <summary>Folders in the argument are ignored, with either separator.</summary>
     [Fact]
     public void OnlyTheLastSegmentIsClassified()

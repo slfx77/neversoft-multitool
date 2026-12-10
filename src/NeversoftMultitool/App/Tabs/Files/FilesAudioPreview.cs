@@ -112,7 +112,14 @@ internal sealed class FilesAudioPreview
     {
         if (!_rows.TryFind(node, out var parent, out var sample))
         {
-            parent = await AdmitAsync(node, tree, token);
+            var admission = await AdmitAsync(node, tree, token);
+            if (admission is { Sounds: not null })
+            {
+                ShowBank(node.Name, "DSP");
+                return;
+            }
+
+            parent = admission?.Entry;
             if (parent is null)
             {
                 return;
@@ -121,12 +128,19 @@ internal sealed class FilesAudioPreview
 
         if (sample is null && await IsBankAsync(parent!, token))
         {
-            ShowBank(parent!);
+            ShowBank(parent!.FileName, parent.AudioFormat);
             return;
         }
 
         if (_disposed || token.IsCancellationRequested)
         {
+            return;
+        }
+
+        if (sample is { IsPlayable: false })
+        {
+            ShowNames(sample);
+            ShowUnavailable(sample);
             return;
         }
 
@@ -205,7 +219,7 @@ internal sealed class FilesAudioPreview
     }
 
     /// <summary>Reads a file once under its lease; a refused file goes back to the Files preview.</summary>
-    private async Task<AudioFileEntry?> AdmitAsync(BrowseNode node, BrowseTree tree, CancellationToken token)
+    private async Task<FilesAudioRows.Admission?> AdmitAsync(BrowseNode node, BrowseTree tree, CancellationToken token)
     {
         if (AcquireLease(node, tree) is not { } lease)
         {
@@ -225,13 +239,13 @@ internal sealed class FilesAudioPreview
             }
         }
 
-        if (admission is { Entry: null } && !_disposed)
+        if (admission is { Entry: null, Sounds: null } && !_disposed)
         {
             Trace.TraceInformation("Not audio the Audio view listed ({0}): {1}", admission.Refusal, node.Path);
             _decline?.Invoke(node);
         }
 
-        return _disposed || token.IsCancellationRequested ? null : admission?.Entry;
+        return _disposed || token.IsCancellationRequested ? null : admission;
     }
 
     /// <summary>Whether a file holds several sounds; an XA's channels are counted on a worker the first time.</summary>
@@ -272,18 +286,20 @@ internal sealed class FilesAudioPreview
     }
 
     /// <summary>A bank's name and how to reach its sounds.</summary>
-    private void ShowBank(AudioFileEntry bank)
+    /// <param name="name">The bank's file name.</param>
+    /// <param name="format">The bank's format, or its sounds' format for a Wii bank.</param>
+    private void ShowBank(string name, string format)
     {
         _view.Loading.IsActive = false;
         _view.Icon.Visibility = Visibility.Visible;
-        LiveText.SetValue(_view.Name, TextBlock.TextProperty, bank.FileName);
-        if (bank.AudioFormat == "XA")
+        LiveText.SetValue(_view.Name, TextBlock.TextProperty, name);
+        if (format == "XA")
         {
             LiveText.Bind(_view.Info, TextBlock.TextProperty, "AudioPreview.XaInstructions");
         }
         else
         {
-            LiveText.Bind(_view.Info, TextBlock.TextProperty, "AudioPreview.BankInstructions", bank.AudioFormat);
+            LiveText.Bind(_view.Info, TextBlock.TextProperty, "AudioPreview.BankInstructions", format);
         }
     }
 
@@ -313,7 +329,21 @@ internal sealed class FilesAudioPreview
 
         var sample = (AudioSampleEntry)item;
         var culture = CultureInfo.InvariantCulture;
-        if (sample is { CueIndex: { } cue, CueSheet: { } sheet })
+        if (sample.N64Entry is { Id: var id })
+        {
+            var number = id.Index.ToString("D4", culture);
+            if (id.CueSource is { } cueSource)
+            {
+                LiveText.Bind(_view.Name, TextBlock.TextProperty, "AudioPreview.N64CueName", sample.ParentFileName,
+                    cueSource, number);
+            }
+            else
+            {
+                LiveText.Bind(_view.Name, TextBlock.TextProperty, "AudioPreview.N64EffectName",
+                    sample.ParentFileName, number);
+            }
+        }
+        else if (sample is { CueIndex: { } cue, CueSheet: { } sheet })
         {
             var cueText = cue.ToString("D3", culture);
             var index = sample.SampleIndex.ToString("D3", culture);
@@ -333,22 +363,44 @@ internal sealed class FilesAudioPreview
             LiveText.SetValue(_view.Name, TextBlock.TextProperty, $"{sample.ParentFileName} — {sample.IndexDisplay}");
         }
 
-        var channels = new ResourceArgument(sample.Channels switch
+        var channelKey = sample.Channels switch
         {
             > 1 => "AudioPreview.Stereo",
             1 => "AudioPreview.Mono",
             _ => "AudioPreview.ChannelsUnknown"
-        });
-        if (sample.SampleRate > 0)
+        };
+        var encoding = sample.Encoding;
+        var rate = sample.SampleRate;
+        var n64 = sample.N64Entry is not null;
+        // An N64 sound is a reference render, and says so under its format, as the Audio view wrote it.
+        LiveText.Bind(_view.Info, TextBlock.TextProperty, catalog =>
         {
-            LiveText.Bind(_view.Info, TextBlock.TextProperty, "AudioPreview.SampleMetadata", sample.Encoding,
-                sample.SampleRate, channels);
+            var channels = catalog.GetString(channelKey);
+            var information = rate > 0
+                ? catalog.Format("AudioPreview.SampleMetadata", encoding, rate, channels)
+                : catalog.Format("AudioPreview.SampleMetadataUnknownRate", encoding, channels);
+            return n64
+                ? catalog.Format("AudioPreview.FormatNotice", information, catalog.GetString("AudioPreview.N64Notice"))
+                : information;
+        });
+    }
+
+    /// <summary>An N64 reference the ROM cannot render alone: its reason shows and nothing plays.</summary>
+    /// <param name="sample">The selected reference.</param>
+    private void ShowUnavailable(AudioSampleEntry sample)
+    {
+        _view.Loading.IsActive = false;
+        _view.Icon.Visibility = Visibility.Visible;
+        if (sample.UnavailableReason is { } reason)
+        {
+            LiveText.Bind(_view.Error, TextBlock.TextProperty, "AudioPreview.UnavailableReferenceDiagnostic", reason);
         }
         else
         {
-            LiveText.Bind(_view.Info, TextBlock.TextProperty, "AudioPreview.SampleMetadataUnknownRate",
-                sample.Encoding, channels);
+            LiveText.Bind(_view.Error, TextBlock.TextProperty, "AudioPreview.UnavailableReference");
         }
+
+        _view.Error.Visibility = Visibility.Visible;
     }
 }
 

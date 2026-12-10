@@ -15,7 +15,7 @@ internal static class NintendoSfxAudioCommand
     {
         try
         {
-            using var bank = NintendoSfxBank.Open(input, token);
+            var bank = NintendoSfxBank.Open(input, token);
             var samples = Select(bank, selection);
             if (samples.Count == 0)
             {

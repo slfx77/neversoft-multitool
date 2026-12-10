@@ -11,7 +11,8 @@ namespace NeversoftMultitool.Core.Browse;
 ///     bytes are the standard format its name gives, read by Shared's header identification (no pixel is decoded),
 ///     and how many images a TIFF stores. Any identification failure (a Neversoft variant, a wrong magic, a truncated
 ///     header) means "not regular", so the file converts; a damaged file with a valid header is kept as it is, which is
-///     the right outcome for a copy.
+///     the right outcome for a copy. Convert audio asks it whether a .dat or unnamed file begins as a sound
+///     (<see cref="FilesAudioHeaders" />), which reads only the file's first bytes.
 /// </summary>
 /// <remarks>
 ///     <see cref="ReadAllAsync" /> holds the leases of the files <see cref="FilesExtractionRules.NeedsFacts" /> names
@@ -29,11 +30,31 @@ internal static class FilesFileProbe
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     /// <exception cref="OperationCanceledException">The token was canceled.</exception>
     /// <remarks>The input is read, never disposed; a TIFF is read whole, as its image chain may lie anywhere.</remarks>
-    internal static FilesFileFacts Read(Stream input, string name, CancellationToken token)
+    internal static FilesFileFacts Read(Stream input, string name, CancellationToken token) =>
+        Read(input, name, null, token);
+
+    /// <summary>Reads the facts of one file from its bytes, given its length for a stream that cannot tell it.</summary>
+    /// <param name="input">The file's bytes at their start; one that cannot seek is buffered in memory first.</param>
+    /// <param name="name">The file's name, whose extension says which format it should be.</param>
+    /// <param name="length">The file's length, used only for a .dat or unnamed file's stream that cannot seek.</param>
+    /// <param name="token">Stops the read.</param>
+    /// <returns>
+    ///     The facts; for a .dat or unnamed file only whether it begins as a sound; the default (not regular, no
+    ///     levels) for any other name that is no common format's.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    /// <exception cref="OperationCanceledException">The token was canceled.</exception>
+    /// <remarks>The input is read, never disposed; a TIFF is read whole, as its image chain may lie anywhere.</remarks>
+    internal static FilesFileFacts Read(Stream input, string name, long? length, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(name);
         token.ThrowIfCancellationRequested();
+        if (FilesAudioHeaders.IsCandidateName(name))
+        {
+            return new FilesFileFacts(false, 0, FilesAudioHeaders.Read(input, name, length, token));
+        }
+
         if (!FilesExtractionRules.IsCommonFormatName(name))
         {
             return default;
@@ -121,7 +142,7 @@ internal static class FilesFileProbe
             try
             {
                 using var input = FilesOriginalExport.OpenRead(node, tree, token);
-                return Read(input, node.Name, token);
+                return Read(input, node.Name, node.Size, token);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException
                                               or InvalidDataException or InvalidOperationException)

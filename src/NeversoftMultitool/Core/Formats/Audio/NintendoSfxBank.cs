@@ -10,17 +10,20 @@ using Slfx77.Multitool.Core.IO;
 namespace NeversoftMultitool.Core.Formats.Audio;
 
 /// <summary>Pairs a raw SFX bank with the exact script in the original extracted Nintendo game installation.</summary>
-/// <remarks>Sample sources borrow the retained bank handle through their enclosing source lifetime.</remarks>
-internal sealed class NintendoSfxBank : IDisposable
+/// <remarks>
+///     The bank keeps no file open: each sample read opens the bank for its own duration and refuses a bank whose
+///     length is no longer the one its samples were read against, so a listing can outlive no handle.
+/// </remarks>
+internal sealed class NintendoSfxBank
 {
     private const string Suffix = "_sfx.pak.ngc";
     private const int RetailDefaultRate = 22_050;
-    private readonly FileStream _payload;
+    private readonly long _length;
 
-    private NintendoSfxBank(FileStream payload, string path, string name, IReadOnlyList<NintendoSfxSample> samples,
+    private NintendoSfxBank(long length, string path, string name, IReadOnlyList<NintendoSfxSample> samples,
         IReadOnlyList<string?> protectedPaths)
     {
-        _payload = payload;
+        _length = length;
         BankPath = path;
         Name = name;
         Samples = samples;
@@ -52,36 +55,28 @@ internal sealed class NintendoSfxBank : IDisposable
         {
             throw new InvalidDataException("The sound bank has no authored base name.");
         }
-        var raw = File.OpenRead(path);
-        try
+        var length = new FileInfo(path).Length;
+        if (length == 0)
         {
-            if (raw.Length == 0)
-            {
-                return new(raw, path, bankName, [], [path, profile.Witness]);
-            }
+            return new(length, path, bankName, [], [path, profile.Witness]);
+        }
 
-            var central = bankName == "global" ||
-                          (profile.HasHeadzones && bankName.EndsWith("_headzone", StringComparison.Ordinal));
-            var zone = $"worlds/worldzones/{bankName}";
-            var relativePackage = central ? "pak/qb.pak.ngc" : $"{zone}/{bankName}{profile.ZoneSuffix}";
-            var dataPath = FileSystemAssetSource.FindRelativeFile(root.FullName, relativePackage)
-                ?? throw new InvalidDataException($"The sound bank's original metadata package '{relativePackage}' is missing.");
-            var script = $"{(central ? "scripts/game/sounds" : zone)}/{bankName}_sfx_dat_ngc.qb.ngc";
-            using var archive = ArchiveFileSystem.TryOpen(dataPath)
-                ?? throw new InvalidDataException($"The sound metadata package '{relativePackage}' cannot be opened.");
-            var entry = archive.FindByPath(script)
-                ?? throw new InvalidDataException($"The original sound script '{script}' is missing from the metadata package.");
-            using var metadata = archive.OpenRead(entry, token);
-            var qb = QbFile.Parse(metadata, script, token);
-            var samples = NintendoSfxBankMetadata.Read(qb, bankName, raw.Length, token);
-            return new(raw, path, bankName, samples,
-                [path, dataPath, PakArchive.FindCompanionData(dataPath), profile.Witness]);
-        }
-        catch
-        {
-            raw.Dispose();
-            throw;
-        }
+        var central = bankName == "global" ||
+                      (profile.HasHeadzones && bankName.EndsWith("_headzone", StringComparison.Ordinal));
+        var zone = $"worlds/worldzones/{bankName}";
+        var relativePackage = central ? "pak/qb.pak.ngc" : $"{zone}/{bankName}{profile.ZoneSuffix}";
+        var dataPath = FileSystemAssetSource.FindRelativeFile(root.FullName, relativePackage)
+            ?? throw new InvalidDataException($"The sound bank's original metadata package '{relativePackage}' is missing.");
+        var script = $"{(central ? "scripts/game/sounds" : zone)}/{bankName}_sfx_dat_ngc.qb.ngc";
+        using var archive = ArchiveFileSystem.TryOpen(dataPath)
+            ?? throw new InvalidDataException($"The sound metadata package '{relativePackage}' cannot be opened.");
+        var entry = archive.FindByPath(script)
+            ?? throw new InvalidDataException($"The original sound script '{script}' is missing from the metadata package.");
+        using var metadata = archive.OpenRead(entry, token);
+        var qb = QbFile.Parse(metadata, script, token);
+        var samples = NintendoSfxBankMetadata.Read(qb, bankName, length, token);
+        return new(length, path, bankName, samples,
+            [path, dataPath, PakArchive.FindCompanionData(dataPath), profile.Witness]);
     }
 
     internal AudioConvertResult Export(NintendoSfxSample sample, string stem, string outputDirectory, CancellationToken token)
@@ -95,14 +90,33 @@ internal sealed class NintendoSfxBank : IDisposable
 
     internal static int ResolveRate(NintendoSfxSample sample) => sample.Frequency ?? RetailDefaultRate;
 
+    /// <summary>Opens one sample's DSP stream, which owns the bank file it opened and closes it when disposed.</summary>
+    /// <param name="sample">A sample of this bank.</param>
+    /// <returns>The decoder header followed by the sample's bytes.</returns>
+    /// <exception cref="InvalidDataException">The bank's length changed after its samples were read.</exception>
+    /// <exception cref="IOException">The bank cannot be opened.</exception>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope",
+        Justification = "The returned stream owns the file it opened; a failure before that disposes the file.")]
     internal Stream OpenSample(NintendoSfxSample sample)
     {
         var header = sample.CreateDecoderHeader(ResolveRate(sample));
-        return new NintendoSfxSampleStream(
-            new ReadOnlyFileRangeStream(_payload.SafeFileHandle, sample.Offset, sample.EncodedLength), header);
-    }
+        var file = File.OpenRead(BankPath);
+        try
+        {
+            if (file.Length != _length)
+            {
+                throw new InvalidDataException("The sound bank changed after its samples were read.");
+            }
 
-    public void Dispose() => _payload.Dispose();
+            return new NintendoSfxSampleStream(new OwnedReadStream(
+                new ReadOnlyFileRangeStream(file.SafeFileHandle, sample.Offset, sample.EncodedLength), file), header);
+        }
+        catch
+        {
+            file.Dispose();
+            throw;
+        }
+    }
 
     private static (bool HasHeadzones, string ZoneSuffix, string Witness) GetProfile(string directory)
     {

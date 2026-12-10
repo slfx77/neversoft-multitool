@@ -11,7 +11,9 @@ namespace NeversoftMultitool;
 ///     Decides from its bytes whether a file with an audio name is audio, as the Audio view's scans decided it, and
 ///     makes the Audio view's row for it: format, notice and duration. A loose file passes the folder scan's checks (the
 ///     format probe of WAV, WMA, DS and other names), an archive entry the archive scan's (content probes for DEE, PMF,
-///     the PS3 and Xbox 360 suffixes and the mobile formats). A GBC cart with the THPS3 ROM is its wave bank.
+///     the PS3 and Xbox 360 suffixes and the mobile formats). A GBC cart with the THPS3 ROM is its wave bank. An
+///     unnamed file is a Wii DSP stream or a VAG or raw SPU-ADPCM stream, loose or in an archive, and a .dat in an
+///     archive is the mobile sound its bytes show, as the archive scan admitted it.
 /// </summary>
 /// <remarks>Run on a worker while the file's lease is held.</remarks>
 internal static class FilesAudioAdmission
@@ -40,6 +42,18 @@ internal static class FilesAudioAdmission
             var bank = GbcWaveAudioRows.TryCreate(source, relativePath, size, token);
             refusal = bank is null ? "Not the THPS3 Game Boy Color ROM." : null;
             return bank;
+        }
+
+        if (Path.GetExtension(fileName).Length == 0)
+        {
+            var unnamed = AdmitUnnamed(source, token);
+            if (unnamed is null)
+            {
+                refusal = "Neither a Wii DSP stream nor a VAG or raw SPU-ADPCM stream.";
+                return null;
+            }
+
+            return CreateRow(fileName, relativePath, size, source, unnamed, cueSheets, token);
         }
 
         var candidate = source is FileSystemAssetSource { FileSystemPath: { } path }
@@ -137,6 +151,11 @@ internal static class FilesAudioAdmission
                 return GbaGaxCatalog.IsSupported(input, token) ? new Candidate() : null;
             }
 
+            if (extension.Equals(".dat", StringComparison.OrdinalIgnoreCase))
+            {
+                return AdmitMobileDat(fileName, source, token);
+            }
+
             MobileAudioFormatSupport.Info? mobile = null;
             var probeData = needsContentProbe
                 ? MobileAudioFormatSupport.ReadContentProbeData(source, out _, out mobile, token)
@@ -172,10 +191,83 @@ internal static class FilesAudioAdmission
         }
     }
 
+    /// <summary>
+    ///     The archive scan's checks for a .dat entry, a mobile sound only when its bytes say so: AMR, Ogg or MP3 must
+    ///     give their metadata, a KVAG must fit the 64 MiB mobile limit, and any other sound is the mobile probe's.
+    /// </summary>
+    private static Candidate? AdmitMobileDat(string fileName, AssetSource source, CancellationToken token)
+    {
+        var probeData = MobileAudioFormatSupport.ReadContentProbeData(source, out _, out var mobile, token);
+        if (mobile is not null)
+        {
+            return new Candidate
+            {
+                StandardPrepared = true,
+                Duration = mobile.DurationSeconds,
+                StreamedMobileFormat = mobile.Format,
+                Mobile = mobile
+            };
+        }
+
+        if (MobileAudioFormatSupport.StreamedContentFormat(probeData) is not null)
+        {
+            return null;
+        }
+
+        if (KvagAudio.HasMagic(probeData))
+        {
+            return KvagAudio.ProbeSource(source, token) is { } kvag && kvag.EncodedBytes + 14L <= 64 * 1024 * 1024
+                ? new Candidate()
+                : null;
+        }
+
+        return AudioConverterTabOperations.IsAudioFile(fileName, probeData, token) ? new Candidate() : null;
+    }
+
+    /// <summary>
+    ///     The Audio view's checks for an unnamed file, loose or in an archive: a Wii DSP stream, else a VAG, KVAG or
+    ///     raw SPU-ADPCM stream, read whole as the folder scan read it.
+    /// </summary>
+    private static Candidate? AdmitUnnamed(AssetSource source, CancellationToken token)
+    {
+        try
+        {
+            // As in the Audio view's scan, a header whose sample count reads "FSB3" is an FMOD bank, not a DSP stream.
+            if (WiiDspAudio.ProbeSource(source, token) is { } dsp &&
+                AudioConverterTabOperations.CanUseDspScanMetadata(dsp))
+            {
+                return new Candidate { Dsp = dsp, StandardPrepared = true, Duration = dsp.DurationSeconds };
+            }
+
+            return VagDecoder.ProbeHeaderlessSource(source, token) is not null ? new Candidate() : null;
+        }
+        catch (Exception error) when ((error is IOException or UnauthorizedAccessException) &&
+                                      AudioSourceInput.GetRetirement(error) is null)
+        {
+            token.ThrowIfCancellationRequested();
+            return null;
+        }
+    }
+
     /// <summary>The Audio view's row: its format, notice and duration from the admission and the format's probes.</summary>
     private static AudioFileEntry CreateRow(string fileName, string relativePath, long size, AssetSource source,
         Candidate candidate, IReadOnlyList<AudioCueSheetBinding> cueSheets, CancellationToken token)
     {
+        if (candidate.Dsp is not null)
+        {
+            return new AudioFileEntry
+            {
+                FileName = fileName,
+                AudioFormat = "DSP",
+                Source = source,
+                RelativePath = relativePath,
+                Size = size,
+                StandardMetadataPrepared = true,
+                DurationSeconds = candidate.Duration,
+                CueSheets = cueSheets
+            };
+        }
+
         var extension = Path.GetExtension(fileName).ToLowerInvariant();
         var lateMetadata = candidate.LatePlatform;
         var isLatePlatform = lateMetadata is not null;
@@ -256,5 +348,8 @@ internal static class FilesAudioAdmission
 
         /// <summary>That probe's metadata, or null for malformed content.</summary>
         internal MobileAudioFormatSupport.Info? Mobile { get; init; }
+
+        /// <summary>The Wii DSP stream an unnamed file is.</summary>
+        internal WiiDspAudioProbeResult? Dsp { get; init; }
     }
 }

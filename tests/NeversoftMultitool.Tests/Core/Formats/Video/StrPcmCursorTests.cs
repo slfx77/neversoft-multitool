@@ -295,7 +295,9 @@ public sealed class StrPcmCursorTests
     /// sectors switching between mono and stereo at the first sector's rate, and a last sector of a higher channel at
     /// the other rate, which is not played.</summary>
     /// <param name="coding">The first sector's coding.</param>
-    /// <returns>Three video sectors interleaved with three valid XA sectors of channel 2, then one of channel 7.</returns>
+    /// <returns>
+    ///     Three video sectors interleaved with three valid XA sectors of channel 2, then one of channel 7.
+    /// </returns>
     private static byte[] HistoryVideo(byte coding = 0x01)
     {
         var laterCoding = (byte)(coding ^ 0x01);

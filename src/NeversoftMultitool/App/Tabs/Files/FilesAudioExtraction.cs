@@ -271,7 +271,7 @@ internal sealed class FilesAudioExtraction : IAsyncDisposable
 
         using var cts = new CancellationTokenSource();
         var token = cts.Token;
-        var total = export.Files.Count;
+        var total = export.Count;
         var workerStarted = false;
         var processed = 0;
         var written = 0;
@@ -319,12 +319,12 @@ internal sealed class FilesAudioExtraction : IAsyncDisposable
 
                 var batch = export.CreateBatch(captureInputFailure);
                 var request = new SequentialOperationRequest<AudioConverterTabConversionInput, AudioConvertResult>(
-                    export.Files.Select((_, index) =>
+                    Enumerable.Range(0, export.Count).Select(index =>
                         new AudioConverterTabConversionInput(batch, index, static () => { })),
                     completed: item =>
                     {
                         var done = Interlocked.Increment(ref processed);
-                        var path = export.Files[item.Input.Index].Path; // the file's tree path
+                        var path = export.PathOf(item.Input.Index); // the file's tree path, or its sound's
                         if (item.Result is { Success: true, Skipped: false })
                         {
                             Interlocked.Increment(ref written);
