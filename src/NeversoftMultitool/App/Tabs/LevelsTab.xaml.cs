@@ -20,6 +20,7 @@ using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
+using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mobile;
 using NeversoftMultitool.Core.Rendering;
 using NeversoftMultitool.Core.Rendering.Level2d;
@@ -99,6 +100,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     private Level2DLayer _level2DLayer = Level2DLayer.Art;
     private bool _disposed;
+    private bool _preferredCompactInspector;
     private Task? _disposeTask;
     private Exception? _scanDisposalFailure;
     private Exception? _previewDisposalFailure;
@@ -928,6 +930,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     private void UpdateDisplaySettingsVisibility(MeshFileEntry? entry)
     {
+        UpdateSourceHeader(entry);
         WorldzoneViewportSettingsSection.Visibility = entry?.IsPakWorldzone == true
             ? Visibility.Visible
             : Visibility.Collapsed;
@@ -939,6 +942,56 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             entry?.HasSupportedCollisionOverlayCompanion == true
                 ? Visibility.Visible
                 : Visibility.Collapsed;
+    }
+
+    private void UpdateSourceHeader(MeshFileEntry? entry)
+    {
+        var title = entry?.ThpsPsxLevel?.SourceExecutable switch
+        {
+            ThpsPsxLevelCatalog.Thps1ExecutableName => "Levels.Source.Thps1",
+            ThpsPsxLevelCatalog.Thps2ExecutableName => "Levels.Source.Thps2",
+            ThpsPsxLevelCatalog.Thps3ExecutableName => "Levels.Source.Thps3",
+            ThpsPsxLevelCatalog.Thps4ExecutableName => "Levels.Source.Thps4",
+            _ => null
+        };
+        MapSourceHeader.Visibility = title is null ? Visibility.Collapsed : Visibility.Visible;
+        if (title is not null)
+        {
+            _localization?.Bind(MapSourceGame, TextBlock.TextProperty, title);
+        }
+
+        PreferInspectorAtCompactWidth(LevelsWorkspace.ActualWidth, entry);
+    }
+
+    private void LevelsWorkspace_SizeChanged(object sender, SizeChangedEventArgs args)
+    {
+        if (_localization is not null && !_disposed)
+        {
+            PreferInspectorAtCompactWidth(args.NewSize.Width, _browser.SelectedEntry);
+        }
+    }
+
+    private void PreferInspectorAtCompactWidth(double width, MeshFileEntry? entry)
+    {
+        // The existing workspace retains both side panels and their user-operated collapse commands.
+        // At a compact width, first give an opened map's preview and inspector room together.
+        const double splitterWidth = 16;
+        var expanded = LevelsWorkspace.BrowserMinimumWidth + LevelsWorkspace.PreviewMinimumWidth +
+                       LevelsWorkspace.InspectorMinimumWidth + splitterWidth;
+        if (width <= 0 || width >= expanded)
+        {
+            _preferredCompactInspector = false;
+            return;
+        }
+
+        if (_preferredCompactInspector || entry is null)
+        {
+            return;
+        }
+
+        _preferredCompactInspector = true;
+        LevelsWorkspace.BrowserPanel.SetCollapsed(true);
+        LevelsWorkspace.InspectorPanel.SetCollapsed(false);
     }
 
     private WorldzoneTimeOfDay GetSelectedPreviewWorldzoneTimeOfDay()

@@ -3,6 +3,8 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Browse;
+using NeversoftMultitool.Core.Formats;
+using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Documents;
@@ -119,6 +121,38 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
 
     /// <summary>The 3D preview, its tab and its page; MainWindow gives it the window's graphics and retires them through it.</summary>
     internal FilesViewer Viewer => _viewer;
+
+    /// <summary>Shows the exact file referenced by a record of this source.</summary>
+    internal async Task<bool> ShowRecordAssetAsync(BrowserSnapshot snapshot, AssetReference target)
+    {
+        if (_disposed || _tree is not { } tree || !ReferenceEquals(tree.Snapshot, snapshot) ||
+            tree.Find(target.Path) is not { Parent: { } parent } node)
+        {
+            return false;
+        }
+
+        var reference = node.Origin switch
+        {
+            SourceEntryOrigin loose => loose.Reference,
+            ArchiveEntryOrigin archived when snapshot.Source is ExploreArchiveSource archive &&
+                                             ReferenceEquals(archive.BorrowFileSystem(), archived.FileSystem) =>
+                RootArchiveReference(archive, archived),
+            _ => null
+        };
+        if (reference != target)
+        {
+            return false;
+        }
+
+        await _treeColumn.FocusFileAsync(parent, node);
+        return ReferenceEquals(_tree, tree);
+    }
+
+    private static AssetReference RootArchiveReference(ExploreArchiveSource source, ArchiveEntryOrigin node)
+    {
+        var index = source.BorrowEntryIndex(node.FileSystem);
+        return index.GetReference(index.GetOrdinal(node.Entry));
+    }
 
     /// <summary>The video player surface; MainWindow gives it the window's codecs.</summary>
     internal FilesVideoSurface Video => FilesVideo;

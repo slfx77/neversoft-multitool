@@ -36,6 +36,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
     private bool _archive;
     private bool _disposed;
     private Task? _disposeTask;
+    private Task _routeLoad = Task.CompletedTask;
 
     /// <summary>Reparents native views before the window loads so preview controls retain their lifetime.</summary>
     /// <param name="window">The owner of the localization and native window services.</param>
@@ -316,6 +317,34 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
         _window.SelectTab(tag);
     }
 
+    /// <summary>Opens a concrete record resource in its original Assets listing.</summary>
+    internal async Task OpenRecordAssetAsync(BrowserSnapshot snapshot, AssetReference target)
+    {
+        if (_disposed || _window.IsWindowClosing || _sourceActions.IsBusy || !ReferenceEquals(_session.Current, snapshot))
+        {
+            return;
+        }
+
+        try
+        {
+            _window.SelectTab("Files");
+            await _routeLoad;
+            if (!_disposed && ReferenceEquals(_session.Current, snapshot) && Shell.SelectedPresentation?.PaneId == "Files" &&
+                _views["Files"].Content is FilesTab files && !await files.ShowRecordAssetAsync(snapshot, target))
+            {
+                _window.SetLocalizedStatus("GameData.ResourceUnavailable", target.Path);
+            }
+        }
+        catch (OperationCanceledException) when (snapshot.CancellationToken.IsCancellationRequested)
+        {
+            // The link belonged to the source that just closed.
+        }
+        catch (Exception error)
+        {
+            ReportSourceFailure(error);
+        }
+    }
+
     /// <summary>Selects the shared view corresponding to an existing cross-tab navigation identifier.</summary>
     public bool Select(string tag)
     {
@@ -436,7 +465,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
     /// <summary>Loads the selected registered route while retaining all pane instances and source ownership.</summary>
     /// <param name="sender">The existing shared navigation owner.</param>
     /// <param name="args">The route-selection notification, independent of global host activation.</param>
-    private void OnNavigationChanged(object? sender, EventArgs args) => _ = LoadSelectedAssetAsync();
+    private void OnNavigationChanged(object? sender, EventArgs args) => _routeLoad = LoadSelectedAssetAsync();
 
     /// <summary>Owns navigation's complete scan and scoped failure callback alongside source actions.</summary>
     /// <returns>A task completed after the admitted scan and reporting, or immediately when busy or retiring.</returns>
