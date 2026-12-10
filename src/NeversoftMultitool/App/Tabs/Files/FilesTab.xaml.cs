@@ -75,7 +75,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         _activation = new FilesActivation(_navigation, _browser, _preview, _reports, () => _tree,
             node => ReferenceEquals(_focused, node));
         _treeColumn = new FilesTreeColumn(FilesTree, _navigation, _browser, _activation, ShowLevelPreviewAsync,
-            FilesTreeExpandAll, FilesTreeCollapseAll);
+            FilesTreeExpandAll, FilesTreeCollapseAll, new FilesMemberCounts(_textureRows));
         FilesExtraction.Configure(_textureRows, _bitmapRows, _audioRows, _checks, _treeColumn.Refresh);
         FilesThumbnailCache.Failed += static (_, error) =>
             System.Diagnostics.Trace.TraceError("Files thumbnail cache could not be cleared: {0}", error);
@@ -309,6 +309,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         _treeColumn.Unbind();
         _checks.Detach();
         var cleanup = new FilesCleanup();
+        await cleanup.RunAsync(_treeColumn.WaitForMemberCountsAsync);
         // A running export keeps its leases, so the tree retires after it.
         await cleanup.RunAsync(FilesExtraction.ResetAsync);
         cleanup.Run(_browser.Clear);
@@ -380,6 +381,10 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         {
             _navigation.CancelOpen();
             _treeColumn.CancelOpenings();
+        }
+        else
+        {
+            _treeColumn.CountCurrentLevel();
         }
     }
 
