@@ -23,4 +23,5 @@
 		<Compile Include="..\..\src\NeversoftMultitool\App\Tabs\MeshPreviewDecline.cs" Link="App\MeshPreviewDecline.cs" />
 		<ProjectReference Include="..\..\src\NeversoftMultitool\NeversoftMultitool.csproj" />
 	</ItemGroup>
+  <Import Project="../../shared/Multitool.Shared/build/Multitool.ShaderPack.targets" />
 </Project>
