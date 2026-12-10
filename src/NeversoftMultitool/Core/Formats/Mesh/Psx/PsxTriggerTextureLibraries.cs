@@ -41,12 +41,30 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
 ///         triggers that also own the source being converted come first, so a
 ///         bank converted with its level takes that level's library first.
 ///     </para>
+///     <para>
+///         A bank no boot script names is selected by a later node: a restart,
+///         whose commands <c>Trig_ExecuteRestart</c> runs once the boot script
+///         is done, or a node the player reaches. Its libraries are the files
+///         loaded when that node spools the bank: with a single boot script,
+///         the ones the boot script left loaded, then the ones the node loads
+///         before the bank, less any the node spools out (<c>0x7F</c>) first.
+///         Apocalypse's warehouse boots with <c>INT_LIB</c> and <c>WH_LIB</c>;
+///         its restart <c>Re_WH_Start</c> then spools <c>WH_Obj</c>, and the
+///         interior's nodes spool out <c>WH_LIB</c> and spool in
+///         <c>INT2_LIB</c> and <c>INT3_LIB</c> ahead of <c>INT_Obj</c>. With two
+///         boot scripts the player count decides which ran, so only the node's
+///         own files count.
+///     </para>
+///     <para>
+///         An extracted late-PS1 tree names a file the HED dictionary did not
+///         know by its hash (<see cref="PsxHedNameAlias" />): THPS3's
+///         two-player bank <c>aaair2o</c> and library <c>aaair2l</c> are
+///         <c>98CAEB0D.dat</c> and <c>E4287272.dat</c>. A region and a library
+///         are found under that name when their own is absent.
+///     </para>
 /// </summary>
 internal static class PsxTriggerTextureLibraries
 {
-    private const int SpoolInOpcode = 0x7E;
-    private const int SpoolEnvironmentOpcode = 0x80;
-    private const int SetObjectFileOpcode = 0x8E;
     private const string TriggerSuffix = "_t.trg";
     private const string RegionExtension = ".psx";
     private const int LibraryHeaderLength = 16;
@@ -58,9 +76,10 @@ internal static class PsxTriggerTextureLibraries
         ConcurrentDictionary<string, Lazy<IReadOnlyList<TriggerSpools>>>> ArchiveIndexes = new();
 
     /// <summary>
-    ///     Returns the companion names (<c>NAME.psx</c>) of the texture libraries
-    ///     the owning triggers load ahead of <paramref name="fileName" />, first
-    ///     loaded first, or an empty list when no trigger owns the region.
+    ///     Returns the companion names (<c>NAME.psx</c>, or a library's hash
+    ///     alias) of the texture libraries the owning triggers load ahead of
+    ///     <paramref name="fileName" />, first loaded first, or an empty list
+    ///     when no trigger owns the region.
     /// </summary>
     /// <param name="source">The source whose folder holds the region and its triggers.</param>
     /// <param name="fileName">The model region being textured (the source itself or a companion of it).</param>
@@ -73,8 +92,10 @@ internal static class PsxTriggerTextureLibraries
         }
 
         var context = Path.GetFileNameWithoutExtension(source.EntryName);
+        var triggers = LoadTriggers(source, region, context);
+        region = RegionNamed(triggers, region, Path.GetFileName(fileName));
         var preferContext = context.Length > 0 && !context.Equals(region, StringComparison.OrdinalIgnoreCase);
-        var owners = LoadTriggers(source, region, context)
+        var owners = triggers
             .Where(trigger => trigger.SpooledBefore.ContainsKey(region))
             .OrderBy(trigger => preferContext && trigger.SpooledBefore.ContainsKey(context) ? 0 : 1)
             .ToList();
@@ -89,8 +110,7 @@ internal static class PsxTriggerTextureLibraries
         {
             foreach (var spooled in owner.SpooledBefore[region])
             {
-                var libraryName = spooled + RegionExtension;
-                if (seen.Add(libraryName) && IsTextureLibrary(source, libraryName))
+                if (seen.Add(spooled) && ResolveLibrary(source, spooled + RegionExtension) is { } libraryName)
                 {
                     libraries.Add(libraryName);
                 }
@@ -98,6 +118,44 @@ internal static class PsxTriggerTextureLibraries
         }
 
         return libraries;
+    }
+
+    /// <summary>
+    ///     The region a trigger names for the file: its own name, or the region whose hash alias the file is.
+    /// </summary>
+    /// <param name="triggers">The folder's triggers.</param>
+    /// <param name="region">The file's name without its extension.</param>
+    /// <param name="fileName">The file's name.</param>
+    private static string RegionNamed(IReadOnlyList<TriggerSpools> triggers, string region, string fileName)
+    {
+        if (!Path.GetExtension(fileName).Equals(".dat", StringComparison.OrdinalIgnoreCase)
+            || triggers.Any(trigger => trigger.SpooledBefore.ContainsKey(region)))
+        {
+            return region;
+        }
+
+        return triggers
+            .SelectMany(static trigger => trigger.SpooledBefore.Keys)
+            .FirstOrDefault(owned => PsxHedNameAlias.For(owned + RegionExtension)
+                .Equals(fileName, StringComparison.OrdinalIgnoreCase)) ?? region;
+    }
+
+    /// <summary>The name a library is found under: its own, or its hash alias when no file has its own name.</summary>
+    /// <param name="source">The source whose folder holds the library.</param>
+    /// <param name="libraryName">The library's name as the trigger spells it.</param>
+    /// <returns>The companion name to read, or null when the file is not a texture library.</returns>
+    private static string? ResolveLibrary(AssetSource source, string libraryName)
+    {
+        switch (IsTextureLibrary(source, libraryName))
+        {
+            case true:
+                return libraryName;
+            case false:
+                return null;
+        }
+
+        var alias = PsxHedNameAlias.For(libraryName);
+        return IsTextureLibrary(source, alias) == true ? alias : null;
     }
 
     /// <summary>
@@ -134,7 +192,7 @@ internal static class PsxTriggerTextureLibraries
             var trigger = PsxLevelObjectPlacementResolver.TryLoadTriggerCompanion(source, levelStem);
             if (trigger != null)
             {
-                triggers.Add(ReadSpools(trigger, levelStem + TriggerSuffix));
+                triggers.Add(new TriggerSpools(levelStem + TriggerSuffix, PsxTriggerSpoolWalk.ReadSpools(trigger)));
             }
         }
 
@@ -250,7 +308,7 @@ internal static class PsxTriggerTextureLibraries
             {
                 using var stream = new MemoryStream(read(), false);
                 using var reader = new BinaryReader(stream);
-                result.Add(ReadSpools(TrgFile.Parse(reader, name), name));
+                result.Add(new TriggerSpools(name, PsxTriggerSpoolWalk.ReadSpools(TrgFile.Parse(reader, name))));
             }
             catch (Exception ex)
             {
@@ -264,91 +322,22 @@ internal static class PsxTriggerTextureLibraries
     }
 
     /// <summary>
-    ///     Walks the one-player boot script, then the two-player one when the
-    ///     file has its own, and records for every region a script names
-    ///     through <c>0x80</c>/<c>0x8E</c> the <c>0x7E</c> files loaded before
-    ///     that region is loaded (or before it is named, when the script never
-    ///     loads it).
-    /// </summary>
-    private static TriggerSpools ReadSpools(TrgFile trigger, string triggerName)
-    {
-        var onePlayer = PsxTrgBootScript.SelectBootNodes(trigger, false);
-        var twoPlayer = PsxTrgBootScript.SelectBootNodes(trigger, true);
-        var scripts = twoPlayer.SequenceEqual(onePlayer)
-            ? new[] { onePlayer }
-            : new[] { onePlayer, twoPlayer };
-
-        var spooledBefore = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-        foreach (var script in scripts)
-        {
-            var commands = script
-                .Where(static node => node.Commands != null)
-                .SelectMany(static node => node.Commands!)
-                .ToList();
-            var ownedRegions = commands
-                .Where(static command => command.Opcode is SpoolEnvironmentOpcode or SetObjectFileOpcode)
-                .Select(CommandFileName)
-                .OfType<string>()
-                .Distinct(StringComparer.OrdinalIgnoreCase);
-            foreach (var owned in ownedRegions)
-            {
-                var stop = commands.FindIndex(command =>
-                    command.Opcode is SpoolInOpcode or SpoolEnvironmentOpcode
-                    && owned.Equals(CommandFileName(command), StringComparison.OrdinalIgnoreCase));
-                if (stop < 0)
-                {
-                    stop = commands.FindIndex(command =>
-                        command.Opcode == SetObjectFileOpcode
-                        && owned.Equals(CommandFileName(command), StringComparison.OrdinalIgnoreCase));
-                }
-
-                if (!spooledBefore.TryGetValue(owned, out var names))
-                {
-                    names = [];
-                    spooledBefore[owned] = names;
-                }
-
-                foreach (var command in commands.Take(stop))
-                {
-                    if (command.Opcode == SpoolInOpcode
-                        && CommandFileName(command) is { } name
-                        && !name.Equals(owned, StringComparison.OrdinalIgnoreCase)
-                        && !names.Contains(name, StringComparer.OrdinalIgnoreCase))
-                    {
-                        names.Add(name);
-                    }
-                }
-            }
-        }
-
-        return new TriggerSpools(
-            triggerName,
-            spooledBefore.ToDictionary(
-                static pair => pair.Key,
-                static pair => (IReadOnlyList<string>)pair.Value.ToArray(),
-                StringComparer.OrdinalIgnoreCase));
-    }
-
-    private static string? CommandFileName(TrgCommand command)
-    {
-        return command.Args is [string { Length: > 0 } name, ..] ? name : null;
-    }
-
-    /// <summary>
     ///     A library holds textures and nothing else: its header has zero
     ///     objects and zero models. Only the 16-byte header is read.
     /// </summary>
-    private static bool IsTextureLibrary(AssetSource source, string libraryName)
+    /// <returns>Whether the file is a library, or null when the source holds no file of that name.</returns>
+    private static bool? IsTextureLibrary(AssetSource source, string libraryName)
     {
         try
         {
             var header = source.TryReadCompanionPrefix(libraryName, LibraryHeaderLength);
-            if (header == null || header.Length < LibraryHeaderLength)
+            if (header == null)
             {
-                return false;
+                return null;
             }
 
-            return PsxLibrary.IsValidMagic(header[..4])
+            return header.Length >= LibraryHeaderLength
+                   && PsxLibrary.IsValidMagic(header[..4])
                    && BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(8)) == 0
                    && BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(12)) == 0;
         }

@@ -67,14 +67,15 @@ internal static class PsxSplineAppendageWriter
         var clawMesh = resolved.File.Meshes[resolved.MeshIndex];
         bool? clawDynamicLighting = resolved.File.Version == 6 ? clawMesh.UsesDynamicLighting : null;
         var buckets = new Dictionary<int, (List<ModelVertex> Vertices, List<int> Indices, List<ModelBoneInfluences> Influences)>();
+        var clawTextures = new PsxFaceTextureBinding(resolved.TextureProvider);
         for (var tentacle = 0; tentacle < PsxSplineAppendageRig.Tentacles; tentacle++)
         {
             var bone = built.Rig.ClawBone(tentacle);
             var placement = Placement(bone, built.Rest[bone - built.Rig.FirstBone]);
             foreach (var face in clawMesh.Faces)
             {
-                var (materialIndex, texDims) = PsxSkinnedGeometryWriter.ResolvePsxFaceMaterial(document, face,
-                    resolved.TextureProvider, faces.TextureDims, faces.MaterialCache, faces.UntexturedMaterial);
+                var (materialIndex, texDims, bindsTexture) = PsxSkinnedGeometryWriter.ResolvePsxFaceMaterial(document,
+                    face, clawTextures, faces.TextureDims, faces.MaterialCache, faces.UntexturedMaterial);
                 if (!buckets.TryGetValue(materialIndex, out var bucket))
                 {
                     bucket = (new List<ModelVertex>(), new List<int>(), new List<ModelBoneInfluences>());
@@ -83,7 +84,7 @@ internal static class PsxSplineAppendageWriter
 
                 PsxSkinnedGeometryWriter.AddPsxSkinnedFace(faces.EngineLight, faces.WibbleSineGate, bucket.Vertices,
                     bucket.Indices, bucket.Influences, resolved.File, resolved.ObjectIndex, resolved.MeshIndex,
-                    clawMesh, face, texDims, clawDynamicLighting, placement);
+                    clawMesh, face, bindsTexture, texDims, clawDynamicLighting, placement);
             }
         }
 
@@ -104,7 +105,7 @@ internal static class PsxSplineAppendageWriter
     /// <param name="materialCache">The character's materials.</param>
     internal static void AppendTail(ModelDocument document, ModelMesh mesh, int skeletonIndex, Built built,
         MeshChecksumTextureResolver? textureProvider, Dictionary<uint, (int Width, int Height)> textureDims,
-        Dictionary<(uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate), int> materialCache)
+        Dictionary<PsxMaterialKey, int> materialCache)
     {
         var material = PsxGeometryHelpers.GetOrCreatePsxMaterial(document, PsxScorpionTailBuilder.TextureHash,
             false, false, 0, textureProvider, textureDims, materialCache);
@@ -154,7 +155,7 @@ internal static class PsxSplineAppendageWriter
     /// <param name="WibbleSineGate">The build's wibble gate, or null.</param>
     internal sealed record FaceSink(
         Dictionary<uint, (int Width, int Height)> TextureDims,
-        Dictionary<(uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate), int> MaterialCache,
+        Dictionary<PsxMaterialKey, int> MaterialCache,
         int UntexturedMaterial,
         PsxEngineLight? EngineLight,
         int? WibbleSineGate);

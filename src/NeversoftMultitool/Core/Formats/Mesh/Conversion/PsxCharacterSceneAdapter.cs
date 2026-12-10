@@ -67,7 +67,7 @@ internal static class PsxCharacterSceneAdapter
             document.Nodes.Count != 1 || document.Nodes[0].MeshIndex != 0 || document.Meshes.Count != 1 ||
             document.Meshes[0].Primitives.Count == 0)
         {
-            reason = "A PlayStation character needs its parts on one skeleton and one mesh bound to it.";
+            reason = StructureReason(document);
             return false;
         }
         if (document.PerspectiveCameras.Count != 0 || document.NativeMetadata.Count != 0 ||
@@ -83,6 +83,96 @@ internal static class PsxCharacterSceneAdapter
         }
         return TryBuildScene(document, native, identity, copyClips: document.Animations.Count == 1, clockRuns: false,
             DrawsUnlit(native, fileName), out scene, out _, out reason, token);
+    }
+
+    /// <summary>
+    ///     Why a character document lacks the one skeleton and one bound mesh the inspection routes draw.
+    /// </summary>
+    /// <param name="document">The parser's output for one character file.</param>
+    /// <returns>
+    ///     The invisible-figure reason when the file's every face record is one the game skips; otherwise the reason
+    ///     that the parts are not on one skeleton with one mesh bound to it.
+    /// </returns>
+    internal static string StructureReason(ModelDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return document.NativeSource is PsxNativeSource { File: { Version: 3 or 4 } file } && DrawsNoFace(file)
+            ? "Every face of this figure is stored invisible (bit 0x80 without 0x40), so the game draws none of it " +
+              "unless the object that owns it forces its faces visible."
+            : "A PlayStation character needs its parts on one skeleton and one mesh bound to it.";
+    }
+
+    /// <summary>
+    ///     Whether the file has face records and every one of them is invisible after the loader's rewrite.
+    /// </summary>
+    /// <param name="file">The parsed file.</param>
+    /// <returns>True when ProcessPolys would skip every face of every mesh, lower levels of detail included.</returns>
+    /// <remarks>
+    ///     Reads the raw face records where the reader kept them, as <see cref="HasALitFace" /> does; a face is
+    ///     invisible when both draw bits are clear after the rewrite (<see cref="PsxFaceFlags.IsInvisible" />).
+    /// </remarks>
+    internal static bool DrawsNoFace(PsxMeshFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        var records = 0;
+        foreach (var mesh in file.Meshes)
+        {
+            if (mesh.FaceReadInfos.Count > 0)
+            {
+                if (mesh.FaceReadInfos.Any(static face => !PsxFaceFlags.IsInvisible(face.Flags)))
+                {
+                    return false;
+                }
+                records += mesh.FaceReadInfos.Count;
+            }
+            else
+            {
+                if (mesh.Faces.Count != 0)
+                {
+                    return false;
+                }
+                records += mesh.InvisibleFaces.Count;
+            }
+        }
+        return records > 0;
+    }
+
+    /// <summary>
+    ///     Whether a face the mesh draws uses a stitch reference whose source vertex the file does not hold.
+    /// </summary>
+    /// <param name="file">The parsed file, with its map of stitch sources.</param>
+    /// <param name="mesh">One mesh of the file.</param>
+    /// <returns>True when some drawn corner would need the missing source's position.</returns>
+    /// <remarks>
+    ///     A vertex reaches the screen only through a face that names it. Apocalypse's vertex loop (0x80080EF4)
+    ///     transforms every vertex of a part; a stitch reference (0x800810B8) copies the transformed slot its index
+    ///     names and ANDs that slot's outcode into the part's. A reference no face uses therefore draws nothing: its
+    ///     stale slot can only clear outcode bits, so at most it keeps a part off screen from being culled whole, and
+    ///     a picture of the figure in view is unchanged. Croc's mesh 9 holds one such reference. The other games'
+    ///     stitch paths, such as THPS2's skater patching, were not read for the outcode.
+    /// </remarks>
+    internal static bool DrawsAnUnresolvedStitch(PsxMeshFile file, PsxMesh mesh)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(mesh);
+        if (mesh.StitchFailureCount == 0)
+        {
+            return false;
+        }
+        foreach (var face in mesh.Faces)
+        {
+            for (var slot = 0; slot < (face.IsQuad ? 4 : 3); slot++)
+            {
+                // The reader keeps no face with a corner past the vertex list.
+                var index = (int)PsxGeometryHelpers.GetPsxFaceVertexIndex(face, slot);
+                if (mesh.Vertices[index].AttachmentTargetIndex is { } target &&
+                    !file.AttachmentVertexMap.ContainsKey(target))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /// <summary>Builds the lit scene for an already checked character document.</summary>
@@ -178,7 +268,8 @@ internal static class PsxCharacterSceneAdapter
                 continue;
             }
             var mesh = native.File.Meshes[meshIndex];
-            if (mesh.StitchFailureCount != 0 || mesh.HasSpriteVertices)
+            // A stitch reference without its source is refused only where a drawn face uses it.
+            if (mesh.HasSpriteVertices || DrawsAnUnresolvedStitch(native.File, mesh))
             {
                 reason = "Unresolved stitches or camera-facing sprites require the original PSX presentation.";
                 return false;

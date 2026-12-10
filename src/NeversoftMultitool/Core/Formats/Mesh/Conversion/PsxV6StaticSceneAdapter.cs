@@ -420,10 +420,13 @@ internal static class PsxV6StaticSceneAdapter
                         {
                             return "PSX v4 packet UVs outside the resolved image require a texture page or atlas.";
                         }
-                        if (vertex.PsxDynamicLighting == true || !PsxV3PacketAttributes.IsSupported(vertex.PsxPacketColor,
-                            vertex.PsxPrimitiveFlags, source.Materials[primitive.MaterialIndex].TextureIndex is not null))
+                        var bindsImage = source.Materials[primitive.MaterialIndex].TextureIndex is not null;
+                        if (vertex.PsxDynamicLighting == true || !PsxV3PacketAttributes.IsSupported(
+                            vertex.PsxPacketColor, vertex.PsxPrimitiveFlags, bindsImage))
                         {
-                            return "Every PS1 packet corner requires its opaque packet color and consistent textured/Gouraud/valid flags.";
+                            return vertex.PsxPrimitiveFlags.X == 1f && !bindsImage
+                                ? PsxPacketFaceAdmission.MissingImageReason
+                                : PsxPacketFaceAdmission.PacketCornerReason;
                         }
                     }
                     else if (vertex.PsxDynamicLighting != false)

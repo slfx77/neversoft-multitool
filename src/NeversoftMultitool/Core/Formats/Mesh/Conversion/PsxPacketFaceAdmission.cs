@@ -13,6 +13,38 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// </remarks>
 internal static class PsxPacketFaceAdmission
 {
+    /// <summary>
+    ///     Why an Apocalypse face with bit 0x0004 is not drawn: the light it shows is neither in the file nor in a rig
+    ///     this tool knows.
+    /// </summary>
+    /// <remarks>
+    ///     Apocalypse's executable stores no M3d_DefaultLight. Its ProcessPolys (0x800817FC) draws such a face through
+    ///     DCPL with the light it reads for the face's normal from the buffer at 0x800F3E70 (0x80081D10-0x80081D1C,
+    ///     loaded by 0x800821E0). Its item walk fills that buffer through its GetDynamicLighting (0x80081794), which
+    ///     keeps the full GTE result rather than THPS2's packed light, only for an item with flag 0x80
+    ///     (0x8007F038-0x8007F07C); a model with flag bit 0 has the buffer written by its environment-map routine
+    ///     (0x80081458) instead. The face mask an item without flags 0x80, 0x400 and 0x800 draws with (0x800FFAA0,
+    ///     stored as 0xFFFF0000, no store to it found) keeps bit 0x0004. Which items carry flag 0x80, and which light
+    ///     matrices are loaded for them, was not read; in the code read, such a face of an item without that flag
+    ///     shows what an earlier draw left in the buffer.
+    /// </remarks>
+    private const string ApocalypseLitFaceReason =
+        "Apocalypse's lighting of a face with bit 0x0004 reads a light buffer its renderer fills only for items it " +
+        "flags lit, and which light this item's face reads there is not known.";
+
+    /// <summary>The static adapter's reason for a textured corner whose material binds no image.</summary>
+    /// <remarks>
+    ///     The writer marks a corner textured by its face; its material binds no image when no loaded file holds the
+    ///     checksum (files the game never loads, such as THPS3's copy of THPS2 skhan, whose skhan_l is not on that
+    ///     disc).
+    /// </remarks>
+    internal const string MissingImageReason =
+        "A textured PS1 face's image is in neither its file nor a texture library its level loads.";
+
+    /// <summary>The static adapter's reason for any other packet corner it cannot draw.</summary>
+    internal const string PacketCornerReason =
+        "Every PS1 packet corner requires its opaque packet color and consistent textured/Gouraud/valid flags.";
+
     /// <summary>Finds the first reason the static profile cannot draw the given meshes as the game does.</summary>
     /// <param name="file">The PS1 file the meshes belong to.</param>
     /// <param name="meshIndices">The meshes to check, in the order to check them.</param>
@@ -67,7 +99,9 @@ internal static class PsxPacketFaceAdmission
                 token.ThrowIfCancellationRequested();
                 if (unlit && PsxEngineLightBake.IsLit(face))
                 {
-                    return "Native PS1 packet preview has no engine light rig for this game's source face lighting.";
+                    return file.FormatRevision == PsxMeshFormatRevision.ApocalypseV3
+                        ? ApocalypseLitFaceReason
+                        : "Native PS1 packet preview has no engine light rig for this game's source face lighting.";
                 }
                 if (packetProfile && !PsxV3PacketAttributes.HasSupportedSourcePacket(face, file.GouraudPalette))
                 {

@@ -48,7 +48,7 @@ internal static class PsxCharacterClipAdmission
             document.Nodes.Count != 1 || document.Nodes[0].MeshIndex != 0 || document.Meshes.Count != 1 ||
             document.Meshes[0].Primitives.Count == 0)
         {
-            reason = "A PlayStation character needs its parts on one skeleton and one mesh bound to it.";
+            reason = PsxCharacterSceneAdapter.StructureReason(document);
             return false;
         }
         if (document.PerspectiveCameras.Count != 0 || document.NativeMetadata.Count != 0 ||
