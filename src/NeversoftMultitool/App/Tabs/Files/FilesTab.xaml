@@ -56,7 +56,8 @@
             </browsing:BrowserFilterToolbar.Filters>
           </browsing:BrowserFilterToolbar>
           <Grid x:Name="FilesTableHost" Grid.Row="1" local:FileTableBehavior.IsEnabled="True">
-            <browsing:ThumbnailGallery x:Name="FilesGallery" AutomationProperties.AutomationId="Files.Browser">
+            <browsing:ThumbnailGallery x:Name="FilesGallery" AutomationProperties.AutomationId="Files.Browser"
+                                       RevealUncheckedCheckForSelection="False">
               <browsing:ThumbnailGallery.ListHeader>
                 <Grid Style="{StaticResource ColumnHeaderGridStyle}">
                   <Grid.ColumnDefinitions>
