@@ -72,6 +72,7 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
         ApplicationTextures = applicationTextures ??
             (ReferenceEquals(document, preparedPreview?.SharedScene) ? preparedPreview?.ApplicationTextures : null);
         DisplayBlends = preparedPreview?.DisplayBlends;
+        CollisionOverlay = ReferenceEquals(document, preparedPreview?.SharedScene) ? preparedPreview?.CollisionOverlay : null;
         // Only an opaque capture needs the matte; a transparent one already carries its coverage.
         MatteStillPictures = preparedPreview is { MatteStillPictures: true } && !useSourceCoordinates &&
             ReferenceEquals(document, preparedPreview.SharedScene) &&
@@ -106,6 +107,7 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
     /// <summary>Gets source-bound base/detail texture uses without native resources.</summary>
     internal NativeSceneTextureDeclarations? ApplicationTextures { get; }
     internal NativeSceneDisplayBlends? DisplayBlends { get; }
+    internal NativeSceneCollisionOverlay? CollisionOverlay { get; }
 
     /// <summary>Gets whether a PNG of this display-space scene recovers a transparent background from two opaque captures.</summary>
     internal bool MatteStillPictures { get; }
@@ -168,7 +170,8 @@ internal sealed class MeshNativePngCaptureSource : IAsyncDisposable
                 DrawSchedule = DrawSchedule,
                 DepthFormat = DepthFormat,
                 ApplicationTextures = ApplicationTextures,
-                DisplayBlends = DisplayBlends
+                DisplayBlends = DisplayBlends,
+                CollisionOverlay = CollisionOverlay
             };
         }
         catch (Exception failure)

@@ -352,6 +352,69 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
     }
 
     [CorpusFact]
+    public void NativeWireframe_KeepsRealCollisionOrderColorsAndCoordinates()
+    {
+        Assert.SkipWhen(paths.SampleBuildsDir == null, "Sample builds not available");
+
+        foreach (var (build, name) in new[] { (ApocalypseBuild, "wh_1.psx"), (CorpusBuilds[15], "skhvn.psx") })
+        {
+            var path = paths.FindSampleFile(build, name);
+            Assert.NotNull(path);
+            var file = PsxMeshFile.Parse(path);
+            Assert.NotNull(file);
+            var native = new PsxNativeSource(file, static _ => null, null);
+            if (build == CorpusBuilds[15])
+            {
+                var executable = paths.FindSampleFile(build, "SLUS_010.66");
+                Assert.NotNull(executable);
+                var park = ThpsPsxLevelCatalog.Read(File.ReadAllBytes(executable), "SLUS_010.66")
+                    .Single(row => row.GeometryFile.Equals(name, StringComparison.OrdinalIgnoreCase));
+                native = native with { ThpsPsxLevel = park };
+            }
+
+            var source = new FileSystemAssetSource(path);
+            var document = ModelDocument.CreateNative(name, ModelSourceKind.Psx, native);
+            var exported = ModelDocument.CreateNative(name, ModelSourceKind.Psx, native);
+            Assert.True(CollisionOverlayResolver.TryPopulate(exported, source, name, ModelSourceKind.Psx));
+            var batches = PsxCollisionWireframe.Build(document, source, name, TestContext.Current.CancellationToken);
+            Assert.Empty(document.Meshes);
+            Assert.Empty(document.Materials);
+            var primitives = Assert.Single(exported.Meshes).Primitives;
+            Assert.Equal(primitives.Count, batches.Count);
+            for (var run = 0; run < batches.Count; run++)
+            {
+                var batch = batches[run];
+                var primitive = primitives[run];
+                Assert.Equal(Assert.Single(primitive.NativeMetadata.OfType<PsxCollisionFlagsRenderMetadata>()), batch.Flags);
+                Assert.Equal(primitive.TriangleCount * 6, batch.Vertices.Length);
+                for (var triangle = 0; triangle < primitive.TriangleCount; triangle++)
+                {
+                    var first = 3 * triangle;
+                    var a = primitive.Vertices[primitive.Indices[first]].Position;
+                    var b = primitive.Vertices[primitive.Indices[first + 1]].Position;
+                    var c = primitive.Vertices[primitive.Indices[first + 2]].Position;
+                    Assert.Equal([a, b, b, c, c, a], batch.Vertices.AsSpan(6 * triangle, 6).ToArray());
+                }
+
+                var rgb = PsxCollisionClassifier.Colour(batch.Flags.Class);
+                var dim = batch.Flags.LoaderInvisible ? 0.2f : 1f;
+                Assert.InRange(batch.Color.X, Decode(rgb >> 16) * dim - 1e-6f, Decode(rgb >> 16) * dim + 1e-6f);
+                Assert.InRange(batch.Color.Y, Decode(rgb >> 8) * dim - 1e-6f, Decode(rgb >> 8) * dim + 1e-6f);
+                Assert.InRange(batch.Color.Z, Decode(rgb) * dim - 1e-6f, Decode(rgb) * dim + 1e-6f);
+            }
+
+            Assert.True(batches.Select(batch => batch.Flags.Class).Distinct().Count() > 1);
+            output.WriteLine($"{name}: {batches.Count} color runs, {batches.Sum(batch => batch.Vertices.Length / 2)} line pairs.");
+        }
+
+        static float Decode(uint channel)
+        {
+            var encoded = (channel & 255) / 255f;
+            return encoded <= 0.04045f ? encoded / 12.92f : MathF.Pow((encoded + 0.055f) / 1.055f, 2.4f);
+        }
+    }
+
+    [CorpusFact]
     public void ApocalypseSpoolInActorSupers_AreRejectedAndCombinedWriterFailsWithoutMutation()
     {
         Assert.SkipWhen(paths.SampleBuildsDir == null, "Sample builds not available");
