@@ -395,6 +395,7 @@
   "Progress.MeshRenderingGif": "Rendering GIF",
   "Progress.MeshAnimationGlb": "Exporting animated GLB",
   "Progress.MeshAnimationBlend": "Exporting .blend",
+  "Progress.MeshAnimationBoth": "Exporting animated GLB and Blender files",
   "Progress.AudioConverting": "Converting audio files",
   "Progress.VideoConverting": "Converting videos",
   "Progress.TextureExtracting": "Extracting textures",
