@@ -16,6 +16,8 @@ The D2 candidate uses the Shared Overview and Records controls for the current E
 
 Explore > Data opens the new views. The existing TRG and QB decompiler is available under Data > Scripts.
 
+Records > Text reads the English `GameText` arrays from the retail US PlayStation releases of THPS1 through THPS4. It shows the original table index and executable for each entry, including repeated and blank entries. The four tables contain 157, 478, 511 and 517 slots respectively.
+
 ## Project 8 skaters and the American Wasteland Xbox 360 roster
 
 Opening a Project 8 PS3 skin uses its matching geometry and texture files. For Tony, keep `pro_hawk.skin.ps3`, `pro_hawk.skiv.ps3`, `pro_hawk.tex.ps3` and `pro_hawk.tvx.ps3` together. Use `mesh pro_hawk.skin.ps3 --format blend -o out` for a static Blender model. The ordinary mesh and skinned-animation exports use the diffuse texture and color declared by each supported skin shader. The original normal maps, specular response and character customization layers still need shader support. The default PS3 SkinShader takes alpha from the diffuse texture. Nyjah’s hair discards samples below 20/255 and Bob Burnquist’s glasses use straight-alpha blending. The editable Blender shader handles the ten `pro_adams` draws that test alpha before blending. Standard glTF retains their blend and NMT records the original cutoff in the exported metadata.
