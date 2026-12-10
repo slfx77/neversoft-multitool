@@ -5,6 +5,7 @@ using NeversoftMultitool.Core.Rendering;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Presentation;
+using Slfx77.Multitool.Media.Images;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 
 namespace NeversoftMultitool;
@@ -39,10 +40,11 @@ internal static class MeshNativeGifRenderer
             inputs = new MediaInputOwner(capture, inputs);
             await StreamingGifWriter.WriteAsync(outputPath, timing, (time, cancellation) =>
             {
+                var sampleTime = (float)time;
                 var request = MeshNativePngRenderer.CreateCaptureRequest(source, plan,
-                    [new SceneAnimationLayer(0, time)], time);
+                    [new SceneAnimationLayer(0, sampleTime)], sampleTime);
                 return capture.CaptureAsync(source.AcquireAsync, request, cancellation);
-            }, token).ConfigureAwait(false);
+            }, overwrite: true, cancellationToken: token).ConfigureAwait(false);
             onPublished(outputPath);
             result = (timing.FrameCount, timing.Duration);
         }
@@ -69,7 +71,7 @@ internal static class MeshNativeGifRenderer
         return MeshNativePngCapturePlan.Create(pose, presentation, size, view.Azimuth, view.Elevation, token,
             timing.FrameCount, index =>
             {
-                evaluator.EvaluateClip(pose, 0, timing.SampleTime(index), token);
+                evaluator.EvaluateClip(pose, 0, (float)timing.SampleTime(index), token);
                 presentation.Update(pose, reference, token);
             }) ?? throw new InvalidDataException("The gameplay idle has no visible indexed geometry to frame.");
     }
