@@ -2410,13 +2410,14 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
         var outputFormat = GetSelectedOutputFormat();
         if (checkedEntries is [var single] && ExportIncludeAnimationsCheckbox.IsChecked == true &&
-            CanExportAnimations(single, outputFormat) && CaptureAnimationExportProbes(single) is { Count: > 0 } clips)
+            CanExportAnimations(single) && CaptureAnimationExportProbes(single) is { Count: > 0 } clips)
         {
             var visibility = GetVisibilityOverridesSnapshot(single);
             var oneShot = OneShotCheckBox.IsChecked == true;
-            if (outputFormat == MeshOutputFormat.Blend)
+            if (outputFormat is MeshOutputFormat.Blend or MeshOutputFormat.Both)
             {
-                await _animExporter.ExportBlendAsync(single, clips, visibility, _animPanel.SourceRig, oneShot);
+                await _animExporter.ExportBlendAsync(single, clips, visibility, _animPanel.SourceRig, oneShot,
+                    outputFormat == MeshOutputFormat.Both ? () => PickConvertDestinationAsync(checkedEntries, outputFormat) : null);
             }
             else
             {
@@ -2445,8 +2446,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             includeLevelObjects: true);
     }
 
-    private bool CanExportAnimations(MeshFileEntry entry, MeshOutputFormat outputFormat) =>
-        outputFormat != MeshOutputFormat.Both &&
+    private bool CanExportAnimations(MeshFileEntry entry) =>
         _animPanel is { CanPreviewAnimation: true } panel &&
         ReferenceEquals(panel.Character, entry) && IsCurrentSelectedEntry(entry) &&
         panel.Animations.Any(static animation => animation.MatchesSkeleton);
@@ -2457,7 +2457,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         {
             options.Visibility = _browser?.SelectedEntry is { IsChecked: true, IsArtworkOnlySkater: false } entry &&
                 (checkedCount ?? _items.Count(static item => item.IsChecked && !item.IsArtworkOnlySkater)) == 1 &&
-                CanExportAnimations(entry, GetSelectedOutputFormat())
+                CanExportAnimations(entry)
                 ? Visibility.Visible : Visibility.Collapsed;
         }
     }
