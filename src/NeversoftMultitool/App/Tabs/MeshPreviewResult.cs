@@ -132,10 +132,13 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
 
     /// <summary>Adds a display-only fill to prelit v4 artwork in the browser.</summary>
     public Func<INativeSceneDrawRoute>? InspectionDrawRoute() =>
-        !IsNgageLevel && !HasPsxCharacterSelectPose && !HasPsxRestCharacter && !HasPsxAnimatedCharacter &&
+        PsxPacketInspectionDrawRoute ??
+        (!IsNgageLevel && !HasPsxCharacterSelectPose && !HasPsxRestCharacter && !HasPsxAnimatedCharacter &&
         SourceDocument?.NativeSource is PsxNativeSource { File.Version: 4 } && SharedScene is { } scene
             ? () => new Rendering.PsxV6StaticSceneRoute(scene, 4, inspectionFill: true, ordering: PsxOrdering)
-            : DrawRouteFactory;
+            : DrawRouteFactory);
+
+    internal Func<INativeSceneDrawRoute>? PsxPacketInspectionDrawRoute { get; init; }
 
     /// <summary>Requests placed-DDM capability admission before lazily encoding a compatibility preview.</summary>
     public bool NativeWorldCandidate { get; init; }
