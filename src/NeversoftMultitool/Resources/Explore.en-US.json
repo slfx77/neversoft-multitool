@@ -105,6 +105,7 @@
   "Files.Size.Megabytes": "{0:N1} MB",
   "Files.Size.Gigabytes": "{0:N2} GB",
   "Files.Details.Name": "Name",
+  "Files.Details.Level": "In-game name",
   "Files.Details.Path": "Path",
   "Files.Details.Kind": "Kind",
   "Files.Details.Media": "Media",

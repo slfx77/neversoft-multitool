@@ -276,6 +276,7 @@ internal sealed class BrowseTree : IAsyncDisposable
         ArchiveScope? created = null;
         ArchiveScope scope;
         IArchiveFileSystem archive;
+        string? discPath = null;
         switch (node.Origin)
         {
             case ArchiveEntryOrigin entry when entry.Scope.NestedOf(entry.FileSystem, entry.Entry) is { } nested:
@@ -298,6 +299,7 @@ internal sealed class BrowseTree : IAsyncDisposable
 
                 scope = created;
                 archive = created.Root;
+                discPath = fullPath;
                 break;
             default:
                 return null;
@@ -306,7 +308,13 @@ internal sealed class BrowseTree : IAsyncDisposable
         try
         {
             var builder = scope.ListLevel(node, archive, _classifier, token);
-            return new BrowseOpenedLevel(created, builder.Complete(token), builder.Paths);
+            var children = builder.Complete(token);
+            if (discPath is not null)
+            {
+                BrowseLevelNames.NameDiscArchive(discPath, children, token);
+            }
+
+            return new BrowseOpenedLevel(created, children, builder.Paths);
         }
         catch
         {
