@@ -12,6 +12,8 @@ Trick records include the point assignments authored in the trick script. When a
 
 Records includes the original gap names, IDs, base scores and table slots in the retail US PlayStation releases of THPS1, THPS2 and THPS3. It also displays the categories authored in THPS2 and THPS3.
 
+THPS4's retail US PlayStation level-select overlay supplies 285 score and name records in 38 category tables. Records shows the original overlay as the source.
+
 ## PlayStation game records in Explore
 
 The D2 candidate uses the Shared Overview and Records controls for the current Explore source. It adapts the existing PlayStation readers for level names and goals, skater profiles and decks, trick names and animation slots, Spider-Man cheats and character sheets, and Create-A-Skater parts and presets. The record detail names the source file. Presets require an unambiguous parts file in the same source directory.
