@@ -8,6 +8,23 @@ namespace NeversoftMultitool.Tests.Core.Formats.Qb;
 public sealed class Thug2MenuLayoutReaderTests(TestPaths paths)
 {
     [Fact]
+    public async Task CatalogShowsInstalledPcMenusOnceWhenUnpackedCopiesArePresent()
+    {
+        const string build = "Tony Hawk's Underground 2 (2004-10-5, PC - Final)";
+        var archive = paths.FindSampleFile(build, "AP_scripts.ppd");
+        Assert.SkipWhen(archive is null, "Retail THUG2 PC scripts archive is unavailable.");
+        var root = Directory.GetParent(Path.GetDirectoryName(archive!)!)!.FullName;
+        await using var source = new FolderAssetSource(root);
+
+        var catalog = await Thug2MenuLayoutCatalog.ReadAsync(source, TestContext.Current.CancellationToken);
+
+        Assert.True(catalog.IsPc);
+        Assert.Equal(9, catalog.Menus.Count);
+        Assert.All(catalog.Menus, layout => Assert.StartsWith("scripts/game/menu/", layout.Source.Path,
+            StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void Read_RetailThug2PcMenusPreserveAuthoredCommandsAndConditions()
     {
         const string build = "Tony Hawk's Underground 2 (2004-10-5, PC - Final)";
