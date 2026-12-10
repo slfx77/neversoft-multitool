@@ -21,6 +21,7 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings)
         var cheats = new List<RecordNode>();
         var bios = new List<RecordNode>();
         var tricks = new List<RecordNode>();
+        var gaps = new List<RecordNode>();
         var movies = new List<RecordNode>();
         var text = new List<RecordNode>();
         var parts = new List<RecordNode>();
@@ -33,6 +34,7 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings)
             cheats.AddRange(file.Cheats.Select(cheat => Cheat(file.Path, index, cheat)));
             bios.AddRange(file.Bios.Select((bio, row) => Bio(file.Path, index, row, bio)));
             tricks.AddRange(file.Tricks.Select((trick, row) => Trick(file.Path, index, row, trick)));
+            gaps.AddRange(file.Gaps.Select(gap => Gap(file.Path, index, gap)));
             movies.AddRange(file.Movies.Select(movie => Movie(file.Path, index, movie)));
             text.AddRange(file.GameText.Select((value, slot) => GameText(file.Path, index, slot, value)));
             presets.AddRange(file.Premades.Select((preset, row) => Preset(file.Path, index, row, preset)));
@@ -45,7 +47,7 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings)
         return new[]
         {
             Group("Levels", levels), Group("Skaters", skaters), Group("Cheats", cheats), Group("Bios", bios),
-            Group("Tricks", tricks), Group("Movies", movies), Group("Text", text),
+            Group("Tricks", tricks), Group("Gaps", gaps), Group("Movies", movies), Group("Text", text),
             Group("CreateParts", parts), Group("Presets", presets)
         }.Where(static row => row.Count > 0).ToArray();
     }
@@ -64,6 +66,13 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings)
     private RecordNode GameText(string path, int file, int slot, string value) =>
         Leaf("Text", file, slot, string.IsNullOrWhiteSpace(value) ? Label("BlankText") : value, path,
         [new RecordSection(Label("GameText"), [Number("Index", slot), Field("GameText", value)])]);
+
+    private RecordNode Gap(string path, int file, ThpsPsxGap gap)
+    {
+        var fields = new List<RecordField> { Number("Index", gap.Slot), Number("GapId", gap.Id), Number("GapPoints", gap.Points) };
+        Add(fields, "GapCategory", gap.Category);
+        return Leaf("Gaps", file, gap.Slot, gap.Name, path, [new RecordSection(Label("Gap"), fields)]);
+    }
 
     private RecordNode Level(PsxGameRecordSource file, int fileIndex, PsxLevelName level)
     {
