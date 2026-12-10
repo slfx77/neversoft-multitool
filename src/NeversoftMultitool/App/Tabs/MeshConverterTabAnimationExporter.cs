@@ -189,7 +189,8 @@ internal sealed class MeshConverterTabAnimationExporter(
 
         var outputStem = Path.GetFileNameWithoutExtension(outputPath);
 
-        var operation = operationCoordinator.BeginResource("Progress.MeshAnimationBlend", indeterminate: true);
+        var operation = operationCoordinator.BeginResource(format == MeshOutputFormat.Both
+            ? "Progress.MeshAnimationBoth" : "Progress.MeshAnimationBlend", indeterminate: true);
         var published = new List<string>();
         var sourcePath = character.NdsSkater?.Source.Backend.ArchivePath ?? character.Source.FileSystemPath;
         try
