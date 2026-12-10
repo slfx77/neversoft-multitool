@@ -19,6 +19,8 @@ public static class MeshRenderCommand
         "The portable build does not support this native capture operation.";
     internal const string CollisionOverlayRequiresPs3Park =
         "--collision-overlay requires a native Project 8 PS3 level with a resolved collision surface.";
+    internal const string CollisionOverlayRequiresSupportedLevel =
+        "--collision-overlay requires an ordered PlayStation level or a native Project 8 PS3 level with a resolved collision surface.";
 
     public static Command Create()
     {
@@ -309,7 +311,7 @@ public static class MeshRenderCommand
             options.AnimationPath is not null || options.TexturePath is not null || options.DdxPath is not null ||
             options.DdmTexturePath is not null))
         {
-            throw new ArgumentException(CollisionOverlayRequiresPs3Park, nameof(options));
+            throw new ArgumentException(CollisionOverlayRequiresSupportedLevel, nameof(options));
         }
 
         var cartridge = IsLevelCartridge(options.Input);
