@@ -22,6 +22,8 @@ public sealed class QbFastBranchTokenValidationTests
         var tokens = QbFile.TokenizeScriptBody(body, false, false);
 
         Assert.Collection(tokens, token => Assert.Equal(QbTokenType.EndOfLine, token.Type));
+        Assert.Collection(QbFile.Parse(body).Tokens,
+            token => Assert.Equal(QbTokenType.EndOfLine, token.Type));
     }
 
     [Fact]
@@ -29,16 +31,17 @@ public sealed class QbFastBranchTokenValidationTests
     {
         byte[] body =
         [
-            0x47, 0x34, 0x12,
-            0x48, 0x78, 0x56,
-            0x49, 0xBC, 0x9A,
+            0x47, 0x34, 0x00,
+            0x48, 0x00, 0x56,
+            0x49, 0xBC, 0x00,
             (byte)QbTokenType.EndOfFile
         ];
 
-        var tokens = QbFile.TokenizeScriptBody(body, false, false);
+        QbTokenType[] expected = [QbTokenType.KeywordIf, QbTokenType.KeywordElse, QbTokenType.EndOfFile];
+        using var stream = new MemoryStream(body);
 
-        Assert.Equal(
-            [QbTokenType.KeywordIf, QbTokenType.KeywordElse, QbTokenType.EndOfFile],
-            tokens.Select(static token => token.Type));
+        Assert.Equal(expected, QbFile.TokenizeScriptBody(body, false, false).Select(static token => token.Type));
+        Assert.Equal(expected, QbFile.Parse(body).Tokens.Select(static token => token.Type));
+        Assert.Equal(expected, QbFile.Parse(stream).Tokens.Select(static token => token.Type));
     }
 }
