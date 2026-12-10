@@ -170,6 +170,8 @@
   "GameData.Field.Vert": "Vert",
   "GameData.Field.YearsPro": "Years pro",
   "GameData.Field.Yes": "Yes",
+  "Files.Tree.MemberCount": "{0:N0} members",
+  "Files.Tree.OneMember": "1 member",
   "Explore.Maps": "Maps",
   "Explore.Assets": "Assets",
   "Explore.OpenFolder": "Open folder...",
