@@ -80,10 +80,9 @@ internal sealed class FilesTreeColumn : IDisposable
     /// </summary>
     internal BrowseNode? PickedFile { get; private set; }
 
-    /// <summary>Captions the pane with the window's language and lets Alt+Up act anywhere in the asset layout.</summary>
+    /// <summary>Captions the pane with the window's language.</summary>
     /// <param name="localization">The window's language owner.</param>
-    /// <param name="acceleratorScope">The asset layout, BMT's scope for Alt+Up.</param>
-    internal void Initialize(LocalizationController localization, UIElement acceleratorScope)
+    internal void Initialize(LocalizationController localization)
     {
         if (_disposed || _initialized)
         {
@@ -94,7 +93,6 @@ internal sealed class FilesTreeColumn : IDisposable
         _localization = localization;
         // Files.Tree, .TreeSource, .TreeStatus, .OpenArchive and .UpOneLevel.
         _pane.Initialize(localization, "Files");
-        _pane.AcceleratorScope = acceleratorScope;
         _expansion.Initialize(localization);
     }
 
