@@ -154,7 +154,10 @@ internal static class ThpsPsxLevelCatalog
                     {
                         MenuArtwork = park.MenuArtwork,
                         AlternateArtwork = park.AlternateArtwork,
-                        MedalScores = details.Competition == true ? ReadMedalScores(fixedImage, row) : null
+                        MedalScores = details.Competition == true ? ReadMedalScores(fixedImage, row) : null,
+                        // Retail THPS1 checks both threshold words in the loop at 0x80067098.
+                        TapesToUnlock = layout == Thps1 ? Word(fixedImage, row + 0x3C) : null,
+                        MedalsToUnlock = layout == Thps1 ? Word(fixedImage, row + 0x40) : null
                     }
                 };
             }

@@ -74,6 +74,14 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings)
             {
                 fields.Add(Field("InitiallyLocked", Label(locked ? "Yes" : "No")));
             }
+            if (skater.TapesToUnlock is { } tapes && tapes > 0)
+            {
+                fields.Add(Number("Tapes", tapes));
+            }
+            if (skater.MedalsToUnlock is { } requiredMedals && requiredMedals > 0)
+            {
+                fields.Add(Number("MedalsToUnlock", requiredMedals));
+            }
             Add(fields, "MenuArtwork", skater.MenuArtwork);
             Add(fields, "AlternateArtwork", skater.AlternateArtwork);
         }

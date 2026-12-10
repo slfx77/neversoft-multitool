@@ -21,6 +21,8 @@ internal sealed record PsxSkaterLevelDetails(string Location, string TriggerFile
     bool? Competition, bool? Locked, string? MenuArtwork = null, string? AlternateArtwork = null)
 {
     internal PsxMedalScores? MedalScores { get; init; }
+    internal uint? TapesToUnlock { get; init; }
+    internal uint? MedalsToUnlock { get; init; }
 }
 
 /// <summary>Score thresholds the competition judge reads from the level row.</summary>

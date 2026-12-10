@@ -10,6 +10,8 @@ The retail US THPS3 executable's Movies records show the title, disc path, decla
 
 Trick records include the point assignments authored in the trick script. When a script assigns several values, they appear in script order.
 
+The retail US PlayStation THPS1 level records include the tape and medal counts checked when unlocking a level.
+
 Competition levels in the retail US PS1 releases of THPS1, THPS2, and THPS3 show the gold, silver, and bronze score thresholds read by the judging routine.
 
 ## PlayStation game records in Explore
