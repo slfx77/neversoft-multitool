@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: 0BSD
 
-using NeversoftMultitool.Core.Rendering;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Gif;
 using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Tests.Core.Rendering;
 
@@ -18,21 +18,21 @@ public sealed class StreamingGifWriterTests
         {
             var path = Path.Combine(directory.FullName, "idle.gif");
             var timing = new GifClipTiming(1, 24);
-            var times = new List<float>();
+            var times = new List<double>();
             await StreamingGifWriter.WriteAsync(path, timing, (time, _) =>
             {
                 var even = times.Count % 2 == 0;
                 times.Add(time);
                 byte[] rgba = even ? [255, 0, 0, 255, 0, 0, 0, 0] : [0, 0, 0, 0, 0, 255, 0, 255];
                 return Task.FromResult(new DecodedImage(2, 1, rgba));
-            }, TestContext.Current.CancellationToken);
+            }, overwrite: true, cancellationToken: TestContext.Current.CancellationToken);
             using var gif = Image.Load<Rgba32>(path);
             Assert.Equal(24, gif.Frames.Count);
             Assert.Equal(0, gif.Metadata.GetGifMetadata().RepeatCount);
             var elapsed = 0;
             for (var i = 0; i < gif.Frames.Count; i++)
             {
-                Assert.Equal(i / 24f, times[i]);
+                Assert.Equal(i / 24d, times[i]);
                 var frame = gif.Frames[i];
                 elapsed += frame.Metadata.GetGifMetadata().FrameDelay;
                 Assert.InRange(Math.Abs(elapsed - (i + 1) * 100d / 24), 0, .5);
@@ -63,7 +63,7 @@ public sealed class StreamingGifWriterTests
                 {
                     if (++frames == 2) cancel.Cancel();
                     return Task.FromResult(new DecodedImage(1, 1, new byte[] { 20, 50, 90, 255 }));
-                }, cancel.Token));
+                }, overwrite: true, cancellationToken: cancel.Token));
             Assert.Equal(2, frames);
             Assert.Equal(previous, File.ReadAllBytes(path));
             Assert.Equal(path, Assert.Single(Directory.GetFiles(directory.FullName)));
