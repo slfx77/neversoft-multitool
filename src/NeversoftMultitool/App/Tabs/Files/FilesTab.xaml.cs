@@ -69,7 +69,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
             new FilesFolderColumn(FilesFolderColumnDefinition, FilesFolderHeader),
             new FilesSortHeader(FilesNameHeader, FilesTypeHeader, FilesSizeHeader, FilesFolderHeader), _thumbnails,
             _checks);
-        _navigation = new FilesNavigation(FilesIncludeSubfolders);
+        _navigation = new FilesNavigation(FilesLocation);
         _preview = new FilesPreviewHost(FilesPlaceholder, FilesContents, FilesDetails,
             new FilesPreviewMode(FilesPreviewModeBar, FilesPreviewModePreview, FilesPreviewModeContents));
         _activation = new FilesActivation(_navigation, _browser, _preview, _reports, () => _tree,
@@ -143,7 +143,9 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         _localization = localization;
         // Files.Layout, Files.TreePanel, Files.PreviewPanel, Files.PreviewRail; widths under Browser.Files.*.
         FilesLayout.Initialize(localization, FilesViewSettings.OpenStore(), "Files");
-        _treeColumn.Initialize(localization, FilesLayout);
+        _treeColumn.Initialize(localization);
+        FilesLocation.Initialize(localization);
+        FilesLocation.AcceleratorScope = FilesLayout;
         _preview.Initialize(localization);
         FilesImage.Initialize(localization);
         _viewer.Initialize(localization);

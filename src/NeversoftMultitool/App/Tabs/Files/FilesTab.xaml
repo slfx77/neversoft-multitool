@@ -41,6 +41,7 @@
         <Grid RowSpacing="4">
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
           </Grid.RowDefinitions>
@@ -55,7 +56,9 @@
               </StackPanel>
             </browsing:BrowserFilterToolbar.Filters>
           </browsing:BrowserFilterToolbar>
-          <Grid x:Name="FilesTableHost" Grid.Row="1" local:FileTableBehavior.IsEnabled="True">
+          <browsing:BrowserLocationBar x:Name="FilesLocation" Grid.Row="1"
+                                       AutomationProperties.AutomationId="Files.Location" />
+          <Grid x:Name="FilesTableHost" Grid.Row="2" local:FileTableBehavior.IsEnabled="True">
             <browsing:ThumbnailGallery x:Name="FilesGallery" AutomationProperties.AutomationId="Files.Browser">
               <browsing:ThumbnailGallery.ListHeader>
                 <Grid Style="{StaticResource ColumnHeaderGridStyle}">
@@ -122,22 +125,10 @@
               </browsing:ThumbnailGallery.ListItemTemplate>
             </browsing:ThumbnailGallery>
           </Grid>
-          <!--
-            BMT's bottom row: the count and, after it, Include subfolders, shown only at a level with a subfolder
-            (FilesNavigation). In a narrow gallery the box moves under the count. The Folder column shows only while
-            subfolder files are listed.
-          -->
-          <ctk:WrapPanel Grid.Row="2" Margin="0,4,0,0" Orientation="Horizontal" HorizontalSpacing="12"
-                         VerticalSpacing="4">
-            <TextBlock x:Name="FilesStatus" VerticalAlignment="Center" TextWrapping="Wrap"
-                       Style="{StaticResource MultitoolTabSubtitleStyle}"
-                       AutomationProperties.AutomationId="Files.Status"
-                       AutomationProperties.LiveSetting="Polite" />
-            <CheckBox x:Name="FilesIncludeSubfolders" IsChecked="True" MinWidth="0"
-                      VerticalAlignment="Center" Visibility="Collapsed"
-                      AutomationProperties.AutomationId="Files.IncludeSubfolders"
-                      loc:LiveText.Keys="Content=Browser.IncludeSubfolders;AutomationProperties.Name=Browser.IncludeSubfolders;ToolTipService.ToolTip=Browser.IncludeSubfoldersHelp;AutomationProperties.HelpText=Browser.IncludeSubfoldersHelp" />
-          </ctk:WrapPanel>
+          <TextBlock x:Name="FilesStatus" Grid.Row="3" Margin="0,4,0,0" VerticalAlignment="Center" TextWrapping="Wrap"
+                     Style="{StaticResource MultitoolTabSubtitleStyle}"
+                     AutomationProperties.AutomationId="Files.Status"
+                     AutomationProperties.LiveSetting="Polite" />
         </Grid>
       </layout:AssetBrowserLayout.GalleryContent>
       <layout:AssetBrowserLayout.PreviewContent>
