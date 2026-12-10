@@ -1,4 +1,3 @@
-using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.Vid1;
@@ -6,7 +5,7 @@ namespace NeversoftMultitool.Core.Formats.Vid1;
 /// <summary>Owns the original VID1 presentation codec, bounded decode-ahead queue and optional selected-track PCM.</summary>
 /// <remarks>The shared session serializes calls. Compressed video may be indexed over a retained stream;
 /// PCM is read from a bounded seekable source. Video work drains before audio and input prerequisites retire.</remarks>
-internal sealed class Vid1DecodedMediaDecoder : IDecodedMediaDecoder, IAudioAnalysisIdentityProvider
+internal sealed class Vid1DecodedMediaDecoder : IDecodedMediaDecoder
 {
     private readonly double _frameRate;
     private readonly int _frameCount;
@@ -226,20 +225,6 @@ internal sealed class Vid1DecodedMediaDecoder : IDecodedMediaDecoder, IAudioAnal
     public DecodedMediaDescription Description { get; }
     /// <summary>The supported tracks aligned by the last successful seek.</summary>
     public DecodedMediaTrackSelection Selection { get; private set; }
-
-    /// <summary>Forwards the selected track's complete identity without reading, seeking or selecting either stream.</summary>
-    /// <param name="cancellationToken">Cancels identity work through the prepared audio's existing lifetime owner.</param>
-    /// <returns>The actual VID1 PCM recipe identity, or null for absent, deselected or unknown injected audio.</returns>
-    /// <remarks>The known prepared source drains identity work before its PCM process and input prerequisites retire.
-    /// Arbitrary injected audio sources do not establish the executable or remux used by this adapter.</remarks>
-    public ValueTask<AudioWaveformCacheKey?> GetAnalysisIdentityAsync(CancellationToken cancellationToken = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        cancellationToken.ThrowIfCancellationRequested();
-        return !_faulted && Selection.AudioTrackId is not null && _audio is Vid1PreparedAudio prepared
-            ? prepared.GetAnalysisIdentityAsync(cancellationToken)
-            : ValueTask.FromResult<AudioWaveformCacheKey?>(null);
-    }
 
     /// <summary>Prepares only the default audio track and warms the existing bounded video queue without consuming presentation samples.</summary>
     /// <param name="cancellationToken">Cancels readiness while the decoder retains partial audio and video ownership.</param>

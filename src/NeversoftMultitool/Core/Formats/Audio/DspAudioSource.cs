@@ -1,14 +1,12 @@
-using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
 /// <summary>One independently positioned authored-pass DSP cursor for Shared playback and waveform analysis.</summary>
 /// <remarks>Calls are serialized by the Shared session. The encoded input transfers on entry unless explicitly borrowed.</remarks>
-internal sealed class DspAudioSource : ISeekableAudioSource, IAudioAnalysisIdentityProvider
+internal sealed class DspAudioSource : ISeekableAudioSource
 {
     private static readonly object UnrecognizedInputMarker = new();
-    private const string AnalysisRecipe = "nmt-dsp-mono-v1;96-byte-header;8-byte-frame;14-samples;wide-q11-half-up;authored-pass;float-divide-32768";
     private readonly Stream _input;
     private readonly MediaInputOwner? _inputOwner;
     private readonly WiiDspAudioProbeResult _profile;
@@ -125,23 +123,6 @@ internal sealed class DspAudioSource : ISeekableAudioSource, IAudioAnalysisIdent
         cancellationToken.ThrowIfCancellationRequested();
         _faulted = false;
         return ValueTask.FromResult(FramePosition);
-    }
-
-    /// <summary>Returns the managed PCM recipe without reading or moving this cursor.</summary>
-    public ValueTask<AudioWaveformCacheKey?> GetAnalysisIdentityAsync(CancellationToken cancellationToken = default)
-    {
-        Validate(cancellationToken);
-        try
-        {
-            var identity = ManagedAudioAnalysisIdentity.Create(AnalysisRecipe);
-            cancellationToken.ThrowIfCancellationRequested();
-            return ValueTask.FromResult<AudioWaveformCacheKey?>(identity);
-        }
-        catch (NotSupportedException)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return ValueTask.FromResult<AudioWaveformCacheKey?>(null);
-        }
     }
 
     /// <summary>Closes admission permanently while retaining a failed input close for explicit retry.</summary>

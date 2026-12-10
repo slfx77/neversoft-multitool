@@ -123,15 +123,10 @@ public sealed class DspAudioSourceTests
     }
 
     [Fact]
-    public async Task IdentityDoesNotConsumePlaybackAndOwnedCloseCanBeRetried()
+    public async Task OwnedCloseCanBeRetried()
     {
         using var input = new ObservedStream(BuildData());
         var source = new DspAudioSource(input, cancellationToken: Token);
-        var before = input.BytesRead;
-        var identity = await source.GetAnalysisIdentityAsync(Token);
-        Assert.NotNull(identity);
-        Assert.Equal(identity, await source.GetAnalysisIdentityAsync(Token));
-        Assert.Equal(before, input.BytesRead);
         Assert.Equal(0, source.FramePosition);
         var failure = new IOException("close is temporarily blocked");
         input.CloseFailure = failure;

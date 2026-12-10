@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: 0BSD
 
-using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 /// <summary>Supplies independently numbered PCM frames and observable reset, cancellation and retirement boundaries.</summary>
-internal sealed class PsmfAudioTestDecoder : IDecodedMediaDecoder, IAudioAnalysisIdentityProvider
+internal sealed class PsmfAudioTestDecoder : IDecodedMediaDecoder
 {
     /// <summary>Creates one selected ATRAC child whose own timeline deliberately differs from the original PSMF clock.</summary>
     /// <param name="frames">The actual complete decoded extent available from this fixture.</param>
@@ -39,7 +38,6 @@ internal sealed class PsmfAudioTestDecoder : IDecodedMediaDecoder, IAudioAnalysi
     internal int DisposeAttempts { get; private set; }
 
     /// <summary>The optional complete external renderer evidence, independent of transient sample position.</summary>
-    internal AudioWaveformCacheKey? Identity { get; set; } = new([1, 2, 3]);
 
     /// <summary>Optional malformed, failing or asynchronously draining child read behavior.</summary>
     internal Func<Memory<float>, CancellationToken, ValueTask<DecodedAudioReadResult>>? Read { get; set; }
@@ -111,15 +109,6 @@ internal sealed class PsmfAudioTestDecoder : IDecodedMediaDecoder, IAudioAnalysi
         NextFrame = 0;
         Selection = actual.Selection;
         return actual;
-    }
-
-    /// <summary>Returns immutable external evidence without reading or seeking the fixture.</summary>
-    /// <param name="cancellationToken">Cancels before returning evidence.</param>
-    /// <returns>The authored complete external identity, or its deliberate absence.</returns>
-    public ValueTask<AudioWaveformCacheKey?> GetAnalysisIdentityAsync(CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        return ValueTask.FromResult(Identity);
     }
 
     /// <summary>Records every attempted child retirement and permits independent failure before prerequisite release.</summary>

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 
 using NeversoftMultitool.Core.Formats.Audio;
-using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
@@ -402,36 +401,6 @@ public sealed class PsmfAudioDecoderTests
         Assert.Equal(0, (await decoder.ReadAudioAsync(new float[2], token)).StartFrame);
     }
 
-    /// <summary>Complete external evidence and original clock changes invalidate analysis without consuming or seeking PCM.</summary>
-    /// <returns>Completion after stable and deliberately changed identities have been compared.</returns>
-    [Fact]
-    public async Task AnalysisIdentityCombinesExternalEvidenceAndOriginalClockWithoutMovingSamples()
-    {
-        var token = TestContext.Current.CancellationToken;
-        using var directory = new AudioConversionTestDirectory();
-        var first = Prepare(directory.Path);
-        var changedClock = Prepare(directory.Path, secondTimestamp: 180001);
-        await using var firstPreparation = first.Preparation;
-        await using var changedPreparation = changedClock.Preparation;
-        var child = new PsmfAudioTestDecoder(4096);
-        await using var decoder = new PsmfAudioDecoder(child, first.Clock, first.Track, firstPreparation);
-        var otherChild = new PsmfAudioTestDecoder(4096);
-        await using var other = new PsmfAudioDecoder(otherChild, changedClock.Clock, changedClock.Track, changedPreparation);
-
-        var identity = Assert.IsType<AudioWaveformCacheKey>(await decoder.GetAnalysisIdentityAsync(token));
-        Assert.Empty(child.Reads);
-        Assert.Empty(child.Seeks);
-        Assert.NotEqual(identity, await other.GetAnalysisIdentityAsync(token));
-        child.Identity = new AudioWaveformCacheKey([1, 2, 4]);
-        Assert.NotEqual(identity, await decoder.GetAnalysisIdentityAsync(token));
-        child.Identity = new AudioWaveformCacheKey([1, 2, 3]);
-        await decoder.ReadAudioAsync(new float[20], token);
-        await decoder.SeekAsync(new DecodedMediaSeekRequest(first.Clock.Timestamp(100), decoder.Selection), token);
-        Assert.Equal(identity, await decoder.GetAnalysisIdentityAsync(token));
-        child.Identity = null;
-        Assert.Null(await decoder.GetAnalysisIdentityAsync(token));
-    }
-
     /// <summary>A failed child retirement retains the actual OMA and closes all new operations until ordered cleanup can retry.</summary>
     /// <returns>Completion after child and stage have retired exactly once successfully.</returns>
     [Fact]
@@ -459,7 +428,6 @@ public sealed class PsmfAudioDecoderTests
         Assert.True(File.Exists(preparation.PreparedPath));
         await Assert.ThrowsAsync<ObjectDisposedException>(async () => await decoder.ReadAudioAsync(new float[2], token));
         await Assert.ThrowsAsync<ObjectDisposedException>(async () => await decoder.ReadVideoAsync(token));
-        await Assert.ThrowsAsync<ObjectDisposedException>(async () => await decoder.GetAnalysisIdentityAsync(token));
         await Assert.ThrowsAsync<ObjectDisposedException>(async () => await decoder.SeekAsync(
             new DecodedMediaSeekRequest(TimeSpan.FromSeconds(2), decoder.Selection), token));
 

@@ -720,7 +720,7 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
                     retained = null; // WindowsFirstMediaInput owns prerequisites on entry, including failed admission.
                     try
                     {
-                        return await WindowsFirstMediaInput.CreateAsync(input, transferred, decoders, null,
+                        return await WindowsFirstMediaInput.CreateAsync(input, transferred, decoders,
                             lateRecovery, preparationToken);
                     }
                     catch (MediaDecoderProvidersDeclinedException decline)

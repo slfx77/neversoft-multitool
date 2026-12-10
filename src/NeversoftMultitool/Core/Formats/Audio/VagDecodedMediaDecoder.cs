@@ -1,4 +1,3 @@
-using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
@@ -6,10 +5,9 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 /// <summary>Adapts the existing VAGp mono interpretation to Shared's serialized native playback and independent analysis owners.</summary>
 /// <remarks>The input transfers on constructor entry unless borrowed. Duration remains unknown until independent Shared
 /// timeline analysis completes; native transport seeking is unavailable until that measured duration is published.</remarks>
-internal sealed class VagDecodedMediaDecoder : IDecodedMediaDecoder, IAudioAnalysisIdentityProvider
+internal sealed class VagDecodedMediaDecoder : IDecodedMediaDecoder
 {
     private const string TrackId = "audio:vagp:0";
-    private const string AnalysisRecipe = "nmt-vagp-legacy-mono-v1;48-byte-header;16-byte-block;28-samples;inclusive-first-end;ignore-partial-tail;integer-spu-history;float-divide-32768";
     private readonly VagPcmCursor _audio;
     private readonly MediaInputOwner? _inputOwner;
     private bool _faulted;
@@ -59,28 +57,6 @@ internal sealed class VagDecodedMediaDecoder : IDecodedMediaDecoder, IAudioAnaly
 
     /// <summary>The fixed original audio occurrence; it cannot be silently deselected or replaced.</summary>
     public DecodedMediaTrackSelection Selection { get; }
-
-    /// <summary>Identifies the exact managed PCM recipe without consuming playback samples or reading the source.</summary>
-    /// <param name="cancellationToken">Cancels identity publication before or after bounded implementation lookup.</param>
-    /// <returns>The current managed implementation identity, or null only when runtime identity evidence is unavailable.</returns>
-    /// <exception cref="ObjectDisposedException">Decoder retirement has started.</exception>
-    /// <exception cref="OperationCanceledException">The original request was canceled.</exception>
-    public ValueTask<AudioWaveformCacheKey?> GetAnalysisIdentityAsync(CancellationToken cancellationToken = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        cancellationToken.ThrowIfCancellationRequested();
-        try
-        {
-            var identity = ManagedAudioAnalysisIdentity.Create(AnalysisRecipe);
-            cancellationToken.ThrowIfCancellationRequested();
-            return ValueTask.FromResult<AudioWaveformCacheKey?>(identity);
-        }
-        catch (NotSupportedException)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return ValueTask.FromResult<AudioWaveformCacheKey?>(null);
-        }
-    }
 
     /// <summary>Reports the absence of video without introducing another playback clock or frame producer.</summary>
     /// <param name="cancellationToken">Cancels the request before reporting EOF.</param>

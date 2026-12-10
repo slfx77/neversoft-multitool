@@ -1,7 +1,6 @@
 using NeversoftMultitool.Core.Formats.Video;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.IO;
-using Slfx77.Multitool.Media.Playback;
 using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Vid1;
@@ -12,8 +11,6 @@ namespace NeversoftMultitool.Core.Formats.Vid1;
 /// One options snapshot is reused by every open through this provider, including independent analysis reopens.</remarks>
 internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
 {
-    private static readonly string[] AudioIdentityLibraries =
-        ["libavutil", "libavcodec", "libavformat", "libavfilter", "libswresample"];
     private readonly Vid1DecoderOptions _options;
     private readonly Func<string, FileStream> _open;
 
@@ -123,14 +120,12 @@ internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
             return new Vid1DecodedMediaDecoder(video, unsupportedAudioTracks: unavailable,
                 inputOwner: sourceOwner, options: _options);
         }
-        // One fixed executable identity is reused across track changes and independent analysis reopens.
-        var fingerprint = new FfmpegDecoderFingerprint(ffmpeg, Vid1PreparedAudio.DecoderRecipe, AudioIdentityLibraries);
         var lookup = audioTracks.ToDictionary(static track => $"audio:{track.TrackIndex}", StringComparer.Ordinal);
         var supported = audioTracks.Select(static track => new DecodedMediaTrack($"audio:{track.TrackIndex}",
             DecodedMediaKind.Audio, "vorbis", true, NativeIndex: track.TrackIndex,
             Audio: new DecodedAudioFormat(track.SampleRate, track.Channels))).ToArray();
         var owner = new Vid1AudioTrackOwner(supported.Select(static track => track.Id).ToArray(),
-            (id, token) => PrepareAudioAsync(audioCursor, lookup[id], ffmpeg, sourceOwner, fingerprint.ReadAsync, token));
+            (id, token) => PrepareAudioAsync(audioCursor, lookup[id], ffmpeg, sourceOwner, token));
         try
         {
             return new Vid1DecodedMediaDecoder(video, owner, supported, sourceOwner, _options);
@@ -152,14 +147,13 @@ internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
     /// <param name="track">The exact selected occurrence and original validated Vorbis headers.</param>
     /// <param name="ffmpeg">The existing resolved PCM decoder executable.</param>
     /// <param name="sourceOwner">Provides one process lease until producer and decoder drain.</param>
-    /// <param name="identity">Reader for the previously captured executable and dependency identity.</param>
     /// <param name="cancellationToken">Cancels readiness and owned process work.</param>
     /// <returns>The ready frame-zero source; the lazy owner accepts it only after cancellation checks.</returns>
     private static async Task<ISeekableAudioSource> PrepareAudioAsync(Stream input,
         Vid1AudioExtractor.Vid1AudioTrack track, string ffmpeg, MediaInputOwner sourceOwner,
-        Func<CancellationToken, ValueTask<byte[]?>> identity, CancellationToken cancellationToken)
+        CancellationToken cancellationToken)
     {
-        var audio = new Vid1PreparedAudio(track.SampleRate, track.Channels, identity, track.TrackIndex);
+        var audio = new Vid1PreparedAudio(track.SampleRate, track.Channels);
         try
         {
             await audio.PrepareAsync(token => Vid1AudioExtractor.OpenPcm16StreamAsync(
