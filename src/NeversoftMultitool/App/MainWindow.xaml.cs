@@ -68,7 +68,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         Localization = new LocalizationController(DisplayLanguage);
         InitializeComponent();
         _workflowStatus = new WorkflowStatusController(
-            ["Files", "MeshConverter", "AudioConverter", "Levels",
+            ["Files", "MeshConverter", "Levels",
                 "ScriptDecompiler", "Archives", "Unpack", "HashReviewer"],
             DispatchStatus, PresentStatus, () => _windowLifetime?.IsClosing == true);
         _windowProgress = new WindowProgressController(action => DispatcherQueue.TryEnqueue(() => action()),
@@ -91,7 +91,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         HashReviewerTabContent.StatusAuthorityChanged = RefreshWorkflowStatus;
         var filesServices = CreateWorkflowServices("Files");
         FilesTabContent.ConfigureStatus(filesServices);
-        AudioConverterTabContent.ConfigureStatus(CreateWorkflowServices("AudioConverter"));
         ScriptDecompilerTabContent.ConfigureStatus(CreateWorkflowServices("ScriptDecompiler"));
         var modelServices = CreateWorkflowServices("MeshConverter");
         var levelServices = CreateWorkflowServices("Levels");
@@ -158,8 +157,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         MeshConverterTabContent.BindScanSession(_meshScan);
         LevelsTabContent.BindScanSession(_meshScan);
 
-        AudioConverterTabContent.ConfigureMediaDecoders(_mediaDecoders);
-        AudioConverterTabContent.ConfigureThumbnailCache(_thumbnailCache);
         FilesTabContent.Video.ConfigureMediaDecoders(_mediaDecoders);
         FilesTabContent.Audio.ConfigureMediaDecoders(_mediaDecoders);
         FilesTabContent.ConfigureThumbnailCache(_thumbnailCache);
@@ -169,10 +166,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                 FilesTabContent.LoadExploreArchiveAsync, FilesTabContent.ResetExploreAsync,
                 FilesTabContent.LoadExploreFolderAsync, FilesTabContent.LoadExploreArchiveAsync)
                 { BindStatus = FilesTabContent.ConfigureStatus },
-            ["AudioConverter"] = new(AudioConverterTabContent, AudioConverterTabContent.LoadExploreFolderAsync,
-                AudioConverterTabContent.LoadExploreArchiveAsync, AudioConverterTabContent.ResetExploreAsync,
-                AudioConverterTabContent.LoadExploreFolderAsync, AudioConverterTabContent.LoadExploreArchiveAsync)
-                { BindStatus = AudioConverterTabContent.ConfigureStatus, BindSourceActions = AudioConverterTabContent.ConfigureSourceActions },
             ["MeshConverter"] = new(MeshConverterTabContent, MeshConverterTabContent.LoadExploreFolderAsync,
                 MeshConverterTabContent.LoadExploreArchiveAsync, MeshConverterTabContent.ResetExploreAsync,
                 MeshConverterTabContent.LoadExploreFolderAsync, MeshConverterTabContent.LoadExploreArchiveAsync, BindSource: MeshConverterTabContent.BindPreviewSource)
@@ -218,8 +211,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             if (_windowLifetime?.IsClosing == true) { return; }
             await LevelsTabContent.InitializeBrowserAsync(Localization);
             if (_windowLifetime?.IsClosing == true) { return; }
-            await AudioConverterTabContent.InitializeBrowserAsync(Localization);
-            if (_windowLifetime?.IsClosing == true) { return; }
             await UpdateBlenderPathStatusAsync();
             await UpdateMidiPathStatusAsync();
             if (_windowLifetime?.IsClosing == true) { return; }
@@ -253,7 +244,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         var shellDisposal = _shellActions.DisposeAsync();
         var workspaceDisposal = _exploreWorkspace?.DisposeAsync() ?? ValueTask.CompletedTask;
         var filesDisposal = FilesTabContent.DisposeAsync();
-        var audioDisposal = AudioConverterTabContent.DisposeAsync();
         var scriptDisposal = ScriptDecompilerTabContent.DisposeAsync();
         var hashReviewerDisposal = HashReviewerTabContent.DisposeAsync();
         var archiveDisposal = ArchiveExtractorTabContent.DisposeAsync();
@@ -261,14 +251,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         var scanDisposal = _meshScan?.DisposeAsync() ?? ValueTask.CompletedTask;
         var modelDisposal = MeshConverterTabContent.DisposeAsync();
         var levelDisposal = LevelsTabContent.DisposeAsync();
-        try
-        {
-            await audioDisposal;
-        }
-        catch (Exception exception)
-        {
-            failures.Add(exception);
-        }
         try
         {
             await scriptDisposal;
@@ -397,7 +379,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     {
         MeshConverterTabContent.ConfigureDependencyOptions(CreateBlenderOptions("Models.Export.Blender"));
         LevelsTabContent.ConfigureDependencyOptions(CreateBlenderOptions("Levels.Export.Blender"));
-        AudioConverterTabContent.ConfigureDependencyOptions(CreateMidiOptions("Audio.Midi"));
         FilesTabContent.Audio.ConfigureMidiOptions(CreateMidiOptions("Files.Preview.Audio.Midi"));
     }
 
