@@ -275,27 +275,6 @@ internal static class PsxGeometryHelpers
     }
 
     /// <summary>
-    ///     The character writer's material key, in which hash 0 means "no texture". The level writer keys on
-    ///     <see cref="PsxMaterialKey" /> instead, where checksum 0 is an ordinary identifier
-    ///     (<see cref="PsxFaceTextureBinding" />).
-    /// </summary>
-    internal static (uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate)
-        GetPsxMaterialKey(PsxFace face)
-    {
-        // A zero/missing texture hash still carries real primitive render
-        // state. THPS1 skware has untextured ABR1 planes; collapsing them into
-        // the opaque fallback material makes those planes solid in glTF.
-        var hash = face.IsTextured ? face.TextureHash : 0u;
-        return (hash, face.IsSemiTransparent, face.IsDoubleSided, face.BlendRate);
-    }
-
-    /// <summary>The character writer's blend stand-in, which treats texture hash 0 as no texture.</summary>
-    internal static Vector4 ApplyPsxUntexturedBlend(PsxFace face, Vector4 color)
-    {
-        return ApplyPsxUntexturedBlend(face, face.IsTextured && face.TextureHash != 0, color);
-    }
-
-    /// <summary>
     ///     Turns a semi-transparent face that binds no texture into its untextured blend stand-in; any other face
     ///     keeps its colour.
     /// </summary>
@@ -419,31 +398,26 @@ internal static class PsxGeometryHelpers
         return SrgbChannelToLinear(packetDisplay) / SrgbChannelToLinear(decodedNeutral);
     }
 
-    /// <summary>The character writer's material lookup, in which texture hash 0 means "no texture".</summary>
+    /// <summary>
+    ///     Finds or adds the material for a texture named by its checksum, as the parts a spline boss's code builds
+    ///     (Doctor Octopus's ribbons, Scorpion's tail) bind theirs.
+    /// </summary>
     internal static int GetOrCreatePsxMaterial(
         ModelDocument document,
-        uint textureHash,
+        uint textureChecksum,
         bool semiTransparent,
         bool doubleSided,
         int blendRate,
         MeshChecksumTextureResolver? textureProvider,
         Dictionary<uint, (int Width, int Height)> textureDims,
-        Dictionary<(uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate), int> materialCache)
+        Dictionary<PsxMaterialKey, int> materialCache)
     {
-        var key = (textureHash, semiTransparent, doubleSided, blendRate);
-        if (materialCache.TryGetValue(key, out var existing))
-        {
-            return existing;
-        }
-
-        uint? textureId = textureHash == 0 ? null : textureHash;
-        var index = CreatePsxMaterial(document, textureId, semiTransparent, doubleSided, blendRate, textureProvider,
-            textureDims);
-        materialCache[key] = index;
-        return index;
+        return GetOrCreatePsxMaterial(document,
+            new PsxMaterialKey(textureChecksum, semiTransparent, doubleSided, blendRate), textureProvider, textureDims,
+            materialCache);
     }
 
-    /// <summary>Finds or adds the level material for one render state.</summary>
+    /// <summary>Finds or adds the material for one render state, for level and character faces alike.</summary>
     /// <param name="document">The document the material and its image are added to.</param>
     /// <param name="key">The bound texture, where checksum 0 is an ordinary identifier, and the face state.</param>
     /// <param name="textureProvider">Resolves the bound checksum to its prepared image.</param>

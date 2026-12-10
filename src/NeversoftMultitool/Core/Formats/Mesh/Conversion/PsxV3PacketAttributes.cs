@@ -72,10 +72,22 @@ internal static class PsxV3PacketAttributes
         color is { } value && IsComponent(value.X) && IsComponent(value.Y) && IsComponent(value.Z) && value.W is 1f &&
         flags.X == (textured ? 1f : 0f) && flags.Y is 0f or 1f && flags.Z is 1f;
 
-    /// <summary>Distinguishes ordinary flat command bytes from Gouraud palette indices without guessing unknown modes.</summary>
+    /// <summary>
+    ///     Distinguishes flat colour words whose fourth byte leaves the GPU command the face flags select from Gouraud
+    ///     palette indices, without guessing unknown modes.
+    /// </summary>
     /// <param name="face">The original source face.</param>
     /// <param name="palette">The original optional normalized RGBs palette.</param>
     /// <returns>True only for complete ordinary modulated polygon declarations.</returns>
+    /// <remarks>
+    ///     ProcessPolys loads a flat face's colour word into the GTE, whose depth cue keeps the word's fourth byte as
+    ///     the packet's command byte, and the tag writer ORs in the command the face flags select and, for a
+    ///     semi-transparent face, the ABE bit. THPS1 (final 0x80087668, prototype 0x800556D8) and Apocalypse
+    ///     (0x80082188) only OR. The THPS2 prototype (0x8009A084) clears the byte first, as the THPS2 final, THPS3,
+    ///     THPS4, Spider-Man and Spider-Man 2 executables do, but its ProcessPolysFast only ORs (0x8009CDAC). A
+    ///     byte holding no bit outside that command, zero included, so draws the command the flags select in each of
+    ///     these builds: THPS1's skvans_t stores zero on all 149 of its faces.
+    /// </remarks>
     internal static bool HasSupportedSourcePacket(PsxFace face, Vector4[]? palette)
     {
         var textureBits = face.Flags & PsxFaceFlags.TexturePayload;
@@ -87,9 +99,10 @@ internal static class PsxV3PacketAttributes
         }
         if (!face.IsGouraud)
         {
-            var command = 0x20 | (face.IsQuad ? 8 : 0) | (face.IsTextured ? 4 : 0);
             // The face flag decides semi-transparency; such a face may store its command with or without the ABE bit.
-            return face.Mode == command || (face.IsSemiTransparent && face.Mode == (command | 2));
+            // A raw-texture bit, or the ABE bit on an opaque face, would change the draw where the byte is ORed.
+            var command = 0x20 | (face.IsQuad ? 8 : 0) | (face.IsTextured ? 4 : 0) | (face.IsSemiTransparent ? 2 : 0);
+            return (face.Mode & ~command) == 0;
         }
         // The fourth byte is the fourth RGBs index for Gouraud quads, not GPU raw-texture or ABE bits.
         return HasPaletteEntry(palette, face.R) && HasPaletteEntry(palette, face.G) &&

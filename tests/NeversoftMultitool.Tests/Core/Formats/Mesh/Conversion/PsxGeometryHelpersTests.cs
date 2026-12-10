@@ -197,9 +197,9 @@ public sealed class PsxGeometryHelpersTests
             IsSemiTransparent = true
         };
 
-        var key = PsxGeometryHelpers.GetPsxMaterialKey(face);
+        var key = new PsxFaceTextureBinding(null).MaterialKey(face);
 
-        Assert.Equal(0u, key.Hash);
+        Assert.Null(key.TextureId);
         Assert.True(key.SemiTransparent);
         Assert.Equal(1, key.BlendRate);
     }
@@ -216,6 +216,7 @@ public sealed class PsxGeometryHelpersTests
 
         var converted = PsxGeometryHelpers.ApplyPsxUntexturedBlend(
             face,
+            bindsTexture: false,
             new Vector4(0.25f, 0.5f, 0.125f, 1f));
 
         Assert.Equal(Vector3.One, new Vector3(converted.X, converted.Y, converted.Z));
@@ -292,6 +293,7 @@ public sealed class PsxGeometryHelpersTests
 
         var nativeBlend = PsxGeometryHelpers.ApplyPsxUntexturedBlend(
             additive,
+            bindsTexture: false,
             new Vector4(0.25f, 0.5f, 0.125f, 1f));
         var converted = PsxGeometryHelpers.DisplayRgbToLinear(nativeBlend);
 
@@ -382,7 +384,7 @@ public sealed class PsxGeometryHelpersTests
         var document = new ModelDocument { Name = "psx-abr-variant" };
         var textureDims = new Dictionary<uint, (int Width, int Height)>();
         var materialCache =
-            new Dictionary<(uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate), int>();
+            new Dictionary<PsxMaterialKey, int>();
 
         var states = new[]
         {
@@ -447,7 +449,7 @@ public sealed class PsxGeometryHelpersTests
         var document = new ModelDocument { Name = "psx-stp" };
         var textureDims = new Dictionary<uint, (int Width, int Height)>();
         var materialCache =
-            new Dictionary<(uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate), int>();
+            new Dictionary<PsxMaterialKey, int>();
 
         var opaqueIndex = PsxGeometryHelpers.GetOrCreatePsxMaterial(
             document, hash, false, false, 0, _ => sourcePng, textureDims, materialCache);
@@ -483,7 +485,7 @@ public sealed class PsxGeometryHelpersTests
             1,
             _ => mixedStream.ToArray(),
             new Dictionary<uint, (int Width, int Height)>(),
-            new Dictionary<(uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate), int>());
+            new Dictionary<PsxMaterialKey, int>());
 
         var material = document.Materials[materialIndex];
         Assert.EndsWith("__st1__conditional", material.Name, StringComparison.Ordinal);
@@ -504,7 +506,7 @@ public sealed class PsxGeometryHelpersTests
             1,
             _ => allStpStream.ToArray(),
             new Dictionary<uint, (int Width, int Height)>(),
-            new Dictionary<(uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate), int>());
+            new Dictionary<PsxMaterialKey, int>());
         var allStpMaterial = document.Materials[allStpIndex];
         Assert.EndsWith("__st1", allStpMaterial.Name, StringComparison.Ordinal);
         using var allStpProcessed = Image.Load<Rgba32>(
@@ -520,7 +522,7 @@ public sealed class PsxGeometryHelpersTests
             3,
             _ => allStpStream.ToArray(),
             new Dictionary<uint, (int Width, int Height)>(),
-            new Dictionary<(uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate), int>());
+            new Dictionary<PsxMaterialKey, int>());
         var allStpQuarterMaterial = document.Materials[allStpQuarterIndex];
         Assert.EndsWith("__st3", allStpQuarterMaterial.Name, StringComparison.Ordinal);
         using var allStpQuarterProcessed = Image.Load<Rgba32>(
@@ -567,7 +569,7 @@ public sealed class PsxGeometryHelpersTests
         var document = new ModelDocument { Name = "decoded-psx-stp" };
         var textureDims = new Dictionary<uint, (int Width, int Height)>();
         var materialCache =
-            new Dictionary<(uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate), int>();
+            new Dictionary<PsxMaterialKey, int>();
 
         var opaqueIndex = PsxGeometryHelpers.GetOrCreatePsxMaterial(
             document, hash, false, false, 0, _ => decodedPng, textureDims, materialCache);
@@ -703,7 +705,7 @@ public sealed class PsxGeometryHelpersTests
             0,
             _ => decodedPng,
             new Dictionary<uint, (int Width, int Height)>(),
-            new Dictionary<(uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate), int>());
+            new Dictionary<PsxMaterialKey, int>());
 
         var material = document.Materials[materialIndex];
         using var processed = Image.Load<Rgba32>(document.Textures[material.TextureIndex!.Value].PngBytes!);

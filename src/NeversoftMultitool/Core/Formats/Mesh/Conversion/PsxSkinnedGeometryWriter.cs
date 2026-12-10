@@ -60,7 +60,8 @@ internal static class PsxSkinnedGeometryWriter
         document.Skeletons.Add(skeleton);
 
         var textureDims = new Dictionary<uint, (int Width, int Height)>();
-        var materialCache = new Dictionary<(uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate), int>();
+        var textures = new PsxFaceTextureBinding(textureProvider);
+        var materialCache = new Dictionary<PsxMaterialKey, int>();
         var untexturedMaterial = ModelDocumentGeometryAdapter.AddMaterial(document, new RenderMaterial
         {
             Name = "untextured",
@@ -102,8 +103,8 @@ internal static class PsxSkinnedGeometryWriter
             bool? sourceDynamicLighting = psxFile.Version == 6 ? psxMesh.UsesDynamicLighting : null;
             foreach (var face in psxMesh.Faces)
             {
-                var (materialIndex, texDims) = ResolvePsxFaceMaterial(
-                    document, face, textureProvider, textureDims, materialCache, untexturedMaterial);
+                var (materialIndex, texDims, bindsTexture) = ResolvePsxFaceMaterial(
+                    document, face, textures, textureDims, materialCache, untexturedMaterial);
 
                 if (!buckets.TryGetValue(materialIndex, out var bucket))
                 {
@@ -114,7 +115,7 @@ internal static class PsxSkinnedGeometryWriter
                 AddPsxSkinnedFace(
                     engineLight, wibbleSineGate,
                     bucket.Vertices, bucket.Indices, bucket.Influences,
-                    psxFile, objectIndex, meshIndex, psxMesh, face, texDims, sourceDynamicLighting, null);
+                    psxFile, objectIndex, meshIndex, psxMesh, face, bindsTexture, texDims, sourceDynamicLighting, null);
             }
         }
 
@@ -142,7 +143,7 @@ internal static class PsxSkinnedGeometryWriter
             PsxSplineAppendageWriter.AppendTentacles(document, combinedMesh, skeletonIndex, tentacles, splineClaw,
                 textureProvider, new PsxSplineAppendageWriter.FaceSink(
                     new Dictionary<uint, (int Width, int Height)>(),
-                    new Dictionary<(uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate), int>(),
+                    new Dictionary<PsxMaterialKey, int>(),
                     untexturedMaterial, engineLight, wibbleSineGate));
         }
 
@@ -213,25 +214,41 @@ internal static class PsxSkinnedGeometryWriter
         return skeleton;
     }
 
-    internal static (int MaterialIndex, (int Width, int Height) TexDims) ResolvePsxFaceMaterial(
+    /// <summary>The material one face draws with, as the level writer binds it.</summary>
+    /// <remarks>
+    ///     The engine bakes every model's faces against one texture table at load, characters' included, so checksum 0
+    ///     binds the record named 0 when one is loaded (<see cref="PsxFaceTextureBinding" />): THPS2's c_bus,
+    ///     Spider-Man 2's xavier and Apocalypse's tank name such a record.
+    /// </remarks>
+    /// <param name="document">The document receiving materials and images.</param>
+    /// <param name="face">The parsed face.</param>
+    /// <param name="textures">The binding for the file the face belongs to.</param>
+    /// <param name="textureDims">That file's image sizes.</param>
+    /// <param name="materialCache">That file's materials.</param>
+    /// <param name="untexturedMaterial">The document's untextured material.</param>
+    /// <returns>
+    ///     The material, the image size its UVs are measured against, and whether the material names a texture
+    ///     (checksum 0 included).
+    /// </returns>
+    internal static (int MaterialIndex, (int Width, int Height) TexDims, bool BindsTexture) ResolvePsxFaceMaterial(
         ModelDocument document,
         PsxFace face,
-        MeshChecksumTextureResolver? textureProvider,
+        PsxFaceTextureBinding textures,
         Dictionary<uint, (int Width, int Height)> textureDims,
-        Dictionary<(uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate), int> materialCache,
+        Dictionary<PsxMaterialKey, int> materialCache,
         int untexturedMaterial)
     {
-        var key = PsxGeometryHelpers.GetPsxMaterialKey(face);
-
-        var materialIndex = key is { Hash: 0, SemiTransparent: false, DoubleSided: false }
+        var key = textures.MaterialKey(face);
+        // A face that binds no texture still carries real primitive render state. THPS1 skware has untextured ABR1
+        // planes; collapsing them into the opaque fallback material makes those planes solid in glTF.
+        var materialIndex = key is { TextureId: null, SemiTransparent: false, DoubleSided: false }
             ? untexturedMaterial
-            : PsxGeometryHelpers.GetOrCreatePsxMaterial(document, key.Hash, key.SemiTransparent, key.DoubleSided,
-                key.BlendRate, textureProvider, textureDims, materialCache);
+            : PsxGeometryHelpers.GetOrCreatePsxMaterial(document, key, textures.Resolver, textureDims, materialCache);
 
-        var texDims = key.Hash != 0 && textureDims.TryGetValue(key.Hash, out var dims)
+        var texDims = key.TextureId is { } textureId && textureDims.TryGetValue(textureId, out var dims)
             ? dims
             : (Width: 256, Height: 256);
-        return (materialIndex, texDims);
+        return (materialIndex, texDims, key.TextureId is not null);
     }
 
     internal static void AddPsxSkinnedFace(
@@ -245,6 +262,7 @@ internal static class PsxSkinnedGeometryWriter
         int meshIndex,
         PsxMesh mesh,
         PsxFace face,
+        bool bindsTexture,
         (int Width, int Height) texDims,
         bool? sourceDynamicLighting,
         PsxSplineTipPlacement? tipPlacement)
@@ -263,10 +281,10 @@ internal static class PsxSkinnedGeometryWriter
             psxFile.Version, mesh, face, psxFile.GouraudPalette,
             !bakeEngineLight);
         var (c0, c1, c2, c3) = authored;
-        c0 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, c0);
-        c1 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, c1);
-        c2 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, c2);
-        c3 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, c3);
+        c0 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, bindsTexture, c0);
+        c1 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, bindsTexture, c1);
+        c2 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, bindsTexture, c2);
+        c3 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, bindsTexture, c3);
         if (bakeEngineLight)
         {
             // The attachment-resolving overload: a stitched corner's baked
@@ -290,8 +308,7 @@ internal static class PsxSkinnedGeometryWriter
         // COLOR_1 from the GLB — silently switching off the viewer's
         // PS1-fidelity path for exactly the files it matters most on.
         var emitPacket = isPs1;
-        var packetUsesTexturedScale = face.IsTextured &&
-                                      (face.TextureHash != 0 || !face.IsSemiTransparent);
+        var packetUsesTexturedScale = face.IsTextured && (bindsTexture || !face.IsSemiTransparent);
         Vector4? p0 = emitPacket
             ? PsxGeometryHelpers.ToPsxPacketColor(c0, packetUsesTexturedScale)
             : null;
@@ -313,11 +330,11 @@ internal static class PsxSkinnedGeometryWriter
             (p0, p1, p2, p3) = authored;
 
         var v0 = MakePsxSkinnedVertex(psxFile, objectIndex, meshIndex, mesh, face, 0, c0, p0, texDims, tipPlacement,
-            sourceDynamicLighting, blendRate, wibbleSineGate, out var i0);
+            packetUsesTexturedScale, sourceDynamicLighting, blendRate, wibbleSineGate, out var i0);
         var v1 = MakePsxSkinnedVertex(psxFile, objectIndex, meshIndex, mesh, face, 1, c1, p1, texDims, tipPlacement,
-            sourceDynamicLighting, blendRate, wibbleSineGate, out var i1);
+            packetUsesTexturedScale, sourceDynamicLighting, blendRate, wibbleSineGate, out var i1);
         var v2 = MakePsxSkinnedVertex(psxFile, objectIndex, meshIndex, mesh, face, 2, c2, p2, texDims, tipPlacement,
-            sourceDynamicLighting, blendRate, wibbleSineGate, out var i2);
+            packetUsesTexturedScale, sourceDynamicLighting, blendRate, wibbleSineGate, out var i2);
         // glTF front faces are CCW; PSX slot order is CW under the (X,-Y,-Z)
         // handedness map, so emit reversed to make winding agree with the
         // stored (outward) normals, as established by the historical corpus
@@ -327,7 +344,7 @@ internal static class PsxSkinnedGeometryWriter
         if (face.IsQuad)
         {
             var v3 = MakePsxSkinnedVertex(psxFile, objectIndex, meshIndex, mesh, face, 3, c3, p3, texDims, tipPlacement,
-                sourceDynamicLighting, blendRate, wibbleSineGate, out var i3);
+                packetUsesTexturedScale, sourceDynamicLighting, blendRate, wibbleSineGate, out var i3);
             ModelDocumentGeometryAdapter.AddSkinnedTriangle(vertices, indices, influences, v1, i1, v2, i2, v3, i3);
         }
     }
@@ -343,6 +360,7 @@ internal static class PsxSkinnedGeometryWriter
         Vector4? psxPacketColor,
         (int Width, int Height) texDims,
         PsxSplineTipPlacement? tipPlacement,
+        bool packetUsesTexturedScale,
         bool? sourceDynamicLighting,
         byte? untexturedBlendRate,
         int? wibbleSineGate,
@@ -384,10 +402,7 @@ internal static class PsxSkinnedGeometryWriter
         var psxPrimitiveFlags = Vector3.Zero;
         if (psxPacketColor.HasValue)
         {
-            var texturedFlag = face.IsTextured &&
-                               (face.TextureHash != 0 || !face.IsSemiTransparent)
-                ? 1f
-                : 0f;
+            var texturedFlag = packetUsesTexturedScale ? 1f : 0f;
             var gouraudFlag = face.IsGouraud ? 1f : 0f;
             psxPrimitiveFlags = new Vector3(texturedFlag, gouraudFlag, 1f);
         }
