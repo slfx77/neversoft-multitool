@@ -65,6 +65,22 @@ internal static class ThpsPsxLevelCatalog
         return [];
     }
 
+    /// <summary>Where the fixed park rows sit, for readers of the rows' other fields.</summary>
+    /// <param name="executable">The whole PS-X EXE file.</param>
+    /// <returns>
+    ///     The executable the rows belong to, the file offset of the first row in the trimmed image, the row stride and
+    ///     the park count; null when the executable carries no fixed park table.
+    /// </returns>
+    internal static (string ExecutableName, int Table, int Stride, int Count)? Rows(ReadOnlySpan<byte> executable)
+    {
+        if (Read(executable) is not [{ SourceExecutable: { } name }, ..])
+        {
+            return null;
+        }
+        var layout = Layouts.First(candidate => candidate.ExecutableName == name);
+        return (name, layout.Table, layout.Stride, layout.Count);
+    }
+
     private static Entry[] ReadRows(ReadOnlySpan<byte> executable, Layout layout)
     {
         var parks = new Entry[layout.Count];
