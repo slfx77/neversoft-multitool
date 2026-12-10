@@ -43,6 +43,8 @@ public sealed class PsxGameRecordSourceTests(TestPaths paths)
         Assert.Equal("Tony Hawk", main.Skaters[0].Name);
         Assert.Equal(20, main.Skaters.Count);
         Assert.Equal("End Game", main.GameText[158]);
+        Assert.Equal(new ThpsPsxGap(393, 2706, 100, "[CHOPPER HOP]", "AIR GAPS"),
+            Assert.Single(main.Gaps, static gap => gap.Id == 2706));
         var tricks = Assert.Single(files, static file => file.Path == "CD/tricks.bin").Tricks;
         Assert.Contains((ushort)100, Assert.Single(tricks, trick => trick.Name == "Kickflip").PointValues);
         Assert.Contains((ushort)500, Assert.Single(tricks, trick => trick.Name == "360 Flip").PointValues);
@@ -86,6 +88,24 @@ public sealed class PsxGameRecordSourceTests(TestPaths paths)
         Assert.Equal(blankCount, text.Count(string.IsNullOrWhiteSpace));
         Assert.Equal(repeatedCount, text.Count - text.Distinct(StringComparer.Ordinal).Count());
         Assert.Empty(ThpsPsxGameText.Read(bytes.AsSpan(0, bytes.Length / 2)));
+    }
+
+    [Theory]
+    [InlineData("Tony Hawk's Pro Skater (1999-8-22, PSX - Final)", "SLUS_008.60", 165, 97, 3318, 250, "[FOUNTAIN GAP", null)]
+    [InlineData("Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)", "SLUS_010.66", 367, 393, 2706, 100, "[CHOPPER HOP]", "AIR GAPS")]
+    [InlineData("Tony Hawk's Pro Skater 3 (2001-10-3, PSX - Final)", "SLUS_014.19", 237, 27, 1075, 500, "[Get Up There!]", "Wall Grind Gaps")]
+    public async Task RetailGapTablesKeepAuthoredScoresNamesAndCategories(string build, string filename,
+        int count, int slot, int id, int points, string name, string? category)
+    {
+        var executable = paths.FindSampleFile(build, filename);
+        Assert.SkipWhen(executable is null, $"{build} is unavailable.");
+        var bytes = await File.ReadAllBytesAsync(executable!, TestContext.Current.CancellationToken);
+
+        var gaps = ThpsPsxGapTable.Read(bytes);
+
+        Assert.Equal(count, gaps.Count);
+        Assert.Equal(new ThpsPsxGap(slot, id, points, name, category), Assert.Single(gaps, gap => gap.Id == id));
+        Assert.Empty(ThpsPsxGapTable.Read(bytes.AsSpan(0, bytes.Length / 2)));
     }
 
     private sealed class RecordAssetSource : IAssetSource
