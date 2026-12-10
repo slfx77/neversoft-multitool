@@ -13,20 +13,9 @@ internal static class NintendoSfxAudioRows
         Path.GetFileName(folder).Equals("pak", StringComparison.OrdinalIgnoreCase) &&
         string.Equals(Path.GetFileName(Path.GetDirectoryName(folder)), "sounds", StringComparison.OrdinalIgnoreCase);
 
-    internal static IReadOnlyList<AudioFileEntry> Read(string path, string relativePath,
-        ExploreSourceLifetime owner, CancellationToken token)
+    internal static IReadOnlyList<AudioFileEntry> Read(string path, string relativePath, CancellationToken token)
     {
         var bank = NintendoSfxBank.Open(path, token);
-        try
-        {
-            owner.RegisterResource(bank);
-        }
-        catch
-        {
-            bank.Dispose();
-            throw;
-        }
-
         var rows = new AudioFileEntry[bank.Samples.Count];
         for (var index = 0; index < rows.Length; index++)
         {

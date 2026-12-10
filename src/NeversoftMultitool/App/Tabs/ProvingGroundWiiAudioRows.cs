@@ -6,7 +6,7 @@ using Slfx77.Multitool.Core.Playback;
 
 namespace NeversoftMultitool;
 
-/// <summary>Projects original Wii stream pairs into the Audio browser's retained source.</summary>
+/// <summary>Lists the original Wii stream pairs of one language's index as rows of their own.</summary>
 internal static class ProvingGroundWiiAudioRows
 {
     private const string WadName = "streamsn.wad";
@@ -15,32 +15,16 @@ internal static class ProvingGroundWiiAudioRows
         Path.GetFileName(path).Equals(WadName, StringComparison.OrdinalIgnoreCase);
 
     internal static IReadOnlyList<AudioFileEntry> ReadWad(string wadPath, string? relativeFolder,
-        ExploreSourceLifetime owner, CancellationToken token)
+        CancellationToken token)
     {
         var indexPath = ProvingGroundWiiStreamBank.FindIndexes(wadPath, token).FirstOrDefault();
-        return indexPath is null ? [] : ReadIndex(indexPath, relativeFolder, owner, token);
+        return indexPath is null ? [] : ReadIndex(indexPath, relativeFolder, token);
     }
 
     internal static IReadOnlyList<AudioFileEntry> ReadIndex(string indexPath, string? relativeFolder,
-        ExploreSourceLifetime owner, CancellationToken token)
+        CancellationToken token)
     {
         var bank = ProvingGroundWiiStreamBank.Open(indexPath, token);
-        try
-        {
-            owner.RegisterResource(bank);
-        }
-        catch (Exception error)
-        {
-            var retirement = new ExploreArchiveOwner(bank);
-            try { retirement.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
-            catch (Exception cleanup)
-            {
-                error.Data[AudioSourceInput.RetirementDataKey] = retirement;
-                error.Data["ProvingGroundWiiAudioRows.CleanupFailure"] = cleanup;
-            }
-            throw;
-        }
-
         var relativeIndex = Path.Combine(relativeFolder ?? string.Empty, Path.GetFileName(indexPath));
         var rows = new List<AudioFileEntry>();
         foreach (var pair in bank.Pairs)

@@ -2,7 +2,7 @@
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
-/// <summary>One original sound occurrence in the retained raw bank, with its authored decoder parameters.</summary>
+/// <summary>One original sound of a raw bank, read from the bank file each time, with its decoder data.</summary>
 internal sealed class NintendoSfxSampleSource(NintendoSfxBank bank, NintendoSfxSample sample, int index) : AssetSource
 {
     internal NintendoSfxSample Sample => sample;

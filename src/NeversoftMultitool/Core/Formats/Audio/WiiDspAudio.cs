@@ -121,6 +121,18 @@ public static partial class WiiDspAudio
         return ToProbe(header);
     }
 
+    /// <summary>
+    ///     Whether a file's first bytes are a stream header that agrees with the file's length and with the first
+    ///     frame's predictor/scale byte. The other frames are not read, so
+    ///     <see cref="Probe(ReadOnlySpan{byte}, CancellationToken)" /> still decides.
+    /// </summary>
+    /// <param name="prefix">The file's first bytes; the header and the first frame's first byte are needed.</param>
+    /// <param name="length">The file's length.</param>
+    /// <returns>True for such a header.</returns>
+    internal static bool HasStreamHeader(ReadOnlySpan<byte> prefix, long length) =>
+        prefix.Length > HeaderSize && TryReadStreamHeader(prefix[..HeaderSize], length, out _) &&
+        prefix[HeaderSize] == prefix[InitialPredictorScaleOffset + 1] && prefix[HeaderSize] >> 4 <= 7;
+
     internal static bool IsPlainOutputStem(string stem)
         => !string.IsNullOrWhiteSpace(stem) && stem is not ("." or "..") &&
            stem.IndexOfAny(['/', '\\', ':', '"', '<', '>', '|', '*', '?']) < 0 &&

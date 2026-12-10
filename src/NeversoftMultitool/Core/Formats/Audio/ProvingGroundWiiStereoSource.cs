@@ -3,7 +3,7 @@ using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
-/// <summary>One stereo cue whose two original WAD ranges borrow the retained bank's lifetime.</summary>
+/// <summary>One stereo cue whose two original WAD ranges the bank opens for each read.</summary>
 internal sealed class ProvingGroundWiiStereoSource(ProvingGroundWiiStreamBank bank, ProvingGroundWiiStereoPair pair,
     int sampleRate, int frameCount) : AssetSource
 {

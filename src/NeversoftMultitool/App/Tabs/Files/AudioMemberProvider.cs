@@ -8,9 +8,10 @@ namespace NeversoftMultitool;
 
 /// <summary>
 ///     Lists the sounds of an audio file that holds several, as the Audio view expanded it: a VAB or KAT's samples, or
-///     the cues of the SFX sheets of its folder that it owns; an FSB, THAW XMA or Zodiac bank's sounds; an XA file's
-///     channels; a GBA cart's GAX songs and samples; the THPS3 GBC cart's waves. A file of one sound stays a file and
-///     plays on a single click.
+///     the cues of the SFX sheets of its folder that it owns; an FSB, THAW XMA or Zodiac bank's sounds; a Wii effects
+///     bank's sounds; a Proving Ground Wii stream index's stereo cues; an N64 ROM's effects and cues, listed under the
+///     wave bank its carve names; an XA file's channels; a GBA cart's GAX songs and samples; the THPS3 GBC cart's
+///     waves. A file of one sound stays a file and plays on a single click.
 /// </summary>
 /// <remarks>Lists on a worker through the rows the preview and Extract share.</remarks>
 internal sealed class AudioMemberProvider : IBrowseMemberProvider
@@ -45,7 +46,9 @@ internal sealed class AudioMemberProvider : IBrowseMemberProvider
         var extension = Path.GetExtension(fileName).ToLowerInvariant();
         return extension is ".vab" or ".kat" or ".xa" or ".gba" or ".gbc" ||
                Fsb3AudioBank.HasSupportedFileName(fileName) || ThawXmaBank.HasSupportedFileName(fileName) ||
-               ZodiacSoundBank.HasSupportedFileName(fileName);
+               ZodiacSoundBank.HasSupportedFileName(fileName) || NintendoSfxBank.HasBankName(fileName) ||
+               ProvingGroundWiiStreamBank.HasIndexName(fileName) ||
+               fileName.EndsWith(FilesAudioFiles.N64WaveBankSuffix, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Reads the file's sound list and returns one member per sound, in the file's order.</summary>
@@ -58,10 +61,20 @@ internal sealed class AudioMemberProvider : IBrowseMemberProvider
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
-        // An XA file is a bank only when it has several channels, which its listing finds out.
         if (_tree() is not { } tree || !tree.Owns(request.Container) ||
-            _rows.Admit(request.Container, tree, cancellationToken) is not { Entry: { } bank } ||
-            !bank.IsExpandable && bank.AudioFormat != "XA")
+            _rows.Admit(request.Container, tree, cancellationToken) is not { } admission)
+        {
+            return [];
+        }
+
+        if (admission.Sounds is { } files)
+        {
+            return [.. files.Select(static file =>
+                new BrowseMemberRow(file.FileName, BrowseMedia.Audio, file, file.Size))];
+        }
+
+        // An XA file is a bank only when it has several channels, which its listing finds out.
+        if (admission.Entry is not { } bank || !bank.IsExpandable && bank.AudioFormat != "XA")
         {
             return [];
         }

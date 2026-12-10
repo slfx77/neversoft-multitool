@@ -22,6 +22,11 @@ public static class LiveText
     /// <param name="target">The target.</param><param name="property">The display property.</param><param name="key">The resource key.</param><param name="arguments">Captured display arguments.</param>
     public static void Bind(DependencyObject target, DependencyProperty property, string key, params object?[] arguments)
         => Owner(target).Bind(target, property, key, arguments);
+    /// <summary>Forwards a display text built from several resources to the common controller.</summary>
+    /// <param name="target">The target.</param><param name="property">The display property.</param>
+    /// <param name="render">Builds the text from the current catalog, again on each language change.</param>
+    public static void Bind(DependencyObject target, DependencyProperty property, Func<IStringCatalog, string> render)
+        => Owner(target).Bind(target, property, render);
     /// <summary>Publishes untranslated data and retires a former display binding.</summary>
     /// <param name="target">The target.</param><param name="property">The property.</param><param name="value">The exact source value.</param>
     public static void SetValue(DependencyObject target, DependencyProperty property, object? value)

@@ -219,6 +219,27 @@ public sealed class FilesExtractionRulesTests
                 default));
     }
 
+    /// <summary>
+    ///     A cart the textures take is converted by the audio too while Convert audio is on; with it off, or with
+    ///     Convert textures off, it takes one route.
+    /// </summary>
+    [Fact]
+    public void ACartWithBothConversionsOnIsInBothParts()
+    {
+        var cart = Node("game.gba", BrowseMedia.Texture | BrowseMedia.Audio, BrowseNodeKind.Archive);
+        var picture = Node("title.img.ps2", BrowseMedia.Texture);
+        var none = new Dictionary<BrowseNode, FilesFileFacts>();
+        var both = FilesExtractionRules.Split([cart, picture], ConvertKeeping, none);
+        Assert.Equal([cart, picture], both.Textures);
+        Assert.Equal([cart], both.Audio);
+        var texturesOnly = FilesExtractionRules.Split([cart], ConvertKeeping with { ConvertAudio = false }, none);
+        Assert.Equal([cart], texturesOnly.Textures);
+        Assert.Empty(texturesOnly.Audio);
+        var audioOnly = FilesExtractionRules.Split([cart], ConvertKeeping with { ConvertTextures = false }, none);
+        Assert.Empty(audioOnly.Textures);
+        Assert.Equal([cart], audioOnly.Audio);
+    }
+
     /// <summary>The split keeps tree order in each part; a container whose members are checked appears once.</summary>
     [Fact]
     public async Task SplitKeepsTreeOrderAndEachContainerOnce()

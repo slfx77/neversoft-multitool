@@ -300,8 +300,9 @@ public sealed class XaStreamConversionTests
         var expected = XaDecoder.ConvertToWav(data, "audio", fixture.Expected);
         using var cursor = new StrObservedStream(data);
         using var source = new WavePassThroughTestSource("audio.xa", () => cursor);
+        var token = TestContext.Current.CancellationToken;
 
-        var actual = XaDecoder.ConvertSourceToWav(source, "audio", fixture.Actual, TestContext.Current.CancellationToken);
+        var actual = XaDecoder.ConvertSourceToWav(source, "audio", fixture.Actual, token);
 
         AssertEquivalent(fixture, expected, actual);
         Assert.False(actual.Success);

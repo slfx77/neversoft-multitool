@@ -206,8 +206,8 @@ public sealed class StrDecodedMediaDecoderTests
     }
 
     /// <summary>
-    ///     When the muxed channel (the lowest channel byte) changes sample rate, the video still plays and no audio track
-    ///     is published, as the conversion writes such a file without sound.
+    ///     When the muxed channel (the lowest channel byte) changes sample rate, the video still plays and no audio
+    ///     track is published, as the conversion writes such a file without sound.
     /// </summary>
     [Fact]
     public async Task MuxedChannelThatChangesRatePlaysTheVideoAlone()
@@ -220,12 +220,13 @@ public sealed class StrDecodedMediaDecoderTests
 
         Assert.DoesNotContain(decoder.Description.Tracks, track => track.Kind == DecodedMediaKind.Audio);
         Assert.Equal(new DecodedMediaTrackSelection("video:0", null), decoder.Selection);
-        StrDecodedMediaTestFixture.AssertColor(Assert.IsType<VideoFrame>(await decoder.ReadVideoAsync(token)).Image, 128);
+        var frame = Assert.IsType<VideoFrame>(await decoder.ReadVideoAsync(token));
+        StrDecodedMediaTestFixture.AssertColor(frame.Image, 128);
     }
 
     /// <summary>
-    ///     The soundtrack is the lowest channel's sectors, the channel the conversion muxes: a higher channel at another
-    ///     rate is neither played nor a reason to drop the sound.
+    ///     The soundtrack is the lowest channel's sectors, the channel the conversion muxes: a higher channel at
+    ///     another rate is neither played nor a reason to drop the sound.
     /// </summary>
     [Fact]
     public async Task SoundtrackPlaysTheLowestChannelAndIgnoresAHigherOneAtAnotherRate()

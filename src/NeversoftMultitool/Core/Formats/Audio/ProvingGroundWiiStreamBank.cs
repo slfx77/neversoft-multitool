@@ -2,21 +2,25 @@ using Slfx77.Multitool.Core.IO;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
-/// <summary>Retains an original WAD with the selected retail language's HDP/HDS table.</summary>
-internal sealed class ProvingGroundWiiStreamBank : IDisposable
+/// <summary>Pairs an original WAD with the selected retail language's HDP/HDS table.</summary>
+/// <remarks>
+///     The bank keeps no file open: each channel read opens the WAD for its own duration and refuses a WAD whose length
+///     is no longer the one its tables were checked against, so a listing can outlive no handle.
+/// </remarks>
+internal sealed class ProvingGroundWiiStreamBank
 {
     private const string WadName = "streamsn.wad";
     private const int MaximumIndexBytes = 1024 * 1024;
     private static readonly string[] IndexNames =
         ["streamsnef.hdp", "streamsnff.hdp", "streamsngf.hdp", "streamsnif.hdp", "streamsnsf.hdp"];
 
-    private readonly FileStream _archive;
+    private readonly long _archiveLength;
     private readonly ProvingGroundWiiStereoIndex _index;
 
-    private ProvingGroundWiiStreamBank(FileStream archive, ProvingGroundWiiStereoIndex index, string hdpPath,
+    private ProvingGroundWiiStreamBank(long archiveLength, ProvingGroundWiiStereoIndex index, string hdpPath,
         string hdsPath, string wadPath)
     {
-        _archive = archive;
+        _archiveLength = archiveLength;
         _index = index;
         IndexPath = hdpPath;
         WadPath = wadPath;
@@ -68,22 +72,14 @@ internal sealed class ProvingGroundWiiStreamBank : IDisposable
         var directory = Path.GetDirectoryName(hdpPath)!;
         var hdsPath = RequireCompanion(directory, Path.ChangeExtension(Path.GetFileName(hdpPath), ".hds"));
         var wadPath = RequireCompanion(directory, WadName);
-        var archive = File.OpenRead(wadPath);
-        try
+        var archiveLength = new FileInfo(wadPath).Length;
+        if (!ProvingGroundWiiStereoIndex.TryRead(ReadIndex(hdpPath, token), ReadIndex(hdsPath, token),
+                archiveLength, out var index))
         {
-            if (!ProvingGroundWiiStereoIndex.TryRead(ReadIndex(hdpPath, token), ReadIndex(hdsPath, token),
-                    archive.Length, out var index))
-            {
-                throw new InvalidDataException("The Wii stereo indexes and their WAD ranges do not agree.");
-            }
+            throw new InvalidDataException("The Wii stereo indexes and their WAD ranges do not agree.");
+        }
 
-            return new ProvingGroundWiiStreamBank(archive, index, hdpPath, hdsPath, wadPath);
-        }
-        catch
-        {
-            archive.Dispose();
-            throw;
-        }
+        return new ProvingGroundWiiStreamBank(archiveLength, index, hdpPath, hdsPath, wadPath);
     }
 
     internal bool TryGetPair(uint checksum, out ProvingGroundWiiStereoPair pair)
@@ -103,10 +99,32 @@ internal sealed class ProvingGroundWiiStreamBank : IDisposable
         return new ProvingGroundWiiStereoSource(this, pair, profile.SampleRate, profile.SampleCount);
     }
 
+    /// <summary>Opens one channel's bytes, a stream that owns the WAD it opened and closes it when disposed.</summary>
+    /// <param name="channel">A channel of this bank.</param>
+    /// <returns>The channel's buffered bytes.</returns>
+    /// <exception cref="InvalidDataException">The WAD's length changed after the tables were checked.</exception>
+    /// <exception cref="IOException">The WAD cannot be opened.</exception>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope",
+        Justification = "The returned stream owns the WAD it opened; a failure before that disposes the WAD.")]
     internal Stream OpenChannel(ProvingGroundWiiStereoChannel channel)
-        => new BufferedStream(new ReadOnlyFileRangeStream(_archive.SafeFileHandle, channel.Offset, channel.Length));
+    {
+        var archive = File.OpenRead(WadPath);
+        try
+        {
+            if (archive.Length != _archiveLength)
+            {
+                throw new InvalidDataException("The Wii stream WAD changed after its tables were read.");
+            }
 
-    public void Dispose() => _archive.Dispose();
+            return new BufferedStream(new OwnedReadStream(
+                new ReadOnlyFileRangeStream(archive.SafeFileHandle, channel.Offset, channel.Length), archive));
+        }
+        catch
+        {
+            archive.Dispose();
+            throw;
+        }
+    }
 
     private static string RequireCompanion(string directory, string name)
         => FileSystemAssetSource.FindRelativeFile(directory, name)

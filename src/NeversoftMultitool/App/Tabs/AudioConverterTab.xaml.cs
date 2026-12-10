@@ -705,7 +705,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             var relative = Path.GetRelativePath(path, bankPath);
             try
             {
-                scans.Add(new AudioScanResult(NintendoSfxAudioRows.Read(bankPath, relative, source, token), 0, 0, 0));
+                scans.Add(new AudioScanResult(NintendoSfxAudioRows.Read(bankPath, relative, token), 0, 0, 0));
             }
             catch (Exception error) when ((error is IOException or InvalidDataException or NotSupportedException or UnauthorizedAccessException)
                                           && AudioSourceInput.GetRetirement(error) is null)
@@ -755,7 +755,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         var pathExtension = Path.GetExtension(path);
         if (ProvingGroundWiiStreamBank.HasIndexName(path))
         {
-            return new AudioScanResult(ProvingGroundWiiAudioRows.ReadIndex(path, folderParent, sourceOwner, token), 0, 0, 0);
+            return new AudioScanResult(ProvingGroundWiiAudioRows.ReadIndex(path, folderParent, token), 0, 0, 0);
         }
         if (folderCartridge is null && HandheldAudioFormatSupport.DetectFormat(pathExtension) is { } handheldFormat)
         {
@@ -764,7 +764,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
 
         if (NintendoSfxBank.HasBankName(path))
         {
-            return new AudioScanResult(NintendoSfxAudioRows.Read(path, Path.GetFileName(path), sourceOwner, token), 0, 0, 0);
+            return new AudioScanResult(NintendoSfxAudioRows.Read(path, Path.GetFileName(path), token), 0, 0, 0);
         }
         if (AudioConverterTabOperations.IsN64RomCandidate(path) || GbcThps3WaveAudition.HasCartridgeExtension(path) ||
             (pathExtension.Equals(".gba", StringComparison.OrdinalIgnoreCase) &&
@@ -945,7 +945,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     {
         try
         {
-            var rows = ProvingGroundWiiAudioRows.ReadWad(wadPath, relativeFolder, sourceOwner, token);
+            var rows = ProvingGroundWiiAudioRows.ReadWad(wadPath, relativeFolder, token);
             return rows.Count == 0 ? scan : scan with { Entries = [.. scan.Entries, .. rows] };
         }
         catch (Exception error) when ((error is IOException or InvalidDataException or NotSupportedException or UnauthorizedAccessException)
