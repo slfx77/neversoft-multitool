@@ -29,11 +29,15 @@ public sealed class PsxGameRecordSourceTests(TestPaths paths)
         var executable = paths.FindSampleFile(build, "SLUS_010.66");
         Assert.SkipWhen(executable is null, $"{build} is unavailable.");
         await using var source = new FolderAssetSource(Path.GetDirectoryName(executable!)!);
-        var files = await PsxGameRecordSource.ReadAsync(source, TestContext.Current.CancellationToken);
+        var assets = new List<AssetReference>();
+        var files = await PsxGameRecordSource.ReadAsync(source, TestContext.Current.CancellationToken, assets);
+        var links = new PsxRecordAssetLinks(assets, source.PathComparer);
 
         var main = Assert.Single(files, static file => file.Path == "SLUS_010.66");
         Assert.Equal("GameData.Title.Thps2", PsxGameRecordSource.SingleGameTitleKey(files));
         Assert.Equal(10, main.Levels.Count);
+        Assert.Equal("CD/skhan.psx", links.Resolve(main.Path, main.Levels[0].GeometryFile)?.Path,
+            ignoreCase: true);
         var hangar = Assert.IsType<PsxSkaterLevelDetails>(main.Levels[0].SkaterDetails);
         Assert.Equal("Mullet Falls MT", hangar.Location);
         Assert.Equal("skhan_t.trg", hangar.TriggerFile);
@@ -49,6 +53,20 @@ public sealed class PsxGameRecordSourceTests(TestPaths paths)
         Assert.Contains((ushort)500, Assert.Single(tricks, trick => trick.Name == "360 Flip").PointValues);
         Assert.NotNull(Assert.Single(files, static file => file.Path == "CD/cretex.bin").CreateParts);
         Assert.Equal(24, Assert.Single(files, static file => file.Path == "CD/creedit.bin").Premades.Count);
+    }
+
+    [Fact]
+    public void RecordAssetLinksStayInTheOwningDiscAndRejectAmbiguousOccurrences()
+    {
+        var fixture = new AssetReference("source", "disc/CD/skhan.psx", "1");
+        var sameNameOnOtherDisc = new AssetReference("source", "other/CD/skhan.psx", "2");
+        var secondOccurrence = new AssetReference("source", "disc/CD/skhan.psx", "3");
+        var index = new PsxRecordAssetLinks([fixture, sameNameOnOtherDisc], StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(fixture, index.Resolve("disc/SLUS_010.66", "SKHAN.PSX"));
+        Assert.Equal(sameNameOnOtherDisc, index.Resolve("other/SLUS_010.66", "CD/skhan.psx"));
+        Assert.Null(index.Resolve("unknown/SLUS_010.66", "skhan.psx"));
+        Assert.Null(new PsxRecordAssetLinks([fixture, secondOccurrence], StringComparer.OrdinalIgnoreCase)
+            .Resolve("disc/SLUS_010.66", "CD/skhan.psx"));
     }
 
     [Fact]

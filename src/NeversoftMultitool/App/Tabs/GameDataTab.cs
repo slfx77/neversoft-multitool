@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Formats.GameData;
+using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Presentation.DataTabs;
@@ -28,6 +29,8 @@ internal sealed partial class GameDataTab : UserControl, IAsyncDisposable
     private readonly Grid _recordHeader = new() { ColumnSpacing = 8, Visibility = Visibility.Collapsed };
     private BrowserSnapshot? _source;
     private IReadOnlyList<PsxGameRecordSource> _files = [];
+    private PsxRecordAssetLinks? _assetLinks;
+    private Func<BrowserSnapshot, AssetReference, Task>? _navigateAsset;
     private bool _disposed;
 
     internal GameDataTab(LocalizationController localization)
@@ -37,6 +40,7 @@ internal sealed partial class GameDataTab : UserControl, IAsyncDisposable
         _overview.Initialize(localization);
         _records.Initialize(localization);
         _records.SelectionChanged += OnSelectionChanged;
+        _records.LinkInvoked += OnLinkInvoked;
         _localization.Language.Changed += OnLanguageChanged;
         var recordPage = CreateRecordsPage();
         _tabs.SetTabs(
@@ -78,6 +82,8 @@ internal sealed partial class GameDataTab : UserControl, IAsyncDisposable
 
     internal void BindSource(BrowserSnapshot? source, bool archive) => _source = source;
 
+    internal void ConfigureAssetNavigation(Func<BrowserSnapshot, AssetReference, Task> navigate) => _navigateAsset = navigate;
+
     /// <summary>Discovers data under the current source lease held by Explore.</summary>
     internal async Task LoadExploreAsync(string path)
     {
@@ -87,10 +93,16 @@ internal sealed partial class GameDataTab : UserControl, IAsyncDisposable
         }
 
         var token = source.CancellationToken;
-        var files = await Task.Run(() => PsxGameRecordSource.ReadAsync(source.Source, token), token);
+        var discovered = await Task.Run(async () =>
+        {
+            var assets = new List<AssetReference>();
+            var files = await PsxGameRecordSource.ReadAsync(source.Source, token, assets).ConfigureAwait(false);
+            return (Files: files, AssetLinks: new PsxRecordAssetLinks(assets, source.Source.PathComparer));
+        }, token);
         if (!_disposed && ReferenceEquals(_source, source) && !token.IsCancellationRequested)
         {
-            _files = files;
+            _files = discovered.Files;
+            _assetLinks = discovered.AssetLinks;
             _tabs.MarkSourceReady();
         }
     }
@@ -99,6 +111,7 @@ internal sealed partial class GameDataTab : UserControl, IAsyncDisposable
     {
         _source = null;
         _files = [];
+        _assetLinks = null;
         await _tabs.ResetSourceAsync();
         if (!_disposed)
         {
@@ -119,6 +132,8 @@ internal sealed partial class GameDataTab : UserControl, IAsyncDisposable
         _disposed = true;
         _localization.Language.Changed -= OnLanguageChanged;
         _records.SelectionChanged -= OnSelectionChanged;
+        _records.LinkInvoked -= OnLinkInvoked;
+        _navigateAsset = null;
         await ResetExploreAsync();
         await _records.DisposeAsync();
     }
@@ -161,7 +176,7 @@ internal sealed partial class GameDataTab : UserControl, IAsyncDisposable
     private void RefreshRecords()
     {
         RefreshRecordHeader();
-        _records.SetRecords(new PsxGameRecordPresentation(_localization.Language.Catalog).Build(_files));
+        _records.SetRecords(new PsxGameRecordPresentation(_localization.Language.Catalog, _assetLinks).Build(_files));
     }
 
     private void RefreshRecordHeader()
@@ -187,6 +202,14 @@ internal sealed partial class GameDataTab : UserControl, IAsyncDisposable
         if (selection is not null)
         {
             _records.ShowRecord(selection, selection.Record.Data as RecordDocument);
+        }
+    }
+
+    private async void OnLinkInvoked(object? sender, RecordLinkInvokedEventArgs args)
+    {
+        if (!_disposed && _source is { } source && args.LinkTarget is AssetReference target && _navigateAsset is { } navigate)
+        {
+            await navigate(source, target);
         }
     }
 }

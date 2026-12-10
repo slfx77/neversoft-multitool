@@ -29,7 +29,8 @@ internal sealed record PsxGameRecordSource(string Path)
             is [var title] ? title : null;
 
     /// <summary>Reads the supported executable and bio tables from a borrowed Explore source.</summary>
-    internal static async Task<IReadOnlyList<PsxGameRecordSource>> ReadAsync(IAssetSource source, CancellationToken token)
+    internal static async Task<IReadOnlyList<PsxGameRecordSource>> ReadAsync(IAssetSource source, CancellationToken token,
+        List<AssetReference>? linkAssets = null)
     {
         var result = new List<PsxGameRecordSource>();
         var overlays = new List<AssetReference>();
@@ -39,6 +40,10 @@ internal sealed record PsxGameRecordSource(string Path)
         {
             var path = entry.Reference.Path;
             var name = System.IO.Path.GetFileName(path);
+            if (linkAssets is not null && entry.Length != 0 && PsxRecordAssetLinks.IsLinkableFilename(name))
+            {
+                linkAssets.Add(entry.Reference);
+            }
             if (name.EndsWith(".str", StringComparison.OrdinalIgnoreCase) && entry.Length != 0)
             {
                 movieFiles.Add(path);

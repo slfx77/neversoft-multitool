@@ -64,6 +64,7 @@
   "GameData.Source": "Source",
   "GameData.DecodedRecords": "Decoded records",
   "GameData.NoRecords": "This source contains no supported game records.",
+  "GameData.ResourceUnavailable": "Assets could not open {0}.",
   "GameData.Platform.Psx": "PS1",
   "GameData.Title.Thps1": "Tony Hawk's Pro Skater",
   "GameData.Title.Thps2": "Tony Hawk's Pro Skater 2",
