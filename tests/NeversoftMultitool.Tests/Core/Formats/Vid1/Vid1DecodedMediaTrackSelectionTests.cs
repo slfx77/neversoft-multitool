@@ -13,14 +13,7 @@ public sealed class Vid1DecodedMediaTrackSelectionTests
         new("audio:0", DecodedMediaKind.Audio, "vorbis", true, NativeIndex: 0, Audio: new DecodedAudioFormat(1000, 2)),
         new("audio:1", DecodedMediaKind.Audio, "vorbis", true, NativeIndex: 1, Audio: new DecodedAudioFormat(2000, 1))
     ];
-    private static readonly DecodedMediaTrack[] IdentityTracks =
-    [
-        new("audio:0", DecodedMediaKind.Audio, "vorbis", true, NativeIndex: 0, Audio: new DecodedAudioFormat(1000, 2)),
-        new("audio:1", DecodedMediaKind.Audio, "vorbis", true, NativeIndex: 1, Audio: new DecodedAudioFormat(1000, 2))
-    ];
     private static readonly float[] TrackOneExpectedSamples = [200f / 32768f, 201f / 32768f];
-    private static readonly byte[] IdentityPcm = Convert.FromHexString("000000000100FFFF0200FEFF");
-    private static readonly byte[] DecoderIdentity = [0x11, 0x22, 0x33];
 
     /// <summary>Both production video forms advertise all tracks while opening only the default soundtrack at readiness.</summary>
     /// <param name="indexed">Whether the decoder borrows an indexed stream instead of the eager video document.</param>
@@ -133,7 +126,6 @@ public sealed class Vid1DecodedMediaTrackSelectionTests
         Assert.Equal(1, first.Disposals);
         Assert.False(owner.IsReady);
         Assert.Equal(0, (await decoder.ReadAudioAsync(new float[4], token)).FrameCount);
-        Assert.Null(await decoder.GetAnalysisIdentityAsync(token));
         Assert.Equal(1, calls);
         var selected = new DecodedMediaTrackSelection("video:0", "audio:0");
         var actual = await decoder.SeekAsync(new DecodedMediaSeekRequest(TimeSpan.FromMilliseconds(200), selected), token);
@@ -184,7 +176,6 @@ public sealed class Vid1DecodedMediaTrackSelectionTests
         Assert.Equal(retirementFailure ? 0 : 1, alternateCalls);
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await decoder.ReadAudioAsync(new float[2], token));
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await decoder.ReadVideoAsync(token));
-        Assert.Null(await decoder.GetAnalysisIdentityAsync(token));
 
         var actual = await decoder.SeekAsync(request, token);
 
@@ -259,37 +250,10 @@ public sealed class Vid1DecodedMediaTrackSelectionTests
         Assert.Equal(0, invalid.Reads);
         Assert.Equal(0, invalid.Seeks);
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await decoder.ReadAudioAsync(new float[4], token));
-        Assert.Null(await decoder.GetAnalysisIdentityAsync(token));
         await decoder.SeekAsync(new DecodedMediaSeekRequest(TimeSpan.Zero, previous), token);
         Assert.Equal(1, invalid.Disposals);
         Assert.Equal(previous, decoder.Selection);
         Assert.Equal(2, (await decoder.ReadAudioAsync(new float[4], token)).FrameCount);
-    }
-
-    /// <summary>Same-format soundtrack changes invalidate waveform identity by source ordinal while returning to a track restores its identity.</summary>
-    [Fact]
-    public async Task WaveformIdentityIncludesSelectedTrackIndexAndSurvivesReopen()
-    {
-        var token = TestContext.Current.CancellationToken;
-        await using var owner = new Vid1AudioTrackOwner(TrackIds,
-            (id, preparationToken) => PrepareIdentifiedAudioAsync(id == "audio:0" ? 0 : 1, preparationToken));
-        await using var decoder = Create(owner, IdentityTracks, false, token);
-        await decoder.PrimeAsync(token);
-        var first = await decoder.GetAnalysisIdentityAsync(token);
-        Assert.NotNull(first);
-        Assert.Equal(0, Assert.IsType<Vid1PreparedAudio>(owner.Current).FramePosition);
-
-        await decoder.SeekAsync(new DecodedMediaSeekRequest(TimeSpan.Zero,
-            new DecodedMediaTrackSelection("video:0", "audio:1")), token);
-        var second = await decoder.GetAnalysisIdentityAsync(token);
-        Assert.NotNull(second);
-        Assert.NotEqual(first, second);
-        Assert.Equal(0, Assert.IsType<Vid1PreparedAudio>(owner.Current).FramePosition);
-
-        await decoder.SeekAsync(new DecodedMediaSeekRequest(TimeSpan.Zero,
-            new DecodedMediaTrackSelection("video:0", "audio:0")), token);
-        Assert.Equal(first, await decoder.GetAnalysisIdentityAsync(token));
-        Assert.Equal(0, Assert.IsType<Vid1PreparedAudio>(owner.Current).FramePosition);
     }
 
     /// <summary>Constructs either production VID1 adapter with the same existing synthetic compressed frame sequence.</summary>
@@ -321,36 +285,4 @@ public sealed class Vid1DecodedMediaTrackSelectionTests
         }
     }
 
-    /// <summary>Prepares only a few synthetic PCM frames while reusing one fixed external-decoder identity for every track.</summary>
-    /// <param name="trackIndex">The exact original source ordinal included in the production waveform recipe.</param>
-    /// <param name="token">Cancels bounded first-frame preparation.</param>
-    /// <returns>The owning prepared source without invoking an external executable.</returns>
-    private static async Task<ISeekableAudioSource> PrepareIdentifiedAudioAsync(int trackIndex, CancellationToken token)
-    {
-        var audio = new Vid1PreparedAudio(1000, 2, ReadDecoderIdentityAsync, trackIndex);
-        try
-        {
-            await audio.PrepareAsync(cancellationToken =>
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var stream = new MemoryStream(IdentityPcm, writable: false);
-                return Task.FromResult<(Stream Output, IAsyncDisposable Owner)>((stream, stream));
-            }, token);
-            return audio;
-        }
-        catch
-        {
-            await audio.DisposeAsync();
-            throw;
-        }
-    }
-
-    /// <summary>Returns fixed analytical decoder evidence without consuming PCM or changing a track cursor.</summary>
-    /// <param name="token">Cancels identity lookup before publication.</param>
-    /// <returns>The same borrowed fingerprint for both synthetic soundtracks.</returns>
-    private static ValueTask<byte[]?> ReadDecoderIdentityAsync(CancellationToken token)
-    {
-        token.ThrowIfCancellationRequested();
-        return ValueTask.FromResult<byte[]?>(DecoderIdentity);
-    }
 }

@@ -81,7 +81,7 @@ public sealed class WiiDspRoutingSourceContractTests
         AssertBefore(native, "new MediaInputOwner(preparedFile, sourceLease)", "preparedFile = null;");
         AssertBefore(native, "preparedFile = null;", "sourceLease = null;");
         AssertBefore(native, "sourceLease = null;",
-            "return await WindowsFirstMediaInput.CreateAsync(decoderInput, owner, decoders, _waveformCache, cancellationToken);");
+            "return await WindowsFirstMediaInput.CreateAsync(decoderInput, owner, decoders, cancellationToken);");
         var failure = prepare[prepare.IndexOf("catch (Exception error)", StringComparison.Ordinal)..];
         AssertBefore(failure, "pending.Add(staging);", "pending.Add(sourceLease);");
         AssertBefore(failure, "pending.Add(sourceRetirement);", "pending.Add(sourceLease);");

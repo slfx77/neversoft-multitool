@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 
 using System.Globalization;
-using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Playback;
 
@@ -10,7 +9,7 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 /// <summary>Maps sequential decoded ATRAC samples onto their qualified original PSMF clock.</summary>
 /// <remarks>Shared serializes reads and seeks. The existing owning decoder retires the audio child before its
 /// compressed preparation; this adapter adds neither a playback clock nor a decoded sample queue.</remarks>
-internal sealed class PsmfAudioDecoder : IDecodedMediaDecoder, IAudioAnalysisIdentityProvider
+internal sealed class PsmfAudioDecoder : IDecodedMediaDecoder
 {
     private const int ReplayFrames = 4096;
     private readonly OwnedMediaDecoder _decoder;
@@ -18,7 +17,6 @@ internal sealed class PsmfAudioDecoder : IDecodedMediaDecoder, IAudioAnalysisIde
     private readonly DecodedMediaTrackSelection _childSelection;
     private readonly TimeSpan _childOrigin;
     private readonly int _channels;
-    private readonly string _identityRecipe;
     private float[]? _replay;
     private long _nextFrame;
     private bool _ready = true;
@@ -66,8 +64,6 @@ internal sealed class PsmfAudioDecoder : IDecodedMediaDecoder, IAudioAnalysisIde
         var origin = clock.Timestamp(0);
         Description = new DecodedMediaDescription([originalTrack], origin, clock.Timestamp(clock.TotalFrames) - origin,
             description.SeekKind == DecodedMediaSeekKind.None ? DecodedMediaSeekKind.None : DecodedMediaSeekKind.Replay);
-        _identityRecipe = string.Create(CultureInfo.InvariantCulture,
-            $"PsmfAudioDecoder.v1|{clock.Identity}|{originalTrack.Id}|atrac3p|{metadata.SampleRate}|{_channels}|{clock.TotalFrames}|replay-from-zero|no-trim");
         _decoder = new OwnedMediaDecoder(audioChild, preparation);
     }
 
@@ -156,31 +152,6 @@ internal sealed class PsmfAudioDecoder : IDecodedMediaDecoder, IAudioAnalysisIde
         _nextFrame = frame;
         _ready = true;
         return new DecodedMediaPosition(_clock.Timestamp(frame), Selection);
-    }
-
-    /// <summary>Combines the actual external decoder identity with the invariant original-clock interpretation.</summary>
-    /// <param name="cancellationToken">Cancels dependency inspection without reading or repositioning samples.</param>
-    /// <returns>A complete identity, or null when the actual external decoder or runtime identity is unavailable.</returns>
-    public async ValueTask<AudioWaveformCacheKey?> GetAnalysisIdentityAsync(CancellationToken cancellationToken = default)
-    {
-        VerifyReady(cancellationToken);
-        var external = await _decoder.GetAnalysisIdentityAsync(cancellationToken).ConfigureAwait(false);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (external is null)
-        {
-            return null;
-        }
-        try
-        {
-            var identity = ManagedAudioAnalysisIdentity.Create(_identityRecipe, Convert.FromHexString(external.Digest));
-            cancellationToken.ThrowIfCancellationRequested();
-            return identity;
-        }
-        catch (NotSupportedException)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return null;
-        }
     }
 
     /// <summary>Closes admission and delegates retryable child-before-preparation retirement to Shared's actual owner.</summary>

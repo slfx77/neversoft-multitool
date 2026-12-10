@@ -298,7 +298,8 @@ public sealed class N64AudioGuiSourceContractTests
         Assert.Contains("vabSampleRate, midiOptions, cancellationToken)", input);
         AssertBefore(input, "cancellationToken.ThrowIfCancellationRequested()", "_previewCache[cacheKey] = cached;");
         AssertBefore(input, "sourceLease = null", "WindowsFirstMediaInput.CreateAsync(");
-        Assert.Contains("_waveformCache, cancellationToken", input);
+        Assert.Contains("WindowsFirstMediaInput.CreateAsync(decoderInput, owner, decoders, cancellationToken)",
+            input);
         Assert.DoesNotContain("inputLease.DisposeAsync()", preparation);
         var current = Between(ReadApp("AudioConverterTabN64.cs"), "private bool IsCurrentPreview(",
             "private void ShowUnavailableSample(");

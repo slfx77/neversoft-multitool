@@ -31,8 +31,6 @@ public sealed class DspMediaDecoderProviderTests
         Assert.Equal(new DecodedAudioReadResult(1, 1, MediaSampleTime.FromFrames(1, 32000)),
             await playback.ReadAudioAsync(first, Token));
         Assert.Equal(-6 / 32768f, first[0]);
-        Assert.Equal(await ((IAudioAnalysisIdentityProvider)playback).GetAnalysisIdentityAsync(Token),
-            await ((IAudioAnalysisIdentityProvider)analysis).GetAnalysisIdentityAsync(Token));
         var end = playback.Description.Duration!.Value;
         Assert.Equal(new DecodedMediaPosition(end, playback.Selection),
             await playback.SeekAsync(new DecodedMediaSeekRequest(end, playback.Selection), Token));

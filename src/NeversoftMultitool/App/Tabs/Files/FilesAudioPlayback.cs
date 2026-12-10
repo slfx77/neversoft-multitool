@@ -25,7 +25,6 @@ internal sealed class FilesAudioPlayback
     private readonly List<IAsyncDisposable> _retained = [];
     private readonly string _temporary =
         Path.Combine(Path.GetTempPath(), "NeversoftMultitool", "AudioPreview", Guid.NewGuid().ToString("N"));
-    private readonly MediaWaveformCacheOptions? _waveforms = MediaWaveformCacheOptions.ForApplication("NeversoftMultitool");
     private DecodedMediaProviderChain? _decoders;
 
     /// <summary>Whether the window's codec chain was connected.</summary>
@@ -119,8 +118,7 @@ internal sealed class FilesAudioPlayback
             prepared = null;
             // The input owns its prerequisites from here on, also when the player refuses it.
             sourceLease = null;
-            return await WindowsFirstMediaInput.CreateAsync(new MediaDecoderInput(path, name), owner, decoders,
-                _waveforms, token);
+            return await WindowsFirstMediaInput.CreateAsync(new MediaDecoderInput(path, name), owner, decoders, token);
         }
         catch (Exception error)
         {

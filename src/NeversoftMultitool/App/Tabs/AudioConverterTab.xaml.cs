@@ -54,7 +54,6 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private int _expandRequestVersion;
     private string _inputDir = "";
     private readonly NativeMediaSession _media;
-    private readonly MediaWaveformCacheOptions? _waveformCache = MediaWaveformCacheOptions.ForApplication("NeversoftMultitool");
     private DecodedMediaProviderChain? _mediaDecoders;
     private readonly List<IAsyncDisposable> _retiredPreviewOwners = [];
     private Task _playbackRetirement = Task.CompletedTask;
@@ -2398,8 +2397,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 : new MediaInputOwner(preparedFile, sourceLease);
             preparedFile = null;
             sourceLease = null; // WindowsFirstMediaInput owns prerequisites on entry, including failed admission.
-            return await WindowsFirstMediaInput.CreateAsync(decoderInput, owner, decoders,
-                _waveformCache, cancellationToken);
+            return await WindowsFirstMediaInput.CreateAsync(decoderInput, owner, decoders, cancellationToken);
         }
         catch (Exception error)
         {
