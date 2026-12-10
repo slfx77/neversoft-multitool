@@ -64,6 +64,7 @@
   "GameData.Source": "Source",
   "GameData.DecodedRecords": "Decoded records",
   "GameData.NoRecords": "This source contains no supported game records.",
+  "Models.Export.IncludeAnimations": "Include animations",
   "GameData.Category.Levels": "Levels",
   "GameData.Category.Skaters": "Skaters",
   "GameData.Category.Cheats": "Cheats",
