@@ -344,7 +344,7 @@ public sealed class AnimationDiscoveryTests(TestPaths paths)
     [InlineData("docock.psx", 46, 43, 18)]
     public void FindForCharacter_FromWad_DiscoversLargeArticulatedSuperAnimations(
         string characterName,
-        int expectedBones,
+        int expectedAuthoredBones,
         int expectedEmbeddedAnimations,
         int firstAppendageBone)
     {
@@ -368,13 +368,13 @@ public sealed class AnimationDiscoveryTests(TestPaths paths)
         // marker, so all parts use the super vertex scale and remain animatable.
         Assert.True(psxFile.HasHierarchy);
         Assert.True(psxFile.IsSuperModel);
-        Assert.Equal(expectedBones, psxFile.Objects.Count);
-        Assert.Equal(expectedBones, psxFile.Meshes.Count);
+        Assert.Equal(expectedAuthoredBones, psxFile.Objects.Count);
+        Assert.Equal(expectedAuthoredBones, psxFile.Meshes.Count);
         Assert.Equal(psxFile.TranslationDivisor * 16f, psxFile.ScaleDivisor);
 
         var probes = AnimationDiscovery.FindForCharacter(
             source,
-            expectedBones,
+            expectedAuthoredBones,
             TestContext.Current.CancellationToken);
         var embedded = probes
             .Where(probe => probe.Source is PsxAnimationSource animationSource
@@ -390,7 +390,7 @@ public sealed class AnimationDiscoveryTests(TestPaths paths)
         foreach (var probe in embedded)
         {
             var decoded = Assert.IsType<PsxAnimationSource>(probe.Source).Decode();
-            if (Enumerable.Range(firstAppendageBone, expectedBones - firstAppendageBone)
+            if (Enumerable.Range(firstAppendageBone, expectedAuthoredBones - firstAppendageBone)
                 .Any(decoded.IsTranslationAnimated))
             {
                 appendageAnimation = decoded;
@@ -411,10 +411,16 @@ public sealed class AnimationDiscoveryTests(TestPaths paths)
         });
 
         var skeleton = Assert.Single(document.Skeletons);
-        Assert.Equal(expectedBones, skeleton.Bones.Count);
+        // The export keeps the authored prefix and adds four 19-point ribbons and four claw joints.
+        Assert.Equal(expectedAuthoredBones + 80, skeleton.Bones.Count);
+        Assert.DoesNotContain(skeleton.Bones.Take(expectedAuthoredBones), static bone =>
+            bone.Name.StartsWith("tentacle_", StringComparison.Ordinal));
+        Assert.All(skeleton.Bones.Skip(expectedAuthoredBones), static bone =>
+            Assert.StartsWith("tentacle_", bone.Name, StringComparison.Ordinal));
         var animation = Assert.Single(document.Animations);
         Assert.Contains(animation.Channels, channel =>
             channel.BoneIndex >= firstAppendageBone
+            && channel.BoneIndex < expectedAuthoredBones
             && channel.Property == ModelAnimationProperty.Translation);
     }
 
