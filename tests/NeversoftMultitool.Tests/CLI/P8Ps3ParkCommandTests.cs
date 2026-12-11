@@ -67,7 +67,7 @@ public sealed class P8Ps3ParkCommandTests(TestPaths paths)
             Assert.Empty(animation.Errors);
             Assert.Equal(1, await animation.InvokeAsync(invocation, token));
             Assert.Equal(1, requests);
-            Assert.Contains(MeshRenderCommand.CollisionOverlayRequiresPs3Park, output.ToString(), StringComparison.Ordinal);
+            Assert.Contains(MeshRenderCommand.CollisionOverlayRequiresSupportedLevel, output.ToString(), StringComparison.Ordinal);
         }
         finally
         {
