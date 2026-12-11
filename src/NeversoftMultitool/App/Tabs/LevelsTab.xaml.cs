@@ -972,7 +972,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     private void UpdateDisplaySettingsVisibility(MeshFileEntry? entry)
     {
-        UpdateSourceHeader(entry);
+        PreferInspectorAtCompactWidth(LevelsWorkspace.ActualWidth, entry);
         WorldzoneViewportSettingsSection.Visibility = entry?.IsPakWorldzone == true
             ? Visibility.Visible
             : Visibility.Collapsed;
@@ -984,25 +984,6 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             entry?.HasSupportedCollisionOverlayCompanion == true
                 ? Visibility.Visible
                 : Visibility.Collapsed;
-    }
-
-    private void UpdateSourceHeader(MeshFileEntry? entry)
-    {
-        var title = entry?.ThpsPsxLevel?.SourceExecutable switch
-        {
-            ThpsPsxLevelCatalog.Thps1ExecutableName => "Levels.Source.Thps1",
-            ThpsPsxLevelCatalog.Thps2ExecutableName => "Levels.Source.Thps2",
-            ThpsPsxLevelCatalog.Thps3ExecutableName => "Levels.Source.Thps3",
-            ThpsPsxLevelCatalog.Thps4ExecutableName => "Levels.Source.Thps4",
-            _ => null
-        };
-        MapSourceHeader.Visibility = title is null ? Visibility.Collapsed : Visibility.Visible;
-        if (title is not null)
-        {
-            _localization?.Bind(MapSourceGame, TextBlock.TextProperty, title);
-        }
-
-        PreferInspectorAtCompactWidth(LevelsWorkspace.ActualWidth, entry);
     }
 
     private void LevelsWorkspace_SizeChanged(object sender, SizeChangedEventArgs args)

@@ -201,29 +201,9 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
           </Grid.RowDefinitions>
-          <Grid x:Name="MapSourceHeader" Grid.Row="0" ColumnSpacing="8" Margin="0,0,0,6"
-                Visibility="Collapsed">
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock x:Name="MapSourceGame" Grid.Column="0"
-                       Style="{StaticResource SubtitleTextBlockStyle}"
-                       TextWrapping="Wrap" VerticalAlignment="Center"
-                       AutomationProperties.HeadingLevel="Level2" AutomationProperties.AutomationId="Levels.Source.Game" />
-            <Border Grid.Column="1" Style="{StaticResource MultitoolCardBorderStyle}"
-                    Padding="8,2" VerticalAlignment="Center">
-              <TextBlock loc:LiveText.Keys="Text=Levels.Source.PlayStation"
-                         AutomationProperties.AutomationId="Levels.Source.Platform" />
-            </Border>
-            <HyperlinkButton x:Name="LevelOpenInAssets" Grid.Row="1" Grid.ColumnSpan="2" Visibility="Collapsed"
-                             Click="LevelOpenInAssets_Click" AutomationProperties.AutomationId="Levels.OpenInAssets"
-                             loc:LiveText.Keys="Content=Levels.OpenInAssets" />
-          </Grid>
+          <HyperlinkButton x:Name="LevelOpenInAssets" Grid.Row="0" Margin="0,0,0,6" Visibility="Collapsed"
+                           Click="LevelOpenInAssets_Click" AutomationProperties.AutomationId="Levels.OpenInAssets"
+                           loc:LiveText.Keys="Content=Levels.OpenInAssets" />
           <Grid Grid.Row="1" Margin="0,0,0,8">
             <StackPanel Orientation="Horizontal"
                         Spacing="8"
