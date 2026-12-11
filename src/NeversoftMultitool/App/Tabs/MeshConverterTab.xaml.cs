@@ -658,6 +658,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         };
         Localization.Bind(ConvertButton, Button.ContentProperty, convertKey, checkedCount, hiddenChecked);
         ConvertButton.IsEnabled = !_disposed && _exportWorkflow?.IsBusy != true && checkedCount > 0 && hasFormat;
+        UpdateAnimationExportOption(checkedCount);
         UpdateRenderButtons();
     }
 
@@ -826,6 +827,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         ExportPane.Visibility = ReferenceEquals(selected, ExportPanelItem)
             ? Visibility.Visible
             : Visibility.Collapsed;
+        if (ReferenceEquals(selected, ExportPanelItem))
+        {
+            UpdateAnimationExportOption();
+        }
         RenderPane.Visibility = ReferenceEquals(selected, RenderPanelItem)
             ? Visibility.Visible
             : Visibility.Collapsed;
@@ -1769,6 +1774,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             return false;
         }
 
+        UpdateAnimationExportOption();
         if (triedSelectPose && _preview?.ShowsCharacterSelect(entry) == true)
             return true;
 
@@ -2403,6 +2409,23 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
 
         var outputFormat = GetSelectedOutputFormat();
+        if (checkedEntries is [var single] && ExportIncludeAnimationsCheckbox.IsChecked == true &&
+            CanExportAnimations(single) && CaptureAnimationExportProbes(single) is { Count: > 0 } clips)
+        {
+            var visibility = GetVisibilityOverridesSnapshot(single);
+            var oneShot = OneShotCheckBox.IsChecked == true;
+            if (outputFormat is MeshOutputFormat.Blend or MeshOutputFormat.Both)
+            {
+                await _animExporter.ExportBlendAsync(single, clips, visibility, _animPanel.SourceRig, oneShot,
+                    outputFormat == MeshOutputFormat.Both ? () => PickConvertDestinationAsync(checkedEntries, outputFormat) : null);
+            }
+            else
+            {
+                await _animExporter.ExportGlbAsync(single, clips, visibility, _animPanel.SourceRig, oneShot);
+            }
+            return;
+        }
+
         var visibilityEntry = _browser.SelectedEntry;
         var visibilityOverrides = visibilityEntry == null ? null : GetVisibilityOverridesSnapshot(visibilityEntry);
         var destination = await PickConvertDestinationAsync(checkedEntries, outputFormat);
@@ -2421,6 +2444,22 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             visibilityEntry: visibilityEntry,
             visibilityOverrides: visibilityOverrides,
             includeLevelObjects: true);
+    }
+
+    private bool CanExportAnimations(MeshFileEntry entry) =>
+        _animPanel is { CanPreviewAnimation: true } panel &&
+        ReferenceEquals(panel.Character, entry) && IsCurrentSelectedEntry(entry) &&
+        panel.Animations.Any(static animation => animation.MatchesSkeleton);
+
+    private void UpdateAnimationExportOption(int? checkedCount = null)
+    {
+        if (ExportIncludeAnimationsCheckbox is { } options)
+        {
+            options.Visibility = _browser?.SelectedEntry is { IsChecked: true, IsArtworkOnlySkater: false } entry &&
+                (checkedCount ?? _items.Count(static item => item.IsChecked && !item.IsArtworkOnlySkater)) == 1 &&
+                CanExportAnimations(entry)
+                ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 
     /// <summary>Selects an export path with file-type labels from the admitted window's current display catalog.</summary>

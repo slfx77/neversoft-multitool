@@ -55,7 +55,8 @@
         <Grid>
           <Grid x:Name="FileListCard" VerticalAlignment="Stretch" Visibility="Collapsed">
             <Grid x:Name="FilesTableHost" local:FileTableBehavior.IsEnabled="True">
-              <browsing:ThumbnailGallery x:Name="FilesGallery" AutomationProperties.AutomationId="Models.Browser">
+              <browsing:ThumbnailGallery x:Name="FilesGallery" AutomationProperties.AutomationId="Models.Browser"
+                                         RevealUncheckedCheckForSelection="False">
                 <browsing:ThumbnailGallery.ListHeader>
             <!-- Column headers -->
             <Grid Style="{StaticResource ColumnHeaderGridStyle}">
@@ -608,6 +609,9 @@
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Stretch"
                                 AutomationProperties.AutomationId="Models.Export.Dependencies" />
+              <CheckBox x:Name="ExportIncludeAnimationsCheckbox" MinWidth="0" IsChecked="True"
+                        Visibility="Collapsed" AutomationProperties.AutomationId="Models.Export.IncludeAnimations"
+                        loc:LiveText.Keys="Content=Models.Export.IncludeAnimations" />
               <Button
                 x:Name="ConvertButton"
                 HorizontalAlignment="Stretch"
@@ -657,6 +661,8 @@
                            Maximum="4096"
                            Value="512"
                            SpinButtonPlacementMode="Compact"
+                           AutomationProperties.AutomationId="Models.Render.Resolution"
+                           loc:LiveText.Keys="AutomationProperties.Name=UI.Size"
                            SmallChange="64" />
                 <TextBlock Grid.Row="1" Grid.Column="0"
                            VerticalAlignment="Center"
@@ -676,6 +682,8 @@
                            Maximum="90"
                            Value="10"
                            SpinButtonPlacementMode="Compact"
+                           AutomationProperties.AutomationId="Models.Render.Elevation"
+                           loc:LiveText.Keys="AutomationProperties.Name=UI.Elevation"
                            SmallChange="5" />
                 <TextBlock Grid.Row="3" Grid.Column="0"
                            VerticalAlignment="Center"

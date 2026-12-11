@@ -230,6 +230,25 @@ internal sealed class FilesTreeColumn : IDisposable
         }
     }
 
+    /// <summary>Selects a linked file in its parent gallery so the normal preview handles that file.</summary>
+    internal async Task FocusFileAsync(BrowseNode parent, BrowseNode node)
+    {
+        if (_disposed || _source?.Contains(node) != true)
+        {
+            return;
+        }
+
+        PickedFile = node;
+        if (ReferenceEquals(parent, _navigation.Current))
+        {
+            _browser.Select(node);
+        }
+        else
+        {
+            await _activation.ActivateAsync(parent, node);
+        }
+    }
+
     /// <summary>
     ///     Reads the tree again after an open settled outside it, such as an archive that did not open or the archives
     ///     an export listed; the checks follow the tree as it is now.

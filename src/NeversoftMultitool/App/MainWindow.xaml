@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:loc="using:NeversoftMultitool" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:tabs="using:NeversoftMultitool" x:Class="NeversoftMultitool.MainWindow" Title="Neversoft Multitool" xmlns:shell="using:Slfx77.Multitool.WinUI.Shell">
-  <shell:ApplicationShell x:Name="ApplicationFrame" Title="Neversoft Multitool">
+  <shell:ApplicationShell x:Name="ApplicationFrame" Title="Neversoft Multitool" UseAssetsNavigationThresholds="True">
     <shell:ApplicationShell.IconSource>
       <BitmapIconSource UriSource="ms-appx:///Assets/AppIcon.png" ShowAsMonochrome="False" />
     </shell:ApplicationShell.IconSource>

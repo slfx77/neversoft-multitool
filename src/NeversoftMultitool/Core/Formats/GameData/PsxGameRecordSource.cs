@@ -12,6 +12,7 @@ internal sealed record PsxGameRecordSource(string Path)
     private const int MaximumBytes = 4 * 1024 * 1024;
     private const string TricksFileName = "tricks.bin";
 
+    internal string? GameTitleKey { get; init; }
     internal IReadOnlyList<PsxLevelName> Levels { get; init; } = [];
     internal IReadOnlyList<IReadOnlyList<ThpsPsxLevelGoal>> Goals { get; init; } = [];
     internal IReadOnlyList<ThpsPsxSkater> Skaters { get; init; } = [];
@@ -24,8 +25,14 @@ internal sealed record PsxGameRecordSource(string Path)
     internal ThpsCreateParts? CreateParts { get; init; }
     internal IReadOnlyList<ThpsCreatePremade> Premades { get; init; } = [];
 
+    /// <summary>Identifies the displayed game only when the decoded sources agree.</summary>
+    internal static string? SingleGameTitleKey(IEnumerable<PsxGameRecordSource> files) =>
+        files.Select(static file => file.GameTitleKey).OfType<string>().Distinct().Take(2).ToArray()
+            is [var title] ? title : null;
+
     /// <summary>Reads the supported executable and bio tables from a borrowed Explore source.</summary>
-    internal static async Task<IReadOnlyList<PsxGameRecordSource>> ReadAsync(IAssetSource source, CancellationToken token)
+    internal static async Task<IReadOnlyList<PsxGameRecordSource>> ReadAsync(IAssetSource source, CancellationToken token,
+        List<AssetReference>? linkAssets = null)
     {
         var result = new List<PsxGameRecordSource>();
         var overlays = new List<AssetReference>();
@@ -35,6 +42,10 @@ internal sealed record PsxGameRecordSource(string Path)
         {
             var path = entry.Reference.Path;
             var name = System.IO.Path.GetFileName(path);
+            if (linkAssets is not null && entry.Length != 0 && PsxRecordAssetLinks.IsLinkableFilename(name))
+            {
+                linkAssets.Add(entry.Reference);
+            }
             if (name.EndsWith(".str", StringComparison.OrdinalIgnoreCase) && entry.Length != 0)
             {
                 movieFiles.Add(path);
@@ -152,7 +163,7 @@ internal sealed record PsxGameRecordSource(string Path)
         }
 
         var levels = ThpsPsxLevelCatalog.ReadNames(bytes, includeSkaterDetails: true);
-        var skaters = ThpsPsxSkaterTable.Read(bytes, out _);
+        var skaters = ThpsPsxSkaterTable.Read(bytes, out var skaterLayout);
         var cheats = SpiderManPsxCheats.Read(bytes);
         var movies = Thps3PsxMovies.Read(bytes);
         var text = ThpsPsxGameText.Read(bytes);
@@ -164,8 +175,32 @@ internal sealed record PsxGameRecordSource(string Path)
         }
         return new PsxGameRecordSource(path)
         {
+            GameTitleKey = DetectTitleKey(bytes, name, skaterLayout, cheats.Count > 0),
             Levels = levels, Skaters = skaters, Cheats = cheats, Movies = movies, GameText = text, Gaps = gaps,
             Goals = levels.Count == 0 ? [] : ThpsPsxLevelGoals.Read(bytes)
+        };
+    }
+
+    private static string? DetectTitleKey(ReadOnlySpan<byte> executable, string executableName,
+        ThpsPsxSkaterLayout? skaterLayout, bool hasSpiderManCheats)
+    {
+        // The fixed level reader validates the executable's table and its original pointers regardless of filename.
+        return ThpsPsxLevelCatalog.Rows(executable)?.ExecutableName switch
+        {
+            ThpsPsxLevelCatalog.Thps1ExecutableName => "GameData.Title.Thps1",
+            ThpsPsxLevelCatalog.Thps2ExecutableName => "GameData.Title.Thps2",
+            ThpsPsxLevelCatalog.Thps3ExecutableName => "GameData.Title.Thps3",
+            ThpsPsxLevelCatalog.Thps4ExecutableName => "GameData.Title.Thps4",
+            _ when skaterLayout is ThpsPsxSkaterLayout.Thps2Prototype or ThpsPsxSkaterLayout.Thps2Demo =>
+                "GameData.Title.Thps2",
+            _ when skaterLayout == ThpsPsxSkaterLayout.Thps1 => "GameData.Title.Thps1",
+            _ when hasSpiderManCheats => executableName.ToUpperInvariant() switch
+            {
+                "SLUS_008.75" => "GameData.Title.SpiderMan",
+                "SLUS_013.78" or "SLES_036.23" => "GameData.Title.SpiderMan2",
+                _ => null
+            },
+            _ => null
         };
     }
 }
