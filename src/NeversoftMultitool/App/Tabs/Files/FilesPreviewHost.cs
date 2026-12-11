@@ -70,7 +70,7 @@ internal sealed class FilesPreviewHost : IAsyncDisposable
         }
 
         _localization = localization;
-        _contents.Initialize(localization, "Files.Preview.Contents");
+        _contents.Initialize(localization, "Files.Preview.Contents", alignCommands: true);
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(_details, localization);
         _ = ShowNothingAsync();
     }
