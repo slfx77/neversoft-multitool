@@ -56,7 +56,7 @@ public class TestPaths
     public bool HasSampleBuilds => SampleBuildsDir != null && Directory.Exists(SampleBuildsDir);
 
     // Test output directory for diagnostic reports
-    public string? TestOutputDir { get; } = FindDirectory("TestOutput");
+    public string? TestOutputDir { get; } = GetOrCreateTestOutputDirectory();
 
     public bool HasTestData => TestDataDir != null && Directory.Exists(TestDataDir);
     public bool HasGoldenFiles => GoldenFilesDir != null && Directory.Exists(GoldenFilesDir);
@@ -139,6 +139,27 @@ public class TestPaths
         }
 
         return dict.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static string? GetOrCreateTestOutputDirectory()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
+             directory is not null;
+             directory = directory.Parent)
+        {
+            var output = Path.Combine(directory.FullName, "TestOutput");
+            if (Directory.Exists(output))
+            {
+                return output;
+            }
+
+            if (File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
+            {
+                return Directory.CreateDirectory(output).FullName;
+            }
+        }
+
+        return null;
     }
 
     private static string? FindDirectory(params string[] relativeParts)
