@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: 0BSD
 
+using System.Globalization;
 using NeversoftMultitool.Core.Browse;
+using NeversoftMultitool.Core.Settings;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Documents;
 
@@ -41,6 +43,25 @@ public sealed class FilesTreeSourceTests
         Assert.Equal([tree.Model], source.Children(tree.Psx));
         Assert.Empty(source.Children(tree.Archive));
         Assert.Empty(source.Children(tree.Model));
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData(0, null)]
+    [InlineData(1, "1 member")]
+    [InlineData(1234, "1,234 members")]
+    public void MetadataCountLeavesAnUnopenedArchiveUnopened(int? count, string? detail)
+    {
+        var tree = SmallTree.Create();
+        var source = new FilesTreeSource(tree.Root, "Root", 7, true, () => tree.Root, null)
+        {
+            CountStrings = ExploreStrings.Create(CultureInfo.GetCultureInfo("en-US"))
+        };
+        tree.Archive.MemberCount = count;
+
+        Assert.Equal(detail, source.Detail(tree.Archive));
+        Assert.True(source.HasChildren(tree.Archive));
+        Assert.Empty(source.Children(tree.Archive));
     }
 
     /// <summary>

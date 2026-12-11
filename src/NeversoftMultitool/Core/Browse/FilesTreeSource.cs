@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Localization;
 
 namespace NeversoftMultitool.Core.Browse;
 
@@ -67,6 +68,8 @@ internal sealed class FilesTreeSource : IBrowserTreeSource<BrowseNode>
     /// <inheritdoc />
     /// <remarks>The tree is not filtered, so every file is shown.</remarks>
     public int ShownFileCount => FileCount;
+
+    internal IStringCatalog? CountStrings { private get; init; }
 
     /// <inheritdoc />
     /// <remarks>The checks' current owner, or null without checks and once retired.</remarks>
@@ -176,6 +179,15 @@ internal sealed class FilesTreeSource : IBrowserTreeSource<BrowseNode>
         ArgumentNullException.ThrowIfNull(node);
         return node.DisplayName;
     }
+
+    /// <summary>Shows a confirmed member count as secondary text for a container.</summary>
+    public string? Detail(BrowseNode node) =>
+        node.MemberCount switch
+        {
+            1 => CountStrings?.GetString("Files.Tree.OneMember"),
+            { } count when count > 1 => CountStrings?.Format("Files.Tree.MemberCount", count),
+            _ => null
+        };
 
     /// <inheritdoc />
     /// <remarks>A folder, an opened archive and a listed container: the nodes the gallery lists as a level.</remarks>
