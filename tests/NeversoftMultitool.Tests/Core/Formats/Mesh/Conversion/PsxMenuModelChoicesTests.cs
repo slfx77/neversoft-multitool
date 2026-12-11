@@ -71,6 +71,50 @@ public sealed class PsxMenuModelChoicesTests(TestPaths paths)
         Assert.Equal(4, document.VisibilityGroups.Count(static group => group.Source == ModelVisibilityGroupSource.MenuModelChoice));
     }
 
+    [CorpusFact]
+    public void APreviewCanSwitchIconsUsingTheSameGeometryAndExportOnlyTheChosenIcon()
+    {
+        var path = paths.FindSampleFile(SpiderMan, "icons.psx");
+        Assert.SkipWhen(path is null, $"The original {SpiderMan} disc files are unavailable.");
+        var source = new FileSystemAssetSource(path!);
+        var token = TestContext.Current.CancellationToken;
+        var document = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = source, FileName = source.EntryName, OutputStem = "icons", SourceKind = ModelSourceKind.Psx,
+            RetainPsxMenuModels = true, CancellationToken = token
+        });
+
+        var members = document.VisibilityGroups.SelectMany(static group =>
+            Assert.IsAssignableFrom<IReadOnlyList<int>>(group.MemberNodeIndices)).ToArray();
+        Assert.Equal(Enumerable.Range(0, document.Nodes.Count), members.Order());
+        Assert.Equal(4, PsxSceneLayerSets.Create(document, token).Count);
+        Assert.False(PsxSceneLayerSets.HasParseOptionGroups(document));
+        var initial = ModelVisibilityMembership.ResolveStates(document, null);
+        var gallery = ModelVisibilityMembership.ResolveStates(document,
+            ModelVisibilityChoice.Apply(document.VisibilityGroups, "psx.menu.icons.1", true));
+        Assert.All(VisibleNames(initial), static name => Assert.StartsWith("object_000", name, StringComparison.Ordinal));
+        Assert.All(VisibleNames(gallery), static name => Assert.StartsWith("object_001", name, StringComparison.Ordinal));
+
+        var exported = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = source, FileName = source.EntryName, OutputStem = "icons", SourceKind = ModelSourceKind.Psx,
+            VisibilityOverrides = gallery, CancellationToken = token
+        });
+        Assert.Equal(ModelVisibilityMembership.CountShownTriangles(document, gallery), exported.TriangleCount);
+        Assert.All(exported.Nodes, static node => Assert.StartsWith("object_001", node.Name, StringComparison.Ordinal));
+        var (glb, triangles) = ModelExportService.BuildGlbBytes(exported);
+        Assert.NotNull(glb);
+        Assert.Equal(exported.TriangleCount, triangles);
+
+        IEnumerable<string> VisibleNames(IReadOnlyDictionary<string, bool> states)
+        {
+            var shown = ModelVisibilityMembership.ShownNodes(document, states);
+            var names = document.Nodes.Where((_, index) => shown[index]).Select(static node => node.Name).ToArray();
+            Assert.NotEmpty(names);
+            return names;
+        }
+    }
+
     /// <summary>Turning every choice off is not a state: the default choice stays on.</summary>
     [Fact]
     public void TurningEveryChoiceOffKeepsTheDefault()

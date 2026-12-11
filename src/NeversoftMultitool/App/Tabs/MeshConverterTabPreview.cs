@@ -144,6 +144,51 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     /// <summary>Reports current prepared content without requiring a compatibility encoding.</summary>
     public bool HasPreview => _current is { Published: true } request && IsCurrent(request);
 
+    /// <summary>Whether the selected preview retains all choices while only one is visible in the viewport.</summary>
+    internal bool RetainsMenuModels(MeshFileEntry entry) =>
+        _current is { Published: true, NativeShown: true, Result.SourceDocument: { } source } request &&
+        ReferenceEquals(request.Entry, entry) && IsCurrent(request) && ModelVisibilityMembership.HasMemberGroups(source);
+
+    /// <summary>Updates PS1 member groups on the presented scene without restaging the model or its animation.</summary>
+    internal bool TryApplyNativeVisibility(MeshFileEntry entry, IReadOnlyDictionary<string, bool> overrides)
+    {
+        if (!_active || _native is null || _nativeHost is null ||
+            _current is not { Published: true, NativeShown: true, IsLevel: false, Result: { } result } request ||
+            !ReferenceEquals(request.Entry, entry) || !IsCurrent(request) ||
+            result.SharedScene is not { LayerSets.Count: > 0 } scene ||
+            result.SourceDocument is not { SourceKind: ModelSourceKind.Psx } source ||
+            PsxSceneLayerSets.HasParseOptionGroups(source))
+        {
+            return false;
+        }
+
+        var view = _nativeHost.View;
+        var state = view.Snapshot;
+        if (state.State != NativeSceneViewState.Presented || !state.IsSourceCurrent ||
+            !_native.IsCurrent(result, request.Snapshot, state.RequestIdentity))
+        {
+            return false;
+        }
+
+        var current = view.LayerSetStates;
+        if (current.Count != scene.LayerSets.Count)
+        {
+            return false;
+        }
+
+        var effective = ModelVisibilityMembership.ResolveStates(source, overrides);
+        foreach (var (id, shown) in current)
+        {
+            if (effective.TryGetValue(id, out var desired) && desired != shown)
+            {
+                view.SetLayerSetVisible(id, desired);
+            }
+        }
+
+        entry.TriangleCount = ModelVisibilityMembership.CountShownTriangles(source, effective);
+        return true;
+    }
+
     internal bool ShowsCharacterSelect(MeshFileEntry entry) =>
         _current is { Published: true, NativeShown: true, Result.HasPsxCharacterSelectPose: true } request &&
         ReferenceEquals(request.Entry, entry) && IsCurrent(request);

@@ -69,7 +69,7 @@ internal static class PsxVisibilityResolver
                 : definition.VisibleWhenEnabledObjectIndices);
         }
 
-        return new PsxVisibilitySelection(descriptors, hiddenObjects);
+        return new PsxVisibilitySelection(descriptors, hiddenObjects) { Definitions = definitions };
     }
 
     private static IReadOnlyList<PsxVisibilityGroupDefinition> FindDefinitions(
