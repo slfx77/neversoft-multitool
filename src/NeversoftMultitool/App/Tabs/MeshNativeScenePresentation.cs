@@ -79,6 +79,7 @@ internal static class MeshNativeScenePresentation
             ColorDomain = result.ColorDomain,
             DisplayBlends = result.DisplayBlends,
             AnimationTimeline = timeline,
+            InitialAnimationLoop = scene.SourceFormat != "Zodiac" && !result.PlaysClipOnce,
             LayerVisibility = scene.LayerSets.Count > 0 &&
                               result.SourceDocument is { SourceKind: ModelSourceKind.Psx } psx
                 ? ModelVisibilityMembership.ResolveStates(psx, null) : null,
@@ -115,16 +116,11 @@ internal static class MeshNativeScenePresentation
 
     /// <summary>Starts the adopted scene's clock: its material timeline, or its first authored clip.</summary>
     /// <param name="view">The just-adopted, active native view.</param>
-    /// <param name="scene">The exact document whose first clip the presenter already sampled.</param>
-    /// <param name="timeline">The unrestricted clock for a scene with independent material cycles.</param>
+    /// <param name="presentation">The adopted scene and its initial clip policy.</param>
     /// <exception cref="InvalidOperationException">The view rejects the playback.</exception>
-    /// <param name="playsOnce">Whether the source family's end-of-clip policy plays the clip once and holds its end.</param>
-    /// <remarks>Static scenes are left unchanged. Zodiac clips, and clips the policy plays once, play once; every other
-    /// clip loops.</remarks>
-    internal static void StartAnimation(NativeSceneView view, SharedModelDocument scene,
-        SceneAnimationTimeline? timeline, bool playsOnce = false)
+    internal static void StartAnimation(NativeSceneView view, NativeScenePresentation presentation)
     {
-        if (timeline is not null)
+        if (presentation.AnimationTimeline is { } timeline)
         {
             if (!view.PlayTimeline(timeline))
             {
@@ -134,8 +130,9 @@ internal static class MeshNativeScenePresentation
             return;
         }
 
-        if (scene.Animations.Count > 0 && scene.Animations[0].DurationSeconds is > 0f and { } duration &&
-            !view.Play(0, duration, loop: scene.SourceFormat != "Zodiac" && !playsOnce))
+        var animations = presentation.Document.Animations;
+        if (animations.Count > 0 && animations[0].DurationSeconds is > 0f and { } duration &&
+            !view.Play(0, duration, loop: presentation.InitialAnimationLoop))
         {
             throw view.Snapshot.Failure ?? new InvalidOperationException("Native animation playback was rejected.");
         }
@@ -147,14 +144,11 @@ internal static class MeshNativeScenePresentation
     ///     without a failure leaves the scene drawn at its first frame instead of failing the preview.
     /// </summary>
     /// <param name="view">The view that adopted the scene.</param>
-    /// <param name="scene">The adopted scene.</param>
-    /// <param name="timeline">The unrestricted clock for a scene with independent material cycles.</param>
-    /// <param name="playsOnce">Whether the source family's end-of-clip policy plays the clip once and holds its end.</param>
+    /// <param name="presentation">The adopted scene and its initial clip policy.</param>
     /// <exception cref="Exception">The view's own failure, when it has one.</exception>
-    internal static void StartAnimationWhenReady(NativeSceneView view, SharedModelDocument scene,
-        SceneAnimationTimeline? timeline, bool playsOnce)
+    internal static void StartAnimationWhenReady(NativeSceneView view, NativeScenePresentation presentation)
     {
-        if (TryStartAnimation(view, scene, timeline, playsOnce))
+        if (TryStartAnimation(view, presentation))
         {
             return;
         }
@@ -164,7 +158,7 @@ internal static class MeshNativeScenePresentation
         void Retry(object? sender, EventArgs e)
         {
             if (view.Snapshot.RequestIdentity != request || view.Snapshot.Failure is not null ||
-                TryStartAnimation(view, scene, timeline, playsOnce))
+                TryStartAnimation(view, presentation))
             {
                 view.StateChanged -= Retry;
             }
@@ -174,17 +168,17 @@ internal static class MeshNativeScenePresentation
     }
 
     /// <summary>Starts the clip or timeline once; false when the view refused it without a failure of its own.</summary>
-    private static bool TryStartAnimation(NativeSceneView view, SharedModelDocument scene,
-        SceneAnimationTimeline? timeline, bool playsOnce)
+    private static bool TryStartAnimation(NativeSceneView view, NativeScenePresentation presentation)
     {
+        var animations = presentation.Document.Animations;
         bool started;
-        if (timeline is not null)
+        if (presentation.AnimationTimeline is { } timeline)
         {
             started = view.PlayTimeline(timeline);
         }
-        else if (scene.Animations.Count > 0 && scene.Animations[0].DurationSeconds is > 0f and { } duration)
+        else if (animations.Count > 0 && animations[0].DurationSeconds is > 0f and { } duration)
         {
-            started = view.Play(0, duration, loop: scene.SourceFormat != "Zodiac" && !playsOnce);
+            started = view.Play(0, duration, loop: presentation.InitialAnimationLoop);
         }
         else
         {

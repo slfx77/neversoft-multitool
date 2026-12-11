@@ -163,9 +163,9 @@ internal sealed class ViewerTimingRun
         var preparation = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         var scene = result.SharedScene!;
         var timeline = MeshNativeScenePresentation.CreateTimeline(scene, token);
+        var presentation = MeshNativeScenePresentation.Create(scene, result, timeline, null);
         // The Models tab passes no level walk height: its model view never treats a file as a level.
-        var shown = await _presenter.TryShowAsync(_ => Task.FromResult<NativeScenePresentation?>(
-                MeshNativeScenePresentation.Create(scene, result, timeline, null)), null, false,
+        var shown = await _presenter.TryShowAsync(_ => Task.FromResult<NativeScenePresentation?>(presentation), null, false,
             MeshNativeScenePresentation.WalkEyeHeight(result, MeshLevelPolicy.ResolveWalkEyeHeight(entry.LevelFacts, false)),
             null, token);
         if (!shown)
@@ -178,7 +178,7 @@ internal sealed class ViewerTimingRun
         _presenter.SetPresentationActive(true);
         if (!result.HasNdsSelectionAnimation)
         {
-            MeshNativeScenePresentation.StartAnimation(_view, scene, timeline);
+            MeshNativeScenePresentation.StartAnimation(_view, presentation);
         }
 
         var timing = await WaitForAdoptionAsync(request, started, token);
