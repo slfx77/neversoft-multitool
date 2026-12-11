@@ -317,8 +317,8 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
         _window.SelectTab(tag);
     }
 
-    /// <summary>Opens a concrete record resource in its original Assets listing.</summary>
-    internal async Task OpenRecordAssetAsync(BrowserSnapshot snapshot, AssetReference target)
+    /// <summary>Opens a concrete resource in its original Assets listing.</summary>
+    internal async Task OpenAssetAsync(BrowserSnapshot snapshot, AssetReference target)
     {
         if (_disposed || _window.IsWindowClosing || _sourceActions.IsBusy || !ReferenceEquals(_session.Current, snapshot))
         {
@@ -330,9 +330,36 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
             _window.SelectTab("Files");
             await _routeLoad;
             if (!_disposed && ReferenceEquals(_session.Current, snapshot) && Shell.SelectedPresentation?.PaneId == "Files" &&
-                _views["Files"].Content is FilesTab files && !await files.ShowRecordAssetAsync(snapshot, target))
+                _views["Files"].Content is FilesTab files && !await files.ShowAssetAsync(snapshot, target))
             {
                 _window.SetLocalizedStatus("GameData.ResourceUnavailable", target.Path);
+            }
+        }
+        catch (OperationCanceledException) when (snapshot.CancellationToken.IsCancellationRequested)
+        {
+            // The link belonged to the source that just closed.
+        }
+        catch (Exception error)
+        {
+            ReportSourceFailure(error);
+        }
+    }
+
+    internal async Task OpenLevelAssetAsync(BrowserSnapshot snapshot, AssetReference target)
+    {
+        if (_disposed || _window.IsWindowClosing || _sourceActions.IsBusy || !ReferenceEquals(_session.Current, snapshot))
+        {
+            return;
+        }
+
+        try
+        {
+            _window.SelectTab("Levels");
+            await _routeLoad;
+            if (!_disposed && ReferenceEquals(_session.Current, snapshot) && Shell.SelectedPresentation?.PaneId == "Levels" &&
+                _views["Levels"].Content is LevelsTab levels && !levels.ShowLevelAsset(snapshot, target))
+            {
+                _window.SetLocalizedStatus("Levels.AssetUnavailable", target.Path);
             }
         }
         catch (OperationCanceledException) when (snapshot.CancellationToken.IsCancellationRequested)
