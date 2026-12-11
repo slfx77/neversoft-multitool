@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.UI.Dispatching;
 using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Rendering;
@@ -579,12 +580,14 @@ internal sealed class MeshConverterTabBatchRunner(
                         fps, azimuth, elevation, onPublished, cancellationToken).ConfigureAwait(false);
                     return;
                 }
+                var visibility = ReferenceEquals(entry, visibilityEntry) ? visibilityOverrides : null;
                 var (glb, _) = MeshConverterTabFileConverter.ConvertToGlbBytes(entry, worldzoneTimeOfDay,
-                    worldzoneScale, ReferenceEquals(entry, visibilityEntry) ? visibilityOverrides : null,
+                    worldzoneScale, visibility,
                     includeLevelObjects, skeletons[entry], includeCollisionOverlay, cancellationToken);
                 if (glb is null || glb.Length == 0 || !GlbHasAnimations(glb))
                 {
-                    return;
+                    glb = PreparePsxGifAnimation(entry, visibility, cancellationToken);
+                    if (glb is null) return;
                 }
                 var entryOutputDir = planned is { } output
                     ? GetPlannedOutputDirectory(outputDir, output.Subdirectory)
@@ -977,6 +980,26 @@ internal sealed class MeshConverterTabBatchRunner(
         {
             GlbScratchFile.TryDelete(tempGlb);
         }
+    }
+
+    /// <summary>Uses the character's first matching moving clip when the ordinary GLB has no animation.</summary>
+    private static byte[]? PreparePsxGifAnimation(MeshFileEntry entry,
+        IReadOnlyDictionary<string, bool>? visibility, CancellationToken token)
+    {
+        if (entry is not { IsPsx: true, PsxIsSuperModel: true }) return null;
+
+        var (_, probes) = MeshCharacterClipDiscovery.Discover(entry, null, token);
+        var clip = probes.FirstOrDefault(static probe => probe is
+            { Source: PsxAnimationSource, MatchesSkeleton: true, IsSinglePose: false });
+        if (clip is null) return null;
+
+        var encoded = CharacterAnimationConverter.BuildAnimatedGlb(entry, [clip], visibility,
+            cancellationToken: token);
+        if (encoded.GlbBytes is not { Length: > 0 } bytes)
+        {
+            throw new InvalidDataException(encoded.Error ?? "The PSX animation produced no mesh data.");
+        }
+        return GlbHasAnimations(bytes) ? bytes : null;
     }
 
     private static bool GlbHasAnimations(byte[] glb)
