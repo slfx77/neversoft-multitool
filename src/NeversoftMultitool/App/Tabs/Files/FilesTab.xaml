@@ -59,7 +59,8 @@
           <browsing:BrowserLocationBar x:Name="FilesLocation" Grid.Row="1"
                                        AutomationProperties.AutomationId="Files.Location" />
           <Grid x:Name="FilesTableHost" Grid.Row="2" local:FileTableBehavior.IsEnabled="True">
-            <browsing:ThumbnailGallery x:Name="FilesGallery" AutomationProperties.AutomationId="Files.Browser">
+            <browsing:ThumbnailGallery x:Name="FilesGallery" AutomationProperties.AutomationId="Files.Browser"
+                                       RevealUncheckedCheckForSelection="False">
               <browsing:ThumbnailGallery.ListHeader>
                 <Grid Style="{StaticResource ColumnHeaderGridStyle}">
                   <Grid.ColumnDefinitions>
