@@ -85,6 +85,13 @@ public sealed class PsxV3StaticSceneAdapterTests(TestPaths paths)
         Assert.Throws<InvalidDataException>(() => PsxV6StaticSceneAdapter.ValidateScene(scene, TestContext.Current.CancellationToken));
     }
 
+    /// <summary>Derives the command from the face flags when the original mode byte is zero.</summary>
+    [Fact]
+    public void ZeroSourceModeKeepsOpaquePacketRendering()
+    {
+        Assert.Single(Adapt(Fixture(true, true, false, "zero-mode")).Meshes);
+    }
+
     /// <summary>
     ///     Declines commands and original domains that cannot use ordinary opaque packet rendering. Lit sources are
     ///     admitted with the engine light in their packets (PsxStaticItemLightingTests).
@@ -447,6 +454,10 @@ public sealed class PsxV3StaticSceneAdapterTests(TestPaths paths)
         if (defect == "unknown-mode")
         {
             mode |= 0x80;
+        }
+        if (defect == "zero-mode")
+        {
+            mode = 0;
         }
         Vector4[]? palette = defect switch
         {
