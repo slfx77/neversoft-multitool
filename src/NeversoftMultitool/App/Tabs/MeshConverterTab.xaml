@@ -55,7 +55,8 @@
         <Grid>
           <Grid x:Name="FileListCard" VerticalAlignment="Stretch" Visibility="Collapsed">
             <Grid x:Name="FilesTableHost" local:FileTableBehavior.IsEnabled="True">
-              <browsing:ThumbnailGallery x:Name="FilesGallery" AutomationProperties.AutomationId="Models.Browser">
+              <browsing:ThumbnailGallery x:Name="FilesGallery" AutomationProperties.AutomationId="Models.Browser"
+                                         RevealUncheckedCheckForSelection="False">
                 <browsing:ThumbnailGallery.ListHeader>
             <!-- Column headers -->
             <Grid Style="{StaticResource ColumnHeaderGridStyle}">
