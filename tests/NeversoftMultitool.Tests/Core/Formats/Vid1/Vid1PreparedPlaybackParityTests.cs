@@ -14,10 +14,12 @@ public sealed class Vid1PreparedPlaybackParityTests(TestPaths paths)
     public async Task AvailableAtviAudioMatchesLegacyPcmThroughEofAndSeek()
     {
         var token = TestContext.Current.CancellationToken;
-        var path = paths.FindSampleFile("Tony Hawk's American Wasteland (2005-8-22, GC - Final)", "atvi.vid");
-        Assert.SkipWhen(path is null, "Optional THAW GC 2005-8-22 Final atvi.vid fixture is unavailable.");
+        var originalPath = paths.FindSampleFile("Tony Hawk's American Wasteland (2005-8-22, GC - Final)", "atvi.vid");
+        Assert.SkipWhen(originalPath is null, "Optional THAW GC 2005-8-22 Final atvi.vid fixture is unavailable.");
         Assert.SkipWhen(SfdConverter.FindFfmpeg(token) is null, "FFmpeg is unavailable for the optional VID1 audio fixture.");
-        Assert.InRange(new FileInfo(path).Length, 1L, 4L * 1024 * 1024);
+        Assert.InRange(new FileInfo(originalPath).Length, 1L, 4L * 1024 * 1024);
+        using var fixture = new Vid1RetailTestFolder();
+        var path = fixture.CopyFrom(originalPath);
         byte[] originalHash;
         await using (var original = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
                          64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
@@ -80,7 +82,7 @@ public sealed class Vid1PreparedPlaybackParityTests(TestPaths paths)
         }
         finally
         {
-            // Read-only exclusive access proves decoder retirement released its original file handle.
+            // Read-only exclusive access proves decoder retirement released its file handle.
             await using var original = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None,
                 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
             Assert.Equal(originalHash, await SHA256.HashDataAsync(original, token));
