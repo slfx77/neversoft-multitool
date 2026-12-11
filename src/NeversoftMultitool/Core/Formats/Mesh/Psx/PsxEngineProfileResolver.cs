@@ -97,33 +97,44 @@ internal static class PsxEngineProfileResolver
     /// <returns>The profile, or <see cref="PsxEngineProfile.Unknown" /> when no executable is found.</returns>
     internal static PsxEngineProfile ResolveFromFolder(string folder, CancellationToken token)
     {
-        var passed = new List<DirectoryInfo>();
-        var current = TryOpenFolder(folder);
-        for (var level = 0; level <= MaximumParentLevels && current is not null; level++)
+        var executable = FindPlayStationExecutable(folder, token, out var passed, out var foundBootExecutable);
+        if (foundBootExecutable)
         {
-            token.ThrowIfCancellationRequested();
-            if (TryFindExecutable(current.FullName) is { } executable)
-            {
-                var game = passed.FindIndex(static passedFolder => ArchivePairs(passedFolder).Length > 0);
-                if (game < 0)
-                {
-                    return ReadCached(executable, port: false, token);
-                }
-
-                // The boot executable launches a game nested in its own folder; read that game's executable.
-                return FindGameExecutable(passed[game], passed.Skip(game).Append(current), token) is { } own
-                    ? ReadCached(own, port: false, token)
-                    : PsxEngineProfile.Unknown;
-            }
-
-            passed.Add(current);
-            current = current.Parent;
+            return executable is null ? PsxEngineProfile.Unknown : ReadCached(executable, port: false, token);
         }
 
         // No PlayStation executable in any folder searched: a console port's executable gives the light alone.
         return FindPortExecutable(passed, token) is { } portExecutable
             ? ReadCached(portExecutable, port: true, token)
             : PsxEngineProfile.Unknown;
+    }
+
+    /// <summary>Finds the PlayStation executable that owns a source in the disc layout.</summary>
+    internal static string? FindPlayStationExecutable(string folder, CancellationToken token) =>
+        FindPlayStationExecutable(folder, token, out _, out _);
+
+    private static string? FindPlayStationExecutable(string folder, CancellationToken token,
+        out List<DirectoryInfo> passed, out bool foundBootExecutable)
+    {
+        passed = [];
+        foundBootExecutable = false;
+        var current = TryOpenFolder(folder);
+        for (var level = 0; level <= MaximumParentLevels && current is not null; level++)
+        {
+            token.ThrowIfCancellationRequested();
+            if (TryFindExecutable(current.FullName) is { } executable)
+            {
+                foundBootExecutable = true;
+                var game = passed.FindIndex(static passedFolder => ArchivePairs(passedFolder).Length > 0);
+                // The boot executable launches a game nested in its own folder; read that game's executable.
+                return game < 0 ? executable : FindGameExecutable(passed[game], passed.Skip(game).Append(current), token);
+            }
+
+            passed.Add(current);
+            current = current.Parent;
+        }
+
+        return null;
     }
 
     /// <summary>

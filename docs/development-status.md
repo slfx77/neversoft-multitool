@@ -34,6 +34,10 @@ The Assets gallery uses the Shared location bar for the current folder or contai
 
 Explore Assets prepares member rows and counts in the background for supported PSX texture containers and WAD archives at the current location and in folders expanded in the tree. The existing image readers decode textures when needed.
 
+## Explore Assets PlayStation level names
+
+The Assets gallery, tree and Details use the in-game level name when the PlayStation executable identifies the file. Assets resolves the boot executable for nested extracted CD folders and disc CD.WAD archives using the same resolver as the native viewer.
+
 ## Project 8 skaters and the American Wasteland Xbox 360 roster
 
 Opening a Project 8 PS3 skin uses its matching geometry and texture files. For Tony, keep `pro_hawk.skin.ps3`, `pro_hawk.skiv.ps3`, `pro_hawk.tex.ps3` and `pro_hawk.tvx.ps3` together. Use `mesh pro_hawk.skin.ps3 --format blend -o out` for a static Blender model. The ordinary mesh and skinned-animation exports use the diffuse texture and color declared by each supported skin shader. The original normal maps, specular response and character customization layers still need shader support. The default PS3 SkinShader takes alpha from the diffuse texture. Nyjah’s hair discards samples below 20/255 and Bob Burnquist’s glasses use straight-alpha blending. The editable Blender shader handles the ten `pro_adams` draws that test alpha before blending. Standard glTF retains their blend and NMT records the original cutoff in the exported metadata.

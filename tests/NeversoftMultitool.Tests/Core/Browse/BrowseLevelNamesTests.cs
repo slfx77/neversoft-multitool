@@ -36,6 +36,28 @@ public sealed class BrowseLevelNamesTests(TestPaths paths)
         Assert.Equal(level.DisplayName, source.Name(level));
     }
 
+    [Fact]
+    public async Task NestedDiscDataUsesTheExecutableNamedByTheRootBootConfiguration()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var folder = BrowseTestFolder.CreateFiles(
+        [
+            ("SYSTEM.CNF", "BOOT=cdrom:\\GAME\\BIN\\PLAY.EXE;1"u8.ToArray()),
+            ("GAME/BIN/PLAY.EXE", Disc()[1].Data),
+            ("GAME/CD/Regions/l1a1_g.psx", [0]),
+            ("GAME/Other/l1a1_g.psx", [0])
+        ]);
+        await using var tree = await folder.LoadFolderTreeAsync(token);
+
+        Assert.Equal("Get to the Bank! (l1a1_g.psx)", tree.Find("GAME/CD/Regions/l1a1_g.psx")!.DisplayName);
+        Assert.Null(tree.Find("GAME/Other/l1a1_g.psx")!.LevelName);
+        var archivePath = folder.PathOf("GAME/CD.WAD");
+        var root = new BrowseNode("CD.WAD", "CD.WAD", BrowseClassification.Folder, null, null, FolderOrigin.Instance);
+        var archiveLevel = Entry(root, "L1A1_G.PSX");
+        BrowseLevelNames.NameDiscArchive(archivePath, [archiveLevel], token);
+        Assert.Equal(BankLevel, archiveLevel.LevelName);
+    }
+
     /// <summary>
     ///     Entering a disc's CD.WAD names the level files at its root, in any case; another archive beside the same
     ///     executable names none.
