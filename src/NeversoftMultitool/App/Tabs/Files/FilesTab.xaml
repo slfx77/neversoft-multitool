@@ -19,7 +19,10 @@
     goes up anywhere in the layout.
   -->
   <Grid Padding="16" VerticalAlignment="Stretch">
-    <layout:AssetBrowserLayout x:Name="FilesLayout">
+    <layout:AssetBrowserLayout x:Name="FilesLayout" UseExploreLayout="True">
+      <layout:AssetBrowserLayout.LocationBar>
+        <browsing:BrowserLocationBar x:Name="FilesLocation" AutomationProperties.AutomationId="Files.Location" />
+      </layout:AssetBrowserLayout.LocationBar>
       <layout:AssetBrowserLayout.TreeContent>
         <!--
           Folders, archives, containers and files in their original structure, each with its three-state check (the
@@ -38,27 +41,8 @@
         </browsing:AssetTreePane>
       </layout:AssetBrowserLayout.TreeContent>
       <layout:AssetBrowserLayout.GalleryContent>
-        <Grid RowSpacing="4">
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-          </Grid.RowDefinitions>
-          <browsing:BrowserFilterToolbar x:Name="FilesToolbar" SelectionCommandsVisible="False"
-                                         AutomationProperties.AutomationId="Files.BrowserToolbar">
-            <!-- BMT's Filters flyout (AssetBrowserTab.xaml:188-205): the type filter, a divider, the thumbnail cache. -->
-            <browsing:BrowserFilterToolbar.Filters>
-              <StackPanel Spacing="8" MinWidth="208" MaxWidth="400">
-                <browsing:BrowserTypeFilterControl x:Name="FilesTypeFilter" />
-                <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
-                <browsing:ThumbnailCacheControl x:Name="FilesThumbnailCache" />
-              </StackPanel>
-            </browsing:BrowserFilterToolbar.Filters>
-          </browsing:BrowserFilterToolbar>
-          <browsing:BrowserLocationBar x:Name="FilesLocation" Grid.Row="1"
-                                       AutomationProperties.AutomationId="Files.Location" />
-          <Grid x:Name="FilesTableHost" Grid.Row="2" local:FileTableBehavior.IsEnabled="True">
+        <Grid x:Name="FilesGalleryHost">
+          <Grid x:Name="FilesTableHost" local:FileTableBehavior.IsEnabled="True">
             <browsing:ThumbnailGallery x:Name="FilesGallery" AutomationProperties.AutomationId="Files.Browser"
                                        RevealUncheckedCheckForSelection="False">
               <browsing:ThumbnailGallery.ListHeader>
@@ -126,10 +110,6 @@
               </browsing:ThumbnailGallery.ListItemTemplate>
             </browsing:ThumbnailGallery>
           </Grid>
-          <TextBlock x:Name="FilesStatus" Grid.Row="3" Margin="0,4,0,0" VerticalAlignment="Center" TextWrapping="Wrap"
-                     Style="{StaticResource MultitoolTabSubtitleStyle}"
-                     AutomationProperties.AutomationId="Files.Status"
-                     AutomationProperties.LiveSetting="Polite" />
         </Grid>
       </layout:AssetBrowserLayout.GalleryContent>
       <layout:AssetBrowserLayout.PreviewContent>
@@ -232,8 +212,6 @@
           (FilesGalleryChecks, FilesExtractionPane).
         -->
         <ctk:WrapPanel Orientation="Horizontal" HorizontalSpacing="8" VerticalSpacing="8">
-          <Button x:Name="FilesSelectAll" AutomationProperties.AutomationId="Files.SelectAll"
-                  loc:LiveText.Keys="Content=UI.SelectAll" />
           <Button x:Name="FilesSelectNone" AutomationProperties.AutomationId="Files.SelectNone"
                   loc:LiveText.Keys="Content=UI.SelectNone" />
           <Button x:Name="FilesExtractSelected" IsEnabled="False" Style="{StaticResource AccentButtonStyle}"

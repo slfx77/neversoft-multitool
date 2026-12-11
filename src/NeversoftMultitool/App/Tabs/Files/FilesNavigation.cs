@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Browse;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Browsing;
@@ -17,17 +19,24 @@ namespace NeversoftMultitool;
 internal sealed class FilesNavigation : IDisposable
 {
     private readonly BrowserLocationBar _bar;
+    private readonly CheckBox _recursive;
     private BrowserActivator<BrowseNode>? _activator;
     private bool _disposed;
+    private bool _updatingRecursive;
     private BrowserLocation<BrowseNode>? _location;
 
     /// <summary>Connects the Shared location bar to the gallery's existing navigation.</summary>
     /// <param name="bar">The retained gallery location bar.</param>
-    internal FilesNavigation(BrowserLocationBar bar)
+    /// <param name="recursive">The results toolbar's Include subfolders check.</param>
+    internal FilesNavigation(BrowserLocationBar bar, CheckBox recursive)
     {
         _bar = bar;
         _bar.UpRequested += OnUpRequested;
-        _bar.IncludeSubfoldersChanged += OnIncludeSubfoldersChanged;
+        _recursive = recursive;
+        _recursive.IsChecked = true;
+        _recursive.Visibility = Visibility.Collapsed;
+        _recursive.Checked += OnIncludeSubfoldersChanged;
+        _recursive.Unchecked += OnIncludeSubfoldersChanged;
     }
 
     /// <summary>Raised after entering a level or going up.</summary>
@@ -54,8 +63,13 @@ internal sealed class FilesNavigation : IDisposable
     /// <summary>The Include subfolders choice shown by the box; setting it raises no event. On until a choice is read.</summary>
     internal bool IncludeSubfolders
     {
-        get => _bar.IncludeSubfolders;
-        set => _bar.IncludeSubfolders = value;
+        get => _recursive.IsChecked == true;
+        set
+        {
+            _updatingRecursive = true;
+            try { _recursive.IsChecked = value; }
+            finally { _updatingRecursive = false; }
+        }
     }
 
     /// <summary>
@@ -106,7 +120,7 @@ internal sealed class FilesNavigation : IDisposable
         _bar.Location = string.Empty;
         _bar.CanGoUp = false;
         _bar.UpDestination = null;
-        _bar.IncludeSubfoldersVisible = false;
+        _recursive.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>
@@ -159,7 +173,8 @@ internal sealed class FilesNavigation : IDisposable
 
         _disposed = true;
         _bar.UpRequested -= OnUpRequested;
-        _bar.IncludeSubfoldersChanged -= OnIncludeSubfoldersChanged;
+        _recursive.Checked -= OnIncludeSubfoldersChanged;
+        _recursive.Unchecked -= OnIncludeSubfoldersChanged;
         _bar.AcceleratorScope = null;
         Detach();
     }
@@ -192,16 +207,16 @@ internal sealed class FilesNavigation : IDisposable
         if (_location is { } location)
         {
             _bar.ShowLocation(location);
-            _bar.IncludeSubfoldersVisible = FilesListing.HasSubfolder(location.Current);
+            _recursive.Visibility = FilesListing.HasSubfolder(location.Current) ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
     /// <summary>Forwards the person's Include subfolders change.</summary>
-    /// <param name="sender">The location bar.</param>
+    /// <param name="sender">The recursive check.</param>
     /// <param name="args">Unused.</param>
-    private void OnIncludeSubfoldersChanged(object? sender, EventArgs args)
+    private void OnIncludeSubfoldersChanged(object sender, RoutedEventArgs args)
     {
-        if (!_disposed)
+        if (!_disposed && !_updatingRecursive)
         {
             IncludeSubfoldersChanged?.Invoke(this, EventArgs.Empty);
         }

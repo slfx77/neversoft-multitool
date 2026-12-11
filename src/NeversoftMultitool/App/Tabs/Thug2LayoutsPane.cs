@@ -2,7 +2,6 @@
 
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Formats.Qb;
 using Slfx77.Multitool.Core.Assets;
@@ -21,7 +20,6 @@ internal sealed partial class Thug2LayoutsPane : UserControl
     private readonly ComboBox _menu = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly ListView _items = new();
     private readonly RecordView _detail = new();
-    private readonly Border _platformBadge;
     private IReadOnlyList<Thug2MenuLayout> _layouts = [];
 
     internal event EventHandler<RecordLinkInvokedEventArgs>? SourceLinkInvoked;
@@ -30,36 +28,12 @@ internal sealed partial class Thug2LayoutsPane : UserControl
     {
         _localization = localization;
         _detail.Initialize(localization);
-        var game = new TextBlock
-        {
-            Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"],
-            TextWrapping = TextWrapping.Wrap,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        var platform = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
-        localization.Bind(game, TextBlock.TextProperty, "GameData.Layouts.Thug2");
-        localization.Bind(platform, TextBlock.TextProperty, "GameData.Layouts.Pc");
-        _platformBadge = new Border
-        {
-            Style = (Style)Application.Current.Resources["MultitoolCardBorderStyle"],
-            Padding = new Thickness(8, 2, 8, 2),
-            Visibility = Visibility.Collapsed,
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = platform
-        };
-        var header = new Grid { ColumnSpacing = 8 };
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(_platformBadge, 1);
-        header.Children.Add(game);
-        header.Children.Add(_platformBadge);
-
         var body = new Grid { ColumnSpacing = 12 };
         body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
         body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
         var detailCard = new Border
         {
-            Style = (Style)Application.Current.Resources["MultitoolCardBorderStyle"],
+            Style = (Style)Application.Current.Resources["ExplorePaneStyle"],
             Padding = new Thickness(10),
             Child = _detail
         };
@@ -69,19 +43,14 @@ internal sealed partial class Thug2LayoutsPane : UserControl
 
         var page = new Grid { RowSpacing = 8 };
         page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        Grid.SetRow(_menu, 1);
-        Grid.SetRow(body, 2);
-        page.Children.Add(header);
+        Grid.SetRow(body, 1);
         page.Children.Add(_menu);
         page.Children.Add(body);
         Content = page;
 
-        AutomationProperties.SetHeadingLevel(game, AutomationHeadingLevel.Level2);
         AutomationProperties.SetAutomationId(_menu, "Layouts.Thug2.Menu");
         AutomationProperties.SetAutomationId(_items, "Layouts.Thug2.Items");
-        AutomationProperties.SetAutomationId(platform, "Layouts.Thug2.Platform");
         localization.Bind(_menu, AutomationProperties.NameProperty, "GameData.Layouts.Menu");
         localization.Bind(_items, AutomationProperties.NameProperty, "GameData.Layouts.Items");
         _menu.SelectionChanged += OnMenuChanged;
@@ -92,7 +61,6 @@ internal sealed partial class Thug2LayoutsPane : UserControl
     internal void SetCatalog(Thug2MenuLayoutCatalog catalog)
     {
         _layouts = catalog.Menus;
-        _platformBadge.Visibility = catalog.IsPc ? Visibility.Visible : Visibility.Collapsed;
         _menu.Items.Clear();
         _items.Items.Clear();
         _detail.Show(null);

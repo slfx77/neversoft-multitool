@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation;
 using NeversoftMultitool.Core.Browse;
 using NeversoftMultitool.Core.Settings;
 using Slfx77.Multitool.Core.Browsing;
@@ -8,6 +9,7 @@ using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Images;
+using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Localization;
 
 namespace NeversoftMultitool;
@@ -23,12 +25,14 @@ namespace NeversoftMultitool;
 internal sealed class FilesBrowserPresentation : IAsyncDisposable
 {
     private readonly FilesCountLine _count;
+    private readonly FilesGalleryChecks _checks;
     private readonly FilesFolderColumn _folderColumn;
     private readonly ThumbnailGallery _gallery;
     private readonly FilesRows _rows;
     private readonly FilesSortHeader _sort;
     private readonly Grid _tableHost;
-    private readonly BrowserFilterToolbar _toolbar;
+    private readonly AssetResultsView _results;
+    private readonly BrowserViewSelector _viewSelector;
     private readonly BrowserTypeFilterControl _typeFilters;
     private readonly BrowseTypeChoices _types = new();
     private Task? _disposal;
@@ -47,23 +51,25 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
 
     /// <summary>Connects the column's controls; nothing is listed until a level is shown.</summary>
     /// <param name="gallery">The Files gallery.</param>
-    /// <param name="toolbar">The Files toolbar.</param>
+    /// <param name="results">The shared Files results view and its toolbar.</param>
+    /// <param name="viewSelector">The retained view selector hosted in the results toolbar.</param>
     /// <param name="typeFilters">The type filter, first in the toolbar's Filters flyout (BMT's flyout).</param>
     /// <param name="tableHost">The table host around the gallery.</param>
-    /// <param name="status">The item count line.</param>
     /// <param name="folderColumn">The Folder column, shown only while subfolder files are listed.</param>
     /// <param name="sort">The column headers as sort buttons; disposed with this column.</param>
     /// <param name="thumbnails">The tile pictures, connected to this column's rows; their owner retires them.</param>
     /// <param name="checks">The rows' checks, connected to this column's rows; their owner retires them.</param>
-    internal FilesBrowserPresentation(ThumbnailGallery gallery, BrowserFilterToolbar toolbar,
-        BrowserTypeFilterControl typeFilters, Grid tableHost, TextBlock status, FilesFolderColumn folderColumn,
+    internal FilesBrowserPresentation(ThumbnailGallery gallery, AssetResultsView results, BrowserViewSelector viewSelector,
+        BrowserTypeFilterControl typeFilters, Grid tableHost, FilesFolderColumn folderColumn,
         FilesSortHeader sort, FilesThumbnails thumbnails, FilesGalleryChecks checks)
     {
         _gallery = gallery;
-        _toolbar = toolbar;
+        _results = results;
+        _viewSelector = viewSelector;
+        _checks = checks;
         _typeFilters = typeFilters;
         _tableHost = tableHost;
-        _count = new FilesCountLine(status);
+        _count = new FilesCountLine(results.Status);
         _folderColumn = folderColumn;
         _sort = sort;
         _rows = new FilesRows(() => Catalog, thumbnails.HasArtwork, checks.Bind);
@@ -79,8 +85,9 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         gallery.ConfigurePreviewFocus(() => _disposed || _publishing || _rows.IsUpdating, _rows.Owns);
         gallery.PreviewFocusChanged += OnPreviewFocusChanged;
         gallery.ItemActivated += OnItemActivated;
-        toolbar.SearchChanged += OnSearchChanged;
-        toolbar.SettingsFailed += OnSettingsFailed;
+        results.Search.TextChanged += OnSearchChanged;
+        viewSelector.SettingsFailed += OnSettingsFailed;
+        checks.Changed += OnChecksChanged;
         _types.Selection.Changed += OnSearchChanged;
         sort.Changed += OnSortChanged;
     }
@@ -123,14 +130,17 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         _typeFilters.Initialize(_types.Selection, localization, "Files.TypeFilter");
         _count.Initialize(localization);
         _sort.Initialize(localization);
+        localization.Bind(_results.Search, TextBox.PlaceholderTextProperty, "Files.SearchLocation");
+        localization.Bind(_results.Search, AutomationProperties.NameProperty, "Files.SearchLocation");
         localization.Language.Changed += OnLanguageChanged;
         OnLanguageChanged(null, EventArgs.Empty);
         var settings = new FilesViewSettings();
         settings.Failed += OnSettingsFailed;
         _settings = settings;
-        await _toolbar.InitializeAsync(_gallery, localization, settings.Browser);
+        await _viewSelector.InitializeAsync(_gallery, localization, settings.Browser);
         IncludeSubfolders = await settings.LoadIncludeSubfoldersAsync();
         UpdateStatus();
+        OnChecksChanged(null, EventArgs.Empty);
         return IncludeSubfolders;
     }
 
@@ -269,7 +279,7 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
             if (newLevel)
             {
                 _gallery.ClearPreviewFocus();
-                _toolbar.Query = string.Empty;
+                _results.Search.Text = string.Empty;
                 _query = string.Empty;
             }
 
@@ -385,8 +395,8 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
             return;
         }
 
-        var query = _toolbar.Query;
-        if (ReferenceEquals(sender, _toolbar) && string.Equals(query, _query, StringComparison.Ordinal))
+        var query = _results.Search.Text;
+        if (ReferenceEquals(sender, _results.Search) && string.Equals(query, _query, StringComparison.Ordinal))
         {
             return;
         }
@@ -407,7 +417,14 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
     }
 
     /// <summary>Shows "n items" or "shown of total items" for the current rows.</summary>
-    private void UpdateStatus() => _count.ShowCount(_tree is not null, _rows.ShownCount, _rows.TotalCount);
+    private void UpdateStatus()
+    {
+        _count.ShowCount(_tree is not null, _rows.ShownCount, _rows.TotalCount);
+        _checks.RefreshVisible();
+    }
+
+    private void OnChecksChanged(object? sender, EventArgs args) =>
+        _localization?.Bind(_results.CheckedStatus, TextBlock.TextProperty, "Files.CheckedCount", _checks.CheckedCount);
 
     /// <summary>Forwards the person's selection of an own row.</summary>
     /// <param name="sender">The gallery.</param>
@@ -436,6 +453,8 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
     /// <param name="args">Unused.</param>
     private void OnLanguageChanged(object? sender, EventArgs args)
     {
+        _results.FilterLabel = Catalog.GetString("Browser.Filters");
+        _results.Shortcuts.SetCaptions(Catalog);
         _rows.UpdateLanguage();
         if (sender is not null && _tree is not null && _sort.Sort.Column == FilesSortColumn.Type)
         {
@@ -463,8 +482,9 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         _disposed = true;
         _gallery.PreviewFocusChanged -= OnPreviewFocusChanged;
         _gallery.ItemActivated -= OnItemActivated;
-        _toolbar.SearchChanged -= OnSearchChanged;
-        _toolbar.SettingsFailed -= OnSettingsFailed;
+        _results.Search.TextChanged -= OnSearchChanged;
+        _viewSelector.SettingsFailed -= OnSettingsFailed;
+        _checks.Changed -= OnChecksChanged;
         _types.Selection.Changed -= OnSearchChanged;
         _sort.Changed -= OnSortChanged;
         if (_localization is { } localization)
@@ -495,7 +515,7 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
 
         try
         {
-            await _toolbar.DisposeAsync();
+            await _viewSelector.DisposeAsync();
             _gallery.Dispose();
         }
         catch (Exception error)

@@ -24,10 +24,11 @@ internal sealed class FilesGalleryChecks : IDisposable
     private readonly PanelRailPage _extractionPage;
     private readonly ThumbnailGallery _gallery;
     private readonly AssetBrowserLayout _layout;
-    private readonly Button _selectAll;
+    private readonly CheckBox _selectVisible;
     private readonly Button _selectNone;
     private FilesChecks? _checks;
     private bool _disposed;
+    private bool _updatingVisibleCheck;
     private FilesRows? _rows;
     private BrowseTree? _tree;
 
@@ -35,19 +36,21 @@ internal sealed class FilesGalleryChecks : IDisposable
     /// <param name="gallery">The Files gallery, whose list rows' checks come here.</param>
     /// <param name="layout">The asset layout, which opens the Extraction settings page.</param>
     /// <param name="extractionPage">The Extraction settings rail page.</param>
-    /// <param name="selectAll">Select all.</param>
+    /// <param name="selectVisible">The check for the currently published file results.</param>
     /// <param name="selectNone">Select none.</param>
     /// <param name="extractSelected">Extract selected; the Extraction settings page enables it.</param>
     internal FilesGalleryChecks(ThumbnailGallery gallery, AssetBrowserLayout layout, PanelRailPage extractionPage,
-        Button selectAll, Button selectNone, Button extractSelected)
+        CheckBox selectVisible, Button selectNone, Button extractSelected)
     {
         _gallery = gallery;
         _layout = layout;
         _extractionPage = extractionPage;
-        _selectAll = selectAll;
+        _selectVisible = selectVisible;
         _selectNone = selectNone;
         _extractSelected = extractSelected;
-        selectAll.Click += OnSelectAllClick;
+        _selectVisible.IsEnabled = false;
+        _selectVisible.Checked += OnSelectVisibleToggled;
+        _selectVisible.Unchecked += OnSelectVisibleToggled;
         selectNone.Click += OnSelectNoneClick;
         extractSelected.Click += OnExtractSelectedClick;
     }
@@ -98,6 +101,7 @@ internal sealed class FilesGalleryChecks : IDisposable
 
         checks.Changed -= OnChecksChanged;
         checks.Retire();
+        RefreshVisible();
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -139,7 +143,8 @@ internal sealed class FilesGalleryChecks : IDisposable
         }
 
         _disposed = true;
-        _selectAll.Click -= OnSelectAllClick;
+        _selectVisible.Checked -= OnSelectVisibleToggled;
+        _selectVisible.Unchecked -= OnSelectVisibleToggled;
         _selectNone.Click -= OnSelectNoneClick;
         _extractSelected.Click -= OnExtractSelectedClick;
         Detach();
@@ -164,30 +169,51 @@ internal sealed class FilesGalleryChecks : IDisposable
             }
         }
 
+        RefreshVisible();
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>
-    ///     Select all, as BMT's (AssetBrowserTab.Export.cs:110-132): the whole source while neither the search nor the
-    ///     type filter is on; while either is on, only the files they show, even when they hide none of the level (a
-    ///     shown folder is not checked then, as that would check every file inside it).
-    /// </summary>
-    /// <param name="sender">Select all.</param>
-    /// <param name="args">Unused.</param>
-    private void OnSelectAllClick(object sender, RoutedEventArgs args)
+    /// <summary>Reflects the visible files without changing preview focus or checks in other locations.</summary>
+    internal void RefreshVisible()
     {
-        if (_disposed || _checks is not { } checks)
+        var files = _rows?.VisibleFiles() ?? [];
+        _selectVisible.IsEnabled = _checks is not null && files.Any();
+        if (!_selectVisible.IsEnabled || _checks is not { CheckedCount: > 0 } checks)
         {
+            ShowVisibleCheck(false);
             return;
         }
 
-        if (_rows?.FilteredNodes() is { } shown)
+        var hasChecked = false;
+        var hasUnchecked = false;
+        foreach (var file in files)
         {
-            checks.Set(shown.Where(static node => !node.IsFolder), true);
+            var state = checks.StateOf(file);
+            hasChecked |= state != false;
+            hasUnchecked |= state != true;
+            if (hasChecked && hasUnchecked)
+            {
+                ShowVisibleCheck(null);
+                return;
+            }
         }
-        else
+        ShowVisibleCheck(hasChecked);
+    }
+
+    private void ShowVisibleCheck(bool? state)
+    {
+        _updatingVisibleCheck = true;
+        try { _selectVisible.IsChecked = state; }
+        finally { _updatingVisibleCheck = false; }
+    }
+
+    private void OnSelectVisibleToggled(object sender, RoutedEventArgs args)
+    {
+        if (!_disposed && !_updatingVisibleCheck && _checks is { } checks && _rows is { } rows)
         {
-            checks.Set(checks.Root, true);
+            var files = rows.VisibleFiles().ToArray();
+            checks.Set(files, !files.All(file => checks.StateOf(file) == true));
+            RefreshVisible();
         }
     }
 

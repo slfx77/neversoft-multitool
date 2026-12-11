@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Browse;
 using NeversoftMultitool.Core.Formats;
@@ -8,6 +9,8 @@ using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.WinUI.Browsing;
+using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Workflows;
 
@@ -32,6 +35,9 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     private readonly FilesModelRows _modelRows = new();
     private readonly FilesNavigation _navigation;
     private readonly FilesPreviewHost _preview;
+    private readonly AssetResultsView _results;
+    private readonly BrowserTypeFilterControl _typeFilter = new();
+    private readonly ThumbnailCacheControl _cacheControl = new();
     private readonly FilesStatusReport _reports = new();
     private readonly FilesTextureRows _textureRows = new();
     private readonly FilesThumbnails _thumbnails;
@@ -53,6 +59,27 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     public FilesTab()
     {
         InitializeComponent();
+        var viewSelector = new BrowserViewSelector(thumbnailsFirst: true);
+        FilesGalleryHost.Children.Remove(FilesTableHost);
+        _results = new AssetResultsView(viewSelector, FilesTableHost);
+        _results.Folders.Visibility = Visibility.Collapsed;
+        _results.SelectFolder.IsEnabled = false;
+        _results.Filter.Flyout = new Flyout
+        {
+            Content = new StackPanel { Spacing = 8, MinWidth = 208, MaxWidth = 400, Children = { _typeFilter, _cacheControl } }
+        };
+        AutomationProperties.SetAutomationId(_results, "Files.BrowserToolbar");
+        AutomationProperties.SetAutomationId(_results.Filter, "Browser.Filters");
+        AutomationProperties.SetAutomationId(_results.Search, "Browser.Search");
+        AutomationProperties.SetAutomationId(_results.ToggleTree, "Files.Tree.Toggle");
+        AutomationProperties.SetAutomationId(_results.Recursive, "Browser.IncludeSubfolders");
+        AutomationProperties.SetAutomationId(_results.SelectVisible, "Files.SelectVisible");
+        AutomationProperties.SetAutomationId(_results.SelectFolder, "Browser.SelectFolderContents");
+        AutomationProperties.SetAutomationId(_results.Status, "Files.Status");
+        AutomationProperties.SetAutomationId(_results.CheckedStatus, "Files.CheckedCount");
+        AutomationProperties.SetLiveSetting(_results.Status, AutomationLiveSetting.Polite);
+        FilesLayout.GalleryContent = _results;
+        FilesLayout.UseTreeToolbarButton(_results.ToggleTree);
         _classifier = new BrowseClassifier(
             [TextureMemberProvider.NameRule, FilesVideoFiles.NameRule, FilesAudioFiles.NameRule],
             [
@@ -67,22 +94,23 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
             new FilesThumbnailLane(FilesThumbnailLanes.Pictures,
                 tree => new FilesPictureProducer(tree, _textureRows, _bitmapRows))
         ]);
-        _checks = new(FilesGallery, FilesLayout, FilesExtractionPage, FilesSelectAll, FilesSelectNone, FilesExtractSelected);
-        _browser = new FilesBrowserPresentation(FilesGallery, FilesToolbar, FilesTypeFilter, FilesTableHost, FilesStatus,
+        _checks = new(FilesGallery, FilesLayout, FilesExtractionPage,
+            _results.SelectVisible, FilesSelectNone, FilesExtractSelected);
+        _browser = new FilesBrowserPresentation(FilesGallery, _results, viewSelector, _typeFilter, FilesTableHost,
             new FilesFolderColumn(FilesFolderColumnDefinition, FilesFolderHeader),
             new FilesSortHeader(FilesNameHeader, FilesTypeHeader, FilesSizeHeader, FilesFolderHeader), _thumbnails,
             _checks);
-        _navigation = new FilesNavigation(FilesLocation);
+        _navigation = new FilesNavigation(FilesLocation, _results.Recursive);
         _preview = new FilesPreviewHost(FilesPlaceholder, FilesContents, FilesDetails,
             new FilesPreviewMode(FilesPreviewModeBar, FilesPreviewModePreview, FilesPreviewModeContents));
         _activation = new FilesActivation(_navigation, _browser, _preview, _reports, () => _tree,
             node => ReferenceEquals(_focused, node));
         _activation.Declined += OnLocationOpenDeclined;
-        FilesLocation.SelectFolderContentsRequested += OnSelectFolderContents;
+        _results.SelectFolder.Click += OnSelectFolderContents;
         _treeColumn = new FilesTreeColumn(FilesTree, _navigation, _browser, _activation, ShowLevelPreviewAsync,
             FilesTreeExpandAll, FilesTreeCollapseAll, new FilesMemberListing(_textureRows));
         FilesExtraction.Configure(_textureRows, _bitmapRows, _audioRows, _checks, _treeColumn.Refresh);
-        FilesThumbnailCache.Failed += static (_, error) =>
+        _cacheControl.Failed += static (_, error) =>
             System.Diagnostics.Trace.TraceError("Files thumbnail cache could not be cleared: {0}", error);
         _preview.AddSurface(FilesImage);
         _preview.AddSurface(FilesModel);
@@ -205,12 +233,20 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         _treeColumn.Initialize(localization);
         FilesLocation.Initialize(localization);
         FilesLocation.AcceleratorScope = FilesLayout;
+        localization.Bind(_results.SelectFolder, ContentControl.ContentProperty, "Browser.SelectFolderContents");
+        localization.Bind(_results.SelectFolder, ToolTipService.ToolTipProperty, "Browser.SelectFolderContentsHelp");
+        localization.Bind(_results.SelectFolder, AutomationProperties.HelpTextProperty, "Browser.SelectFolderContentsHelp");
+        localization.Bind(_results.Recursive, ContentControl.ContentProperty, "Files.Recursive");
+        localization.Bind(_results.Recursive, AutomationProperties.NameProperty, "Browser.IncludeSubfolders");
+        localization.Bind(_results.Recursive, ToolTipService.ToolTipProperty, "Browser.IncludeSubfoldersHelp");
+        localization.Bind(_results.SelectVisible, ContentControl.ContentProperty, "Files.SelectVisible");
+        localization.Bind(_results.FoldersHeading, TextBlock.TextProperty, "Files.FoldersAndContainers");
         _preview.Initialize(localization);
         FilesImage.Initialize(localization);
         _viewer.Initialize(localization);
         if (_thumbnailCache is { } cache)
         {
-            FilesThumbnailCache.Initialize(cache, localization, "Files.ThumbnailCache.Clear");
+            _cacheControl.Initialize(cache, localization, "Files.ThumbnailCache.Clear");
         }
 
         var include = await _browser.InitializeAsync(localization);
@@ -440,6 +476,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     {
         if (Visibility != Visibility.Visible)
         {
+            _results.Filter.Flyout?.Hide();
             _navigation.CancelOpen();
             _treeColumn.CancelOpenings();
         }
@@ -467,8 +504,10 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     private void ShowLocationCommands(BrowseNode? level)
     {
         var locations = level?.Children.Where(static node => node.IsEnterable && BrowseNavigation.CanEnter(node)).ToArray() ?? [];
-        FilesLocation.ShowChildLocations(locations, static node => node.DisplayName, OpenLocation);
-        FilesLocation.SelectFolderContentsVisible = level is not null;
+        _results.Shortcuts.Show(locations, static node => node.DisplayName, OpenLocation,
+            automationIdPrefix: "Browser.LocationChip");
+        _results.Folders.Visibility = locations.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        _results.SelectFolder.IsEnabled = level is not null;
     }
 
     private void OpenLocation(BrowseNode node)
@@ -487,7 +526,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         }
     }
 
-    private void OnSelectFolderContents(object? sender, EventArgs args)
+    private void OnSelectFolderContents(object sender, RoutedEventArgs args)
     {
         if (_checks.Current is { } current && _navigation.Current is { } level)
         {
@@ -596,7 +635,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         FilesAudio.VabRateChanged -= OnVabRateChanged;
         _navigation.LevelChanged -= OnLevelChanged;
         _navigation.IncludeSubfoldersChanged -= OnIncludeSubfoldersChanged;
-        FilesLocation.SelectFolderContentsRequested -= OnSelectFolderContents;
+        _results.SelectFolder.Click -= OnSelectFolderContents;
         _activation.Declined -= OnLocationOpenDeclined;
         _activation.Stop();
         _preview.Failed -= _reports.PreviewFailed;
@@ -605,7 +644,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         cleanup.Run(FilesImage.Dispose);
         await cleanup.RunAsync(() => FilesVideo.DisposeAsync().AsTask());
         await cleanup.RunAsync(() => FilesAudio.DisposeAsync().AsTask());
-        await cleanup.RunAsync(() => FilesThumbnailCache.DisposeAsync().AsTask());
+        await cleanup.RunAsync(() => _cacheControl.DisposeAsync().AsTask());
         await cleanup.RunAsync(() => _browser.DisposeAsync().AsTask());
         await cleanup.RunAsync(() => _thumbnails.DisposeAsync().AsTask());
         await cleanup.RunAsync(() => _viewer.DisposeAsync().AsTask());

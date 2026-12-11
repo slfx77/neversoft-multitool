@@ -7,6 +7,8 @@ using System.Text.Json;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.GameData;
+using NeversoftMultitool.Core.Formats.Qb;
 using NeversoftMultitool.Core.Settings;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
@@ -15,6 +17,7 @@ using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Controls;
+using Slfx77.Multitool.WinUI.Layout;
 
 namespace NeversoftMultitool;
 
@@ -30,8 +33,10 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
     private readonly HashSet<string> _loaded = new(StringComparer.Ordinal);
     private readonly DisplayLanguage _strings;
     private readonly Grid _workspace = new();
+    private readonly ExplorePageHeader _sourceHeader = new();
     private readonly SourceToolbar _sourceToolbar = new();
     private readonly SettingsView _settings;
+    private (string Game, string? Platform)? _sourceIdentity;
     private string? _path;
     private bool _archive;
     private bool _disposed;
@@ -88,7 +93,8 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
 
         Shell.SelectRoute("Files");
         Shell.NavigationSelectionChanged += OnNavigationChanged;
-        Shell.SourceHeader = BuildSourceHeader();
+        ConfigureSourceHeader();
+        Shell.SourceHeader = _sourceHeader;
         _settings = new SettingsView(window.Localization, "NeversoftMultitool", (FrameworkElement)window.Content)
             .AddAppearance().AddLanguage().AddThumbnailCache(thumbnailCache);
         PreferencesContent = _settings;
@@ -253,6 +259,8 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
             _path = Path.GetFullPath(path);
             _archive = archive;
             _sourceToolbar.SourcePath = _path;
+            _sourceIdentity = null;
+            RefreshSourceIdentity();
             _loaded.Clear();
             foreach (var view in _views.Values)
             {
@@ -268,8 +276,12 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
             }
 
             await LoadSelectedAsync();
-            return !_disposed && !_window.IsWindowClosing && ReferenceEquals(_session.Current, adoptedSnapshot)
-                && !adoptedSnapshot.CancellationToken.IsCancellationRequested ? adoptedSnapshot : null;
+            if (!IsCurrentSource(adoptedSnapshot))
+            {
+                return null;
+            }
+            _ = DetectSourceIdentityAsync(adoptedSnapshot);
+            return adoptedSnapshot;
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or ArgumentException
                                              or UnauthorizedAccessException or OperationCanceledException)
@@ -439,21 +451,67 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
     }
 
     /// <summary>Registers existing source operations in the common native command bar.</summary>
-    /// <returns>The retained common source toolbar.</returns>
-    private SourceToolbar BuildSourceHeader()
+    private void ConfigureSourceHeader()
     {
-        _sourceToolbar.Margin = new Thickness(0, 0, 0, 8);
         _sourceToolbar.SetLocalization(_window.Localization, "Explore.NoSource");
         _sourceToolbar.AddCommand("Explore.OpenFolder", "Explore.OpenFolder", new FontIcon { Glyph = "\uE8B7" }, OnOpenFolder);
         _sourceToolbar.AddCommand("Explore.OpenArchive", "Explore.OpenArchive", new FontIcon { Glyph = "\uE8E5" }, OnOpenArchive);
         _sourceToolbar.AddCommand("Explore.Refresh", "Explore.Refresh", new FontIcon { Glyph = "\uE72C" }, OnRefresh);
-        return _sourceToolbar;
+        _sourceHeader.Toolbar = _sourceToolbar;
+    }
+
+    private bool IsCurrentSource(BrowserSnapshot snapshot) => !_disposed && !_window.IsWindowClosing &&
+        ReferenceEquals(_session.Current, snapshot) && !snapshot.CancellationToken.IsCancellationRequested;
+
+    /// <summary>Shows a recognized game from the existing format readers after the initial view is usable.</summary>
+    private async Task DetectSourceIdentityAsync(BrowserSnapshot snapshot)
+    {
+        try
+        {
+            await using var lease = snapshot.AcquireLease();
+            var token = snapshot.CancellationToken;
+            var identity = await Task.Run<(string Game, string? Platform)?>(async () =>
+            {
+                var records = await PsxGameRecordSource.ReadAsync(snapshot.Source, token);
+                var layouts = await Thug2MenuLayoutCatalog.ReadAsync(snapshot.Source, token);
+                if (layouts.Menus.Count != 0)
+                {
+                    return records.Any(static record => record.GameTitleKey is not null) ? null
+                        : ("GameData.Layouts.Thug2", layouts.IsPc ? "GameData.Layouts.Pc" : null);
+                }
+
+                return PsxGameRecordSource.SingleGameTitleKey(records) is { } title
+                    ? (title, "GameData.Platform.Psx")
+                    : null;
+            }, token);
+            if (IsCurrentSource(snapshot))
+            {
+                _sourceIdentity = identity;
+                RefreshSourceIdentity();
+            }
+        }
+        catch (OperationCanceledException) when (snapshot.CancellationToken.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            System.Diagnostics.Trace.TraceError("Explore source identification failed: {0}", error);
+        }
+    }
+
+    private void RefreshSourceIdentity()
+    {
+        var catalog = _strings.Catalog;
+        _sourceHeader.SourceLabel = _sourceIdentity is { } identity ? catalog.GetString(identity.Game) : string.Empty;
+        _sourceHeader.PlatformLabel = _sourceIdentity?.Platform is { } platform ? catalog.GetString(platform) : null;
     }
 
     /// <summary>Updates shared navigation labels while retaining source leases and all native view instances.</summary>
     private void OnLanguageChanged(object? sender, EventArgs args)
     {
-        if (!_disposed) { Shell.RefreshLocalization(_strings.Catalog); }
+        if (!_disposed)
+        {
+            Shell.RefreshLocalization(_strings.Catalog);
+            RefreshSourceIdentity();
+        }
     }
 
     /// <summary>Owns the complete folder-picker continuation through source adoption or cancellation.</summary>
