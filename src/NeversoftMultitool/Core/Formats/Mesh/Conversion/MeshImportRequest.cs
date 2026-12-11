@@ -73,6 +73,9 @@ public sealed class MeshImportRequest
     /// </summary>
     internal bool PsxStillPose { get; init; }
 
+    /// <summary>Retains each mutually exclusive rigid PS1 menu model so a live preview can switch between them.</summary>
+    internal bool RetainPsxMenuModels { get; init; }
+
     /// <summary>
     ///     Explicit N-Gage startup bank selection, gated by the exact original TRG
     ///     revision. Null preserves ordinary filename-based companion behavior.

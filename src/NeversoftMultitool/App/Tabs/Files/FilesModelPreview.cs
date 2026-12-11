@@ -242,6 +242,11 @@ internal sealed class FilesModelPreview : IAsyncDisposable
             ? Task.CompletedTask
             : LoadAsync(shown, visibility, preserveCamera);
 
+    /// <summary>Applies visibility choices to the exact shown model when the native view retains its parts.</summary>
+    internal bool TryApplyNativeVisibility(MeshFileEntry entry, IReadOnlyDictionary<string, bool> visibility) =>
+        !_disposed && _shown is { } shown && ReferenceEquals(shown.Entry, entry) && !shown.Token.IsCancellationRequested &&
+        _preview?.TryApplyNativeVisibility(entry, visibility) == true;
+
     /// <summary>Applies the wireframe setting to every viewer.</summary>
     /// <param name="enabled">The new setting.</param>
     /// <returns>

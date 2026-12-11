@@ -1506,7 +1506,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             return;
         }
 
-        await ReloadPreviewForVisibilityAsync(entry);
+        if (_preview?.TryApplyNativeVisibility(entry, _visibilityOverrides) != true)
+        {
+            await ReloadPreviewForVisibilityAsync(entry);
+        }
     }
 
     private async Task ReloadPreviewForVisibilityAsync(MeshFileEntry entry)
@@ -2652,11 +2655,12 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         var visibilityOverrides = selectedEntry == null
             ? null
             : GetVisibilityOverridesSnapshot(selectedEntry);
+        var retainedMenuModels = selectedEntry is not null && _preview?.RetainsMenuModels(selectedEntry) == true;
         var selectedNeedsExportRebuild = selectedEntry != null
-                                         && MeshGuiRenderPolicy.RequiresEntryRebuild(
+                                         && (retainedMenuModels || MeshGuiRenderPolicy.RequiresEntryRebuild(
                                              selectedEntry.IsPakWorldzone,
                                              selectedEntry.HasSupportedLevelObjectCompanion,
-                                             selectedEntry.SupportsExplicitXbxSkeleton);
+                                             selectedEntry.SupportsExplicitXbxSkeleton));
 
 
         var size = (int)RenderSizeBox.Value;
@@ -2708,7 +2712,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
         byte[]? previewGlb;
         selectedNeedsExportRebuild |= selectedEntry?.NamedSkaterId is not null;
-        try { previewGlb = selectedEntry?.NamedSkaterId is not null ? null :
+        try { previewGlb = retainedMenuModels || selectedEntry?.NamedSkaterId is not null ? null :
             _preview is not null ? await _preview.GetCaptureGlbAsync() : ModelViewer.LastGlbBytes; }
         catch (OperationCanceledException) { return; }
         catch (Exception error)
