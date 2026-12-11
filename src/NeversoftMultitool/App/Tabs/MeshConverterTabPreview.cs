@@ -16,7 +16,6 @@ using Slfx77.Multitool.WinUI.Direct3D12;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using Slfx77.Multitool.WinUI.Workflows;
 using Windows.ApplicationModel.DataTransfer;
-using SceneAnimationTimeline = Slfx77.Multitool.Core.Models.SceneAnimationTimeline;
 
 namespace NeversoftMultitool;
 
@@ -712,20 +711,18 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
 
     /// <summary>Preserves animated-preview autoplay only after the exact native scene is adopted and active.</summary>
     /// <param name="view">The just-adopted native model view owned by the existing presenter.</param>
-    /// <param name="scene">The exact normalized document whose first clip was already sampled by the presenter.</param>
-    /// <param name="timeline">The unrestricted clock for a scene with independent material cycles.</param>
+    /// <param name="presentation">The adopted scene whose initial playback policy is already bound.</param>
     /// <exception cref="InvalidOperationException">The native view rejects the original selected clip's playback.</exception>
     /// <remarks>Static previews remain unchanged. The existing native clock and transport own looping and seeking;
     /// hidden panes do not start playback and source replacement retains the presenter's existing retirement path.</remarks>
-    private void StartNativeAnimation(NativeSceneView view, Slfx77.Multitool.Core.Models.ModelDocument scene,
-        SceneAnimationTimeline? timeline, bool playsOnce)
+    private void StartNativeAnimation(NativeSceneView view, NativeScenePresentation presentation)
     {
         if (!_active)
         {
             return;
         }
 
-        MeshNativeScenePresentation.StartAnimationWhenReady(view, scene, timeline, playsOnce);
+        MeshNativeScenePresentation.StartAnimationWhenReady(view, presentation);
     }
 
     /// <summary>Copies mutable options before the worker observes them.</summary>
@@ -844,8 +841,9 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                             _nativeHost!.Visibility = Visibility.Visible;
                             _viewer.Visibility = Visibility.Collapsed;
                             var timeline = MeshNativeScenePresentation.CreateTimeline(scene, token);
-                            var shown = await _native.TryShowAsync(_ => Task.FromResult<NativeScenePresentation?>(
-                                    MeshNativeScenePresentation.Create(scene, result, timeline, camera)), snapshot,
+                            var presentation = MeshNativeScenePresentation.Create(scene, result, timeline, camera);
+                            var shown = await _native.TryShowAsync(_ => Task.FromResult<NativeScenePresentation?>(presentation),
+                                snapshot,
                                 preserveCamera, MeshNativeScenePresentation.WalkEyeHeight(result, request.WalkEyeHeight),
                                 camera, request.Status, request.Lifetime.Token);
                             RequireCurrent(request, token);
@@ -866,7 +864,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                             _native.SetPresentationActive(_active);
                             if (!result.HasNdsSelectionAnimation)
                             {
-                                StartNativeAnimation(_nativeHost.View, scene, timeline, result.PlaysClipOnce);
+                                StartNativeAnimation(_nativeHost.View, presentation);
                             }
                         }
                         catch (Exception error) when (error is not OperationCanceledException && IsCurrent(request))
