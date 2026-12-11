@@ -182,6 +182,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                 ScriptDecompilerTabContent.LoadExploreFolderAsync, ScriptDecompilerTabContent.LoadExploreArchiveAsync)
                 { BindStatus = ScriptDecompilerTabContent.ConfigureStatus, BindSourceActions = ScriptDecompilerTabContent.ConfigureSourceActions }
         });
+        _gameDataTab.ConfigureAssetNavigation(_exploreWorkspace.OpenAssetAsync);
+        LevelsTabContent.ConfigureAssetNavigation(_exploreWorkspace.OpenAssetAsync);
+        FilesTabContent.ConfigureLevelNavigation(_exploreWorkspace.OpenLevelAssetAsync);
         ExploreWorkspaceHost.Content = _exploreWorkspace.Shell;
         foreach (var item in _exploreWorkspace.Shell.NavigationItems)
         {

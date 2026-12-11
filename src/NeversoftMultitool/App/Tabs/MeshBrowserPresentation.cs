@@ -350,6 +350,33 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
     /// <returns>Whether the same row belongs to the active visible projection.</returns>
     internal bool MatchesFilter(MeshFileEntry entry) => IsCurrent && _visible.Contains(entry);
 
+    internal bool SelectForPreview(MeshFileEntry entry)
+    {
+        if (!IsCurrent || !_tiles.TryGetValue(entry, out var tile) || _typeSelection.IsUpdating)
+        {
+            return false;
+        }
+
+        var revision = _revision;
+        var type = TypeId(entry);
+        if (!_typeSelection.IsSelected(type))
+        {
+            _typeSelection.SetSelected(type, true);
+        }
+        if (!_visible.Contains(entry))
+        {
+            _toolbar.Query = string.Empty;
+            ApplyFilter();
+        }
+        if (!IsCurrent || revision != _revision || !_visible.Contains(entry))
+        {
+            return false;
+        }
+
+        _gallery.ItemsView.SelectedItem = tile;
+        return ReferenceEquals(SelectedEntry, entry);
+    }
+
     /// <summary>Changes only visible original checks, retaining filtered export selections and preview focus.</summary>
     /// <param name="value">The check state to apply to visible rows.</param>
     internal void CheckVisible(bool value)

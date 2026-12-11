@@ -17,6 +17,7 @@ public sealed class PsxGameRecordSourceTests(TestPaths paths)
         var files = await PsxGameRecordSource.ReadAsync(archive, TestContext.Current.CancellationToken);
 
         Assert.Equal(["Doctor Octopus", "Black Cat"], files.Select(file => Assert.Single(file.Bios).Fields[0].Lines[0]));
+        Assert.Null(PsxGameRecordSource.SingleGameTitleKey(files));
         Assert.All(files, file => Assert.Equal("disc/CD/CHARBIO.DAT", file.Path));
         Assert.Equal(["0", "1"], archive.Opened.Select(reference => reference.OccurrenceId));
     }
@@ -28,10 +29,15 @@ public sealed class PsxGameRecordSourceTests(TestPaths paths)
         var executable = paths.FindSampleFile(build, "SLUS_010.66");
         Assert.SkipWhen(executable is null, $"{build} is unavailable.");
         await using var source = new FolderAssetSource(Path.GetDirectoryName(executable!)!);
-        var files = await PsxGameRecordSource.ReadAsync(source, TestContext.Current.CancellationToken);
+        var assets = new List<AssetReference>();
+        var files = await PsxGameRecordSource.ReadAsync(source, TestContext.Current.CancellationToken, assets);
+        var links = new PsxRecordAssetLinks(assets, source.PathComparer);
 
         var main = Assert.Single(files, static file => file.Path == "SLUS_010.66");
+        Assert.Equal("GameData.Title.Thps2", PsxGameRecordSource.SingleGameTitleKey(files));
         Assert.Equal(10, main.Levels.Count);
+        Assert.Equal("CD/skhan.psx", links.Resolve(main.Path, main.Levels[0].GeometryFile)?.Path,
+            ignoreCase: true);
         var hangar = Assert.IsType<PsxSkaterLevelDetails>(main.Levels[0].SkaterDetails);
         Assert.Equal("Mullet Falls MT", hangar.Location);
         Assert.Equal("skhan_t.trg", hangar.TriggerFile);
@@ -50,6 +56,20 @@ public sealed class PsxGameRecordSourceTests(TestPaths paths)
     }
 
     [Fact]
+    public void RecordAssetLinksStayInTheOwningDiscAndRejectAmbiguousOccurrences()
+    {
+        var fixture = new AssetReference("source", "disc/CD/skhan.psx", "1");
+        var sameNameOnOtherDisc = new AssetReference("source", "other/CD/skhan.psx", "2");
+        var secondOccurrence = new AssetReference("source", "disc/CD/skhan.psx", "3");
+        var index = new PsxRecordAssetLinks([fixture, sameNameOnOtherDisc], StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(fixture, index.Resolve("disc/SLUS_010.66", "SKHAN.PSX"));
+        Assert.Equal(sameNameOnOtherDisc, index.Resolve("other/SLUS_010.66", "CD/skhan.psx"));
+        Assert.Null(index.Resolve("unknown/SLUS_010.66", "skhan.psx"));
+        Assert.Null(new PsxRecordAssetLinks([fixture, secondOccurrence], StringComparer.OrdinalIgnoreCase)
+            .Resolve("disc/SLUS_010.66", "CD/skhan.psx"));
+    }
+
+    [Fact]
     public async Task RetailThps3DistinguishesMovieDeclarationsFromFilesPresentInTheSource()
     {
         const string build = "Tony Hawk's Pro Skater 3 (2001-10-3, PSX - Final)";
@@ -57,6 +77,7 @@ public sealed class PsxGameRecordSourceTests(TestPaths paths)
         Assert.SkipWhen(executable is null, $"{build} is unavailable.");
         await using var source = new FolderAssetSource(Path.GetDirectoryName(executable!)!);
         var files = await PsxGameRecordSource.ReadAsync(source, TestContext.Current.CancellationToken);
+        Assert.Equal("GameData.Title.Thps3", PsxGameRecordSource.SingleGameTitleKey(files));
         var movies = Assert.Single(files, file => file.Path == "SLUS_014.19").Movies;
 
         Assert.Equal(31, movies.Count);
