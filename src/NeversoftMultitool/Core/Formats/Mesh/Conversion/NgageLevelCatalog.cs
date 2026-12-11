@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using NeversoftMultitool.Core.Formats.Archives;
+using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Browsing;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -8,6 +10,30 @@ internal static class NgageLevelCatalog
 {
     internal static bool IsArchiveName(string name) =>
         name.Equals("game_data.dz", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Recognizes the original game container from two of its authored region registrations.</summary>
+    internal static async Task<bool> MatchesRetailSourceAsync(BrowserSnapshot snapshot, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        await using var owner = new ExploreSourceLifetime(snapshot);
+        var archive = snapshot.Source switch
+        {
+            ExploreArchiveSource source when IsArchiveName(source.DisplayName) => owner.BorrowArchive(),
+            FolderAssetSource folder when NgageSkaterCatalog.FindArchivePath(new Uri(folder.Id).LocalPath) is { } path =>
+                owner.OpenFolderArchive(path, token, ".dz", ArchiveAssetType.Dtrz),
+            _ => null
+        };
+        return archive is { Type: ArchiveAssetType.Dtrz } &&
+            HasRegisteredRegion(archive, "SkBurn.psx", token) && HasRegisteredRegion(archive, "SkRos.psx", token);
+    }
+
+    private static bool HasRegisteredRegion(ArchiveAssetBackend archive, string name, CancellationToken token)
+    {
+        var matches = archive.FindAllByName(name)
+            .Where(entry => entry.FullName.Equals(name, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+        return matches is [var member] && member.Size is > 0 and <= NgageStartupScene.MaxResourceBytes &&
+            NgageStartupScene.IsRegisteredRegion(new ArchiveAssetSource(archive, member), token);
+    }
 
     internal static IEnumerable<ArchiveAssetSource> ReadFolderArchive(string path, ExploreSourceLifetime owner,
         CancellationToken token)
