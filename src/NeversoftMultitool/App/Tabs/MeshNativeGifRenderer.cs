@@ -5,6 +5,7 @@ using NeversoftMultitool.Core.Rendering;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Presentation;
+using Slfx77.Multitool.Media.Images;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 
 namespace NeversoftMultitool;
@@ -35,14 +36,15 @@ internal static class MeshNativeGifRenderer
             var timing = new GifClipTiming(duration, fps);
             var plan = await Task.Run(() => FrameClip(source, timing, size, azimuth, elevation, token), token)
                 .ConfigureAwait(false);
-            var capture = new NativeSceneCapture();
-            inputs = new MediaInputOwner(capture, inputs);
-            await StreamingGifWriter.WriteAsync(outputPath, timing, (time, cancellation) =>
+            var batch = new NativeSceneRenderBatch();
+            inputs = new MediaInputOwner(batch, inputs);
+            var job = new NativeSceneRenderJob(outputPath, source.AcquireAsync, time =>
             {
-                var request = MeshNativePngRenderer.CreateCaptureRequest(source, plan,
-                    [new SceneAnimationLayer(0, time)], time);
-                return capture.CaptureAsync(source.AcquireAsync, request, cancellation);
-            }, token).ConfigureAwait(false);
+                var sampleTime = (float)time;
+                return MeshNativePngRenderer.CreateCaptureRequest(source, plan,
+                    [new SceneAnimationLayer(0, sampleTime)], sampleTime);
+            }, timing, Overwrite: true);
+            await batch.ExecuteAsync(job, token).ConfigureAwait(false);
             onPublished(outputPath);
             result = (timing.FrameCount, timing.Duration);
         }
@@ -69,7 +71,7 @@ internal static class MeshNativeGifRenderer
         return MeshNativePngCapturePlan.Create(pose, presentation, size, view.Azimuth, view.Elevation, token,
             timing.FrameCount, index =>
             {
-                evaluator.EvaluateClip(pose, 0, timing.SampleTime(index), token);
+                evaluator.EvaluateClip(pose, 0, (float)timing.SampleTime(index), token);
                 presentation.Update(pose, reference, token);
             }) ?? throw new InvalidDataException("The gameplay idle has no visible indexed geometry to frame.");
     }
