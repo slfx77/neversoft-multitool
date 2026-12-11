@@ -18,4 +18,12 @@ internal sealed record PsxLevelName(int Index, string Name, string GeometryFile)
 
 /// <summary>Verified fields from a Tony Hawk level table row.</summary>
 internal sealed record PsxSkaterLevelDetails(string Location, string TriggerFile, string? SoundBank,
-    bool? Competition, bool? Locked, string? MenuArtwork = null, string? AlternateArtwork = null);
+    bool? Competition, bool? Locked, string? MenuArtwork = null, string? AlternateArtwork = null)
+{
+    internal PsxMedalScores? MedalScores { get; init; }
+    internal uint? TapesToUnlock { get; init; }
+    internal uint? MedalsToUnlock { get; init; }
+}
+
+/// <summary>Score thresholds the competition judge reads from the level row.</summary>
+internal sealed record PsxMedalScores(uint Gold, uint Silver, uint Bronze);

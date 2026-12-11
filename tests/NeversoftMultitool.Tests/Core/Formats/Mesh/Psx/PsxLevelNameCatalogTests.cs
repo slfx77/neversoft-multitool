@@ -136,6 +136,7 @@ public sealed class PsxLevelNameCatalogTests(TestPaths paths)
             Assert.Equal(park.Location, detail.Location);
             Assert.Equal(park.TriggerFile, detail.TriggerFile);
             Assert.Equal(park.MenuArtwork, detail.MenuArtwork);
+            Assert.Equal(detail.Competition == true, detail.MedalScores is not null);
             if (!foundByShape)
             {
                 Assert.Null(detail.SoundBank);
@@ -151,6 +152,30 @@ public sealed class PsxLevelNameCatalogTests(TestPaths paths)
         else
         {
             Assert.Empty(byShape);
+        }
+        var expectedMedals = file switch
+        {
+            ThpsPsxLevelCatalog.Thps1ExecutableName => new PsxMedalScores(15000, 10000, 5000),
+            ThpsPsxLevelCatalog.Thps2ExecutableName => new PsxMedalScores(50000, 35000, 20000),
+            ThpsPsxLevelCatalog.Thps3ExecutableName => new PsxMedalScores(50000, 35000, 20000),
+            _ => null
+        };
+        Assert.Equal(expectedMedals, detailed.FirstOrDefault(level => level.SkaterDetails?.Competition == true)
+            ?.SkaterDetails?.MedalScores);
+        if (file == ThpsPsxLevelCatalog.Thps1ExecutableName)
+        {
+            Assert.Equal(new uint?[] { 0, 2, 5, 8, 0, 13, 18, 0, 26 },
+                detailed.Select(level => level.SkaterDetails?.TapesToUnlock));
+            Assert.Equal(new uint?[] { 0, 0, 0, 0, 1, 0, 0, 2, 0 },
+                detailed.Select(level => level.SkaterDetails?.MedalsToUnlock));
+        }
+        else
+        {
+            Assert.All(detailed, level =>
+            {
+                Assert.Null(level.SkaterDetails?.TapesToUnlock);
+                Assert.Null(level.SkaterDetails?.MedalsToUnlock);
+            });
         }
     }
 }
