@@ -59,7 +59,8 @@
           <browsing:BrowserLocationBar x:Name="FilesLocation" Grid.Row="1"
                                        AutomationProperties.AutomationId="Files.Location" />
           <Grid x:Name="FilesTableHost" Grid.Row="2" local:FileTableBehavior.IsEnabled="True">
-            <browsing:ThumbnailGallery x:Name="FilesGallery" AutomationProperties.AutomationId="Files.Browser">
+            <browsing:ThumbnailGallery x:Name="FilesGallery" AutomationProperties.AutomationId="Files.Browser"
+                                       RevealUncheckedCheckForSelection="False">
               <browsing:ThumbnailGallery.ListHeader>
                 <Grid Style="{StaticResource ColumnHeaderGridStyle}">
                   <Grid.ColumnDefinitions>
@@ -142,6 +143,7 @@
           <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition x:Name="FilesPropertiesRow" Height="Auto" />
           </Grid.RowDefinitions>
           <TextBlock x:Name="FilesPlaceholder" Grid.Row="0" Visibility="Collapsed"
@@ -169,7 +171,10 @@
                              AutomationProperties.AutomationId="Files.Preview.Mode.Contents"
                              loc:LiveText.Keys="Text=Files.Preview.Mode.Contents;AutomationProperties.Name=Files.Preview.Mode.Contents" />
           </layout:ResponsiveSelectorBar>
-          <Expander x:Name="FilesProperties" Grid.Row="2" Margin="0,4,0,0"
+          <HyperlinkButton x:Name="FilesOpenInMaps" Grid.Row="2" Visibility="Collapsed" Click="FilesOpenInMaps_Click"
+                           AutomationProperties.AutomationId="Files.OpenInMaps"
+                           loc:LiveText.Keys="Content=Files.OpenInMaps" />
+          <Expander x:Name="FilesProperties" Grid.Row="3" Margin="0,4,0,0"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                     VerticalAlignment="Stretch" VerticalContentAlignment="Stretch"
                     AutomationProperties.AutomationId="Files.Properties"

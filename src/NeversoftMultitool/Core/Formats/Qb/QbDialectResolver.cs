@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 
 namespace NeversoftMultitool.Core.Formats.Qb;
@@ -5,12 +6,34 @@ namespace NeversoftMultitool.Core.Formats.Qb;
 internal enum QbDialect
 {
     Standard,
-    Thps4
+    Thps4,
+    Thug2Menu
 }
 
 /// <summary>Identifies the classic QB dialect from its game installation or original disc archive.</summary>
 internal static class QbDialectResolver
 {
+    private static readonly uint PauseScript = QbKey.QbKey.HashLower("create_pause_menu");
+    private static readonly uint OptionsScript = QbKey.QbKey.HashLower("create_options_menu");
+
+    /// <summary>Recognizes the authored first script in each of the confirmed THUG2 menu files.</summary>
+    internal static QbDialect ForClassicContent(QbDialect current, string fileName, ReadOnlySpan<byte> prefix)
+    {
+        if (current != QbDialect.Standard || prefix.Length < 7 ||
+            prefix[0] != (byte)QbTokenType.EndOfLine || prefix[1] != (byte)QbTokenType.KeywordScript ||
+            prefix[2] != (byte)QbTokenType.Name)
+        {
+            return current;
+        }
+
+        var firstScript = BinaryPrimitives.ReadUInt32LittleEndian(prefix[3..]);
+        var name = Path.GetFileName(fileName);
+        return (string.Equals(name, "gamemenu_pause.qb", StringComparison.OrdinalIgnoreCase) && firstScript == PauseScript) ||
+               (string.Equals(name, "gamemenu_options.qb", StringComparison.OrdinalIgnoreCase) && firstScript == OptionsScript)
+            ? QbDialect.Thug2Menu
+            : current;
+    }
+
     internal static QbDialect ForFile(string? path)
     {
         if (string.IsNullOrWhiteSpace(path)) return QbDialect.Standard;

@@ -79,6 +79,7 @@ internal static class QbTokenizer
         var tokens = new List<QbToken>();
         var pos = 0;
         var length = data.Length;
+        var hasFastBranches = inlineStructs is not null || dialect == QbDialect.Thug2Menu;
 
         while (pos < length)
         {
@@ -97,32 +98,22 @@ internal static class QbTokenizer
                 continue;
             }
 
-            if (tokenByte is 0x47 or 0x48 && inlineStructs is not null)
+            if (hasFastBranches && tokenByte is 0x47 or 0x48 or 0x49)
             {
-                // THAW-generation fast branch: if (0x47) / else (0x48) with a u16
-                // runtime skip offset. Explicit endif tokens still close the blocks,
-                // so the offset is redundant for decompilation.
+                // Classic THUG2 and sectioned script bodies both carry a u16 runtime skip.
+                // Emit if/else for their fast variants. Case/default already have their own tokens.
                 if (pos + 3 > length)
                 {
                     return tokens;
                 }
 
-                tokens.Add(new QbToken
+                if (tokenByte != 0x49)
                 {
-                    Type = tokenByte == 0x47 ? QbTokenType.KeywordIf : QbTokenType.KeywordElse,
-                    Offset = pos
-                });
-                pos += 3;
-                continue;
-            }
-
-            if (tokenByte == 0x49 && inlineStructs is not null)
-            {
-                // THAW-generation fast case-branch operand (u16 runtime skip after a
-                // case/default keyword) — structural keywords are emitted separately.
-                if (pos + 3 > length)
-                {
-                    return tokens;
+                    tokens.Add(new QbToken
+                    {
+                        Type = tokenByte == 0x47 ? QbTokenType.KeywordIf : QbTokenType.KeywordElse,
+                        Offset = pos
+                    });
                 }
 
                 pos += 3;

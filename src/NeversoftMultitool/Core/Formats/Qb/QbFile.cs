@@ -67,6 +67,7 @@ public sealed class QbFile
     {
         if (QbSectionParser.IsSectionedQb(data))
             return FromTokens(QbSectionParser.ParseToTokens(new BorrowedBinaryReader(data), fileName, sectionedWideStrings), fileName);
+        dialect = QbDialectResolver.ForClassicContent(dialect, fileName, data);
         return FromTokens(QbTokenizer.Tokenize(data, false, null, dialect), fileName, dialect);
     }
 
@@ -102,14 +103,15 @@ public sealed class QbFile
             throw new NotSupportedException("QB input exceeds the supported encoded-input extent.");
         }
 
-        if (reader.Length >= 28)
+        if (reader.Length >= 7)
         {
-            Span<byte> prefix = stackalloc byte[28];
+            Span<byte> prefix = stackalloc byte[(int)Math.Min(28, reader.Length)];
             reader.Read(0, prefix);
-            if (QbSectionParser.IsSectionedQb(prefix.ToArray()))
+            if (prefix.Length == 28 && QbSectionParser.IsSectionedQb(prefix.ToArray()))
             {
                 return ParseSectionedInput(stream, reader, capturedEnd, fileName, sectionedWideStrings);
             }
+            dialect = QbDialectResolver.ForClassicContent(dialect, fileName, prefix);
         }
 
         var input = new QbTokenInput(reader);
