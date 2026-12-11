@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.GameData;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Qb;
 using NeversoftMultitool.Core.Settings;
 using Slfx77.Multitool.Core.Assets;
@@ -480,9 +481,14 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
                         : ("GameData.Layouts.Thug2", layouts.IsPc ? "GameData.Layouts.Pc" : null);
                 }
 
-                return PsxGameRecordSource.SingleGameTitleKey(records) is { } title
-                    ? (title, "GameData.Platform.Psx")
-                    : null;
+                if (PsxGameRecordSource.SingleGameTitleKey(records) is { } title)
+                {
+                    return (title, "GameData.Platform.Psx");
+                }
+
+                return !records.Any(static record => record.GameTitleKey is not null) &&
+                    await NgageLevelCatalog.MatchesRetailSourceAsync(snapshot, token)
+                    ? ("GameData.Title.Thps1", "GameData.Platform.Ngage") : null;
             }, token);
             if (IsCurrentSource(snapshot))
             {

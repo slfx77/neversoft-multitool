@@ -272,6 +272,8 @@ internal static class MeshNativePreviewPreparation
 
             skaterDeclined = true;
         }
+        var interactiveLevel = entry.IsLevelContent && !stillFrame;
+        var revision = document.NativeSource is PsxNativeSource native ? native.File.Version : (ushort)0;
         // Any other PS1 character, and a skater without its own character-select clip (THPS1's January prototype),
         // shows at rest, or posed by the clip it stands in when the parse gave it one, both in one picture and in the
         // viewer; a clip chosen in the Animations panel plays through its own preparation.
@@ -285,27 +287,28 @@ internal static class MeshNativePreviewPreparation
                 return character;
             }
         }
-        // One picture of a PS1 level file draws through the same route; the Levels viewer keeps its own presentation.
-        // A level draws what the native view can draw of it (its sky and clear included), and names what it leaves out.
-        else if (!skaterPngOnly && (!entry.IsLevelContent || stillFrame) && document.SourceKind == ModelSourceKind.Psx &&
-            MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } psxIdentity)
+        // Interactive level admission is limited to registered N-Gage regions. PS1 levels can use this path for stills.
+        else if (!skaterPngOnly && document.SourceKind == ModelSourceKind.Psx &&
+            MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } psxIdentity &&
+            (!interactiveLevel || NgageLevelPreview.IsCandidate(entry, revision, cancellationToken)))
         {
-            var revision = document.NativeSource is PsxNativeSource native ? native.File.Version : (ushort)0;
             var subset = entry.IsLevelContent ? PsxNativeSceneSubset.Create(document, cancellationToken) : null;
             var drawn = subset?.Document ?? document;
             SharedDocument? psxScene;
+            // The N-Gage route shows colour pulses and texture wibbles at their stored state.
             var admitted = revision switch
             {
                 3 => PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(drawn, psxIdentity,
                     out psxScene, out unsupportedReason, cancellationToken, stillFrame),
                 4 => PsxV6StaticSceneAdapter.TryAdaptV4ForNativePreview(drawn, psxIdentity,
-                    out psxScene, out unsupportedReason, cancellationToken, stillFrame),
+                    out psxScene, out unsupportedReason, cancellationToken, stillFrame || interactiveLevel),
                 _ => PsxV6StaticSceneAdapter.TryAdaptForNativePreview(drawn, psxIdentity,
                     out psxScene, out unsupportedReason, cancellationToken)
             };
             // A registered N-Gage level region draws through its own route, as the port's software GPU draws it.
             string? ngageDeclined = null;
-            if (admitted && psxScene is not null && NgageLevelPreview.IsCandidate(entry, revision, cancellationToken))
+            if (admitted && psxScene is not null &&
+                (interactiveLevel || NgageLevelPreview.IsCandidate(entry, revision, cancellationToken)))
             {
                 var ngage = NgageLevelPreview.TryPrepare(entry, document, groups, drawn, psxScene,
                     subset?.NotDrawn ?? [], out ngageDeclined, cancellationToken);
@@ -313,6 +316,11 @@ internal static class MeshNativePreviewPreparation
                 {
                     return ngage;
                 }
+            }
+            if (interactiveLevel)
+            {
+                unsupportedReason ??= ngageDeclined;
+                return null;
             }
             if (admitted && psxScene is not null)
             {
