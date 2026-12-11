@@ -69,13 +69,13 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
             new FilesFolderColumn(FilesFolderColumnDefinition, FilesFolderHeader),
             new FilesSortHeader(FilesNameHeader, FilesTypeHeader, FilesSizeHeader, FilesFolderHeader), _thumbnails,
             _checks);
-        _navigation = new FilesNavigation(FilesIncludeSubfolders);
+        _navigation = new FilesNavigation(FilesLocation);
         _preview = new FilesPreviewHost(FilesPlaceholder, FilesContents, FilesDetails,
             new FilesPreviewMode(FilesPreviewModeBar, FilesPreviewModePreview, FilesPreviewModeContents));
         _activation = new FilesActivation(_navigation, _browser, _preview, _reports, () => _tree,
             node => ReferenceEquals(_focused, node));
         _treeColumn = new FilesTreeColumn(FilesTree, _navigation, _browser, _activation, ShowLevelPreviewAsync,
-            FilesTreeExpandAll, FilesTreeCollapseAll);
+            FilesTreeExpandAll, FilesTreeCollapseAll, new FilesMemberListing(_textureRows));
         FilesExtraction.Configure(_textureRows, _bitmapRows, _audioRows, _checks, _treeColumn.Refresh);
         FilesThumbnailCache.Failed += static (_, error) =>
             System.Diagnostics.Trace.TraceError("Files thumbnail cache could not be cleared: {0}", error);
@@ -143,7 +143,9 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         _localization = localization;
         // Files.Layout, Files.TreePanel, Files.PreviewPanel, Files.PreviewRail; widths under Browser.Files.*.
         FilesLayout.Initialize(localization, FilesViewSettings.OpenStore(), "Files");
-        _treeColumn.Initialize(localization, FilesLayout);
+        _treeColumn.Initialize(localization);
+        FilesLocation.Initialize(localization);
+        FilesLocation.AcceleratorScope = FilesLayout;
         _preview.Initialize(localization);
         FilesImage.Initialize(localization);
         _viewer.Initialize(localization);
@@ -307,6 +309,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         _treeColumn.Unbind();
         _checks.Detach();
         var cleanup = new FilesCleanup();
+        await cleanup.RunAsync(_treeColumn.WaitForMemberListingsAsync);
         // A running export keeps its leases, so the tree retires after it.
         await cleanup.RunAsync(FilesExtraction.ResetAsync);
         cleanup.Run(_browser.Clear);
@@ -378,6 +381,10 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         {
             _navigation.CancelOpen();
             _treeColumn.CancelOpenings();
+        }
+        else
+        {
+            _treeColumn.ListCurrentMembers();
         }
     }
 

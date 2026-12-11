@@ -92,6 +92,9 @@ internal sealed class BrowseNode
     /// <summary>The children in display order: folders first, then natural name order; empty until loaded.</summary>
     public IReadOnlyList<BrowseNode> Children => _children;
 
+    /// <summary>Number of members confirmed from the file's metadata without entering it.</summary>
+    internal int? MemberCount { get; set; }
+
     /// <summary>Whether the children are known.</summary>
     public BrowseChildState ChildState { get; private set; }
 
