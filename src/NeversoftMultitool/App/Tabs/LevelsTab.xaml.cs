@@ -1,6 +1,7 @@
 using Slfx77.Multitool.WinUI.Direct3D12;
 using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Concurrency;
@@ -108,6 +109,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private MeshConverterTabPreview? _preview;
     private readonly long _previewVisibilityToken;
     private BrowserSnapshot? _previewSnapshot;
+    private Func<BrowserSnapshot, AssetReference, Task>? _openAsset;
 
     /// <summary>The window-owned localization controller used by retained export choices.</summary>
     private LocalizationController? _localization;
@@ -257,6 +259,46 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     {
         _previewSnapshot = snapshot;
         _previewArchive = archive;
+        UpdateAssetLink(_browser.SelectedEntry);
+    }
+
+    internal void ConfigureAssetNavigation(Func<BrowserSnapshot, AssetReference, Task> openAsset) => _openAsset = openAsset;
+
+    internal bool ShowLevelAsset(BrowserSnapshot snapshot, AssetReference target)
+    {
+        if (_disposed || !ReferenceEquals(_previewSnapshot, snapshot) || snapshot.CancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+
+        var matches = _items.Where(entry => SourceAsset(entry) == target).Take(2).ToArray();
+        return matches.Length == 1 && _browser.SelectForPreview(matches[0]);
+    }
+
+    private AssetReference? SourceAsset(MeshFileEntry? entry)
+    {
+        if (entry is not { IsPsx: true, IsLevelContent: true, Source.FileSystemPath: { } path } ||
+            _previewSnapshot is not { Source: FolderAssetSource folder } snapshot ||
+            snapshot.CancellationToken.IsCancellationRequested || !ReferenceEquals(entry.SourceLifetime?.Snapshot, snapshot))
+        {
+            return null;
+        }
+
+        var relative = Path.GetRelativePath(new Uri(folder.Id).LocalPath, path);
+        return Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+            ? null : new AssetReference(folder.Id, relative);
+    }
+
+    private void UpdateAssetLink(MeshFileEntry? entry) =>
+        LevelOpenInAssets.Visibility = SourceAsset(entry) is null ? Visibility.Collapsed : Visibility.Visible;
+
+    private async void LevelOpenInAssets_Click(object sender, RoutedEventArgs args)
+    {
+        if (!_disposed && _openAsset is { } open && _previewSnapshot is { } snapshot &&
+            SourceAsset(_browser.SelectedEntry) is { } asset)
+        {
+            await open(snapshot, asset);
+        }
     }
 
     /// <summary>Reports whether the window can release its graphics after this pane's native work drains.</summary>
@@ -1870,6 +1912,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         {
             return;
         }
+        UpdateAssetLink(entry);
         var generation = ++_previewGeneration;
         StartBrowserTask(() => PreviewSelectionAsync(entry, generation), () => IsPreviewCurrent(entry, generation));
     }

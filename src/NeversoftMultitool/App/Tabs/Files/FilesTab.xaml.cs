@@ -38,6 +38,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     private readonly FilesTreeColumn _treeColumn;
     private readonly FilesViewer _viewer;
     private readonly long _visibilityCallback;
+    private Func<BrowserSnapshot, AssetReference, Task>? _openLevel;
     private Task? _disposal;
     private bool _disposed;
     private BrowseNode? _focused;
@@ -122,8 +123,10 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     /// <summary>The 3D preview, its tab and its page; MainWindow gives it the window's graphics and retires them through it.</summary>
     internal FilesViewer Viewer => _viewer;
 
-    /// <summary>Shows the exact file referenced by a record of this source.</summary>
-    internal async Task<bool> ShowRecordAssetAsync(BrowserSnapshot snapshot, AssetReference target)
+    internal void ConfigureLevelNavigation(Func<BrowserSnapshot, AssetReference, Task> openLevel) => _openLevel = openLevel;
+
+    /// <summary>Shows the exact file referenced by another view of this source.</summary>
+    internal async Task<bool> ShowAssetAsync(BrowserSnapshot snapshot, AssetReference target)
     {
         if (_disposed || _tree is not { } tree || !ReferenceEquals(tree.Snapshot, snapshot) ||
             tree.Find(target.Path) is not { Parent: { } parent } node)
@@ -146,6 +149,26 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
 
         await _treeColumn.FocusFileAsync(parent, node);
         return ReferenceEquals(_tree, tree);
+    }
+
+    private void SetFocused(BrowseNode? node)
+    {
+        _focused = node;
+        FilesOpenInMaps.Visibility = CurrentLevelAsset() is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private AssetReference? CurrentLevelAsset() =>
+        !_disposed && _tree is { Snapshot.Source: FolderAssetSource } tree &&
+        !tree.Snapshot.CancellationToken.IsCancellationRequested &&
+        _focused is { LevelName: not null, Origin: SourceEntryOrigin source }
+            ? source.Reference : null;
+
+    private async void FilesOpenInMaps_Click(object sender, RoutedEventArgs args)
+    {
+        if (_openLevel is { } open && _tree is { } tree && CurrentLevelAsset() is { } asset)
+        {
+            await open(tree.Snapshot, asset);
+        }
     }
 
     private static AssetReference RootArchiveReference(ExploreArchiveSource source, ArchiveEntryOrigin node)
@@ -322,7 +345,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         }
 
         // The old row's preview is stale; selecting the row (or missing it) replaces it.
-        _focused = null;
+        SetFocused(null);
         _treeColumn.Show(level, select);
         var placeholder = select is null ? _preview.ShowLevelAsync(level, tree) : Task.CompletedTask;
         await Task.WhenAll(_browser.ShowLevelAsync(tree, level, select, true), placeholder);
@@ -336,7 +359,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         CancelLoad();
         var tree = _tree;
         _tree = null;
-        _focused = null;
+        SetFocused(null);
         _navigation.Detach();
         _treeColumn.Unbind();
         _checks.Detach();
@@ -371,7 +394,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     {
         if (!_disposed && _tree is { } tree)
         {
-            _focused = node;
+            SetFocused(node);
             _treeColumn.Mirror(node);
             _ = _preview.ShowAsync(node, tree);
         }
@@ -391,7 +414,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         }
 
         FilesGallery.ClearPreviewFocus();
-        _focused = null;
+        SetFocused(null);
         return _preview.ShowLevelAsync(level, tree);
     }
 
@@ -447,7 +470,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
                 ReferenceEquals(_navigation.Current, level) && _focused is { } focused &&
                 !FilesListing.IsListed(level, focused, include))
             {
-                _focused = null;
+                SetFocused(null);
                 await _preview.ShowLevelAsync(level, tree);
             }
         }
@@ -472,7 +495,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
 
         if (ReferenceEquals(node, _treeColumn.PickedFile))
         {
-            _focused = node;
+            SetFocused(node);
             _ = _preview.ShowAsync(node, tree);
         }
         else if (_focused is null && _navigation.Current is { } level)
