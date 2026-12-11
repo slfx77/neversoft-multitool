@@ -385,10 +385,10 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         });
     }
 
-    /// <summary>Applies a changed search or type filter; the toolbar's echo of a cleared search is ignored.</summary>
-    /// <param name="sender">The toolbar or the type selection.</param>
-    /// <param name="args">Unused.</param>
-    private void OnSearchChanged(object? sender, EventArgs args)
+    /// <summary>Applies a changed search or type filter; an unchanged search is ignored.</summary>
+    /// <param name="sender">The search box or the type selection.</param>
+    /// <param name="args">The notification from WinUI or the type selection.</param>
+    private void OnSearchChanged(object? sender, object args)
     {
         if (_disposed || _publishing)
         {
