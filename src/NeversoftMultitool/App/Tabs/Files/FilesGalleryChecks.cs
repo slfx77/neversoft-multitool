@@ -10,12 +10,9 @@ using Slfx77.Multitool.WinUI.Layout;
 namespace NeversoftMultitool;
 
 /// <summary>
-///     The checks of Explore &gt; Assets in the gallery and under it, as BMT's asset browser has them: every list row
-///     and tile shows the source's check (<see cref="FilesChecks" />), the same one the tree shows, and BMT's bottom
-///     strip (AssetBrowserTab.xaml:865-871) has Select all, Select none and Extract selected. Select all checks the whole
-///     source, or only the files the search and the type filter show while either is on; Select none clears every
-///     check; Extract selected opens the Extraction settings page, whose Extract exports the checked files. Checks never
-///     change the selection or the preview.
+///     Rows and tiles show the same source checks as the tree. Select visible changes the file rows in the published
+///     results and Select none clears all checks. Extract selected opens the Extraction settings page. These actions
+///     leave preview focus in place.
 /// </summary>
 /// <remarks>Use on the UI thread. One source's checks at a time: a new source starts with nothing checked.</remarks>
 internal sealed class FilesGalleryChecks : IDisposable
@@ -68,7 +65,7 @@ internal sealed class FilesGalleryChecks : IDisposable
     internal (BrowseTree Tree, FilesChecks Checks)? Current =>
         _tree is { } tree && _checks is { } checks ? (tree, checks) : null;
 
-    /// <summary>Reads the gallery's rows: the tiles to refresh after a change, and the rows Select all checks.</summary>
+    /// <summary>Reads the realized tiles for refresh and the published file rows for Select visible.</summary>
     /// <param name="rows">The gallery's rows.</param>
     internal void Connect(FilesRows rows) => _rows = rows;
 

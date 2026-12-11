@@ -207,9 +207,8 @@
       </layout:AssetBrowserLayout.RailPages>
       <layout:AssetBrowserLayout.BottomCommands>
         <!--
-          BMT's bottom strip (AssetBrowserTab.xaml:865-871): Select all and Select none change the checks only, and
-          Extract selected opens Extraction settings, which enables it while something exportable is checked
-          (FilesGalleryChecks, FilesExtractionPane).
+          Select none clears the batch checks. Extract selected opens the retained Extraction settings page when
+          an exportable file is checked.
         -->
         <ctk:WrapPanel Orientation="Horizontal" HorizontalSpacing="8" VerticalSpacing="8">
           <Button x:Name="FilesSelectNone" AutomationProperties.AutomationId="Files.SelectNone"
