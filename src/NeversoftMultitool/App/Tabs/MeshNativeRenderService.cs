@@ -321,14 +321,14 @@ internal static class MeshNativeRenderService
         Func<MediaInputLease> acquireSourceLease, MeshRenderOptions options, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (options.IncludeCollisionOverlay && !entry.IsP8Ps3Park)
+        var psxLevel = entry.IsPsx && entry.IsLevelContent;
+        if (options.IncludeCollisionOverlay && !psxLevel && !entry.IsP8Ps3Park)
         {
-            throw new NotSupportedException(MeshRenderCommand.CollisionOverlayRequiresPs3Park);
+            throw new NotSupportedException(MeshRenderCommand.CollisionOverlayRequiresSupportedLevel);
         }
         var placedDdm = entry.HasPlacedPsxCompanion && MeshTypeDetector.DetectByName(entry.Source.EntryName).Kind == MeshFileKind.Ddm;
         // A PS1 level file draws through the packet route with its placed objects, sky layers and clear, less what the
         // native level leaves out and names. What else it cannot draw is refused with its reason.
-        var psxLevel = entry.IsPsx && entry.IsLevelContent;
         if (!psxLevel && !entry.IsNdsLevel && entry.DhjLevel is null && !entry.IsNativeXboxOrPs3Park &&
             entry.PspRemixPark is null && entry.Thug2XbxPark is null && entry.Thps4PcPark is null &&
             ((entry.IsLevelContent && !placedDdm && !entry.IsGbaLevel) || MeshGuiRenderPolicy.RequiresNativeCaptureRebuild(placedDdm, entry.IsPakWorldzone,
@@ -341,18 +341,41 @@ internal static class MeshNativeRenderService
             ? PrepareAnimation(entry, options, cancellationToken)
             : MeshConverterTabFileConverter.PreparePreview(entry, preferNative: true,
                 includeLevelObjects: options.IncludeLevelObjects,
-                includeCollisionOverlay: options.IncludeCollisionOverlay,
+                includeCollisionOverlay: options.IncludeCollisionOverlay && !psxLevel,
                 encodeCompatibility: false, preferNativeWorld: placedDdm, texturePath: options.TexturePath,
                 ddxPath: options.DdxPath, ddmTexturePath: options.DdmTexturePath,
                 gbaInspectionLight: options.ObjectReview ? MeshPreviewLighting.SkaterKey : null, cancellationToken: cancellationToken,
                 animateNdsSelection: entry.NdsSkater is not null && options.AnimationTimeSeconds > 0,
                 // A PNG is one picture: PS1 colour pulses and scrolling textures show as stored.
                 stillFrame: true);
-        if (options.IncludeCollisionOverlay && !MeshNativePreviewPreparation.HasPreparedCollisionOverlay(result))
+        if (options.IncludeCollisionOverlay && psxLevel)
+        {
+            result = PreparePsxCollisionCapture(entry, result, cancellationToken);
+        }
+        else if (options.IncludeCollisionOverlay && !MeshNativePreviewPreparation.HasPreparedCollisionOverlay(result))
         {
             throw new NotSupportedException(result.UnsupportedReason ?? MeshRenderCommand.CollisionOverlayRequiresPs3Park);
         }
         return await CreateCaptureAsync(entry, result, acquireSourceLease, options, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static MeshPreviewResult PreparePsxCollisionCapture(MeshFileEntry entry, MeshPreviewResult result,
+        CancellationToken token)
+    {
+        if (result is not { UsesSharedPsxPackets: true, PsxOrdering: not null, SourceDocument: { } document })
+        {
+            throw new NotSupportedException(result.UnsupportedReason ?? MeshRenderCommand.CollisionOverlayRequiresSupportedLevel);
+        }
+
+        var batches = PsxCollisionWireframe.Build(document, entry.Source, entry.FileName, token);
+        if (batches.Count == 0)
+        {
+            throw new NotSupportedException(MeshRenderCommand.CollisionOverlayRequiresSupportedLevel);
+        }
+
+        var vertices = batches.SelectMany(static batch => batch.Vertices).ToArray();
+        var colors = batches.Select(static batch => new NativeSceneCollisionColorRun(batch.Vertices.Length, batch.Color)).ToArray();
+        return result with { CollisionOverlay = NativeSceneCollisionOverlay.FromColorRuns(vertices, colors) };
     }
 
     private static async Task<MeshNativePngCaptureSource> CreateCaptureAsync(MeshFileEntry entry, MeshPreviewResult result,

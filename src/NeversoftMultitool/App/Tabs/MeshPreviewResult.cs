@@ -79,6 +79,12 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     /// </summary>
     internal PsxSceneOrdering? PsxOrdering { get; init; }
 
+    /// <summary>Whether the prepared level uses Shared's PS1 packet route.</summary>
+    internal bool UsesSharedPsxPackets { get; init; }
+
+    /// <summary>Optional derived collision lines for an explicitly requested native capture.</summary>
+    internal NativeSceneCollisionOverlay? CollisionOverlay { get; init; }
+
     /// <summary>
     ///     A registered N-Gage level region drawn through its own route (<see cref="NgageLevelPreview" />); the browser
     ///     draws it with that route too, without the PS1 inspection fill.

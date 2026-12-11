@@ -323,6 +323,7 @@ internal static class MeshNativePreviewPreparation
                 }
                 Func<INativeSceneDrawRoute> drawRoute;
                 Func<INativeSceneDrawRoute>? inspectionDrawRoute = null;
+                var usesSharedPsxPackets = false;
                 if (revision == 6)
                 {
                     psxScene = PsxGpuProgramWriter.AttachDisplay(psxScene);
@@ -332,6 +333,7 @@ internal static class MeshNativePreviewPreparation
                 else if (PsxGpuProgramWriter.AttachPackets(psxScene, drawn, revision, ordering) is { } sharedPackets)
                 {
                     psxScene = sharedPackets;
+                    usesSharedPsxPackets = true;
                     var cornerFactory = Rendering.PsxPacketCornerSource.CreateFactory(psxScene);
                     drawRoute = ScenePs1GpuRouteFactory.ForDocument(psxScene, cornerFactory);
                     if (revision == 4)
@@ -353,6 +355,7 @@ internal static class MeshNativePreviewPreparation
                     DrawRouteFactory = drawRoute,
                     PsxPacketInspectionDrawRoute = inspectionDrawRoute,
                     PsxOrdering = ordering,
+                    UsesSharedPsxPackets = usesSharedPsxPackets,
                     // PS1 blend equations work on frame-buffer values, so a blending packet scene draws in display space.
                     ColorDomain = revision != 6 && PsxPacketBlend.HasBlend(psxScene)
                         ? NativeSceneColorDomain.DisplaySrgbOpaque : NativeSceneColorDomain.LinearLightSrgb,

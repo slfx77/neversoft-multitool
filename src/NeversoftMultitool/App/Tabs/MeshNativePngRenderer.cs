@@ -97,6 +97,7 @@ internal static class MeshNativePngRenderer
         {
             BackgroundAlpha = opaque ? 1 : 0,
             IgnoreOutputAlpha = opaque,
+            ShowCollisionOverlay = source.CollisionOverlay is not null,
             ColorDomain = source.ColorDomain,
             DepthFormat = source.DepthFormat,
             DrawScheduleDigest = source.DrawSchedule?.Digest,
