@@ -64,4 +64,63 @@ public sealed class QbFastBranchTokenValidationTests(TestPaths paths)
         Assert.Contains(fromStream.Items, item => item is { Kind: QbItemKind.Script } && item.Name == laterScript);
         Assert.Equal(fromFile.Items.Select(item => item.NameChecksum), fromStream.Items.Select(item => item.NameChecksum));
     }
+
+    [Theory]
+    [InlineData("roundbarmenu.qb", 12)]
+    [InlineData("thememenu.qb", 44)]
+    [InlineData("gamemenu.qb", 41)]
+    [InlineData("gamemenu_helpers.qb", 75)]
+    public void Parse_RetailThug2MenuBuildersRecoverAtTheRealEndOfFile(string fileName, int scriptCount)
+    {
+        const string build = "Tony Hawk's Underground 2 (2004-10-5, PC - Final)";
+        var path = Path.Combine(paths.SampleBuildsDir ?? "", build, "Installed", "Tony Hawk's Underground 2",
+            "Game", "Data", "scripts", "game", "menu", fileName);
+        Assert.SkipWhen(!File.Exists(path), $"Retail THUG2 PC {fileName} is unavailable.");
+
+        var fromFile = QbFile.Parse(path);
+        using var stream = File.OpenRead(path);
+        var fromStream = QbFile.Parse(stream, fileName, TestContext.Current.CancellationToken);
+
+        Assert.Equal(QbDialect.Thug2Menu, fromFile.Dialect);
+        Assert.Equal(QbDialect.Thug2Menu, fromStream.Dialect);
+        Assert.Equal(scriptCount, fromFile.ScriptCount);
+        Assert.Equal(scriptCount, fromStream.ScriptCount);
+        Assert.Equal(scriptCount, fromStream.Tokens.Count(token => token.Type == QbTokenType.KeywordEndScript));
+        Assert.Equal(QbTokenType.EndOfFile, fromStream.Tokens[^1].Type);
+        Assert.Equal(stream.Length - 1, fromStream.Tokens[^1].Offset);
+        Assert.Equal(fromFile.Items.Select(item => item.NameChecksum), fromStream.Items.Select(item => item.NameChecksum));
+    }
+
+    [Fact]
+    public void Parse_RetailUndergroundGameMenuKeepsTheCompleteStandardDialect()
+    {
+        const string build = "Tony Hawk's Underground (2003-10-2, PS2 - Final)";
+        var path = Path.Combine(paths.SampleBuildsDir ?? "", build, "SKATE5", "Scripts", "game", "menu", "gamemenu.qb");
+        Assert.SkipWhen(!File.Exists(path), "Retail Underground PS2 gamemenu.qb is unavailable.");
+
+        using var stream = File.OpenRead(path);
+        var file = QbFile.Parse(stream, "gamemenu.qb", TestContext.Current.CancellationToken);
+
+        Assert.Equal(QbDialect.Standard, file.Dialect);
+        Assert.Equal(276, file.ScriptCount);
+        Assert.Equal(QbTokenType.EndOfFile, file.Tokens[^1].Type);
+        Assert.Equal(stream.Length - 1, file.Tokens[^1].Offset);
+    }
+
+    [Fact]
+    public void Parse_IncompleteMenuBuilderKeepsTheStandardResult()
+    {
+        byte[] body =
+        [
+            (byte)QbTokenType.KeywordScript, (byte)QbTokenType.Name, 1, 0, 0, 0,
+            0x47, 0, 0,
+            (byte)QbTokenType.EndOfFile
+        ];
+
+        var original = QbFile.Parse(body, "other.qb");
+        var menu = QbFile.Parse(body, "roundbarmenu.qb");
+
+        Assert.Equal(QbDialect.Standard, menu.Dialect);
+        Assert.Equal(original.Tokens.Select(token => token.Type), menu.Tokens.Select(token => token.Type));
+    }
 }

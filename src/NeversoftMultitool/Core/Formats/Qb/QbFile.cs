@@ -68,7 +68,8 @@ public sealed class QbFile
         if (QbSectionParser.IsSectionedQb(data))
             return FromTokens(QbSectionParser.ParseToTokens(new BorrowedBinaryReader(data), fileName, sectionedWideStrings), fileName);
         dialect = QbDialectResolver.ForClassicContent(dialect, fileName, data);
-        return FromTokens(QbTokenizer.Tokenize(data, false, null, dialect), fileName, dialect);
+        var input = new QbTokenInput(data);
+        return ParseClassic(ref input, fileName, dialect);
     }
 
     /// <summary>Parses a borrowed seekable QB cursor without retaining a complete encoded-input copy.</summary>
@@ -117,16 +118,44 @@ public sealed class QbFile
         var input = new QbTokenInput(reader);
         try
         {
-            var tokens = QbTokenizer.Tokenize(ref input, false, null, dialect);
-            cancellationToken.ThrowIfCancellationRequested();
-            var parsed = FromTokens(tokens, fileName, dialect);
-            cancellationToken.ThrowIfCancellationRequested();
-            return parsed;
+            return ParseClassic(ref input, fileName, dialect, stream);
         }
         finally
         {
             input.Dispose();
         }
+    }
+
+    /// <summary>Tries fast menu branches when an ordinary parse leaves an authored script open.</summary>
+    private static QbFile ParseClassic(ref QbTokenInput input, string fileName, QbDialect dialect, Stream? stream = null)
+    {
+        var tokens = QbTokenizer.Tokenize(ref input, false, null, dialect);
+        input.CancellationToken.ThrowIfCancellationRequested();
+        // Underground also uses these names. Keep a complete ordinary parse, even when its header matches THUG2.
+        if (dialect == QbDialect.Standard && QbDialectResolver.IsMenuBuilder(fileName) &&
+            tokens.Count(static token => token.Type == QbTokenType.KeywordScript) >
+            tokens.Count(static token => token.Type == QbTokenType.KeywordEndScript))
+        {
+            var position = stream?.Position;
+            var menu = QbTokenizer.Tokenize(ref input, false, null, QbDialect.Thug2Menu);
+            var starts = menu.Count(static token => token.Type == QbTokenType.KeywordScript);
+            if (menu.Count > 0 && menu[^1].Type == QbTokenType.EndOfFile &&
+                menu[^1].Offset == input.Length - 1 && starts > 0 &&
+                starts == menu.Count(static token => token.Type == QbTokenType.KeywordEndScript))
+            {
+                tokens = menu;
+                dialect = QbDialect.Thug2Menu;
+            }
+            else if (stream is not null && position is long previousPosition)
+            {
+                stream.Position = previousPosition;
+            }
+        }
+
+        input.CancellationToken.ThrowIfCancellationRequested();
+        var parsed = FromTokens(tokens, fileName, dialect);
+        input.CancellationToken.ThrowIfCancellationRequested();
+        return parsed;
     }
 
     /// <summary>Retains complete-source read admission while parsing sectioned values from bounded borrowed ranges.</summary>

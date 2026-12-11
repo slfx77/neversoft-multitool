@@ -16,6 +16,16 @@ internal static class QbDialectResolver
     private static readonly uint PauseScript = QbKey.QbKey.HashLower("create_pause_menu");
     private static readonly uint OptionsScript = QbKey.QbKey.HashLower("create_options_menu");
 
+    private static readonly HashSet<string> MenuBuilderFiles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "roundbarmenu.qb",
+        "thememenu.qb",
+        "gamemenu.qb",
+        "gamemenu_helpers.qb"
+    };
+
+    internal static bool IsMenuBuilder(string fileName) => MenuBuilderFiles.Contains(Path.GetFileName(fileName));
+
     /// <summary>Recognizes the authored first script in each of the confirmed THUG2 menu files.</summary>
     internal static QbDialect ForClassicContent(QbDialect current, string fileName, ReadOnlySpan<byte> prefix)
     {
