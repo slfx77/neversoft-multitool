@@ -389,8 +389,9 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         SetFocused(null);
         ShowLocationCommands(level);
         _treeColumn.Show(level, select);
-        var placeholder = select is null ? _preview.ShowLevelAsync(level, tree) : Task.CompletedTask;
-        await Task.WhenAll(_browser.ShowLevelAsync(tree, level, select, true), placeholder);
+        var asset = select is { IsFolder: false } ? select : null;
+        var placeholder = asset is null ? _preview.ShowLevelAsync(level, tree) : Task.CompletedTask;
+        await Task.WhenAll(_browser.ShowLevelAsync(tree, level, asset, true), placeholder);
     }
 
     /// <summary>Cancels the listing, forgets the tree and retires the preview's reader and the tile pictures' readers.</summary>
@@ -487,7 +488,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Shows the level entered or returned to; after Up the level left is selected.</summary>
+    /// <summary>Shows the level entered or returned to and highlights the previous location in the tree.</summary>
     /// <param name="sender">The navigation.</param>
     /// <param name="change">The new level and the row to select.</param>
     private async void OnLevelChanged(object? sender, FilesLevelChange change)

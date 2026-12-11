@@ -11,7 +11,7 @@ namespace NeversoftMultitool.Tests.Core.Browse;
 /// </summary>
 public sealed class FilesLevelRowsTests
 {
-    /// <summary>Without search, filter or sort the order is the listing's: folders first, then natural names.</summary>
+    /// <summary>Without search, filter or sort the rows keep the file listing's order.</summary>
     [Fact]
     public async Task NoSortKeepsTheListingOrder()
     {

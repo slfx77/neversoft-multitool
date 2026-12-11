@@ -20,7 +20,7 @@ internal sealed class FilesMemberListing(FilesTextureRows textures)
         if (node.ChildState == BrowseChildState.Loaded)
         {
             return IsPsx(node) ? node.Children.Count : await Task.Run(() =>
-                FilesListing.Build(node, true, token).Count(static entry => !entry.IsFolder), token);
+                FilesListing.Build(node, true, token).Length, token);
         }
         if (BrowseNavigation.ReportsFailure(node))
         {
