@@ -26,14 +26,28 @@ Require(golden.RootElement.TryGetProperty("entries", out var expected),
 var count = expected.GetArrayLength();
 var bitmapCount = golden.RootElement.GetProperty("bitmapCount").GetInt32();
 var spriteCount = golden.RootElement.GetProperty("spriteFrameCount").GetInt32();
+var spriteAnchors = expected.EnumerateArray().Count(entry => entry.GetProperty("kind").GetString() == "sprite"
+    && entry.GetProperty("objectAnchorX").ValueKind != JsonValueKind.Null);
+var emptySpritePreviews = expected.EnumerateArray().Count(entry => entry.GetProperty("sourceKind").GetString() == "source-bound-empty-generic-sprite");
 var fontCount = golden.RootElement.GetProperty("fontAtlasCount").GetInt32();
 var title = golden.RootElement.GetProperty("title").GetInt32();
 var titleId = title == 1 ? "thps-gbc" : $"thps{title}-gbc";
 Require(bitmapCount + spriteCount + fontCount == count, "Independent reference counts differ");
+var appendedBitmaps = expected.EnumerateArray().Count(entry => entry.GetProperty("sourceKind").GetString() == "extra-scrolling");
+var prefixBitmaps = bitmapCount - appendedBitmaps;
+var appendedSprites = expected.EnumerateArray().Count(entry => entry.GetProperty("sourceKind").GetString() == "source-bound-group0-sprite");
+var prefixSprites = spriteCount - appendedSprites;
+var appendedBitmapStart = prefixBitmaps + prefixSprites + fontCount;
 for (var index = 0; index < count; index++)
 {
     Require(expected[index].GetProperty("index").GetInt32() == index, "Reference index differs");
-    Require(expected[index].GetProperty("kind").GetString() == (index < bitmapCount ? "bitmap" : index < bitmapCount+spriteCount ? "sprite" : "font"), "Reference lost the bitmap/sprite prefix");
+    var kind = index < prefixBitmaps ? "bitmap" : index < prefixBitmaps + prefixSprites ? "sprite"
+        : index < appendedBitmapStart ? "font" : index < appendedBitmapStart + appendedBitmaps ? "bitmap" : "sprite";
+    Require(expected[index].GetProperty("kind").GetString() == kind, "Reference lost the existing bitmap/sprite indices");
+    if (index >= appendedBitmapStart && index < appendedBitmapStart + appendedBitmaps)
+        Require(expected[index].GetProperty("sourceKind").GetString() == "extra-scrolling", "Unexpected appended image family");
+    if (index >= count - appendedSprites)
+        Require(expected[index].GetProperty("sourceKind").GetString() == "source-bound-group0-sprite", "Unexpected appended sprite family");
 }
 var resolver = new AssemblyDependencyResolver(application);
 AssemblyLoadContext.Default.Resolving += (_, name) =>
@@ -122,7 +136,15 @@ void VerifyRoute(string routeName, object parent, int rejected)
         foreach (var pair in rowMetadata) Match(children[index]!,pair.Property,row,pair.Key,location);
         Require(ReferenceEquals(Property(children[index]!,"Parent"),parent), $"{location}: parent ownership differs");
         Require((string?)Property(children[index]!,"CoordinatePolicy") == (string?)Property(facadeEntries[index],"CoordinatePolicy"), $"{location}: coordinate policy differs");
-        Require((Property(children[index]!,"AnchorDisplay") is not null) == (row.GetProperty("kind").GetString()=="sprite"), $"{location}: displayed anchor differs");
+        Require((Property(children[index]!,"AnchorDisplay") is not null) == (row.GetProperty("objectAnchorX").ValueKind != JsonValueKind.Null), $"{location}: displayed anchor differs");
+        if (row.GetProperty("sourceKind").GetString() == "source-bound-empty-generic-sprite")
+        {
+            Require(row.GetProperty("width").GetInt32() == 1 && row.GetProperty("height").GetInt32() == 1,
+                $"{location}: empty preview extent differs");
+            Require(((string)Property(children[index]!,"CoordinatePolicy")!).Contains("Empty source geometry")
+                && ((string)Property(children[index]!,"CoordinatePolicy")!).Contains("artificial transparent 1x1"),
+                $"{location}: empty source geometry was presented as a placed sprite");
+        }
         var preview = ((byte[],int,int))Invoke(operations,"GetPreviewRgba",source,index,format,CancellationToken.None)!;
         var width = row.GetProperty("width").GetInt32();var height = row.GetProperty("height").GetInt32();
         Require(preview.Item2 == width && preview.Item3 == height, $"{location}: preview dimensions differ");
@@ -150,7 +172,8 @@ void VerifyRoute(string routeName, object parent, int rejected)
         images = count, bitmapCount, spriteFrameCount = spriteCount, fontAtlasCount = fontCount, childCount = children.Count,
         previewPixels = pixels, pngsWritten = extracted.Item2, outputDirectory = Path.GetRelativePath(output,directory).Replace('\\','/'),
         facadeMetadataFieldsChecked = metadata.Length * count, rowMetadataFieldsChecked = rowMetadata.Length * count,
-        spriteAnchorsChecked = spriteCount, bitmapPrefixPreserved = true, cacheIdentityPreserved = true, cancellationRejected = true });
+        spriteAnchorsChecked = spriteAnchors, emptySpritePreviewsChecked = emptySpritePreviews,
+        bitmapPrefixPreserved = true, cacheIdentityPreserved = true, cancellationRejected = true });
     totalPreviewPixels += pixels;totalPngs += extracted.Item2;
     Console.WriteLine($"{routeName}: {count} images, {pixels} preview pixels and {extracted.Item2} PNG exports passed.");
 }

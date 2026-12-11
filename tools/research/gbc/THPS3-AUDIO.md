@@ -182,7 +182,7 @@ lacked the retained pre-setup NR51 field and is not used for full setup replay.
 Reproduce with a fresh run directory:
 
 ```powershell
-$rom = "Sample/Builds/Tony Hawk's Pro Skater 3 (GBC - Variants)/Variants/1320a14ccfcd0e36a578620ea943da13655f85ed2a99f31eb96bd43b7bde57ec/game.gbc"
+$rom = "Sample/Builds/Tony Hawk's Pro Skater 3 (2001-11, GBC - Final)/Tony Hawk's Pro Skater 3 (USA, Europe).gbc"
 python tools/research/gbc/run_bizhawk_probe.py $rom --output TestOutput/gbc-bizhawk/thps3-wave-stream-03 --thps3-audio-stream --frames 1800 --capture-every 300 --timeout 120 --audio
 python tools/research/gbc/thps3_audio.py --native-run TestOutput/gbc-bizhawk/thps3-wave-stream-03
 ```

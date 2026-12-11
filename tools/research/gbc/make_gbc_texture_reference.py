@@ -1,6 +1,7 @@
 """Combine existing independent bitmap and default-sprite goldens for Texture routes.
 
-Bitmap expectations remain a named prefix. No application output is consumed.
+Existing entries keep their indices; additional source families append.
+No application output is consumed.
 """
 from __future__ import annotations
 
@@ -72,6 +73,43 @@ def make(title: int) -> dict:
                     minimumOamOffsetX=frame['minimumOamOffsetX'],minimumOamOffsetY=frame['minimumOamOffsetY'],
                     pixelOriginOffsetX=frame['pixelAnchorOffsetX'],pixelOriginOffsetY=frame['pixelAnchorOffsetY'],
                     objectAnchorX=-frame['pixelAnchorOffsetX'],objectAnchorY=-frame['pixelAnchorOffsetY'])
+        generic=load('GbcThps2GenericSprites.json',inputs)
+        frames={frame['frameIndex']:frame for frame in generic['frames']}
+        def add_generic(frame_index: int, character: int | None) -> None:
+            frame=frames[frame_index];menu=character is None;bounds=frame['sourceBounds']
+            raster=next(row for row in generic['rasters'] if row['frameIndex']==frame_index and
+                        row['character']==character and row['clothing']==(None if menu else 0))
+            name=(f'sprites/generic/menu/frame_{frame_index:03d}' if menu else
+                  f'sprites/generic/hud/character_{character:02d}/clothing_0/frame_{frame_index:03d}')
+            geometry={} if frame['isEmpty'] else dict(minimumOamOffsetX=bounds['left'],minimumOamOffsetY=bounds['top'],
+                pixelOriginOffsetX=bounds['left']-8,pixelOriginOffsetY=bounds['top']-16,
+                objectAnchorX=8-bounds['left'],objectAnchorY=16-bounds['top'])
+            add('sprite',name,raster['width'],raster['height'],raster['rgbaSha256'],
+                sourceKind='source-bound-empty-generic-sprite' if frame['isEmpty'] else 'source-bound-generic-sprite',
+                contextIndex=52 if menu else 53+character,frameIndex=frame_index,sourceFrameIndex=frame_index,
+                clothingIndex=None if menu else 0,**geometry)
+        for frame_index in (3,4,6,7,8):add_generic(frame_index,None)
+        for character in range(13):
+            for frame_index in (0,1,9,10,11):add_generic(frame_index,character)
+        widgets=load('GbcThps2Kind1Widgets.json',inputs)
+        for record in widgets['records']:
+            index=record['frameIndex'];bounds=record['bounds']
+            raster=next(row for row in widgets['rasters'] if row['frameIndex']==index)
+            add('sprite',f'sprites/generic/group_1/frame_{index:03d}',bounds['width'],bounds['height'],raster['rgbaSha256'],
+                sourceKind='source-bound-kind1-widget',contextIndex=66,frameIndex=index,sourceFrameIndex=index,
+                minimumOamOffsetX=bounds['left'],minimumOamOffsetY=bounds['top'],
+                pixelOriginOffsetX=bounds['left']-8,pixelOriginOffsetY=bounds['top']-16,
+                objectAnchorX=8-bounds['left'],objectAnchorY=16-bounds['top'])
+        menus=load('GbcThps2Kind1Menus.json',inputs)
+        for record in menus['records']:
+            index=record['frameIndex'];bounds=record['sourceBounds'];options=record['family']=='optionsMenu'
+            raster=next(row for row in menus['rasters'] if row['frameIndex']==index)
+            name=f"sprites/generic/group_1/{'options' if options else 'progress'}/frame_{index:03d}"
+            add('sprite',name,bounds['width'],bounds['height'],raster['rgbaSha256'],
+                sourceKind='source-bound-kind1-menu',contextIndex=67 if options else 68,frameIndex=index,sourceFrameIndex=index,
+                minimumOamOffsetX=bounds['left'],minimumOamOffsetY=bounds['top'],
+                pixelOriginOffsetX=bounds['left']-8,pixelOriginOffsetY=bounds['top']-16,
+                objectAnchorX=8-bounds['left'],objectAnchorY=16-bounds['top'])
     else:
         sprites=load('GbcThps3Sprites.json',inputs)
         for context in sprites['contexts']:
@@ -107,8 +145,35 @@ def make(title: int) -> dict:
                 add('font',f'fonts/sheet_{sheet}_style_{si}',64,64,hashlib.sha256(atlas).hexdigest(),
                     sourceKind=f'source-font-sheet-{sheet}-style-{si}',fontSheetIndex=sheet,paletteStyleIndex=si)
     font_count=len(entries)-bitmap_count-sprite_count
+    if title==1:
+        extra=load('GbcThps1ExtraScrolling.json',inputs)
+        for context in extra['contexts']:
+            add('bitmap',f"bitmaps/scrolling_map_{context['mapIndex']:02d}",context['width'],context['height'],
+                context['rgbaSha256'],bitmapIndex=bitmap_count+context['selector'],sourceKind='extra-scrolling',
+                sourceMapIndex=context['mapIndex'],tilemapX=0,tilemapY=0)
+        bitmap_count+=len(extra['contexts'])
+        generic=load('GbcThps1GenericSprites.json',inputs)
+        for frame in generic['frames']:
+            index=frame['frameIndex'];bounds=frame['sourceBounds']
+            raster=next(row for row in generic['rasters'] if row['frameIndex']==index)
+            add('sprite',f'sprites/generic/group_0/template_04/frame_{index:03d}',bounds['width'],bounds['height'],raster['rgbaSha256'],
+                sourceKind='source-bound-group0-sprite',contextIndex=7,frameIndex=index,sourceFrameIndex=index,
+                minimumOamOffsetX=bounds['left'],minimumOamOffsetY=bounds['top'],
+                pixelOriginOffsetX=bounds['left']-8,pixelOriginOffsetY=bounds['top']-16,
+                objectAnchorX=8-bounds['left'],objectAnchorY=16-bounds['top'])
+        sprite_count+=len(generic['frames'])
+        template2=load('GbcThps1Template2Sprites.json',inputs)
+        for frame in template2['frames']:
+            index=frame['frameIndex'];bounds=frame['sourceBounds']
+            raster=next(row for row in template2['rasters'] if row['frameIndex']==index)
+            add('sprite',f'sprites/generic/group_0/template_02/frame_{index:03d}',bounds['width'],bounds['height'],raster['rgbaSha256'],
+                sourceKind='source-bound-group0-sprite',contextIndex=8,frameIndex=index,sourceFrameIndex=index,
+                minimumOamOffsetX=bounds['left'],minimumOamOffsetY=bounds['top'],
+                pixelOriginOffsetX=bounds['left']-8,pixelOriginOffsetY=bounds['top']-16,
+                objectAnchorX=8-bounds['left'],objectAnchorY=16-bounds['top'])
+        sprite_count+=len(template2['frames'])
     assert len({row['name']for row in entries})==len(entries)
-    return dict(schemaVersion=1,title=title,provenance='Independent ROM/Python/native-backed bitmap prefix plus default sprite goldens; no C# render/manifest is consumed',
+    return dict(schemaVersion=1,title=title,provenance='Independent ROM/Python/native-backed bitmap and default sprite goldens; additional source families append without shifting existing indices; generic sprite pixels are original-code/source-derived with no native raster claim; no C# render/manifest is consumed',
         inputGoldenSha256=inputs,bitmapCount=bitmap_count,spriteFrameCount=sprite_count,fontAtlasCount=font_count,
         formatLabel=f'THPS{title} GBC images ({bitmap_count} backgrounds, {sprite_count} sprite frames'+(f', {font_count} font atlases' if font_count else '')+')',
         pixels=sum(row['width']*row['height']for row in entries),entries=entries)
