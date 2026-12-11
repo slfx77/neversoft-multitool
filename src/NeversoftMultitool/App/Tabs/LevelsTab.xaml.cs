@@ -1,6 +1,7 @@
 using Slfx77.Multitool.WinUI.Direct3D12;
 using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Concurrency;
@@ -20,6 +21,7 @@ using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
+using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mobile;
 using NeversoftMultitool.Core.Rendering;
 using NeversoftMultitool.Core.Rendering.Level2d;
@@ -99,6 +101,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     private Level2DLayer _level2DLayer = Level2DLayer.Art;
     private bool _disposed;
+    private bool _preferredCompactInspector;
     private Task? _disposeTask;
     private Exception? _scanDisposalFailure;
     private Exception? _previewDisposalFailure;
@@ -106,6 +109,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private MeshConverterTabPreview? _preview;
     private readonly long _previewVisibilityToken;
     private BrowserSnapshot? _previewSnapshot;
+    private Func<BrowserSnapshot, AssetReference, Task>? _openAsset;
 
     /// <summary>The window-owned localization controller used by retained export choices.</summary>
     private LocalizationController? _localization;
@@ -255,6 +259,46 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     {
         _previewSnapshot = snapshot;
         _previewArchive = archive;
+        UpdateAssetLink(_browser.SelectedEntry);
+    }
+
+    internal void ConfigureAssetNavigation(Func<BrowserSnapshot, AssetReference, Task> openAsset) => _openAsset = openAsset;
+
+    internal bool ShowLevelAsset(BrowserSnapshot snapshot, AssetReference target)
+    {
+        if (_disposed || !ReferenceEquals(_previewSnapshot, snapshot) || snapshot.CancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+
+        var matches = _items.Where(entry => SourceAsset(entry) == target).Take(2).ToArray();
+        return matches.Length == 1 && _browser.SelectForPreview(matches[0]);
+    }
+
+    private AssetReference? SourceAsset(MeshFileEntry? entry)
+    {
+        if (entry is not { IsPsx: true, IsLevelContent: true, Source.FileSystemPath: { } path } ||
+            _previewSnapshot is not { Source: FolderAssetSource folder } snapshot ||
+            snapshot.CancellationToken.IsCancellationRequested || !ReferenceEquals(entry.SourceLifetime?.Snapshot, snapshot))
+        {
+            return null;
+        }
+
+        var relative = Path.GetRelativePath(new Uri(folder.Id).LocalPath, path);
+        return Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+            ? null : new AssetReference(folder.Id, relative);
+    }
+
+    private void UpdateAssetLink(MeshFileEntry? entry) =>
+        LevelOpenInAssets.Visibility = SourceAsset(entry) is null ? Visibility.Collapsed : Visibility.Visible;
+
+    private async void LevelOpenInAssets_Click(object sender, RoutedEventArgs args)
+    {
+        if (!_disposed && _openAsset is { } open && _previewSnapshot is { } snapshot &&
+            SourceAsset(_browser.SelectedEntry) is { } asset)
+        {
+            await open(snapshot, asset);
+        }
     }
 
     /// <summary>Reports whether the window can release its graphics after this pane's native work drains.</summary>
@@ -928,6 +972,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     private void UpdateDisplaySettingsVisibility(MeshFileEntry? entry)
     {
+        UpdateSourceHeader(entry);
         WorldzoneViewportSettingsSection.Visibility = entry?.IsPakWorldzone == true
             ? Visibility.Visible
             : Visibility.Collapsed;
@@ -939,6 +984,56 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             entry?.HasSupportedCollisionOverlayCompanion == true
                 ? Visibility.Visible
                 : Visibility.Collapsed;
+    }
+
+    private void UpdateSourceHeader(MeshFileEntry? entry)
+    {
+        var title = entry?.ThpsPsxLevel?.SourceExecutable switch
+        {
+            ThpsPsxLevelCatalog.Thps1ExecutableName => "Levels.Source.Thps1",
+            ThpsPsxLevelCatalog.Thps2ExecutableName => "Levels.Source.Thps2",
+            ThpsPsxLevelCatalog.Thps3ExecutableName => "Levels.Source.Thps3",
+            ThpsPsxLevelCatalog.Thps4ExecutableName => "Levels.Source.Thps4",
+            _ => null
+        };
+        MapSourceHeader.Visibility = title is null ? Visibility.Collapsed : Visibility.Visible;
+        if (title is not null)
+        {
+            _localization?.Bind(MapSourceGame, TextBlock.TextProperty, title);
+        }
+
+        PreferInspectorAtCompactWidth(LevelsWorkspace.ActualWidth, entry);
+    }
+
+    private void LevelsWorkspace_SizeChanged(object sender, SizeChangedEventArgs args)
+    {
+        if (_localization is not null && !_disposed)
+        {
+            PreferInspectorAtCompactWidth(args.NewSize.Width, _browser.SelectedEntry);
+        }
+    }
+
+    private void PreferInspectorAtCompactWidth(double width, MeshFileEntry? entry)
+    {
+        // The existing workspace retains both side panels and their user-operated collapse commands.
+        // At a compact width, first give an opened map's preview and inspector room together.
+        const double splitterWidth = 16;
+        var expanded = LevelsWorkspace.BrowserMinimumWidth + LevelsWorkspace.PreviewMinimumWidth +
+                       LevelsWorkspace.InspectorMinimumWidth + splitterWidth;
+        if (width <= 0 || width >= expanded)
+        {
+            _preferredCompactInspector = false;
+            return;
+        }
+
+        if (_preferredCompactInspector || entry is null)
+        {
+            return;
+        }
+
+        _preferredCompactInspector = true;
+        LevelsWorkspace.BrowserPanel.SetCollapsed(true);
+        LevelsWorkspace.InspectorPanel.SetCollapsed(false);
     }
 
     private WorldzoneTimeOfDay GetSelectedPreviewWorldzoneTimeOfDay()
@@ -1817,6 +1912,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         {
             return;
         }
+        UpdateAssetLink(entry);
         var generation = ++_previewGeneration;
         StartBrowserTask(() => PreviewSelectionAsync(entry, generation), () => IsPreviewCurrent(entry, generation));
     }

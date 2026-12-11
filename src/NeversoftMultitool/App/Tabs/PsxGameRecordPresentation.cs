@@ -10,7 +10,7 @@ using Slfx77.Multitool.Core.Records;
 namespace NeversoftMultitool;
 
 /// <summary>Adapts authored PlayStation data to the Shared Records tree and detail sections.</summary>
-internal sealed class PsxGameRecordPresentation(IStringCatalog strings)
+internal sealed class PsxGameRecordPresentation(IStringCatalog strings, PsxRecordAssetLinks? links = null)
 {
     internal static string CategoryKey(string category) => "GameData.Category." + category;
 
@@ -42,10 +42,17 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings)
 
         return new[]
         {
-            Group("Levels", levels), Group("Skaters", skaters), Group("Cheats", cheats), Group("Bios", bios),
-            Group("Tricks", tricks), Group("Movies", movies), Group("CreateParts", parts), Group("Presets", presets)
+            Family("Characters", Group("Skaters", skaters), Group("Bios", bios), Group("Presets", presets)),
+            Family("Objects", Group("CreateParts", parts)),
+            Family("Places", Group("Levels", levels)),
+            Family("Moves", Group("Tricks", tricks)),
+            Family("Rules", Group("Cheats", cheats)),
+            Group("Movies", movies)
         }.Where(static row => row.Count > 0).ToArray();
     }
+
+    private RecordNode Family(string key, params RecordNode[] groups) =>
+        Group(key, groups.Where(static group => group.Count > 0).ToArray());
 
     private RecordNode Group(string key, IReadOnlyList<RecordNode> children) =>
         Group(key, key, children);
@@ -60,11 +67,14 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings)
 
     private RecordNode Level(PsxGameRecordSource file, int fileIndex, PsxLevelName level)
     {
-        var fields = new List<RecordField> { Number("Index", level.Index), Field("Geometry", level.GeometryFile) };
+        var fields = new List<RecordField>
+        {
+            Number("Index", level.Index), AssetField(file.Path, "Geometry", level.GeometryFile)
+        };
         if (level.SkaterDetails is { } skater)
         {
             Add(fields, "Location", skater.Location);
-            Add(fields, "Trigger", skater.TriggerFile);
+            AddAsset(fields, file.Path, "Trigger", skater.TriggerFile);
             Add(fields, "SoundBank", skater.SoundBank);
             if (skater.Competition is { } competition)
             {
@@ -74,8 +84,8 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings)
             {
                 fields.Add(Field("InitiallyLocked", Label(locked ? "Yes" : "No")));
             }
-            Add(fields, "MenuArtwork", skater.MenuArtwork);
-            Add(fields, "AlternateArtwork", skater.AlternateArtwork);
+            AddAsset(fields, file.Path, "MenuArtwork", skater.MenuArtwork);
+            AddAsset(fields, file.Path, "AlternateArtwork", skater.AlternateArtwork);
         }
         var sections = new List<RecordSection> { new(Label("Level"), fields) };
         if ((uint)level.Index < (uint)file.Goals.Count)
@@ -106,7 +116,7 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings)
         [
             new RecordSection(Label("Movie"),
             [
-                Number("Index", movie.Index), Field("MovieFile", movie.Path),
+                Number("Index", movie.Index), AssetField(path, "MovieFile", movie.Path),
                 Number("MovieWidth", movie.Width), Number("MovieHeight", movie.Height),
                 Number("MovieEndFrame", movie.EndFrame),
                 Field("MovieInSource", Label(movie.PresentInSource ? "Yes" : "No"))
@@ -115,9 +125,20 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings)
 
     private RecordNode Skater(string path, int file, ThpsPsxSkater skater)
     {
-        var facts = new List<RecordField> { Number("Index", skater.Index), Field("Models", string.Join(", ", skater.Models)) };
+        var facts = new List<RecordField> { Number("Index", skater.Index) };
+        if (skater.Models.Count > 0)
+        {
+            var models = skater.Models.Select(model => new RecordField(string.Empty, model)
+            {
+                LinkTarget = links?.Resolve(path, Path.HasExtension(model) ? model : model + ".psx")
+            }).ToArray();
+            facts.Add(Field("Models", string.Join(", ", skater.Models)) with
+            {
+                Children = models, IsExpandedByDefault = true
+            });
+        }
         Add(facts, "ShortName", skater.ShortName);
-        Add(facts, "Portrait", skater.Portrait);
+        AddAsset(facts, path, "Portrait", skater.Portrait);
         if (skater.Style is { } style)
         {
             facts.Add(Field("Style", Label(style.ToString())));
@@ -151,7 +172,8 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings)
         }
         if (skater.Decks.Count > 0)
         {
-            sections.Add(new RecordSection(Label("Decks"), skater.Decks.Select(Deck).ToArray()) { Count = skater.Decks.Count });
+            sections.Add(new RecordSection(Label("Decks"), skater.Decks.Select(deck => Deck(path, deck)).ToArray())
+                { Count = skater.Decks.Count });
         }
         if (skater.Biography.Count > 0)
         {
@@ -160,9 +182,9 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings)
         return Leaf("Skaters", file, skater.Index, skater.Name, path, sections);
     }
 
-    private RecordField Deck(ThpsPsxSkaterDeck deck)
+    private RecordField Deck(string path, ThpsPsxSkaterDeck deck)
     {
-        var facts = new List<RecordField> { Field("Graphic", deck.Graphic) };
+        var facts = new List<RecordField> { AssetField(path, "Graphic", deck.Graphic) };
         if (deck.TapesToUnlock is { } tapes)
         {
             facts.Add(Number("Tapes", tapes));
@@ -250,6 +272,17 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings)
     private string Label(string label) => strings.GetString("GameData.Field." + label);
 
     private RecordField Field(string label, string value) => new(Label(label), value);
+
+    private RecordField AssetField(string recordPath, string label, string value) =>
+        Field(label, value) with { LinkTarget = links?.Resolve(recordPath, value) };
+
+    private void AddAsset(List<RecordField> fields, string recordPath, string label, string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            fields.Add(AssetField(recordPath, label, value));
+        }
+    }
 
     private RecordField Number(string label, long value) => Field(label, value.ToString(strings.Culture));
 

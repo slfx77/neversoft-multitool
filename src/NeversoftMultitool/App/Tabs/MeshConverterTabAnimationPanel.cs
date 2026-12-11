@@ -41,6 +41,7 @@ internal sealed class MeshConverterTabAnimationPanel(
     Func<bool> blendExportAvailable) : IDisposable, IAsyncDisposable
 {
     private readonly List<AnimationProbe> _allProbes = [];
+    private readonly HashSet<AssetSource> _excludedFromExport = new(ReferenceEqualityComparer.Instance);
     private readonly List<ArchiveAnimationCatalog> _archiveCatalogs = [];
     private readonly HashSet<ArchiveAnimationCatalog> _failedArchiveCatalogs = [];
     private readonly HashSet<Task> _catalogRetirements = [];
@@ -223,6 +224,7 @@ internal sealed class MeshConverterTabAnimationPanel(
         _characterReady = false;
         RetireArchiveCatalogs();
         _allProbes.Clear();
+        _excludedFromExport.Clear();
         Animations.Clear();
         if (localizedStatus is null)
         {
@@ -262,6 +264,7 @@ internal sealed class MeshConverterTabAnimationPanel(
             _characterReady = false;
             RetireArchiveCatalogs();
             _allProbes.Clear();
+            _excludedFromExport.Clear();
             Animations.Clear();
             exportGlbButton.IsEnabled = false;
             exportBlendButton.IsEnabled = false;
@@ -874,12 +877,24 @@ internal sealed class MeshConverterTabAnimationPanel(
     {
         var showAll = showAllCheckBox.IsChecked == true;
         var hidePoses = HideSinglePoses;
-        var previouslyChecked = preserveChecked
-            ? Animations
-                .Where(a => a.IsChecked)
-                .Select(a => a.Probe.Source.DisplayName)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase)
-            : [];
+        if (preserveChecked)
+        {
+            foreach (var entry in Animations.Where(static entry => entry.MatchesSkeleton && !entry.ExportActiveClipOnly))
+            {
+                if (entry.IsChecked)
+                {
+                    _excludedFromExport.Remove(entry.Probe.Source);
+                }
+                else
+                {
+                    _excludedFromExport.Add(entry.Probe.Source);
+                }
+            }
+        }
+        else
+        {
+            _excludedFromExport.Clear();
+        }
 
         Animations.Clear();
         foreach (var probe in _allProbes
@@ -892,7 +907,7 @@ internal sealed class MeshConverterTabAnimationPanel(
             {
                 Probe = probe,
                 ExportActiveClipOnly = UsesActiveClipExport,
-                IsChecked = previouslyChecked.Contains(probe.Source.DisplayName)
+                IsChecked = !UsesActiveClipExport && probe.MatchesSkeleton && !_excludedFromExport.Contains(probe.Source)
             });
         }
 

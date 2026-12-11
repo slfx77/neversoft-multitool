@@ -31,13 +31,17 @@ public static class QbDecompiler
     /// <summary>
     ///     Decompile a single top-level item (script or global).
     /// </summary>
-    public static string DecompileItem(QbFile file, QbItem item)
+    public static string DecompileItem(QbFile file, QbItem item) =>
+        DecompileRange(file, item.StartTokenIndex, item.EndTokenIndex);
+
+    /// <summary>Formats a source range using the normal QB token spelling and name resolution.</summary>
+    internal static string DecompileRange(QbFile file, int start, int end)
     {
         var sb = new StringBuilder();
         var indent = 0;
 
-        var i = item.StartTokenIndex;
-        while (i < item.EndTokenIndex && i < file.Tokens.Count)
+        var i = start;
+        while (i < end && i < file.Tokens.Count)
         {
             i = EmitToken(file, file.Tokens, i, sb, ref indent);
             i++;
