@@ -32,7 +32,9 @@ internal static class XbxGeometryWriter
         int materialStartIndex = 0,
         string? namePrefix = null,
         NativeRenderMetadata? primitiveMetadata = null,
-        string? textureNamePrefix = null)
+        string? textureNamePrefix = null,
+        NgcSceneTextureBank? ngcTextures = null,
+        IReadOnlyDictionary<XbxSector, Matrix4x4?>? sectorOverrides = null)
     {
         if (!float.IsFinite(coordinateScale) || coordinateScale <= 0f)
         {
@@ -53,7 +55,8 @@ internal static class XbxGeometryWriter
         }
 
         AppendGeometry(document, scene, textureProvider, coordinateScale, skeletonIndex,
-            materialStartIndex, namePrefix ?? string.Empty, primitiveMetadata, textureNamePrefix);
+            materialStartIndex, namePrefix ?? string.Empty, primitiveMetadata, textureNamePrefix,
+            ngcTextures: ngcTextures, sectorOverrides: sectorOverrides);
     }
 
     /// <summary>Appends a PC shop part to its selected rig, preserving the part's own draw materials.</summary>
@@ -77,7 +80,7 @@ internal static class XbxGeometryWriter
     /// <remarks>The caller owns publication; a rejected part can leave this unpublished document partially populated.</remarks>
     internal static void AppendExplicitSkinPart(ModelDocument document, ParsedXbxScene scene,
         MeshChecksumTextureResolver textureProvider, string prefix, int skeletonIndex, Ps2Skeleton sourceSkeleton,
-        Matrix4x4[]? inverseBindMatrices, CancellationToken token)
+        Matrix4x4[]? inverseBindMatrices, CancellationToken token, NgcSceneTextureBank? ngcTextures = null)
     {
         token.ThrowIfCancellationRequested();
         if ((uint)skeletonIndex >= (uint)document.Skeletons.Count ||
@@ -97,7 +100,7 @@ internal static class XbxGeometryWriter
         var previousTriangles = document.TriangleCount;
         var materialStart = MeshModelParser.AppendXbxMaterials(document, scene, prefix);
         AppendGeometry(document, scene, textureProvider, 1f, skeletonIndex, materialStart, prefix, null, prefix,
-            inverseBindMatrices);
+            inverseBindMatrices, ngcTextures: ngcTextures);
         token.ThrowIfCancellationRequested();
         if (document.TriangleCount == previousTriangles ||
             document.Meshes.Skip(firstMesh).SelectMany(mesh => mesh.Primitives).Any(primitive => primitive.Skin is null))
@@ -109,7 +112,8 @@ internal static class XbxGeometryWriter
     private static void AppendGeometry(ModelDocument document, ParsedXbxScene scene,
         MeshChecksumTextureResolver? textureProvider, float coordinateScale, int? skeletonIndex,
         int materialStartIndex, string prefix, NativeRenderMetadata? primitiveMetadata, string? textureNamePrefix,
-        Matrix4x4[]? inverseBindMatrices = null, Thps4PcOutfitDraws? shop = null)
+        Matrix4x4[]? inverseBindMatrices = null, Thps4PcOutfitDraws? shop = null, NgcSceneTextureBank? ngcTextures = null,
+        IReadOnlyDictionary<XbxSector, Matrix4x4?>? sectorOverrides = null)
     {
         var materialMap = new Dictionary<uint, int>();
         for (var i = 0;
@@ -120,8 +124,12 @@ internal static class XbxGeometryWriter
             materialMap[scene.Materials[i].Checksum] = documentMaterialIndex;
             if (shop is null)
             {
-                XbxSceneMaterials.Apply(document, document.Materials[documentMaterialIndex], scene.Materials[i],
-                    textureProvider, textureNamePrefix, skinProfile: scene.NativeSkinProfile);
+                var material = document.Materials[documentMaterialIndex];
+                if (ngcTextures?.TryApplyMaterial(document, material, scene, i, textureNamePrefix) != true)
+                {
+                    XbxSceneMaterials.Apply(document, material, scene.Materials[i], textureProvider, textureNamePrefix,
+                        skinProfile: scene.NativeSkinProfile);
+                }
             }
             else
             {
@@ -133,8 +141,18 @@ internal static class XbxGeometryWriter
 
         foreach (var sector in scene.Sectors)
         {
+            var rigidPlacement = sector.RigidTransform;
+            // An explicit null removes an inactive source sector from this document.
+            if (sectorOverrides?.TryGetValue(sector, out var selected) == true)
+            {
+                if (!selected.HasValue)
+                {
+                    continue;
+                }
+                rigidPlacement = selected;
+            }
             var sectorName = SectorMeshName(sector, prefix);
-            var rigidMesh = sector.RigidTransform.HasValue ? new ModelMesh { Name = sectorName } : null;
+            var rigidMesh = rigidPlacement.HasValue ? new ModelMesh { Name = sectorName } : null;
             Matrix4x4? hierarchyPlacement = hierarchyTransforms.TryGetValue(sector.BoneIndex, out var resolved)
                 ? resolved : null;
             foreach (var (xbxMesh, overrideIndex) in Thps4PcOutfitDraws.Enumerate(sector.Meshes, shop))
@@ -165,12 +183,34 @@ internal static class XbxGeometryWriter
                     .Any(static metadata => metadata.State is { CullEnable: 1, CullMode: 1 });
                 var textureAlphaOnly = document.Materials[materialIndex].NativeMetadata
                     .Exists(static metadata => metadata is NextGenSkinAlphaMetadata);
+                var wiiCoverage = document.Materials[materialIndex].NativeMetadata.OfType<NgcWiiCoverageRenderMetadata>()
+                    .FirstOrDefault();
+                var wiiRasterAlpha = wiiCoverage?.Source.MultiplyVertexAlpha;
+                var wiiFourLayer = document.Materials[materialIndex].NativeMetadata
+                    .Exists(static metadata => metadata is NgcWiiFourLayerRenderMetadata);
+                var wiiBasis = document.Materials[materialIndex].NativeMetadata.OfType<NgcWiiIndirectInputsMetadata>().Any();
+                if (wiiBasis && (influences is not null || wiiFourLayer || !WiiGxBasisGeometry.HasCompleteBasis(xbxMesh)))
+                {
+                    throw new InvalidDataException("A qualified indirect Wii draw lacks its rigid GX normal basis.");
+                }
+                if (wiiFourLayer && !WiiFourLayerUvs.HasCompleteCoordinates(xbxMesh))
+                {
+                    throw new InvalidDataException("A qualified four-layer Wii draw has incomplete texture coordinates.");
+                }
+                if (wiiFourLayer || wiiBasis || document.Materials[materialIndex].NativeMetadata.Exists(static metadata => metadata is NgcWiiOverlayRenderMetadata))
+                {
+                    wiiRasterAlpha = true;
+                }
                 Vector2[]? diffuseUvs = null;
                 P8Ps3TerrainLighting? terrainLighting = null;
                 P8Ps3Wibbler? wibbler = null;
                 var sourceSecondary = shop is not null && xbxMesh.ExtraTexCoords.Length > 0 ? xbxMesh.ExtraTexCoords[0] : null;
                 var ps3Park = xbxMesh.P8Ps3UvDeclarations.HasValue || xbxMesh.ProvingGroundPs3UvDeclarations.HasValue;
-                if (ps3Park)
+                if (wiiFourLayer)
+                {
+                    sourceSecondary = xbxMesh.ExtraTexCoords[0];
+                }
+                else if (ps3Park)
                 {
                     var material = scene.Materials[materialIndex - materialStartIndex];
                     (diffuseUvs, sourceSecondary) = P8Ps3ParkUvs.Select(xbxMesh, material);
@@ -188,6 +228,12 @@ internal static class XbxGeometryWriter
                     sourceSecondary = Array.Find(xbxMesh.ExtraTexCoords, lane => lane.Length == xbxMesh.Vertices.Length &&
                         Array.TrueForAll(lane, static uv => float.IsFinite(uv.X) && float.IsFinite(uv.Y)));
                 }
+                else if (scene.NgcPositionPools is not null && xbxMesh.ExtraTexCoords is [var tex1, ..] &&
+                    tex1.Length == xbxMesh.Vertices.Length &&
+                    Array.TrueForAll(tex1, static uv => float.IsFinite(uv.X) && float.IsFinite(uv.Y)))
+                {
+                    sourceSecondary = tex1;
+                }
                 var localMaterial = materialIndex - materialStartIndex;
                 var xenDiffuse = scene.NativeSkinProfile == XbxNativeSkinProfile.LaterXen &&
                     (uint)localMaterial < (uint)scene.Materials.Length && scene.Materials[localMaterial].NextGenXen?.DiffuseTextureIndex is not null;
@@ -195,10 +241,11 @@ internal static class XbxGeometryWriter
                     scene.NativeSkinProfile is XbxNativeSkinProfile.LaterPs3 or XbxNativeSkinProfile.ProvingGroundPs3 || xenDiffuse;
                 var secondaryUvs = sourceSecondary is null ? null : new List<Vector2>();
                 List<int>? attributeCorners = xbxMesh.ProvingGroundPs3SkinAttributes is null && terrainLighting is null &&
-                    wibbler is null
+                    wibbler is null && !wiiFourLayer && !wiiBasis
                     ? null : [];
                 XbxTriangleWriter.Append(vertices, indices, influences, xbxMesh, coordinateScale, reverseWinding,
-                    sourceBottomUp, textureAlphaOnly, diffuseUvs, sourceSecondary, secondaryUvs, attributeCorners);
+                    sourceBottomUp, textureAlphaOnly, diffuseUvs, sourceSecondary, secondaryUvs, attributeCorners,
+                    wiiRasterAlpha);
 
                 var skin = influences is { Count: > 0 }
                     ? new ModelSkinBinding
@@ -210,6 +257,18 @@ internal static class XbxGeometryWriter
                     : null;
                 var primitive = ModelDocumentGeometryAdapter.AddPrimitive(
                     mesh, "triangles", materialIndex, vertices, indices, skin, secondaryTexCoords: secondaryUvs?.ToArray());
+                if (primitive is not null && xbxMesh.ProvingGroundXenTerrainDraw is { } terrainDraw)
+                {
+                    primitive.ProvingGroundXenTerrainDraw = terrainDraw;
+                }
+                if (primitive is not null && wiiFourLayer)
+                {
+                    primitive.WiiFourLayerUvs = WiiFourLayerUvs.FromCorners(xbxMesh, attributeCorners!);
+                }
+                if (primitive is not null && wiiBasis)
+                {
+                    primitive.WiiGxBasis = WiiGxBasisGeometry.FromCorners(xbxMesh, attributeCorners!);
+                }
                 if (primitive is not null && xbxMesh.ProvingGroundPs3SkinAttributes is { } attributes)
                 {
                     primitive.NativeVertexAttributes = ProvingGroundPs3SkinAttributeStreams.Copy(attributes, attributeCorners!);
@@ -222,6 +281,13 @@ internal static class XbxGeometryWriter
                 {
                     primitive.P8Ps3Wibbler = wibbler.CopyForModel(attributeCorners!);
                 }
+                if (primitive is not null && xbxMesh.ProvingGroundBillboardPivot is { } pivot
+                    && xbxMesh.MaterialChecksum == ProvingGroundBellBillboardDraw.Material
+                    && document.NativeSource is XbxSceneNativeSource { IsProvingGroundPs3Park: true } or
+                        XbxSceneNativeSource { IsProvingGroundXenBell: true })
+                {
+                    primitive.NativeMetadata.Add(new ProvingGroundBellBillboardMetadata(pivot * coordinateScale));
+                }
                 if (primitive != null && primitiveMetadata != null)
                 {
                     primitive.NativeMetadata.Add(primitiveMetadata);
@@ -231,7 +297,7 @@ internal static class XbxGeometryWriter
                     ModelDocumentGeometryAdapter.AddMeshNode(document, mesh.Name, mesh, hierarchyPlacement);
             }
 
-            if (rigidMesh is { Primitives.Count: > 0 } && sector.RigidTransform is { } placement)
+            if (rigidMesh is { Primitives.Count: > 0 } && rigidPlacement is { } placement)
             {
                 placement.Translation *= coordinateScale;
                 ModelDocumentGeometryAdapter.AddMeshNode(document, sectorName, rigidMesh, placement);

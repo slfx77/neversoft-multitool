@@ -1,5 +1,6 @@
 using NeversoftMultitool.Tests.Helpers;
 using System.Buffers.Binary;
+using System.CommandLine;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
@@ -150,6 +151,60 @@ public sealed class GbcAudioStreamsCommandTests(TestPaths paths)
     }
 
     [Fact]
+    public void WaveAuditionPreservesEveryStoredSampleInTheSelectedRetailStream()
+    {
+        WithSource((root, input, original) =>
+        {
+            var output = Path.Combine(root, "export");
+            Assert.Equal(0, GbcAudioStreamsCommand.Execute(input, 6, output, auditionWav: true));
+            var file = Assert.Single(Directory.GetFiles(output, "*.wav", SearchOption.AllDirectories));
+            Assert.Equal(Path.Combine(output, "stream_06", "wave-memory-audition.wav"), file);
+            var wav = File.ReadAllBytes(file);
+            const int blocks = 253;
+            const int sourceOffset = 0x3E * 0x4000 + (0x5EC4 - 0x4000);
+            const int dataOffset = 44;
+            Assert.True(wav.AsSpan(0, 4).SequenceEqual("RIFF"u8));
+            Assert.True(wav.AsSpan(8, 4).SequenceEqual("WAVE"u8));
+            Assert.Equal(1, BinaryPrimitives.ReadUInt16LittleEndian(wav.AsSpan(20)));
+            Assert.Equal(1, BinaryPrimitives.ReadUInt16LittleEndian(wav.AsSpan(22)));
+            Assert.Equal(8192, BinaryPrimitives.ReadInt32LittleEndian(wav.AsSpan(24)));
+            Assert.Equal(16, BinaryPrimitives.ReadUInt16LittleEndian(wav.AsSpan(34)));
+            Assert.Equal(blocks * 32 * 2, BinaryPrimitives.ReadInt32LittleEndian(wav.AsSpan(40)));
+            Assert.Equal(dataOffset + blocks * 32 * 2, wav.Length);
+            for (var index = 0; index < blocks * 16; index++)
+            {
+                var packed = original[sourceOffset + index];
+                var first = dataOffset + index * 4;
+                Assert.Equal((packed >> 4) * 4369 - 32768, BinaryPrimitives.ReadInt16LittleEndian(wav.AsSpan(first)));
+                Assert.Equal((packed & 15) * 4369 - 32768, BinaryPrimitives.ReadInt16LittleEndian(wav.AsSpan(first + 2)));
+            }
+
+            using var manifest = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "gbc-audio-streams-manifest.json")));
+            Assert.Contains("nominal 8192 Hz", manifest.RootElement.GetProperty("schedulePolicy").GetString());
+        });
+    }
+
+    [Fact]
+    public void OrdinaryAudioExportsOnlyTheSelectedAuditionAndRejectsUnknownIndices()
+    {
+        WithSource((root, input, original) =>
+        {
+            var output = Path.Combine(root, "audio");
+            var command = AudioCommand.Create();
+            Assert.Equal(1, command.Parse([input, "--entry", "8", "-o", output]).Invoke());
+            Assert.False(Directory.Exists(output));
+            Assert.Equal(0, command.Parse([input, "--entry", "6", "-o", output]).Invoke());
+            var wav = Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories));
+            Assert.Equal("thps3-gbc_wave_06_audition.wav", Path.GetFileName(wav));
+            var diagnostics = Path.Combine(root, "streams");
+            Assert.Equal(0, GbcAudioStreamsCommand.Execute(input, 6, diagnostics, auditionWav: true));
+            Assert.Equal(File.ReadAllBytes(Path.Combine(diagnostics, "stream_06", "wave-memory-audition.wav")),
+                File.ReadAllBytes(wav));
+            Assert.Equal(original, File.ReadAllBytes(input));
+        });
+    }
+
+    [Fact]
     public void InvalidSlotsAndUnknownCartridgeCreateNoOutput()
     {
         WithSource((root, input, original) =>
@@ -204,7 +259,7 @@ public sealed class GbcAudioStreamsCommandTests(TestPaths paths)
     public void OptionalSelectionAndCancellationAreHonored()
     {
         Assert.Empty(GbcAudioStreamsCommand.Create().Parse("source.gbc").Errors);
-        Assert.Empty(GbcAudioStreamsCommand.Create().Parse("source.gbc --stream 7 -o output").Errors);
+        Assert.Empty(GbcAudioStreamsCommand.Create().Parse("source.gbc --stream 7 --audition-wav -o output").Errors);
         Assert.NotEmpty(GbcAudioStreamsCommand.Create().Parse("source.gbc --stream").Errors);
         Assert.Throws<OperationCanceledException>(() =>
             GbcAudioStreamsCommand.Execute("absent.gbc", null, null, new CancellationToken(true)));

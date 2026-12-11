@@ -73,7 +73,8 @@ public class MeshFileEntry : BaseFileEntry
     internal PspRemixParkCatalog.Park? PspRemixPark { get; set; }
     internal bool IsPspRemixParkComponent { get; init; }
     private bool HasDeferredMeshCounts => PspRemixPark is not null || IsPspRemixParkComponent ||
-                                          SelectArtworkId is not null || NdsSkater is not null || IsZodiacRider || DhjLevel is not null;
+                                          SelectArtworkId is not null || NdsSkater is not null || IsZodiacRider ||
+                                          DhjLevel is not null || DhjHandsetRider is not null || DhjWiiCourse is not null;
 
     /// <summary>An original 2D frontend select image, independent of skinned model and rig admission.</summary>
     internal PspRemixSkaterPortraits.Actor? PspRemixPortrait { get; init; }
@@ -99,6 +100,7 @@ public class MeshFileEntry : BaseFileEntry
 
     internal Thps4PcSkaterCatalog.Entry? Thps4PcSkater { get; init; }
     internal bool HasThps4PcShopClips => Thps4PcSkater is { Prop: null, ShopClips.Count: > 0 };
+    internal bool HasProject8PspSelectorActions => PspRemixPortrait is { Project8PortraitModel: not null };
     internal ThawXenSkaterCatalog.Entry? ThawXenSkater { get; init; }
     internal P8SkaterCatalog.Entry? P8Skater { get; init; }
     internal Thps4Ps2ShopSelection? Thps4Ps2Skater { get; init; }
@@ -186,10 +188,11 @@ public class MeshFileEntry : BaseFileEntry
 
     /// <summary>An original THAW Xbox 360 primary park scene with its own texture bank.</summary>
     internal bool IsThawXenPark { get; init; }
+    internal bool IsWiiZoneScene { get; init; }
     internal bool IsP8Ps3Park { get; init; }
 
-    /// <summary>The collision capability resolved once during a GUI scan of this original PS3 scene.</summary>
-    internal bool HasSupportedP8Ps3CollisionOverlay { private get; set; }
+    /// <summary>The Havok collision capability resolved during the GUI scan.</summary>
+    internal bool HasSupportedConsoleHavokOverlay { private get; set; }
 
     internal bool IsP8XenPark { get; init; }
     internal bool IsProvingGroundPs3Park { get; init; }
@@ -197,7 +200,8 @@ public class MeshFileEntry : BaseFileEntry
     internal bool IsProvingGroundXenPark { get; init; }
     internal bool IsProvingGroundXenProp { get; init; }
     internal bool IsProvingGroundProp => IsProvingGroundPs3Prop || IsProvingGroundXenProp;
-    internal bool IsNativeXboxOrPs3Park => IsThawXenPark || IsP8Ps3Park || IsP8XenPark || IsProvingGroundPs3Park || IsProvingGroundXenPark;
+    internal bool IsConsoleHavokPark => IsP8Ps3Park || IsP8XenPark || IsProvingGroundPs3Park || IsProvingGroundXenPark;
+    internal bool IsNativeXboxOrPs3Park => IsThawXenPark || IsConsoleHavokPark;
 
     /// <summary>
     ///     Immutable scan-time proof for the descriptor-bearing Project 8 /
@@ -267,6 +271,7 @@ public class MeshFileEntry : BaseFileEntry
         IsThug2XbxParkComponent = IsThug2XbxParkComponent,
         IsPspRemixParkComponent = IsPspRemixParkComponent,
         IsThawXenPark = IsThawXenPark,
+        IsWiiZoneScene = IsWiiZoneScene,
         IsP8Ps3Park = IsP8Ps3Park,
         IsP8XenPark = IsP8XenPark,
         IsProvingGroundPs3Park = IsProvingGroundPs3Park,
@@ -292,6 +297,8 @@ public class MeshFileEntry : BaseFileEntry
     internal bool IsImageOnlyLevel => IsGbcLevel || IsZodiacLevel || HandsetLevel is not null;
     internal HandsetLevel2DSource? HandsetLevel { get; init; }
     internal DhjLevelRows.Selection? DhjLevel { get; init; }
+    internal DhjHandsetRiderRows.Selection? DhjHandsetRider { get; init; }
+    internal DhjWiiCourseRows.Selection? DhjWiiCourse { get; init; }
     internal bool IsGbcLevel => GbcLevelSource != null;
     internal GbcLevel2DSource? GbcLevelSource { get; init; }
     internal bool IsGbaModel => Format == "GBA Character";
@@ -324,7 +331,7 @@ public class MeshFileEntry : BaseFileEntry
     ///     measured world-scale role and complete active matrix ownership.
     /// </summary>
     internal bool HasSupportedCollisionOverlayCompanion =>
-        IsP8Ps3Park ? HasSupportedP8Ps3CollisionOverlay : HasSupportedResolverCompanion;
+        IsConsoleHavokPark ? HasSupportedConsoleHavokOverlay : HasSupportedResolverCompanion;
 
     /// <summary>The resolver's answer, once it has been asked: 0 not asked, 1 no, 2 yes.</summary>
     private int _resolverCompanionAnswer;
@@ -447,6 +454,7 @@ public class MeshFileEntry : BaseFileEntry
         // carries no model complex.
         || IsHandheldMorphCharacter
         || HasThps4PcShopClips
+        || HasProject8PspSelectorActions
         || HasIndexedNdsSkaterClips
         || (IsNdsGeometry && NdsHasClips)
         || HasExactXbxAnimationRig

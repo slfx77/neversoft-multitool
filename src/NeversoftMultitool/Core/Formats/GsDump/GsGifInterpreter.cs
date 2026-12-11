@@ -163,7 +163,10 @@ internal sealed class GsGifInterpreter
         _state.Regs.PrModeCont = ReadState64(state, 12);
         _state.Regs.Texa = ReadState64(state, 36);
         _state.Regs.FogCol = ReadState64(state, 44);
+        _state.Regs.Dimx = ReadState64(state, 52);
         _state.Regs.Dthe = ReadState64(state, 60);
+        _state.Regs.ColorClamp = GsBits.Flag(ReadState64(state, 68), 0);
+        _state.Regs.PixelAlphaBlend = GsBits.Flag(ReadState64(state, 76), 0);
         _state.Regs.BitBltBuf = ReadState64(state, 84);
         _state.Regs.TrxDir = ReadState64(state, 92);
         _state.Regs.TrxPos = ReadState64(state, 100);

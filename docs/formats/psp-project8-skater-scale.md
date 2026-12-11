@@ -32,9 +32,16 @@ The retail selector runs `SkateshopBehavior1`. Both branches start
 `Pro_Idle04a` and one later plays `Pro_Idle04b`. The main menu starts
 `animload_THPS7_FrontEnd` from `scripts/allanims.qb.psp`, which registers both
 clips for the THPS7 human rig. The clips are in `z_mainmenu.pak.psp` at keys
-`2952F64A` and `B049A6A4`. NMT uses the starting clip for named models and
-posed portraits. This also covers the gameplay outfits of Mike Vallely
+`2952F64A` and `B049A6A4`. The model document carries both actions on the
+original 52-joint rig. Model inspection and posed portraits start with
+`Pro_Idle04a`. This also covers the gameplay outfits of Mike Vallely
 (0.98), Christian Hosoi, Kevin Staab, and Zombie.
+
+In Models, choose the skater and open Animations to select or export a
+selector action. The CLI uses `mesh skater "<installation or datap.wad>"
+hawk --list-shop-animations` to list the two actions. Use
+`--shop-animation Pro_Idle04b` to export the alternate action on Tony's
+original outfit.
 
 ## Menu animation library
 

@@ -51,7 +51,7 @@ bool WorldzoneAcceptsTarget(uint4 state, uint z, uint destinationRgba, uint dest
 
     uint test = state.x;
     uint datm = (test >> 15u) & 1u;
-    if ((test & (1u << 14u)) != 0u && psm != WorldzonePsmct24 && (destinationRgba >> 31u) != datm)
+    if ((test & (1u << 14u)) != 0u && (psm == WorldzonePsmct24 || (destinationRgba >> 31u) != datm))
     {
         return false;
     }

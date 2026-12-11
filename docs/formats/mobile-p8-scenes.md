@@ -24,7 +24,7 @@ Two reference packages are:
 | `02d89f19a3f890f851ab06b1fe42b8be770e15b2dfe13305d8b767a2c730f4b6` | 128 × 160 | 12000 |
 | `08741d4d76f42185ee2b7df8057ea059adca018bdd923416c7a5f3a57acd2312` | 176 × 220 | 8727 |
 
-Both reside below `Sample/Builds/Tony Hawk's Project 8 (J2ME - Variants)/Variants/<sha>/original.jar`. Research artifacts include `output/mobile-p8-cfr/a.java`, `output/mobile-p8-176-cfr/a.java`, `output/mobile-p8-a.javap.txt`, and `output/mobile-p8-scenes-research.json`.
+Both are Project 8 packages; resolve them by SHA-256 through `mobile-catalog.json`. Research artifacts include `output/mobile-p8-cfr/a.java`, `output/mobile-p8-176-cfr/a.java`, `output/mobile-p8-a.javap.txt`, and `output/mobile-p8-scenes-research.json`.
 
 `P8CanvasMetrics` parses the Java class file without executing bytecode. It identifies the unique graphics method with descriptor `(Ljavax/microedition/lcdui/Graphics;IIII)V`, checks the exact stack-producing instruction sequences of its two backdrop `fillRect` calls, and reads the projection literal from the exact horizon-divisor expression. Unrelated literals, inserted arithmetic, missing reserved constant-pool slots, inconsistent dimensions and truncated classes are rejected. The reader uses the actual projection literal: it cannot safely be inferred from the viewport. For example, 208-pixel builds retain 8727, 130/132-pixel builds retain 12000, and the 320 × 240 build retains 6400. `p8_canvas_audit.py` independently checks the class files of all 88 supported packages.
 

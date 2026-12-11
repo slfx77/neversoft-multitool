@@ -99,7 +99,6 @@ public static class XenImgFile
 
             var blocksWide = (info.Width + 3) / 4;
             var blocksHigh = (info.Height + 3) / 4;
-            var requiredBytes = checked(blocksWide * blocksHigh * blockBytes);
             var availableBytes = body.Length - LevelZeroOffset;
             var declaredBytes = info.DeclaredDataSize > int.MaxValue
                 ? int.MaxValue
@@ -120,16 +119,10 @@ public static class XenImgFile
                     return Ps2TexResult.Fail(error);
                 }
             }
-            else
+            else if (!TryReadLinearBlocks(source, blocksWide, blocksHigh, blockBytes, info.PitchPixels,
+                         out blocks, out error))
             {
-                if (source.Length < requiredBytes)
-                {
-                    return Ps2TexResult.Fail(
-                        $"Xenon IMG level zero is truncated: needs {requiredBytes} bytes, " +
-                        $"has {source.Length}");
-                }
-
-                blocks = source[..requiredBytes].ToArray();
+                return Ps2TexResult.Fail(error);
             }
 
             Swap16InPlace(blocks);
@@ -250,6 +243,7 @@ public static class XenImgFile
             fetchFormat,
             endianMode,
             (fetch0 & 0x80000000) != 0,
+            (int)((fetch0 >> 22) & 0x1FF) * 32,
             wasDeflated);
         error = "";
         return true;
@@ -342,6 +336,47 @@ public static class XenImgFile
         }
     }
 
+    private static bool TryReadLinearBlocks(
+        ReadOnlySpan<byte> source,
+        int blocksWide,
+        int blocksHigh,
+        int blockBytes,
+        int pitchPixels,
+        out byte[] output,
+        out string error)
+    {
+        output = [];
+        var rowBytes = checked(blocksWide * blockBytes);
+        var rowPitch = pitchPixels == 0 ? rowBytes : pitchPixels / 4 * blockBytes;
+        if (rowPitch < rowBytes)
+        {
+            error = $"Xenon IMG linear row pitch {rowPitch} is smaller than the visible row of {rowBytes} bytes";
+            return false;
+        }
+
+        var visibleExtent = checked((blocksHigh - 1) * rowPitch + rowBytes);
+        if (source.Length < visibleExtent)
+        {
+            error = $"Xenon IMG level zero is truncated: needs {visibleExtent} bytes, has {source.Length}";
+            return false;
+        }
+
+        error = "";
+        if (rowPitch == rowBytes)
+        {
+            output = source[..visibleExtent].ToArray();
+            return true;
+        }
+
+        output = new byte[checked(rowBytes * blocksHigh)];
+        for (var row = 0; row < blocksHigh; row++)
+        {
+            source.Slice(row * rowPitch, rowBytes).CopyTo(output.AsSpan(row * rowBytes, rowBytes));
+        }
+
+        return true;
+    }
+
     private static bool TryUntileBlocks(
         ReadOnlySpan<byte> source,
         int blocksWide,
@@ -401,6 +436,7 @@ public static class XenImgFile
         byte FetchFormat,
         byte EndianMode,
         bool IsTiled,
+        int PitchPixels,
         bool WasDeflated)
     {
         public bool IsDxn =>

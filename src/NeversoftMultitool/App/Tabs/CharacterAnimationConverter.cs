@@ -98,6 +98,16 @@ internal static class CharacterAnimationConverter
 
             return new DocumentResult(Thps4PcSkaterModel.Load(actor, cancellationToken, source.Clip.Name), null);
         }
+        if (character.PspRemixPortrait is { Project8PortraitModel: not null } psp)
+        {
+            if (animations is not [{ Source: Project8PspSelectorAnimationSource source }] ||
+                !ReferenceEquals(source.Character, character) ||
+                PspProject8SkaterMotion.FindSelectorAction(source.Name) is not { } name)
+            {
+                return new DocumentResult(null, "Choose one original PSP selector action for this skater.");
+            }
+            return new DocumentResult(PspProject8SkaterPortraitModel.Build(psp, cancellationToken, name), null);
+        }
 
         // Capture the immutable mesh-rig selection once. A GUI clear/replace can
         // happen while this document is built on a worker; provenance and bone

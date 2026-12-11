@@ -20,6 +20,11 @@ internal static class MeshCharacterClipDiscovery
             var shop = Thps4PcShopAnimationSource.Discover(entry, actor, token);
             return ((int?)shop.BoneCount, shop.Probes);
         }
+        if (entry.PspRemixPortrait is { Project8PortraitModel: not null } psp)
+        {
+            return ((int?)PspProject8SkaterPortraitModel.JointCount,
+                Project8PspSelectorAnimationSource.Discover(entry, psp, token));
+        }
 
         if (entry.NdsSkater is { IndexedFrameCounts: { Count: > 0 } frameCounts } dsActor)
         {

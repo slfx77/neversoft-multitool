@@ -92,6 +92,16 @@ public sealed record PspGeMaterialRenderMetadata(
     // does not promote this portable shader or native GE LOD arithmetic.
     public bool NativeMipChainUnapplied => State.TextureMode is { } mode && ((mode >> 16) & 7) != 0;
 
+    internal float? AutomaticMipBias(uint? inheritedTextureLevel)
+    {
+        var level = State.TextureLevel ?? inheritedTextureLevel;
+        // GE C8 mode zero adds a signed 4.4 bias to the automatically selected level.
+        return BaseTextureBound && State.TextureFilter == 0x107
+                                && level is { } value && (value & ~0xFF0000u) == 0
+            ? unchecked((sbyte)(value >> 16)) / 16f
+            : null;
+    }
+
     // PSPSDK sceGuFrontFace maps GU_CCW to GE 9B=0 and GU_CW to 9B=1.
     // The writer reverses final triangles only for explicitly enabled CW
     // culling; missing/unknown state is not treated as a hardware default.

@@ -13,7 +13,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 ///     Geometry ships as GX display lists: CP loads set the vertex descriptor
 ///     (VCD_LO/VCD_HI), draw commands carry indexed vertex tuples. Index
 ///     arrays resolve into scene pools (positions f32, normals s16/16384,
-///     colors RGBA8, UVs s16 where u=a/1024, v=1-b/1024) or, for skinned
+///     colors RGBA8, UVs signed fixed-point with flipped V) or, for skinned
 ///     objects, into the skin vertex list (positions s16/32 — THAW halved
 ///     THUG's 1.9.6 shift to double the range, normals s16/16384). Skin data
 ///     is single/double/add bone lists per NX/mesh.cpp ApplyMeshScaling and
@@ -61,8 +61,15 @@ public static class NgcSceneFile
 
     public static XbxScene Parse(byte[] data) => Parse(data, out _);
 
-    internal static XbxScene Parse(byte[] data, out bool wii)
+    internal static XbxScene Parse(byte[] data, out bool wii) => ParseCore(data, false, out wii, out _);
+
+    internal static XbxScene ParseForExport(byte[] data, out bool wii,
+        out NgcWiiMaterialBindings? bindings) => ParseCore(data, true, out wii, out bindings);
+
+    private static XbxScene ParseCore(byte[] data, bool readSeparateAlpha, out bool wii,
+        out NgcWiiMaterialBindings? bindings)
     {
+        bindings = null;
         if (!IsNgcScene(data))
         {
             throw new InvalidDataException("NGC scene is missing the 0xAAFFEEFF sentinel");
@@ -87,7 +94,7 @@ public static class NgcSceneFile
             numPassItems, numPoolBytesRaw);
         wii = layout.IsWii;
         var poolStart = layout.PoolStart;
-        var offset = poolStart;
+        var offset = layout.MaterialStart;
 
         // The declared pool length can run a little past the physical end,
         // because it counts the region's own trailing alignment: 26 of the 1,612
@@ -108,8 +115,8 @@ public static class NgcSceneFile
 
         var poolEnd = (int)Math.Min(declaredPoolEnd, span.Length);
 
-        // VC wibble keys precede the material headers inside the pool.
-        for (var i = 0; i < numVcWibbles; i++)
+        // The Wii layout already walked its legacy and extended color blocks.
+        for (var i = 0; !wii && i < numVcWibbles; i++)
         {
             RequireRange(poolEnd, offset, 8, $"NGC scene VC-wibble {i} header");
             var frames = BinaryPrimitives.ReadInt32BigEndian(span[offset..]);
@@ -169,6 +176,10 @@ public static class NgcSceneFile
 
         var materials = ReadMaterials(
             span, materialOffsets, numMaterials, passOffsets, numPassItems, layout);
+        if (wii && readSeparateAlpha)
+        {
+            bindings = NgcWiiMaterialBindings.ReadScene(span, materialOffsets, numBlendDls, numMaterials, passOffsets, numPassItems);
+        }
 
         // Objects follow the DECLARED pool region. A scene with no objects never
         // addresses it, so only require it to be in bounds when there is
@@ -182,7 +193,7 @@ public static class NgcSceneFile
             offset = (int)declaredPoolEnd;
             for (var obj = 0; obj < numObjects; obj++)
             {
-                offset = ReadObject(span, offset, obj, pools, sectors, objectPositionPools);
+                offset = ReadObject(span, offset, obj, pools, sectors, objectPositionPools, wii);
             }
         }
         else
@@ -198,7 +209,7 @@ public static class NgcSceneFile
                 throw new InvalidDataException("A Wii GX draw refers to a missing material.");
             }
         }
-        var links = ReadHierarchy(span, offset);
+        var links = ReadHierarchy(span, offset, wii);
 
         return new XbxScene
         {
@@ -285,7 +296,8 @@ public static class NgcSceneFile
         int objectIndex,
         PoolLayout pools,
         List<XbxSector> sectors,
-        List<NgcSceneObjectPositionPool> objectPositionPools)
+        List<NgcSceneObjectPositionPool> objectPositionPools,
+        bool wii)
     {
         RequireRange(span.Length, offset, ObjectHeaderSize,
             $"NGC scene object {objectIndex} header");
@@ -339,7 +351,7 @@ public static class NgcSceneFile
             {
                 var mesh = ParseMeshDisplayList(
                     span, dlStart, dlSize, skinVerts, pools,
-                    materialChecksum, flags, meshSphere,
+                    materialChecksum, flags, meshSphere, wii,
                     $"NGC scene object {objectIndex} mesh {m} display list");
                 if (mesh != null)
                 {
@@ -539,7 +551,7 @@ public static class NgcSceneFile
         return (pos, nrm);
     }
 
-    private static VertexDescriptor DecodeVcd(uint vcdLo, uint vcdHi, int dlOffset)
+    private static VertexDescriptor DecodeVcd(uint vcdLo, uint vcdHi, int dlOffset, bool hasTangentBasisIndices)
     {
         var matrixBytes = 0;
         if ((vcdLo & 1) != 0)
@@ -569,7 +581,7 @@ public static class NgcSceneFile
             DecodeAttrMode((vcdLo >> 13) & 3, "color0", dlOffset),
             DecodeAttrMode((vcdLo >> 15) & 3, "color1", dlOffset),
             DecodeAttrMode(vcdHi & 3, "tex0", dlOffset),
-            extraTexModes);
+            extraTexModes, hasTangentBasisIndices);
     }
 
     private static AttrMode DecodeAttrMode(uint value, string attribute, int dlOffset)
@@ -593,16 +605,26 @@ public static class NgcSceneFile
         uint materialChecksum,
         uint flags,
         Vector4 meshSphere,
+        bool wii,
         string context)
     {
         var skinned = skinVerts.Length > 0;
         var vertices = new List<XbxVertex>();
         var faces = new List<ushort>();
-        var tupleMap = new Dictionary<(int Pos, int Nrm, int Col, int Tex), ushort>();
+        var tupleMap = new Dictionary<((int Pos, int Nrm, int Col, int Tex) Primary,
+            (int Tex1, int Tex2, int Tex3) Extra, NgcTextureCoordinates.Layout TextureLayout, NgcWiiNormalBasisIndices Basis), ushort>();
+        var extraCoordinates = wii ? new NgcTextureCoordinates() : null;
+        List<(int Vertex, NgcWiiNormalBasis Basis)>? basisSlots = null;
+        Span<int> extraTextureIndices = stackalloc int[3];
 
         var offset = dlStart;
         var end = dlStart + dlSize;
         uint vcdLo = 0, vcdHi = 0;
+        var hasNormalTangentBinormal = false;
+        Span<uint> vertexAttributeTableA = stackalloc uint[8];
+        Span<uint> vertexAttributeTableB = stackalloc uint[8];
+        var explicitFormatsA = 0;
+        var explicitFormatsB = 0;
 
         while (offset < end)
         {
@@ -624,6 +646,16 @@ public static class NgcSceneFile
                     {
                         vcdHi = value;
                     }
+                    else if (wii && reg is >= 0x70 and <= 0x77)
+                    {
+                        vertexAttributeTableA[reg & 7] = value;
+                        explicitFormatsA |= 1 << (reg & 7);
+                    }
+                    else if (wii && reg is >= 0x80 and <= 0x87)
+                    {
+                        vertexAttributeTableB[reg & 7] = value;
+                        explicitFormatsB |= 1 << (reg & 7);
+                    }
 
                     offset += 6;
                     continue;
@@ -633,6 +665,13 @@ public static class NgcSceneFile
                     var xfCount = (int)((xfHeader >> 16) & 0xFFFF) + 1;
                     RequireRange(end, offset, 5L + (long)xfCount * 4,
                         $"{context} XF command");
+                    const int inputVertexSpecification = 0x1008;
+                    var specIndex = inputVertexSpecification - (int)(xfHeader & 0xFFFF);
+                    if (wii && (uint)specIndex < (uint)xfCount)
+                    {
+                        var specification = BinaryPrimitives.ReadUInt32BigEndian(span[(offset + 5 + specIndex * 4)..]);
+                        hasNormalTangentBinormal = ((specification >> 2) & 3) == 2;
+                    }
                     offset += 5 + xfCount * 4;
                     continue;
                 case 0x61: // BP register load
@@ -648,7 +687,20 @@ public static class NgcSceneFile
             }
 
             RequireRange(end, offset, 3, $"{context} draw header");
-            var descriptor = DecodeVcd(vcdLo, vcdHi, offset);
+            var vertexFormat = op & 7;
+            const uint indexedNbt3 = 0x80000200; // VAT A: NormalIndex3 and NormalElements.
+            var formatMask = 1 << vertexFormat;
+            uint? vatA = (explicitFormatsA & formatMask) != 0 ? vertexAttributeTableA[vertexFormat] : null;
+            uint? vatB = (explicitFormatsB & formatMask) != 0 ? vertexAttributeTableB[vertexFormat] : null;
+            // Retail Wii terrain inherits NBT3 for formats 5–7 when XF declares an NBT basis.
+            var hasTangentBasisIndices = hasNormalTangentBinormal && ((vcdLo >> 11) & 3) == 3 &&
+                (vatA is { } format
+                    ? (format & indexedNbt3) == indexedNbt3
+                    : vertexFormat >= 5);
+            var descriptor = DecodeVcd(vcdLo, vcdHi, offset, hasTangentBasisIndices);
+            var textureLayout = wii
+                ? NgcTextureCoordinates.Layout.ReadWii(vertexFormat, descriptor.TextureLanes, vatA, vatB, context)
+                : NgcTextureCoordinates.Layout.GameCube;
             var count = (int)BinaryPrimitives.ReadUInt16BigEndian(span[(offset + 1)..]);
             offset += 3;
             RequireRange(end, offset, (long)count * descriptor.Stride,
@@ -660,12 +712,15 @@ public static class NgcSceneFile
                 var vo = offset + descriptor.MatrixIndexBytes;
                 var posIdx = ReadAttrIndex(span, ref vo, descriptor.Position);
                 var nrmIdx = ReadAttrIndex(span, ref vo, descriptor.Normal);
+                var positionCount = skinned ? skinVerts.Length : pools.NumPos;
+                var normalCount = skinned ? skinVerts.Length : pools.NumNrm;
+                var basisIndices = descriptor.HasTangentBasisIndices
+                    ? NgcWiiNormalBasisIndices.Read(span, ref vo, normalCount, context)
+                    : default;
                 var colIdx = ReadAttrIndex(span, ref vo, descriptor.Color0);
                 var col1Idx = ReadAttrIndex(span, ref vo, descriptor.Color1);
                 var texIdx = ReadAttrIndex(span, ref vo, descriptor.Tex0);
 
-                var positionCount = skinned ? skinVerts.Length : pools.NumPos;
-                var normalCount = skinned ? skinVerts.Length : pools.NumNrm;
                 ValidateAttrIndex(descriptor.Position, posIdx, positionCount, "position", context, true);
                 // Skinned display lists carry COLOR indices even though their
                 // scene declares no serialized colour pool. The runtime binds
@@ -683,22 +738,49 @@ public static class NgcSceneFile
                 ValidateAttrIndex(descriptor.Tex0, texIdx, pools.NumTex, "tex0", context);
                 for (var extraTex = 0; extraTex < descriptor.ExtraTexModes.Length; extraTex++)
                 {
-                    var extraTexIndex = ReadAttrIndex(span, ref vo, descriptor.ExtraTexModes[extraTex]);
+                    var mode = descriptor.ExtraTexModes[extraTex];
+                    var extraTexIndex = ReadAttrIndex(span, ref vo, mode);
+                    if (extraTex < extraTextureIndices.Length)
+                    {
+                        extraTextureIndices[extraTex] = extraTexIndex;
+                    }
+                    if (mode == AttrMode.None)
+                    {
+                        continue;
+                    }
+
                     ValidateAttrIndex(
-                        descriptor.ExtraTexModes[extraTex],
+                        mode,
                         extraTexIndex,
                         pools.NumTex,
                         $"tex{extraTex + 1}",
                         context);
                 }
 
-                var key = (posIdx, nrmIdx, colIdx, texIdx);
+                var primary = (posIdx, nrmIdx, colIdx, texIdx);
+                var extra = wii ? (extraTextureIndices[0], extraTextureIndices[1], extraTextureIndices[2]) : default;
+                var key = (primary, extra, textureLayout, basisIndices);
                 if (!tupleMap.TryGetValue(key, out var vertexIndex))
                 {
+                    if (vertices.Count > ushort.MaxValue)
+                    {
+                        throw new InvalidDataException($"{context} exceeds the 16-bit mesh vertex index range");
+                    }
+
                     vertexIndex = (ushort)vertices.Count;
-                    vertices.Add(BuildVertex(
+                    var vertex = BuildVertex(
                         span, skinned, skinVerts,
-                        key, descriptor, pools));
+                        primary, descriptor, pools, textureLayout.Divisor(0));
+                    vertices.Add(vertex);
+                    extraCoordinates?.Append(span, pools.TexOffset, extraTextureIndices, vertexIndex, textureLayout);
+                    if (basisIndices.IsPresent)
+                    {
+                        var tangent = skinned ? skinVerts[basisIndices.Tangent].Normal :
+                            NgcWiiNormalBasis.ReadPackedVector(span[pools.NrmOffset..], basisIndices.Tangent);
+                        var binormal = skinned ? skinVerts[basisIndices.Binormal].Normal :
+                            NgcWiiNormalBasis.ReadPackedVector(span[pools.NrmOffset..], basisIndices.Binormal);
+                        (basisSlots ??= []).Add((vertexIndex, new NgcWiiNormalBasis(vertex.Normal, tangent, binormal)));
+                    }
                     tupleMap[key] = vertexIndex;
                 }
 
@@ -714,6 +796,16 @@ public static class NgcSceneFile
             return null;
         }
 
+        NgcWiiNormalBasis?[]? basis = null;
+        if (basisSlots is not null)
+        {
+            basis = new NgcWiiNormalBasis?[vertices.Count];
+            foreach (var (vertex, frame) in basisSlots)
+            {
+                basis[vertex] = frame;
+            }
+        }
+
         return new XbxMesh
         {
             BsphereCenter = new Vector3(meshSphere.X, meshSphere.Y, meshSphere.Z),
@@ -721,6 +813,8 @@ public static class NgcSceneFile
             MeshFlags = flags,
             MaterialChecksum = materialChecksum,
             Vertices = vertices.ToArray(),
+            ExtraTexCoords = extraCoordinates?.ToArray() ?? [],
+            WiiNormalBasis = basis,
             FaceIndices = faces.ToArray(),
             IsPreTriangulated = true
         };
@@ -778,7 +872,8 @@ public static class NgcSceneFile
         SkinVertex[] skinVerts,
         (int Pos, int Nrm, int Col, int Tex) indices,
         VertexDescriptor descriptor,
-        PoolLayout pools)
+        PoolLayout pools,
+        float uvDivisor)
     {
         var vertex = new XbxVertex { Color = Vector4.One };
         var (posIdx, nrmIdx, colIdx, texIdx) = indices;
@@ -808,10 +903,7 @@ public static class NgcSceneFile
                 BinaryPrimitives.ReadSingleBigEndian(span[(pools.PosOffset + posIdx * 12 + 8)..]));
             if (descriptor.Normal != AttrMode.None && nrmIdx >= 0 && nrmIdx < pools.NumNrm)
             {
-                vertex.Normal = new Vector3(
-                    BinaryPrimitives.ReadInt16BigEndian(span[(pools.NrmOffset + nrmIdx * 6)..]) / 16384f,
-                    BinaryPrimitives.ReadInt16BigEndian(span[(pools.NrmOffset + nrmIdx * 6 + 2)..]) / 16384f,
-                    BinaryPrimitives.ReadInt16BigEndian(span[(pools.NrmOffset + nrmIdx * 6 + 4)..]) / 16384f);
+                vertex.Normal = NgcWiiNormalBasis.ReadPackedVector(span[pools.NrmOffset..], nrmIdx);
                 vertex.HasNormal = true;
             }
         }
@@ -829,10 +921,7 @@ public static class NgcSceneFile
 
         if (descriptor.Tex0 != AttrMode.None && texIdx >= 0 && texIdx < pools.NumTex)
         {
-            var to = pools.TexOffset + texIdx * 4;
-            vertex.TexCoord = new Vector2(
-                BinaryPrimitives.ReadInt16BigEndian(span[to..]) / 1024f,
-                1f - BinaryPrimitives.ReadInt16BigEndian(span[(to + 2)..]) / 1024f);
+            vertex.TexCoord = NgcTextureCoordinates.Read(span, pools.TexOffset, texIdx, uvDivisor);
         }
 
         return vertex;
@@ -898,7 +987,7 @@ public static class NgcSceneFile
     ///     {checksum, parent checksum, parent index i16, pad, 4x4 f32 matrix at +16}.
     ///     Any CAS footer after the hierarchy is ignored.
     /// </summary>
-    private static XbxLink[] ReadHierarchy(ReadOnlySpan<byte> span, int offset)
+    private static XbxLink[] ReadHierarchy(ReadOnlySpan<byte> span, int offset, bool wii)
     {
         if (offset + 4 > span.Length)
         {
@@ -930,6 +1019,8 @@ public static class NgcSceneFile
             {
                 SectorChecksum = BinaryPrimitives.ReadUInt32BigEndian(span[lo..]),
                 ParentChecksum = BinaryPrimitives.ReadUInt32BigEndian(span[(lo + 4)..]),
+                ParentIndex = wii ? BinaryPrimitives.ReadInt16BigEndian(span[(lo + 8)..]) : (short)0,
+                BoneIndex = wii ? unchecked((sbyte)span[lo + 10]) : (sbyte)0,
                 Index = (ushort)i,
                 Transform = matrix
             };
@@ -991,11 +1082,17 @@ public static class NgcSceneFile
         AttrMode Color0,
         AttrMode Color1,
         AttrMode Tex0,
-        AttrMode[] ExtraTexModes)
+        AttrMode[] ExtraTexModes,
+        bool HasTangentBasisIndices)
     {
         public int Stride => MatrixIndexBytes
-                             + Size(Position) + Size(Normal) + Size(Color0) + Size(Color1)
+                             + Size(Position) + Size(Normal) * (HasTangentBasisIndices ? 3 : 1) + Size(Color0) + Size(Color1)
                              + Size(Tex0) + ExtraTexModes.Sum(Size);
+
+        public int TextureLanes => (Tex0 == AttrMode.None ? 0 : 1)
+                                   | (ExtraTexModes[0] == AttrMode.None ? 0 : 2)
+                                   | (ExtraTexModes[1] == AttrMode.None ? 0 : 4)
+                                   | (ExtraTexModes[2] == AttrMode.None ? 0 : 8);
 
         private static int Size(AttrMode mode)
         {

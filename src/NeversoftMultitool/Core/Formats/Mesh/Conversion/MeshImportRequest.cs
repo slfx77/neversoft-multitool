@@ -30,6 +30,7 @@ public sealed class MeshImportRequest
     internal P8SkaterCatalog.Entry? P8Skater { get; init; }
     internal Thug2XbxSkaterSelection? Thug2Skater { get; init; }
     internal PspRemixSkaterPortraits.Actor? PspRemixSkater { get; init; }
+    internal string? PspProject8SelectorAction { get; init; }
     /// <summary>The selected PlayStation roster record, including the stock deck and opening animation.</summary>
     internal ThpsPsxRoster.Entry? PsxSkater { get; init; }
     /// <summary>The selected park from the original PlayStation game's level table.</summary>

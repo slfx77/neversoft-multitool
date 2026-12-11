@@ -15,6 +15,9 @@ public static class GbcAudioStreamsCommand
     internal const int ExportByteLimit = 32 * 1024 * 1024;
     private const byte InitialNr51 = 0xFF;
     private const int InitialInterruptedBank = 0x3D;
+    private const string AuditionName = "wave-memory-audition.wav";
+    private const string AuditionPolicy =
+        "The optional WAV presents all stored nibbles in memory order at the nominal 8192 Hz, mapping each nibble n to n*4369-32768. Its duration is a property of this audition; actual wave-channel playback depends on retriggering, interrupt timing and mixer state.";
     private static readonly string[] StreamArtifactNames =
     [
         "descriptor.bin", "wave-ram-blocks.bin", "u4-memory-order.bin", "final-state.bin", "timer-events.json"
@@ -31,22 +34,25 @@ public static class GbcAudioStreamsCommand
         { Description = CliHelp.Get("CLI.Help.GbcAudioStreamsCommand.Create.stream.Help") };
         var output = new Option<string?>("-o", "--output")
         { Description = CliHelp.Get("CLI.Help.GbcAudioStreamsCommand.Create.output.Help") };
+        var audition = new Option<bool>("--audition-wav")
+        { Description = CliHelp.Get("CLI.Help.GbcAudioStreamsCommand.Create.audition.Help") };
         var command = new Command("gbc-audio-streams",
             CliHelp.Get("CLI.Help.GbcAudioStreamsCommand.Create.command.Help"));
         command.Arguments.Add(input);
         command.Options.Add(stream);
         command.Options.Add(output);
+        command.Options.Add(audition);
         command.SetAction((result, token) =>
         {
             using var catalogScope = CliHelp.Use(strings);
             return Task.FromResult(Execute(result.GetValue(input)!,
-            result.GetValue(stream), result.GetValue(output), token));
+                result.GetValue(stream), result.GetValue(output), token, result.GetValue(audition)));
         });
         return command;
     }
 
     internal static int Execute(string input, int? stream, string? outputDirectory,
-        CancellationToken token = default)
+        CancellationToken token = default, bool auditionWav = false)
     {
         token.ThrowIfCancellationRequested();
         try
@@ -56,7 +62,8 @@ public static class GbcAudioStreamsCommand
                 throw new ArgumentOutOfRangeException(nameof(stream), "Stream must be 0..7");
             }
 
-            using var source = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var source = GbcCartridgeInput.Open(input, token,
+                static length => length == GbcThps3AudioCatalog.SupportedRomBytes);
             if (source.Length != GbcThps3AudioCatalog.SupportedRomBytes)
             {
                 throw new InvalidDataException("Unsupported THPS3 GBC cartridge extent");
@@ -80,6 +87,10 @@ public static class GbcAudioStreamsCommand
             foreach (var index in selected)
             {
                 names.AddRange(StreamArtifactNames.Select(name => $"stream_{index:D2}/{name}"));
+                if (auditionWav)
+                {
+                    names.Add($"stream_{index:D2}/{AuditionName}");
+                }
             }
 
             names.Add("gbc-audio-streams-manifest.json");
@@ -155,7 +166,12 @@ public static class GbcAudioStreamsCommand
                 var final = machine.CaptureState();
                 Add($"stream_{index:D2}/descriptor.bin", catalog.ReadStreamDescriptor(index));
                 Add($"stream_{index:D2}/wave-ram-blocks.bin", catalog.ReadPackedStream(index));
-                Add($"stream_{index:D2}/u4-memory-order.bin", catalog.ReadNibbleIndices(index));
+                var values = catalog.ReadNibbleIndices(index);
+                Add($"stream_{index:D2}/u4-memory-order.bin", values);
+                if (auditionWav)
+                {
+                    Add($"stream_{index:D2}/{AuditionName}", GbcThps3WaveAudition.EncodeWav(values));
+                }
                 Add($"stream_{index:D2}/final-state.bin", final.NativeBytes.ToArray());
                 var trace = new Trace(1, catalog.RomSha256, index, ExportSchedulePolicy, InitialNr51, InitialInterruptedBank,
                     true, initial, request.Accepted, Metadata(request.State), request.Writes, steps, Metadata(final));
@@ -165,7 +181,8 @@ public static class GbcAudioStreamsCommand
 
             var manifest = new Manifest(1, Path.GetFileName(input), catalog.RomSha256, catalog.TitleId,
                 GbcCartridgeHeader.Read(rom), GbcThps3AudioCatalog.SequenceExtentPolicy,
-                GbcThps3AudioCatalog.StreamExtentPolicy, GbcThps3AudioCatalog.NibblePolicy, ExportSchedulePolicy,
+                GbcThps3AudioCatalog.StreamExtentPolicy, GbcThps3AudioCatalog.NibblePolicy,
+                auditionWav ? $"{ExportSchedulePolicy} {AuditionPolicy}" : ExportSchedulePolicy,
                 InitialNr51, InitialInterruptedBank, true, GbcThps3WaveStream.NativeStateAddress, selected,
                 blockCount, eventCount, ExportEventLimit, ExportByteLimit,
                 new Catalog(catalog.GameSelectorTable, catalog.StreamDescriptorTable, catalog.GameSelectors,

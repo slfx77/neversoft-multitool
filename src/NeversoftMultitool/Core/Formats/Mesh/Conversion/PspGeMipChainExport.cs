@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using SharpGLTF.Materials;
 using SharpGLTF.Schema2;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 
@@ -12,6 +13,23 @@ internal static class PspGeMipChainExport
 {
     internal const string LibraryKey = "neversoftPspGeMipChains";
     internal const string MaterialKey = "neversoftPspGeMipChain";
+    internal const string BiasKey = "neversoftPspGeMipBias";
+
+    internal static void WriteMaterialExtras(MaterialBuilder builder, ModelTexture texture, int textureIndex,
+        PspGeMaterialRenderMetadata? material, uint? inheritedTextureLevel)
+    {
+        if (texture.NativePspMipLevels is not { } levels)
+        {
+            return;
+        }
+
+        // Exact authored image resources can also come from assets without GE shading metadata.
+        GltfModelExporter.SetMaterialExtra(builder, MaterialKey, JsonValue.Create(textureIndex));
+        if (levels.Count > 1 && material?.AutomaticMipBias(inheritedTextureLevel) is { } bias)
+        {
+            GltfModelExporter.SetMaterialExtra(builder, BiasKey, JsonValue.Create(bias));
+        }
+    }
 
     // PSP GE texture IDs restart for each part. Only attach levels from the exact geometry that supplied this PNG.
     internal static void Attach(ModelDocument document, PspGeMeshFile source, int firstTexture)

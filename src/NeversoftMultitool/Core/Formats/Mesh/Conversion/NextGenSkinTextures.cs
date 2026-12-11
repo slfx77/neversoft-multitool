@@ -98,13 +98,23 @@ internal static class NextGenSkinTextures
     };
 
     internal static MeshChecksumTextureResolver ReadParkWithWaterCubes(AssetSource textures, AssetSource? vram,
-        IEnumerable<XbxMaterial> materials, Func<XbxMaterial, uint?> selectCube, CancellationToken token)
+        IEnumerable<XbxMaterial> materials, Func<XbxMaterial, uint?> selectCube, CancellationToken token, bool bell = false)
     {
         var bank = ReadPark(textures, vram, token);
         var cubes = new Dictionary<uint, Ps3Bc1Cubemap?>();
         foreach (var material in materials)
         {
             token.ThrowIfCancellationRequested();
+            if (bell && material.Checksum == ProvingGroundBellBillboardDraw.Material)
+            {
+                material.Ps3DiffuseSampling = (ProvingGroundPs3BellDiffuse.Sampler,
+                    ProvingGroundPs3BellDiffuse.ReadLowerMips(bank.Dictionary, bank.Vram));
+            }
+            if (P8Ps3ParkUvs.IsUniformWhiteDiffuseCandidate(material))
+            {
+                material.P8Ps3DiffuseIsUniformWhite = NextGenTexFile.IsPs3WhiteBc1MipChain(
+                    bank.Dictionary, bank.Vram, material.Passes[0].TextureChecksum);
+            }
             if (selectCube(material) is not { } key)
             {
                 continue;

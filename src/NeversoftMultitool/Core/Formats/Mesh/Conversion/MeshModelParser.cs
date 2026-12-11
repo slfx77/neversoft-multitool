@@ -34,6 +34,12 @@ public sealed class MeshModelParser : IModelParser
     {
         ArgumentNullException.ThrowIfNull(request);
         request.CancellationToken.ThrowIfCancellationRequested();
+        var expandedSceneBytes = request.SourceKind == ModelSourceKind.XbxScene &&
+            request.Source is FileSystemAssetSource file && P8XenParkSource.FindExpandedPackage(file.FileSystemPath) is not null
+            ? file.ReadBytes() : null;
+        var p8XenOriginal = expandedSceneBytes is not null
+            ? P8XenParkSource.TryOpenExpanded(request.Source, request.CancellationToken, expandedSceneBytes) : null;
+        using var p8XenOwner = p8XenOriginal?.Backend.FileSystem;
         var document = request.SourceKind switch
         {
             ModelSourceKind.Collision => ParseCollision(request),
@@ -54,12 +60,12 @@ public sealed class MeshModelParser : IModelParser
             ModelSourceKind.XbxScene when request.P8Skater is { } project8Skater =>
                 P8SkaterModel.Build(project8Skater, request.CancellationToken),
             ModelSourceKind.XbxScene when request.PspRemixSkater is { Project8PortraitModel: not null } portrait =>
-                PspProject8SkaterPortraitModel.Build(portrait, request.CancellationToken),
+                PspProject8SkaterPortraitModel.Build(portrait, request.CancellationToken, request.PspProject8SelectorAction),
             ModelSourceKind.XbxScene when request.PspRemixSkater is { } remix =>
                 PspRemixSkaterModel.Build(remix, request.CancellationToken),
             ModelSourceKind.XbxScene when request.Thug2Skater is { } underground =>
                 Thug2XbxSkaterModel.Build(underground.Catalog, underground.Profile, request.CancellationToken),
-            ModelSourceKind.XbxScene => ParseXbxScene(request),
+            ModelSourceKind.XbxScene => ParseXbxScene(request, expandedSceneBytes, p8XenOriginal),
             ModelSourceKind.RenderWareDff => RwDffModelParser.Parse(request),
             ModelSourceKind.RenderWareBsp => RwBspModelParser.Parse(request),
             ModelSourceKind.N64Model => ParseN64Model(request),
@@ -81,7 +87,7 @@ public sealed class MeshModelParser : IModelParser
             request.CancellationToken.ThrowIfCancellationRequested();
             CollisionOverlayResolver.TryPopulate(
                 document,
-                request.Source,
+                p8XenOriginal ?? request.Source,
                 request.FileName,
                 request.SourceKind,
                 request.WorldzoneScale,
@@ -378,7 +384,7 @@ public sealed class MeshModelParser : IModelParser
         }
 
         var container = archive.Backend.FileSystem;
-        var textures = NdsTextureLookup.Build(container, request.CancellationToken);
+        var textures = NdsTextureLookup.ForLevel(container, request.CancellationToken);
         request.CancellationToken.ThrowIfCancellationRequested();
         var naming = NdsModelNaming.For(container);
         request.CancellationToken.ThrowIfCancellationRequested();
@@ -2666,16 +2672,17 @@ public sealed class MeshModelParser : IModelParser
         return document;
     }
 
-    private static ModelDocument ParseXbxScene(MeshImportRequest request)
+    private static ModelDocument ParseXbxScene(MeshImportRequest request, byte[]? preparedData, ArchiveAssetSource? p8XenOriginal)
     {
-        var data = request.Source.ReadBytes();
+        var source = p8XenOriginal ?? request.Source;
+        var data = preparedData ?? source.ReadBytes();
         if (request.SkaAnimations is { Count: > 0 } && Thug2XbxSkinAnimation.IsSkinName(request.FileName))
         {
             return Thug2XbxSkinAnimation.Import(request, data);
         }
         var isThps4PcDat = Thps4PcDatSceneFile.IsCandidateFileName(request.FileName);
         var isNgc = NgcSceneFile.IsNgcScene(data);
-        var nextGenRoute = NextGenSceneAssetRouter.TryParse(request.FileName, data, request.Source,
+        var nextGenRoute = NextGenSceneAssetRouter.TryParse(request.FileName, data, source,
             loadParkTextures: true, cancellationToken: request.CancellationToken);
         var isThawXenSkin = nextGenRoute?.IsExactThawXenSkin == true;
         PspLevelFile? pspLevel = null;
@@ -2692,13 +2699,14 @@ public sealed class MeshModelParser : IModelParser
         }
 
         var isWiiNgc = false;
+        NgcWiiMaterialBindings? ngcBindings = null;
         var scene = true switch
         {
             _ when isThps4PcDat => Thps4PcDatSceneFile.Parse(data),
             _ when pspLevel != null => pspLevel.Scene,
             _ when pspMesh != null => pspMesh.Scene,
             _ when nextGenRoute != null => nextGenRoute.Scene,
-            _ when isNgc => NgcSceneFile.Parse(data, out isWiiNgc),
+            _ when isNgc => NgcSceneFile.ParseForExport(data, out isWiiNgc, out ngcBindings),
             _ when ThawSceneFile.IsThawScene(data) => ThawSceneFile.Parse(data),
             _ => XbxSceneFile.Parse(data)
         };
@@ -2714,8 +2722,14 @@ public sealed class MeshModelParser : IModelParser
             (_, { } mesh) => mesh.ResolveTexture,
             _ => null
         };
+        NgcSceneTextureBank? ngcTextures = null;
         if (pspLevel == null && pspMesh == null)
         {
+            if (isNgc)
+            {
+                ngcTextures = MeshCompanionResolver.BuildNgcSceneTextureBank(request.Source, request.OutputStem,
+                    request.TexturePath, useArchiveTextureParent: isWiiNgc, bindings: ngcBindings);
+            }
             var textureStem = isThps4PcDat
                 ? MeshTypeDetector.GetStem(request.FileName)
                 : request.OutputStem;
@@ -2735,8 +2749,7 @@ public sealed class MeshModelParser : IModelParser
                     ProvingGroundPs3GlobalTextures.WithGlobals(request.Source, nextGenRoute.Scene,
                         NextGenSkinTextures.FromPs3Skin(request.Source, request.FileName), false, request.CancellationToken),
                 { IsExactLaterPs3Skin: true } => NextGenSkinTextures.FromPs3Skin(request.Source, request.FileName),
-                _ when isNgc => MeshCompanionResolver.BuildNgcSceneTextureProvider(
-                    request.Source, request.OutputStem, request.TexturePath),
+                _ when isNgc => ngcTextures is not null ? ngcTextures.ResolveTexture : null,
                 _ => MeshCompanionResolver.BuildXbxSceneTextureProvider(
                     request.Source, textureStem, request.TexturePath)
             };
@@ -2772,11 +2785,13 @@ public sealed class MeshModelParser : IModelParser
         }
 
         var warehousePlacements = request.IncludeLevelObjects &&
-            nextGenRoute is { IsProvingGroundXenPark: true } or
+            nextGenRoute is { ProvingGroundXenParkName: ProvingGroundXenParkSource.Name } or
                 { ProvingGroundPs3ParkName: ProvingGroundXenParkSource.Name }
             ? ProvingGroundWarehousePlacements.TryRead(request.Source, request.CancellationToken) : null;
         var p8XenBank = nextGenRoute?.IsP8XenRigid == true
-            ? P8XenParkSource.FindTextureBank(request.Source, request.CancellationToken) : null;
+            ? P8XenParkSource.FindTextureBank(source, request.CancellationToken) : null;
+        var training = nextGenRoute?.TrainingScene;
+        var trainingVisibility = training?.SelectVisibility(request.VisibilityOverrides);
         var document = new ModelDocument
         {
             Name = request.OutputStem,
@@ -2792,11 +2807,19 @@ public sealed class MeshModelParser : IModelParser
                 IsProvingGroundPs3Park = nextGenRoute?.IsProvingGroundPs3Park == true,
                 IsProvingGroundPs3Prop = nextGenRoute?.IsProvingGroundPs3Prop == true,
                 IsProvingGroundXenPark = nextGenRoute?.IsProvingGroundXenPark == true,
+                IsProvingGroundXenBell = nextGenRoute?.IsProvingGroundXenBell == true,
                 IsProvingGroundXenProp = nextGenRoute?.IsProvingGroundXenProp == true,
                 WarehousePlacements = warehousePlacements,
-                IsP8Ps3Park = nextGenRoute?.IsP8Ps3Park == true
+                IsP8Ps3Park = nextGenRoute?.IsP8Ps3Park == true,
+                OpeningParkCamera = training?.Camera?.CreateFrame(request.WorldzoneScale),
+                AppliedTrainingVisibility = trainingVisibility?.Groups,
+                TrainingCollisionOverrides = trainingVisibility?.CollisionOverrides
             }
         };
+        if (trainingVisibility is { } visibility)
+        {
+            document.VisibilityGroups.AddRange(visibility.Groups);
+        }
 
         AppendXbxMaterials(document, scene);
         if (p8XenBank is not null)
@@ -2834,7 +2857,9 @@ public sealed class MeshModelParser : IModelParser
             namePrefix: isStandalonePspSky ? "sky__" : null,
             primitiveMetadata: isStandalonePspSky
                 ? new PsxSkyRenderMetadata(LayerIndex: 0)
-                : null);
+                : null,
+            ngcTextures: ngcTextures,
+            sectorOverrides: trainingVisibility?.SectorOverrides);
 
         if (nextGenRoute?.IsP8Ps3Park == true)
         {

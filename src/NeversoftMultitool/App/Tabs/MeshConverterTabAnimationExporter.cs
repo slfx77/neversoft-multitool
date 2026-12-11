@@ -54,9 +54,11 @@ internal sealed class MeshConverterTabAnimationExporter(
         // Acquire synchronously before the save picker yields to the UI. A row
         // or character switch may then request catalog disposal without closing
         // archive handles beneath the eventual deferred decode.
+        await using var selectorLease = character.HasProject8PspSelectorActions ? character.SourceLifetime?.AcquireLease() : null;
         await using var sourceOwner = new MediaInputOwner(await acquireSourceLeasesAsync(animations));
 
         var shop = GetShopSource(character, animations);
+        var protectedInputs = GetProtectedInputs(character, shop);
         var outputName = SuggestedOutputName(character, shop, animations);
         var retainedXbxTargetRig = character.XbxSkeletonSelection;
         var outputPath = await status.PickSaveFileAsync(
@@ -105,8 +107,9 @@ internal sealed class MeshConverterTabAnimationExporter(
 
             await ModelExportService.PublishGlbBytesAsync(outputPath, result.GlbBytes,
                 validateBeforePublish: () => TransactionalOutputFile.RejectSourceAliases(
-                    outputPath, shop?.ProtectedInputs() ??
-                    [character.NdsSkater?.Source.Backend.ArchivePath ?? character.Source.FileSystemPath]),
+                    outputPath, protectedInputs ??
+                    [character.NdsSkater?.Source.Backend.ArchivePath ?? character.Source.FileSystemPath],
+                    CancellationToken.None),
                 cancellationToken: operation.Token);
             if (!operation.TrySetSuccessStatusResource("Status.MeshAnimationExported",
                     animations.Count, Path.GetFileName(outputPath)))
@@ -157,9 +160,11 @@ internal sealed class MeshConverterTabAnimationExporter(
             return;
         }
 
+        await using var selectorLease = character.HasProject8PspSelectorActions ? character.SourceLifetime?.AcquireLease() : null;
         await using var sourceOwner = new MediaInputOwner(await acquireSourceLeasesAsync(animations));
 
         var shop = GetShopSource(character, animations);
+        var protectedInputs = GetProtectedInputs(character, shop);
         var outputName = SuggestedOutputName(character, shop, animations);
         var retainedXbxTargetRig = character.XbxSkeletonSelection;
         var format = selectPairDestination is null ? MeshOutputFormat.Blend : MeshOutputFormat.Both;
@@ -226,7 +231,7 @@ internal sealed class MeshConverterTabAnimationExporter(
                     OutputDirectory = outputDir,
                     Format = format,
                     OutputStem = outputStem,
-                    ProtectedSourcePaths = shop?.ProtectedInputs() ?? (sourcePath is null ? [] : [sourcePath]),
+                    ProtectedSourcePaths = protectedInputs ?? (sourcePath is null ? [] : [sourcePath]),
                     CancellationToken = operation.Token
                 }, outcome => published.AddRange(outcome.OutputPaths));
             }, operation.Token);
@@ -280,12 +285,22 @@ internal sealed class MeshConverterTabAnimationExporter(
             ? source
             : null;
 
+    private static IReadOnlyList<string?>? GetProtectedInputs(MeshFileEntry character, Thps4PcShopAnimationSource? shop)
+        => character.PspRemixPortrait is { Project8PortraitModel: not null } psp
+            ? PspProject8SkaterPortraitModel.ProtectedInputs(psp)
+            : shop?.ProtectedInputs();
+
     private static string SuggestedOutputName(MeshFileEntry character, Thps4PcShopAnimationSource? shop,
         IReadOnlyList<AnimationProbe> animations)
     {
         if (shop is not null)
         {
             return $"{character.NamedSkaterId}__{shop.Clip.Name}";
+        }
+        if (animations is [{ Source: Project8PspSelectorAnimationSource action }] &&
+            ReferenceEquals(action.Character, character))
+        {
+            return $"{character.NamedSkaterId}__{action.Name}";
         }
         if (character.NdsSkater is { } skater && animations is [{ Source: NdsAnimationSource clip }] &&
             ReferenceEquals(clip.ModelSource, skater.Source))

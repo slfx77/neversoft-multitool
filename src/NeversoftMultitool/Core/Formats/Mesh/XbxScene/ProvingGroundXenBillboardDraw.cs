@@ -4,39 +4,63 @@ using static NeversoftMultitool.Core.Formats.Mesh.XbxScene.NextGenSceneBinary;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
-/// <summary>Reads the original quad and common pivot of a Xenon Billboard_Fast draw.</summary>
+/// <summary>Reads the original quad and common pivot of a Xenon billboard draw.</summary>
 internal static class ProvingGroundXenBillboardDraw
 {
     private const int CornerCount = 4;
-    private const int CornerStride = 36;
+    private const int FastStride = 36;
+    private const int ScreenAlignedStride = 40;
 
-    internal static XbxMesh Read(byte[] data, int scene, int record, ref long previousEnd, CancellationToken token)
+    internal static XbxMesh Read(byte[] data, int scene, int record, ref long previousEnd, CancellationToken token,
+        bool screenAligned = false)
     {
         token.ThrowIfCancellationRequested();
         RequireRange(data, record, SMeshRecordSize, "Xenon billboard mesh record");
         var vertexHeader = (long)scene + ReadUInt32(data, record + 0x40);
         var indexHeader = (long)scene + ReadUInt32(data, record + 0x5C);
         var indexEnd = indexHeader + BlockHeaderSize + CornerCount * sizeof(ushort);
+        var stride = screenAligned ? ScreenAlignedStride : FastStride;
+        var mask = (ushort)(screenAligned ? 0x0A : 0x02);
         if (ReadUInt16(data, record + 0x18) != 0 || data[record + 0x1A] != 32 || data[record + 0x1B] != 28 ||
-            ReadUInt16(data, record + 0x1C) != 2 || data[record + 0x1E] != 0x10 || data[record + 0x1F] != 0x78 ||
+            ReadUInt16(data, record + 0x1C) != mask || data[record + 0x1E] != 0x10 || data[record + 0x1F] != 0x78 ||
             ReadUInt16(data, record + 0x24) != CornerCount || ReadUInt16(data, record + 0x26) != CornerCount ||
-            ReadUInt32(data, record + 0x4C) != CornerCount * CornerStride || data[record + 0x5A] != CornerStride ||
+            ReadUInt32(data, record + 0x4C) != CornerCount * stride || data[record + 0x5A] != stride ||
             ReadUInt32(data, record + 0x60) != uint.MaxValue || vertexHeader < 0 || vertexHeader < previousEnd ||
-            vertexHeader + BlockHeaderSize + CornerCount * CornerStride != indexHeader || indexEnd > data.Length)
+            vertexHeader + BlockHeaderSize + CornerCount * stride != indexHeader || indexEnd > data.Length)
         {
             throw new InvalidDataException("Invalid Xenon billboard declaration or inline buffer range.");
         }
 
-        CheckHeaders(data.AsSpan((int)vertexHeader, BlockHeaderSize), data.AsSpan((int)indexHeader, BlockHeaderSize));
+        CheckHeaders(data.AsSpan((int)vertexHeader, BlockHeaderSize), data.AsSpan((int)indexHeader, BlockHeaderSize), screenAligned);
         var indices = NextGenLaterRevision.ReadIndices(data, scene, record, CornerCount, CornerCount, null);
         if (indices.Length != 6 || indices.Distinct().Count() != CornerCount)
         {
             throw new InvalidDataException("Xenon billboard strip does not form two triangles across four corners.");
         }
 
-        var vertices = ReadCorners(data, (int)vertexHeader + BlockHeaderSize, out var pivot);
+        var start = (int)vertexHeader + BlockHeaderSize;
         var center = ReadVec3(data, record);
         var radius = ReadSingle(data, record + 0x0C);
+        Vector3 pivot;
+        Vector2[][] extras = [];
+        XbxVertex[] vertices;
+        if (screenAligned)
+        {
+            // POSITION1 occupies bytes 12–23. Keep the packed normal payload at +24
+            // and both original half2 coordinates, even though ScreenAligned does not light the normal.
+            (vertices, extras) = NextGenRigidGeometry.ReadVertices(data, start, CornerCount, stride, 24, 28, 32,
+                mask, 2, true, token);
+            pivot = ProvingGroundBellBillboardDraw.ReadPivot(data, start, stride, mask, vertices, indices, xen: true);
+            if (pivot != center || vertices.Any(static vertex => vertex.Color != Vector4.One || !IsFinite(vertex.TexCoord)) ||
+                extras is not [var secondary] || !Array.TrueForAll(secondary, IsFinite))
+            {
+                throw new InvalidDataException("Xbox 360 Bell billboard corners lack their original center, color or UV inputs.");
+            }
+        }
+        else
+        {
+            vertices = ReadCorners(data, start, out pivot);
+        }
         if (!NextGenLaterRevision.IsBoundingSphereCredible(vertices, center, radius))
         {
             throw new InvalidDataException("Xenon billboard corners fail their authored bounding sphere.");
@@ -60,12 +84,13 @@ internal static class ProvingGroundXenBillboardDraw
             Vertices = vertices,
             FaceIndices = indices,
             IsPreTriangulated = true,
-            P8XenUvDeclarations = 2,
+            ExtraTexCoords = extras,
+            P8XenUvDeclarations = mask,
             ProvingGroundBillboardPivot = pivot
         };
     }
 
-    private static void CheckHeaders(ReadOnlySpan<byte> vertex, ReadOnlySpan<byte> index)
+    private static void CheckHeaders(ReadOnlySpan<byte> vertex, ReadOnlySpan<byte> index, bool screenAligned)
     {
         Span<byte> declaration = stackalloc byte[BlockHeaderSize];
         declaration.Clear();
@@ -73,6 +98,11 @@ internal static class ProvingGroundXenBillboardDraw
         declaration[2] = 0x0A;
         declaration[3] = 0x05;
         declaration[17] = 1;
+        if (screenAligned)
+        {
+            declaration[4] = 0x05;
+            declaration[20] = 1;
+        }
         if (!vertex.SequenceEqual(declaration))
         {
             throw new InvalidDataException("Xenon billboard vertex allocation does not declare both positions.");
@@ -94,7 +124,7 @@ internal static class ProvingGroundXenBillboardDraw
         var vertices = new XbxVertex[CornerCount];
         for (var i = 0; i < vertices.Length; i++)
         {
-            var offset = start + i * CornerStride;
+            var offset = start + i * FastStride;
             var position = ReadVec3(data, offset);
             var uv = new Vector2(HalfToSingle(ReadUInt16(data, offset + 32)), HalfToSingle(ReadUInt16(data, offset + 34)));
             if (!IsFinite(position) || ReadVec3(data, offset + 12) != pivot || ReadUInt32(data, offset + 24) != 0x7FC00000 ||
@@ -119,4 +149,6 @@ internal static class ProvingGroundXenBillboardDraw
 
     private static bool IsFinite(Vector3 value) =>
         float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+
+    private static bool IsFinite(Vector2 value) => float.IsFinite(value.X) && float.IsFinite(value.Y);
 }

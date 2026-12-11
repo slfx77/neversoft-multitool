@@ -1,6 +1,7 @@
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Texture.NextGen;
+using Slfx77.Multitool.Core.Models;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
@@ -35,12 +36,16 @@ public sealed class XbxMaterial
 
     /// <summary>Original m_sampPass0Cube binding of a supported PS3 water material.</summary>
     internal Ps3Bc1Cubemap? Ps3WaterReflection { get; set; }
+    internal (SceneSampler Sampler, IReadOnlyList<SceneImageMipLevel>? LowerMips)? Ps3DiffuseSampling { get; set; }
+    internal IReadOnlyList<SceneImageMipLevel>? XenDiffuseLowerMips { get; set; }
+    internal IReadOnlyList<SceneImageMipLevel>? XenMaskLowerMips { get; set; }
 
     /// <summary>Original Xbox 360 shader inputs and state words for the source material version.</summary>
     public NextGenXenMaterialInfo? NextGenXen { get; init; }
 
     /// <summary>Original record, property bytes and technique sampler roles of a qualified Project 8 PS3 park.</summary>
     public P8Ps3ParkMaterialInfo? P8Ps3Park { get; init; }
+    internal bool P8Ps3DiffuseIsUniformWhite { get; set; }
     public int? ProvingGroundDiffuseUv { get; init; }
     public float ProvingGroundDiffuseTiling { get; init; } = 1f;
 

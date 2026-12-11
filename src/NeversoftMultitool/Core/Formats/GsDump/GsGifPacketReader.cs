@@ -386,11 +386,17 @@ internal sealed class GsGifPacketReader
             case 0x45:
                 _state.Regs.Dthe = value;
                 break;
+            case 0x46:
+                _state.Regs.ColorClamp = GsBits.Flag(value, 0);
+                break;
             case 0x47:
                 _state.Regs.Contexts[0].Test = value;
                 break;
             case 0x48:
                 _state.Regs.Contexts[1].Test = value;
+                break;
+            case 0x49:
+                _state.Regs.PixelAlphaBlend = GsBits.Flag(value, 0);
                 break;
             case 0x4A:
                 WriteFba(0, value);

@@ -32,7 +32,13 @@ internal static class MeshNativeRenderService
         PspRemixParkCatalog.Park? pspPark = null;
         string? retainedSkaterId = null;
         Thps3SkaterInstall? retainedInstallation = null;
-        if (options.LevelName is { } levelName && MeshRenderCommand.IsLevelCartridge(path))
+        if (options.NdsActionIndex.HasValue)
+        {
+            (selected, inputs) = NdsSkaterRenderInput.TryOpen(path, options.SkaterId!, cancellationToken)
+                ?? throw new InvalidDataException(CliHelp.Get("CLI.MeshSkater.MissingNdsRoster"));
+            source = selected.Source;
+        }
+        else if (options.LevelName is { } levelName && MeshRenderCommand.IsLevelCartridge(path))
         {
             (selected, inputs) = await CartridgeLevelRenderInput.OpenAsync(path, levelName, cancellationToken).ConfigureAwait(false);
             source = selected.Source;
@@ -87,7 +93,7 @@ internal static class MeshNativeRenderService
         }
         else if (options.SkaterId is { } dsId && options.EntryPath is null &&
                  MeshRenderCommand.IsNdsRosterInput(path, cancellationToken) &&
-                 TryOpenNdsSkater(path, dsId, cancellationToken) is { } dsSkater)
+                 NdsSkaterRenderInput.TryOpen(path, dsId, cancellationToken) is { } dsSkater)
         {
             (selected, inputs) = dsSkater;
             source = selected.Source;
@@ -169,6 +175,11 @@ internal static class MeshNativeRenderService
 #pragma warning restore CA2000
             cancellationToken.ThrowIfCancellationRequested();
             var nativeCamera = options.NativeCamera?.PrepareNativeLevel(pendingCapture.Document.SourceFormat);
+            if (nativeCamera is null && !options.ObjectReview && options.Azimuth is null && !options.ExplicitElevation &&
+                pendingCapture.OpeningParkCamera is { } openingPark)
+            {
+                nativeCamera = new MeshNativePngCapturePlanResult(options.Size, options.Size, openingPark);
+            }
             Directory.CreateDirectory(outputDirectory);
             var rendering = MeshNativePngRenderer.RenderOwnedAsync(pendingCapture, outputDirectory,
                 options.GetOutputStem(pendingCapture.Name), options.Size,
@@ -195,25 +206,6 @@ internal static class MeshNativeRenderService
         {
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
         }
-    }
-
-    private static (MeshFileEntry Row, MediaInputOwner Inputs)? TryOpenNdsSkater(string path, string id,
-        CancellationToken token)
-    {
-        return NdsCartridgeInputs.Run<(MeshFileEntry, MediaInputOwner)?>(inputs =>
-        {
-            if (NdsSkaterRoster.Open(path, inputs, token) is not { } roster)
-            {
-                return null;
-            }
-            var actor = roster.Select(id);
-            var row = NdsSkaterRows.Create(actor, Directory.Exists(path) ? path : null)
-                ?? throw new InvalidDataException(CliHelp.Format("CLI.Console.MeshRender.NdsMissingSelectionPose", actor.Id));
-            row.SourceLifetime = roster.Owner;
-            var retained = new MediaInputOwner(inputs.AsEnumerable().Reverse().ToArray());
-            inputs.Clear(); // Transfer the cartridge and folder to the native capture owner.
-            return (row, retained);
-        });
     }
 
     /// <summary>Uses the GUI's exact scanner, parser, adapters and material admission, without a compatibility encode.</summary>
@@ -322,7 +314,7 @@ internal static class MeshNativeRenderService
     {
         cancellationToken.ThrowIfCancellationRequested();
         var psxLevel = entry.IsPsx && entry.IsLevelContent;
-        if (options.IncludeCollisionOverlay && !psxLevel && !entry.IsP8Ps3Park)
+        if (options.IncludeCollisionOverlay && !psxLevel && !entry.IsConsoleHavokPark)
         {
             throw new NotSupportedException(MeshRenderCommand.CollisionOverlayRequiresSupportedLevel);
         }
@@ -337,8 +329,9 @@ internal static class MeshNativeRenderService
         {
             throw new NotSupportedException(CliHelp.Get("CLI.Console.MeshRender.NativeLevelSources"));
         }
-        var result = options.AnimationPath is not null
-            ? PrepareAnimation(entry, options, cancellationToken)
+        var result = options.NdsActionIndex is { } clip
+            ? NdsSkaterRenderInput.PrepareAction(entry, clip, cancellationToken)
+            : options.AnimationPath is not null ? PrepareAnimation(entry, options, cancellationToken)
             : MeshConverterTabFileConverter.PreparePreview(entry, preferNative: true,
                 includeLevelObjects: options.IncludeLevelObjects,
                 includeCollisionOverlay: options.IncludeCollisionOverlay && !psxLevel,
@@ -354,7 +347,7 @@ internal static class MeshNativeRenderService
         }
         else if (options.IncludeCollisionOverlay && !MeshNativePreviewPreparation.HasPreparedCollisionOverlay(result))
         {
-            throw new NotSupportedException(result.UnsupportedReason ?? MeshRenderCommand.CollisionOverlayRequiresPs3Park);
+            throw new NotSupportedException(result.UnsupportedReason ?? MeshRenderCommand.CollisionOverlayRequiresConsoleHavokPark);
         }
         return await CreateCaptureAsync(entry, result, acquireSourceLease, options, cancellationToken).ConfigureAwait(false);
     }
@@ -394,6 +387,10 @@ internal static class MeshNativeRenderService
         if (useGameplayIdle && !DffPs2SkinSceneAdapter.CanCaptureIdleThumbnail(scene))
             throw new NotSupportedException(CliHelp.Get("CLI.Console.MeshRender.MissingSkaterIdle"));
         var hasDffPose = useGameplayIdle || options.AnimationPath is not null;
+        if (options.NdsActionIndex.HasValue && !result.HasNdsSelectionAnimation)
+        {
+            throw new NotSupportedException(CliHelp.Get("CLI.Console.MeshRender.NdsActionUnavailable"));
+        }
         if (entry.NdsSkater is { } dsActor && options.AnimationTimeSeconds > 0 && !result.HasNdsSelectionAnimation)
             throw new NotSupportedException(CliHelp.Format("CLI.Console.MeshRender.NdsMissingSelectionPose", dsActor.Id));
         var hasRosterClip = result.HasRosterPose || result.HasNdsSelectionAnimation;
@@ -415,7 +412,9 @@ internal static class MeshNativeRenderService
             CameraLens.Perspective(MathF.PI / 3, 0.01f, 10),
             sourceCoordinates ? DdmNativeSceneAdapter.Background(scene) ?? Vector3.Zero : result.Backdrop ?? Vector3.Zero,
             new Vector3(-0.4f, 0.8f, -0.6f), 0.75f, new Vector3(0.2f));
-        double? duration = scene.Animations.Count == 1 ? scene.Animations[0].DurationSeconds : null;
+        double? duration = scene.Animations.Count == 1 ||
+            (scene.SourceFormat == XbxShopSkaterSceneAdapter.P8PspFormat && scene.Animations.Count == 2)
+            ? scene.Animations[0].DurationSeconds : null;
         var clipTime = hasDffPose ? options.ResolveDffPoseTime(duration)
             : hasRosterClip ? options.ResolveRosterPoseTime(duration) : 0;
         var state = new SceneCaptureState(scene.DefaultSceneIndex, options.Size, options.Size,

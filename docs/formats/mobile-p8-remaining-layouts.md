@@ -2,7 +2,7 @@
 
 The 21 packages outside the original 67-package scene family contain the same five-level traversal and object-record grammar, with fewer placement layers and different image indirection. A complete static census separates **four packed/direct-triangle packages**, **six packed/cached-slope packages**, and **eleven individual-image/cached-slope packages**. All twenty-one reduced layouts are implemented in `p8-scene`, using separate direct-triangle and cached-slope paths plus the source-proven image indirection for each class profile. Body-part poses remain a separate task.
 
-This note concerns original J2ME resources and static Java bytecode. No game classes were executed. The source is the imported `original.jar` in `Sample/Builds/Tony Hawk's Project 8 (J2ME - Variants)/Variants/<package SHA-256>/`. `p8_remaining_layout_census.py` reads the catalog, validates each resource archive and emits full package/class identities, every resource's bundle/absolute offset/length/hash, typed scene hashes, viewport constants, missing-image mechanisms and procedural-tile hashes. Reproduce it from the repository root:
+This note concerns original J2ME resources and static Java bytecode. No game classes were executed. The source is the imported `original.jar` in each Project 8 build's package. `p8_remaining_layout_census.py` reads the catalog, validates each resource archive and emits full package/class identities, every resource's bundle/absolute offset/length/hash, typed scene hashes, viewport constants, missing-image mechanisms and procedural-tile hashes. Reproduce it from the repository root:
 
 ```powershell
 python tools/research/mobile-later-j2me/p8_remaining_layout_census.py > output/mobile-p8-remaining-layout-census.json

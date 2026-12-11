@@ -102,8 +102,8 @@ def retain_p8_ps3_terrain_lighting(material, source, read_bytes, image_cache):
     tree.nodes.active = active
 
 
-def apply_p8_ps3_light(tree, texture, base_color, color_layer):
-    """Preserve the native viewer's additive inspection projection as an editable surface."""
+def apply_p8_ps3_light(tree, texture, base_color, color_layer, alpha_reference=None):
+    """Build editable additive light with the original alpha comparison when present."""
     def add(kind, label, x, y):
         node = tree.nodes.new(kind)
         node.label = label
@@ -131,16 +131,29 @@ def apply_p8_ps3_light(tree, texture, base_color, color_layer):
     strength.use_clamp = True
     strength.inputs[1].default_value = base_color[3]
     tree.links.new(alpha.outputs["Value"], strength.inputs[0])
-    emission = add("ShaderNodeEmission", "Source light", 640, 200)
-    tree.links.new(tint.outputs["Vector"], emission.inputs["Color"])
-    tree.links.new(strength.outputs["Value"], emission.inputs["Strength"])
+    light_strength = strength.outputs["Value"]
+    if alpha_reference is not None:
+        coverage = add("ShaderNodeMath", "Alpha > reference", 640, -100)
+        coverage.operation = "GREATER_THAN"
+        coverage.inputs[1].default_value = alpha_reference / 255.0
+        tree.links.new(light_strength, coverage.inputs[0])
 
-    backdrop = add("ShaderNodeBsdfTransparent", "Background transmission", 640, -100)
+        covered_strength = add("ShaderNodeMath", "Covered source alpha", 850, -100)
+        covered_strength.operation = "MULTIPLY"
+        tree.links.new(light_strength, covered_strength.inputs[0])
+        tree.links.new(coverage.outputs["Value"], covered_strength.inputs[1])
+        light_strength = covered_strength.outputs["Value"]
+
+    emission = add("ShaderNodeEmission", "Source light", 1060, 220)
+    tree.links.new(tint.outputs["Vector"], emission.inputs["Color"])
+    tree.links.new(light_strength, emission.inputs["Strength"])
+
+    backdrop = add("ShaderNodeBsdfTransparent", "Background transmission", 1060, -100)
     backdrop.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
-    composite = add("ShaderNodeAddShader", "Add source light", 850, 140)
+    composite = add("ShaderNodeAddShader", "Add source light", 1270, 140)
     tree.links.new(backdrop.outputs["BSDF"], composite.inputs[0])
     tree.links.new(emission.outputs["Emission"], composite.inputs[1])
-    output = add("ShaderNodeOutputMaterial", "Surface", 1060, 140)
+    output = add("ShaderNodeOutputMaterial", "Surface", 1480, 140)
     tree.links.new(composite.outputs["Shader"], output.inputs["Surface"])
 
 

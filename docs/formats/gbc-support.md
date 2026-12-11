@@ -8,11 +8,10 @@ establish completion of that target.
 
 ## Corpus
 
-The retired importer recorded five supplied ZIP paths as three distinct packages
-and three distinct ROMs; the recorded duplicate THPS2 and THPS3 paths were identical
-at ZIP and cartridge level. CorpusTool now declares each cartridge as an ordinary
-ROM build with its ZIP as media. Historical headers, hashes and source-path metadata
-are retained separately; no date is inferred from download timestamps.
+The five supplied ZIP paths were three distinct packages and three distinct ROMs: the duplicate
+THPS2 and THPS3 downloads are identical at both ZIP and cartridge level. Each build now holds
+its cartridge ROM, with the ZIP as the build's media; no date is inferred from download
+timestamps.
 
 | Build | Manufacturer | ROM bytes | ROM SHA-256 |
 | --- | --- | ---: | --- |
@@ -20,11 +19,12 @@ are retained separately; no date is inferred from download timestamps.
 | THPS2 | BTGE | 2,097,152 | `9b3505986288ff7f7648472e3caa555c044ec1f6b0e8f656f64811fd65b489a3` |
 | THPS3 | B3TE | 1,048,576 | `1320a14ccfcd0e36a578620ea943da13655f85ed2a99f31eb96bd43b7bde57ec` |
 
-Current layout and preserved importer history are documented in
-[GBC cartridge imports](gbc-corpus-import.md). Corpus regeneration belongs to
-CorpusTool; the retired importer's command, self-tests and dated validation reports
-do not qualify the current profile or its media. No corpus operation was run for
-this source-retirement checkpoint.
+How those trees were produced, and their layout, is recorded in
+[GBC cartridge imports](gbc-corpus-import.md); corpus generation now belongs to CorpusTool.
+`tools/research/gbc/validate_gbc_import.py` independently verifies, with the standard library
+alone, that each staged ROM is exactly its ZIP's single `.gbc` member, that the ZIP still passes
+its own CRCs, and that the cartridge header's logo, declared size and both checksums agree with
+the ROM. It reads the corpus and writes nothing into it.
 
 ## Implementation and remaining work
 
@@ -32,17 +32,93 @@ this source-retirement checkpoint.
 | --- | --- | --- |
 | Cartridge import | Actual five-path import verified; 32 importer self-checks pass | Additional regional/revision profiles when supplied |
 | Tile and palette primitives | Native 2-plane tiles, RGB555, both VRAM banks, signed tile numbering, per-cell flips/palette, 8x8/8x16 sprite cells; six focused tests pass | Integrate every game's source asset owners |
-| THPS1 bitmaps/tilemaps | 58 static descriptors (53 ROM rectangles, five null); 52 backgrounds from 103 source-selected contexts in `gbc-bitmaps` and Textures; 1,240,576 exported pixels match independent goldens | Resolve map 2's ownership and complete runtime comparisons |
+| THPS1 bitmaps/tilemaps | 58 static descriptors (53 ROM rectangles, five null); 52 static backgrounds plus three scrolling maps in `gbc-bitmaps` and Textures; all 2,027,008 background pixels match independent goldens | Resolve static map 2's ownership and complete runtime comparisons |
 | THPS2 bitmaps/tilemaps | 45 static descriptors (44 ROM rectangles, one null); 36 ordinary layers plus the scanline-palette title screen in `gbc-bitmaps` and Textures; all 835,840 exported pixels match independent source decoding | Eight unresolved maps and broader runtime comparison |
 | THPS3 bitmaps | Nine ordinary plus three high-color pictures exported by `gbc-bitmaps`; all 276,480 pixels and source streams independently verified and matched to native rendering | Remaining graphics routes; natural selector reachability for ordinary record6 and high-color record2 |
-| Sprites and animation | THPS1 386, THPS2 5,275 and THPS3 3,392 source-bound frames in immutable catalogs and `gbc-sprites`, with palettes, anchors, raw art, object templates and script metadata; THPS3's 717 clips are inventoried, with explicit clip-step CLI exports verified against original instructions | Complete actor/animation scheduling, placement and live composition; updated combined Texture route verification |
-| Levels/backgrounds/objects | `gbc-levels` and the Levels tab show all 21 source-owned initial backgrounds (five THPS1, seven THPS2, nine THPS3), with separate THPS3 diagnostics; CLI retains 36 conditional placements; native comparisons pass for every selector | Complete objects/scripts, dynamic map changes and live composition |
-| Collision | THPS3 maps and diagnostics, native query/classifier/column helper, bounded vertical search, six anchor families and original integer span-position math implemented; 30 direct-query, 24 vertical and ten optional span exports independently verified | Movement and object physics, dynamic maps; THPS1/2 collision |
-| Audio/music | THPS1/2 state sequencer matches1,066 native drains /2,929 APU writes plus10,920 source-derived steps; THPS3 bank3F event export matches1,636 writes over120 updates, and all eight packed waves match1,462 source blocks /33,674 writes | THPS3 bank3D sequences and queue/mode switching, complete sequence extents, interrupt/cycle timing and PCM parity |
-| Mesh and video applicability | Unresolved | Audit source routes; do not infer absence solely from the platform |
-| App and CLI integration | `gbc-bitmaps`, `gbc-sprites`, `gbc-sprite-animation`, `gbc-text`, `gbc-levels`, `gbc-collision`, `gbc-audio-events`, `gbc-audio-streams` and common THPS1/THPS2/THPS3 image listing, preview and PNG export | Remaining texture/archive/level/audio routing and exports |
+| Sprites and animation | THPS1 386, THPS2 5,275 and THPS3 3,392 frames in `gbc-sprites`; source-bound THPS1 effects and THPS2 menu/HUD/widgets supply 206 generic palette contexts and 76 additional app previews; THPS3's 717 clips have explicit step exports | Remaining generic artwork owners, complete actor/animation scheduling, placement and live composition |
+| Levels/backgrounds/objects | `gbc-levels` and the Levels tab show all 21 source-owned initial backgrounds (five THPS1, seven THPS2, nine THPS3), with separate THPS3 diagnostics; CLI retains 36 conditional placements; `gbc-map-copies` exports21 isolated THPS3 copy contexts | Complete objects/scripts, trigger/scheduler/redraw integration and live composition |
+| Collision | THPS3 maps, bounded visual/collision map copies, query/classifier/column helper, vertical search and span-position math with verified exports; THPS1 tile-class lookup, THPS2 grids, height profiles, counted segments and indexed path have verified Core queries and `gbc-terrain` asset exports | Semantic response, movement/object physics and scheduled map updates |
+| Audio/music | THPS1/2 sequencer matches1,066 native drains and10,920 source steps; THPS3 bank3F/bank3D drivers, eight packed waves, game queue/mode operations, startup cartridge effects and full timer services preserve explicit state, hardware reads and ordered writes | Interrupted-parent scheduling, interrupt/cycle timing and PCM parity |
+| Mesh and video applicability | Audited owned families are raster/OAM; high-color streams update palettes for fixed pictures | Whole-cartridge absence remains unproved; see the [source audit](../../tools/research/gbc/GBC-MESH-VIDEO-APPLICABILITY.md) for exact remaining consumers |
+| App and CLI integration | `gbc-bitmaps`, `gbc-sprites`, `gbc-generic-sprites`, `gbc-sprite-animation`, `gbc-sprite-oam`, `gbc-text`, `gbc-levels`, `gbc-map-copies`, `gbc-collision`, `gbc-terrain`, `gbc-audio-events`, `gbc-audio-program`, `gbc-audio-streams` and common image listing, preview and PNG export | Remaining texture/archive/level/audio routing and exports |
+
+In the current source, `gbc-levels`, `gbc-bitmaps`, `gbc-sprites`,
+`gbc-sprite-animation`, `gbc-map-copies`, and `gbc-programs` accept a loose
+cartridge or a ZIP containing exactly one `.gbc` member, including a member in
+a subdirectory. Each command applies its existing title and format checks to
+the cartridge. The ordinary `image` command exports verified GBC artwork from
+ZIP members under their source paths. In Levels, use **Select Archive** to open
+the ZIP and browse the original cartridge's maps. Textures can list its artwork,
+and Scripts can list THPS1 object programs and THPS2 short frame programs.
+These ZIP routes still need desktop verification.
+
+The Texture tab source lets you select the THPS3 cartridge and manually
+step through clips `0x4160`, `0x408C`, and `0x7004`. Each preview contains
+120 explicit sprite updates with the original raw counter increment of 256.
+The preview and CLI share the fixed source-origin canvas. Save exports the
+selected step as a PNG. The focused Windows and Ubuntu tests checked the
+three clip selectors and the pixels in a saved step. Desktop verification
+is pending.
+
+## THPS1 and THPS2 script/artwork state
+
+THPS1's `GbcThps1SpriteBridge` connects one explicitly addressed source object
+to its artwork service. It validates shared-state aliases, preserves pending
+packet ownership, and reproduces ROM-bank and palette scratch effects even
+when a script stalls. All 1,962 original script-call expectations pass, along
+with artwork/palette synchronization, restore and transaction checks.
+
+THPS2's artwork service can advance its fixed skater script while retaining
+decoder buffers and queued/prepared transfer ownership. Its new VRAM
+materializer applies only submitted transfers, and `RenderFrameFromVram`
+renders an explicit authored body template with those bytes and supplied OBJ
+palettes. A queued geometry change can therefore retain the older submitted
+artwork. All 5,275 existing rasters and 33 mixed-art/template cases match their
+independent references. The combined bridge/artwork suite passes all 18 facts.
+
+THPS2's eight short frame programs also have a separate source catalog and
+sequencer, verified against 3,072 original-code cases and 480 captured calls.
+Their artwork-service bridge preserves prepared uploads and keeps general-script
+and frame-program histories separate. The earlier two "physics script" command
+labels now correctly identify frame-program selection.
+
+THPS1 and THPS2 now assemble placed objects into shadow OAM from explicit native
+state, with ordered writes and piece-source ownership. A shared sprite-plane
+renderer uses supplied OAM, both physical VRAM banks and OBJ palettes, including
+flips, priority and the ten-sprite scanline limit. All 43 focused OAM/frame-program
+and THPS2 regression facts pass. The `gbc-sprite-oam` command exposes one
+explicit assembly call and renders its resulting shadow OAM. Optional hardware
+OAM is retained and rendered separately. Supply mapped WRAM, scratch HRAM,
+physical VRAM, OBJ palettes and the selected WRAM bank explicitly:
+
+```powershell
+NeversoftMultitool gbc-sprite-oam game.gbc --wram wram8192.bin --hram scratch5.bin --vram vram16384.bin --palette obj64.bin --wram-bank 1 -o TestOutput/oam
+```
+
+Five actual exports independently match all state bytes, ordered writes,
+source files and eight PNGs (184,320 pixels). They preserve THPS1's unusual
+C027 return with SP minus two, and the captured THPS2 shadow/hardware
+difference. All five CLI facts passed in a clean 25-fact integration run.
+Report: `TestOutput/gbc-integration/oam-cli-production-01/verification.json`.
+
+These are explicit operations. Full actor scheduling, display
+synchronization, background priority and timed playback remain open. Details:
+[THPS1 bridge](../../tools/research/gbc/THPS1-SPRITE-BRIDGE.md) and
+[THPS2 state and VRAM](../../tools/research/gbc/THPS2-SCRIPT-ART-BRIDGE.md),
+[THPS2 frame programs](../../tools/research/gbc/THPS2-FRAME-PROGRAMS.md),
+[THPS1 OAM](../../tools/research/gbc/THPS1-OAM-RUNTIME.md), and
+[THPS2 OAM](../../tools/research/gbc/THPS2-OAM.md).
 
 ## THPS3 sprite clips and text
+
+Use `gbc-sprites` with `--character 0..14` and `--menu-level 0..8` to
+select the retail player palette for sprite group 0 or 1. Both options
+require an explicit `--context`. Add `--frame` to select a single PNG.
+The PNG path and manifest record the character and menu level.
+
+```powershell
+NeversoftMultitool gbc-sprites path/to/game.gbc --context 1 --frame 0 --character 7 --menu-level 3 -o TestOutput/gbc-player-palette
+```
 
 ```powershell
 NeversoftMultitool gbc-sprite-animation path/to/game.gbc --clip 0x4160 --context 0 --rate 256 --steps 120 -o TestOutput/gbc-animation
@@ -94,6 +170,27 @@ The catalog covers 88 selectors and 872 distinct commands. The selected
 program shows its structural control sequence. Gameplay timing, actor
 selection and physics still need their original runtime contexts.
 
+## THPS2 short frame programs
+
+In **Scripts**, open the retail Tony Hawk's Pro Skater 2 cartridge or select
+its entry in a ZIP. Select a program to inspect its original records.
+**Export** writes all eight programs in cartridge order to a text file.
+
+`gbc-programs` also lists the eight short frame programs in the retail
+Tony Hawk's Pro Skater 2 cartridge. Pass the loose ROM or a ZIP containing
+one cartridge. Use `--program 0` through `--program 7` for a single selector.
+
+```powershell
+NeversoftMultitool gbc-programs path/to/thps2.gbc
+NeversoftMultitool gbc-programs path/to/thps2.zip --program 7
+```
+
+The listing shows each record's bank and address, raw bytes, duration and
+value. It labels `FE` as a one-byte loop terminator and displays the ignored
+lookahead separately. The original selector 7 starts at bank 4 address
+`4035`. The browser and CLI both read the cartridge records without
+executing them. The live Windows Scripts view still needs qualification.
+
 ## Runtime evidence
 
 The vendored BizHawk 2.6.3 / Gambatte installation runs in private copied
@@ -128,19 +225,38 @@ the difference between raw palette RAM and converted PPU colors.
 
 ## Bitmap export
 
+Use `NeversoftMultitool image path/to/game.gbc -o images` to export the Images
+tab's catalog from a supported THPS1, THPS2 or THPS3 cartridge. The output under
+`images/<cartridge filename>-images/<title>/` includes decoded backgrounds,
+isolated sprite frames at their default appearance and font atlases where
+available. Use `gbc-bitmaps` to retain the original bitmap records and raw data.
+
 ```powershell
 NeversoftMultitool gbc-bitmaps path/to/game.gbc --output TestOutput/gbc-bitmaps
 ```
 
-The supported THPS1 cartridge exports 52 PNGs and all 58 map descriptors,
+The supported THPS1 cartridge exports 55 PNGs and all 58 static map descriptors,
 including map 2, whose image owner remains unresolved. The CLI preserves 53 raw
 maps, expanded tile/attribute arrays, metatile dictionary prefixes, 133 transfer
-files, palettes and all 103 selector contexts (508 files total). Dictionary
+files, palettes and all 103 static selector contexts. Dictionary
 prefixes end at the highest referenced record; they do not claim the extent of
 unused trailing data. Alternative contexts are coalesced only after proving
 identical palettes and referenced tile contents. Exact source evidence and all
-1,240,576 exported pixels pass `validate_thps1_bitmaps.py`; report:
-`TestOutput/gbc-integration/thps1-bitmap-verification.json`.
+1,240,576 static pixels pass `validate_thps1_bitmaps.py`.
+
+Three additional 512×512 scrolling backgrounds, selected by native map IDs
+6, 7 and 8, add 786,432 pixels. Their export preserves both tile planes,
+raw/effective palettes, physical VRAM, 82 source owners and 42 selector-evidence
+bindings. The actual CLI export matches all **608 files**; report:
+`TestOutput/gbc-thps1-bitmaps-actual-scrolling-01/verification.json`.
+Original-instruction execution checks every tile and attribute. Eighteen
+retained natural map-6 frames provide 348,160 additional pixel comparisons;
+maps 7 and 8 have no retained native frames. See
+[THPS1 extra scrolling maps](../../tools/research/gbc/THPS1-EXTRA-SCROLLING.md).
+The [static map-2 audit](../../tools/research/gbc/THPS1-MAP2-OWNER-AUDIT.md)
+accounts for all explicit script-start and static-loader call sites examined;
+none supplies its graphics/palette owner. Unclassified indirect producers
+remain a boundary, so this is not a cartridge-wide unused-data conclusion.
 
 The supported THPS3 cartridge exports 12 PNGs and a JSON manifest with ROM,
 descriptor, stream and palette offsets/hashes, plus exact source descriptors,
@@ -171,6 +287,13 @@ the native override to 04. Maps 1,3,4,5,6,9,14,20 remain raw-only. The independe
 `validate_thps2_bitmaps.py` regenerates its reference from ROM and verifies every
 artifact and all **835,840 pixels**; report:
 `TestOutput/gbc-integration/thps2-bitmap-verification.json`.
+
+The [remaining-map audit](../../tools/research/gbc/THPS2-STATIC-OWNER-AUDIT.md)
+accounts for 32 explicit script-start sites and 35 roots. Maps 3/4 have a
+separate animation controller, but the main state handler returns before its
+starter. Its hypothetical frame addresses overlap independently owned sprite
+and terrain data; it supplies no valid new animation assets. All eight maps
+retain their raw source data without an inferred artwork/palette binding.
 
 The extra title image uses 132 native half-palette updates across its 144
 scanlines. Its export retains the tilemap, attributes, row offsets, full palette
@@ -267,24 +390,112 @@ The current six-group default export independently matches 17,318 files and
 palettes. All 17,317 artifact hashes match; cartridge and CLI identities stayed
 unchanged. Report:
 `TestOutput/gbc-thps3-sprites/production-runs/balance-default-01-verification.json`.
-The selected balance-frame export is being checked separately.
+The selected context-5/frame-1 export also matches all 13,927 files,
+55,496,145 bytes and its one 384-pixel PNG, while retaining the complete
+source inventory. Its report is `balance-frame1-01-verification.json` beside
+the default report. Both original input hashes stayed unchanged.
 
 The compiled image catalog appends group 5's three balance frames and
 eight font atlases to the THPS3 Texture list. The source-derived reference has
-3,412 THPS3 entries and 9,162 entries across all three titles: 101 backgrounds,
-9,053 sprite frames and eight font atlases. Existing bitmap and sprite indices
+3,412 THPS3 entries and 9,241 entries across all three titles: 104 backgrounds,
+9,129 sprite previews and eight font atlases. Existing bitmap and sprite indices
 remain stable. Balance metadata retains the single native `0E2A` compressed
 upload, complete 160-byte output and three decoded slices; the original frame
 art pointers remain zero. Font rows identify their sheet/style and have no
-object anchor. Dynamic text is excluded from the image list. These additions
-passed the coordinated builds and are pending actual Windows route verification; the completed
-9,151-image baseline is preserved under
+object anchor. Dynamic text is excluded from the image list.
+
+`gbc-generic-sprites` exports four THPS1 group-0 effect frames and 202 THPS2
+contexts. The latter retain five fixed-palette menu icons and five HUD templates
+across 13 characters and three clothing choices, then append two kind-1 widgets
+at contexts 200 and 201. Every export preserves the title's original source
+ranges, palette ownership, tile uploads, normalized OAM and source group/kind.
+The THPS1 default contains 70 files and the THPS2 default 934 files.
+
+Twelve actual exports and six rejection checks passed: 216 contexts, 2,088 files
+and 52,904 independently decoded pixels. All 800 artifact files and prior
+metadata fields from the earlier 200 THPS2 contexts remain byte-for-byte
+identical. The 40 focused checks pass cumulatively; three initially stopped
+on a stale policy-text assertion and passed after that assertion was corrected.
+See [multi-title generic exports](../../tools/research/gbc/GENERIC-SPRITES-MULTITITLE-EXPORT.md)
+and `TestOutput/gbc-generic-multititle-cli-01/verification.json`.
+
+The app appends70 default-appearance previews at THPS2 indices5312..5381,
+preserving all earlier entries. Thirteen empty HUD previews retain zero source
+geometry and null anchors, with an explicitly artificial transparent1×1 image.
+All19 focused checks passed, including all three titles' image metadata and
+pixels. The compiled Windows direct-file, folder and archive routes each
+verified5382 images,5332 sprite anchors and13 empty previews: **16,146 PNGs /
+18,766,887 pixels** in total, with original inputs unchanged. See
+[Texture route evidence](../../tools/research/gbc/THPS2-GENERIC-TEXTURE-ROUTES.md)
+and `TestOutput/gbc-integration/windows-image-runs/thps2-generic-01.json`.
+Controller visibility, native game positions and framebuffer timing remain
+separate from these source-owned asset previews.
+
+Six more previews occupy THPS1 indices 441..444 and THPS2 indices
+5382..5383. All prior image fields remain exact; the current totals
+are 445 THPS1 images and 5,384 THPS2 images. The THPS1 Windows direct-file,
+folder and archive routes pass all 1,335 PNGs / 7,056,000 pixels; THPS2's
+corresponding routes pass 16,152 PNGs / 18,768,039 pixels. All original inputs
+remain unchanged. Source previews do
+not establish live visibility or scheduling; only THPS1 effect frame 8 has
+retained gameplay observations. See [expanded Texture routes](../../tools/research/gbc/GENERIC-SPRITES-TEXTURE-EXPANSION.md).
+
+THPS1's three additional scrolling maps append at Texture indices 438..440,
+preserving all 438 earlier entries. The updated Windows direct-file, folder
+and archive routes each list, preview and export all 441 images. Independent
+checks match **1,323 PNGs / 7,052,160 pixels** and every sprite anchor, with all
+inputs unchanged. Reports are in
+`TestOutput/gbc-integration/windows-thps1-scrolling-02`; the exact run is
+`windows-image-runs/thps1-scrolling-02.json`. The Windows build and the focused
+22-case Core/CLI test run passed without warnings, failures or skips.
+
+The actual compiled Windows direct-cartridge, folder and archive routes each
+list, preview and export all 3,412 THPS3 images. Independent decoding matches
+all 10,236 PNGs and 8,759,568 pixels. Each route checks every sprite anchor,
+23 facade fields and 14 child-row fields per image, including font metadata.
+Cache, cancellation, changed-source and archive-rejection checks pass, and all
+input hashes remain unchanged. Reports are `ui-route-verification.json` and
+`png-verification.json` in
+`TestOutput/gbc-integration/windows-thps3-images-02`; the exact run is retained
+in `windows-image-runs/thps3-images-02.json`. These checks invoke compiled
+operations without visible GUI automation. The completed 9,151-image baseline
+is preserved under
 `TestOutput/gbc-integration/reference-baseline-9151`.
 
 ## Initial level export
 
 ```powershell
 NeversoftMultitool gbc-levels path/to/game.gbc --output TestOutput/gbc-levels
+```
+
+Use `--level N` to write just the selected initial background as
+`level_NN.png`. Level indices are zero-based. For THPS3, `--map-copy C`
+chooses a context belonging to that level. `--collision-diagnostic` selects
+the terrain diagnostic where available.
+
+```powershell
+NeversoftMultitool gbc-levels game.gbc --level 2 --map-copy 20 --output exports
+NeversoftMultitool gbc-levels game.gbc --level 2 --map-copy 20 --collision-diagnostic --output exports
+```
+
+These two THPS3 exports write `level_02_copy_20.png` and
+`level_02_copy_20_collision-diagnostic.png` from the same isolated map state
+available in Levels.
+
+THPS2 levels 1, 3, and 5 offer a 512 × 32 **Collision diagnostic** in Levels.
+Each pixel encodes one original terrain word for an 8 × 8 cell in native
+lookup coordinates, ordered from X=0 and Y=0. Recover the low byte as
+`(R - 38) * 87` and the high byte as `(G - 42) * 189`, both modulo 256.
+The diagnostic uses its own coordinate frame and the colors identify raw
+values. For levels 0, 2, 4, and 6, the same layer shows a height profile. Each
+column is one native X in the owned prefix, with a single opaque pixel at the
+row given by its original unsigned height word. The PNG starts at row zero and
+ends at the largest stored value. The profile uses its own coordinates, with
+the original words, segment records, and path available through `gbc-terrain`.
+
+```powershell
+NeversoftMultitool gbc-levels thps2.gbc --level 1 --collision-diagnostic --output exports
+NeversoftMultitool gbc-levels thps2.gbc --level 0 --collision-diagnostic --output exports
 ```
 
 The supported THPS1 and THPS2 cartridges export five and seven scrolling
@@ -323,12 +534,26 @@ across the 18 exported images. The passing report is
 and post-draw evidence are recorded separately in
 `TestOutput/gbc-thps3/levels/native-verification.json`.
 
-The compiled Windows Levels operations pass direct-cartridge, folder and
-synthetic-archive discovery for all three games. All 21 rows open as 2D sources;
-THPS1/2 provide artwork, and THPS3 also provides a separately labeled collision
-diagnostic. The rows declare no mesh counts and disable 3D viewing/geometry
-exports. PNG export uses native resolution and protects the cartridge or
-enclosing archive and adjacent inputs.
+`gbc-map-copies` separately exports20 authored single-copy contexts and the
+complete53-step level2 sequence. Its default380-file output includes42 previews,
+initial/resulting visual and collision maps, complete WRAM projections, ordered
+map reads/writes and bank selections, returned registers, and190 original source
+ranges with task/trigger/artwork ownership. Optional `--context 0..20` selects
+one context. Initial state is an explicit map projection with unrelated bytes
+zeroed; trigger satisfaction, scheduling, redraw/camera service and live
+composition remain outside this export.
+
+All copy and rendering checks passed in the52-case map/timer integration run.
+Actual default and selected0/20 exports match127 unchanged original copy calls,
+1,010,900 instructions and46 PNGs (**86,335,488 pixels**). The26 protected
+cartridge, binary/dependency and verification inputs remained unchanged. See
+[map-copy export evidence](../../tools/research/gbc/THPS3-MAP-COPY-EXPORT.md) and
+`TestOutput/gbc-map-copies-cli-01/verification.json`.
+
+The earlier Windows Levels route check passed direct-cartridge, folder and
+synthetic-archive discovery for all three games. It verified artwork for all 21
+2D rows and the THPS3 collision diagnostic. PNG export used native resolution
+and protected the cartridge or enclosing archive and adjacent inputs.
 
 Across the three discovery routes, all **90 actual PNGs / 204,853,248 pixels**
 match independent source references. Reports are `ui-level-route-verification.json`
@@ -358,6 +583,49 @@ This writes `level_02_tiles_01.png`. These are individual visual states of the
 initial map. The original task timing and tile changes during play remain open.
 
 ## Collision queries
+
+THPS1's terrain Core retains all five 512-word classification tables and
+reproduces the original current-ring and authored-world lookup paths. All
+7,519 original-code cases pass; retained level snapshots supply inputs but
+do not constitute observed terrain-helper calls. THPS2's three group-0 grids
+retain all 49,152 words and the native reversed-row/low-byte wrapping rule.
+All 49,536 source queries and 720 captured calls match, with the latter from
+an explicitly logged stage-selector intervention. The nine new terrain facts
+passed in the clean 25-fact integration run. See
+[THPS1 terrain](../../tools/research/gbc/THPS1-COLLISION.md) and
+[THPS2 grids](../../tools/research/gbc/THPS2-TERRAIN-GRID.md).
+
+`gbc-terrain` exports all five THPS1 class/map owners and all seven THPS2
+grid/profile owners, or one global level with `--level`. Source files retain
+the original selector chains, raw word order and separate boundary evidence.
+THPS2's height profiles contain 13,008 words; following counted records bound
+them, independently of camera limits. The height Core preserves native
+bit-15 aliases only when the computed read remains inside the owned prefix.
+Its four facts cover every word and 52 original edge/wrapper cases.
+
+```powershell
+NeversoftMultitool gbc-terrain path/to/thps1.gbc -o TestOutput/thps1-terrain
+NeversoftMultitool gbc-terrain path/to/thps2.gbc --level 2 -o TestOutput/thps2-terrain-stage2
+```
+
+The default catalogs contain 64,720 unique word values across both games.
+THPS2 additionally retains 100 segment-list bindings, 92 unique counted lists,
+258 pair/triple records and the separately bounded 543-record path. Explicit
+Core queries preserve first-match order, wrapped arithmetic and eight shared
+list aliases. All 5,435 original-instruction cases pass; no native segment
+helper boundary has been observed. Selecting a grid stage excludes segment
+metadata, and the path is included only for global stage 4 or a full export.
+
+Six actual full/selected exports independently match **2,561 files /
+3,579,418 bytes**, including 87,496 grid/profile values, 150 segment bindings,
+377 counted records and 1,086 path records across overlapping selected exports.
+Original ROM, CLI and reference hashes/mtime remained unchanged. All eight
+terrain CLI cases and four segment Core facts passed in the latest integration
+run. The actual report is
+`TestOutput/gbc-integration/terrain-cli-segments-01/verification.json`. See
+[terrain export](../../tools/research/gbc/THPS12-TERRAIN-EXPORT.md) and
+[height-profile ownership](../../tools/research/gbc/THPS2-HEIGHT-PROFILES.md),
+plus [counted records and path](../../tools/research/gbc/THPS2-SEGMENTS.md).
 
 ```powershell
 NeversoftMultitool gbc-collision path/to/thps3.gbc --level 1 --x 128 --y 128 --output TestOutput/collision.json
@@ -465,7 +733,78 @@ from exclusive asset extents.
 The actual music1/effect2/120-update export independently matches all five files
 and483,348 bytes:123 original calls,1,636 register writes and50,140 instructions.
 Report: `TestOutput/gbc-integration/thps3-audio-events-01-source-validation.json`.
-Bank3D sequences, queue/mode switching, interrupts and APU/PCM output remain open.
+Bank3D now has a separate Core sequencer for primary0..31, secondary0..7/31,
+timer initialization and explicit updates, with all111 native bytes and current
+NR51/IE supplied by the caller. Results preserve ordered hardware writes,
+DI/EI actions and stream priority decisions. A checked bridge merges explicitly
+serviced eight-byte wave state while preserving the other103 bytes and
+rejecting stale borrowed snapshots. It supplies no cold default or implicit
+clock; the command above continues to use bank3F.
+
+The bank3D implementation matches4,093 retained original-code calls,493 source
+edge cases and246 complete native sequence pairs. Its stream bridge matches
+1,010 uninterrupted native timer pairs;14 interrupted timer parents remain
+explicit exclusions with nested observations preserved. All26 focused bank3D,
+bank3F and audio catalog/wave facts passed without skips in5.256s after a clean
+build. See [bank3D evidence](../../tools/research/gbc/THPS3-SEQUENCES-3D.md).
+Additional bank3D research closes 51 primary channel graphs, the secondary
+graph and 98 parameter graphs. All648 source graph boundaries match the
+independent full-state model; these cases have not yet joined the portable
+C# golden. The separate [wrapper evidence](../../tools/research/gbc/THPS3-AUDIO-WRAPPER.md)
+checks2,522 source cases and737 native wrapper scopes, including the bank3F
+to bank3D handoff. The Restore-based `GbcThps3AudioProgram` now implements
+logical selectors, queue operations and both driver profiles; all nine focused
+facts passed after a build with zero warnings/errors. The additional startup
+path now emits the cartridge-control write at bank3D:4541 separately from
+register writes, sharing their ordinals and cumulative bounds. Its `DEC [0000]`
+reads immutable ROM byte E1 and emits E0 without modifying ROM. The native
+callback observes the write address; E0 is derived from the original instruction
+and read byte because that callback supplies no value.
+
+Startup scopes preserve captured entry hardware separately from hardware read
+inputs. Two scopes enter with IF=E1 but observe E0 at the actual read; callers
+supply E0 explicitly for source-state/write parity. This does not model the
+intervening interrupt. All five startup facts and seven audio CLI cases pass
+after a clean build. Interrupt timing and APU/PCM output remain open.
+
+The separate `gbc-audio-program` command exposes that restored-state wrapper.
+Its operation JSON supplies NR51, interrupt-enable and interrupt-flags bytes
+for every explicit request, queue drain or driver change. It exports eleven
+artifacts with full state, source tables, nested driver calls, ordered writes
+and untimed interrupt actions; it does not supply a cold state or playback clock.
+
+```powershell
+NeversoftMultitool gbc-audio-program path/to/thps3.gbc --state state154.bin --mapped-bank 0x3D --operations operations.json -o TestOutput/audio-program
+```
+
+Four earlier startup exports independently match 150 explicit operations,
+1,687 bus writes and 47,149 original instructions, including all ten DI/EI
+actions. They cover startup reverse switching, a continuous startup/stream
+program and both prior warmed-driver inputs. The new exports retain three
+cartridge-control effects in their separate collections. Invalid pointer0001,
+ordinal overflow, late dispatch, cumulative write-limit and source-alias cases
+publish no partial output. Report:
+`TestOutput/gbc-audio-startup-cli-01/actual-cli-validation.json`.
+The earlier pre-startup report remains under `gbc-audio-program-cli-01`.
+The [wrapper documentation](../../tools/research/gbc/THPS3-AUDIO-WRAPPER.md)
+contains the operation schema and source/native evidence distinctions.
+
+The wrapper now also supports an explicit `timer` operation. Callers provide
+the literal FF8B bank shadow and every STAT read, separately from the restored
+program's actual bank mapping. The operation preserves all27/28 bus writes,
+including mapper effects, and consumes both polling loops exactly. Disabled
+and exhausted paths preserve fields the original routine does not read.
+Interrupt enable actions and the boundary before RETI remain untimed.
+
+The full timer API matches1,413 uninterrupted captured scopes,13,178 writes
+and21,216 STAT reads, with additional source cases for distinct bank mappings
+and rejected inputs. The retained native bank field observes FF8B; treating it
+as actual entry mapping is declared explicitly. Actual CLI validation passes
+ten exports and seven rejections:159 operations,1832 bus writes,48,417 original
+instructions,16 DI/EI actions and322 exact STAT reads. All52 focused map/timer
+integration checks pass. See [timer evidence](../../tools/research/gbc/THPS3-AUDIO-TIMER.md)
+and `TestOutput/gbc-audio-timer-cli-01/actual-cli-validation.json`. A playback
+clock, interrupt scheduling and APU/PCM generation remain open.
 
 ## THPS3 packed wave resources
 
@@ -480,6 +819,21 @@ Each trace records its explicit initial state, priority request gate, NR51 value
 interrupted ROM bank and streaming-mode input. These artifacts do not establish
 sample timing or produce PCM.
 
+Add `--audition-wav` to also save `wave-memory-audition.wav` for each selected
+resource. The mono WAV contains every stored 4-bit value, high nibble first,
+at the nominal 8,192 samples per second. It maps each value `n` to
+`n × 4369 − 32768` and keeps the final block, even when its values are zero or
+all ones. The audition duration follows the stored sample count. Actual game
+playback depends on retriggering, interrupt timing, routing, and DAC behavior.
+The focused command check compared all 46,784 exported PCM samples with the
+original ROM descriptors and bytes.
+
+`audio "<THPS3 cartridge>.gbc" --entry 6 -o "<directory>"` saves the selected
+wave by itself. Omit `--entry` to export all eight. The command also accepts a
+ZIP containing exactly one GBC cartridge. In the Audio tab, expand the
+cartridge to preview the eight waves individually. Convert the cartridge to
+export a folder of WAVs. The desktop browsing and playback checks are pending.
+
 All **47 actual files / 8,809,542 bytes** pass independent validation against
 the ROM and original request/timer instructions: **1,462 blocks / 33,674 ordered
 APU writes / 176,165 instructions**, including all source, state and executing
@@ -487,8 +841,9 @@ bank/address metadata. A separate BizHawk capture matches one complete
 253-block stream and 5,825 writes. See
 [THPS3 audio evidence](../../tools/research/gbc/THPS3-AUDIO.md) and
 `TestOutput/gbc-integration/thps3-audio-streams-sequence-policy-native-validation.json`.
-Bank3D sequence translation, queue/mode switching, interrupt timing, APU behavior
-and PCM export remain open; the bank3F event export is described above.
+Bank3D sequence and queue/mode operations are available in Core as described
+above. Startup cartridge control, interrupt timing, APU behavior and runtime PCM remain open. The
+bank3F event export is described above.
 
 Hardware references: [tile data](https://github.com/gbdev/pandocs/blob/master/src/Tile_Data.md),
 [tilemaps](https://github.com/gbdev/pandocs/blob/master/src/Tile_Maps.md),

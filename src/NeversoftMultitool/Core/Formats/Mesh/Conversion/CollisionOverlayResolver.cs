@@ -64,9 +64,9 @@ internal static partial class CollisionOverlayResolver
             return HasSupportedNdsLevelCompanion(source, cancellationToken);
         }
 
-        if (sourceKind == ModelSourceKind.XbxScene && P8Ps3HavokLevelCollision.IsCandidate(source))
+        if (sourceKind == ModelSourceKind.XbxScene && ConsoleHavokLevelCollision.IsCandidate(source))
         {
-            return P8Ps3HavokLevelCollision.HasSupportedCompanion(source, cancellationToken);
+            return ConsoleHavokLevelCollision.HasSupportedCompanion(source, cancellationToken);
         }
 
         if (IsProject8PspWorldzoneCandidate(source, sceneFileName, sourceKind))
@@ -179,9 +179,9 @@ internal static partial class CollisionOverlayResolver
             return TryPopulateNdsLevel(document, source, cancellationToken);
         }
 
-        if (document.NativeSource is XbxSceneNativeSource { IsP8Ps3Park: true })
+        if (document.NativeSource is XbxSceneNativeSource { IsConsoleHavokPark: true })
         {
-            return P8Ps3HavokLevelCollision.TryPopulate(document, source, xbxCoordinateScale, cancellationToken);
+            return ConsoleHavokLevelCollision.TryPopulate(document, source, xbxCoordinateScale, cancellationToken);
         }
 
         if (IsProject8PspWorldzoneCandidate(source, sceneFileName, sourceKind))

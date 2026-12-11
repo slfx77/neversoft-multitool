@@ -11,7 +11,8 @@ internal static class DhjLevelRows
 {
     internal const string Format = "Downhill Jam J2ME";
 
-    internal static IReadOnlyList<MeshFileEntry> Read(string input, string? folder, CancellationToken token)
+    internal static IReadOnlyList<MeshFileEntry> Read(string input, string? folder, CancellationToken token,
+        bool includeRiders = false)
     {
         using var catalog = TryScan(input, token);
         if (catalog is null)
@@ -41,6 +42,25 @@ internal static class DhjLevelRows
                 MeshCount = 0,
                 IsChecked = false
             });
+        }
+        if (includeRiders)
+        {
+            IReadOnlyList<DhjHandsetRider> riders;
+            try
+            {
+                riders = catalog.Riders;
+            }
+            catch (Exception failure) when (failure is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                // The independent track data remains useful in a package with a missing rider bank.
+                token.ThrowIfCancellationRequested();
+                return rows;
+            }
+            foreach (var rider in riders)
+            {
+                token.ThrowIfCancellationRequested();
+                rows.Add(DhjHandsetRiderRows.Create(catalog, rider, fullInput, folder));
+            }
         }
         return rows;
     }

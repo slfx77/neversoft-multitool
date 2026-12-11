@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: 0BSD
+using System.Numerics;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Texture.NextGen;
+using Slfx77.Multitool.Core.Presentation;
 using SceneMaskEdge = Slfx77.Multitool.Core.Models.SceneMaskEdge;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
@@ -8,6 +11,96 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 public sealed class P8Ps3ParkImportTests(TestPaths paths)
 {
     private static readonly string[] CutoutMaterialNames = ["mat_E2962A3B", "mat_F8EF7FE6"];
+
+    [CorpusFact]
+    public void TrainingUsesOriginalStartupVisibilityAndRetainsItsDiffuseInputs()
+    {
+        const string build = "Tony Hawk's Project 8 (2006-10-6, PS3 - Final)";
+        var package = paths.FindSampleFile(build, "z_training.pak.ps3");
+        Assert.SkipWhen(package is null, "Retail Project 8 PS3 Training package is unavailable.");
+        Assert.SkipWhen(paths.FindSampleFile(build, "qb.pak.ps3") is null, "Retail Project 8 PS3 game scripts are unavailable.");
+        var token = TestContext.Current.CancellationToken;
+        using var park = P8Ps3ParkSource.TryOpen(package!, token);
+        Assert.NotNull(park);
+        var parser = new MeshModelParser();
+        ModelDocument ReadTraining(IReadOnlyDictionary<string, bool>? visibilityOverrides) => parser.Parse(new MeshImportRequest
+        {
+            Source = park.Main,
+            FileName = park.Main.EntryName,
+            OutputStem = "z_training",
+            SourceKind = ModelSourceKind.XbxScene,
+            VisibilityOverrides = visibilityOverrides,
+            CancellationToken = token
+        });
+        var document = ReadTraining(null);
+        var source = Assert.IsType<XbxSceneNativeSource>(document.NativeSource);
+        var camera = Assert.IsType<CameraFrame>(source.OpeningParkCamera);
+        Assert.InRange(Vector3.Distance(new Vector3(9.813041f, 1.428712f, 48.590755f), camera.Pose.Position),
+            0f, .00001f);
+        Assert.True(camera.Pose.Forward.Y < 0 && camera.Pose.Forward.Z < 0);
+        var original = source.Scene;
+        var draws = original.Sectors.SelectMany(sector => sector.Meshes).ToArray();
+        Assert.Equal(425, draws.Length);
+        Assert.Equal(6506, document.TriangleCount);
+        const string tutorialMesh = "sector_D7FBF11C";
+        Assert.Equal(6, document.VisibilityGroups.Count);
+        Assert.Contains(document.VisibilityGroups, group => group.Id == P8Ps3TrainingScene.TutorialGroupId);
+        Assert.All(document.VisibilityGroups, group => Assert.False(group.DefaultEnabled || group.IsEnabled));
+        Assert.DoesNotContain(document.Meshes, mesh => mesh.Name == tutorialMesh);
+        Assert.Single(original.Sectors, sector => sector.Checksum == 0xD7FBF11C);
+
+        var withTutorial = ReadTraining(document.VisibilityGroups.ToDictionary(group => group.Id, _ => true));
+        Assert.All(withTutorial.VisibilityGroups, group => Assert.True(group.IsEnabled));
+        Assert.Equal(13849, withTutorial.TriangleCount);
+        Assert.Single(withTutorial.Nodes, node => node.Name == tutorialMesh);
+        var ramp = Assert.Single(withTutorial.Nodes, node => node.Name == "sector_B34D495A");
+        Assert.InRange(Vector3.Distance(ramp.Transform.Translation, new Vector3(24.456913f, .778711f, 69.22422f)),
+            0f, .00001f);
+        var rotated = Assert.Single(withTutorial.Nodes, node => node.Name == "sector_F9210D01");
+        Assert.InRange(Vector3.Distance(Vector3.UnitX, Vector3.TransformNormal(Vector3.UnitZ, rotated.Transform)),
+            0f, .00001f);
+        Assert.True(P8Ps3ParkSceneAdapter.TryAdapt(withTutorial, park.Main.DisplayName, out _, out var tutorialReason,
+            token), tutorialReason);
+        var white = Assert.Single(original.Materials, material => material.Checksum == 0x29D52799);
+        var whiteDraw = Assert.Single(draws, draw => draw.MaterialChecksum == white.Checksum);
+        Assert.Equal((ushort)0, whiteDraw.P8Ps3UvDeclarations);
+        Assert.True(white.P8Ps3DiffuseIsUniformWhite);
+        Assert.All(whiteDraw.Vertices, vertex => Assert.Equal(Vector2.Zero, vertex.TexCoord));
+        var dictionary = park.Textures.ReadBytes();
+        var vram = park.TextureVram.ReadBytes();
+        Assert.True(NextGenTexFile.IsPs3WhiteBc1MipChain(dictionary, vram, 0x281566A3));
+        vram[0x110A27] ^= 1; // A selector in the last block of the 4×4 level.
+        Assert.False(NextGenTexFile.IsPs3WhiteBc1MipChain(dictionary, vram, 0x281566A3));
+
+        var tinted = Assert.Single(original.Materials, material => material.Checksum == 0x5AE37CE9);
+        Assert.Equal(1, tinted.P8Ps3Park!.DiffuseUvSet);
+        Assert.Equal(0x799E20ACu, Assert.Single(tinted.Passes).TextureChecksum);
+        var uv1Draws = draws.Where(draw => draw.MaterialChecksum == tinted.Checksum).ToArray();
+        Assert.Equal(7, uv1Draws.Length);
+        Assert.All(uv1Draws, draw => Assert.Equal(draw.ExtraTexCoords[0], P8Ps3ParkUvs.Select(draw, tinted).Diffuse));
+        var roadMaterials = original.Materials.Where(material => material.NextGenPs3?.ShaderChecksum == 0xF465AF9C).ToArray();
+        Assert.NotEmpty(roadMaterials);
+        Assert.All(roadMaterials, material =>
+        {
+            Assert.Equal(0.25f, material.P8Ps3Park!.DiffuseUvScale);
+            var color = material.NextGenPs3!.PixelProperties[1];
+            var pass = Assert.Single(material.Passes);
+            Assert.True(pass.HasColor);
+            Assert.Equal(color, new Vector4(pass.Color, pass.ColorW));
+        });
+        Assert.True(P8Ps3ParkSceneAdapter.TryAdapt(document, park.Main.DisplayName, out _, out var reason, token), reason);
+        AssertCollision(document, 57);
+        AssertCollision(withTutorial, 120);
+
+        void AssertCollision(ModelDocument prepared, int expectedSurfaces)
+        {
+            Assert.True(ConsoleHavokLevelCollision.TryPopulate(prepared, park.Main, 1f, token));
+            var overlay = Assert.Single(prepared.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());
+            Assert.Equal(expectedSurfaces, overlay.ObjectCount);
+            Assert.True(P8Ps3ParkSceneAdapter.TryAdapt(prepared, park.Main.DisplayName, out _, out var overlayReason,
+                token), overlayReason);
+        }
+    }
 
     [CorpusFact]
     public void OriginalParkSuppliesTheSameGeometryAndDiffuseImagesToPreviewAndExport()

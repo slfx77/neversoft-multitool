@@ -121,9 +121,17 @@ public sealed class Project8PspSkaterPortraitTests(TestPaths paths)
         {
             CheckBlendedTextureSampling(document, scene);
         }
-        var idle = Assert.Single(scene.Animations);
-        Assert.Equal("Pro_Idle04a", idle.Name);
-        Assert.InRange(idle.DurationSeconds.GetValueOrDefault(), 3.1666f, 3.1667f);
+        Assert.Collection(scene.Animations,
+            idle =>
+            {
+                Assert.Equal("Pro_Idle04a", idle.Name);
+                Assert.InRange(idle.DurationSeconds.GetValueOrDefault(), 3.1666f, 3.1667f);
+            },
+            idle =>
+            {
+                Assert.Equal("Pro_Idle04b", idle.Name);
+                Assert.InRange(idle.DurationSeconds.GetValueOrDefault(), 5.2666f, 5.2667f);
+            });
         var evaluator = XbxShopSkaterSceneAdapter.KeepsAuthoredBackFaceNormals(scene)
             ? ScenePoseEvaluator.CreateRetainingSourceMaterials(scene, token)
             : new ScenePoseEvaluator(scene, token);
@@ -140,6 +148,23 @@ public sealed class Project8PspSkaterPortraitTests(TestPaths paths)
         var headSkin = pose.GetSkinMatrices(0).Span[30];
         var front = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitZ, headSkin));
         Assert.True(Vector3.Dot(-frame.Pose.Forward, front) > .85f);
+        evaluator.EvaluateClip(pose, 1, 0, token);
+        var alternateStart = pose.WorldMatrices.Span[head];
+        evaluator.EvaluateClip(pose, 1, 2.5f, token);
+        Assert.NotEqual(alternateStart, pose.WorldMatrices.Span[head]);
+        if (actor.Id == "hawk")
+        {
+            var alternateDocument = PspProject8SkaterPortraitModel.Build(actor, token, "pro_idle04b");
+            Assert.True(XbxShopSkaterSceneAdapter.TryAdapt(alternateDocument, source, out var alternateScene,
+                out reason, token), reason);
+            Assert.Equal("Pro_Idle04b", Assert.Single(alternateScene.Animations).Name);
+            var alternateEvaluator = XbxShopSkaterSceneAdapter.KeepsAuthoredBackFaceNormals(alternateScene)
+                ? ScenePoseEvaluator.CreateRetainingSourceMaterials(alternateScene, token)
+                : new ScenePoseEvaluator(alternateScene, token);
+            var selectedPose = alternateEvaluator.CreateWorkspace(0, token);
+            alternateEvaluator.EvaluateClip(selectedPose, 0, 2.5f, token);
+            Assert.Equal(pose.WorldMatrices.Span[head], selectedPose.WorldMatrices.Span[head]);
+        }
     }
 
     private static void CheckBlendedTextureSampling(SourceDocument document, SceneDocument scene)

@@ -1137,7 +1137,7 @@ def _maybe_synthesize_alpha_from_luminance(image):
     image.update()
 
 
-def _load_rgba_image(name, width, height, data, synthesize_alpha=True):
+def _load_rgba_image(name, width, height, data, synthesize_alpha=True, *, colorspace="sRGB", alpha_mode=None):
     if not data or width <= 0 or height <= 0:
         return None
     expected_len = width * height * 4
@@ -1150,9 +1150,12 @@ def _load_rgba_image(name, width, height, data, synthesize_alpha=True):
     # data from the (non-existent) source file, zeroing out the in-memory
     # pixels and making every imported texture render as RGBA(0,0,0,0).
     try:
-        image.colorspace_settings.name = "sRGB"
+        image.colorspace_settings.name = colorspace
     except Exception:
-        pass
+        if colorspace != "sRGB":
+            raise
+    if alpha_mode is not None:
+        image.alpha_mode = alpha_mode
 
     loaded = False
     try:
@@ -1221,7 +1224,8 @@ def _load_rgba_image(name, width, height, data, synthesize_alpha=True):
     return image
 
 
-def _load_image(package, package_dir, texture_entry, synthesize_alpha=True, reuse_file_image=True):
+def _load_image(package, package_dir, texture_entry, synthesize_alpha=True, reuse_file_image=True, *,
+                colorspace="sRGB", alpha_mode=None):
     if not texture_entry:
         return None
 
@@ -1237,6 +1241,8 @@ def _load_image(package, package_dir, texture_entry, synthesize_alpha=True, reus
             int(texture_entry.get("Height") or 0),
             data,
             synthesize_alpha=synthesize_alpha,
+            colorspace=colorspace,
+            alpha_mode=alpha_mode,
         )
 
     relative_path = texture_entry.get("PngPath")
@@ -1246,6 +1252,10 @@ def _load_image(package, package_dir, texture_entry, synthesize_alpha=True, reus
     if not os.path.exists(path):
         return None
     image = bpy.data.images.load(path, check_existing=reuse_file_image)
+    if colorspace != "sRGB":
+        image.colorspace_settings.name = colorspace
+    if alpha_mode is not None:
+        image.alpha_mode = alpha_mode
     if synthesize_alpha:
         _maybe_synthesize_alpha_from_luminance(image)
     # The package directory lives in the temp tree and is deleted after the
@@ -1260,61 +1270,71 @@ def _load_image(package, package_dir, texture_entry, synthesize_alpha=True, reus
 
 
 def _retain_psp_mip_images(package, package_dir, texture_entry, texture_index):
-    """Pack authored pixels as data, without installing a native LOD sampler.
+    return _retain_mip_images(package, package_dir, texture_entry, texture_index, "psp")
+
+
+def _retain_mip_images(package, package_dir, texture_entry, texture_index, platform, *, colorspace="sRGB"):
+    """Pack authored pixels as independent images for inspection.
 
     Slot zero is the shader's existing image, not a reloaded or resized copy.
     A separate image per authored slot also preserves native repeated 1x1 slots.
     Fake users keep unused textures and non-shader mips through save/reopen.
     """
-    levels = texture_entry.get("NativePspMipLevels")
-    if not isinstance(levels, list) or not 1 <= len(levels) <= 8:
-        raise ValueError("PSP authored mip list must contain one to eight levels")
+    if platform == "psp":
+        levels = texture_entry.get("NativePspMipLevels")
+        label, max_levels, max_dimension = "PSP", 8, 512
+    else:
+        levels = texture_entry.get("NativeWiiCoverageMipLevels")
+        label, max_levels, max_dimension = "Wii", 11, 1024
+    if not isinstance(levels, list) or not 1 <= len(levels) <= max_levels:
+        raise ValueError(f"{label} authored mip count must be in 1..{max_levels}")
     data = []
     paths = set()
     previous_size = None
     for index, level in enumerate(levels):
         if not isinstance(level, dict) or type(level.get("Level")) is not int or level["Level"] != index:
-            raise ValueError("PSP authored mip levels must be in consecutive slot order")
+            raise ValueError(f"{label} authored mip levels must be in consecutive slot order")
         width, height = level.get("Width"), level.get("Height")
-        if any(type(value) is not int or value < 1 or value > 512 or value & (value - 1)
+        if any(type(value) is not int or value < 1 or value > max_dimension or value & (value - 1)
                for value in (width, height)):
-            raise ValueError("PSP authored mip dimensions must be powers of two in 1..512")
-        if previous_size is not None and (width, height) != tuple(max(1, value // 2) for value in previous_size):
-            raise ValueError("PSP authored mip dimensions do not follow the native ladder")
+            raise ValueError(f"{label} authored mip dimensions must be powers of two in 1..{max_dimension}")
+        if previous_size is not None:
+            if ((platform == "wii" and previous_size == (1, 1)) or
+                    (width, height) != tuple(max(1, value // 2) for value in previous_size)):
+                raise ValueError(f"{label} authored mip dimensions do not follow the native ladder")
         previous_size = (width, height)
         path = level.get("RgbaPath")
         if not isinstance(path, str) or not path or path in paths:
-            raise ValueError("PSP authored mip must have its own RGBA payload")
+            raise ValueError(f"{label} authored mip must have its own RGBA payload")
         paths.add(path)
         if index == 0 and (path != texture_entry.get("RgbaPath") or
                            width != texture_entry.get("Width") or height != texture_entry.get("Height")):
-            raise ValueError("PSP authored mip zero must reference the existing base texture")
+            raise ValueError(f"{label} authored mip zero must reference the existing base texture")
         pixels = _read_package_bytes(package, package_dir, path)
         if pixels is None or len(pixels) != width * height * 4:
-            raise ValueError("PSP authored mip RGBA payload has an incorrect length")
+            raise ValueError(f"{label} authored mip RGBA payload has an incorrect length")
         data.append(pixels)
 
     images = []
     mapping = []
     for index, (level, pixels) in enumerate(zip(levels, data)):
-        # Use the same raw-image loader as the portable base. Alpha synthesis
-        # is never valid for independently authored PSP RGBA at any mip level.
-        name = f"psp_texture_{texture_index:04d}_mip_{index}"
-        image = _load_rgba_image(name, level["Width"], level["Height"], pixels, synthesize_alpha=False)
+        name = f"{platform}_texture_{texture_index:04d}_mip_{index}"
+        image = _load_rgba_image(name, level["Width"], level["Height"], pixels, synthesize_alpha=False,
+                                 colorspace=colorspace, alpha_mode="CHANNEL_PACKED" if colorspace == "Non-Color" else None)
         if image is None or image.packed_file is None or not image.packed_file.data:
-            raise ValueError("PSP authored mip pixels could not be packed into the blend file")
+            raise ValueError(f"{label} authored mip pixels could not be packed into the blend file")
         image.alpha_mode = "CHANNEL_PACKED"
         image.use_fake_user = True
-        image["neversoft_psp_texture_index"] = texture_index
-        image["neversoft_psp_mip_level"] = index
-        image["neversoft_psp_mip_width"] = level["Width"]
-        image["neversoft_psp_mip_height"] = level["Height"]
-        image["neversoft_psp_mip_retention"] = "data_only"
-        image["neversoft_psp_native_lod_applied"] = False
+        image[f"neversoft_{platform}_texture_index"] = texture_index
+        image[f"neversoft_{platform}_mip_level"] = index
+        image[f"neversoft_{platform}_mip_width"] = level["Width"]
+        image[f"neversoft_{platform}_mip_height"] = level["Height"]
+        image[f"neversoft_{platform}_mip_retention"] = "data_only"
+        image[f"neversoft_{platform}_native_lod_applied"] = False
         mapping.append({"level": index, "width": level["Width"], "height": level["Height"], "image": image.name})
         images.append(image)
-    images[0]["neversoft_psp_mip_images"] = _json(mapping)
-    images[0]["neversoft_psp_source_texture_name"] = texture_entry.get("Name", "")
+    images[0][f"neversoft_{platform}_mip_images"] = _json(mapping)
+    images[0][f"neversoft_{platform}_source_texture_name"] = texture_entry.get("Name", "")
     return images[0], mapping
 
 
@@ -1407,14 +1427,55 @@ def _joint_local_standard_material_indices(manifest):
 
 def _make_materials(manifest, package, package_dir):
     textures = manifest.get("Textures", [])
+    material_entries = manifest.get("Materials", [])
     joint_local_materials = _joint_local_standard_material_indices(manifest)
-    # Texture provenance, not ModelSourceKind, gates retention: a composed
-    # Generic document can carry PSP textures. Retain even currently unused
-    # resources, but keep legacy image loading unchanged when metadata is absent.
-    psp_mip_images = {
-        index: _retain_psp_mip_images(package, package_dir, texture, index)
-        for index, texture in enumerate(textures) if texture.get("NativePspMipLevels") is not None
-    }
+    # A composed document can carry independently owned textures from different sources.
+    mip_images = {}
+    wii_raw_mips = {}
+    wii_four_layer_materials = {}
+    wii_raw_slots = set()
+    ordinary_texture_slots = set()
+    for index, material_entry in enumerate(material_entries):
+        metadata = material_entry.get("NativeMetadata", [])
+        indirect = next((item for item in metadata if item.get("kind") == "wii_gx_indirect_inputs"), None)
+        if indirect is not None:
+            auxiliary = indirect.get("auxiliary")
+            slot = auxiliary.get("texture") if isinstance(auxiliary, dict) else None
+            if type(slot) is not int or not 0 <= slot < len(textures) or auxiliary.get("mipChain") != slot:
+                raise ValueError("Invalid Wii GX indirect texture binding")
+            wii_raw_slots.add(slot)
+        recipe = next((item for item in metadata
+                       if item.get("kind") == "wii_gx_four_layer"), None)
+        if recipe is None:
+            ordinary_texture_slots.add(material_entry.get("TextureIndex"))
+            continue
+        layers = recipe.get("layers")
+        if not isinstance(layers, list) or len(layers) != 4 or recipe.get("uVelocity") != -1:
+            raise ValueError("Invalid Wii GX four-layer material program")
+        for layer in layers:
+            slot = layer.get("texture") if isinstance(layer, dict) else None
+            if (type(slot) is not int or not 0 <= slot < len(textures) or
+                    type(layer.get("clamp")) is not bool or type(layer.get("maxMip")) is not int or
+                    not 0 <= layer["maxMip"] <= 2 or type(layer.get("lodBias")) not in (int, float) or
+                    layer.get("mipChain") not in (None, slot)):
+                raise ValueError("Invalid Wii GX four-layer texture binding")
+            wii_raw_slots.add(slot)
+        if material_entry.get("TextureIndex") != layers[0]["texture"]:
+            raise ValueError("Wii GX four-layer base texture does not match layer zero")
+        wii_four_layer_materials[index] = recipe
+
+    for index, texture in enumerate(textures):
+        for platform, field in (("psp", "NativePspMipLevels"), ("wii", "NativeWiiCoverageMipLevels")):
+            if texture.get(field) is None:
+                continue
+            if index in mip_images or index in wii_raw_mips:
+                raise ValueError(f"Texture {index} declares two authored mip chains")
+            if platform == "wii" and index in wii_raw_slots:
+                wii_raw_mips[index] = _retain_mip_images(package, package_dir, texture, index, platform, colorspace="Non-Color")
+                if index not in ordinary_texture_slots:
+                    continue
+            image, mapping = _retain_mip_images(package, package_dir, texture, index, platform)
+            mip_images[index] = (platform, image, mapping)
     source_kind = str(manifest.get("SourceKind", ""))
     is_psx = source_kind == "Psx"
     is_xbx_scene = source_kind == "XbxScene"
@@ -1425,15 +1486,30 @@ def _make_materials(manifest, package, package_dir):
     p8_ps3_terrain_images = {}
     p8_ps3_wibbler_images = {}
     p8_ps3_water_images = {}
+    wii_images = {}
     build_wibbler = None
+    apply_pg_xen_wibble = None
     build_project8_water = None
+    build_wii_overlay = None
+    build_wii_four_layer = None
     source_material_helpers = None
     rw_world_materials = None
 
     def read_source_image(path):
         return _read_package_bytes(package, package_dir, path)
 
-    for index, entry in enumerate(manifest.get("Materials", [])):
+    def load_wii_image(texture_index):
+        if type(texture_index) is not int or not 0 <= texture_index < len(textures):
+            raise ValueError("Wii GX texture binding is out of range")
+        if texture_index not in wii_images:
+            image = _load_image(package, package_dir, textures[texture_index], synthesize_alpha=False,
+                                reuse_file_image=False, colorspace="Non-Color", alpha_mode="CHANNEL_PACKED")
+            if image is None:
+                raise ValueError(f"Wii GX texture {texture_index} has no image")
+            wii_images[texture_index] = image
+        return wii_images[texture_index]
+
+    for index, entry in enumerate(material_entries):
         material_name = entry.get("Name") or f"material_{index:04d}"
         material = bpy.data.materials.new(material_name)
         material.use_nodes = True
@@ -1456,21 +1532,40 @@ def _make_materials(manifest, package, package_dir):
                           and metadata[0].get("inspectionBlend") == "source_alpha")
         skin_alpha = next((item for item in metadata if item.get("kind") in
                            ("p8_ps3_skin_alpha", "p8_xen_skin_alpha", "pg_ps3_hair_alpha")), None)
+        pg_hair_test = (skin_alpha is not None and skin_alpha["kind"] == "pg_ps3_hair_alpha"
+                        and skin_alpha["alphaTestEnabled"])
+        pg_xen_coverage = next((item for item in metadata if item.get("kind") == "pg_xen_blend_coverage"), None)
+        pg_xen_wibble = next((item for item in metadata if item.get("kind") == "pg_xen_wibble"), None)
+        wii_coverage = next((item for item in metadata if item.get("kind") == "wii_gx_coverage"), None)
+        wii_overlay = next((item for item in metadata if item.get("kind") == "wii_gx_overlay"), None)
+        wii_four_layer = wii_four_layer_materials.get(index)
         blend_cutoff = None
-        if skin_alpha is not None and alpha_mode == "blend" and skin_alpha["alphaTestEnabled"]:
+        if wii_coverage is not None and alpha_mode == "blend":
+            reference = wii_coverage["alphaReference"]
+            if type(reference) is not int or not 0 <= reference <= 255:
+                raise ValueError("Wii alpha reference must be a byte")
+            if reference > 0:
+                blend_cutoff = reference / 255
+        elif skin_alpha is not None and alpha_mode == "blend" and skin_alpha["alphaTestEnabled"]:
             reference = skin_alpha["cutoffByte"]
             if type(reference) is not int or not 0 <= reference <= 255:
                 raise ValueError("Skin alpha reference must be a byte")
-            if reference > 0:
+            if reference > 0 or pg_hair_test:
                 blend_cutoff = reference / 255
         elif ps3_park_decal:
             reference = metadata[0]["alphaReference"]
             if type(reference) is not int or not 0 < reference <= 255:
                 raise ValueError("Project 8 decal alpha reference must be a positive byte")
             blend_cutoff = reference / 255
+        elif (pg_xen_coverage is not None or pg_xen_wibble is not None) and alpha_mode == "blend":
+            threshold = (pg_xen_coverage or pg_xen_wibble)["alphaThreshold"]
+            if type(threshold) not in (float, int) or not 0 <= threshold <= 1:
+                raise ValueError("Proving Ground alpha threshold must be in [0, 1]")
+            blend_cutoff = threshold
         # DHJ's lit masonry uses the same authored indexed atlas and nearest/clamp
         # sampler as its unlit pieces. Its texture brightness does not encode opacity.
-        is_standard = (xen_park_alpha or ps3_park_mask or ps3_park_decal or skin_alpha is not None
+        is_standard = (xen_park_alpha or ps3_park_mask or ps3_park_decal or skin_alpha is not None or wii_coverage is not None
+                       or pg_xen_coverage is not None or pg_xen_wibble is not None
                        or (not has_native_recipe and not psx_additive and (unlit or is_dhj_course)))
         ge_state = next((item for item in metadata if item.get("kind") == "psp_ge_material"), None)
         is_psp_ge = ge_state is not None
@@ -1485,14 +1580,16 @@ def _make_materials(manifest, package, package_dir):
         nearest = False
         texture_index = entry.get("TextureIndex")
         rw_world = entry.get("RwBspSourceColor")
-        if rw_world is None and texture_index is not None and 0 <= texture_index < len(textures):
+        if wii_overlay is not None:
+            image = load_wii_image(texture_index)
+        elif wii_four_layer is None and rw_world is None and texture_index is not None and 0 <= texture_index < len(textures):
             tex_entry = textures[texture_index]
-            if texture_index in psp_mip_images:
-                image, mapping = psp_mip_images[texture_index]
-                material["neversoft_psp_mip_images"] = _json(mapping)
-                material["neversoft_psp_retained_mip_count"] = len(mapping)
-                material["neversoft_psp_mip_retention"] = "data_only"
-                material["neversoft_psp_native_lod_applied"] = False
+            if texture_index in mip_images:
+                platform, image, mapping = mip_images[texture_index]
+                material[f"neversoft_{platform}_mip_images"] = _json(mapping)
+                material[f"neversoft_{platform}_retained_mip_count"] = len(mapping)
+                material[f"neversoft_{platform}_mip_retention"] = "data_only"
+                material[f"neversoft_{platform}_native_lod_applied"] = False
             else:
                 image = _load_image(package, package_dir, tex_entry,
                                     synthesize_alpha=synthesize_texture_alpha and not is_psp_ge and not is_standard,
@@ -1566,7 +1663,46 @@ def _make_materials(manifest, package, package_dir):
             source_material_helpers = runpy.run_path(
                 os.path.join(os.path.dirname(__file__), "proving_ground_materials.py"))
 
-        if p8_ps3_wibbler is not None:
+        if wii_four_layer is not None:
+            layers = wii_four_layer["layers"]
+            layer_images = []
+            retained_mips = {}
+            for layer_index, layer in enumerate(layers):
+                slot = layer["texture"]
+                if slot in wii_raw_mips:
+                    image, levels = wii_raw_mips[slot]
+                    if len(levels) != layer["maxMip"] + 1:
+                        raise ValueError("Wii GX authored layer mips do not match the sampler")
+                    retained_mips[str(layer_index)] = levels
+                elif layer["maxMip"] == 0:
+                    image = load_wii_image(slot)
+                else:
+                    raise ValueError("Wii GX layer is missing its authored mip chain")
+                layer_images.append(image)
+            if build_wii_four_layer is None:
+                build_wii_four_layer = runpy.run_path(
+                    os.path.join(os.path.dirname(__file__), "wii_gx_four_layer.py"))["apply"]
+            build_wii_four_layer(material, layer_images, layers, wii_four_layer["uVelocity"], _VERTEX_COLOR_LAYER,
+                                 _configure_unlit_principled)
+            _set_if_present(material, "blend_method", "BLEND")
+            _set_if_present(material, "surface_render_method", "BLENDED")
+            material["neversoft_wii_gx_blend_preview"] = "source_alpha_over"
+            material["neversoft_wii_native_lod_applied"] = False
+            material["neversoft_wii_four_layer_mip_images"] = _json(retained_mips)
+        elif wii_overlay is not None:
+            overlay_index = wii_overlay.get("overlayTexture")
+            if (alpha_mode != "opaque" or wii_overlay.get("cullFront") is not True or
+                    wii_overlay.get("depthWrite") is not True or overlay_index == texture_index):
+                raise ValueError("Unsupported Wii GX overlay material state")
+            if build_wii_overlay is None:
+                build_wii_overlay = runpy.run_path(
+                    os.path.join(os.path.dirname(__file__), "wii_gx_overlay.py"))["apply"]
+            build_wii_overlay(material, image, load_wii_image(overlay_index), _VERTEX_COLOR_LAYER,
+                              _configure_unlit_principled)
+            _set_if_present(material, "blend_method", "CLIP")
+            _set_if_present(material, "surface_render_method", "DITHERED")
+            material["neversoft_wii_gx_overlay"] = True
+        elif p8_ps3_wibbler is not None:
             if build_wibbler is None:
                 build_wibbler = runpy.run_path(
                     os.path.join(os.path.dirname(__file__), "project8_wibbler.py"))["apply"]
@@ -1582,16 +1718,25 @@ def _make_materials(manifest, package, package_dir):
             texture = _new_image_node(tree, image, label="Light diffuse", wrap_u=wrap_u, wrap_v=wrap_v)
             if nearest:
                 texture.interpolation = "Closest"
-            source_material_helpers["apply_p8_ps3_light"](tree, texture, base_color, _VERTEX_COLOR_LAYER)
+            source_material_helpers["apply_p8_ps3_light"](
+                tree, texture, base_color, _VERTEX_COLOR_LAYER, metadata[0].get("alphaReference"))
             _set_blend_method(material, "BLEND")
             material.use_backface_culling = not bool(entry.get("DoubleSided", True))
             material["neversoft_viewport_blend_hint"] = "additive"
         elif is_standard:
-            _build_standard_shader(
+            texture = _build_standard_shader(
                 material, base_color, image, alpha_mode, entry.get("AlphaCutoff", 0.5),
-                wrap_u, wrap_v, nearest, unlit, _VERTEX_COLOR_LAYER,
+                wrap_u, wrap_v, nearest, unlit or pg_xen_wibble is not None, _VERTEX_COLOR_LAYER,
                 texture_alpha_only=skin_alpha is not None and skin_alpha["kind"] != "pg_ps3_hair_alpha",
-                blend_cutoff=blend_cutoff)
+                blend_cutoff=blend_cutoff,
+                strict_alpha_test=(pg_hair_test or ps3_park_mask or ps3_park_decal or
+                                   pg_xen_coverage is not None or pg_xen_wibble is not None),
+                additive=pg_xen_wibble is not None)
+            if pg_xen_wibble is not None:
+                if apply_pg_xen_wibble is None:
+                    apply_pg_xen_wibble = runpy.run_path(
+                        os.path.join(os.path.dirname(__file__), "proving_ground_xen_wibble.py"))["apply"]
+                apply_pg_xen_wibble(material, texture, pg_xen_wibble)
             if index in joint_local_materials:
                 material["neversoft_joint_local_material_projection"] = "portable_unlit"
             material.use_backface_culling = not bool(entry.get("DoubleSided", True))
@@ -1764,10 +1909,26 @@ def _read_secondary_uvs(package, package_dir, primitive, vertex_count):
     return _read_uv_buffer(package, package_dir, path, vertex_count, "Secondary UV")
 
 
-def _read_p8_ps3_uvs(package, package_dir, primitive, vertex_count):
+def _assign_wii_gx_basis(mesh, data):
+    record = struct.Struct("<9f")
+    if len(data) != len(mesh.vertices) * record.size:
+        raise ValueError("Wii GX basis buffer does not cover the mesh points")
+    columns = [array("f"), array("f"), array("f")]
+    for values in record.iter_unpack(data):
+        if not all(math.isfinite(value) for value in values):
+            raise ValueError("Wii GX basis contains a nonfinite vector")
+        for i, column in enumerate(columns):
+            column.extend(values[i * 3:i * 3 + 3])
+    for name, column in zip(("_WII_GX_NORMAL", "_WII_GX_TANGENT", "_WII_GX_BINORMAL"), columns):
+        attribute = mesh.attributes.new(name=name, type="FLOAT_VECTOR", domain="POINT")
+        attribute.data.foreach_set("vector", column)
+
+
+def _read_auxiliary_uvs(package, package_dir, primitive, vertex_count):
     for field, lanes in (
         ("P8Ps3TerrainCoordinates", (("UV5", "Uv5Buffer"), ("UV6", "Uv6Buffer"))),
         ("P8Ps3WibblerCoordinates", (("Wibbler UV1", "DiffuseBuffer"), ("Wibbler UV2", "MaskBuffer"))),
+        ("WiiFourLayerCoordinates", (("UVMap.002", "Uv2Buffer"), ("UVMap.003", "Uv3Buffer"))),
     ):
         coordinates = primitive.get(field)
         if coordinates is not None:
@@ -3210,7 +3371,9 @@ def _make_objects(
     for node_index, node, mesh_entry, prim_index, primitive, leaf_meta in _object_build_items(manifest):
         vertices, normals, colors, uvs = _read_vertices(package, package_dir, primitive)
         secondary_uvs = _read_secondary_uvs(package, package_dir, primitive, len(vertices))
-        p8_uvs = list(_read_p8_ps3_uvs(package, package_dir, primitive, len(vertices)))
+        if primitive.get("WiiFourLayerCoordinates") is not None and secondary_uvs is None:
+            raise ValueError("Four-layer Wii GX draw is missing its second UV set")
+        auxiliary_uvs = list(_read_auxiliary_uvs(package, package_dir, primitive, len(vertices)))
         faces = _read_faces(package, package_dir, primitive)
         if not vertices or not faces:
             continue
@@ -3219,6 +3382,8 @@ def _make_objects(
         mesh = bpy.data.meshes.new(mesh_name)
         mesh.from_pydata(vertices, [], faces)
         mesh.update(calc_edges=True)
+        if (basis_path := primitive.get("WiiGxNormalBasisBuffer")) is not None:
+            _assign_wii_gx_basis(mesh, _read_package_bytes(package, package_dir, basis_path))
         if (lanes := primitive.get("ProvingGroundSkinAttributes")) is not None:
             if pg_skin_attributes is None:
                 pg_skin_attributes = runpy.run_path(
@@ -3229,6 +3394,8 @@ def _make_objects(
         material_index = primitive.get("MaterialIndex", -1)
         if 0 <= material_index < len(materials):
             material = materials[material_index]
+            if material.get("neversoft_wii_gx_overlay") and secondary_uvs is None:
+                raise ValueError("Wii GX overlay draw has no secondary UVs")
             mesh.materials.append(material)
             for polygon in mesh.polygons:
                 polygon.material_index = 0
@@ -3236,9 +3403,9 @@ def _make_objects(
         _assign_uvs(mesh, uvs)
         if secondary_uvs is not None:
             _assign_uvs(mesh, secondary_uvs, "UVMap.001")
-        for uv_name, uv_coords in p8_uvs:
+        for uv_name, uv_coords in auxiliary_uvs:
             _assign_uvs(mesh, uv_coords, uv_name)
-        if secondary_uvs is not None or p8_uvs:
+        if secondary_uvs is not None or auxiliary_uvs:
             mesh.uv_layers.active_index = 0
             mesh.uv_layers[0].active_render = True
         wibbles = _read_texture_wibbles(package, package_dir, primitive)

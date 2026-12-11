@@ -109,6 +109,7 @@
     <Content Include="BlenderExporter\nds_selection.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="BlenderExporter\park_view.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="BlenderExporter\proving_ground_materials.py" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="BlenderExporter\proving_ground_xen_wibble.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="BlenderExporter\proving_ground_skin_attributes.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="BlenderExporter\project8_shader_controls.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="BlenderExporter\project8_water.py" CopyToOutputDirectory="PreserveNewest" />
@@ -117,6 +118,8 @@
     <Content Include="BlenderExporter\rw_bsp_source_color.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="BlenderExporter\source_channel_image.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="BlenderExporter\standard_material.py" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="BlenderExporter\wii_gx_overlay.py" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="BlenderExporter\wii_gx_four_layer.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="BlenderExporter\thug2_body_scale.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="BlenderExporter\whole_frame_rate.py" CopyToOutputDirectory="PreserveNewest" />
 

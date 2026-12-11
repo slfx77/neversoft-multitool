@@ -114,7 +114,10 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
             _registers[0xDF], _registers[0xE0], _registers[0xE1],
             _registers[0xC0], _registers[0xC1], _registers[0x9B],
             replacement?.TextureMode ?? _registers[0xC2], _registers[0x17],
-            _registers[0x57], _registers[0x5B]);
+            _registers[0x57], _registers[0x5B])
+        {
+            TextureLevel = _registers[0xC8]
+        };
         var materialKey = new MaterialKey(checksum, info);
         if (_materialByKey.TryGetValue(materialKey, out var materialChecksum))
         {

@@ -11,7 +11,8 @@ internal static class NgcCollisionGeometryWriter
         NgcColScene collision,
         NgcCollisionPositionBinding binding,
         bool asOverlay = false,
-        float positionScale = 1f)
+        float positionScale = 1f,
+        IReadOnlySet<uint>? includedObjects = null)
     {
         if (!float.IsFinite(positionScale) || positionScale <= 0f)
         {
@@ -35,6 +36,10 @@ internal static class NgcCollisionGeometryWriter
             .Sum(static primitive => primitive.TriangleCount);
         foreach (var obj in collision.Objects)
         {
+            if (includedObjects is not null && !includedObjects.Contains(obj.Checksum))
+            {
+                continue;
+            }
             var name = asOverlay
                 ? $"collision_overlay_{obj.Checksum:X8}"
                 : $"collision_{obj.Checksum:X8}";

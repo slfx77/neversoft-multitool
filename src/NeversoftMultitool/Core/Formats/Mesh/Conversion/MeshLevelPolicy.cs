@@ -3,6 +3,7 @@ using NeversoftMultitool.Core.Formats.Mesh.N64;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
+using Key = NeversoftMultitool.Core.QbKey.QbKey;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -47,6 +48,34 @@ public static class MeshLevelPolicy
     /// </summary>
     public const double NdsLevelWalkEyeHeight = 2.1d;
 
+    internal static string? GetWiiZoneName(ArchiveAssetSource source)
+    {
+        var path = source.Backend.ArchivePath;
+        if (source.Backend.FileSystem.NestingDepth != 0 || source.Entry.InCompanion ||
+            Path.GetDirectoryName(path) is not { } zoneDirectory ||
+            Path.GetDirectoryName(zoneDirectory) is not { } worldZonesDirectory ||
+            !string.Equals(Path.GetFileName(worldZonesDirectory), "worldZones", StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(Path.GetFileName(Path.GetDirectoryName(worldZonesDirectory)), "worlds", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var zone = Path.GetFileName(zoneDirectory);
+        if (!zone.StartsWith("Z_", StringComparison.OrdinalIgnoreCase) || zone.Length == 2 ||
+            !zone.All(static c => char.IsAsciiLetterOrDigit(c) || c == '_') ||
+            !string.Equals(Path.GetFileName(path), zone + ".pak.ngc", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var logicalStem = $"worlds\\worldzones\\{zone}\\{zone}";
+        return source.Entry.PakAssetChecksum == Key.HashLower(logicalStem + ".scn") &&
+               NintendoGeometryTextureParent.TrySelect(source, out var texture) &&
+               texture is { InCompanion: false } && texture.PakAssetChecksum == Key.HashLower(logicalStem + ".tex")
+            ? zone
+            : null;
+    }
+
     /// <summary>
     ///     Identifies level-scale content for the viewer's default camera mode
     ///     (levels start in Fly, everything else in Orbit) and walk-height
@@ -59,7 +88,7 @@ public static class MeshLevelPolicy
     public static bool IsLevelContent(in MeshLevelFacts facts)
     {
         if (facts.IsGbcLevel || facts.IsZodiacLevel || facts.IsHandsetLevel || facts.IsThawXenPark || facts.IsP8Ps3Park ||
-            facts.IsP8XenPark || facts.IsProvingGroundPs3Park || facts.IsProvingGroundXenPark)
+            facts.IsP8XenPark || facts.IsProvingGroundPs3Park || facts.IsProvingGroundXenPark || facts.IsWiiZoneScene)
         {
             return true;
         }

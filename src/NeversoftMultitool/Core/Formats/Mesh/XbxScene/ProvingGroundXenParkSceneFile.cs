@@ -12,7 +12,7 @@ internal static class ProvingGroundXenParkSceneFile
     private const uint SoftEdgeShader = 0x0B2D522F;
 
     internal static XbxScene Parse(byte[] sceneData, Dictionary<uint, XbxMaterial> materials,
-        CancellationToken token = default)
+        CancellationToken token = default, bool bedroom = false, bool bell = false)
     {
         ArgumentNullException.ThrowIfNull(sceneData);
         ArgumentNullException.ThrowIfNull(materials);
@@ -31,20 +31,47 @@ internal static class ProvingGroundXenParkSceneFile
         {
             throw new InvalidDataException("Proving Ground park sector records do not fill the declared table.");
         }
+        if (bell)
+        {
+            ProvingGroundBellBillboardDraw.ValidateXenMaterial(materials.GetValueOrDefault(ProvingGroundBellBillboardDraw.Material));
+        }
         var previousEnd = table + (long)meshCount * SMeshRecordSize;
+        var traversal = bell ? ProvingGroundXenTerrainDraw.ReadTraversal(sceneData, scene, table, meshCount, token) : null;
+        var bellBillboardCount = 0;
         var park = NextGenRigidGeometry.ReadSectors(sceneData, scene, table, meshCount, SectorSize, materials,
             record =>
             {
                 materials.TryGetValue(ReadUInt32(sceneData, record + 0x14), out var material);
                 var shader = material?.NextGenXen?.ShaderChecksum;
-                if (shader == BillboardShader)
+                XbxMesh mesh;
+                if (bell && material?.Checksum == ProvingGroundBellBillboardDraw.Material)
                 {
-                    return ProvingGroundXenBillboardDraw.Read(sceneData, scene, record, ref previousEnd, token);
+                    bellBillboardCount++;
+                    mesh = ProvingGroundXenBillboardDraw.Read(sceneData, scene, record, ref previousEnd, token, screenAligned: true);
                 }
-                var layout = shader == SoftEdgeShader
-                    ? XenRigidBufferLayout.ProvingGroundSoftEdge : XenRigidBufferLayout.ProvingGround;
-                return XenRigidDrawReader.Read(sceneData, scene, record, ref previousEnd, layout, token);
+                else if (shader == BillboardShader)
+                {
+                    mesh = ProvingGroundXenBillboardDraw.Read(sceneData, scene, record, ref previousEnd, token);
+                }
+                else
+                {
+                    var layout = shader == SoftEdgeShader
+                        ? XenRigidBufferLayout.ProvingGroundSoftEdge : XenRigidBufferLayout.ProvingGround;
+                    mesh = XenRigidDrawReader.Read(sceneData, scene, record, ref previousEnd, layout, token, bedroom, bell);
+                }
+                if (traversal is not null && material?.NextGenXen is { ProvingGroundOrderGroup: { } group } authored)
+                {
+                    var physical = (record - table) / SMeshRecordSize;
+                    mesh.ProvingGroundXenTerrainDraw = new(physical, traversal[physical], mesh.BsphereCenter,
+                        mesh.BsphereRadius, ReadUInt32(sceneData, record + 0x10), sceneData[record + 0x3B], group,
+                        authored.RenderState[3], authored.RenderState[4]);
+                }
+                return mesh;
             }, token);
+        if (bell && bellBillboardCount != 10)
+        {
+            throw new InvalidDataException("The selected Xbox 360 Bell scene lacks its ten original ScreenAligned draws.");
+        }
         if (Array.Exists(park.Sectors, static sector => sector.IsSkinned))
         {
             throw new InvalidDataException("A Proving Ground rigid park contains a skinned sector.");

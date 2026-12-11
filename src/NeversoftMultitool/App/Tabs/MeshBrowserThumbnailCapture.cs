@@ -116,7 +116,7 @@ internal static class MeshBrowserThumbnailCapture
             DisplayMatte.Combine(onBlack.Pixels.Span, onWhite.Pixels.Span));
     }
 
-    /// <summary>Uses Shared's orthographic model framing and explicit native preparation/allocation bounds.</summary>
+    /// <summary>Frames model artwork with explicit native preparation and allocation bounds.</summary>
     /// <param name="pixels">Bounded square image extent.</param>
     /// <param name="front">The admitted source family's normalized front; other static routes retain negative Z.</param>
     /// <param name="clipTime">Time in the selected original clip, or null for rest geometry.</param>
@@ -131,14 +131,17 @@ internal static class MeshBrowserThumbnailCapture
     /// <param name="displayBlendsDigest">Identity of the materials using display-space blending.</param>
     /// <param name="background">Retained authored linear framebuffer clear, or the existing artwork background.</param>
     /// <param name="requireHeadFrame">Requires a camera fitted to the sampled skater head.</param>
+    /// <param name="openingParkCamera">The inspection frame anchored at an original enclosed park restart.</param>
     /// <returns>A square model-artwork request framed at the sampled pose.</returns>
     internal static NativeSceneCaptureRequest CreateRequest(int pixels, Vector3 front, double? clipTime,
         TryFramePortrait? framePortrait, bool levelOverview, GbaDhjCourseGalleryFrame? courseOpening,
         NdsLevelNativeSource? ndsLevel, NativeSceneColorDomain colorDomain, bool sourceDdm,
-        string? scheduleDigest, string? textureDigest, string? displayBlendsDigest, Vector3? background, bool requireHeadFrame)
+        string? scheduleDigest, string? textureDigest, string? displayBlendsDigest, Vector3? background, bool requireHeadFrame,
+        CameraFrame? openingParkCamera)
     {
         CameraFrame? skaterFrame = null;
         var portrait = framePortrait is not null;
+        var opaqueOutput = colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque || displayBlendsDigest is not null;
         // Camera, light, background and limits come from the tile style every application shares.
         var subject = levelOverview || ndsLevel is not null ? NativeSceneThumbnailSubject.Level
             : portrait ? NativeSceneThumbnailSubject.Character : NativeSceneThumbnailSubject.Object;
@@ -168,8 +171,8 @@ internal static class MeshBrowserThumbnailCapture
         }
         return new NativeSceneCaptureRequest(pixels, pixels, appearance)
         {
-            BackgroundAlpha = portrait || colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque ? 1 : 0,
-            IgnoreOutputAlpha = colorDomain == NativeSceneColorDomain.DisplaySrgbOpaque || displayBlendsDigest is not null,
+            BackgroundAlpha = portrait || opaqueOutput ? 1 : 0,
+            IgnoreOutputAlpha = opaqueOutput,
             ColorDomain = colorDomain,
             DepthFormat = sourceDdm ? NativeSceneDepthFormat.D24UnormS8 : NativeSceneDepthFormat.D32Float,
             DrawScheduleDigest = scheduleDigest,
@@ -188,6 +191,10 @@ internal static class MeshBrowserThumbnailCapture
                 if (courseOpening is not null)
                 {
                     return courseOpening.Create(bounds, aspect);
+                }
+                if (openingParkCamera is { } inside)
+                {
+                    return new CameraFrame(inside.Pose, inside.Lens, aspect);
                 }
                 return subject == NativeSceneThumbnailSubject.Level || skaterFrame is null
                     ? NativeSceneThumbnailStyle.Frame(subject, bounds, front, Vector3.UnitY, aspect)

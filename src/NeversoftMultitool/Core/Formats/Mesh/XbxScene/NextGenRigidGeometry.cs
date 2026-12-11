@@ -9,6 +9,14 @@ internal static class NextGenRigidGeometry
 {
     private const int GeometrySize = 0x60;
 
+    // The retail Bell scene stores seven collapsed quads with valid point bounds.
+    internal static bool IsProvingGroundBellPointQuad(uint material, XbxVertex[] vertices, ushort[] indices,
+        Vector3 center, float radius) =>
+        material == 0xD79CFB6F && BitConverter.SingleToInt32Bits(radius) == 0 &&
+        vertices.Length == 4 && indices.Length == 6 && indices.Distinct().Count() == 4 &&
+        float.IsFinite(center.X) && float.IsFinite(center.Y) && float.IsFinite(center.Z) &&
+        Array.TrueForAll(vertices, vertex => vertex.Position == center);
+
     internal static XbxScene ReadSectors(byte[] sceneData, int scene, int table, int meshCount, int sectorSize,
         Dictionary<uint, XbxMaterial> materials, Func<int, XbxMesh> readMesh, CancellationToken token)
     {

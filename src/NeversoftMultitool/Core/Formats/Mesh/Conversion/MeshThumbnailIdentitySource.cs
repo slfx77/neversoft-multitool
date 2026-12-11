@@ -136,6 +136,19 @@ internal sealed class MeshThumbnailIdentitySource : AssetSource, IDisposable
     internal byte[]? ReadStockDeck(ThpsPsxRoster.Entry skater) =>
         ObserveRelativeCompanion(skater.DefaultDeckTexture, () => ThpsPsxInstall.ReadStockDeck(_source, skater));
 
+    internal bool TryReadNintendoGeometryTextureParent(out byte[]? bytes)
+    {
+        bytes = null;
+        if (_source is not ArchiveAssetSource archive || !NintendoGeometryTextureParent.TrySelect(archive, out var texture))
+        {
+            return false;
+        }
+
+        bytes = ObserveRelativeCompanion($"pak-texture-parent/{archive.Entry.PakParentChecksum:X8}",
+            () => texture is null ? null : archive.Backend.ReadEntryBytes(texture));
+        return true;
+    }
+
     private byte[]? ObserveRelativeCompanion(string relativePath, Func<byte[]?> read)
     {
         EnsureReading();

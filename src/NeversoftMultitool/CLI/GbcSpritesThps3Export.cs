@@ -18,12 +18,19 @@ internal static class GbcSpritesThps3Export
         if (selection.ClothingIndex != 0)
         {
             throw new ArgumentOutOfRangeException(nameof(selection),
-                "THPS3 --clothing must be 0; PNGs use the default source group palette");
+                "THPS3 --clothing must be 0");
         }
 
         if (selection is { FrameIndex: not null, ContextIndex: null })
         {
             throw new ArgumentException("--frame requires --context");
+        }
+
+        var playerPalette = selection.CharacterIndex.HasValue || selection.MenuLevelIndex.HasValue;
+        if (playerPalette && selection is not
+            { CharacterIndex: >= 0 and <= 14, MenuLevelIndex: >= 0 and <= 8, ContextIndex: 0 or 1 })
+        {
+            throw new ArgumentException("THPS3 player palettes require --character 0..14, --menu-level 0..8, and --context 0 or 1");
         }
 
         var catalog = GbcThps3SpriteCatalog.Load(rom, token);
@@ -144,6 +151,9 @@ internal static class GbcSpritesThps3Export
                 "sourceRomRegion", () => catalog.ReadSource(source)));
         }
 
+        var paletteDirectory = playerPalette
+            ? FormattableString.Invariant($"player_palette/level_{selection.MenuLevelIndex:D2}/character_{selection.CharacterIndex:D2}")
+            : "default_palette";
         var selectedCount = 0;
         foreach (var context in catalog.Contexts.Where(context =>
                      selection.ContextIndex is null || context.Index == selection.ContextIndex))
@@ -151,11 +161,12 @@ internal static class GbcSpritesThps3Export
             foreach (var frame in context.Frames.Where(frame =>
                      selection.FrameIndex is null || frame.SourceFrameIndex == selection.FrameIndex))
             {
-                var path = $"frames/{context.Name}/default_palette/{frame.Name}.png";
+                var path = $"frames/{context.Name}/{paletteDirectory}/{frame.Name}.png";
                 selectedCount++;
                 files.Add(new GbcSpritesCommand.Planned(path, "sourceBoundSpriteFrame", () =>
                 {
-                    var image = catalog.RenderFrame(context.Index, frame.Index, token);
+                    var image = catalog.RenderFrameTransformed(context.Index, frame.Index,
+                        characterIndex: selection.CharacterIndex, menuLevelIndex: selection.MenuLevelIndex, token: token);
                     var rgba = new byte[image.Width * image.Height * 4];
                     image.Pixels.Span.CopyTo(rgba);
                     var png = ImageWriter.WritePngToMemory(image.Width, image.Height, rgba);
@@ -167,7 +178,10 @@ internal static class GbcSpritesThps3Export
             }
         }
 
-        var metadata = JsonSerializer.SerializeToElement(new Metadata(catalog.RomSha256, ExportSelectionPolicy,
+        var selectionPolicy = playerPalette
+            ? "Selected PNGs use flip 0 and the original player palette for the requested menu level and character. --clothing must be 0"
+            : ExportSelectionPolicy;
+        var metadata = JsonSerializer.SerializeToElement(new Metadata(catalog.RomSha256, selectionPolicy,
                 GbcThps3SpriteCatalog.PalettePolicy, GbcThps3SpriteCatalog.CompressionPolicy
                                                      + " Group 5 instead owns one shared native 0E2A terminated back-reference upload: 86 stored bytes produce 160 decoded bytes, followed by explicit frame slices. Its original per-frame art pointers remain zero",
                 "No source-owned actor/controller timeline is inferred. Group 5 uses the original initializer's shared 0E2A upload and explicit decoded frame slices, retaining zero per-frame art pointers. Group 6 refers to runtime WRAM frame and palette data and remains inspection metadata",

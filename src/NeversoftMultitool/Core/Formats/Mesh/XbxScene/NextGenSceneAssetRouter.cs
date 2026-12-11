@@ -44,15 +44,18 @@ internal static class NextGenSceneAssetRouter
                 ThawXenParkTextureBank = parkBank
             };
         }
-        if (ProvingGroundXenParkSource.Resolve(source, cancellationToken) is { } lounge)
+        if (ProvingGroundXenParkSource.Resolve(source, cancellationToken) is { } region360)
         {
-            var library = new FileSystemAssetSource(lounge.MaterialLibrary).ReadBytes();
-            var materials = ProvingGroundXenParkMaterials.Read(data, library, cancellationToken);
-            var scene = ProvingGroundXenParkSceneFile.Parse(data, materials, cancellationToken);
+            var library = new FileSystemAssetSource(region360.MaterialLibrary).ReadBytes();
+            var bell = region360.Zone == ProvingGroundXenParkSource.BellZone;
+            var materials = ProvingGroundXenParkMaterials.Read(data, library, cancellationToken, bell);
+            var scene = ProvingGroundXenParkSceneFile.Parse(data, materials, cancellationToken,
+                bedroom: region360.Zone == ProvingGroundXenParkSource.BedroomZone, bell: bell);
             return new NextGenSceneAssetRoute(scene, "Xbox 360 (Proving Ground level)", false, false, false)
             {
-                IsProvingGroundXenPark = true,
-                ProvingGroundXenBaseTextures = loadParkTextures ? lounge.LoadTextures(scene, cancellationToken) : null
+                ProvingGroundXenParkName = region360.Name,
+                IsProvingGroundXenBell = bell,
+                ProvingGroundXenBaseTextures = loadParkTextures ? region360.LoadTextures(scene, cancellationToken) : null
             };
         }
         if (ProvingGroundXenPropSource.Resolve(source, cancellationToken) is { } xenProp)
@@ -71,6 +74,7 @@ internal static class NextGenSceneAssetRouter
             return new NextGenSceneAssetRoute(scene, "PS3 (Project 8 park)", false, false, false)
             {
                 P8Ps3ParkName = park.ParkName,
+                TrainingScene = loadParkTextures ? P8Ps3TrainingScene.Read(park.OriginalMain, scene, cancellationToken) : null,
                 P8Ps3ParkTextures = loadParkTextures ? park.LoadTextures(scene, cancellationToken) : null
             };
         }

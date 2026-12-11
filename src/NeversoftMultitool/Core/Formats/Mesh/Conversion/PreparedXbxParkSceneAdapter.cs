@@ -27,6 +27,7 @@ internal static class PreparedXbxParkSceneAdapter
     /// <param name="reason">The unrepresented prepared behavior requiring the compatibility viewer.</param>
     /// <param name="token">Cancels admission and copying before result publication.</param>
     /// <param name="terrainDraws">Optional native consumer of the original PS3 baked-light bindings.</param>
+    /// <param name="animateWibble">Whether the caller supplies a timeline for the qualified Bedroom materials.</param>
     /// <returns>Whether the entire visible prepared scene has an equivalent native representation.</returns>
     /// <exception cref="ArgumentNullException">The document is null.</exception>
     /// <exception cref="ArgumentException">The identity is empty.</exception>
@@ -36,7 +37,7 @@ internal static class PreparedXbxParkSceneAdapter
     internal static bool TryAdapt(ModelDocument document, string sourceIdentity, string sourceFormat,
         NativeRenderMetadata? composition, Func<IReadOnlyList<bool>, string?>? validateLayers,
         [NotNullWhen(true)] out SharedDocument? scene, out string? reason, CancellationToken token,
-        List<P8Ps3TerrainDraw>? terrainDraws = null)
+        List<P8Ps3TerrainDraw>? terrainDraws = null, bool animateWibble = false)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceIdentity);
@@ -57,11 +58,33 @@ internal static class PreparedXbxParkSceneAdapter
             ? new P8Ps3NativeTerrainLighting(document, source, textures, images, samplers, terrainDraws)
             : null;
         var materials = new List<SceneMaterial>(document.Materials.Count);
+        var wibbleTracks = new List<ScenePropertyTrack>();
         foreach (var material in document.Materials)
         {
             token.ThrowIfCancellationRequested();
             SceneTextureBinding? binding = material.TextureIndex is { } image ? new SceneTextureBinding(image, image) : null;
+            if (material.AuthoredDiffuseSampler is { } sampler)
+            {
+                if (binding is not { } authored || (uint)authored.ImageIndex >= (uint)images.Count ||
+                    images[authored.ImageIndex].MipLevels.Count == 0)
+                {
+                    reason = "The original billboard diffuse mip chain is missing.";
+                    return false;
+                }
+                binding = authored with { SamplerIndex = samplers.Count };
+                samplers.Add(sampler);
+            }
+            var wibble = sourceFormat == ProvingGroundXenParkSceneAdapter.SourceFormat
+                ? material.NativeMetadata.OfType<ProvingGroundXenWibble>().SingleOrDefault() : null;
+            if (animateWibble && wibble is not null && binding is { } diffuse)
+            {
+                wibbleTracks.Add(ProvingGroundXenWibblePreview.CreateTrack(materials.Count, wibble));
+                materials.Add(ProvingGroundXenWibblePreview.Material(material, diffuse, wibble));
+                continue;
+            }
             var alpha = NeutralSceneCopy.Alpha(material.AlphaMode);
+            var color = material.BaseColor;
+            var cutoff = material.AlphaCutoff;
             var maskEdge = SceneMaskEdge.Smoothed;
             float? blendCutoff = null;
             if (sourceFormat == P8Ps3ParkSceneAdapter.SourceFormat)
@@ -70,16 +93,34 @@ internal static class PreparedXbxParkSceneAdapter
                 {
                     alpha = SceneAlphaMode.Additive;
                 }
-                else if (P8Ps3ParkCoverage.UsesExactMask(material))
+                else if (P8Ps3ParkCoverage.MaskCutoff(material) is { } strictCutoff)
                 {
                     maskEdge = SceneMaskEdge.Exact;
+                    cutoff = Math.Min(strictCutoff, 1f);
+                    if (strictCutoff > 1f)
+                    {
+                        // No fragment can pass GREATER with a reference of one.
+                        color.W = 0f;
+                    }
                 }
                 else
                 {
                     blendCutoff = P8Ps3ParkCoverage.BlendCutoff(material);
                 }
             }
-            materials.Add(new SceneMaterial(material.Name, material.BaseColor, binding, alpha, material.AlphaCutoff,
+            else if (sourceFormat == ProvingGroundXenParkSceneAdapter.SourceFormat)
+            {
+                if (wibble is not null)
+                {
+                    alpha = SceneAlphaMode.Additive;
+                    blendCutoff = MathF.BitIncrement(wibble.Threshold);
+                }
+                else
+                {
+                    blendCutoff = material.NativeMetadata.OfType<ProvingGroundXenBlendCoverage>().SingleOrDefault()?.PreviewCutoff;
+                }
+            }
+            materials.Add(new SceneMaterial(material.Name, color, binding, alpha, cutoff,
                 material.DoubleSided, material.Unlit)
             {
                 LightingModel = SceneLightingModel.MetallicRoughness,
@@ -104,31 +145,53 @@ internal static class PreparedXbxParkSceneAdapter
                     ? [new SceneTextureCoordinates(uv.Select(PortableTexCoord), token)] : null;
                 var vertices = Vertices(primitive, token);
                 int? materialIndex = primitive.MaterialIndex < 0 ? null : primitive.MaterialIndex;
+                var extras = primitive.ProvingGroundXenTerrainDraw?.ToSceneExtras();
                 if (terrain is not null && usedMeshes[meshes.Count] &&
                     terrain.Copy(primitive, meshes.Count, primitives.Count, token) is { } attributes)
                 {
                     primitives.Add(new ScenePrimitive(primitive.Name, vertices, primitive.Indices, materialIndex,
-                        additionalTextureCoordinates: secondary) { Attributes = attributes });
+                        extrasJson: extras, additionalTextureCoordinates: secondary) { Attributes = attributes });
                 }
                 else
                 {
                     primitives.Add(new ScenePrimitive(primitive.Name, vertices, primitive.Indices, materialIndex,
-                        additionalTextureCoordinates: secondary));
+                        extrasJson: extras, additionalTextureCoordinates: secondary));
                 }
             }
             meshes.Add(new SceneMesh(mesh.Name, primitives));
         }
         var nodes = new List<SceneNode>(document.Nodes.Count);
+        var bellXen = sourceFormat == ProvingGroundXenParkSceneAdapter.SourceFormat &&
+                      document.NativeSource is XbxSceneNativeSource { IsProvingGroundXenBell: true };
         foreach (var node in document.Nodes)
         {
             token.ThrowIfCancellationRequested();
+            var billboard = (sourceFormat == ProvingGroundPs3ParkSceneAdapter.SourceFormat || bellXen) &&
+                node.MeshIndex is { } drawMesh && document.Meshes[drawMesh].Primitives is [var draw]
+                ? draw.NativeMetadata.OfType<ProvingGroundBellBillboardMetadata>().SingleOrDefault()
+                : null;
+            if (billboard is not null && (!node.Transform.IsIdentity || node.ChildNodeIndices.Count != 0))
+            {
+                throw new InvalidDataException("The Bell billboard must retain its original untransformed draw node.");
+            }
             nodes.Add(new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex,
                 presentation: node.MeshIndex is { } mesh && skyMeshes[mesh]
-                    ? new SceneNodePresentation(isSky: true) : null));
+                    ? new SceneNodePresentation(isSky: true) : null)
+            {
+                Billboard = billboard?.ToSceneBillboard()
+            });
         }
+        SceneAnimation[]? animations = wibbleTracks.Count != 0
+            ? [new SceneAnimation("Wibble", [], propertyTracks: wibbleTracks)] : null;
         var result = new SharedDocument(sourceFormat, document.Name, scenes, nodes,
-            meshes, materials, images, samplers, sourceIdentity: sourceIdentity);
-        if (terrainDraws is { Count: > 0 })
+            meshes, materials, images, samplers, animations, sourceIdentity: sourceIdentity);
+        // Proving Ground PS3 and Xbox 360 Bell can supply above-unit RGB for a diffuse material.
+        // The Direct3D shader consumes these finite factors without clamping.
+        if (animations is not null || sourceFormat == ProvingGroundPs3ParkSceneAdapter.SourceFormat || bellXen)
+        {
+            SceneValidation.ValidateStructure(result, token);
+        }
+        else if (terrainDraws is { Count: > 0 })
         {
             SceneValidation.ValidateWithVertexAttributes(result, token);
         }
@@ -167,9 +230,13 @@ internal static class PreparedXbxParkSceneAdapter
         {
             return "An original main park scene is required.";
         }
+        var unsupportedVisibility = document.VisibilityGroups.Count != 0 &&
+            (sourceFormat != P8Ps3ParkSceneAdapter.SourceFormat ||
+             document.NativeSource is not XbxSceneNativeSource { AppliedTrainingVisibility: { } applied } ||
+             !applied.SequenceEqual(document.VisibilityGroups));
         if (scenes.Length != 1 || composition is not null && document.Scenes.Count == 0 ||
             document.Skeletons.Count != 0 || document.Animations.Count != 0
-            || document.PerspectiveCameras.Count != 0 || document.VisibilityGroups.Count != 0
+            || document.PerspectiveCameras.Count != 0 || unsupportedVisibility
             || document.NativeMetadata.Any(value => !ReferenceEquals(value, composition) && value is not CollisionOverlayRenderMetadata))
         {
             return "The prepared park contains unsupported scene behavior.";
@@ -234,7 +301,8 @@ internal static class PreparedXbxParkSceneAdapter
                 continue;
             }
             var mesh = document.Meshes[meshIndex];
-            if (mesh.NativeMetadata.Count != 0)
+            if (mesh.NativeMetadata.Count != 0 || (mesh.Primitives.Count != 1 && mesh.Primitives.Any(
+                    static draw => draw.NativeMetadata.Any(static rule => rule is ProvingGroundBellBillboardMetadata))))
             {
                 return "The prepared park contains unsupported mesh behavior.";
             }
@@ -272,6 +340,12 @@ internal static class PreparedXbxParkSceneAdapter
             {
                 return "Nested sky nodes require an explicit shared-anchor policy.";
             }
+            if (children[index] && node.MeshIndex is { } childMesh &&
+                document.Meshes[childMesh].Primitives is [var draw] &&
+                draw.NativeMetadata.Any(static rule => rule is ProvingGroundBellBillboardMetadata))
+            {
+                return "The Bell billboard cannot inherit a parent transform.";
+            }
         }
         if (composition is null or PspLevelCompositionMetadata { SkySceneName: null })
         {
@@ -293,8 +367,11 @@ internal static class PreparedXbxParkSceneAdapter
         {
             return "Animated park geometry retains the compatibility viewer.";
         }
-        if (primitive.NativeMetadata.Count > 1 || primitive.NativeMetadata.Any(static value =>
-            value is not PsxSkyRenderMetadata { SkyColor: null, LayerIndex: 0 }))
+        var bellBillboard = composition is null && primitive.NativeMetadata is [ProvingGroundBellBillboardMetadata] &&
+                            document.NativeSource is XbxSceneNativeSource { IsProvingGroundPs3Park: true } or
+                                XbxSceneNativeSource { IsProvingGroundXenBell: true };
+        if (!bellBillboard && (primitive.NativeMetadata.Count > 1 || primitive.NativeMetadata.Any(static value =>
+                value is not PsxSkyRenderMetadata { SkyColor: null, LayerIndex: 0 })))
         {
             return "The prepared park contains an unsupported primitive or sky rule.";
         }
@@ -319,8 +396,8 @@ internal static class PreparedXbxParkSceneAdapter
         var material = document.Materials[primitive.MaterialIndex];
         if (composition is null)
         {
-            if (document.NativeSource is XbxSceneNativeSource { IsP8Ps3Park: true } &&
-                P8Ps3HavokLevelCollision.IsOverlay(document, primitive, material))
+            if (document.NativeSource is XbxSceneNativeSource { IsConsoleHavokPark: true } &&
+                ConsoleHavokLevelCollision.IsOverlay(document, primitive, material))
             {
                 return null;
             }

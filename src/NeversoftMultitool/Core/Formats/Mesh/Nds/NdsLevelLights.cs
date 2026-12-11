@@ -8,7 +8,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 /// <summary>The words written to GX LIGHT_VECTOR and LIGHT_COLOR. An unused slot receives only a black color.</summary>
 internal readonly record struct NdsGxLight(uint? VectorWord, uint ColorWord);
 
-/// <summary>American Sk8land's version-two level light rig, selected at an object's original world translation.</summary>
+/// <summary>Version-two level light rig, selected at an object's original world translation.</summary>
 internal sealed class NdsLevelLights
 {
     private readonly PointLight[] _points;
@@ -17,6 +17,8 @@ internal sealed class NdsLevelLights
 
     private NdsLevelLights(PointLight[] points, Plane[] planes, Volume[] volumes) =>
         (_points, _planes, _volumes) = (points, planes, volumes);
+
+    internal bool UsesDefaultRig => _points.Length == 0;
 
     // ARM9 020C0B74 opens ".\\" + the original visual-set name + ".lights" and fixes up
     // these three consecutive tables. Volumes can reference the planes in a different order.
@@ -63,9 +65,10 @@ internal sealed class NdsLevelLights
         slots = [];
         var selected = new NdsGxLight[4];
         var count = 0;
-        if (_points.Length == 0)
+        if (UsesDefaultRig)
         {
-            // The loader sets the default-rig flag for an empty point table. 020C089C supplies these two lights.
+            // The empty point table selects these two lights in Sk8land (020C089C)
+            // and Downhill Jam (020B2E18).
             Append(selected, ref count, 4095, 0, 0, 0x7fff);
             Append(selected, ref count, 0, 0, 4095, 0x7fff);
         }

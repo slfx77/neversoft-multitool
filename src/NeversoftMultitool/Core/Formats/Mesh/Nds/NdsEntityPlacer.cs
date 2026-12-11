@@ -60,8 +60,12 @@ internal static class NdsEntityPlacer
         var placed = 0;
         var cache = new Dictionary<uint, (ArchiveEntry Entry, byte[] Data, NdsGeometryFile File)?>();
         var collision = (document.NativeSource as NdsLevelNativeSource)?.Collision;
-        var lights = collision is { Version: 1 } && NdsSetNames.Hash(levelName) == levelIdA
+        bool isDownhillJam = collision is { Version: 3 } && IsDownhillJamMainGob(container);
+        var lights = (collision is { Version: 1 } || isDownhillJam) && NdsSetNames.Hash(levelName) == levelIdA
             ? ReadLights(container, levelName, cancellationToken) : null;
+        if (isDownhillJam && lights is { UsesDefaultRig: false })
+            lights = null;
+
         foreach (var placement in placements)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -76,11 +80,13 @@ internal static class NdsEntityPlacer
             }
 
             var (entry, bytes, geometry) = model.Value;
-            var pose = NdsSk8landPlacedPose.Resolve(placement.Sk8land, collision);
+            var pose = isDownhillJam
+                ? NdsPlacedPose.ResolveDownhillJamBarrel(placement.DownhillJamBarrel, collision)
+                : NdsPlacedPose.ResolveSk8land(placement.Sk8land, collision);
             var groups = pose is { } authored && lights is not null &&
                 lights.TrySelect(authored.X, authored.Y, authored.Z, out var slots)
-                ? NdsGxInterpreter.RunPlaced(bytes, geometry, new NdsGxPlacedLighting(slots, authored.Basis))
-                : NdsGxInterpreter.Run(bytes, geometry);
+                ? NdsGxInterpreter.RunLevel(bytes, geometry, new NdsGxPlacedLighting(slots, authored.Basis))
+                : NdsGxInterpreter.RunLevel(bytes, geometry);
             var before = document.Meshes.Count;
             NdsGeometryWriter.PopulateNdsGeometry(
                 document, geometry, groups, textures.For(entry, groups),
@@ -111,6 +117,26 @@ internal static class NdsEntityPlacer
         }
 
         return placed;
+    }
+
+    private static bool IsDownhillJamMainGob(IArchiveFileSystem container)
+    {
+        if (container.Type != ArchiveAssetType.Gob || container.Parent is not { Type: ArchiveAssetType.Nds } cartridge ||
+            cartridge.FindByPath("vvobj/generated/gob/main.gob") is not { } gob ||
+            !string.Equals(container.DisplayPath, $"{cartridge.DisplayPath}::{gob.FullName}", StringComparison.Ordinal) ||
+            cartridge.FindByPath("_system/header.bin") is not { } entry)
+            return false;
+
+        try
+        {
+            var header = cartridge.ReadEntry(entry);
+            return header.Length > 0x1e && header[0x1e] == 0 &&
+                   header.AsSpan(0, 16).SequenceEqual("DOWNHILL JAMAWKE"u8);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
+        {
+            return false;
+        }
     }
 
     internal static NdsLevelLights? ReadLights(IArchiveFileSystem container, string setName, CancellationToken token)

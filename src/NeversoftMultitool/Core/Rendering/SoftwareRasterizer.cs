@@ -23,7 +23,7 @@ internal static class SoftwareRasterizer
     /// </summary>
     internal static void RasterizeTriangle(byte[] pixels, float[] depthBuffer,
         int width, int height, RenderTriangle tri,
-        List<RenderSubmesh>? submeshes = null)
+        List<RenderSubmesh>? submeshes = null, int samplesPerPixel = 1, WiiGxIndirectFrame? indirectFrame = null)
     {
         // Bounding box (clipped to image)
         var minPx = Math.Max(0, (int)MathF.Floor(MathF.Min(tri.Sx0, MathF.Min(tri.Sx1, tri.Sx2))));
@@ -45,14 +45,25 @@ internal static class SoftwareRasterizer
         }
 
         var isBackFacing = denom > 0;
-        if (isBackFacing && !tri.IsDoubleSided)
+        var submesh = submeshes != null && (uint)tri.SubmeshIndex < (uint)submeshes.Count
+            ? submeshes[tri.SubmeshIndex] : null;
+        var overlay = submesh?.WiiOverlay;
+        var fourLayer = submesh?.WiiFourLayer;
+        var indirect = indirectFrame is not null && tri.WiiIndirectUvs is not null && submesh?.WiiIndirect is { } geometry
+            ? indirectFrame.Fragment(geometry.Material) : null;
+        var mirrored = overlay?.Mirrored ?? fourLayer?.Mirrored ?? (indirect is not null ? false : (bool?)null);
+        if (mirrored.HasValue ? isBackFacing == mirrored.Value : isBackFacing && !tri.IsDoubleSided)
         {
             return;
         }
 
         var invDenom = 1f / denom;
-        var submesh = submeshes != null && (uint)tri.SubmeshIndex < (uint)submeshes.Count
-            ? submeshes[tri.SubmeshIndex] : null;
+        Vector3 stepX = default, stepY = default;
+        if (fourLayer is not null || indirect is not null)
+        {
+            stepX = new Vector3(tri.Sy1 - tri.Sy2, tri.Sy2 - tri.Sy0, tri.Sy0 - tri.Sy1) * invDenom;
+            stepY = new Vector3(tri.Sx2 - tri.Sx1, tri.Sx0 - tri.Sx2, tri.Sx1 - tri.Sx0) * invDenom;
+        }
         var unlit = submesh?.IsUnlit == true;
         var useLinearBaseColor = unlit || submesh?.TextureData is not null;
 
@@ -78,7 +89,8 @@ internal static class SoftwareRasterizer
                 // Depth test
                 var z = tri.Z0 * w0 + tri.Z1 * w1 + tri.Z2 * w2;
                 var idx = py * width + px;
-                if (z <= depthBuffer[idx])
+                // GX ZMODE 0x17 accepts equal depth on the qualified Wii material.
+                if (mirrored.HasValue ? z < depthBuffer[idx] : z <= depthBuffer[idx])
                 {
                     continue;
                 }
@@ -86,6 +98,23 @@ internal static class SoftwareRasterizer
                 var prevDepth = depthBuffer[idx];
                 depthBuffer[idx] = z;
 
+                if (fourLayer is not null && tri.WiiFourLayerUvs is { } fourUvs)
+                {
+                    fourLayer.WritePixel(pixels.AsSpan(idx * 4, 4), tri, fourUvs,
+                        new Vector3(w0, w1, w2), stepX, stepY, px, py, samplesPerPixel);
+                    continue;
+                }
+                if (overlay is not null && tri.OverlayUvs is { } overlayUvs)
+                {
+                    overlay.WritePixel(pixels.AsSpan(idx * 4, 4), submesh!, tri, overlayUvs, new Vector3(w0, w1, w2), z);
+                    continue;
+                }
+                if (indirect is not null && tri.WiiIndirectUvs is { } indirectUvs)
+                {
+                    indirectUvs.WritePixel(pixels.AsSpan(idx * 4, 4), indirect, tri,
+                        new Vector3(w0, w1, w2), stepX, stepY, px, py, samplesPerPixel);
+                    continue;
+                }
                 // Compute shade
                 float shade;
                 if (unlit)

@@ -9,7 +9,6 @@ using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Texture;
 using NeversoftMultitool.Core.Formats.Texture.NextGen;
-using NeversoftMultitool.Core.Formats.Texture.Ngc;
 using NeversoftMultitool.Core.Formats.Texture.Ps2;
 using NeversoftMultitool.Core.Formats.Texture.Ps2Scene.SceneTex;
 using NeversoftMultitool.Core.Formats.Texture.Ps2Scene.ZoneTex;
@@ -1008,35 +1007,13 @@ internal static class MeshCompanionResolver
     ///     THAW GC material passes reference textures by ORDER in the companion
     ///     .tex.ngc dictionary; the parser stores index+1 in TextureChecksum.
     /// </summary>
-    internal static MeshChecksumTextureResolver? BuildNgcSceneTextureProvider(
-        AssetSource source,
-        string stem,
-        string? explicitTexturePath = null)
+    internal static NgcSceneTextureBank? BuildNgcSceneTextureBank(AssetSource source, string stem,
+        string? explicitTexturePath = null, bool useArchiveTextureParent = false,
+        NgcWiiMaterialBindings? bindings = null)
     {
-        var texBytes = ReadTextureCompanion(source, stem, NgcTexExtensions, XbxTexSubdirs, explicitTexturePath);
-        if (texBytes == null)
-        {
-            return null;
-        }
-
-        var texResult = NgcTexFile.Parse(texBytes);
-        if (!texResult.Success)
-        {
-            return null;
-        }
-
-        var ordered = texResult.Textures;
-        return value =>
-        {
-            var index = (int)value - 1;
-            if (index < 0 || index >= ordered.Count || ordered[index].Pixels == null)
-            {
-                return null;
-            }
-
-            var tex = ordered[index];
-            return ImageWriter.WritePngToMemory(tex.Width, tex.Height, tex.Pixels!);
-        };
+        var texBytes = ReadTextureCompanion(source, stem, NgcTexExtensions, XbxTexSubdirs, explicitTexturePath,
+            useNintendoArchiveParent: useArchiveTextureParent);
+        return texBytes is null ? null : NgcSceneTextureBank.TryOpen(texBytes, bindings);
     }
 
     internal static MeshChecksumTextureResolver? BuildXbxSceneTextureProvider(
@@ -1579,7 +1556,8 @@ internal static class MeshCompanionResolver
         string[] extensions,
         string[] subdirs,
         string? explicitPath = null,
-        bool searchBuildTree = false)
+        bool searchBuildTree = false,
+        bool useNintendoArchiveParent = false)
     {
         if (source is MeshThumbnailIdentitySource observed)
         {
@@ -1589,6 +1567,18 @@ internal static class MeshCompanionResolver
         if (path != null)
         {
             return File.ReadAllBytes(path);
+        }
+
+        if (useNintendoArchiveParent)
+        {
+            if (source is ArchiveAssetSource archive && NintendoGeometryTextureParent.TrySelect(archive, out var texture))
+            {
+                return texture is null ? null : archive.Backend.ReadEntryBytes(texture);
+            }
+            if (source is MeshThumbnailIdentitySource identity && identity.TryReadNintendoGeometryTextureParent(out var parent))
+            {
+                return parent;
+            }
         }
 
         var bytes = source.TryReadCompanion(stem, extensions, subdirs);

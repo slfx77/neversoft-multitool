@@ -1,4 +1,5 @@
 using System.Numerics;
+using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using Slfx77.Multitool.Core.Models;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -18,6 +19,8 @@ public sealed class ModelPrimitive
     public required ModelVertex[] Vertices { get; init; }
     /// <summary>Authored second UV set, in the same vertex order as the primary UVs.</summary>
     public Vector2[]? SecondaryTexCoords { get; init; }
+    internal WiiFourLayerUvs? WiiFourLayerUvs { get; set; }
+    internal WiiGxBasisGeometry? WiiGxBasis { get; set; }
     /// <summary>Physical source vertex attributes whose placement is not represented by a standard model field.</summary>
     internal IReadOnlyList<SceneAttributeStream> NativeVertexAttributes { get; set; } = [];
     internal P8Ps3TerrainLighting? P8Ps3TerrainLighting { get; set; }
@@ -27,6 +30,7 @@ public sealed class ModelPrimitive
     internal bool HasGeneratedFaceNormals { get; init; }
     /// <summary>Original signed 1.9 GX NORMAL operands, in point order. A missing register is -1.</summary>
     internal int[]? NdsNormalWords { get; set; }
+    internal uint[]? NdsPolygonOrdinals { get; set; }
     /// <summary>Skeleton index of the joint active when GX latched each NORMAL, in point order.</summary>
     internal int[]? NdsNormalJoints { get; set; }
     public ModelSkinBinding? Skin
@@ -43,6 +47,7 @@ public sealed class ModelPrimitive
     public IReadOnlyList<ModelMorphTarget>? MorphTargets { get; init; }
 
     public List<NativeRenderMetadata> NativeMetadata { get; } = [];
+    internal ProvingGroundXenTerrainDraw? ProvingGroundXenTerrainDraw { get; set; }
     public int TriangleCount => Topology == ModelPrimitiveTopology.Triangles ? Indices.Length / 3 : 0;
 
     /// <summary>Rebinds a draw while retaining its geometry and source attributes.</summary>

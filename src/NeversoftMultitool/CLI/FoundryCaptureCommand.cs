@@ -48,7 +48,7 @@ internal static class FoundryCaptureCommand
     {
         if (options.IncludeCollisionOverlay)
         {
-            throw new ArgumentException(MeshRenderCommand.CollisionOverlayRequiresPs3Park);
+            throw new ArgumentException(MeshRenderCommand.CollisionOverlayRequiresConsoleHavokPark);
         }
         if (options.EntryPath is not null || options.SkaterId is not null || options.AnimationPath is not null ||
             options.TexturePath is not null || options.DdxPath is not null || options.DdmTexturePath is not null)

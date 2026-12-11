@@ -75,18 +75,16 @@ internal static class LevelMeshCommand
         try
         {
             var path = Path.GetFullPath(input);
+            if (DhjWiiLevelExportCommand.TryRun(path, name, options, invocation, token))
+            {
+                return 0;
+            }
             if (Ps3ParkCommand.TryExport(path, name, options, invocation, token))
             {
                 return 0;
             }
-            if (P8XenParkCommand.TryExport(path, name, options, invocation, token))
+            if (XenParkCommand.TryExport(path, name, options, invocation, token))
             {
-                return 0;
-            }
-            if (ProvingGroundXenParkSource.TryOpen(path, token) is { } lounge)
-            {
-                RunOwnedNamed(lounge.Backend.FileSystem, new(ProvingGroundXenParkSource.Name, ProvingGroundXenParkSource.Zone, lounge),
-                    name, options, invocation, token);
                 return 0;
             }
             if (TryRunPsp(path, name, options, invocation, token))

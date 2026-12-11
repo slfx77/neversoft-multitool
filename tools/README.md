@@ -27,12 +27,11 @@ every investigation script.
 | Directory | Purpose |
 |---|---|
 | `common/` | Shared helpers used by more than one tool family. |
-| `corpus/` | Reproducible sample-corpus generation. |
 | `maintenance/` | Repository and code-quality maintenance commands. |
 | `qbkey_pipeline/` | Reusable C/OpenCL QBKey recovery pipeline. |
 | `research/` | Open investigations whose results are not yet in the app. |
 | `reverse-engineering/` | Generic disassemblers and Ghidra helpers. |
-| `safedisc/` | Standalone SafeDisc emulation and THUG2 recovery suite. |
+| `safedisc/` | Compatibility entry points for the shared [CorpusTool SafeDisc suite](../../CorpusTool/tools/safedisc/README.md). |
 | `validation/` | Reproducible format, renderer, and GUI validators. |
 | `vendor/` | Acquisition notes for optional third-party tools. |
 

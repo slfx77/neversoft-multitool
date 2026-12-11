@@ -7,6 +7,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 internal sealed record NdsLevelNativeSource(uint SetId) : ModelNativeSource(ModelSourceKind.NdsLevel)
 {
     internal Dictionary<int, NdsLevelSurface> Surfaces { get; } = [];
+    internal int DisplayListCount { get; set; }
     internal NdsCollisionFile? Collision { get; private set; }
     internal Bounds3? ParkBounds { get; private set; }
 
@@ -17,4 +18,5 @@ internal sealed record NdsLevelNativeSource(uint SetId) : ModelNativeSource(Mode
     }
 }
 
-internal readonly record struct NdsLevelSurface(NdsMaterialKey Material, bool UsesUnresolvedVertexState);
+internal readonly record struct NdsLevelSurface(NdsMaterialKey Material, bool UsesUnresolvedVertexState,
+    int? DisplayListIndex = null);

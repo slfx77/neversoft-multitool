@@ -84,6 +84,7 @@ internal static class MeshConverterTabFileConverter
     /// <param name="skaterPngOnly">Use native capture only for qualified full-body skaters when rendering checked PNGs.</param>
     /// <param name="animateNdsSelection">Prepare the full DS player selection clip for playback or a timed capture.</param>
     /// <param name="preferNativePs2Level">Allows a source-rendered PS2 level in the Levels viewport.</param>
+    /// <param name="animateWibble">Enables qualified Proving Ground Xbox 360 material playback in the Levels viewport.</param>
     /// <param name="stillFrame">Admits PS1 colour pulses and texture wibbles at their stored state, for one picture.</param>
     /// <returns>Owned scene arrays and their original document, an encoded preview, or a native-only decline diagnostic.</returns>
     internal static MeshPreviewResult PreparePreview(MeshFileEntry entry,
@@ -97,11 +98,15 @@ internal static class MeshConverterTabFileConverter
         System.Numerics.Vector3? gbaInspectionLight = null,
         CancellationToken cancellationToken = default, Action<string, byte[]>? thps3SourceRead = null,
         bool skaterPngOnly = false, bool animateNdsSelection = false, bool preferNativePs2Level = false,
-        bool stillFrame = false)
+        bool animateWibble = false, bool stillFrame = false)
     {
         if (entry.DhjLevel is { } handsetTrack)
         {
             return handsetTrack.Prepare(cancellationToken);
+        }
+        if (entry.DhjWiiCourse is { } wiiCourse)
+        {
+            return wiiCourse.Prepare(includeLevelObjects, includeCollisionOverlay, encodeCompatibility, cancellationToken);
         }
 
         var effectiveWorldzoneScale = MeshGuiCoordinateScalePolicy.Resolve(entry.IsPakWorldzone, worldzoneScale);
@@ -115,8 +120,8 @@ internal static class MeshConverterTabFileConverter
             return thaw;
         }
 
-        var document = entry.NdsSkater is { } skater
-            ? NdsSkaterModel.BuildSelectionPose(skater, cancellationToken, animateNdsSelection)
+        var document = entry.DhjHandsetRider is { } rider ? rider.Build(cancellationToken)
+            : entry.NdsSkater is { } skater ? NdsSkaterModel.BuildSelectionPose(skater, cancellationToken, animateNdsSelection)
             : ReadDocument(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (preferNativePs2Level && entry.IsRwBsp && (preparationSource is null || ReferenceEquals(preparationSource, entry.Source)))
@@ -155,7 +160,7 @@ internal static class MeshConverterTabFileConverter
             };
         }
         if (preferNative && MeshNativePreviewPreparation.Prepare(entry, document, groups, skaterPngOnly,
-                gbaInspectionLight, out unsupportedReason, cancellationToken, stillFrame) is { } native)
+                gbaInspectionLight, out unsupportedReason, cancellationToken, animateWibble, stillFrame) is { } native)
         {
             return native;
         }
@@ -235,6 +240,28 @@ internal static class MeshConverterTabFileConverter
                 BlenderHelperPath = blenderHelperPath,
                 CancellationToken = cancellationToken
             }, onPublished);
+        }
+        if (entry.DhjHandsetRider is { } rider)
+        {
+            return rider.Export(new MeshExportRequest
+            {
+                OutputDirectory = outputDir,
+                OutputStem = outputStem,
+                Format = outputFormat,
+                BlenderHelperPath = blenderHelperPath,
+                CancellationToken = cancellationToken
+            }, onPublished);
+        }
+        if (entry.DhjWiiCourse is { } wiiCourse)
+        {
+            return wiiCourse.Export(new MeshExportRequest
+            {
+                OutputDirectory = outputDir,
+                OutputStem = outputStem,
+                Format = outputFormat,
+                BlenderHelperPath = blenderHelperPath,
+                CancellationToken = cancellationToken
+            }, includeLevelObjects, includeCollisionOverlay, onPublished);
         }
 
         var effectiveWorldzoneScale = MeshGuiCoordinateScalePolicy.Resolve(

@@ -1,5 +1,9 @@
 # Completed reference — THUG2 SafeDisc protected-input decryptor
 
+> The shared implementation and current handoff now live in
+> [CorpusTool](../../../CorpusTool/docs/protection/thug2-safedisc-handoff.md).
+> This historical record and its repository-local runtime evidence are retained.
+
 Updated 2026-08-09. Facts below are measured from the exact protected build or
 its loader runtime unless a sentence is explicitly labelled **Inference**.
 
@@ -56,7 +60,7 @@ hash/PVD, section layout, an existing output, or an existing work directory.
 The default command is one fail-closed pipeline:
 
 ```powershell
-$exe = "Sample/Builds/Tony Hawks Underground 2 (2004-10-4, Windows - Final)/Setup/Data/Game/THUG2.exe"
+$exe = "Sample/Builds/Tony Hawk's Underground 2 (2004-10-5, PC - Final)/Setup/Data/Game/THUG2.exe"
 $disc = "C:/path/to/THUG2/CD1/rld-thua.bin"
 
 python tools/safedisc/thug2_safedisc_decrypt.py $exe `

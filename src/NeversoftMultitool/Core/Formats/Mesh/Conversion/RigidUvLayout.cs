@@ -28,9 +28,9 @@ internal static class RigidUvLayout
     {
         for (var start = 0; start < mesh.Primitives.Count;)
         {
-            var hasSecond = mesh.Primitives[start].SecondaryTexCoords is not null;
+            var layout = Layout(mesh.Primitives[start]);
             var end = start + 1;
-            while (end < mesh.Primitives.Count && (mesh.Primitives[end].SecondaryTexCoords is not null) == hasSecond)
+            while (end < mesh.Primitives.Count && Layout(mesh.Primitives[end]) == layout)
                 end++;
 
             if (start == 0 && end == mesh.Primitives.Count)
@@ -45,4 +45,8 @@ internal static class RigidUvLayout
             start = end;
         }
     }
+
+    private static (int UvCount, bool HasWiiBasis) Layout(ModelPrimitive primitive) =>
+        (primitive.WiiFourLayerUvs is not null ? 4 : primitive.SecondaryTexCoords is not null ? 2 : 1,
+            primitive.WiiGxBasis is not null);
 }

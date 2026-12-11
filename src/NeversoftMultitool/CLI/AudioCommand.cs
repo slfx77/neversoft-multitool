@@ -78,9 +78,19 @@ public static class AudioCommand
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption)!;
             var verbose = parseResult.GetValue(verboseOption);
+            if (GbcWaveAudioCommand.IsInput(input))
+            {
+                return Task.FromResult(GbcWaveAudioCommand.Execute(input, output, parseResult.GetValue(entryOption),
+                    parseResult.GetValue(sampleRateOption), catalog, cancellationToken));
+            }
             if (NintendoSfxBank.HasBankName(input))
             {
                 return Task.FromResult(NintendoSfxAudioCommand.Execute(input, output, verbose,
+                    parseResult.GetValue(entryOption), catalog, cancellationToken));
+            }
+            if (ProvingGroundWiiAudioCommand.IsInput(input))
+            {
+                return Task.FromResult(ProvingGroundWiiAudioCommand.Execute(input, output,
                     parseResult.GetValue(entryOption), catalog, cancellationToken));
             }
             if (parseResult.GetValue(entryOption) is { } entry)
@@ -133,9 +143,17 @@ public static class AudioCommand
     {
         cancellationToken.ThrowIfCancellationRequested();
 
+        if (GbcWaveAudioCommand.IsInput(input))
+        {
+            return GbcWaveAudioCommand.Execute(input, output, null, sampleRate, catalog, cancellationToken);
+        }
         if (NintendoSfxBank.HasBankName(input))
         {
             return NintendoSfxAudioCommand.Execute(input, output, verbose, null, catalog, cancellationToken);
+        }
+        if (ProvingGroundWiiAudioCommand.IsInput(input))
+        {
+            return ProvingGroundWiiAudioCommand.Execute(input, output, null, catalog, cancellationToken);
         }
         if (!Directory.Exists(input))
         {

@@ -7,6 +7,19 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>Projects the active Cg diffuse coordinates and one other finite source set into the portable UV layout.</summary>
 internal static class P8Ps3ParkUvs
 {
+    internal static bool IsUniformWhiteDiffuseCandidate(XbxMaterial material) => material is
+    {
+        Checksum: 0x29D52799,
+        P8Ps3Park: { IsShortRecord: false, DiffuseUvSet: 0, DiffuseUvScale: 1f, SamplerRoles: ["m_sampPass0Diffuse"] },
+        NextGenPs3:
+        {
+            ShaderChecksum: 0xA61354DB, DiffuseTextureIndex: 0, TextureChecksums: [0x281566A3],
+            PixelProperties: [{ X: 1f, Y: 1f, Z: 1f, W: 1f }],
+            RenderState: [1, 0x44, 0, 0, 0, 0x00020000, 0, 0, 0, 0, 0, 0]
+        },
+        Passes: [{ TextureChecksum: 0x281566A3 }]
+    };
+
     internal static (Vector2[]? Diffuse, Vector2[]? Secondary) Select(XbxMesh mesh, XbxMaterial material)
     {
         var pg = mesh.ProvingGroundPs3UvDeclarations;
@@ -18,6 +31,11 @@ internal static class P8Ps3ParkUvs
         var primary = diffuseSet ?? 0;
         var scale = pg.HasValue ? material.ProvingGroundDiffuseTiling : material.P8Ps3Park!.DiffuseUvScale;
         var declarations = pg.HasValue ? pg.Value << 1 : mesh.P8Ps3UvDeclarations.GetValueOrDefault();
+        if (mesh.P8Ps3UvDeclarations == 0 && material.P8Ps3DiffuseIsUniformWhite && IsUniformWhiteDiffuseCandidate(material))
+        {
+            // The original draw has no UV stream. Every texel in the verified image and mip chain is white.
+            return (null, null);
+        }
         var hasUv0 = (declarations & 3) == 2;
         if (!float.IsFinite(scale) || primary is < 0 or > 7 ||
             (diffuseSet.HasValue && (declarations & (2 << (primary * 2))) == 0))

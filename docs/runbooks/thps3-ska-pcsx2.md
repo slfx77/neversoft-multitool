@@ -8,7 +8,7 @@ formula; this runbook is no longer a prerequisite for implementation.
 
 - PCSX2 build: `<pcsx2>\pcsx2-qt.exe` (set `PCSX2_EXE` for the capture scripts)
 - Game: Tony Hawk's Pro Skater 3, PS2 final.
-- Model: `Sample/Builds/Tony Hawk's Pro Skater 3 (2001-10-22, PS2 - Final)/SKATE3/pre/cas_male/models/skater_m/skater_m.skn`
+- Model: `Sample/Builds/Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)/SKATE3/pre/cas_male/models/skater_m/skater_m.skn`
 - Animations: `tests/TestData/Thps3/Ska/skater_m_Idle.ska`, `tests/TestData/Thps3/Ska/skater_m_AirIdle.ska`
 - Historical export sweep: `thps3_variant_sweep.py`. It references a removed
   diagnostic CLI mode and must be modernized before it can be run again; it is

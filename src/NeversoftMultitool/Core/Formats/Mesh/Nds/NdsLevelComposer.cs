@@ -155,7 +155,7 @@ public static class NdsLevelComposer
         {
             cancellationToken.ThrowIfCancellationRequested();
             var before = document.Meshes.Count;
-            var groups = NdsGxInterpreter.Run(data, geometry);
+            var groups = NdsGxInterpreter.RunLevel(data, geometry);
             var piece = naming.PieceName(idA, idB);
             if (piece != null)
             {
@@ -254,7 +254,7 @@ public static class NdsLevelComposer
                     return false;
                 }
 
-                var groups = NdsGxInterpreter.Run(data, geometry);
+                var groups = NdsGxInterpreter.RunLevel(data, geometry);
                 if (!groups.Any(static group => group.Indices.Count >= 3))
                 {
                     return false;
