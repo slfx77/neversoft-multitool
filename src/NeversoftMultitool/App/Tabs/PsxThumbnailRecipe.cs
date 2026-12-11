@@ -59,13 +59,12 @@ internal static class PsxThumbnailRecipe
     }
 
     /// <summary>
-    ///     What the Spider-Man shell.bin beside a file decided for its picture: the one model a menu file draws, and for
-    ///     a file whose tables were read, the viewer's light rule, the types it lights whatever their faces and the
-    ///     clip the figure stands in.
+    ///     Identifies the Shared GPU route, a menu model choice and the source-backed lighting and pose rules
+    ///     used by the still picture.
     /// </summary>
     /// <param name="prepared">The prepared model.</param>
     /// <param name="fileName">The model file's name, such as <c>henchman.psx</c>.</param>
-    /// <returns>The text to add to the recipe; empty for a model no shell.bin table applies to.</returns>
+    /// <returns>The renderer and source choices to add to the tile's cache recipe.</returns>
     internal static string SourceSuffix(MeshPreviewResult prepared, string fileName)
     {
         ArgumentNullException.ThrowIfNull(prepared);
@@ -74,6 +73,12 @@ internal static class PsxThumbnailRecipe
         if (prepared.SourceDocument is not { } document)
         {
             return suffix;
+        }
+
+        if (prepared.SharedScene?.Materials.Any(static material => material.Source?.Ps1Gpu is not null) == true)
+        {
+            // Keep tiles from the legacy PS1 route out of the Shared GPU route's cache entry.
+            suffix += ";ps1-gpu-route-v1";
         }
 
         if (document.VisibilityGroups.Any(static group => group.Source == ModelVisibilityGroupSource.MenuModelChoice))
