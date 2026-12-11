@@ -93,7 +93,7 @@ internal sealed class FilesViewer : IAsyncDisposable
         _model.WireframeChanged += OnModelWireframeChanged;
         scene.RenderControls.WireframeChanged += OnSceneWireframeChanged;
         surface.Wireframe.Click += OnFilesWireframeClick;
-        display.VisibilityChanged += OnReloadRequested;
+        display.VisibilityChanged += OnVisibilityRequested;
         display.SkeletonChanged += OnReloadRequested;
         _visibilityCallback = view.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, OnViewVisibilityChanged);
         _model.SetActive(view.Visibility == Visibility.Visible);
@@ -164,7 +164,7 @@ internal sealed class FilesViewer : IAsyncDisposable
             _model.WireframeChanged -= OnModelWireframeChanged;
             _surface.Scene.RenderControls.WireframeChanged -= OnSceneWireframeChanged;
             _surface.Wireframe.Click -= OnFilesWireframeClick;
-            _display.VisibilityChanged -= OnReloadRequested;
+            _display.VisibilityChanged -= OnVisibilityRequested;
             _display.SkeletonChanged -= OnReloadRequested;
         }
 
@@ -298,7 +298,10 @@ internal sealed class FilesViewer : IAsyncDisposable
     private void OnFilesWireframeClick(object sender, RoutedEventArgs args) =>
         _ = ApplyWireframeAsync(_surface.Wireframe.IsChecked == true);
 
-    /// <summary>Prepares the shown file again after its visibility groups or its skeleton changed.</summary>
+    /// <summary>Applies the shown file's new visibility choices.</summary>
+    private void OnVisibilityRequested(object? sender, MeshFileEntry entry) => _ = ReloadAsync(entry, true, visibilityOnly: true);
+
+    /// <summary>Prepares the shown file again after its skeleton changed.</summary>
     /// <param name="sender">The Display tab.</param>
     /// <param name="entry">The file whose settings changed.</param>
     private void OnReloadRequested(object? sender, MeshFileEntry entry) => _ = ReloadAsync(entry, true);
@@ -327,17 +330,22 @@ internal sealed class FilesViewer : IAsyncDisposable
         }
     }
 
-    /// <summary>Prepares the shown file again with the Display tab's choices.</summary>
+    /// <summary>Applies the Display tab's choices, preparing the shown file again if necessary.</summary>
     /// <param name="entry">The file; another file's request is ignored.</param>
     /// <param name="preserveCamera">Whether the camera stays.</param>
+    /// <param name="visibilityOnly">Whether only the states of visibility groups have changed.</param>
     /// <returns>Completion; failures are reported in the window status.</returns>
-    private async Task ReloadAsync(MeshFileEntry entry, bool preserveCamera)
+    private async Task ReloadAsync(MeshFileEntry entry, bool preserveCamera, bool visibilityOnly = false)
     {
         try
         {
             if (!_disposed && ReferenceEquals(_model.Entry, entry))
             {
-                await _model.ReloadAsync(_display.Overrides(entry), preserveCamera);
+                var visibility = _display.Overrides(entry);
+                if (!visibilityOnly || visibility is null || !_model.TryApplyNativeVisibility(entry, visibility))
+                {
+                    await _model.ReloadAsync(visibility, preserveCamera);
+                }
             }
         }
         catch (Exception error)
