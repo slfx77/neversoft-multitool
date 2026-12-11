@@ -31,6 +31,12 @@ SHARED_INPUTS = (
     "tools/vendor/gltf-validator/gltf-validator.json",
     "tools/scripts/Multitool.Build.psm1", "tools/scripts/NOTICE.md",
 )
+SHADER_PACK_TARGET = "build/Multitool.ShaderPack.targets"
+SHARED_SHADER_PACK_INPUTS = (
+    "tools/Slfx77.Multitool.ShaderPackTool",
+    "tools/Slfx77.Multitool.ControlGallery/Worlds/ComponentProbeShaders.cs",
+    "tools/Slfx77.Multitool.NativeRendering.Sample/SampleShaders.cs",
+)
 
 
 def git(repo, *args):
@@ -73,6 +79,11 @@ def write_bundle(repo, ref, output):
     if output.exists():
         raise ValueError(f"Choose a new output directory: {output}")
     app, shared = source_revisions(repo, ref)
+    shared_repo = repo / SHARED
+    shared_inputs = SHARED_INPUTS
+    # The shader-pack target owns these build-time inputs. Older pins archive without them.
+    if git(shared_repo, "ls-tree", "--name-only", shared, "--", SHADER_PACK_TARGET):
+        shared_inputs += SHARED_SHADER_PACK_INPUTS
     name = f"NeversoftMultitool-{app[:8]}"
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="nmt-source-", dir=output.parent) as temp:
@@ -80,12 +91,12 @@ def write_bundle(repo, ref, output):
         bundle.mkdir()
         app_entry = archive(repo, app, bundle / f"{name}.tar.gz", f"{name}/",
                             [".", *(f":(exclude,top,literal){path}" for path in APP_EXCLUSIONS)])
-        shared_entry = archive(repo / SHARED, shared, bundle / f"{name}.shared-{shared[:8]}.tar.gz",
-                               f"{name}/{SHARED}/", SHARED_INPUTS)
+        shared_entry = archive(shared_repo, shared, bundle / f"{name}.shared-{shared[:8]}.tar.gz",
+                               f"{name}/{SHARED}/", shared_inputs)
         receipt = {
             "extractRoot": name,
             "application": {**app_entry, "excludedPaths": APP_EXCLUSIONS},
-            "submodules": {SHARED: {**shared_entry, "includedPaths": SHARED_INPUTS}},
+            "submodules": {SHARED: {**shared_entry, "includedPaths": shared_inputs}},
         }
         (bundle / "SOURCE-REVISIONS.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
         if output.exists():
