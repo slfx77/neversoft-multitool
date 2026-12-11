@@ -102,9 +102,11 @@ public sealed class Vid1IndexedConversionTests(TestPaths paths)
     public async Task AvailableAtviNativePumpMatchesEightEagerRgbFrames()
     {
         var token = TestContext.Current.CancellationToken;
-        var path = paths.FindSampleFile("Tony Hawk's American Wasteland (2005-8-22, GC - Final)", "atvi.vid");
-        Assert.SkipWhen(path is null, "Optional THAW GC 2005-8-22 Final atvi.vid fixture is unavailable.");
-        Assert.InRange(new FileInfo(path).Length, 1L, 4L * 1024 * 1024);
+        var originalPath = paths.FindSampleFile("Tony Hawk's American Wasteland (2005-8-22, GC - Final)", "atvi.vid");
+        Assert.SkipWhen(originalPath is null, "Optional THAW GC 2005-8-22 Final atvi.vid fixture is unavailable.");
+        Assert.InRange(new FileInfo(originalPath).Length, 1L, 4L * 1024 * 1024);
+        using var fixture = new Vid1RetailTestFolder();
+        var path = fixture.CopyFrom(originalPath);
         var data = await File.ReadAllBytesAsync(path, token);
         var originalHash = SHA256.HashData(data);
         var eager = Vid1DecodedMediaTestFixture.Parse(data, Path.GetFileName(path));
