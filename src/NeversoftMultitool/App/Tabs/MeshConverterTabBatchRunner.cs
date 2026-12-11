@@ -587,7 +587,10 @@ internal sealed class MeshConverterTabBatchRunner(
                 if (glb is null || glb.Length == 0 || !GlbHasAnimations(glb))
                 {
                     glb = PreparePsxGifAnimation(entry, visibility, cancellationToken);
-                    if (glb is null) return;
+                    if (glb is null)
+                    {
+                        return;
+                    }
                 }
                 var entryOutputDir = planned is { } output
                     ? GetPlannedOutputDirectory(outputDir, output.Subdirectory)
@@ -986,12 +989,18 @@ internal sealed class MeshConverterTabBatchRunner(
     private static byte[]? PreparePsxGifAnimation(MeshFileEntry entry,
         IReadOnlyDictionary<string, bool>? visibility, CancellationToken token)
     {
-        if (entry is not { IsPsx: true, PsxIsSuperModel: true }) return null;
+        if (entry is not { IsPsx: true, PsxIsSuperModel: true })
+        {
+            return null;
+        }
 
         var (_, probes) = MeshCharacterClipDiscovery.Discover(entry, null, token);
-        var clip = probes.FirstOrDefault(static probe => probe is
-            { Source: PsxAnimationSource, MatchesSkeleton: true, IsSinglePose: false });
-        if (clip is null) return null;
+        var clip = probes.FirstOrDefault(static probe =>
+            probe is { Source: PsxAnimationSource, MatchesSkeleton: true, IsSinglePose: false });
+        if (clip is null)
+        {
+            return null;
+        }
 
         var encoded = CharacterAnimationConverter.BuildAnimatedGlb(entry, [clip], visibility,
             cancellationToken: token);
