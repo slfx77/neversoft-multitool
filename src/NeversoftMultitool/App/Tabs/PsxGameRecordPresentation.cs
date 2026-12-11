@@ -68,7 +68,7 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings, PsxRecor
         {
             Count = children.Sum(static child => child.Count ?? 1),
             Detail = path,
-            LoadChildrenAsync = _ => ValueTask.FromResult(children)
+            KnownChildren = children
         };
 
     private RecordNode GameText(string path, int file, int slot, string value) =>
