@@ -1,9 +1,9 @@
 using System.Numerics;
 using System.Text.Json.Nodes;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using SharpGLTF.Schema2;
 using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Rendering;
@@ -20,10 +20,16 @@ internal static class GlbModelLoader
         return Load(model, null, 0f);
     }
 
-    public static RenderScene Load(ModelRoot model, Animation? animation, float time)
+    public static RenderScene Load(ModelRoot model, Animation? animation, float time, float? materialTime = null)
     {
-        var scene = new RenderScene();
-        var nativeLocals = EvaluateNativePose(model, animation, time);
+        var scene = new RenderScene
+        {
+            WiiIndirectLighting = WiiGxIndirectLighting.Read(model.DefaultScene?.Extras)
+        };
+        var nativeLocals = GlbAnimationPose.EvaluateNativePose(model, animation, time);
+        var overlayImages = new Dictionary<int, DecodedImage>();
+        var fourLayers = new WiiGxFourLayerLoader(model, materialTime ?? time);
+        var indirectMaterials = new WiiGxIndirectMaterialLoader(model);
 
         foreach (var node in model.LogicalNodes)
         {
@@ -33,7 +39,7 @@ internal static class GlbModelLoader
             }
 
             // Compute world transform for this node
-            var worldMatrix = GetWorldTransform(node, animation, time, nativeLocals);
+            var worldMatrix = GlbAnimationPose.GetWorldTransform(node, animation, time, nativeLocals);
 
             // Check if this node uses skinning
             var skin = node.Skin;
@@ -51,7 +57,7 @@ internal static class GlbModelLoader
                 for (var j = 0; j < jointCount; j++)
                 {
                     var (jointNode, ibm) = skin.GetJoint(j);
-                    jointWorldTransforms[j] = GetWorldTransform(jointNode, animation, time, nativeLocals);
+                    jointWorldTransforms[j] = GlbAnimationPose.GetWorldTransform(jointNode, animation, time, nativeLocals);
                     inverseBindMatrices[j] = ibm;
                     jointNormalTransforms[j] = CreateNormalMatrix(ibm * jointWorldTransforms[j]);
                 }
@@ -65,7 +71,7 @@ internal static class GlbModelLoader
             {
                 var submesh = LoadPrimitive(prim, worldMatrix, skin,
                     jointWorldTransforms, inverseBindMatrices, jointNormalTransforms,
-                    morphWeights, node.Name);
+                    morphWeights, node.Name, overlayImages, fourLayers, scene.WiiIndirectLighting, indirectMaterials);
                 if (submesh != null)
                 {
                     scene.Submeshes.Add(submesh);
@@ -78,16 +84,14 @@ internal static class GlbModelLoader
     }
 
     internal static Matrix4x4 EvaluateAnimatedWorldMatrixForTesting(
-        Node node, Animation animation, float time)
-    {
-        var cache = AnimationKeyframeCache.Build(animation);
-        return EvaluateWorldMatrix(node, cache, time);
-    }
+        Node node, Animation animation, float time) =>
+        GlbAnimationPose.EvaluateAnimatedWorldMatrix(node, animation, time);
 
     private static RenderSubmesh? LoadPrimitive(MeshPrimitive prim, Matrix4x4 worldMatrix,
         Skin? skin, Matrix4x4[]? jointWorldTransforms, Matrix4x4[]? inverseBindMatrices,
         Matrix4x4[]? jointNormalTransforms, IReadOnlyList<float>? morphWeights,
-        string? nodeName)
+        string? nodeName, Dictionary<int, DecodedImage> overlayImages, WiiGxFourLayerLoader fourLayers,
+        WiiGxIndirectLighting? indirectLighting, WiiGxIndirectMaterialLoader indirectMaterials)
     {
         var posAccessor = prim.GetVertexAccessor("POSITION");
         if (posAccessor == null)
@@ -108,7 +112,13 @@ internal static class GlbModelLoader
 
         // Read optional attributes
         var normalAccessor = prim.GetVertexAccessor("NORMAL");
-        var colorAccessor = ResolvePortableColorAccessor(prim);
+        var overlay = skin is null && prim.MorphTargetsCount == 0
+            ? ReadWiiOverlay(prim, vertexCount, worldMatrix, overlayImages) : null;
+        var fourLayer = skin is null && prim.MorphTargetsCount == 0 ? fourLayers.Read(prim, vertexCount, worldMatrix) : null;
+        var indirect = skin is null && prim.MorphTargetsCount == 0 && worldMatrix.IsIdentity
+            ? WiiGxIndirectGeometry.Read(prim, vertexCount, indirectLighting, indirectMaterials) : null;
+        var colorAccessor = overlay is null && fourLayer is null && indirect is null ? ResolvePortableColorAccessor(prim)
+            : prim.GetVertexAccessor(PsxOverbrightVertexColor1Texture1.AttributeName) ?? prim.GetVertexAccessor("COLOR_0");
         var jointsAccessor = prim.GetVertexAccessor("JOINTS_0");
         var weightsAccessor = prim.GetVertexAccessor("WEIGHTS_0");
 
@@ -310,24 +320,11 @@ internal static class GlbModelLoader
                 baseColorB = factor.Z;
                 baseColorA = factor.W;
 
-                var tex = pbr.Value.Texture;
-                if (tex != null)
+                if (DecodeTexture(pbr.Value.Texture) is { } image)
                 {
-                    var imgContent = tex.PrimaryImage?.Content;
-                    if (imgContent is { Content.IsEmpty: false })
-                    {
-                        var encoded = imgContent.Value.Content;
-                        if (!ImageFrameDecoder.TryDetectFormat(encoded.Span, out var format))
-                        {
-                            throw new InvalidDataException("The embedded GLB texture is not a supported image.");
-                        }
-                        using var input = new BorrowedMemoryReadStream(encoded);
-                        var img = ImageFrameDecoder.DecodeFirstFrame(input, format!,
-                            validateCompleteImage: true, skipMetadata: false);
-                        textureWidth = img.Width;
-                        textureHeight = img.Height;
-                        textureData = img.Pixels.ToArray();
-                    }
+                    textureWidth = image.Width;
+                    textureHeight = image.Height;
+                    textureData = image.Pixels.ToArray();
                 }
             }
         }
@@ -341,6 +338,9 @@ internal static class GlbModelLoader
             IsDoubleSided = isDoubleSided,
             IsUnlit = material?.Unlit == true,
             TexCoords = texCoords,
+            WiiOverlay = overlay,
+            WiiFourLayer = fourLayer,
+            WiiIndirect = indirect,
             TextureData = textureData,
             TextureWidth = textureWidth,
             TextureHeight = textureHeight,
@@ -353,6 +353,67 @@ internal static class GlbModelLoader
             NodeName = nodeName,
             MeshName = prim.LogicalParent?.Name
         };
+    }
+
+    private static DecodedImage? DecodeTexture(Texture? texture)
+    {
+        if (texture?.PrimaryImage?.Content is not { Content.IsEmpty: false } image)
+        {
+            return null;
+        }
+        return DecodeImage(image.Content);
+    }
+
+    internal static DecodedImage DecodeImage(ReadOnlyMemory<byte> encoded)
+    {
+        if (!ImageFrameDecoder.TryDetectFormat(encoded.Span, out var format))
+        {
+            throw new InvalidDataException("The embedded GLB texture is not a supported image.");
+        }
+        using var input = new BorrowedMemoryReadStream(encoded);
+        return ImageFrameDecoder.DecodeFirstFrame(input, format!, validateCompleteImage: true, skipMetadata: false);
+    }
+
+    private static WiiGxOverlayRaster? ReadWiiOverlay(MeshPrimitive prim, int count, Matrix4x4 worldMatrix,
+        Dictionary<int, DecodedImage> images)
+    {
+        var material = prim.Material;
+        if (material is not { Alpha: AlphaMode.OPAQUE, Extras: JsonObject extras } ||
+            extras[WiiGxOverlayExport.MaterialKey] is not JsonObject state ||
+            state["kind"] is not JsonValue kind || !kind.TryGetValue<string>(out var name) || name != "wii_gx_overlay" ||
+            state["cullFront"] is not JsonValue cull || !cull.TryGetValue<bool>(out var front) || !front ||
+            state["depthWrite"] is not JsonValue depth || !depth.TryGetValue<bool>(out var write) || !write ||
+            state["overlayTexture"] is not JsonValue slot || !slot.TryGetValue<int>(out var index) ||
+            (uint)index >= (uint)material.LogicalParent.LogicalTextures.Count ||
+            material.FindChannel("BaseColor") is not { Texture.PrimaryImage.Content.Content.IsEmpty: false, TextureCoordinate: 0 } ||
+            prim.GetVertexAccessor("COLOR_0") is not { Dimensions: DimensionType.VEC4 } color || color.Count != count ||
+            prim.GetVertexAccessor("TEXCOORD_0") is not { Dimensions: DimensionType.VEC2 } uv || uv.Count != count ||
+            prim.GetVertexAccessor("TEXCOORD_1") is not { Dimensions: DimensionType.VEC2 } second || second.Count != count)
+        {
+            return null;
+        }
+        var raw = prim.GetVertexAccessor(PsxOverbrightVertexColor1Texture1.AttributeName);
+        if (raw is not null && (raw.Count != count || raw.Dimensions != DimensionType.VEC4))
+        {
+            return null;
+        }
+        var uvs = second.AsVector2Array().ToArray();
+        if (uvs.Any(NonFinite) || uv.AsVector2Array().Any(NonFinite))
+        {
+            return null;
+        }
+        if (!images.TryGetValue(index, out var image))
+        {
+            image = DecodeTexture(material.LogicalParent.LogicalTextures[index]);
+            if (image is null)
+            {
+                return null;
+            }
+            images.Add(index, image);
+        }
+        return new WiiGxOverlayRaster(uvs, image, worldMatrix.GetDeterminant() < 0);
+
+        static bool NonFinite(Vector2 value) => !float.IsFinite(value.X) || !float.IsFinite(value.Y);
     }
 
     private static Accessor? ResolvePortableColorAccessor(MeshPrimitive primitive)
@@ -421,245 +482,5 @@ internal static class GlbModelLoader
         // skinned_pos = sum(weight_i * jointWorld_i * IBM_i * vertex)
         var skinMatrix = inverseBindMatrices[jointIndex] * jointWorldTransforms[jointIndex];
         result += Vector3.Transform(position, skinMatrix) * weight;
-    }
-
-    private static Dictionary<int, Matrix4x4>? EvaluateNativePose(ModelRoot model, Animation? animation, float time)
-    {
-        if (animation?.Extras is not JsonObject extras
-            || !extras.TryGetPropertyValue(PspNativePoseAnimation.MetadataKey, out var json))
-        {
-            return null;
-        }
-
-        var pose = PspNativePoseAnimation.FromJson(json, model.LogicalNodes.Count, out var nodes);
-        for (var i = 0; i < nodes.Length; i++)
-        {
-            var parent = model.LogicalNodes[nodes[i]].VisualParent;
-            if (pose.Parents[i] < 0
-                    ? parent != null && nodes.Contains(parent.LogicalIndex)
-                    : parent?.LogicalIndex != nodes[pose.Parents[i]])
-            {
-                throw new InvalidDataException("PSP native pose does not match the emitted node hierarchy.");
-            }
-        }
-
-        var matrices = pose.Evaluate(time);
-        return nodes.Select((node, index) => (node, matrix: matrices[index]))
-            .ToDictionary(pair => pair.node, pair => pair.matrix);
-    }
-
-    private static Matrix4x4 GetWorldTransform(
-        Node node, Animation? animation = null, float time = 0f,
-        IReadOnlyDictionary<int, Matrix4x4>? nativeLocals = null)
-    {
-        var transform = GetLocalTransform(node, animation, time, nativeLocals);
-        var current = node.VisualParent;
-        while (current != null)
-        {
-            transform *= GetLocalTransform(current, animation, time, nativeLocals);
-            current = current.VisualParent;
-        }
-
-        return transform;
-    }
-
-    private static Matrix4x4 GetLocalTransform(
-        Node node, Animation? animation, float time, IReadOnlyDictionary<int, Matrix4x4>? nativeLocals)
-    {
-        if (nativeLocals != null && nativeLocals.TryGetValue(node.LogicalIndex, out var native))
-        {
-            return native;
-        }
-
-        if (animation == null)
-        {
-            return node.LocalMatrix;
-        }
-
-        var curves = node.GetCurveSamplers(animation);
-        return curves.HasTransformCurves
-            ? curves.GetLocalTransform(time).Matrix
-            : node.LocalMatrix;
-    }
-
-    private static Matrix4x4 EvaluateWorldMatrix(
-        Node node, AnimationKeyframeCache cache, float time)
-    {
-        var localMatrix = EvaluateLocalMatrix(node, cache, time);
-        var current = node.VisualParent;
-        while (current != null)
-        {
-            localMatrix *= EvaluateLocalMatrix(current, cache, time);
-            current = current.VisualParent;
-        }
-
-        return localMatrix;
-    }
-
-    private static Matrix4x4 EvaluateLocalMatrix(
-        Node node, AnimationKeyframeCache cache, float time)
-    {
-        var idx = node.LogicalIndex;
-
-        var translation = cache.SampleTranslation(idx, time) ?? node.LocalTransform.Translation;
-        var rotation = cache.SampleRotation(idx, time) ?? node.LocalTransform.Rotation;
-        var scale = cache.SampleScale(idx, time) ?? node.LocalTransform.Scale;
-
-        return Matrix4x4.CreateScale(scale)
-               * Matrix4x4.CreateFromQuaternion(rotation)
-               * Matrix4x4.CreateTranslation(translation);
-    }
-
-    /// <summary>
-    ///     Pre-cached animation keyframe arrays indexed by node LogicalIndex.
-    ///     Provides SLERP for rotation and LERP for translation/scale,
-    ///     replacing SharpGLTF's built-in NLERP quaternion interpolation.
-    /// </summary>
-    private sealed class AnimationKeyframeCache
-    {
-        private readonly Dictionary<int, RotationTrack> _rotations = new();
-        private readonly Dictionary<int, VectorTrack> _scales = new();
-        private readonly Dictionary<int, VectorTrack> _translations = new();
-
-        public static AnimationKeyframeCache Build(Animation animation)
-        {
-            var cache = new AnimationKeyframeCache();
-            foreach (var channel in animation.Channels)
-            {
-                var nodeIdx = channel.TargetNode.LogicalIndex;
-                switch (channel.TargetNodePath)
-                {
-                    case PropertyPath.rotation:
-                        {
-                            var sampler = channel.GetRotationSampler();
-                            cache._rotations[nodeIdx] = new RotationTrack(
-                                sampler.GetLinearKeys().ToArray(),
-                                sampler.InterpolationMode == AnimationInterpolationMode.STEP);
-                            break;
-                        }
-                    case PropertyPath.translation:
-                        {
-                            var sampler = channel.GetTranslationSampler();
-                            cache._translations[nodeIdx] = new VectorTrack(
-                                sampler.GetLinearKeys().ToArray(),
-                                sampler.InterpolationMode == AnimationInterpolationMode.STEP);
-                            break;
-                        }
-                    case PropertyPath.scale:
-                        {
-                            var sampler = channel.GetScaleSampler();
-                            cache._scales[nodeIdx] = new VectorTrack(
-                                sampler.GetLinearKeys().ToArray(),
-                                sampler.InterpolationMode == AnimationInterpolationMode.STEP);
-                            break;
-                        }
-                }
-            }
-
-            return cache;
-        }
-
-        public Quaternion? SampleRotation(int nodeIdx, float time)
-        {
-            if (!_rotations.TryGetValue(nodeIdx, out var track) || track.Keys.Length == 0)
-            {
-                return null;
-            }
-
-            var keys = track.Keys;
-            if (keys.Length == 1)
-            {
-                return keys[0].Value;
-            }
-
-            if (time <= keys[0].Time)
-            {
-                return keys[0].Value;
-            }
-
-            if (time >= keys[^1].Time)
-            {
-                return keys[^1].Value;
-            }
-
-            for (var i = 0; i < keys.Length - 1; i++)
-            {
-                if (time < keys[i + 1].Time)
-                {
-                    if (track.Step)
-                    {
-                        return keys[i].Value;
-                    }
-
-                    var t = (time - keys[i].Time) / (keys[i + 1].Time - keys[i].Time);
-                    return Quaternion.Slerp(keys[i].Value, keys[i + 1].Value, t);
-                }
-            }
-
-            return keys[^1].Value;
-        }
-
-        public Vector3? SampleTranslation(int nodeIdx, float time)
-        {
-            if (!_translations.TryGetValue(nodeIdx, out var track) || track.Keys.Length == 0)
-            {
-                return null;
-            }
-
-            return SampleVector3(track, time);
-        }
-
-        public Vector3? SampleScale(int nodeIdx, float time)
-        {
-            if (!_scales.TryGetValue(nodeIdx, out var track) || track.Keys.Length == 0)
-            {
-                return null;
-            }
-
-            return SampleVector3(track, time);
-        }
-
-        private static Vector3 SampleVector3(VectorTrack track, float time)
-        {
-            var keys = track.Keys;
-            if (keys.Length == 1)
-            {
-                return keys[0].Value;
-            }
-
-            if (time <= keys[0].Time)
-            {
-                return keys[0].Value;
-            }
-
-            if (time >= keys[^1].Time)
-            {
-                return keys[^1].Value;
-            }
-
-            for (var i = 0; i < keys.Length - 1; i++)
-            {
-                if (time < keys[i + 1].Time)
-                {
-                    if (track.Step)
-                    {
-                        return keys[i].Value;
-                    }
-
-                    var t = (time - keys[i].Time) / (keys[i + 1].Time - keys[i].Time);
-                    return Vector3.Lerp(keys[i].Value, keys[i + 1].Value, t);
-                }
-            }
-
-            return keys[^1].Value;
-        }
-
-        private readonly record struct RotationTrack(
-            (float Time, Quaternion Value)[] Keys,
-            bool Step);
-
-        private readonly record struct VectorTrack(
-            (float Time, Vector3 Value)[] Keys,
-            bool Step);
     }
 }

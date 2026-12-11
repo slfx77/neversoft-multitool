@@ -1,4 +1,5 @@
 using System.Numerics;
+using Slfx77.Multitool.Core.Models;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -7,6 +8,7 @@ public sealed class RenderMaterial
     internal P8XenParkVertexColorInputs? P8XenVertexColor { get; set; }
     internal ProvingGroundPs3WaterSource? ProvingGroundWater { get; set; }
     internal ProvingGroundPs3SkinLayers? ProvingGroundSkinLayers { get; set; }
+    internal SceneSampler? AuthoredDiffuseSampler { get; set; }
 
     /// <summary>The PS1 blend equation and GPU texture of a semi-transparent face group, kept beside the portable bake.</summary>
     internal PsxMaterialBlend? PsxBlend { get; set; }

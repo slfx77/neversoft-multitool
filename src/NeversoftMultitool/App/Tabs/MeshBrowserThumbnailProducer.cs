@@ -10,6 +10,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Rendering;
+using NeversoftMultitool.Core.Rendering.Level2d;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Documents;
@@ -46,7 +47,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     private const string Thps2RosterRecipe = "nmt-gba-thps2-roster-v1;frame0;outfit0;portrait";
     private const string GbaMapRecipe = "nmt-gba-map-v2;surface;default-overlays;isometric";
     private const string DhjCourseRecipe = "nmt-gba-dhj-course-v2;polygons;palette;nearest-repeat;opening-perspective";
-    private const string NdsMapRecipe = "nmt-nds-level-v2;solid-collision-framing;isometric";
+    private const string NdsMapRecipe = "nmt-nds-level-v3;solid-collision-framing;isometric";
     private const string Thps3RestRecipe = "nmt-gba-thps3-native-parser-rest-first-body-deck-row0-choice0-prepared-page-declared-sampler-v4;rest-artwork-not-engine-idle;front:+Z;up:+Y;lower-left;transparent";
     private readonly ApplicationThumbnailCache? _cache;
     private NativeSceneThumbnailProducer _producer;
@@ -163,6 +164,23 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                 await using var lease = entry.SourceLifetime?.AcquireLease();
                 return new ThumbnailContent(handset.MakeThumbnail(pixels, token));
             }
+            if (entry.GbcLevelSource is { } gbcLevel)
+            {
+                if (entry.SourceLifetime is not { } cartridgeOwner)
+                {
+                    return Diagnostic(DocumentText.Resource("Models.Thumbnail.SourceUnavailable"));
+                }
+                await using var lease = cartridgeOwner.AcquireLease();
+                return new ThumbnailContent(GbcLevelThumbnail.Render(gbcLevel, pixels, token));
+            }
+            if (entry.DhjWiiCourse is { } course)
+            {
+                if (entry.SourceLifetime is not { } courseOwner)
+                    return Diagnostic(DocumentText.Resource("Models.Thumbnail.SourceUnavailable"));
+                await using var lease = courseOwner.AcquireLease();
+                return course.MakeThumbnail(pixels, token) is { } artwork
+                    ? new ThumbnailContent(artwork) : Diagnostic(DocumentText.Resource("Levels.Thumbnail.MissingParkArt"));
+            }
             if (entry.IsPakWorldzone)
             {
                 if (entry.SourceLifetime is not { } zoneOwner)
@@ -228,8 +246,10 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
             var gbaCandidate = entry.IsGbaLevel || entry.IsHandheldMorphCharacter && !entry.IsLevelContent;
             var isDffModel = entry.IsRwDff || entry.IsThps3Skater;
             var n64Skater = entry.N64SkaterId is not null;
+            var isNativePark = entry.IsNativeXboxOrPs3Park;
             if (!entry.IsShopSkater && entry.NdsSkater is null && !n64Skater && !isDffModel && !staticPsxCandidate &&
                 !PsxSkaterPreview.IsCandidate(entry) && !gbaCandidate && !entry.IsNdsLevel && entry.DhjLevel is null &&
+                entry.DhjHandsetRider is null && !isNativePark &&
                 (entry.Format is not ("DDM" or "DDM (placed)") || entry.IsAnimatableCharacter))
             {
                 return Diagnostic(DocumentText.Resource("Models.Thumbnail.UnsupportedFormat"));
@@ -245,7 +265,9 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
             var nativePending = false;
             try
             {
-                using var observed = posedPsp || entry.IsZodiacRider ? null : new MeshThumbnailIdentitySource(entry.Source, token);
+                // Console parks resolve resources from the concrete source and exact package entry.
+                using var observed = posedPsp || entry.IsZodiacRider || entry.DhjHandsetRider is not null || isNativePark
+                    ? null : new MeshThumbnailIdentitySource(entry.Source, token);
                 var reference = observed is not null && entry.DhjLevel is null ? GetReference(entry, owner) : null;
                 var idleSource = entry.IsRwDff
                     ? Thps3SkaterIdleSource.Resolve(entry.Source, entry.Thps3IdleSource, token)
@@ -387,6 +409,11 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                     {
                         recipe += ";textures:" + DdmNativeMaterial.TextureDigest(scene);
                     }
+                    var openingParkCamera = prepared.OpeningParkCamera;
+                    if (openingParkCamera is not null)
+                    {
+                        recipe += ";training-restart-v3";
+                    }
                     if (nativeSource is PsxNativeSource { EngineProfile: var engine })
                     {
                         // The disc's executable changes the picture and is read outside the observed source.
@@ -425,10 +452,10 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                             prepared.NativeWorldCandidate ? () => new Rendering.DdmNativeSceneRoute(scene) : prepared.InspectionDrawRoute(),
                             schedule, textures, prepared.DisplayBlends, captureToken),
                         MeshBrowserThumbnailCapture.CreateRequest(pixels, front, clipTime, framePortrait,
-                            isGbaMap || entry.DhjLevel is not null || psxLevel,
+                            isGbaMap || entry.DhjLevel is not null || isNativePark || psxLevel,
                             (nativeSource as GbaDhjCourseNativeSource)?.GalleryFrame, nativeSource as NdsLevelNativeSource,
                             colorDomain, prepared.NativeWorldCandidate, schedule?.Digest, textures?.Digest, prepared.DisplayBlends?.Digest,
-                            background, posedPsp),
+                            background, posedPsp, openingParkCamera),
                         token);
                     nativePending = true;
                     DecodedImage image;

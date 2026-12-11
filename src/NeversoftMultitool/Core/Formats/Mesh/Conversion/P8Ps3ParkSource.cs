@@ -25,7 +25,8 @@ internal sealed class P8Ps3ParkSource : IDisposable
         CreateProfile("Funpark", "z_funpark", 0x8D0D01D2, 0x2ACC0580, 0x9E619984, 0x4B234412),
         CreateProfile("Suburbia", "z_houses", 0x9E077C42, 0x39C67810, 0x8D6BE414, 0x58293982),
         CreateProfile("City Park", "z_citypark", 0xF8F44D9B, 0x5F3549C9, 0xEB98D5CD, 0x3EDA085B),
-        CreateProfile("School (Exterior)", "z_outschool", 0x2D68C9E0, 0x8AA9CDB2, 0x3E0451B6, 0xEB468C20)
+        CreateProfile("School (Exterior)", "z_outschool", 0x2D68C9E0, 0x8AA9CDB2, 0x3E0451B6, 0xEB468C20),
+        CreateProfile("Training", "z_training", 0x46DD005E, 0xE11C040C, 0x55B19808, 0x80F3459E)
     ];
 
     private static Ps3ParkPackage.Profile CreateProfile(string name, string zone, uint scene, uint textures,

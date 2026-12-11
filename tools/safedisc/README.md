@@ -1,31 +1,22 @@
-# SafeDisc research tools
+# SafeDisc compatibility entry points
 
-This directory preserves the standalone SafeDisc loader emulator and the exact
-protected-input THUG2 decryption workflow. These scripts are research tools;
-they are intentionally separate from the main C# application.
+The implementation and dependencies now live in
+[CorpusTool/tools/safedisc](../../../CorpusTool/tools/safedisc/README.md).
+This directory contains import/command-line shims so existing research commands
+continue to work when both repositories are siblings. Set `CORPUSTOOL_ROOT` to
+the CorpusTool checkout if it lives elsewhere. Relative command-line input and
+output paths retain their usual meaning (the current working directory).
 
-The superseded loader-debugging chronology is retained in [HISTORY.md](HISTORY.md)
-so the emulator source itself leads with current design, usage, and status.
-
-Install the Python dependencies from the repository root:
-
-```powershell
-python -m pip install -r tools/safedisc/requirements.txt
-```
-
-The primary entry point is `thug2_safedisc_decrypt.py`. It verifies the known
-protected executable and matching CD1 image, runs `safedisc_emu.py` to the game
-entry point, authenticates the retained runtime records, and writes a standalone
-PE. `thug2_cd3_recover.py` is validation-only and does not supply bytes to the
-protected-input decryptor.
-
-Run the fixture-free checks after changing the emulator or finalizer:
+Install dependencies from the shared checkout:
 
 ```powershell
-python tools/safedisc/safedisc_emu_selftest.py
-python tools/safedisc/thug2_cd3_recover_selftest.py
+python -m pip install -r ../CorpusTool/tools/safedisc/requirements.txt
 ```
 
-Use `--help` on an individual script for its command-line contract. The exact
-recovery chain and input attestations are documented in
-`docs/backlog/safedisc-emulation-handoff.md`.
+The two historical proof scripts now accept `--work-dir` and `--oracle`; pass
+`TestOutput/THUG2_decrypted_end_to_end_v2.safedisc-work` explicitly to replay
+retained evidence in this repository. Their default evidence/output root is
+CorpusTool's `TestOutput/`. No game data or runtime evidence was moved.
+
+See the [THUG2 handoff](../../../CorpusTool/docs/protection/thug2-safedisc-handoff.md)
+and [protection workflows](../../../CorpusTool/docs/protection/README.md).

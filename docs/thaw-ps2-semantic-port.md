@@ -38,7 +38,7 @@ Input `z_sm.pak.ps2` is 8,101,680 bytes. Its extracted entry payloads total
 | `.mdl` entries | 2,920,544 | 36.05% | Converter opens all 5 MDLs; 2 convert, 3 skip. |
 | converted MDL entries | 2,912,656 | 35.95% | `00009C40.mdl` + `003A0780.mdl`, 55,230 `.blend` triangles. `003A0780.mdl` is logically extended by 2,704 bytes from the following COL prefix before parse. |
 | `.tex` + `.stex` dictionaries | 3,192,144 | 39.40% | Texture catalog decodes them, plus sibling zone texture dictionaries. |
-| `.A7DEA591` texture-owner blobs | 55,020 | 0.68% | Used by texture/material group matching. |
+| `.pfx` (`A7DEA591`) node-name prefix indices | 55,020 | 0.68% | Look up named nodes in companion QB arrays. The original Santa Monica PS2 tables use both the world and sound node arrays. |
 | `.col` collision | 690,446 | 8.52% | Collision itself is not part of this render/export path. The first `0xAB0` bytes of `00665640.col` are a level-MDL preamble overlap/continuation; the converter consumes the new `0xA90` bytes from that prefix for `003A0780.mdl`. |
 | `.91E1028D` placement/unknown blobs | 222,544 | 2.75% | Not consumed for the level shell export. |
 | `.ska` + `.ske` animation/skeleton | 263,192 | 3.25% | Not consumed for static worldzone shell export. |
@@ -184,7 +184,7 @@ contains 951 rows and ends exactly at the `0xBABEFACE` sentinel at `0x44F10`.
 Baseline command:
 
 ```powershell
-dotnet run --framework net10.0 --project src\NeversoftMultitool\NeversoftMultitool.csproj -- mesh "Sample\Builds\Tony Hawk's American Wasteland (2006-2-6, PC - Final)\Installed\program files\Aspyr Media, Inc\THAW\Game\data\worlds\worldzones\Z_SM\z_sm.pak\007858E0.mdl" --tex "Sample\Builds\Tony Hawk's American Wasteland (2006-2-6, PC - Final)\Installed\program files\Aspyr Media, Inc\THAW\Game\data\worlds\worldzones\Z_SM\z_sm.pak\00319D60.tex" --scale 0.01 --format blend --blender-helper "C:\Program Files\Blender Foundation\Blender 5.1\blender.exe" -o TestOutput\audit_z_sm_pc_baseline_mesh_scaled_v2 -v
+dotnet run --framework net10.0 --project src\NeversoftMultitool\NeversoftMultitool.csproj -- mesh "Sample\Builds\Tony Hawk's American Wasteland (2006-3-1, PC - Final)\Installed\program files\Aspyr Media, Inc\THAW\Game\data\worlds\worldzones\Z_SM\z_sm.pak\007858E0.mdl" --tex "Sample\Builds\Tony Hawk's American Wasteland (2006-3-1, PC - Final)\Installed\program files\Aspyr Media, Inc\THAW\Game\data\worlds\worldzones\Z_SM\z_sm.pak\00319D60.tex" --scale 0.01 --format blend --blender-helper "C:\Program Files\Blender Foundation\Blender 5.1\blender.exe" -o TestOutput\audit_z_sm_pc_baseline_mesh_scaled_v2 -v
 ```
 
 Current PC baseline result:
@@ -249,6 +249,27 @@ dotnet run --project src/NeversoftMultitool -- gsdump "<snaps>\Tony Hawk's Ameri
 `GsDumpCommand` parses the PCSX2 dump container and GIF register stream and can
 emit both audit reports and post-VU1 vertex CSVs. Its replay coverage is pinned
 by the `GsDump` test suite; converter coupling remains a separate comparison step.
+
+The replay reads DIMX, COLCLAMP and PABE from the captured state and later GIF
+writes. It uses source alpha bit 7 to gate blending when PABE is enabled. The
+RGB result applies signed dither before saturation or byte wrapping. Packet
+and snapshot tests cover the 127/128 alpha boundary, signed overflow, and the
+16-bit framebuffer's dither. [PCSX2 state format](https://github.com/PCSX2/pcsx2/blob/master/pcsx2/GS/GSState.cpp#L3346-L3363) · [Software pixel pipeline](https://github.com/PCSX2/pcsx2/blob/master/pcsx2/GS/Renderers/SW/GSDrawScanline.cpp#L1430-L1527)
+
+The replay and both THAW WorldZone raster paths agree on the GS destination
+alpha test (DATE). The stored alpha bit selects the 32-bit or 16-bit
+fragments that may write color and depth. On 24-bit targets, enabling DATE
+suppresses both writes for either DATM value. Destination-alpha blending
+uses a factor of 128 for 24-bit targets and the stored bit as 0 or 128 for
+16-bit targets. It uses the stored five-bit RGB fields with the low bits
+zero-filled. TEXA still applies to texture samples.
+[PCSX2 24-bit hardware test](https://github.com/PCSX2/pcsx2/blob/master/pcsx2/GS/Renderers/SW/GSRendererSW.cpp#L893-L903) · [Software pixel pipeline](https://github.com/PCSX2/pcsx2/blob/master/pcsx2/GS/Renderers/SW/GSDrawScanline.cpp#L1251-L1276)
+
+The retail SLUS-21295 executable clears PABE in calls to the GIF A+D writer
+at `0x1C35C8` and writes both COLCLAMP values along the same code path. The
+Santa Monica main MDLs leave those registers to the game. A matching
+multiplayer dump is still needed to resolve the effective state at the
+concrete-shadow and window pixels.
 
 Sampled historical captures from the user-supplied PCSX2 snaps directory:
 
@@ -427,10 +448,23 @@ dependencies.
 The exact input is `Ps2WorldzonePreparedScene.Draws`. A live route needs the
 original interleaved draw order, per-draw float GIF depth tag and GS register
 state. A pixel records its previous RGBA bytes and tested depth for destination
-alpha, framebuffer masks and alpha-fail write modes. The pinned D3D12 host
-sorts by pass and transparent distance, and its per-primitive callback borrows
-the bound target. The existing WorldZone rasterizer already consumes the
-ordered input for PNGs and pixel traces.
+alpha, framebuffer masks and alpha-fail write modes. The existing WorldZone
+rasterizer consumes the ordered input for PNGs and pixel traces.
+
+Shared `3964042e` supports explicit source order for admitted rigid placements
+through `NativeSceneDrawSchedule`. Its admission excludes billboards. The
+existing `IDirect3D12NativeSceneDrawRoute` records individual draws after
+Shared binds the current render targets. `NativeSceneDrawContext.Frame.ColorTarget`
+can identify the final resolve target, so the route needs a frame-scoped
+contract for its own ordered color and depth buffers.
+
+NMT supplies original draw identity and state from `Ps2WorldzonePreparedScene`.
+The host needs to let a route initialize its frame buffers before the first
+draw and composite their completed result after the last. Color capture,
+interactive presentation and inspection need to consume the same ordered
+snapshot. The native picker currently reports an instance and triangle from
+a two-by-two query; a WorldZone implementation also needs the preceding
+fragment writes in that query to apply destination-alpha tests.
 
 Direct3D 12 rasterizer-ordered views are a candidate for implementing the
 prior-pixel updates in a shader. Query `ROVsSupported` on the selected adapter.
@@ -444,6 +478,20 @@ the ordered draws leave packed RGBA `0x10505050` and display RGBA `0xFF505050`.
 Moving the alpha-only framebuffer-mask write ahead of the preceding
 destination-alpha test changes the packed result to `0x10808080`. The live
 route needs to match the ordered result across the opaque and blended draws.
+
+The Santa Monica network world supplies a retail regression at pixel
+`(618, 552)`. The grass draw writes alpha `0x7B`. An intervening write
+changes it to `0x7C`, which the mud draw consumes to produce packed RGBA
+`0x80366767`. The CPU trace checks the draw order, RGBA writes, and tested
+depth. The equivalent live draw path remains open.
+
+The offline pier supplies a separate test for the reflection pass. In MDL
+003A11E0, leaf 2299 uses VU1 slot 62 to generate texture coordinates from the
+camera and original signed normals. Its GS packet also sets ALPHA_1 to 0x54,
+so the blend reads the alpha already in the framebuffer. The live renderer
+needs both rules on the same draw. The retail regression checks the register
+and the resulting UVs from two camera bases. The multiplayer B13 window still
+needs its matching original GS field.
 
 The prepared scene also carries the source story choices, including the
 authored default and the effective choice used for the same draw snapshot.

@@ -71,6 +71,33 @@ public sealed class PspGeMipExportTests(TestPaths paths)
     }
 
     [Fact]
+    public void AutomaticBias_UsesLocalModeBeforeKnownSkinnerSetup()
+    {
+        var document = CreateDocument();
+        document.NativeMetadata.Add(new PspProject8SkaterPortraitMetadata(1));
+        for (var i = 0; i < document.Materials.Count; i++)
+        {
+            var material = document.Materials[i];
+            var native = Assert.IsType<PspGeMaterialRenderMetadata>(Assert.Single(material.NativeMetadata));
+            material.NativeMetadata[0] = native with
+            {
+                State = native.State with { TextureFilter = 0x107, TextureLevel = i == 0 ? null : 0xF80001u }
+            };
+        }
+
+        var (bytes, _) = new GltfModelExporter().BuildGlbBytes(document);
+        Assert.NotNull(bytes);
+        using var json = JsonDocument.Parse(bytes.AsMemory(20, BitConverter.ToInt32(bytes, 12)));
+        var materials = json.RootElement.GetProperty("materials").EnumerateArray()
+            .Select(material => material.GetProperty("extras"))
+            .OrderBy(extras => extras.GetProperty(PspGeMipChainExport.MaterialKey).GetInt32()).ToArray();
+        Assert.Equal(-0.5f, materials[0].GetProperty(PspGeMipChainExport.BiasKey).GetSingle());
+        Assert.False(materials[1].TryGetProperty(PspGeMipChainExport.BiasKey, out _));
+        Assert.Equal(0xF80001u, materials[1].GetProperty("neversoftPspGeMaterial")
+            .GetProperty("textureLevel").GetUInt32());
+    }
+
+    [Fact]
     public void UnusedNativeResourceAndOrdinaryBaseOnlyMaterial_DoNotPublishMipsOrChangePortableOutput()
     {
         var document = CreateDocument();

@@ -1,3 +1,4 @@
+using System.Numerics;
 using SharpGLTF.Schema2;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
@@ -81,6 +82,16 @@ public static class GlbRenderer
         var model = ModelRoot.Load(glbPath);
         if (model.LogicalAnimations.Count == 0)
         {
+            if (!animationIndex.HasValue && animationTime is { } seconds && float.IsFinite(seconds) &&
+                model.LogicalMaterials.Any(static m => m.Extras is System.Text.Json.Nodes.JsonObject extras &&
+                    extras.ContainsKey(Formats.Mesh.Conversion.WiiGxFourLayerExport.MaterialKey)))
+            {
+                var timedScene = GlbModelLoader.Load(model, null, 0f, seconds);
+                if (timedScene.Submeshes.Exists(static mesh => mesh.WiiFourLayer is not null))
+                {
+                    return timedScene;
+                }
+            }
             throw new InvalidOperationException("GLB contains no animations.");
         }
 
@@ -99,7 +110,7 @@ public static class GlbRenderer
             time = Math.Clamp(time, 0f, animation.Duration);
         }
 
-        return GlbModelLoader.Load(model, animation, time);
+        return GlbModelLoader.Load(model, animation, time, animationTime);
     }
 
     internal static Image<Rgba32> RenderScene(RenderScene scene,
@@ -196,9 +207,10 @@ public static class GlbRenderer
 
         // Rasterize all triangles
         var submeshes = scene.Submeshes;
-        foreach (var tri in triangles)
+        var indirect = WiiGxIndirectFrame.Create(scene, OrthographicForward(azimuthDeg, elevationDeg));
+        foreach (var tri in SubmissionOrder(triangles, scene))
         {
-            SoftwareRasterizer.RasterizeTriangle(ssPixels, depthBuffer, ssWidth, ssHeight, tri, submeshes);
+            SoftwareRasterizer.RasterizeTriangle(ssPixels, depthBuffer, ssWidth, ssHeight, tri, submeshes, SsaaFactor, indirect);
         }
 
         // Downsample SSAA → final resolution
@@ -233,13 +245,26 @@ public static class GlbRenderer
         Array.Fill(depthBuffer, float.MinValue);
 
         var submeshes = scene.Submeshes;
-        foreach (var tri in projected)
+        var indirect = WiiGxIndirectFrame.Create(scene, pose.GetBasis().Forward);
+        foreach (var tri in SubmissionOrder(projected, scene))
         {
-            SoftwareRasterizer.RasterizeTriangle(ssPixels, depthBuffer, ssWidth, ssHeight, tri, submeshes);
+            SoftwareRasterizer.RasterizeTriangle(ssPixels, depthBuffer, ssWidth, ssHeight, tri, submeshes, SsaaFactor, indirect);
         }
 
         var pixels = SoftwareRasterizer.Downsample(ssPixels, ssWidth, ssHeight, SsaaFactor);
         return PixelsToImage(pixels, pose.Width, pose.Height);
+    }
+
+    private static IEnumerable<RenderTriangle> SubmissionOrder(List<RenderTriangle> triangles, RenderScene scene)
+    {
+        if (!scene.Submeshes.Exists(static mesh => mesh.WiiFourLayer is not null))
+        {
+            return triangles;
+        }
+        // These Wii materials have priority 1000. Preserve their relative order and draw them over
+        // opaque geometry. The original priorities of other transparent GLB draws may be unavailable.
+        return triangles.Where(static tri => tri.WiiFourLayerUvs is null)
+            .Concat(triangles.Where(static tri => tri.WiiFourLayerUvs is not null));
     }
 
     /// <summary>Near-plane distance for a scene, scaled to the model like the viewer does.</summary>
@@ -394,6 +419,18 @@ public static class GlbRenderer
                     SubmeshIndex = si
                 };
 
+                if (submesh.WiiOverlay is { TexCoords: var overlayUvs })
+                {
+                    tri.OverlayUvs = new WiiOverlayUvs(overlayUvs[i0], overlayUvs[i1], overlayUvs[i2]);
+                }
+                if (submesh.WiiFourLayer is { Uvs: var fourUvs })
+                {
+                    tri.WiiFourLayerUvs = new(fourUvs[i0], fourUvs[i1], fourUvs[i2]);
+                }
+                if (submesh.WiiIndirect is { Corners: var indirectUvs })
+                {
+                    tri.WiiIndirectUvs = new(indirectUvs[i0], indirectUvs[i1], indirectUvs[i2]);
+                }
                 if (uv != null)
                 {
                     var uv0 = i0 * 2;
@@ -588,6 +625,16 @@ public static class GlbRenderer
                 maxY = y;
             }
         }
+    }
+
+    private static Vector3 OrthographicForward(float azimuthDeg, float elevationDeg)
+    {
+        var azimuth = azimuthDeg * MathF.PI / 180f;
+        var elevation = elevationDeg * MathF.PI / 180f;
+        var (sinAzimuth, cosAzimuth) = MathF.SinCos(azimuth);
+        var (sinElevation, cosElevation) = MathF.SinCos(elevation);
+        // Opposite the renderer's depth direction, converted back from Z-up to source Y-up.
+        return new(-cosAzimuth * cosElevation, -sinElevation, sinAzimuth * cosElevation);
     }
 
     private static void SwapYUp(ref float y, ref float z)

@@ -40,7 +40,20 @@ internal static class ProvingGroundXenParkUvs
         return (diffuse, null);
     }
 
-    private static Vector2[] ReadUv0(XbxMesh mesh) => Array.ConvertAll(mesh.Vertices, static vertex => vertex.TexCoord);
+    private static Vector2[] ReadUv0(XbxMesh mesh)
+    {
+        var coordinates = Array.ConvertAll(mesh.Vertices, static vertex => vertex.TexCoord);
+        for (var index = 0; index < coordinates.Length; index++)
+        {
+            if (ProvingGroundBedroomUvs.IsUndefinedCorner(mesh.MaterialChecksum, coordinates.Length, mesh.FaceIndices.Length,
+                    index, coordinates[index]))
+            {
+                // The other U values on these triangles are zero or the smallest half subnormal.
+                coordinates[index].X = 0f;
+            }
+        }
+        return coordinates;
+    }
 
     private static Vector2[]? GetExtraLane(XbxMesh mesh, int lane) =>
         lane <= mesh.ExtraTexCoords.Length ? mesh.ExtraTexCoords[lane - 1] : null;

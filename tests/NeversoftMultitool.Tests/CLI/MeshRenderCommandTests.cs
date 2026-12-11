@@ -317,6 +317,39 @@ public sealed class MeshRenderCommandTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public async Task DsRosterCaptureDispatchesTheSelectedActionAtZeroSeconds(bool useFolder)
+    {
+        using var fixture = new Fixture();
+        var cartridge = Path.Combine(fixture.Root, "downhill.nds");
+        File.WriteAllBytes(cartridge, []);
+        var input = useFolder ? fixture.Root : cartridge;
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        MeshRenderOptions? captured = null;
+        var command = MeshRenderCommand.Create((options, _, _) =>
+        {
+            captured = options;
+            return Task.CompletedTask;
+        }, output);
+        var parsed = command.Parse([input, "--skater", "hawk", "--nds-animation", "7", "--time", "0"]);
+        Assert.Empty(parsed.Errors);
+        Assert.Equal(0, await parsed.InvokeAsync(new InvocationConfiguration { EnableDefaultExceptionHandler = false },
+            TestContext.Current.CancellationToken));
+        Assert.NotNull(captured);
+        Assert.Equal(7, captured.NdsActionIndex);
+        Assert.Equal(0f, captured.ResolveRosterPoseTime(1));
+        Assert.Equal("hawk_clip_007", captured.GetOutputStem("hawk"));
+        Assert.Equal("hawk", (captured with { NdsActionIndex = null }).GetOutputStem("hawk"));
+        Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(captured with { SkaterId = null }));
+        Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(captured with { NdsActionIndex = -1 }));
+        Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(captured with { AnimationPath = fixture.Input }));
+        Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(captured with { EntryPath = "gob/main.gob" }));
+        Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(captured with { LevelName = "Machu Picchu" }));
+        Assert.Throws<ArgumentException>(() => MeshRenderCommand.Validate(captured with { Input = fixture.Input }));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public void Thps3GbaRosterCaptureSelectsTheRestPoseFromTheCartridgeOrItsFolder(bool useFolder)
     {
         using var fixture = new Fixture();

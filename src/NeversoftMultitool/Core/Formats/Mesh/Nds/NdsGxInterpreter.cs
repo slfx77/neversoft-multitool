@@ -46,6 +46,8 @@ public sealed class NdsGxInterpreter
     private readonly List<int> _strip = [];
     private readonly Dictionary<int, Matrix4x4> _usedMatrices = [];
     private readonly NdsGxPlacedLighting? _lighting;
+    private readonly bool _retainPolygonOrder;
+    private uint _nextPolygonOrdinal;
     private NdsGxBoneAncestry? _boneAncestry;
     private NdsGxPlacedLighting? _bindNormalBasis;
     private NdsAuthoredNormal _lastNormal = new(-1, Vector3.Zero, -1);
@@ -66,9 +68,10 @@ public sealed class NdsGxInterpreter
 
     public NdsGxInterpreter() : this(null) { }
 
-    internal NdsGxInterpreter(NdsGxPlacedLighting? lighting)
+    internal NdsGxInterpreter(NdsGxPlacedLighting? lighting, bool retainPolygonOrder = false)
     {
         _lighting = lighting;
+        _retainPolygonOrder = retainPolygonOrder;
         for (var i = 0; i < _matrices.Length; i++)
         {
             _matrices[i] = Matrix4x4.Identity;
@@ -118,6 +121,9 @@ public sealed class NdsGxInterpreter
     internal static IReadOnlyList<NdsGeometryGroup> RunPlaced(ReadOnlySpan<byte> data, NdsGeometryFile file,
         NdsGxPlacedLighting lighting) => Read(data, file, lighting).Groups;
 
+    internal static IReadOnlyList<NdsGeometryGroup> RunLevel(ReadOnlySpan<byte> data, NdsGeometryFile file,
+        NdsGxPlacedLighting? lighting = null) => Read(data, file, lighting, retainPolygonOrder: true).Groups;
+
     internal static NdsGxInterpreter RunPlacedInterpreter(ReadOnlySpan<byte> data, NdsGeometryFile file,
         NdsGxPlacedLighting lighting, bool bindNormals = false) =>
         Read(data, file, lighting, bindNormals ? new NdsGxPlacedLighting() : null);
@@ -138,9 +144,9 @@ public sealed class NdsGxInterpreter
     }
 
     private static NdsGxInterpreter Read(ReadOnlySpan<byte> data, NdsGeometryFile file, NdsGxPlacedLighting? lighting,
-        NdsGxPlacedLighting? normalBasis = null)
+        NdsGxPlacedLighting? normalBasis = null, bool retainPolygonOrder = false)
     {
-        var interpreter = new NdsGxInterpreter(lighting) { _bindNormalBasis = normalBasis };
+        var interpreter = new NdsGxInterpreter(lighting, retainPolygonOrder) { _bindNormalBasis = normalBasis };
         interpreter.Replay(data, file);
         return interpreter;
     }
@@ -438,7 +444,18 @@ public sealed class NdsGxInterpreter
         });
         if (_bindNormalBasis is not null) (group.BindNormals ??= []).Add(_lastNormal);
         _strip.Add(group.Vertices.Count - 1);
+        var previousIndexCount = group.Indices.Count;
         Assemble(group);
+        if (_retainPolygonOrder && group.Indices.Count != previousIndexCount)
+        {
+            // One vertex submission completes one GX polygon. Both triangles of a quad carry its ordinal.
+            var ordinal = _nextPolygonOrdinal++;
+            var polygons = group.PolygonOrdinals ??= [];
+            for (var index = previousIndexCount; index < group.Indices.Count; index += 3)
+            {
+                polygons.Add(ordinal);
+            }
+        }
     }
 
     private void Assemble(NdsGeometryGroup group)

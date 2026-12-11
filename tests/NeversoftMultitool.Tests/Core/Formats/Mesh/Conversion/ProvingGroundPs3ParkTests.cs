@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: 0BSD
+using System.Numerics;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Texture.NextGen;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Presentation;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
@@ -39,6 +44,7 @@ public sealed class ProvingGroundPs3ParkTests(TestPaths paths)
     [InlineData("BW Bridge", "z_bw_bridge", 363, 698, 50388)]
     [InlineData("PB Bridge", "z_pb_bridge", 428, 1056, 52006)]
     [InlineData("Your Skate Lounge", "z_crib", 36, 63, 1315)]
+    [InlineData("Bell", "z_bell", 364, 779, 76940)]
     public void OriginalPackagesSupplyNamedTerrainAndBaseImages(
         string name, string zone, int sectors, int draws, int sourceTriangles)
     {
@@ -57,7 +63,7 @@ public sealed class ProvingGroundPs3ParkTests(TestPaths paths)
         var doc = new MeshModelParser().Parse(new MeshImportRequest
         {
             Source = main, FileName = main.EntryName, OutputStem = zone,
-            SourceKind = ModelSourceKind.XbxScene, CancellationToken = token
+            SourceKind = ModelSourceKind.XbxScene, IncludeCollisionOverlay = zone == "z_bell", CancellationToken = token
         });
         var native = Assert.IsType<XbxSceneNativeSource>(doc.NativeSource);
         Assert.True(native.IsProvingGroundPs3Park);
@@ -73,6 +79,64 @@ public sealed class ProvingGroundPs3ParkTests(TestPaths paths)
             .Select(m => m.Passes[0].TextureChecksum).Where(key => key != 0).Distinct().Order();
         Assert.Equal(expectedImages, doc.Textures.Select(t => t.NativeChecksum!.Value).Order());
         Assert.NotEmpty(doc.Materials.Where(m => m.TextureIndex.HasValue));
+        if (zone == "z_bell")
+        {
+            Assert.Equal(0xF0AD910Fu, main.Entry.PakFullNameChecksum);
+            Assert.Equal(0xE3C10959u, geometry.Entry.PakFullNameChecksum);
+            Assert.Equal(116, shown.Images.Count);
+            var bellTexture = AssertBellDiffuse(native.Scene.Materials, shown);
+            var texture = doc.Textures[bellTexture];
+            var originalLowerMips = texture.AuthoredLowerMips;
+            texture.AuthoredLowerMips = null;
+            Assert.False(ProvingGroundPs3ParkSceneAdapter.TryAdapt(doc, main.DisplayName, out _, out var missingMips, token));
+            Assert.Equal("The original billboard diffuse mip chain is missing.", missingMips);
+            Assert.NotEmpty(texture.PngBytes!);
+            texture.AuthoredLowerMips = originalLowerMips;
+            var maskBytes = Assert.IsType<byte[]>(native.TextureProvider?.Invoke(ProvingGroundBellBillboardDraw.MaskTexture));
+            using var mask = Image.Load<Rgba32>(maskBytes);
+            Assert.Equal(32, mask.Width);
+            Assert.Equal(32, mask.Height);
+            mask.ProcessPixelRows(rows =>
+            {
+                for (var y = 0; y < rows.Height; y++)
+                {
+                    foreach (var pixel in rows.GetRowSpan(y))
+                    {
+                        Assert.Equal(new Rgba32(255, 255, 255, 255), pixel);
+                    }
+                }
+            });
+            var collision = Assert.Single(doc.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());
+            Assert.Equal("z_bell_0005C7E0.hkc.ps3", collision.CompanionName);
+            Assert.Equal(788, collision.ObjectCount);
+            Assert.Equal(36584, collision.TriangleCount);
+            Assert.Equal(76896, doc.TriangleCount - collision.TriangleCount);
+            Assert.Equal(7, native.Scene.Sectors.SelectMany(sector => sector.Meshes)
+                .Count(mesh => mesh.MaterialChecksum == 0xD79CFB6F && mesh.BsphereRadius == 0));
+            var bright = Array.FindIndex(native.Scene.Materials, material => material.Checksum == 0x80092711);
+            Assert.True(bright >= 0);
+            Assert.Equal(new Vector4(1.5f, 1.5f, 1.5f, 1f), shown.Materials[bright].BaseColor);
+            var billboards = shown.Nodes.Where(node => node.Billboard is not null).ToArray();
+            Assert.Equal(10, billboards.Length);
+            var camera = new CameraPose(new Vector3(50f, 80f, 100f), new Vector3(1f, -.2f, -1f),
+                new Vector3(.1f, 1f, .1f));
+            foreach (var node in billboards)
+            {
+                var declaration = Assert.IsType<SceneBillboard>(node.Billboard);
+                var draw = Assert.Single(doc.Meshes[node.MeshIndex!.Value].Primitives);
+                var raw = Assert.Single(draw.NativeMetadata.OfType<ProvingGroundBellBillboardMetadata>());
+                Assert.Equal(raw.Pivot, declaration.Pivot);
+                Assert.Equal(raw.Pivot, declaration.Anchor);
+                Assert.Equal(draw.Vertices.Length, draw.SecondaryTexCoords!.Length);
+                var transform = SceneBillboardEvaluator.Evaluate(declaration, Matrix4x4.Identity, camera);
+                foreach (var vertex in draw.Vertices)
+                {
+                    var offset = vertex.Position - raw.Pivot;
+                    var expected = raw.Pivot + camera.Right * offset.X + camera.Up * offset.Y - camera.Forward * offset.Z;
+                    Assert.InRange(Vector3.Distance(expected, Vector3.Transform(vertex.Position, transform)), 0f, .0002f);
+                }
+            }
+        }
         if (zone == "z_crib")
         {
             var warehouse = Assert.IsType<ProvingGroundWarehousePlacements>(native.WarehousePlacements);
@@ -161,6 +225,40 @@ public sealed class ProvingGroundPs3ParkTests(TestPaths paths)
                 }
             }
         }
+    }
+
+    private static int AssertBellDiffuse(XbxMaterial[] sourceMaterials, Slfx77.Multitool.Core.Models.ModelDocument shown)
+    {
+        var material = Array.FindIndex(sourceMaterials,
+            source => source.Checksum == ProvingGroundBellBillboardDraw.Material);
+        Assert.True(material >= 0);
+        var binding = Assert.IsType<SceneTextureBinding>(shown.Materials[material].Texture);
+        var sampler = shown.Samplers[binding.SamplerIndex];
+        Assert.Equal(SceneTextureWrap.Repeat, sampler.WrapU);
+        Assert.Equal(SceneTextureWrap.Repeat, sampler.WrapV);
+        Assert.Equal(SceneTextureFilter.LinearMipmapLinear, sampler.MinFilter);
+        Assert.Equal(SceneTextureFilter.Linear, sampler.MagFilter);
+        Assert.Equal(new SceneTextureAnisotropy(2), sampler.Anisotropy);
+
+        var levels = shown.Images[binding.ImageIndex].MipLevels;
+        Assert.Equal(new[] { 64, 32, 16, 8, 4 }, levels.Select(level => level.Width));
+        var centers = new Rgba32[]
+        {
+            new(113, 116, 101, 255), new(120, 123, 110, 255), new(107, 109, 99, 255),
+            new(140, 142, 123, 255), new(151, 154, 137, 255)
+        };
+        for (var level = 0; level < levels.Count; level++)
+        {
+            var mip = levels[level];
+            Assert.Equal(mip.Width, mip.Height);
+            using var pixels = Image.Load<Rgba32>(mip.CopyContent());
+            Assert.Equal(centers[level], pixels[mip.Width / 2, mip.Height / 2]);
+            if (mip.Width == 4)
+            {
+                Assert.Equal(new Rgba32(189, 186, 165, 56), pixels[0, 0]);
+            }
+        }
+        return binding.ImageIndex;
     }
 
     private static void CheckWaterReflection(string package, XbxMaterial[] materials)

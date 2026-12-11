@@ -22,11 +22,9 @@ namespace NeversoftMultitool.Core.Rendering;
 ///         so the depth buffer stays exact.
 ///     </para>
 ///     <para>
-///         Colour, UV and normal interpolation stay affine in screen space (the rasterizer's
-///         plain barycentric weights). Under perspective that is the classic PS1 texture
-///         warp — consistent with the viewer's deliberate affine-Gouraud emulation, and
-///         irrelevant to the depth ordering this path exists to diagnose. It is not a
-///         defect to be "fixed".
+///         The default rasterizer interpolates colour, UV and normal using screen-space
+///         barycentric weights. The Wii GX overlay uses reciprocal depth to interpolate
+///         its two texture coordinates and vertex colour through the same clipped corners.
 ///     </para>
 /// </remarks>
 internal static class PerspectiveProjector
@@ -161,6 +159,9 @@ internal static class PerspectiveProjector
         switch (corner)
         {
             case 0:
+                vertex.IndirectUv = tri.WiiIndirectUvs?.A ?? default;
+                vertex.FourLayerUv = tri.WiiFourLayerUvs?.A ?? default;
+                vertex.OverlayUv = tri.OverlayUvs?.A ?? default;
                 vertex.R = tri.R0;
                 vertex.G = tri.G0;
                 vertex.B = tri.B0;
@@ -169,6 +170,9 @@ internal static class PerspectiveProjector
                 vertex.V = tri.V0;
                 break;
             case 1:
+                vertex.IndirectUv = tri.WiiIndirectUvs?.B ?? default;
+                vertex.FourLayerUv = tri.WiiFourLayerUvs?.B ?? default;
+                vertex.OverlayUv = tri.OverlayUvs?.B ?? default;
                 vertex.R = tri.R1;
                 vertex.G = tri.G1;
                 vertex.B = tri.B1;
@@ -177,6 +181,9 @@ internal static class PerspectiveProjector
                 vertex.V = tri.V1;
                 break;
             default:
+                vertex.IndirectUv = tri.WiiIndirectUvs?.C ?? default;
+                vertex.FourLayerUv = tri.WiiFourLayerUvs?.C ?? default;
+                vertex.OverlayUv = tri.OverlayUvs?.C ?? default;
                 vertex.R = tri.R2;
                 vertex.G = tri.G2;
                 vertex.B = tri.B2;
@@ -200,6 +207,9 @@ internal static class PerspectiveProjector
             IsDoubleSided = source.IsDoubleSided,
             HasNormals = source.HasNormals,
             HasVertexColors = source.HasVertexColors,
+            OverlayUvs = source.OverlayUvs is null ? null : new WiiOverlayUvs(a.OverlayUv, b.OverlayUv, c.OverlayUv, true),
+            WiiFourLayerUvs = source.WiiFourLayerUvs is null ? null : new(a.FourLayerUv, b.FourLayerUv, c.FourLayerUv, true),
+            WiiIndirectUvs = source.WiiIndirectUvs is null ? null : new(a.IndirectUv, b.IndirectUv, c.IndirectUv, true),
 
             Sx0 = centreX + focal * a.X / a.Depth,
             Sy0 = centreY - focal * a.Y / a.Depth,
@@ -277,6 +287,9 @@ internal static class PerspectiveProjector
         public float Nx, Ny, Nz;
         public float R, G, B, A;
         public float U, V;
+        public Vector2 OverlayUv;
+        public WiiFourLayerCorner FourLayerUv;
+        public WiiGxIndirectCoordinates IndirectUv;
 
         internal static ClipVertex Lerp(ClipVertex a, ClipVertex b, float t)
         {
@@ -293,7 +306,10 @@ internal static class PerspectiveProjector
                 B = a.B + (b.B - a.B) * t,
                 A = a.A + (b.A - a.A) * t,
                 U = a.U + (b.U - a.U) * t,
-                V = a.V + (b.V - a.V) * t
+                V = a.V + (b.V - a.V) * t,
+                OverlayUv = Vector2.Lerp(a.OverlayUv, b.OverlayUv, t),
+                FourLayerUv = WiiFourLayerCorner.Lerp(a.FourLayerUv, b.FourLayerUv, t),
+                IndirectUv = WiiGxIndirectCoordinates.Lerp(a.IndirectUv, b.IndirectUv, t)
             };
         }
     }

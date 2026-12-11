@@ -4,7 +4,6 @@ using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
-using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mobile;
 using NeversoftMultitool.Core.Formats.Video;
 using NeversoftMultitool.Core.Rendering;
@@ -19,8 +18,10 @@ public static class MeshRenderCommand
         "The portable build does not support this native capture operation.";
     internal const string CollisionOverlayRequiresPs3Park =
         "--collision-overlay requires a native Project 8 PS3 level with a resolved collision surface.";
+    internal const string CollisionOverlayRequiresConsoleHavokPark =
+        "--collision-overlay requires a native Project 8 or Proving Ground level on PS3 or Xbox 360 with a resolved collision surface.";
     internal const string CollisionOverlayRequiresSupportedLevel =
-        "--collision-overlay requires an ordered PlayStation level or a native Project 8 PS3 level with a resolved collision surface.";
+        "--collision-overlay requires an ordered PlayStation level or a native Project 8 or Proving Ground level on PS3 or Xbox 360 with a resolved collision surface.";
 
     public static Command Create()
     {
@@ -119,6 +120,10 @@ public static class MeshRenderCommand
         {
             Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.skater.Help")
         };
+        var ndsAction = new Option<int?>("--nds-animation")
+        {
+            Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.ndsAction.Help")
+        };
         var time = new Option<float?>("--time")
         {
             Description = CliHelp.Get("CLI.Help.MeshRenderCommand.Create.time.Help")
@@ -165,6 +170,7 @@ public static class MeshRenderCommand
         command.Options.Add(textures);
         command.Options.Add(animation);
         command.Options.Add(skater);
+        command.Options.Add(ndsAction);
         command.Options.Add(time);
         command.Options.Add(worldzoneTime);
         command.Options.Add(worldzoneState);
@@ -183,6 +189,7 @@ public static class MeshRenderCommand
                 IncludeLevelObjects = !parsed.GetValue(noLevelObjects),
                 IncludeCollisionOverlay = parsed.GetValue(collisionOverlay),
                 SkaterId = parsed.GetValue(skater),
+                NdsActionIndex = parsed.GetValue(ndsAction),
                 AnimationPath = parsed.GetValue(animation),
                 WorldzoneTime = parsed.GetValue(worldzoneTime),
                 WorldzoneStates = parsed.GetValue(worldzoneState) ?? [],
@@ -211,7 +218,10 @@ public static class MeshRenderCommand
         var published = 0;
         try
         {
-            options = ThawWorldzoneNamedInput.Resolve(options, cancellationToken);
+            if (!options.NdsActionIndex.HasValue)
+            {
+                options = ThawWorldzoneNamedInput.Resolve(options, cancellationToken);
+            }
             var isWorldzone = options.IsWorldzone;
             if (options.WorldzonePixel is not null && !isWorldzone)
             {
@@ -228,7 +238,8 @@ public static class MeshRenderCommand
                 await output.WriteLineAsync(CliHelp.Get("CLI.Console.MeshRender.WorldzoneSkyOnly")).ConfigureAwait(false);
                 return 1;
             }
-            var foundry = isWorldzone ? null : FoundryCaptureCommand.Select(options, cancellationToken);
+            var foundry = isWorldzone || options.NdsActionIndex.HasValue
+                ? null : FoundryCaptureCommand.Select(options, cancellationToken);
             if (render is null && !isWorldzone && foundry is null)
             {
                 await output.WriteLineAsync(CliHelp.Format(CliHelp.Catalog,
@@ -307,6 +318,13 @@ public static class MeshRenderCommand
 
     internal static void Validate(MeshRenderOptions options, CancellationToken cancellationToken = default)
     {
+        if (options.NdsActionIndex is { } index &&
+            (index < 0 || options.SkaterId is null || options.EntryPath is not null || options.LevelName is not null ||
+             options.AnimationPath is not null || !IsNdsRosterInput(options.Input, cancellationToken)))
+        {
+            throw new ArgumentException(CliHelp.Get("CLI.Console.MeshRender.NdsActionNeedsSkater"), nameof(options));
+        }
+
         if (options.IncludeCollisionOverlay && (options.IsWorldzone || options.SkaterId is not null ||
             options.AnimationPath is not null || options.TexturePath is not null || options.DdxPath is not null ||
             options.DdmTexturePath is not null))
@@ -442,66 +460,4 @@ public static class MeshRenderCommand
     internal static bool IsValidSkaterId(string? id) =>
         id is not null && VideoOutputStemPlanner.IsSafeOutputStem(id) &&
         id.All(static c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-');
-}
-
-/// <summary>One immutable capture request; optional original SKA and time select a strict native DFF animation pose.</summary>
-internal sealed record MeshRenderOptions(string Input, string? Output, int Size, float? Azimuth,
-    float Elevation, string? Preset, string? TexturePath, string? DdxPath, string? DdmTexturePath)
-{
-    internal bool IsWorldzone => LevelName is null && SkaterId is null &&
-        MeshTypeDetector.IsWorldzoneCandidate(EntryPath ?? Input);
-
-    /// <summary>Exact archive-relative path, or null to retain loose-file input.</summary>
-    internal string? EntryPath { get; init; }
-    internal string? LevelName { get; init; }
-    internal bool IncludeLevelObjects { get; init; } = true;
-    internal bool IncludeCollisionOverlay { get; init; }
-    internal string? SkaterId { get; init; }
-    internal string? AnimationPath { get; init; }
-    internal float? AnimationTimeSeconds { get; init; }
-    internal string? WorldzoneTime { get; init; }
-    internal string[] WorldzoneStates { get; init; } = [];
-    internal string? WorldzonePixel { get; init; }
-    internal bool SkyBackground { get; init; }
-    internal string? CameraEye { get; init; }
-    internal string? CameraTarget { get; init; }
-    internal string? CameraUp { get; init; }
-    internal float? CameraAspect { get; init; }
-    internal float? CameraFov { get; init; }
-    internal string? CameraSize { get; init; }
-    internal (float? Yaw, float? Pitch) CameraAngles { get; init; }
-    internal MeshRenderPerspective? NativeCamera { get; init; }
-    internal bool ExplicitElevation { get; init; }
-    internal bool HasCamera => CameraEye != null || CameraTarget != null || CameraUp != null || CameraAspect.HasValue ||
-        CameraFov.HasValue || CameraSize != null || HasCameraAngles;
-    internal bool HasCameraAngles => CameraAngles.Yaw.HasValue || CameraAngles.Pitch.HasValue;
-    internal bool ObjectReview => string.Equals(Preset, "object-review", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>Scopes a GBA park's table-index filename to the selected cartridge.</summary>
-    internal string GetOutputStem(string sourceName)
-    {
-        var stem = MeshTypeDetector.GetStem(sourceName);
-        return LevelName is not null && Path.GetExtension(Input).Equals(".gba", StringComparison.OrdinalIgnoreCase)
-            ? $"{Path.GetFileNameWithoutExtension(Input)}_{stem}"
-            : stem;
-    }
-
-    /// <summary>Samples the original registered roster idle at the gallery pose, or an explicit SKA at its start.</summary>
-    internal float ResolveDffPoseTime(double? duration)
-    {
-        var defaultTime = SkaterId is not null && AnimationPath is null ? (float)DffPs2SkinSceneAdapter.SkaterIdleThumbnailSeconds : 0;
-        return ResolvePoseTime(duration, defaultTime);
-    }
-
-    internal float ResolveRosterPoseTime(double? duration) => ResolvePoseTime(duration, 0);
-
-    private float ResolvePoseTime(double? duration, float defaultTime)
-    {
-        var time = AnimationTimeSeconds ?? defaultTime;
-        if (duration is not { } end || !double.IsFinite(end) || !float.IsFinite(time) || time < 0 || time > end)
-        {
-            throw new ArgumentOutOfRangeException(nameof(AnimationTimeSeconds), CliHelp.Get("CLI.Console.MeshRender.TimeOutsideClip"));
-        }
-        return time;
-    }
 }

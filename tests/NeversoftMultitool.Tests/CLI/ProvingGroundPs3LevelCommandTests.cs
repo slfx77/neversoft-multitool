@@ -16,8 +16,9 @@ public sealed class ProvingGroundPs3LevelCommandTests(TestPaths paths)
         var regions = await Run(root);
         Assert.Equal(0, regions.Code);
         var rows = regions.Output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
-        Assert.Equal(4, rows.Length);
+        Assert.Equal(5, rows.Length);
         Assert.Contains(rows, row => row.StartsWith("Your Skate Lounge\tz_crib\t", StringComparison.Ordinal));
+        Assert.Contains(rows, row => row.StartsWith("Bell\tz_bell\t", StringComparison.Ordinal));
         Assert.Contains(rows, row => row.Contains("\tz_bw_bridge\t", StringComparison.OrdinalIgnoreCase));
         var bedroomRow = Assert.Single(rows, row => row.Contains("\tz_bedroom\t", StringComparison.OrdinalIgnoreCase));
         var bridgeRow = Assert.Single(rows, row => row.StartsWith("PB Bridge\tz_pb_bridge\t", StringComparison.Ordinal));

@@ -9,12 +9,14 @@ namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 internal static class Project8Ps3ParkSceneFile
 {
     internal static XbxScene Parse(byte[] sceneData, byte[] geometryVram, CancellationToken token = default) =>
-        ParseCore(sceneData, geometryVram, false, token);
+        ParseCore(sceneData, geometryVram, false, false, token);
 
-    internal static XbxScene ParseProvingGround(byte[] sceneData, byte[] geometryVram, CancellationToken token) =>
-        ParseCore(sceneData, geometryVram, true, token);
+    internal static XbxScene ParseProvingGround(byte[] sceneData, byte[] geometryVram, CancellationToken token,
+        bool bell = false) =>
+        ParseCore(sceneData, geometryVram, true, bell, token);
 
-    private static XbxScene ParseCore(byte[] sceneData, byte[] geometryVram, bool provingGround, CancellationToken token)
+    private static XbxScene ParseCore(byte[] sceneData, byte[] geometryVram, bool provingGround, bool bell,
+        CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(sceneData);
         ArgumentNullException.ThrowIfNull(geometryVram);
@@ -30,13 +32,17 @@ internal static class Project8Ps3ParkSceneFile
             ? ProvingGroundSkinMaterials.ReadOptional(sceneData, park: true, token: token) ??
               throw new InvalidDataException("Invalid Proving Ground PS3 v4 park material list.")
             : P8Ps3ParkMaterials.Read(sceneData, token);
+        if (bell)
+        {
+            ProvingGroundBellBillboardDraw.ValidateMaterial(materials.GetValueOrDefault(ProvingGroundBellBillboardDraw.Material));
+        }
         long previousBufferEnd = 0;
         return NextGenRigidGeometry.ReadSectors(sceneData, scene, table, meshCount, sectorSize, materials,
-            record => ReadMesh(sceneData, geometryVram, scene, record, provingGround, ref previousBufferEnd, token), token);
+            record => ReadMesh(sceneData, geometryVram, scene, record, provingGround, bell, ref previousBufferEnd, token), token);
     }
 
-    private static XbxMesh ReadMesh(byte[] data, byte[] vram, int scene, int record, bool provingGround, ref long previousBufferEnd,
-        CancellationToken token)
+    private static XbxMesh ReadMesh(byte[] data, byte[] vram, int scene, int record, bool provingGround, bool bell,
+        ref long previousBufferEnd, CancellationToken token)
     {
         var count = ReadUInt16(data, record + 0x26);
         var indexCount = ReadUInt16(data, record + 0x24);
@@ -86,15 +92,19 @@ internal static class Project8Ps3ParkSceneFile
             colorOffset, uvOffset, uvMask, uvBit, false, token);
         var centre = ReadVec3(data, record);
         var radius = ReadSingle(data, record + 0x0C);
-        if (!NextGenLaterRevision.IsBoundingSphereCredible(vertices, centre, radius))
+        var material = ReadUInt32(data, record + 0x14);
+        if (!NextGenLaterRevision.IsBoundingSphereCredible(vertices, centre, radius) &&
+            !(provingGround && NextGenRigidGeometry.IsProvingGroundBellPointQuad(material, vertices, indices, centre, radius)))
         {
             throw new InvalidDataException("PS3 rigid draw fails its declared bounding sphere.");
         }
-        var material = ReadUInt32(data, record + 0x14);
         var waterBasis = !provingGround && material == P8Ps3WaterBasis.Material &&
             uvMask == 2 && tangentBytes == 4 && stride == 28 && count == 10
                 ? P8Ps3WaterBasis.Read(vram.AsSpan((int)first, (int)bytes))
                 : null;
+        var pivot = bell && material == ProvingGroundBellBillboardDraw.Material
+            ? ProvingGroundBellBillboardDraw.ReadPivot(vram, (int)first, stride, uvMask, vertices, indices)
+            : (Vector3?)null;
         return new XbxMesh
         {
             BsphereCenter = centre,
@@ -105,6 +115,7 @@ internal static class Project8Ps3ParkSceneFile
             P8Ps3WaterBasis = waterBasis,
             P8Ps3UvDeclarations = provingGround ? null : uvMask,
             ProvingGroundPs3UvDeclarations = provingGround ? uvMask : null,
+            ProvingGroundBillboardPivot = pivot,
             FaceIndices = indices,
             IsPreTriangulated = true
         };

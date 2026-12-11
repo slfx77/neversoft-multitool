@@ -202,12 +202,12 @@ internal static class NgcCollisionBindingResolver
                 var a = positions[face.V0];
                 var b = positions[face.V1];
                 var c = positions[face.V2];
-                if (!Inside(a, obj.BBoxMin, obj.BBoxMax)
-                    || !Inside(b, obj.BBoxMin, obj.BBoxMax)
-                    || !Inside(c, obj.BBoxMin, obj.BBoxMax)
-                    || !Inside(a, collision.SceneBoundsMin, collision.SceneBoundsMax)
-                    || !Inside(b, collision.SceneBoundsMin, collision.SceneBoundsMax)
-                    || !Inside(c, collision.SceneBoundsMin, collision.SceneBoundsMax))
+                if (!IsInsideAuthoredBounds(a, obj.BBoxMin, obj.BBoxMax)
+                    || !IsInsideAuthoredBounds(b, obj.BBoxMin, obj.BBoxMax)
+                    || !IsInsideAuthoredBounds(c, obj.BBoxMin, obj.BBoxMax)
+                    || !IsInsideAuthoredBounds(a, collision.SceneBoundsMin, collision.SceneBoundsMax)
+                    || !IsInsideAuthoredBounds(b, collision.SceneBoundsMin, collision.SceneBoundsMax)
+                    || !IsInsideAuthoredBounds(c, collision.SceneBoundsMin, collision.SceneBoundsMax))
                 {
                     return false;
                 }
@@ -222,7 +222,7 @@ internal static class NgcCollisionBindingResolver
         return renderableTriangles > 0;
     }
 
-    private static bool Inside(Vector3 point, Vector4 min, Vector4 max)
+    internal static bool IsInsideAuthoredBounds(Vector3 point, Vector4 min, Vector4 max)
     {
         return point.X >= min.X - BoundsTolerance && point.X <= max.X + BoundsTolerance
                                                   && point.Y >= min.Y - BoundsTolerance &&

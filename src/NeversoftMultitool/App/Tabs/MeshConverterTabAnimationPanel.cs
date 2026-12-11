@@ -112,13 +112,17 @@ internal sealed class MeshConverterTabAnimationPanel(
                     entry.Probe.Source is NdsAnimationSource source && ReferenceEquals(source.ModelSource, actor.Source) &&
                     source.ClipIndex == actor.PoseClipIndex,
                 { HasThps4PcShopClips: true } => entry.Probe.Source is Thps4PcShopAnimationSource { IsDefault: true },
+                { HasProject8PspSelectorActions: true } =>
+                    entry.Probe.Source is Project8PspSelectorAnimationSource { IsDefault: true } psp &&
+                    ReferenceEquals(psp.Character, Character),
                 _ => true
             }))
             : null;
 
     public AnimationListEntry? ActiveEntry => Animations.FirstOrDefault(a => a.IsActive);
 
-    private bool UsesActiveClipExport => Character is { HasThps4PcShopClips: true } or { HasIndexedNdsSkaterClips: true };
+    private bool UsesActiveClipExport => Character is { HasThps4PcShopClips: true } or { HasIndexedNdsSkaterClips: true } or
+        { HasProject8PspSelectorActions: true };
 
     /// <summary>Filter combo index 1 = hide single-frame pose slots.</summary>
     private bool HideSinglePoses => !UsesActiveClipExport && filterCombo.SelectedIndex == 1;
@@ -1161,7 +1165,7 @@ internal sealed class MeshConverterTabAnimationPanel(
     // two ids, so like the N64 and GBA routes there is no external bank to add.
     private static bool IsEmbeddedOnly(MeshFileEntry character)
         => character.IsN64Model || character.IsHandheldMorphCharacter || character.IsNdsGeometry || character.HasIndexedNdsSkaterClips
-           || character.HasAuthoredPspCutAnimationRig || character.HasThps4PcShopClips;
+           || character.HasAuthoredPspCutAnimationRig || character.HasThps4PcShopClips || character.HasProject8PspSelectorActions;
 
     private void ApplyOperationControlState(bool operationActive)
     {

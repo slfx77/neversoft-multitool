@@ -36,16 +36,19 @@ internal static class BlendPackageWriter
         // New joint-local bindings fail before opening the ZIP or writing any
         // package bytes. Ordinary skeletons retain their existing interpretation.
         BlendJointLocalBinding.Validate(document);
+        var worldTransforms = document.NativeSource is DhjWiiCourseNativeSource
+            ? DhjWiiStartupPlacement.ResolveWorldTransforms(document, cancellationToken)
+            : null;
 
         using var archive = new ZipArchive(packageStream, ZipArchiveMode.Create, true);
         var textures = WriteTextures(document, archive);
         var (colourPulseChannels, colourPulseCodeMap) = BuildColourPulseChannels(document);
         var meshes = WriteMeshes(document, archive, colourPulseChannels, colourPulseCodeMap, cancellationToken);
-        var nodes = document.Nodes.Select(static node => new BlendNodeManifest
+        var nodes = document.Nodes.Select((node, index) => new BlendNodeManifest
         {
             Name = node.Name,
             MeshIndex = node.MeshIndex,
-            Transform = ToArray(node.Transform),
+            Transform = ToArray(worldTransforms?[index] ?? node.Transform),
             ChildNodeIndices = node.ChildNodeIndices.ToList(),
             NativeMetadata = node.NativeMetadata.Select(NativeRenderMetadataJson.ToDictionary).ToList()
         }).ToList();
@@ -103,6 +106,8 @@ internal static class BlendPackageWriter
             throw new InvalidDataException(
                 $"Mesh primitive '{primitive.Name}' has {coords.Length} secondary UVs for {primitive.Vertices.Length} vertices.");
         }
+        primitive.WiiFourLayerUvs?.Validate(primitive);
+        primitive.WiiGxBasis?.Validate(primitive);
         if (primitive.P8Ps3TerrainLighting is { } lighting &&
             (lighting.Uv5.Length != primitive.Vertices.Length || lighting.Uv6.Length != primitive.Vertices.Length))
         {
@@ -178,10 +183,12 @@ internal static class BlendPackageWriter
     private static List<BlendTextureManifest> WriteTextures(ModelDocument document, ZipArchive archive)
     {
         var textures = new List<BlendTextureManifest>(document.Textures.Count);
+        var wiiChains = WiiGxCoverageMipExport.Collect(document);
         for (var i = 0; i < document.Textures.Count; i++)
         {
             var texture = document.Textures[i];
             PspGeMipChainExport.Validate(texture);
+            var texturePath = $"textures/{i:D4}_{SanitizeFileName(texture.Name)}";
             string? rgbaPath = null;
             int? width = null;
             int? height = null;
@@ -190,8 +197,7 @@ internal static class BlendPackageWriter
                 using var input = new MemoryStream(texture.PngBytes, writable: false);
                 var image = ImageFrameDecoder.DecodeFirstFrame(input, "PNG",
                     validateCompleteImage: true, skipMetadata: false);
-                var fileName = $"{i:D4}_{SanitizeFileName(texture.Name)}.rgba";
-                rgbaPath = $"textures/{fileName}";
+                rgbaPath = $"{texturePath}.rgba";
                 width = image.Width;
                 height = image.Height;
                 var entry = archive.CreateEntry(rgbaPath, CompressionLevel.Fastest);
@@ -199,31 +205,11 @@ internal static class BlendPackageWriter
                 stream.Write(image.Pixels.Span);
             }
 
-            List<BlendTextureMipManifest>? nativeMips = null;
-            if (texture.NativePspMipLevels is { } levels)
+            var pspLevels = texture.NativePspMipLevels;
+            wiiChains.TryGetValue(i, out var wiiLevels);
+            if (pspLevels is not null && wiiLevels is not null)
             {
-                nativeMips = new List<BlendTextureMipManifest>(levels.Count);
-                for (var level = 0; level < levels.Count; level++)
-                {
-                    var mip = levels[level];
-                    var mipPath = level == 0
-                        ? rgbaPath!
-                        : $"textures/{i:D4}_{SanitizeFileName(texture.Name)}.mip{level}.rgba";
-                    if (level != 0)
-                    {
-                        var entry = archive.CreateEntry(mipPath, CompressionLevel.Fastest);
-                        using var stream = entry.Open();
-                        stream.Write(mip.Rgba!);
-                    }
-
-                    nativeMips.Add(new BlendTextureMipManifest
-                    {
-                        Level = level,
-                        Width = mip.Width,
-                        Height = mip.Height,
-                        RgbaPath = mipPath
-                    });
-                }
+                throw new InvalidDataException("A Blender texture slot cannot own both a Wii and a PSP mip ladder.");
             }
 
             textures.Add(new BlendTextureManifest
@@ -237,11 +223,37 @@ internal static class BlendPackageWriter
                 WrapV = texture.WrapV.ToString(),
                 NativeChecksum = texture.NativeChecksum,
                 NearestFilter = texture.NearestFilter,
-                NativePspMipLevels = nativeMips
+                NativePspMipLevels = pspLevels is null ? null : WriteMipLevels(archive, rgbaPath!, texturePath,
+                    pspLevels.Select(static mip => (mip.Width, mip.Height, mip.Rgba!))),
+                NativeWiiCoverageMipLevels = wiiLevels is null ? null : WriteMipLevels(archive, rgbaPath!, texturePath,
+                    wiiLevels.Select(static mip => (mip.Width, mip.Height, mip.Rgba)))
             });
         }
 
         return textures;
+    }
+
+    private static List<BlendTextureMipManifest> WriteMipLevels(ZipArchive archive, string basePath, string prefix,
+        IEnumerable<(int Width, int Height, byte[] Rgba)> mipLevels)
+    {
+        var result = new List<BlendTextureMipManifest>();
+        foreach (var mip in mipLevels)
+        {
+            var level = result.Count;
+            var path = level == 0 ? basePath : $"{prefix}.mip{level}.rgba";
+            if (level != 0)
+            {
+                WriteByteBuffer(archive, path, mip.Rgba);
+            }
+            result.Add(new BlendTextureMipManifest
+            {
+                Level = level,
+                Width = mip.Width,
+                Height = mip.Height,
+                RgbaPath = path
+            });
+        }
+        return result;
     }
 
     private static List<BlendMeshManifest> WriteMeshes(
@@ -327,6 +339,11 @@ internal static class BlendPackageWriter
                     VertexCount = primitive.Vertices.Length,
                     SecondaryTexCoordBuffer = primitive.SecondaryTexCoords is { } secondary
                         ? WriteUvBuffer(archive, meshIndex, primitiveIndex, 1, secondary) : null,
+                    WiiFourLayerCoordinates = primitive.WiiFourLayerUvs is { } wii
+                        ? new(WriteUvBuffer(archive, meshIndex, primitiveIndex, 2, wii.Uv2),
+                            WriteUvBuffer(archive, meshIndex, primitiveIndex, 3, wii.Uv3)) : null,
+                    WiiGxNormalBasisBuffer = primitive.WiiGxBasis is { } basis
+                        ? WriteWiiBasis(archive, meshIndex, primitiveIndex, basis, cancellationToken) : null,
                     P8Ps3TerrainCoordinates = primitive.P8Ps3TerrainLighting is { } lighting
                         ? new(WriteUvBuffer(archive, meshIndex, primitiveIndex, 5, lighting.Uv5),
                             WriteUvBuffer(archive, meshIndex, primitiveIndex, 6, lighting.Uv6)) : null,
@@ -496,6 +513,33 @@ internal static class BlendPackageWriter
         foreach (var index in indices)
         {
             writer.Write(index);
+        }
+    }
+
+    private static string WriteWiiBasis(ZipArchive archive, int meshIndex, int primitiveIndex,
+        WiiGxBasisGeometry basis, CancellationToken token)
+    {
+        var path = $"buffers/mesh_{meshIndex:D4}_prim_{primitiveIndex:D4}.wii-basis.bin";
+        using var stream = archive.CreateEntry(path, CompressionLevel.Fastest).Open();
+        using var writer = new BinaryWriter(stream);
+        for (var i = 0; i < basis.Corners.Length; i++)
+        {
+            if ((i & 1023) == 0)
+            {
+                token.ThrowIfCancellationRequested();
+            }
+            var corner = basis.Corners[i];
+            WriteVector(corner.Normal);
+            WriteVector(corner.Tangent);
+            WriteVector(corner.Binormal);
+        }
+        return path;
+
+        void WriteVector(Vector3 value)
+        {
+            writer.Write(value.X);
+            writer.Write(value.Y);
+            writer.Write(value.Z);
         }
     }
 

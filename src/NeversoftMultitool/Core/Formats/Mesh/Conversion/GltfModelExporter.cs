@@ -21,7 +21,6 @@ using AlphaMode = SharpGLTF.Materials.AlphaMode;
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 using GltfVertex = VertexBuilder<VertexPositionNormal, HighPrecisionVertexColor1Texture1, VertexEmpty>;
-using PsxOverbrightGltfVertex = VertexBuilder<VertexPositionNormal, PsxOverbrightVertexColor1Texture1, VertexEmpty>;
 using PsxAnimatedGltfVertex = VertexBuilder<VertexPositionNormal, PsxAnimatedVertexColor1Texture1, VertexEmpty>;
 
 public sealed class GltfModelExporter : IModelExporter
@@ -145,7 +144,10 @@ public sealed class GltfModelExporter : IModelExporter
         // mesh and skeleton is shown and the graph below is the one built before membership existed.
         var shown = ModelShownContent.FromDocument(document);
         var scene = new SceneBuilder();
-        var materials = document.Materials.Select(material => BuildMaterial(material, document.Textures)).ToArray();
+        var inheritedPspTextureLevel = document.NativeMetadata.Any(metadata => metadata is PspProject8SkaterPortraitMetadata)
+            ? PspProject8SkaterPortraitMetadata.InheritedTextureLevel : (uint?)null;
+        var materials = document.Materials
+            .Select(material => BuildMaterial(material, document.Textures, inheritedPspTextureLevel)).ToArray();
         var (skeletonJoints, skeletonRoots) = BuildSkeletonJointTrees(document.Skeletons);
         MarkNativePoseJoints(skeletonJoints, document.Animations);
         // Doctor Octopus's ribbon joints declare their camera-facing turn; their channels carry the baked facing.
@@ -426,6 +428,15 @@ public sealed class GltfModelExporter : IModelExporter
         ApplyColourPulseTable(extras, document);
         ApplyLevelLights(extras, document);
         PspGeMipChainExport.WriteSceneExtras(extras, model, document);
+        WiiGxCoverageMipExport.WriteSceneExtras(extras, model, document);
+        if (document.NativeMetadata.OfType<DhjWiiStartupLightMetadata>().FirstOrDefault() is { } startupLight)
+        {
+            extras[DhjWiiStartupLightMetadata.SceneKey] = JsonSerializer.SerializeToNode(
+                startupLight.ToDictionary(), NativeRenderMetadataJsonContext.Default.NativeMetadata);
+        }
+        WiiGxOverlayExport.ResolveGlbTextures(model, document);
+        WiiGxFourLayerExport.ResolveGlbTextures(model, document);
+        WiiGxIndirectExport.ResolveGlbTextures(model, document);
         if (extras.Count > 0)
         {
             model.DefaultScene.Extras = extras;
@@ -853,6 +864,34 @@ public sealed class GltfModelExporter : IModelExporter
         IReadOnlyList<MaterialBuilder> materials,
         Matrix4x4 worldTransform)
     {
+        if (!modelMesh.Primitives.Exists(static p => p.WiiFourLayerUvs is not null || p.WiiGxBasis is not null))
+        {
+            return AddStandardRigidMesh(scene, modelMesh, materials, worldTransform);
+        }
+
+        var triangles = 0;
+        foreach (var run in RigidUvLayout.GetRuns(modelMesh))
+        {
+            if (run.Primitives[0].WiiGxBasis is not null)
+            {
+                triangles += run.Primitives[0].SecondaryTexCoords is null
+                    ? AddCustomColorRigidMesh<WiiGxBasisVertex<VertexColor1Texture1>>(scene, run, materials, worldTransform,
+                        static (p, i) => new(p, i), psxVertexCarriers: false)
+                    : AddCustomColorRigidMesh<WiiGxBasisVertex<VertexColor1Texture2>>(scene, run, materials, worldTransform,
+                        static (p, i) => new(p, i), psxVertexCarriers: false);
+                continue;
+            }
+            triangles += run.Primitives[0].WiiFourLayerUvs is null
+                ? AddStandardRigidMesh(scene, run, materials, worldTransform)
+                : AddCustomColorRigidMesh<WiiFourLayerVertex>(scene, run, materials, worldTransform,
+                    static (p, i) => new(p, i), psxVertexCarriers: false);
+        }
+        return triangles;
+    }
+
+    private static int AddStandardRigidMesh(SceneBuilder scene, ModelMesh modelMesh,
+        IReadOnlyList<MaterialBuilder> materials, Matrix4x4 worldTransform)
+    {
         if (HasTextureWibble(modelMesh))
         {
             return AddPsxAnimatedRigidMesh(scene, modelMesh, materials, worldTransform);
@@ -860,7 +899,16 @@ public sealed class GltfModelExporter : IModelExporter
 
         if (HasPsxPacketColor(modelMesh) || HasOutOfRangeVertexColor(modelMesh) || HasColourPulse(modelMesh))
         {
-            return AddPsxOverbrightRigidMesh(scene, modelMesh, materials, worldTransform);
+            var triangles = 0;
+            foreach (var run in RigidUvLayout.GetRuns(modelMesh))
+            {
+                triangles += run.Primitives[0].SecondaryTexCoords is null
+                    ? AddCustomColorRigidMesh<PsxOverbrightVertexColor1Texture1>(scene, run, materials, worldTransform,
+                        static (p, i) => new(p.Vertices[i]))
+                    : AddCustomColorRigidMesh<PsxOverbrightVertexColor1Texture2>(scene, run, materials, worldTransform,
+                        static (p, i) => new(p.Vertices[i], p.SecondaryTexCoords![i]));
+            }
+            return triangles;
         }
 
         if (!modelMesh.Primitives.Exists(static primitive => primitive.SecondaryTexCoords is not null))
@@ -940,13 +988,22 @@ public sealed class GltfModelExporter : IModelExporter
         var orderingFace = modelMesh.NativeMetadata.OfType<PsxParkOrderingFace>().FirstOrDefault();
         var havokShape = modelMesh.NativeMetadata.FirstOrDefault(static metadata =>
             metadata is HavokCylinderMetadata or HavokSphereMetadata or HavokCapsuleMetadata);
+        var bellBillboard = modelMesh.Primitives is [var draw]
+            ? draw.NativeMetadata.OfType<ProvingGroundBellBillboardMetadata>().SingleOrDefault()
+            : null;
         if (drawOrder == null && sky == null && billboard == null && colourPulse == null &&
-            semiLift == null && collisionGroups == null && orderingFace == null && havokShape == null && !psxVertexCarriers)
+            semiLift == null && collisionGroups == null && orderingFace == null && havokShape == null &&
+            bellBillboard == null && !psxVertexCarriers)
         {
             return;
         }
 
         var extras = new JsonObject();
+        if (bellBillboard is not null)
+        {
+            extras["neversoftProvingGroundBellBillboardPivot"] =
+                new JsonArray(bellBillboard.Pivot.X, bellBillboard.Pivot.Y, bellBillboard.Pivot.Z);
+        }
         if (orderingFace != null)
         {
             extras["neversoftPsxOrderingFace"] = JsonSerializer.SerializeToNode(
@@ -1165,23 +1222,27 @@ public sealed class GltfModelExporter : IModelExporter
         return totalTriangles;
     }
 
-    private static int AddPsxOverbrightRigidMesh(
+    private static int AddCustomColorRigidMesh<TMaterial>(
         SceneBuilder scene,
         ModelMesh modelMesh,
         IReadOnlyList<MaterialBuilder> materials,
-        Matrix4x4 worldTransform)
+        Matrix4x4 worldTransform,
+        Func<ModelPrimitive, int, TMaterial> makeMaterial, bool psxVertexCarriers = true) where TMaterial : struct, IVertexMaterial
     {
-        var mesh = new MeshBuilder<VertexPositionNormal, PsxOverbrightVertexColor1Texture1, VertexEmpty>(
-            modelMesh.Name);
+        var mesh = new MeshBuilder<VertexPositionNormal, TMaterial, VertexEmpty>(modelMesh.Name);
         var totalTriangles = 0;
         foreach (var primitive in modelMesh.Primitives)
         {
             var material = ResolveMaterial(primitive, materials);
             var prim = mesh.UsePrimitive(material);
-            totalTriangles += AddPsxOverbrightTriangles(prim, primitive);
+            totalTriangles += AddTriangles(prim, primitive, (p, i) =>
+            {
+                var vertex = p.Vertices[i];
+                return new(new VertexPositionNormal(vertex.Position, vertex.Normal), makeMaterial(p, i));
+            });
         }
 
-        ApplyMeshExtras(mesh, modelMesh, true);
+        ApplyMeshExtras(mesh, modelMesh, psxVertexCarriers);
         scene.AddRigidMesh(mesh, worldTransform);
         return totalTriangles;
     }
@@ -1227,17 +1288,20 @@ public sealed class GltfModelExporter : IModelExporter
             : new MaterialBuilder("default").WithUnlitShader().WithDoubleSide(true);
     }
 
-    private static MaterialBuilder BuildMaterial(RenderMaterial material, List<ModelTexture> textures)
+    private static MaterialBuilder BuildMaterial(RenderMaterial material, List<ModelTexture> textures,
+        uint? inheritedPspTextureLevel)
     {
+        var wiiCoverage = material.NativeMetadata.OfType<NgcWiiCoverageRenderMetadata>().FirstOrDefault();
+        var wiiOverlay = material.NativeMetadata.OfType<NgcWiiOverlayRenderMetadata>().FirstOrDefault();
+        var pspMaterial = material.NativeMetadata.OfType<PspGeMaterialRenderMetadata>().FirstOrDefault();
         if (material.TextureIndex is { } nativeIndex && (uint)nativeIndex < textures.Count
                                                      && textures[nativeIndex].NativePspMipLevels != null)
         {
             PspGeMipChainExport.Validate(textures[nativeIndex]);
         }
 
-        var builder = new MaterialBuilder(material.Name)
-            .WithBaseColor(material.BaseColor)
-            .WithDoubleSide(material.DoubleSided);
+        var builder = new MaterialBuilder(material.Name).WithDoubleSide(material.DoubleSided);
+        GltfMaterialColorFactor.Apply(builder, material.BaseColor);
 
         if (material.Unlit)
         {
@@ -1262,22 +1326,34 @@ public sealed class GltfModelExporter : IModelExporter
                 throw new InvalidDataException(
                     "Native PSP authored mips cannot replace a transformed portable base image.");
             }
+            if (wiiCoverage is { MipLevels.Count: > 1 } && !gltfPngBytes.AsSpan().SequenceEqual(pngBytes))
+            {
+                throw new InvalidDataException("Wii authored mips cannot replace a transformed portable base image.");
+            }
 
             builder.WithChannelImage(KnownChannel.BaseColor, new MemoryImage(gltfPngBytes));
-            if (textures[textureIndex].NativePspMipLevels != null)
-            {
-                // Authored PSP image provenance is independent of the shading
-                // metadata: exact level resources do not invent native-model
-                // GE registers merely to retain their source mip ladder.
-                SetMaterialExtra(builder, PspGeMipChainExport.MaterialKey, JsonValue.Create(textureIndex));
-            }
+            PspGeMipChainExport.WriteMaterialExtras(builder, textures[textureIndex], textureIndex,
+                pspMaterial, inheritedPspTextureLevel);
 
             var channel = builder.GetChannel(KnownChannel.BaseColor);
             var wrapS = ToTextureWrapMode(textures[textureIndex].WrapU);
             var wrapT = ToTextureWrapMode(textures[textureIndex].WrapV);
-            var pspFilter = material.NativeMetadata.OfType<PspGeMaterialRenderMetadata>()
-                .FirstOrDefault()?.State.TextureFilter;
-            if (PspGeMaterialRenderMetadata.IsPortableFilter(pspFilter))
+            var pspFilter = pspMaterial?.State.TextureFilter;
+            if (wiiCoverage is not null)
+            {
+                if (wiiCoverage.MipLevels.Count > 1)
+                {
+                    SetMaterialExtra(builder, WiiGxCoverageMipExport.MaterialKey, JsonValue.Create(textureIndex));
+                }
+                channel.Texture.WithSampler(wrapS, wrapT, wiiCoverage.Source.MaxMip == 0
+                    ? TextureMipMapFilter.LINEAR : TextureMipMapFilter.LINEAR_MIPMAP_NEAREST,
+                    TextureInterpolationFilter.LINEAR);
+            }
+            else if (wiiOverlay is not null)
+            {
+                channel.Texture.WithSampler(wrapS, wrapT, TextureMipMapFilter.LINEAR, TextureInterpolationFilter.LINEAR);
+            }
+            else if (PspGeMaterialRenderMetadata.IsPortableFilter(pspFilter))
             {
                 var minFilter = (pspFilter!.Value & 7) switch
                 {
@@ -1308,7 +1384,10 @@ public sealed class GltfModelExporter : IModelExporter
         switch (material.AlphaMode)
         {
             case ModelAlphaMode.Mask:
-                builder.WithAlpha(AlphaMode.MASK, material.AlphaCutoff);
+                var cutoff = material.NativeMetadata is [NextGenSkinAlphaMetadata skin]
+                    ? skin.ProvingGroundPreviewCutoff ?? material.AlphaCutoff
+                    : P8Ps3ParkCoverage.MaskCutoff(material) ?? material.AlphaCutoff;
+                builder.WithAlpha(AlphaMode.MASK, cutoff);
                 break;
             case ModelAlphaMode.Blend:
                 builder.WithAlpha(AlphaMode.BLEND);
@@ -1348,10 +1427,46 @@ public sealed class GltfModelExporter : IModelExporter
 
         foreach (var metadata in material.NativeMetadata)
         {
+            if (metadata is NgcWiiOverlayRenderMetadata overlay)
+            {
+                SetMaterialExtra(builder, WiiGxOverlayExport.MaterialKey, JsonSerializer.SerializeToNode(
+                    overlay.ToDictionary(), NativeRenderMetadataJsonContext.Default.NativeMetadata));
+                continue;
+            }
+            if (metadata is NgcWiiFourLayerRenderMetadata fourLayer)
+            {
+                SetMaterialExtra(builder, WiiGxFourLayerExport.MaterialKey, JsonSerializer.SerializeToNode(
+                    fourLayer.ToDictionary(), NativeRenderMetadataJsonContext.Default.NativeMetadata));
+                continue;
+            }
+            if (metadata is NgcWiiIndirectInputsMetadata indirect)
+            {
+                SetMaterialExtra(builder, WiiGxIndirectExport.MaterialKey, JsonSerializer.SerializeToNode(
+                    indirect.ToDictionary(), NativeRenderMetadataJsonContext.Default.NativeMetadata));
+                continue;
+            }
+            if (metadata is NgcWiiCoverageRenderMetadata coverage)
+            {
+                SetMaterialExtra(builder, "neversoftWiiGxCoverage", JsonSerializer.SerializeToNode(
+                    coverage.ToDictionary(), NativeRenderMetadataJsonContext.Default.NativeMetadata));
+                continue;
+            }
             if (metadata is NextGenSkinAlphaMetadata skinAlpha)
             {
                 SetMaterialExtra(builder, skinAlpha.GltfExtrasKey, JsonSerializer.SerializeToNode(
                     skinAlpha.ToDictionary(), NativeRenderMetadataJsonContext.Default.NativeMetadata));
+                continue;
+            }
+            if (metadata is ProvingGroundXenBlendCoverage pgXen)
+            {
+                SetMaterialExtra(builder, "neversoftPgXenBlendCoverage", JsonSerializer.SerializeToNode(
+                    pgXen.ToDictionary(), NativeRenderMetadataJsonContext.Default.NativeMetadata));
+                continue;
+            }
+            if (metadata is ProvingGroundXenWibble wibble)
+            {
+                SetMaterialExtra(builder, "neversoftPgXenWibble", JsonSerializer.SerializeToNode(
+                    wibble.ToDictionary(), NativeRenderMetadataJsonContext.Default.NativeMetadata));
                 continue;
             }
             if (metadata is P8Ps3ParkMaterialRenderMetadata park)
@@ -1391,7 +1506,7 @@ public sealed class GltfModelExporter : IModelExporter
         return builder;
     }
 
-    private static void SetMaterialExtra(
+    internal static void SetMaterialExtra(
         MaterialBuilder builder,
         string name,
         JsonNode? value)
@@ -1461,9 +1576,14 @@ public sealed class GltfModelExporter : IModelExporter
 
     private static int AddTriangles<TMaterial>(
         PrimitiveBuilder<MaterialBuilder, VertexPositionNormal, TMaterial, VertexEmpty> prim,
-        ModelPrimitive primitive) where TMaterial : struct, IVertexMaterial
+        ModelPrimitive primitive,
+        Func<ModelPrimitive, int, VertexBuilder<VertexPositionNormal, TMaterial, VertexEmpty>>? makeVertex = null)
+        where TMaterial : struct, IVertexMaterial
     {
+        makeVertex ??= RigidUvLayout.MakeVertex<TMaterial>;
         ValidateCompleteTriangleIndices(primitive);
+        primitive.WiiFourLayerUvs?.Validate(primitive);
+        primitive.WiiGxBasis?.Validate(primitive);
         if (primitive.SecondaryTexCoords is { } uvs && uvs.Length != primitive.Vertices.Length)
             throw new InvalidDataException($"Mesh primitive '{primitive.Name}' has an incomplete second UV set.");
         var triangles = 0;
@@ -1480,9 +1600,9 @@ public sealed class GltfModelExporter : IModelExporter
             }
 
             prim.AddTriangle(
-                RigidUvLayout.MakeVertex<TMaterial>(primitive, ia),
-                RigidUvLayout.MakeVertex<TMaterial>(primitive, ib),
-                RigidUvLayout.MakeVertex<TMaterial>(primitive, ic));
+                makeVertex(primitive, ia),
+                makeVertex(primitive, ib),
+                makeVertex(primitive, ic));
             triangles++;
         }
 
@@ -1582,41 +1702,6 @@ public sealed class GltfModelExporter : IModelExporter
         return new PsxAnimatedGltfVertex(
             new VertexPositionNormal(vertex.Position, vertex.Normal),
             new PsxAnimatedVertexColor1Texture1(vertex));
-    }
-
-    private static int AddPsxOverbrightTriangles(
-        PrimitiveBuilder<MaterialBuilder, VertexPositionNormal, PsxOverbrightVertexColor1Texture1, VertexEmpty> prim,
-        ModelPrimitive primitive)
-    {
-        ValidateCompleteTriangleIndices(primitive);
-        var triangles = 0;
-        for (var i = 0; i + 2 < primitive.Indices.Length; i += 3)
-        {
-            var ia = primitive.Indices[i];
-            var ib = primitive.Indices[i + 1];
-            var ic = primitive.Indices[i + 2];
-            if ((uint)ia >= (uint)primitive.Vertices.Length ||
-                (uint)ib >= (uint)primitive.Vertices.Length ||
-                (uint)ic >= (uint)primitive.Vertices.Length)
-            {
-                continue;
-            }
-
-            prim.AddTriangle(
-                MakePsxOverbrightVertex(primitive.Vertices[ia]),
-                MakePsxOverbrightVertex(primitive.Vertices[ib]),
-                MakePsxOverbrightVertex(primitive.Vertices[ic]));
-            triangles++;
-        }
-
-        return triangles;
-    }
-
-    private static PsxOverbrightGltfVertex MakePsxOverbrightVertex(ModelVertex vertex)
-    {
-        return new PsxOverbrightGltfVertex(
-            new VertexPositionNormal(vertex.Position, vertex.Normal),
-            new PsxOverbrightVertexColor1Texture1(vertex));
     }
 
     private static void ValidateCompleteTriangleIndices(ModelPrimitive primitive)

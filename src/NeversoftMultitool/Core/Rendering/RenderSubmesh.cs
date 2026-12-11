@@ -30,6 +30,9 @@ internal sealed class RenderSubmesh
 
     /// <summary>U, V per vertex (length = vertexCount * 2). Null if no UVs.</summary>
     public float[]? TexCoords { get; init; }
+    internal WiiGxOverlayRaster? WiiOverlay { get; init; }
+    internal WiiGxFourLayerRaster? WiiFourLayer { get; init; }
+    internal WiiGxIndirectGeometry? WiiIndirect { get; init; }
 
     /// <summary>Decoded RGBA pixels of the base color texture. Null if untextured.</summary>
     public byte[]? TextureData { get; init; }

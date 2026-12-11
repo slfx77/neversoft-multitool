@@ -12,6 +12,10 @@ namespace NeversoftMultitool.Core.Formats.GsDump;
 /// </summary>
 internal static class GsAlphaTest
 {
+    /// <summary>DATE compares the stored alpha bit. With 24-bit targets DATE rejects the entire draw.</summary>
+    internal static bool PassesDestination(GsTest test, uint psm, byte alpha) =>
+        !test.Date || ((psm & 0xF) != Ps2GsVram.PSMCT24 && (uint)(alpha >> 7) == test.Datm);
+
     /// <summary>
     ///     TEST.ATE, ATST, AREF and AFAIL on the unfloored source alpha. On a fail, AFAIL 3 (RGB only) becomes 1
     ///     (frame buffer only) when FRAME bits 24 to 27 are not zero, kept from the earlier interpreter, so RGB only

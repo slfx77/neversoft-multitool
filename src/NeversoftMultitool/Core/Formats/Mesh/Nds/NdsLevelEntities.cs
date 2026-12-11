@@ -118,12 +118,14 @@ public static class NdsLevelEntities
             if (name != null && position != null)
             {
                 var entity = new NdsEntityPlacement(name, setId, position.Value, rotation);
-                // These tag meanings are consumed only with a version-1 collision world.
                 if (nameTag == 9 && positionTag == 7 && type.HasValue && positionAt is { } offset)
                     entity = entity with { Sk8land = new NdsSk8landPlacement(type.Value,
                         BinaryPrimitives.ReadInt32LittleEndian(data[offset..]),
                         BinaryPrimitives.ReadInt32LittleEndian(data[(offset + 4)..]),
                         BinaryPrimitives.ReadInt32LittleEndian(data[(offset + 8)..]), yaw ?? 0) };
+                else if (nameTag == 12 && positionTag == 10 && name == "constructionbarrel" &&
+                         NdsDownhillJamBarrelPlacement.TryRead(data, poolStart, record, out var barrel))
+                    entity = entity with { RotationDegrees = barrel.Degrees, DownhillJamBarrel = barrel };
                 placements.Add(entity);
             }
         }
@@ -447,7 +449,7 @@ public static class NdsLevelEntities
     private static bool TryReadVector(ReadOnlySpan<byte> data, int at, out Vector3 vector)
     {
         vector = default;
-        if (at < 0 || at + 12 > data.Length)
+        if (at < 0 || at > data.Length - 12)
         {
             return false;
         }

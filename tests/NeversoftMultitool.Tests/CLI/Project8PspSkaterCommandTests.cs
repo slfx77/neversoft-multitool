@@ -72,10 +72,77 @@ public sealed class Project8PspSkaterCommandTests(TestPaths paths)
             var file = Assert.Single(destination.GetFiles(fileName));
             var model = ModelRoot.Load(file.FullName);
             Assert.Contains(model.LogicalSkins, skin => skin.JointsCount == 52);
-            Assert.Equal("Pro_Idle04a", Assert.Single(model.LogicalAnimations).Name);
+            Assert.Equal(new[] { "Pro_Idle04a", "Pro_Idle04b" }, model.LogicalAnimations.Select(animation => animation.Name));
             Assert.NotEmpty(model.LogicalTextures);
             var expectedScale = Matrix4x4.CreateScale(scale);
             Assert.Contains(model.LogicalNodes, node => node.LocalMatrix == expectedScale);
+        }
+    }
+
+    [CorpusTheory]
+    [InlineData(Final, false)]
+    [InlineData(Final, true)]
+    [InlineData(Revision, false)]
+    [InlineData(Revision, true)]
+    public async Task SkaArchiveExportUsesTheRegisteredMenuActions(string build, bool packed)
+    {
+        var (folder, wad) = Sources(build);
+        var input = packed ? wad : Path.Combine(folder, "PSP_GAME", "USRDIR", "datap",
+            "worlds", "worldzones", "z_mainmenu", "z_mainmenu.pak.psp");
+        Assert.SkipWhen(!File.Exists(input), "The original Project 8 PSP menu PAK is unavailable.");
+        var destination = Directory.CreateTempSubdirectory();
+        try
+        {
+            var result = await RunCommand("ska", input, "--format", "glb", "-o", destination.FullName);
+            Assert.True(result.Code == 0, result.Error);
+            var model = ModelRoot.Load(Assert.Single(destination.GetFiles("*.glb")).FullName);
+            Assert.Equal(44, model.LogicalAnimations.Count);
+            Assert.Equal(44, model.LogicalAnimations.Select(action => action.Name).Distinct().Count());
+            Assert.Contains(model.LogicalAnimations, action => action.Name == "Pro_Idle04a");
+            Assert.Contains(model.LogicalAnimations, action => action.Name == "Pro_Idle04b");
+            Assert.Equal(2f, Assert.Single(model.LogicalAnimations, action => action.Name == "Ped_F_Idle_01").Duration);
+            Assert.Equal(10f / 30f,
+                Assert.Single(model.LogicalAnimations, action => action.Name == "FrontEnd_Wheel_Spin_Idle").Duration);
+            Assert.All(model.LogicalAnimations, action => Assert.NotEmpty(action.Channels));
+        }
+        finally
+        {
+            destination.Delete(recursive: true);
+        }
+    }
+
+    [CorpusTheory]
+    [InlineData(Final)]
+    [InlineData(Revision)]
+    public async Task SelectorOptionsListBothIdlesAndExportTheChosenOne(string build)
+    {
+        var (folder, wad) = Sources(build);
+        var loose = await Run(folder, "hawk", "--list-shop-animations");
+        var packed = await Run(wad, "hawk", "--list-shop-animations");
+        Assert.True(loose.Code == 0, loose.Error);
+        Assert.True(packed.Code == 0, packed.Error);
+        Assert.Equal(new[] { "Pro_Idle04a", "Pro_Idle04b" },
+            loose.Output.Split("\n", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        Assert.Equal(loose.Output, packed.Output);
+
+        var destination = Directory.CreateTempSubdirectory();
+        try
+        {
+            var result = await Run(wad, "hawk", "--shop-animation", "pro_idle04b",
+                "--format", "glb", "-o", destination.FullName);
+            Assert.True(result.Code == 0, result.Error);
+            var path = Assert.Single(destination.GetFiles("hawk__Pro_Idle04b.glb")).FullName;
+            var action = Assert.Single(ModelRoot.Load(path).LogicalAnimations);
+            Assert.Equal("Pro_Idle04b", action.Name);
+            Assert.InRange(action.Duration, 5.2666f, 5.2667f);
+            var pedestrian = await Run(wad, "hawk", "--shop-animation", "Ped_F_Idle_01",
+                "--format", "glb", "-o", destination.FullName);
+            Assert.Equal(1, pedestrian.Code);
+            Assert.Single(destination.GetFiles());
+        }
+        finally
+        {
+            destination.Delete(recursive: true);
         }
     }
 
@@ -88,9 +155,12 @@ public sealed class Project8PspSkaterCommandTests(TestPaths paths)
         return (folder, wad);
     }
 
-    private static async Task<(int Code, string Output, string Error)> Run(params string[] args)
+    private static Task<(int Code, string Output, string Error)> Run(params string[] args) =>
+        RunCommand(["mesh", "skater", .. args]);
+
+    private static async Task<(int Code, string Output, string Error)> RunCommand(params string[] args)
     {
-        var parsed = Program.BuildRootCommand().Parse(["mesh", "skater", .. args]);
+        var parsed = Program.BuildRootCommand().Parse(args);
         Assert.Empty(parsed.Errors);
         using var output = new StringWriter(CultureInfo.InvariantCulture);
         using var error = new StringWriter(CultureInfo.InvariantCulture);

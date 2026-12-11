@@ -29,6 +29,8 @@ internal static class NdsGeometryWriter
         string resourceNamePrefix = "",
         NativeRenderMetadata? primitiveMetadata = null)
     {
+        var level = document.NativeSource as NdsLevelNativeSource;
+        int? displayList = level is null ? null : level.DisplayListCount++;
         var index = 0;
         foreach (var group in groups)
         {
@@ -41,10 +43,11 @@ internal static class NdsGeometryWriter
             var state = group.Material;
             if (state.TextureIndex >= 0 && state.HasTexture && textures is { OverrideMaterialSlots: true })
                 state = state with { TextureIndex = 0, TexImageParam = textures.Bank[0].TexImageParam };
-            var material = BuildMaterial(document, state, index, textures, resourceNamePrefix);
+            var material = BuildMaterial(document, group, state, index, textures, resourceNamePrefix);
             var materialIndex = ModelDocumentGeometryAdapter.AddMaterial(document, material);
-            if (document.NativeSource is NdsLevelNativeSource level)
-                level.Surfaces.Add(materialIndex, new NdsLevelSurface(state, group.UsesUnresolvedVertexState));
+            if (level is not null)
+                level.Surfaces.Add(materialIndex, new NdsLevelSurface(state, group.UsesUnresolvedVertexState,
+                    group.PolygonOrdinals is null ? null : displayList));
             if (document.NativeSource is NdsSkaterNativeSource skater)
                 skater.Surfaces.Add(materialIndex, new NdsLevelSurface(state, group.UsesUnresolvedVertexState));
 
@@ -55,6 +58,7 @@ internal static class NdsGeometryWriter
             var scale = TexCoordScale(state);
             var packedNormals = group.BindNormals is null ? null : new List<int>();
             var normalJoints = packedNormals is not null && skin is not null ? new List<int>() : null;
+            var polygonOrdinals = level is not null && group.PolygonOrdinals is not null ? new List<uint>() : null;
 
             for (var i = 0; i + 2 < group.Indices.Count; i += 3)
             {
@@ -83,6 +87,9 @@ internal static class NdsGeometryWriter
                     ModelDocumentGeometryAdapter.AddTriangle(
                         vertices, indices, Convert(a, scale), Convert(b, scale), Convert(c, scale));
                 }
+
+                if (polygonOrdinals is not null && vertices.Count > cornerOffset)
+                    polygonOrdinals.Add(group.PolygonOrdinals![i / 3]);
 
                 if (packedNormals is not null && vertices.Count > cornerOffset)
                 {
@@ -116,6 +123,8 @@ internal static class NdsGeometryWriter
                 };
             var primitive = ModelDocumentGeometryAdapter.AddPrimitive(
                 mesh, name, materialIndex, vertices, indices, binding);
+            if (primitive is not null && polygonOrdinals is not null)
+                primitive.NdsPolygonOrdinals = polygonOrdinals.ToArray();
             if (primitive is not null && packedNormals is not null)
             {
                 primitive.NdsNormalWords = packedNormals.ToArray();
@@ -167,6 +176,7 @@ internal static class NdsGeometryWriter
 
     private static RenderMaterial BuildMaterial(
         ModelDocument document,
+        NdsGeometryGroup group,
         NdsMaterialKey key,
         int index,
         NdsTextureSource? textures,
@@ -184,7 +194,7 @@ internal static class NdsGeometryWriter
         };
 
         var texture = TryAddTexture(
-            document, key, textures, resourceNamePrefix, out var entry);
+            document, group, key, textures, resourceNamePrefix, out var entry);
         if (texture.HasValue)
         {
             material.TextureIndex = texture.Value;
@@ -220,6 +230,7 @@ internal static class NdsGeometryWriter
     /// </summary>
     private static int? TryAddTexture(
         ModelDocument document,
+        NdsGeometryGroup group,
         NdsMaterialKey key,
         NdsTextureSource? textures,
         string resourceNamePrefix,
@@ -249,10 +260,19 @@ internal static class NdsGeometryWriter
             return null;
         }
 
+        var stored = entry;
+        if (entry.Format == NdsTextureFormat.Palette16 && entry.PixelBytes < entry.Width * entry.Height / 2)
+        {
+            int rows = entry.PixelBytes / (entry.Width / 2);
+            if (!SamplesStoredRows(group, key, entry, rows))
+                return null;
+            stored = entry with { Height = rows };
+        }
+
         byte[] rgba;
         try
         {
-            rgba = NdsTextureDecoder.DecodeGx(entry, texels);
+            rgba = NdsTextureDecoder.DecodeGx(stored, texels);
         }
         catch (InvalidDataException)
         {
@@ -264,7 +284,9 @@ internal static class NdsGeometryWriter
         // space. Sampling then matches the console exactly — floor semantics,
         // integer-texel island borders, tiling and mirroring included — where a
         // UV-side V flip is one texel row off at every authored border.
-        FlipRows(rgba, entry.Width, entry.Height);
+        FlipRows(rgba, stored.Width, stored.Height);
+        if (stored.Height != entry.Height)
+            Array.Resize(ref rgba, entry.Width * entry.Height * 4);
 
         return ModelDocumentGeometryAdapter.AddTexture(
             document,
@@ -276,6 +298,22 @@ internal static class NdsGeometryWriter
             resourceNamePrefix.Length > 0,
             true,
             resourceNamePrefix.Length > 0);
+    }
+
+    private static bool SamplesStoredRows(NdsGeometryGroup group, NdsMaterialKey key, NdsTextureEntry entry, int rows)
+    {
+        // A triangle interpolates between the vertex coordinates. With ordinary
+        // nearest sampling and no wrap boundary within that range, it cannot
+        // reach the uninitialized tail of this short GX upload.
+        if (group.UsesUnresolvedVertexState || key.TextureWidth != entry.Width || key.TextureHeight != entry.Height ||
+            key.TextureFormat != entry.Format || rows * (entry.Width / 2) != entry.PixelBytes)
+            return false;
+
+        return group.Indices.All(index =>
+        {
+            var uv = group.Vertices[index].TexCoord;
+            return uv.X >= 0 && uv.X < entry.Width && uv.Y >= 0 && uv.Y < rows;
+        });
     }
 
     private static void FlipRows(byte[] rgba, int width, int height)

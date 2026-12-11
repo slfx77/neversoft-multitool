@@ -30,6 +30,9 @@ internal struct RenderTriangle
     public float U0, V0;
     public float U1, V1;
     public float U2, V2;
+    public WiiOverlayUvs? OverlayUvs;
+    public WiiFourLayerTriangle? WiiFourLayerUvs;
+    public WiiGxIndirectTriangle? WiiIndirectUvs;
 
     // Index into RenderScene.Submeshes for texture/material lookup
     public int SubmeshIndex;

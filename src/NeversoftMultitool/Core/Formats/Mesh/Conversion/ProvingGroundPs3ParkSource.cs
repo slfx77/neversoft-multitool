@@ -13,7 +13,11 @@ internal sealed class ProvingGroundPs3ParkSource : IDisposable
         new("Bedroom", "z_bedroom", 0x2C3B5ADC, 0xAB0B6E29, 0x99D22D81, 0x3F57C28A, 0xEA151F1C, ".scn.ps3"),
         new("BW Bridge", "z_bw_bridge", 0x2C3B5ADC, 0x73D2F188, 0x2D8C8FCF, 0x3F57C28A, 0xEA151F1C, ".scn.ps3"),
         new("PB Bridge", "z_pb_bridge", 0x2C3B5ADC, 0x6C0BFD83, 0x2379F310, 0x3F57C28A, 0xEA151F1C, ".scn.ps3"),
-        new("Your Skate Lounge", "z_crib", 0x2C3B5ADC, 0x3F19314A, 0, 0x3F57C28A, 0xEA151F1C, ".scn.ps3")
+        new("Your Skate Lounge", "z_crib", 0x2C3B5ADC, 0x3F19314A, 0, 0x3F57C28A, 0xEA151F1C, ".scn.ps3"),
+        new("Bell", "z_bell", 0x2C3B5ADC, 0xF0AD910F, 0xA408E639, 0x3F57C28A, 0xEA151F1C, ".scn.ps3")
+        {
+            ParkResources = new(0x576C955D, 0xE3C10959, 0x3683D4CF)
+        }
     ];
     private readonly Ps3ParkPackage _resources;
 
@@ -27,14 +31,16 @@ internal sealed class ProvingGroundPs3ParkSource : IDisposable
     internal string Name { get; }
     internal string Zone { get; }
     internal AssetSource Main => _resources.Main;
+    internal ArchiveAssetSource OriginalMain => _resources.OriginalMain;
     internal AssetSource GeometryVram => _resources.GeometryVram;
+    private bool IsBell => Zone == "z_bell" && OriginalMain.Entry.PakFullNameChecksum == 0xF0AD910F;
 
     internal XbxScene.XbxScene Parse(byte[] data, CancellationToken token) =>
-        Project8Ps3ParkSceneFile.ParseProvingGround(data, GeometryVram.ReadBytes(), token);
+        Project8Ps3ParkSceneFile.ParseProvingGround(data, GeometryVram.ReadBytes(), token, bell: IsBell);
 
     internal MeshChecksumTextureResolver LoadTextures(XbxScene.XbxScene scene, CancellationToken token) =>
         NextGenSkinTextures.ReadParkWithWaterCubes(_resources.Textures, _resources.TextureVram, scene.Materials,
-            static material => material.NextGenPs3?.ProvingGroundWater?.EnvironmentCube.Checksum, token);
+            static material => material.NextGenPs3?.ProvingGroundWater?.EnvironmentCube.Checksum, token, bell: IsBell);
 
     internal static bool TryGetRegion(string fileName, out string name, out string zone)
     {

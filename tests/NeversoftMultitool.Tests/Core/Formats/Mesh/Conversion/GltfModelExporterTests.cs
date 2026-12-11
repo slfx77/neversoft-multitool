@@ -13,6 +13,33 @@ public sealed class GltfModelExporterTests
         "Mesh primitive 'triangle' has 4 indices; triangle indices must contain complete triples.";
 
     [Fact]
+    public void BuildGlbBytes_RetainsAboveUnitRgbAlongsidePortableColor()
+    {
+        // The shared triangle carries no material, so this test adds the one it colors and binds the draw to it.
+        var document = CreateTriangleDocument();
+        var material = new RenderMaterial
+        {
+            Name = "above_unit",
+            BaseColor = new Vector4(1.5f, 0.75f, 2f, 0.5f)
+        };
+        document.Materials.Add(material);
+        var primitives = document.Meshes[0].Primitives;
+        primitives[0] = primitives[0].WithMaterialIndex(0);
+
+        var (bytes, triangles) = new GltfModelExporter().BuildGlbBytes(document);
+
+        Assert.Equal(1, triangles);
+        Assert.NotNull(bytes);
+        using var json = ReadGlbJson(bytes);
+        var exported = json.RootElement.GetProperty("materials")[0];
+        Assert.Equal(new[] { 1f, 0.75f, 1f, 0.5f }, exported.GetProperty("pbrMetallicRoughness")
+            .GetProperty("baseColorFactor").EnumerateArray().Select(value => value.GetSingle()));
+        Assert.Equal(new[] { 1.5f, 0.75f, 2f }, exported.GetProperty("extras")
+            .GetProperty(GltfMaterialColorFactor.ExtrasKey).EnumerateArray().Select(value => value.GetSingle()));
+        Assert.Equal(new Vector4(1.5f, 0.75f, 2f, 0.5f), material.BaseColor);
+    }
+
+    [Fact]
     public void BuildGlbBytes_StoresVertexColorsAsNormalizedUnsignedShort()
     {
         var document = CreateTriangleDocument();

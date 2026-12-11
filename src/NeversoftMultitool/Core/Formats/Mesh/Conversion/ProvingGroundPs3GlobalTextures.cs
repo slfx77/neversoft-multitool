@@ -2,6 +2,7 @@
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Texture.NextGen;
+using BellBillboardDraw = NeversoftMultitool.Core.Formats.Mesh.XbxScene.ProvingGroundBellBillboardDraw;
 using NativeScene = NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -27,6 +28,11 @@ internal static class ProvingGroundPs3GlobalTextures
         }
         var missing = new HashSet<uint>();
         var optionalMaps = new HashSet<uint>();
+        if (park && scene.Sectors.Any(static sector => sector.Meshes.Any(static draw => draw.ProvingGroundBillboardPivot.HasValue)) &&
+            local?.Invoke(BellBillboardDraw.MaskTexture) is null)
+        {
+            optionalMaps.Add(BellBillboardDraw.MaskTexture);
+        }
         foreach (var material in scene.Materials)
         {
             token.ThrowIfCancellationRequested();

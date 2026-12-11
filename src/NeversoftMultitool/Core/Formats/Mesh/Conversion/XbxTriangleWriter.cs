@@ -15,7 +15,8 @@ internal static class XbxTriangleWriter
         XbxMesh mesh,
         float coordinateScale,
         bool reverseWinding, bool sourceBottomUpUv, bool textureAlphaOnly,
-        Vector2[]? diffuseUvs, Vector2[]? sourceSecondary, List<Vector2>? secondaryUvs, List<int>? attributeCorners)
+        Vector2[]? diffuseUvs, Vector2[]? sourceSecondary, List<Vector2>? secondaryUvs, List<int>? attributeCorners,
+        bool? wiiMultiplyVertexAlpha = null)
     {
         foreach (var (i0, i1, i2) in XbxGeometryWriter.EnumerateTriangleIndices(mesh))
         {
@@ -42,9 +43,9 @@ internal static class XbxTriangleWriter
                 secondaryUvs.Add(ToModelUv(sourceSecondary[second], sourceBottomUpUv));
                 secondaryUvs.Add(ToModelUv(sourceSecondary[third], sourceBottomUpUv));
             }
-            var v0 = MakeXbxVertex(source0, coordinateScale, ToModelUv(diffuseUvs?[i0] ?? source0.TexCoord, sourceBottomUpUv), textureAlphaOnly);
-            var v1 = MakeXbxVertex(source1, coordinateScale, ToModelUv(diffuseUvs?[second] ?? source1.TexCoord, sourceBottomUpUv), textureAlphaOnly);
-            var v2 = MakeXbxVertex(source2, coordinateScale, ToModelUv(diffuseUvs?[third] ?? source2.TexCoord, sourceBottomUpUv), textureAlphaOnly);
+            var v0 = MakeXbxVertex(source0, coordinateScale, ToModelUv(diffuseUvs?[i0] ?? source0.TexCoord, sourceBottomUpUv), textureAlphaOnly, wiiMultiplyVertexAlpha);
+            var v1 = MakeXbxVertex(source1, coordinateScale, ToModelUv(diffuseUvs?[second] ?? source1.TexCoord, sourceBottomUpUv), textureAlphaOnly, wiiMultiplyVertexAlpha);
+            var v2 = MakeXbxVertex(source2, coordinateScale, ToModelUv(diffuseUvs?[third] ?? source2.TexCoord, sourceBottomUpUv), textureAlphaOnly, wiiMultiplyVertexAlpha);
             if (influences == null)
             {
                 ModelDocumentGeometryAdapter.AddTriangle(vertices, indices, v0, v1, v2);
@@ -121,7 +122,8 @@ internal static class XbxTriangleWriter
     // The prepared diffuse image is top-down. Project 8 stores these authored UVs bottom-up on both consoles.
     internal static Vector2 ToModelUv(Vector2 uv, bool sourceBottomUp) => sourceBottomUp ? new Vector2(uv.X, 1f - uv.Y) : uv;
 
-    private static ModelVertex MakeXbxVertex(XbxVertex vertex, float coordinateScale, Vector2 uv, bool textureAlphaOnly)
+    private static ModelVertex MakeXbxVertex(XbxVertex vertex, float coordinateScale, Vector2 uv, bool textureAlphaOnly,
+        bool? wiiMultiplyVertexAlpha)
     {
         // Legacy Xbox/THAW vertex colours use 128 as neutral 1.0 and can reach
         // roughly 2.0 overbright under the D3D MODULATE2X-family convention.
@@ -135,7 +137,11 @@ internal static class XbxTriangleWriter
         // floats in Blender's FLOAT_COLOR layer, so every consumer stays
         // spec-valid while the true modulation survives.
         var color = vertex.HasColor ? vertex.Color : Vector4.One;
-        if (textureAlphaOnly)
+        if (wiiMultiplyVertexAlpha is { } usesWiiAlpha)
+        {
+            color.W = usesWiiAlpha && vertex.HasColor ? color.W * (128f / 255f) : 1f;
+        }
+        else if (textureAlphaOnly)
         {
             // Both verified skin shaders exclude vertex alpha from coverage.
             color.W = 1f;

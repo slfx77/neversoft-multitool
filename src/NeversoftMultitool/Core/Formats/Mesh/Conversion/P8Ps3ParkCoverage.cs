@@ -61,7 +61,7 @@ internal static class P8Ps3ParkCoverage
             }
             if (GetDecal(material) is { } decal && bound == decal.Texture)
             {
-                candidates.Add(index, new Coverage(ModelAlphaMode.Blend, decal.Reference / 255f, decal.Color));
+                candidates.Add(index, new Coverage(decal.Mode, decal.Reference / 255f, decal.Color));
             }
             else if (GetCutoff(material, out var checksum) is { } cutoff && bound == checksum)
             {
@@ -71,15 +71,26 @@ internal static class P8Ps3ParkCoverage
         return candidates;
     }
 
-    internal static bool UsesExactMask(RenderMaterial material) =>
-        material.AlphaMode == ModelAlphaMode.Mask && GetCutoff(material, out _) == material.AlphaCutoff;
+    internal static float? MaskCutoff(RenderMaterial material)
+    {
+        if (material.AlphaMode != ModelAlphaMode.Mask)
+        {
+            return null;
+        }
+
+        var authored = GetDecal(material) is { Mode: ModelAlphaMode.Mask } decal && material.BaseColor == decal.Color
+            ? decal.Reference / 255f
+            : GetCutoff(material, out _);
+        // Shared and glTF accept equality. Lower the game's GREATER test at the preview boundary.
+        return authored == material.AlphaCutoff ? MathF.BitIncrement(material.AlphaCutoff) : null;
+    }
 
     internal static float? BlendCutoff(RenderMaterial material) =>
-        material.AlphaMode == ModelAlphaMode.Blend && GetDecal(material) is { } decal &&
+        material.AlphaMode == ModelAlphaMode.Blend && GetDecal(material) is { Mode: ModelAlphaMode.Blend } decal &&
         material.BaseColor == decal.Color && material.AlphaCutoff == decal.Reference / 255f
-            ? material.AlphaCutoff : null;
+            ? MathF.BitIncrement(material.AlphaCutoff) : null;
 
-    private static (uint Texture, Vector4 Color, byte Reference)? GetDecal(RenderMaterial material) =>
+    private static (uint Texture, Vector4 Color, byte Reference, ModelAlphaMode Mode)? GetDecal(RenderMaterial material) =>
         material.NativeMetadata is [P8Ps3ParkMaterialRenderMetadata source] ? source.Decal : null;
 
     private static float? GetCutoff(RenderMaterial material, out uint diffuseChecksum)

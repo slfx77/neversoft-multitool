@@ -11,7 +11,7 @@ internal enum XenRigidBufferLayout { Project8, ProvingGround, ProvingGroundSoftE
 internal static class XenRigidDrawReader
 {
     internal static XbxMesh Read(byte[] data, int scene, int record, ref long previousEnd,
-        XenRigidBufferLayout layout, CancellationToken token)
+        XenRigidBufferLayout layout, CancellationToken token, bool bedroom = false, bool bell = false)
     {
         var indexCount = ReadUInt16(data, record + 0x24);
         var vertexCount = ReadUInt16(data, record + 0x26);
@@ -68,8 +68,10 @@ internal static class XenRigidDrawReader
             stride, 12, colorOffset, uvOffset, mask, 2, true, token, extendedRangeHalf: isProject8);
         var center = ReadVec3(data, record);
         var radius = ReadSingle(data, record + 0x0C);
-        if (!NextGenLaterRevision.IsBoundingSphereCredible(vertices, center, radius) ||
-            Array.Exists(vertices, static v => !float.IsFinite(v.TexCoord.X) || !float.IsFinite(v.TexCoord.Y)))
+        var material = ReadUInt32(data, record + 0x14);
+        if ((!NextGenLaterRevision.IsBoundingSphereCredible(vertices, center, radius) &&
+             !(bell && NextGenRigidGeometry.IsProvingGroundBellPointQuad(material, vertices, indices, center, radius))) ||
+            !HasValidPrimaryUvs(vertices, material, indices.Length, bedroom))
         {
             throw new InvalidDataException("Xenon rigid draw has invalid positions or primary UVs.");
         }
@@ -77,13 +79,27 @@ internal static class XenRigidDrawReader
         {
             BsphereCenter = center,
             BsphereRadius = radius,
-            MaterialChecksum = ReadUInt32(data, record + 0x14),
+            MaterialChecksum = material,
             Vertices = vertices,
             ExtraTexCoords = extras,
             P8XenUvDeclarations = mask,
             FaceIndices = indices,
             IsPreTriangulated = true
         };
+    }
+
+    private static bool HasValidPrimaryUvs(XbxVertex[] vertices, uint material, int indexCount, bool bedroom)
+    {
+        for (var index = 0; index < vertices.Length; index++)
+        {
+            var uv = vertices[index].TexCoord;
+            if ((!float.IsFinite(uv.X) || !float.IsFinite(uv.Y)) &&
+                !(bedroom && ProvingGroundBedroomUvs.IsUndefinedCorner(material, vertices.Length, indexCount, index, uv)))
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     // The PG vertex allocation describes the active lanes and the index allocation

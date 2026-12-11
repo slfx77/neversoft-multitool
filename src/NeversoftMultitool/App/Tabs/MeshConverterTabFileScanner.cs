@@ -21,6 +21,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
+using NeversoftMultitool.Core.Formats.Script;
 
 namespace NeversoftMultitool;
 
@@ -106,14 +107,14 @@ internal static class MeshConverterTabFileScanner
         var thawLevels = new ThawJ2MeLevelCatalog();
         foreach (var root in buckets.DhjHandsetRoots)
         {
-            foreach (var row in DhjLevelRows.Read(root, inputDir, ct))
+            foreach (var row in DhjLevelRows.Read(root, inputDir, ct, includeRiders: true))
             {
                 results.Add(row);
             }
         }
         foreach (var package in buckets.HandsetJarFiles)
         {
-            if (DhjLevelRows.Read(package, inputDir, ct) is { Count: > 0 } downhillJam)
+            if (DhjLevelRows.Read(package, inputDir, ct, includeRiders: true) is { Count: > 0 } downhillJam)
             {
                 foreach (var row in downhillJam)
                 {
@@ -392,6 +393,10 @@ internal static class MeshConverterTabFileScanner
 
         var list = results.ToList();
         list.AddRange(remixRows);
+        foreach (var catalog in buckets.DhjWiiCatalogs)
+        {
+            list.AddRange(DhjWiiCourseRows.Read(catalog, inputDir, ct));
+        }
         Ps3ParkRows.AddFolder(list, buckets.Ps3ParkPackages, inputDir, sourceOwner, ct);
         Xbox360ParkRows.AddFolder(list, buckets.Xbox360ParkPackages, sourceOwner, ct);
         foreach (var package in buckets.ProvingGroundXenPropPackages)
@@ -508,7 +513,7 @@ internal static class MeshConverterTabFileScanner
     ///     candidates in parallel. Archive-backed rows preserve their original
     ///     <see cref="ArchiveAssetSource" /> and companion lookup identity.
     /// </summary>
-    /// <param name="archivePath">The exact physical container or raw cartridge retained by the source owner.</param>
+    /// <param name="archivePath">The exact physical container or loose file retained by the source owner.</param>
     /// <param name="sourceOwner">Owns the original archive and all nested archives used by the returned rows.</param>
     /// <param name="progress">Receives the number of completed candidate probes.</param>
     /// <param name="ct">Cancels scanning without discarding ownership of already opened children.</param>
@@ -524,6 +529,19 @@ internal static class MeshConverterTabFileScanner
     {
         sourceOwner.ValidateScanSource(archivePath, directory: false);
         ct.ThrowIfCancellationRequested();
+        if (QbNavigationMesh.IsCandidateFileName(archivePath))
+        {
+            var source = new FileSystemAssetSource(archivePath);
+            var row = NavigationMeshRows.TryCreate(source, archivePath, source.EntryName, ct);
+            progress?.Report(1);
+            return row is null ? [] : [row];
+        }
+
+        if (DhjWiiCourseRows.IsCatalogPackage(archivePath) &&
+            DhjWiiCourseRows.Read(archivePath, null, ct) is { Count: > 0 } wiiCourses)
+        {
+            return [.. wiiCourses];
+        }
         if (Path.GetFileName(archivePath) == "a.class")
         {
             var rider = J2meRiderRows.TryCreateProject8(new FileSystemAssetSource(archivePath), ct);
@@ -539,6 +557,12 @@ internal static class MeshConverterTabFileScanner
         if (EndsWith(archivePath, PspLevelFile.Suffix))
         {
             return PspRemixLevelRows.FromLooseFile(archivePath, ct);
+        }
+
+        if (P8XenParkSource.FindExpandedPackage(archivePath) is not null)
+        {
+            var source = new FileSystemAssetSource(archivePath);
+            return ScanFile(source, ct) is { IsP8XenPark: true } park ? [park] : [];
         }
 
         // Worldzone PAKs stay on their dedicated single-entry path. Extension-gated:
@@ -683,7 +707,7 @@ internal static class MeshConverterTabFileScanner
         list.AddRange(parkRows);
         if (backend.Type == ArchiveAssetType.Jar)
         {
-            list.AddRange(DhjLevelRows.Read(archivePath, null, ct));
+            list.AddRange(DhjLevelRows.Read(archivePath, null, ct, includeRiders: true));
         }
         list.AddRange(PspRemixSkaterPortraits.ReadArchive(backend, ct).Select(PspRemixSkaterRows.Create));
         if (P8SkaterRows.IsProfilePackage(Path.GetFileName(archivePath)) &&
@@ -1085,6 +1109,10 @@ internal static class MeshConverterTabFileScanner
             if (fileName.Equals("qb.pak.xen", StringComparison.OrdinalIgnoreCase))
             {
                 buckets.ThawXenProfiles.Add(file);
+            }
+            if (DhjWiiCourseRows.IsCatalogPackage(fileName))
+            {
+                buckets.DhjWiiCatalogs.Add(file);
             }
             if (P8SkaterRows.IsProfilePackage(fileName))
             {
@@ -1739,7 +1767,7 @@ internal static class MeshConverterTabFileScanner
             var isThawXenSkin = nextGenRoute?.IsExactThawXenSkin == true;
             var isP8Ps3Park = nextGenRoute?.IsP8Ps3Park == true;
             var p8XenParkName = nextGenRoute?.IsP8XenRigid == true
-                ? P8XenParkSource.GetDisplayName(source, cancellationToken)
+                ? P8XenParkSource.GetDisplayName(source, cancellationToken, data)
                 : null;
             var isP8XenPark = p8XenParkName is not null;
             var isProvingGroundPs3Park = nextGenRoute?.IsProvingGroundPs3Park == true;
@@ -1794,6 +1822,9 @@ internal static class MeshConverterTabFileScanner
                 return null;
             }
 
+            var wiiZoneName = format == XbxSceneFormatPolicy.WiiGxFormat && source is ArchiveAssetSource wiiArchive
+                ? MeshLevelPolicy.GetWiiZoneName(wiiArchive)
+                : null;
             XbxSkeletonSelection? pspSkeletonSelection = null;
             if (pspMesh != null && source is ArchiveAssetSource pspArchiveSource)
             {
@@ -1839,7 +1870,7 @@ internal static class MeshConverterTabFileScanner
                             ?? pspMesh?.Summary.PrimitiveCount
                             ?? (isThps4PcDat || isThawXenSkin || isThawXenPark || isP8Ps3Park || isP8XenPark ||
                                 isProvingGroundPs3Park || isProvingGroundPs3Prop || isProvingGroundXenPark || isProvingGroundXenProp ||
-                                isLaterXenSkin || isLaterPs3Skin
+                                isLaterXenSkin || isLaterPs3Skin || wiiZoneName is not null
                                 ? scene.Sectors.Sum(static sector => sector.Meshes.Length)
                                 : scene.Materials.Length),
                 Source = source,
@@ -1848,15 +1879,16 @@ internal static class MeshConverterTabFileScanner
                 XbxHasSkinnedSectors = scene.Sectors.Any(static sector => sector.IsSkinned),
                 IsThawXenSkin = isThawXenSkin,
                 IsThawXenPark = isThawXenPark,
+                IsWiiZoneScene = wiiZoneName is not null,
                 IsP8Ps3Park = isP8Ps3Park,
                 IsP8XenPark = isP8XenPark,
                 IsProvingGroundPs3Park = isProvingGroundPs3Park,
                 IsProvingGroundPs3Prop = isProvingGroundPs3Prop,
                 IsProvingGroundXenPark = isProvingGroundXenPark,
                 IsProvingGroundXenProp = isProvingGroundXenProp,
-                BrowserName = isProvingGroundXenPark ? ProvingGroundXenParkSource.Name :
+                BrowserName = nextGenRoute?.ProvingGroundXenParkName ??
                     p8XenParkName ?? nextGenRoute?.P8Ps3ParkName ?? nextGenRoute?.ProvingGroundPs3ParkName ??
-                    nextGenRoute?.ProvingGroundPs3PropName ?? nextGenRoute?.ProvingGroundXenPropName,
+                    nextGenRoute?.ProvingGroundPs3PropName ?? nextGenRoute?.ProvingGroundXenPropName ?? wiiZoneName,
                 IsLaterXenSkin = isLaterXenSkin,
                 IsLaterPs3Skin = isLaterPs3Skin,
                 XbxSkeletonSelection = pspSkeletonSelection
@@ -1952,6 +1984,7 @@ internal static class MeshConverterTabFileScanner
         public List<string> HandsetCanvasFiles { get; } = [];
         public List<string> HandsetJarFiles { get; } = [];
         public List<string> DhjHandsetRoots { get; } = [];
+        public List<string> DhjWiiCatalogs { get; } = [];
         public List<string> JamdatFiles { get; } = [];
         public List<string> Ps3ParkPackages { get; } = [];
         public List<string> Xbox360ParkPackages { get; } = [];

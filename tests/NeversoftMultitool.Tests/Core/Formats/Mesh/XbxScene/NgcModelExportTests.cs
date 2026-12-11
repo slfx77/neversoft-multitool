@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using SharpGLTF.Schema2;
@@ -64,5 +65,39 @@ public sealed class NgcModelExportTests(TestPaths paths)
             Assert.All(draws, static draw =>
                 Assert.NotNull(draw.Material?.FindChannel("BaseColor")?.Texture?.PrimaryImage));
         }
+    }
+
+    [CorpusTheory]
+    [InlineData("Z_HK/z_hk.pak.ngc", 0x253D63E2u, 0x82FC67B0u, 968)]
+    [InlineData("z_hk01/z_hk01.pak.ngc", 0x72CDF7DDu, 0xD50CF38Fu, 20600)]
+    [InlineData("z_hk02/z_hk02.pak.ngc", 0x42F35FFDu, 0xE5325BAFu, 17195)]
+    public void PackedWiiCourseGeometryUsesItsAuthoredTextureParent(
+        string package, uint sceneKey, uint textureKey, int triangleCount)
+    {
+        var path = Path.Combine(paths.SampleBuildsDir ?? "", paths.ResolveBuildName(DownhillJamWii),
+            "worlds", "worldZones", package);
+        Assert.SkipUnless(File.Exists(path), "The original Wii course PAK is unavailable.");
+        using var original = ArchiveFileSystem.TryOpen(path);
+        Assert.NotNull(original);
+        var backend = ArchiveAssetBackend.TryBorrowLegacy(original);
+        Assert.NotNull(backend);
+        var geometry = Assert.Single(backend.Entries, entry => entry.PakAssetChecksum == sceneKey);
+        var source = new ArchiveAssetSource(backend, geometry);
+        Assert.True(NintendoGeometryTextureParent.TrySelect(source, out var texture));
+        Assert.NotNull(texture);
+        Assert.Equal(textureKey, texture.PakAssetChecksum);
+        Assert.NotEqual(MeshTypeDetector.GetStem(geometry.Name), MeshTypeDetector.GetStem(texture.Name));
+        var document = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = source,
+            FileName = source.EntryName,
+            OutputStem = "course",
+            SourceKind = ModelSourceKind.XbxScene,
+            CancellationToken = TestContext.Current.CancellationToken
+        });
+        Assert.True(document.PreserveVertexNormals);
+        Assert.Equal(triangleCount, document.TriangleCount);
+        Assert.NotEmpty(document.Textures);
+        Assert.Contains(document.Materials, static material => material.TextureIndex.HasValue);
     }
 }

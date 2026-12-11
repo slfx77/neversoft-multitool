@@ -146,16 +146,10 @@ internal static class SkaterMeshCommand
             }
             if (shopAnimation is not null || listShopAnimations)
             {
-                if (id is null)
-                {
-                    throw new ArgumentException(CliHelp.Get("CLI.MeshSkater.ShopAnimationRequiresId"));
-                }
-                if (gbaAnimation.HasValue || listGbaAnimations || shopAnimation is not null && listShopAnimations)
-                {
-                    throw new ArgumentException(CliHelp.Get("CLI.MeshSkater.ShopAnimationSelectionConflict"));
-                }
-                Thps4PcShopAnimationCommand.Run(profile, id, shopAnimation, destination, selected,
-                    invocation.Output, WriteExport, token);
+                var conflictingOptions = gbaAnimation.HasValue || listGbaAnimations ||
+                    shopAnimation is not null && listShopAnimations;
+                SkaterShopAnimationCommand.Run(profile, id, shopAnimation, conflictingOptions, destination,
+                    selected, invocation.Output, WriteExport, token);
                 return 0;
             }
             if (gbaAnimation.HasValue || listGbaAnimations)
@@ -310,7 +304,14 @@ internal static class SkaterMeshCommand
                     CancellationToken = token
                 });
             }
-            else if (NgageSkaterExportCommand.TryRun(profile, id, invocation.Output, WriteExport, token) ||
+            else if (DhjHandsetSkaterExportCommand.TryRun(profile, id, invocation.Output, new MeshExportRequest
+                     {
+                         OutputDirectory = destination,
+                         Format = selected,
+                         BlenderHelperPath = blender,
+                         CancellationToken = token
+                     }, ReportPublished) ||
+                     NgageSkaterExportCommand.TryRun(profile, id, invocation.Output, WriteExport, token) ||
                      NdsSkaterExportCommand.TryRun(profile, id, invocation.Output, Write, token) ||
                      GbaSkaterExportCommand.TryRun(profile, id, invocation.Output, Write, token))
             {
@@ -334,7 +335,8 @@ internal static class SkaterMeshCommand
 
         void WriteExport(MeshImportRequest request, IReadOnlyList<string?>? protectedSourcePaths)
         {
-            var stem = request.Thps4PcShopClip is not null || request.NdsSkaterClipIndex.HasValue ? request.OutputStem :
+            var stem = request.Thps4PcShopClip is not null || request.NdsSkaterClipIndex.HasValue ||
+                request.PspProject8SelectorAction is not null ? request.OutputStem :
                 request.Thps4Ps2Skater?.Entry.Id ?? request.Thps4PcSkater?.Id
                 ?? request.Thug2Skater?.Profile.Id ?? request.ThawXenSkater?.Id ?? request.P8Skater?.Id
                 ?? request.NdsSkater?.Id ?? request.PspRemixSkater?.Id

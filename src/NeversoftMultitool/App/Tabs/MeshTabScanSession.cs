@@ -177,10 +177,10 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
                     : MeshConverterTabFileScanner.ScanDirectory(path, source, progress, token);
                 try
                 {
-                    foreach (var entry in scanned.Where(static entry => entry.IsP8Ps3Park))
+                    foreach (var entry in scanned.Where(static entry => entry.IsConsoleHavokPark))
                     {
-                        entry.HasSupportedP8Ps3CollisionOverlay =
-                            P8Ps3HavokLevelCollision.HasSupportedCompanion(entry.Source, token);
+                        entry.HasSupportedConsoleHavokOverlay =
+                            ConsoleHavokLevelCollision.HasSupportedCompanion(entry.Source, token);
                     }
                 }
                 catch (Exception failure)

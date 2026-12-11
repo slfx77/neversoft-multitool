@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: 0BSD
 using System.Buffers;
-using System.Buffers.Binary;
 using System.CommandLine;
 using System.Globalization;
+using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats;
@@ -106,6 +106,7 @@ internal static class Ps2ShadowPacketCommand
         json.WriteString("unpack", packet.LaneBytes == 2 ? "V4_16" : "V4_32");
         json.WriteNumber("trailingPaddingBytes", packet.PaddingBytes);
         json.WriteNumber("recordCount", packet.Batches.Sum(batch => batch.RecordCount));
+        var geometry = records ? new InputGeometrySummary() : null;
         json.WriteStartArray("batches");
         foreach (var batch in packet.Batches)
         {
@@ -113,33 +114,93 @@ internal static class Ps2ShadowPacketCommand
             json.WriteStartObject();
             json.WriteNumber("commandOffset", batch.CommandOffset);
             json.WriteNumber("recordCount", batch.RecordCount);
-            if (records)
+            if (geometry is not null)
             {
-                WriteRecords(json, batch.Records.Span, packet.LaneBytes);
+                WriteRecords(json, batch.Records.Span, packet.LaneBytes, geometry);
             }
             json.WriteEndObject();
         }
         json.WriteEndArray();
+        geometry?.Write(json, packet.LaneBytes);
         json.WriteEndObject();
         json.Flush();
     }
 
-    private static void WriteRecords(Utf8JsonWriter json, ReadOnlySpan<byte> bytes, int laneBytes)
+    private static void WriteRecords(Utf8JsonWriter json, ReadOnlySpan<byte> bytes, int laneBytes,
+        InputGeometrySummary geometry)
     {
         json.WriteStartArray("records");
         for (var offset = 0; offset < bytes.Length; offset += laneBytes * 4)
         {
+            var record = Ps2ShadowRecord.Read(bytes[offset..], laneBytes);
+            geometry.Add(record);
             json.WriteStartArray();
-            for (var lane = 0; lane < 4; lane++)
-            {
-                var field = bytes[(offset + lane * laneBytes)..];
-                var value = laneBytes == 2
-                    ? BinaryPrimitives.ReadUInt16LittleEndian(field)
-                    : BinaryPrimitives.ReadUInt32LittleEndian(field);
-                json.WriteNumberValue(value);
-            }
+            json.WriteNumberValue(record.X);
+            json.WriteNumberValue(record.Y);
+            json.WriteNumberValue(record.Z);
+            json.WriteNumberValue(record.W);
             json.WriteEndArray();
         }
         json.WriteEndArray();
+    }
+
+    private sealed class InputGeometrySummary
+    {
+        private Vector3 _min = new(float.PositiveInfinity);
+        private Vector3 _max = new(float.NegativeInfinity);
+        private readonly SortedSet<int> _matrixBases = [];
+        private int _nonfinitePositions;
+
+        internal void Add(Ps2ShadowRecord record)
+        {
+            var point = record.Position;
+            if (float.IsFinite(point.X) && float.IsFinite(point.Y) && float.IsFinite(point.Z))
+            {
+                _min = Vector3.Min(_min, point);
+                _max = Vector3.Max(_max, point);
+            }
+            else
+            {
+                _nonfinitePositions++;
+            }
+
+            if (record.MatrixBase is { } address)
+            {
+                _matrixBases.Add(address);
+            }
+        }
+
+        internal void Write(Utf8JsonWriter json, int laneBytes)
+        {
+            json.WriteStartObject("thawPs2InputGeometry");
+            json.WriteString("positionEncoding", laneBytes == 2 ? "signed16DividedBy16" : "float32");
+            json.WriteNumber("nonfinitePositionCount", _nonfinitePositions);
+            if (float.IsFinite(_min.X))
+            {
+                WriteVector(json, "min", _min);
+                WriteVector(json, "max", _max);
+            }
+
+            if (laneBytes == 2)
+            {
+                json.WriteStartArray("matrixBaseQwords");
+                foreach (var address in _matrixBases)
+                {
+                    json.WriteNumberValue(address);
+                }
+                json.WriteEndArray();
+            }
+
+            json.WriteEndObject();
+        }
+
+        private static void WriteVector(Utf8JsonWriter json, string name, Vector3 point)
+        {
+            json.WriteStartArray(name);
+            json.WriteNumberValue(point.X);
+            json.WriteNumberValue(point.Y);
+            json.WriteNumberValue(point.Z);
+            json.WriteEndArray();
+        }
     }
 }

@@ -16,4 +16,7 @@ internal sealed class BlendTextureManifest
 
     /// <summary>Authored PSP levels, including a reference to the existing base image at level zero.</summary>
     public List<BlendTextureMipManifest>? NativePspMipLevels { get; init; }
+
+    /// <summary>Authored Wii color and coverage levels packed as editable image data.</summary>
+    public List<BlendTextureMipManifest>? NativeWiiCoverageMipLevels { get; init; }
 }

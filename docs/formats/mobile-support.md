@@ -2,7 +2,7 @@
 
 The imported official mobile corpus now has verified asset exports through the archive, image, audio and dedicated scene/animation commands. This includes native N-Gage and Zodiac assets, the Java engines' scenes and sprites, authored animation, and applicable audio. The [parity table](mobile-parity.md) records exact coverage, source constraints and rendering policies.
 
-The supplied corpus has 197 intact native J2ME packages, one N-Gage package, and one Zodiac package. Two damaged JARs remain quarantined. VERT and unofficial MeBoy wrappers are excluded; Disney is in project scope but deferred. Underground Level Pack remains distinct from the unavailable Underground 2 J2ME sample.
+Since 2026-09-21 the corpus holds one build per unmodified package: 135 native J2ME packages (plus the Underground 2 demo carved from a Kyocera KX5 firmware image), one N-Gage package and one Zodiac package. Relabelled copies, re-zips, a fan mod and two damaged JARs are not corpus media. Figures below that count packages (88 Project 8, 76 Proving Ground, eleven American Wasteland, 197 J2ME) were measured over the retired importer's collection; every dropped relabel has game files byte-identical to a kept build, so each format result applies unchanged. VERT and unofficial MeBoy wrappers are excluded; Disney is in project scope but deferred. Underground Level Pack remains distinct from the unavailable Underground 2 J2ME sample.
 
 | Family | Available now | Limits and follow-up |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ NeversoftMultitool zodiac-fonts "Tony Hawk 4.prc" THSL.dat -o output/zodiac-font
 NeversoftMultitool audio path/to/extracted/THSL -o output/zodiac-audio
 ```
 
-For SampleGenerator imports, run `unpack` on an accepted variant's `Contents` directory to extract its newly supported inner bundles. SampleGenerator's original package and manifest/provenance records remain useful reference copies. Avoid pointing a mobile-only run at the entire console corpus or at the quarantined originals.
+Each mobile package is its own build (see [mobile corpus scope](mobile-corpus-scope.md)); run `unpack` on a build's `Contents` directory to extract its newly supported inner bundles. The original package is in `../Media/<build>/`. Avoid pointing a mobile-only run at the entire console corpus.
 
 Select P8 animation segments and valid relative times from the `p8-poses` metadata. `p8-animation` preserves the selected native path clock and authored player positions; its time list does not establish a frame rate. See [authored path animation](mobile-p8-animation.md).
 

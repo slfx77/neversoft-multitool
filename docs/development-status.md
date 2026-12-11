@@ -82,6 +82,13 @@ NeversoftMultitool mesh-render "<PS3 install>" --level "Skate Park" --azimuth 35
 
 The Windows PNG preview, Blender export and GLB export use the terrain’s original geometry, vertex colors and primary diffuse textures. The park has 30,143 exported triangles. Reading the scene texture slot separately from the RSX sampler unit corrects two bindings that selected normal maps as diffuse and brings the source diffuse count to 106. The corrected preview awaits a fresh render. The `.blend` opens with the neighborhood and concrete park framed together. Terrain layer blending, foliage transparency, console lighting, sky and gameplay objects remain open. The material metadata preserves the other source samplers.
 
+Levels uses the native isometric thumbnail route for admitted PlayStation 3
+and Xbox 360 parks. The thumbnail supplies the opaque background required by
+display-space blending. CPU preparation and 96- and 192-pixel framing passed
+for Skate Shop and Slums on PS3, Your Skate Lounge on PS3 and Xbox 360, and
+Santa Monica on Xbox 360. Skate Shop retained its baked-light inputs. The
+Windows gallery still needs a rendered check.
+
 The catalog source also adds Cartoon, Capitol, Factory, Funpark and Suburbia
 with their retail names and exact package keys. The existing readers decoded
 each scene and resolved every diffuse texture used by the material passes they
@@ -97,16 +104,82 @@ multiplier of about 0.669. The scoped straight-alpha projection covers
 Blender material apply the recorded 3/255 cutoff to filtered alpha. GLB
 uses standard `BLEND` and carries the raw reference and raster state in
 material extras. A same-camera software GLB check verified the visible
-change on the selected Skate Park decal. Retail RSX alpha comparison, depth
-bias, and submission order still need a matching capture.
+change on the selected Skate Park decal.
+
+In retail BLUS30011 v01.02, the material setup reads the alpha-test enable
+from property flags at `+0x24` and the reference byte at `+0x34`.
+`0x5A9594` emits RSX ALPHA_FUNC and ALPHA_REF at `0x5A966C` with
+`GREATER` (`0x204`). The cached path at `0x5A9990` checks the reference
+before skipping that write. The alternate indexed-draw setup loads the same
+property offsets and emits the same comparison at `0x5A9330`.
+Blend mode 0 disables blending and mode 3 uses source alpha and inverse
+source alpha. [RSX method and comparison constants](https://github.com/RPCS3/rpcs3/blob/master/rpcs3/Emu/RSX/gcm_enums.h)
+
+Skate Park's `861D5712` now uses a cutout at 15/255 on two draws and
+`923A179D` uses a 55/255 cutoff before source-over blending on one draw.
+Both use the original `C32972BB` diffuse texture. The NMT model retains
+the raw reference. Native preview and direct Blender reject equality, and
+GLB MASK applies the same boundary. GLB BLEND carries the comparison and
+reference in extras for readers that understand the source material.
+Depth behavior and submission order still need a matching retail frame.
 
 City Park and the School exterior now have catalog entries. City Park's two
 draws with no UV stream retain their geometry and source material. The School
 exterior keeps nine billboard quads and verifies that each stored pivot matches
 the draw center. The texture bindings and camera-facing behavior still need a
-matching render check. Bedroom and Training declare no UV stream on draws with
-a diffuse binding. The School interior, Hilltop and Main Street store nonfinite
-UV words for some textured triangles. Their mapping remains open.
+matching render check. Bedroom mesh 111 uses material `A0EE1D2D`. Its diffuse
+shader reads RSX vertex input 9, and the retail binder clears that slot's
+enable bit for both fresh and cached declarations. The other Bedroom draws
+using this material bind their own UV1 arrays. Mesh 111's consumed UV value
+still needs an original RSX check. The School interior, Hilltop and Main
+Street store nonfinite UV words for some textured triangles. Their mapping
+remains open.
+
+## Project 8 PlayStation 3 Training
+
+`mesh level "<PS3 install>" Training` and Levels select the original main
+scene and its paired VRAM and texture records. Its initial view has 6,506
+triangles and 75 diffuse images. Fourteen techniques use original UV0 and
+their recorded diffuse scale and color. The three road draws use a scale of
+0.25. The seven `_ENGINE_Default_Diffuse` draws sample source UV1.
+
+One draw declares no UV stream. Its owned BC1 texture is opaque white across
+all 85 blocks in its four authored mips. The diffuse projection retains that
+image and the draw's blue vertex color. The original no-UV declaration stays
+in the source model. The original Special Abilities tutorial script creates
+and removes this 84-triangle overlay during the lesson. Levels offers the
+overlay as an unchecked visibility group. Enabling it adds the geometry to
+the view and to exports of that selection. Both states passed CPU checks
+through native scene preparation, GLB encoding and the direct Blender package.
+
+With the installed game's `PAK/qb.pak.ps3` available, Training also reads
+the five lesson flags declared off by the original story-reset script in
+`chapter_info.qb`. The flags join 42 prop sectors through the inherited
+node declarations. Levels exposes the Ollie, Vert, Manual, Grinds and Combos
+props as individual toggles. Their meshes remain in local space and use the
+positions and yaw in the original nodes. Enabling all six controls restores
+the full 13,849-triangle scene. The baseline represents the story reset.
+
+The Havok overlay uses those same lesson toggles and placements. The 57
+initial surfaces retain the static collision and the Special Abilities
+trigger. Enabling all lessons adds 63 surfaces, including 21 bodies with
+no corresponding render mesh. The original PS3 renderer still needs a
+comparison for the four rotated Ollie props and the order in which each
+Training entry point initializes its flags.
+
+Levels, gallery thumbnails and automatic `mesh-render --level Training`
+captures start inside the course.
+NMT places the inspection eye 1.65 model units above the original Player 1
+restart and looks into the enclosure. The game sets its cinematic camera
+separately. Explicit capture cameras can still select another viewpoint.
+
+```powershell
+NeversoftMultitool mesh-render "<PS3 install>" --level Training --camera-eye=-10,4,-18 --camera-target=-18,4,30 --camera-fov=55 --camera-size=960x540 -o previews
+```
+
+The geometry check from this camera shows the course and roof supports. A
+Windows render and gallery check, a saved Blender check, and the authored
+culling, layered lighting and blend states remain open.
 
 ## Project 8 PlayStation 3 Slums
 
@@ -140,13 +213,20 @@ texture remained packed. An inside-level visual check is pending.
 On Windows, use the native renderer to capture a view inside the shop:
 
 ```powershell
-NeversoftMultitool mesh-render "<PS3 install>" --level Z_Skateshop --camera-eye=13.65,1.58,-2.15 --camera-target=11.25,1.35,3.35 --camera-fov=60 --camera-size=960x540 -o previews
+NeversoftMultitool mesh-render "<PS3 install>" --level Z_Skateshop --camera-eye=13.65,1.58,-2.15 --camera-target=10.15,1.35,3.35 --camera-fov=45 --camera-size=960x540 -o previews
 ```
 
 The eye and target use the original Y-up level coordinates. The explicit
 camera uses a near plane at 0.06 level units and an infinite far plane. Both
 are inspection settings. When a projection aspect is supplied, the native
 camera crops to fill the output without stretching it.
+
+The older 60° view included an uncovered region on the left. Six sampled rays
+there missed the original render mesh, the Havok collision and the prepared
+geometry. The 45° view aims farther into the shop. All 32,400 sampled rays hit
+the prepared geometry. A rendered check with the new camera remains pending.
+The same explicit camera options are available for admitted Project 8 and
+Proving Ground parks on either console and American Wasteland on Xbox 360.
 
 The base-color projection for `DiffuseTerrain3` techniques 8 and 15 now
 multiplies the original diffuse texture and vertex color by the authored
@@ -181,11 +261,33 @@ Windows renderer. In the shop, the opaque preview drew solid black borders on
 11 cone and shelf light draws using material `F9067CA7`. The native preview
 uses source-alpha additive blending for that material. A same-camera capture
 shows the boards and shelves through the light. The retail RSX blend state,
-depth behavior, and remaining effect materials still need verification.
+depth behavior, and draw order are documented below. The remaining effect
+materials still need verification.
+The candidate applies the same additive inspection to the five overhead
+lamp quads using `B6541A1D`. They use the same authored blend value as the
+cones. The source texture has a black rim and bright center, with opaque
+alpha at all six mip levels. The black rim contributes zero light and
+lets the ceiling remain visible. A source-linked check admitted all five
+lamp draws alongside the 11 cone draws. A live view of the lamps is pending.
 The direct Blender recipe now carries that same inspection choice as editable
 texture, vertex color, alpha, and additive emission nodes. Opaque park materials
 also use the prepared diffuse filter already used by the Windows viewer. The
 saved Blender file and interior pixels still need checking.
+
+Retail BLUS30011 v01.02 selects separate RGB and alpha factors at PPU
+`0x5C46D8`. Mode 1 adds source RGB times source alpha and replaces the
+framebuffer alpha. The state binder at `0x5A9594` uses a strict greater-than
+alpha test with reference 0 for cones and 50/255 for lamps. Both use LEQUAL
+and write depth. A black lamp texel adds zero RGB and can still write depth.
+The ordinary draw list places the lamps after the group-0 solids, then the
+mode-3 materials, cones, and the separately grouped final solid. Within each
+band, admission and order depend on the viewport.
+
+The direct Blender light shader applies the original alpha comparison before
+scaling emission. The export records the original RSX blend factors, depth
+state, and authored sort value for both light materials. Blender and the
+native additive preview still need the original framebuffer depth, alpha,
+and mixed opaque/translucent submission behavior to match the retail draw.
 
 ## Project 8 PlayStation 3 Cartoon and Funpark
 
@@ -221,11 +323,16 @@ remain open.
 
 Cartoon has nine water draws and Funpark has seven. The material library
 binds two normal maps, a blend map, and a reflection cube. Fifteen draws
-also sample a runtime ripple texture on RSX unit 12. That texture and its
-update are unresolved. Cartoon draw 1037 uses the separate `Water`
-program, which depends on the four authored textures, time, view, and
-lighting. Across both maps, material `9056FB00` selects different shader
-templates despite retaining the same four texture keys.
+also sample a runtime ripple texture on RSX unit 12. Cartoon draw 117
+(`ABDA6A03`, `WaterCubeRefraction`) reads that texture in projected screen
+coordinates. The retail water manager clears a shared color target and adds
+the RGB of active ripple stamps. It replaces alpha on each stamp. The default
+target is a linear 320 × 180 A8R8G8B8 image with one mip. Stamp age advances
+with frame time. The viewport's active water list controls redraw.
+Cartoon draw 1037 (`9056FB00`, `Water`) uses only the four authored texture
+inputs. Funpark uses the same material and texture keys with a different
+shader that also reads unit 12. Native NMT previews still need the runtime
+ripple pass.
 
 Direct Blender export retains the original sampler inputs for all 16 draws
 in the Shader Editor. It packs the two normal bindings, blend map, six
@@ -262,6 +369,23 @@ and found 13 editable Shader Editor frames with packed source images, UV0,
 vertex colors, and the authored color multiplier. Their outputs are available
 for editing, and the base surface remains connected. The Windows Levels
 browser check remains pending.
+
+Levels and the mesh commands accept an extracted main `.mdl.xen` when its
+original `.pak.xen` is beside the extraction folder. NMT compares the selected
+scene bytes to the exact package member before resolving its textures and
+authored collision. The retail extraction contains matching mains for Bedroom
+and Skate Shop. Both matched their packed scene in native preparation and
+in-memory GLB encoding. Skate Shop retained its 5,150 collision triangles.
+The Windows picker and rendered output still need checking.
+
+The Levels gallery uses the park's native vertex-color scene for its isometric
+thumbnail. Source checks fit the full Bedroom and Skate Shop bounds at both
+96 and 192 pixels. The Windows gallery image still needs checking.
+
+The retail online menu cards store 668×491 visible pixels with a 768-pixel
+row pitch. The Xbox 360 IMG decoder now uses the recorded pitch, which removes
+the bands in the menu art. All 13 cards matched between the packed and loose
+copies. [Xenos fetch layout](https://github.com/xenia-project/xenia/blob/master/src/xenia/gpu/xenos.h#L1141-L1154)
 
 The `VertexColorOnly` materials cover 41 of the 901 source draws and bind
 seven images. The Blender export retains each image's complete 24-byte Xenos
@@ -469,40 +593,64 @@ rendering.
 
 ## Proving Ground Xbox 360 Bedroom
 
+Select Bedroom in Levels or run `mesh level "<Xbox 360 install>" z_bedroom`.
 The original `z_bedroom.pak.xen` contains scene `AB0B6E29`, bound to texture
-dictionary `0CCA6A7B`. It has 20 sectors, 72 draws and all 35 base textures in
-its local and environment dictionaries. The same eight malformed UV0 pairs
-as on PS3 occur on draws 54 and 55. Each pair is `(0x7FFF, 0x3C00)` and the
-surrounding U coordinates encode zero or the smallest positive half.
+dictionary `0CCA6A7B`. Source checks prepared its 20 sectors and 72 draws
+with all 35 base textures from the local and environment dictionaries.
+Draws 54 and 55 retain the same eight UV0 pairs `(0x7FFF, 0x3C00)` as on PS3.
+Display and export project those U values to zero, matching the neighboring
+corners' zero or smallest positive half. Packaged Windows and Linux checks
+are pending.
+
+The Bedroom's five shadow materials use the red channel from their mask
+texture for opacity. Their six draws use matching diffuse and mask coordinates
+and opaque diffuse alpha. The Xbox pixel program samples the mask at
+`0x2808F4` and exports its product with diffuse, tint and vertex alpha at
+`0x2809C0`. The rug material `44982A95` uses source-alpha blending and
+tests for alpha greater than the normalized reference byte 100. Both
+materials use the original blend in native preview. Blender preserves the
+alpha test alongside blending, and GLB records the test and depth flags in
+extras. The stock native path still differs from the original on depth writes
+for partially transparent fragments.
 
 `D_N_S_Prop_ChkBox` covers nine draws. Its Xbox default pass samples diffuse
 unit 0 at `UV0 × c2.x` and multiplies by the color in `c1`. All five materials
 use tiling 1. The pass also uses the normal, specular and projected shadow
 inputs. The diffuse fetch is at `0x6B3BA8` in `MaterialLibrary.bin.xen`.
 
-`Wibble` covers four draws with different nonzero vertical velocities. The
-vertex program keeps U and adds `fmod(g_Time.x × velocityV, 8)` to V on UV1 for
-these four materials. The stored amplitudes and horizontal velocities are
-zero. The pixel program reads the resulting coordinates at texture unit 0.
-It multiplies diffuse alpha by the mask's red channel and vertex alpha. The
-room's original mask `D729D3B1` has red 255 on every texel. The signed wrap
-ends at `0x384D40` and the diffuse fetch is at `0x385270`. The animated
-material still needs an exact scene-clock binding and rendering check.
-[Xenos instruction fields](https://github.com/xenia-project/xenia/blob/53f98d1fe6e6d2b52b9a1f741f83ec5f6856e146/src/xenia/gpu/ucode.h)
+The room's four `Wibble` draws add `fmod(g_Time.x × velocityV, 8)` to V on
+UV1. The signed wrap ends at `0x384D40` and the diffuse texture fetch is at
+`0x385270`. The executable uploads `g_Time.x` in seconds from the accumulated
+game timer. The timer starts at engine initialization and preserves its phase
+across rate changes. NMT starts playback at zero. The original phase on
+entering the room is still unmeasured.
 
-The Xbox diffuse texture's packaged fetch constant specifies repeat
-addressing. The pass declares filter settings. A draw trace still needs to
-confirm the effective U and V address modes. The PS3 stores the same four
-vertical velocities, but its texture descriptor leaves addressing to the
-RSX state. Both vertex programs read `g_Time` from slot 155.
+All four draws sample diffuse slot 0 with linear filtering and repeat U. The
+retail material setter applies its packed address override, including clamp V
+on three materials despite the texture's packaged repeat default. Mask
+`D729D3B1` has red 255 throughout and the used vertex alpha values are 255.
+The projected coverage therefore tests the diffuse alpha against the original
+strict reference before blending additively.
 
-One Shared `LayerOffsetV` track per material can carry the independent
-phases. An unrestricted timeline avoids resetting the tracks at a shared
-clip duration. A test of the pinned D3D12 path's CPU coordinate sampler matched
-fixed-time and timeline samples at 60 material/time combinations. The
-maximum difference from a single-precision multiply and wrap was
-`0.000029563904` UV units. The original clock's units and origin still
-need a runtime check before wiring this to playback.
+| Material | V units per second | V addressing | Alpha reference |
+| --- | ---: | --- | ---: |
+| `55F3DE78` | 0.7 | Clamp | 100 |
+| `C8CC1926` | 0.49999997 | Clamp | 100 |
+| `D1D72867` | 0.9 | Clamp | 100 |
+| `AC3D0627` | 0.2 | Repeat | 150 |
+
+Levels uses independent Shared texture-offset tracks. Sixty timeline samples
+from the actual prepared scene agreed with the game operation within
+`0.00000716` UV units. The direct Blender export uses the keyframeable
+`Proving Ground Shader Time` scene property. Blender 5.3 loaded the saved
+graphs and rendered changing samples for all four materials. GLB retains
+the native parameters in extras and uses a static portable material.
+Standalone native still-image routes sample the reset phase.
+
+The diffuse preview approximates the game's lighting. Original projected
+shadow and specular contributions, simultaneous additive depth writes, and
+the hardware anisotropy cap still need qualification. Windows in-app and
+packaged Linux checks are pending for this change.
 
 ## American Wasteland PS2 Santa Monica pier
 
@@ -741,6 +889,10 @@ Open the game folder or its `PSP_GAME/USRDIR/datap.wad` in Levels to browse the 
 
 On Windows, run `mesh-render "<install or datap.wad>" --level TRAINING -o "<directory>"` for a PNG of the park. Add `--no-level-objects` to omit the startup props.
 
+The Levels file picker also accepts an extracted `.psp_level` from its original
+directory, including multiplayer variants. Keep the companion files in place.
+The desktop picker still needs a live check.
+
 In **Levels**, select a Remix park and enable **Include Level Objects** to include its supported startup props. Training has eight, including the “for lease” sign and yard gates. The reader gets geometry and textures from the park and each prop’s name, position and angles from its companion node script. It can read the extracted files or their original entries in `datap.wad`.
 
 GLB keeps each prop on one named node. Blender splits a prop by material, with each editable mesh at the prop’s original transform. For example, the Training yard gate has five textured meshes in Blender.
@@ -766,6 +918,9 @@ Open the game folder or `PSP_GAME/USRDIR/datap.wad` in **Levels** to browse the 
 
 In **Levels**, open Marseilles (`z_ms.psp_level`) and toggle **Include Level Objects** to show or hide its original startup object. The park's node script places the object at its initial position. Its 106 triangles use two materials from the park. The network variant (`z_ms_net.psp_level`) uses the same starting placement. The terrain and sky come from the original `datap.wad` or its extracted files. The later rotation triggered during play remains open.
 
+The Levels file picker accepts these extracted `.psp_level` files from their
+original directories. The desktop picker still needs a live check.
+
 ## Project 8 PSP portraits
 
 An install-folder selection can recover the 17 original roster portraits from
@@ -779,12 +934,19 @@ still runs before blending. The Windows CLI rendered all 17 stock portraits at
 show changes along hair and clothing edges. Their appearance still needs a
 comparison with the original game.
 
-Nyjah's two hair textures peak at 252/255 and 254/255 alpha. The current
-preview's alpha-one depth-write rule leaves both draws out of the depth
-buffer. Both retail executables set a −0.5 mip bias for the skinned-model
-pass. The Shared renderer currently uses zero bias, so the native preview
-still needs that sampler input. Depth remains inherited and needs a matching
-retail portrait capture. [PSP hair material evidence](formats/psp-ge-mesh-textures.md#project-8-portrait-hair)
+Nyjah's two blended textures peak at 252/255 and 254/255 alpha. The earlier
+native preview wrote depth only at full opacity, so neither draw wrote depth.
+Both retail executables replay a depth-enabled, depth-writing GE state before
+Skinner and set a −0.5 automatic mip bias.
+
+The December 4 private candidate (`3fd0196d` with Shared `5d6fd0a1`) carries
+the authored draw order, depth writes after the inclusive 2/255 cutoff, and
+the bias on qualifying trilinear samplers. The earlier paired 768 × 768
+captures still show pale strands with those changes. The controlled sampler
+comparison shows that byte filtering and continuous filtering can disagree
+at the cutoff. A matched retail portrait, the integrated GPU sampling check,
+and the original selector lighting remain open.
+[PSP hair material evidence](formats/psp-ge-mesh-textures.md#project-8-portrait-hair)
 
 ## Game Boy Color terrain diagnostics
 
@@ -797,6 +959,19 @@ The rebuilt CLI and Levels checks are pending. [GBC terrain diagnostics](formats
 `gbc-levels` also accepts a ZIP containing one `.gbc` cartridge. A source-level
 check exported THPS3 level 2, map copy 20, from the loose ROM and the ZIP. Both
 PNGs matched byte for byte. A ZIP with two cartridge members produced no output.
+
+The audio-event, audio-program, packed-wave, collision, terrain, generic sprite,
+OAM and font commands also open a ZIP containing one `.gbc` cartridge. For
+commands that take a saved state, pass the state files separately. Manifests
+record the supplied filename and the embedded cartridge's identity. A focused
+retail check exercised all eight commands and matched 601 files across ten
+loose-ROM and ZIP comparisons after accounting for the input filename.
+
+The Levels gallery uses the initial map artwork for the five THPS1, seven THPS2
+and nine THPS3 GBC levels. It fits the complete map to the tile from native image
+strips, preserving the original orientation and aspect ratio. This uses the
+same cartridge catalog for loose files and ZIP members. THPS3 map-copy and tile
+states remain selectable in the map viewer. The desktop gallery check is pending.
 
 ## Game Boy Advance maps
 
@@ -813,6 +988,38 @@ Opening a retail DS install folder exposes the same named levels as opening its 
 `mesh level "<game>.nds"` lists parks. For example, `mesh level "<American Sk8land>.nds" Alcatraz --format blend -o "<directory>"` writes the editable park. The same command accepts the install folder and supports `--format glb` or `both`.
 
 The native Windows renderer draws Alcatraz's terrain, sky and placed objects from the retail *American Sk8land* cartridge. Use `mesh-render "<game>.nds" --level Alcatraz -o "<directory>"`. Add `--no-level-objects` for terrain and sky alone, or clear **Include level objects** in Levels. Static NPCs and pickups use the game's ground query, rotation and level lights. The gallery and opening camera frame the park's solid collision surfaces. Overlapping translucent surfaces can blend twice where the DS would suppress a second blend with the same polygon ID.
+
+The native scene retains the original GX polygon attribute word and each
+display list's polygon ordinals. Both triangles of an authored quad carry the
+same ordinal. Material grouping can interleave the original submission order,
+so the renderer can recover the order within each display list from these
+attributes. The application still needs the original inter-list ordering and
+per-pixel polygon ID behavior before claiming translucent framebuffer parity.
+
+Retail *Proving Ground* Washington DC A now prepares its native terrain, sky
+and placed objects together. The five `start_sf` placements use a four-slot
+bank whose first texture uploads only two rows of an 8×8 GX image. The original
+ARM9 passes the recorded eight-byte length through allocation and upload. The
+ten triangles using that slot sample T in [0, 1.9375], entirely inside the
+uploaded rows. NMT binds this texture only when the referenced coordinates
+stay inside stored rows. Washington DC A prepares 581 draws, including all
+20 `start_sf` draws. A focused source run prepared all eight retail *Proving
+Ground* level entries with placed objects. Native GPU comparisons are pending.
+
+*American Sk8land* Downtown now prepares 510 native draws with placed
+objects. Its five `shoes` pickups draw slot 1 of their named bank. The cartridge
+blob for unused slot 0 is shorter than its bank declaration. NMT validates the
+slots used by a named model and retains the full bank checks for automatic
+texture discovery. East LA now prepares 460 native draws. The janitor and five
+crates use the game's type-10 pose, which probes the floor from the authored
+height, moves directly to the hit and uses the authored yaw when evaluating
+the level lights.
+
+*Downhill Jam* Hoover Dam and Rio now prepare 340 and 1,003 native draws,
+respectively. Their 42 construction barrels use the first KDT collision tree
+and the game's default level rig. All initial heights and authored yaws match
+the constructor and collision trace. Focused source checks prepare all 23 US
+retail DS level entries with objects. GPU image comparisons are pending.
 
 The Windows native capture command also accepts a DS install folder with
 `--level`. A source check selected Alcatraz from the folder and directly from
@@ -847,6 +1054,12 @@ A source-linked check listed every index for all seven Downhill Jam and
 with 57 samples on each body and board track in both games. The Windows
 Models picker and packaged CLI checks remain in the grouped rehearsal.
 
+On Windows, `mesh-render "<game>.nds" --skater hawk --nds-animation 7 --time 0.5 -o "<directory>"`
+prepares the same indexed action for native PNG capture. The action starts
+at frame zero when `--time` is omitted. Captures use the `hawk_clip_007`
+stem. A focused check prepared both retail scenes at the requested time.
+Rendered PNG validation remains pending.
+
 ## Nintendo DS texture export
 
 The `image` command accepts original DS cartridges, GOB/GFC pairs, and loose
@@ -863,6 +1076,10 @@ directly or found in an install folder. The same archive reader opens effects
 in `main.gob` and streamed tracks in `sound_stream.sdat`. Each row keeps its
 source cartridge for preview and export. Windows tests decoded all 335 Sk8land
 effects and 30 streamed tracks. Live Audio folder browsing awaits a GUI check.
+
+The Audio file picker also accepts individual `.swav`, `.strm`, `.hwas` and
+PSP `.at3` files. Each valid selection creates a single row for preview and WAV
+export. The picker, playback and export still need a live Windows check.
 
 `NeversoftMultitool audio "<cartridge.nds>" -o "<directory>"` exports supported
 SWAV, STRM and HWAS entries directly from the cartridge, including GOB and SDAT
@@ -907,6 +1124,27 @@ ramp boundary. The renderer now looks up the ramp per pixel on those draws.
 CPU preparation passed Tony's clips 0, 7, 42 and 66 and Daewon Song's clip
 224. The grouped build, desktop playback, pixel comparison and Blender
 readback remain pending.
+
+## Downhill Jam J2ME riders
+
+Open an original Downhill Jam JAR or its extracted install in Models to find
+Tony Hawk, Ammon, Gunnar, Kyla and Mackenzie. The Models rows use each rider's
+original mesh, normals, shared indexed texture and stored static pose. The
+Levels catalog continues to use the ten authored tracks.
+
+Run `mesh skater "<original JAR or extracted install>"` to list the roster.
+Use `mesh skater "<input>" tony --format blend -o "<directory>"` for the
+editable mesh or choose `--format glb` for the separate glTF export.
+
+A source-linked check listed all five riders through the ordinary command
+on eight original JARs. The install, its `Contents` folder, and the original
+JAR produced matching Models rows. Tony's GLB reopened with the shared
+texture, and the ordinary Blender command wrote his static model. All five
+rest meshes passed the Shared native material checks with the original
+nearest/clamp sampler and portable lighting for Models and gallery tiles.
+Live Models checks, original runtime lighting, and editable animated
+exports remain pending. The existing `dhj-animation` command exports
+explicit source-tick poses.
 
 ## J2ME levels
 
@@ -1009,25 +1247,174 @@ handles the rotated capsule owned by the School exterior. It preserves the
 transformed end centers and original radius for export. Product checks for
 both batches remain pending.
 
+Project 8 Xbox 360's Skate Shop, Skate Park, City Park and Slums expose their
+original Havok companions in Levels and in
+`mesh level "<Xbox 360 install>" z_cretepark --collision-overlay`.
+The native Windows capture uses the same prepared overlay. The four Xbox 360
+collision meshes match their PS3 counterparts in decoded vertices and indices.
+Skate Park and Slums retain the original centers and radii of their three
+spheres. City Park retains the nested collision meshes and primitive transforms.
+Source checks passed for ownership, composition, and native scene preparation.
+Packaged CLI and desktop checks are pending.
+
+Proving Ground's Your Skate Lounge now resolves the original Havok companion
+of its main scene on PS3 and Xbox 360. The reader accepts the retail
+`offsetSet` and `rotationSet` booleans when the primitive subpart stores an
+identity transform. The two original companions produce identical 42 surfaces,
+510 positions and 546 triangles. Twenty collision positions also occur in
+each console's original render geometry. The main companion covers part of
+the displayed scene. The Levels collision checkbox and
+`mesh level "<install>" z_crib --collision-overlay` use the owned companion.
+The packaged command and Windows viewport and capture checks remain pending.
+
+## Proving Ground PS3 Bell
+
+The Bell row in Levels selects the original `z_bell` terrain and its exact
+PS3 VRAM geometry and texture resources. The source reader retains all 779
+draws in 364 sectors, including the seven quads with point bounds. The
+prepared terrain has 76,896 triangles and 116 images. Its original Havok
+companion contributes 36,584 collision triangles in 788 surfaces. There are
+15,786 exact position matches between collision corners and render vertices.
+
+The native material input retains the retail 1.5× RGB multiplier. GLB keeps
+that multiplier in material extras beside its unit-range base color. NMT's
+compatibility viewer uses the retained value, and direct Blender export reads
+the original model document. The packaged Windows viewer and Blender checks
+are pending. The Xbox 360 terrain has the same source positions and collision.
+Ten draws on both consoles use `Wibble_Simple_Billboard` with separate corners
+and pivots. NMT retains the PS3 pivots and both UV sets in the source model
+and uses Shared's camera-plane billboard evaluator for those ten native
+draws. A CPU check matched all forty original corners to the authored
+pivot formula within 0.00004 source units in Shared's camera basis. GLB
+retains the pivots in mesh extras, and Blender receives the same source
+metadata.
+
+The original PS3 ScreenAligned program transforms the pivot by the world
+matrix and the corner offset by the inverse-view basis. Its diffuse V
+offset is `0.15 * sin(13 * time)` for Bell. The pixel program
+multiplies diffuse RGB by material tint and vertex RGB. Alpha uses diffuse
+alpha, material alpha, and the red channel of the mask sampled at the
+unanimated second UV. All four original environment-mask mips are white,
+and the ten PS3 quads have white, opaque vertex colors. The original mask
+now resolves from the shared environment texture bank. The retail ScreenAligned
+sampler tables agree in color mode 0 and alternate mode 2. Both bindings repeat
+U and V and use linear magnification and trilinear minification, with 2×
+anisotropy for diffuse and 1× for the mask. The native scene now retains
+all six original diffuse BC3 levels from 128×128 to 4×4 and binds the
+authored diffuse sampler to the Bell billboard material. A focused retail
+file check compared all 87,360 decoded RGBA bytes. Native preview requires
+the authored lower mips. Portable exports can still use a readable base
+image alone. Windows and Linux application checks, native diffuse
+animation, draw ordering, and blend and depth behavior remain pending.
+
+## Proving Ground Xbox 360 Bell
+
+Levels and the named-park command open the original Bell terrain and its owned
+Havok child. A source check decoded 364 sectors, 779 draws, 116 base textures,
+and the separate environment mask. The collision child contributes 36,584
+triangles, with 15,786 corner positions also present in the terrain. Eleven
+diffuse textures resolve from the original advertising bank. NMT preserves the
+1.5× RGB factor on two draws.
+
+The Xbox shader uses the same pivot, UV displacement, and alpha equation as the
+PS3 shader. NMT retains both UV pairs and the common pivots of the ten quads for
+Shared's camera-facing geometry. The Xbox texture dictionaries store the base
+surfaces and lower levels in separate allocations. The model retains six lower
+diffuse levels through 2×2 for Shared and four lower environment-mask levels
+from the original archive. Every mask level is opaque white. The isolated Bell
+preview binds the diffuse using the renderer's initial 4:1 anisotropy cap
+with repeat and trilinear minification. The original frame can inherit a
+previous sampler-cap write. Animated UVs, the retail draw schedule,
+blend/depth behavior, and packaged checks remain open.
+[Xenos packed mip layout](https://github.com/xenia-project/xenia/blob/95a5c3ee250f80c3b9d139658649d9ffb6db3eec/src/xenia/gpu/texture_util.cc#L116)
+
+NMT retains the 779 physical draw IDs, their separate traversal ranks, source
+bounds, and raw ordering fields. Drawable primitives preserve that identity
+in the native scene. The original ordinary color queue compares one unsigned
+key across the three observed classes (610, 167, and 2 draws). Replaying it in
+Shared requires a combined queue and the original per-view distance scale,
+technique bytes, and equal-key behavior.
+
+## Underground 2 PS2 and Remix PSP bitmap fonts
+
+The Images browser recognizes the version-1 `.fnt.ps2` and `.fnt.psp`
+atlases from the retail games. It exposes individual glyphs from a loose
+font or an original archive. The `fnt` command exports a PNG atlas and
+metrics JSON with the stored character codes, including duplicates, source
+rectangle coordinates, and baselines. PS2 and PSP retain their respective
+palette alpha conventions.
+
+Source checks covered 16 retail fonts and matched all eight PS2 font banks
+read from the original WAD to their loose copies. The checks included 1,270
+stored glyphs and compared their decoded pixels. Packaged execution and an
+Images desktop check remain pending.
+
 ## Particle images
 
-The Images tab and `image` command now recognize original particle images in
-loose files and archives. The source checks identified supported layouts in
-American Wasteland on PS2, PC, GameCube and Xbox 360 and both retail Project 8 PSP
-revisions. Preview and PNG export use the existing platform image decoders,
-including their alpha channels. The rebuilt preview and export checks remain
-pending.
+Open a loose `.pimg`, `.pimg.ps2`, `.pimg.ngc` or `.pimg.xen` file in Explore
+and choose Images to preview and export it. Folder and archive scans also find
+these files. The `image` command exports the same RGBA to PNG.
+
+The decoder read all 1,582 loose occurrences in the sampled American Wasteland
+PS2, PC, GameCube and Xbox 360 builds and both retail Project 8 PSP revisions.
+Source-linked checks covered direct preview in all six builds and identical
+pixels from a PS2 file, its platform-suffixed copy, and the same copy in a ZIP.
+The ordinary CLI exported all 76 particle PNGs from the retail PS2 global
+PAK/PAB pair. The updated desktop picker and packaged application still need
+verification.
 
 ## PS2-layout shadow packets
 
 Use `mesh shadow-packet "<file.shd>"` to list the original VIF batches.
 For a PAK or APK, add `--entry "<exact member path>"`. The optional
-`--records` flag includes the four raw lanes for each record.
-The source check covered 179 retail THAW and Proving Ground files across
-PS2 and Wii, including both 16-bit and 32-bit lanes. This exposes the packet
-data for analysis. The original volume draw and receiver state still need
-to be established before rendering these effects. Command verification is
-pending.
+`--records` flag includes the four raw lanes for each record, plus the
+THAW input position encoding, finite bounds and distinct narrow-packet
+matrix bases. Source-linked CLI checks covered a retail packet in both
+loose and packed form, a retail wide packet and header-only output.
+All 50,214 input positions across 151 retail THAW PS2 packets were finite.
+The same packet layout parses 28 retail Proving Ground PS2 and Wii files.
+The decoded summary applies the THAW PS2 interpretation to that layout.
+
+In retail American Wasteland PS2, the shadow component obtains the packet
+at `0x1A6200` and attaches it to render geometry or to a skinned model at
+`0x1A6460` or `0x1A6488`. The two paths load the stored pointer from the
+geometry at `+0x34` or from the model at `+0x6C`. Both call the same
+renderer at `0x1E2B10`. After checking the `SHDW` signature, that renderer
+emits a DMA CALL to packet offset `+0x10` and invokes VU microprogram
+entry `0x74`. The skinned path can upload joint transforms before the call.
+
+The draw setup at `0x1DCAD0` loads the VU code starting at microaddress
+`0x64` from the DMA chain at `0x495280`. At `0x74` the program reads
+`TOP` and `ITOP` and takes six setup vectors. The wide record loop at
+`0x86` uses the supplied floats. The narrow loop at `0x9E` extracts
+the fourth lane with `MTIR` before `ITOF4` converts signed coordinates
+at 1/16 unit. The extracted value addresses four palette rows at quadword
+offsets 5 through 8. After normalization, bit `0x2000` ends an input
+strip run, bit `0x4000` controls the oriented edge test against the VU
+MAC flags, and bit `0x8000` restarts projected-strip parity and clipping.
+[VU instruction reference](https://github.com/PCSX2/pcsx2/blob/master/pcsx2/VUops.cpp)
+
+The VU program submits the projected strips at `0x23F` and clipped fans
+at `0x2EE`. Both GIF templates select context 2 with blending enabled and
+submit RGBAQ and XYZF2. The main strip emits alpha byte zero and projected
+depth. The GS draw state determines the effect those values have.
+
+In the EE filter routine at `0x1DCE50`, two intermediate textured sprite
+passes use context 2 and `ALPHA_2` values `0x40000000A8` and
+`0x80000000A8` for half and unity source RGB. The pass at `0x1DE590`
+samples the filtered texture with RGBA modulation and draws to CT32
+framebuffer page zero. `ALPHA_2 = 0x8000000044` selects source-over
+using the modulated source alpha, and `FBMSK = 0xFF000000` preserves
+destination alpha. The retail receiver state and the exact pass order
+against the scene still need a matching GS frame.
+[GS register reference](https://github.com/PCSX2/pcsx2/blob/master/pcsx2/GS/GSRegs.h)
+
+`PushShadowVolumeDrawPriority` and `PopShadowVolumeDrawPriority`
+save and restore the shadow render list's priority at offset `+0x04`
+(`0x1DA040` and `0x1DA078`). In multiplayer Santa Monica, the concrete
+shadow sample traces to WorldZone leaf 1566 with texture `4A7F5C17`.
+The street, mud, concrete and windows still need a matching retail
+multiplayer frame for direct pixel comparison. [WorldZone trace](formats/thaw-worldzone-mdl.md#perspective-depth)
 
 ## Downhill Jam Wii ghosts
 
@@ -1044,6 +1431,27 @@ Pass `--appearance-source "<Wii install>/pak/qb.pak.ngc"` to include the
 saved character and board appearance. The original script package supplies
 the compact QB name table. The export keeps the stored appearance separate
 from the replay frames and retains both when the options are combined.
+
+With the original installation available, the same command reports the
+event's starting zone, author-selected sky, and the original scene and
+texture keys, offsets and lengths. The event declaration and level loader
+bind 210 of the 212 retail saves to 43 starting zones. Both Hong Kong saves
+resolve to `Z_HK` and `HK_Sky` while retaining their individual replay data.
+The two saves for `BD2F466B` report `ambiguous` because the retail Rio script
+declares both `Load_Z_RIO` and `Load_Z_RIOMR1` for that event. Course playback
+through streamed zones remains open.
+
+The command also reports the authored reachability from each starting zone
+in `course.reachableZones`. The retail `SkateZones` table contains 474 node
+identities with 1,252 ordered links. The ordinary Hong Kong ghost reaches
+the headzone and 12 additional sections. Its first links are `Z_HK01`
+and `Z_HK02`. Alternate courses can link to different node IDs for the
+same physical scene. Both Hong Kong ghosts start above the same
+`Z_HK01` render triangle. The matching collision face uses the same three
+original vertex indices. The coordinates agree at the stored world scale.
+The authored graph gives course connectivity. Per-frame loading, visibility
+and world-frame replay preview still need verification. The ordinary Wii
+level export uses the same graph for its static course geometry.
 
 A source-level check read 137,284 keys and all 212 retail appearance
 structures. It exercised the CLI's JSON output for ordinary ghost and superghost
@@ -1133,12 +1541,180 @@ Armando's `1734B387` replay resolved cue `F5D7B11B` to the original
 
 ## Downhill Jam and Proving Ground Wii meshes
 
+NMT now reads the Wii course files directly from their zone packages. The
+GX material reader accounts for extended color-key blocks and the variable
+word within the 44-byte pass records. Each original geometry record uses
+its typed texture-parent key to select the matching bank in the same PAK.
+Texture lookup stays tied to that same member for model thumbnails and
+when the output name changes. The Windows Levels scanner recognizes these
+zone scenes by their original GX layout and archive keys. A row covers the
+selected zone. Source-linked checks prepared all 13 original Hong Kong
+sections with the ordinary GX geometry writer. They produced 201,311
+triangles and 1,185 section-local image bindings.
+
+Run `mesh level "<Wii install>"` to list 50 original playable courses.
+The Levels browser uses the same catalog when it scans the extracted
+installation or opens its `pak/qb.pak.ngc`. Selecting a course prepares
+the linked zones and original sky for the mesh viewer. The row offers
+the same GLB and direct Blender exporters as the named CLI course.
+The Levels gallery reads the original event art for 49 course starts.
+It follows each event's loader reference to its course and decodes the
+selected image from the original main-menu package at its display size.
+For courses shared by several events, the first authored event with a
+color image present in the original package supplies the thumbnail.
+Chicago Medium Race 1 has no matching event image in the retail data checked.
+The original `pak/qb.pak.ngc` also works as the input. If a display name
+appears more than once, select the exact zone ID from the list.
+`mesh level "<Wii install>" Z_HK --format glb -o "<output>"` prepares Hong
+Kong's connected sections and its original sky. Use `--format blend` for
+the direct Blender writer. Both writers use the same internal model and
+keep section prefixes and original world positions. Blender puts the sky
+in its own collection and frames the course geometry on open.
+
+The GLB writer check exported all 13 Hong Kong sections and the 80
+triangles and eight images from `HK_Sky`. Add `--no-level-objects` to omit
+sectors classified as moving level objects by each zone's original
+`NodeArray`. Add `--collision-overlay` with that option to include the
+authored terrain collision. The retail collision initializer at
+`8003931C` binds each COL object to the original scene's shared GX position
+pool. NMT checks the static collision corners against the authored object
+and scene bounds before exporting the overlay. The Hong Kong terrain-only
+check retained 182,846 draw triangles and 94,813 collision triangles across
+all 13 sections. The GLB contains 2,247 terrain collider meshes, including
+the original HK01 collider under the ghost start.
+
+A source-linked sweep verified all 164 physical zones reachable from the
+50 courses and generated 1,261,286 terrain collision triangles. Twenty-six
+zones use auxiliary texture display-list patches and three indexed GX
+normal-basis members per vertex. NMT validates their patch ranges and keeps
+all three basis vectors in the source vertex identity. Course node reads use the authored
+literal tables and skip unrelated executable QB functions.
+
+The Wii mesh reader now keeps the additional indexed texture coordinates.
+Both retail GX initializers use signed S/T with six, eight and ten
+fractional bits in vertex formats 5, 6 and 7 respectively. An Alps draw
+preserves both authored UV sets in the model, GLB and direct Blender package,
+including on vertices with overbright color. A second Alps draw preserves a
+UV1 seam across two corners that share their position, normal, color and
+UV0. All 164 reachable Downhill Jam zones passed the source-linked check.
+The existing reader still accepts the 1,494 previously supported payloads
+from the two Wii builds in the standalone and Proving Ground zone sweep.
+The exporters retain TEX0 and a complete TEX1. The GX reader also retains
+TEX2 and TEX3. The Missing Persons auxiliary material uses an indirect
+texture offset and a regenerated `lightspecmap_IA8` lighting lookup. The
+retail game updates that lookup before drawing the world (`80168940`) and
+uploads it to texture unit 7 (`8017DCFC`). The ordinary viewer still needs
+the original runtime lighting context for this effect.
+
+The Wii dictionary reader decodes tiled IA8 and RGBA8 entries with their
+original mip extents and an internal alpha channel. This let all 26
+auxiliary-bearing course banks load their 2,672 base images in original
+record order in a source-linked check. The Alps bank now supplies its
+ordinary rock texture as well as its IA8 image. The texture export writes
+the base mip. Wii RGBA8 materials now select the separate chain per draw
+for the two verified one-pass TEV programs. The original zone sweep found
+12 matching bindings. Eleven read green and multiply it by vertex alpha.
+The MP08 draw `2EE4AE38` reads blue and renders opaque. Source-linked
+readbacks verified both packaged texture channels in the model and GLB.
+The direct Blender importer uses the standard texture-and-vertex alpha
+shader with the material's original cutoff. NMT's GLB preview uses the
+exported depth, cull and cutoff metadata.
+
+Each qualified texture now projects color and its selected coverage
+channel from the same authored mip level. The GLB preview can install the
+whole original ladder without regenerating it. The direct Blender package
+packs the same levels as separate editable images and uses level zero for
+its active material. Med02 retains all five levels from 128×128 through
+8×8. Source readback at mip 4 yields alpha 26 where box-downsampling level
+zero would yield 25. Wii LOD bias, intermediate RGB saturation and exact
+GX integer arithmetic still need qualification.
+
+NMT retains the original UV0 base and UV1 overlay for seven opaque MP08
+materials across 16 meshes and 1,338 triangles. Six multiply the overlay's
+separate green mask by vertex alpha. Material `78805EBA` multiplies the
+original overlay alpha by vertex alpha and keeps the original base RGBA.
+Source-linked checks read back two distinct overlay images in the GLB and
+direct Blender texture package. Enabling the overlay changed 35,000 pixels
+in the software thumbnail of sector `18086CA2` and 7,815 pixels in sector
+`BDECD7A8`. The browser preview, software thumbnail and direct Blender
+importer approximate GX intermediate arithmetic with floating-point math.
+Generic GLB viewers show the base image.
+
+The Alps and Edinburgh additive material `BF1AE32D` binds four original
+UV sets and textures across 16 draws in `z_alp`, `z_alpsr2`, `Z_EDN`,
+`z_ednmr1` and `z_ednsr1`. The second UV set scrolls at −1 U per second
+with the game's signed 16-unit wrap. The retail matrix update uses the
+engine's millisecond clock at `8017E22C` in the Wii executable. The source
+reader preserves the bank-local textures, the original sampler bias and
+clamp, the three authored levels of the third texture, and the correct GX
+CMPR color and green mask. Source-linked readback verified the four GLB
+texture bindings and the smallest authored mip in both texture packages.
+The CPU rasterizer evaluated the same Alps draw at 0 and 0.625 seconds
+over an opaque backdrop and changed 14,147 pixels. The browser uses the
+original integer combiner stages with WebGL sampling and blend ordering.
+The editable Blender graph uses viewport alpha compositing and retains all
+authored mip images for inspection.
+
+Indirect bump is separate. The retail course sweep found 68 non-network
+programs in 26 zone archives and 68 corresponding network programs. They
+use one or two indirect stages with five through thirteen TEV stages.
+The first typed family covers 24 world material records and 24 network
+counterparts with the six-stage opaque program. Qualified draws carry the
+original normal, tangent and binormal, both authored mip ladders and the
+original register values for their samplers and coordinate scales. GLB
+retains the basis as floating-point custom attributes. The direct Blender
+package retains editable basis vectors and the auxiliary intensity and
+alpha in separate channels.
+
+Edinburgh material `2464C8AD` uses half-scale indirect S/T and matrix
+exponent 15 in the world package. Its network counterpart uses full-scale
+S/T and exponent 16. The original global archive supplies the 64×64 IA8
+lighting lookup `AA49E0D7`. The source-linked CPU evaluator regenerates
+that lookup from explicit lighting inputs and applies the indirect offsets
+and integer TEV stages. All six Edinburgh head-zone script packages and
+their network counterparts specify bump-light pitch 45 degrees, heading
+180 degrees, ambient 0.7 and specular strength 1. The base Edinburgh
+startup script passes that record to `TODManager_SetTempTOD`. Zone
+`z_edn09` has no local override in its script package. Composed Wii course
+exports retain the startup script and state checksums and authored light
+values at scene scope in both GLB and the direct Blender package.
+Headless GLB rendering uses that startup light for the verified opaque
+draw family on static, untransformed meshes. It regenerates the lookup for
+the chosen camera and interpolates the GX coordinates through near-plane
+clipping. An isolated zone export carries its original material inputs
+and renders with the portable material until it has a sourced course
+light. The mesh viewer uses the same startup light and source mip levels
+for its WebGL material. It updates the specular lookup as the camera
+turns. An offscreen browser run drew the original Edinburgh rail from
+two views and kept the portable material when the startup light was
+absent. Live time-of-day transitions, original framebuffer parity,
+the packaged Windows Levels route, and Blender appearance remain
+unverified.
+
+The ordinary export places original moving sectors and vehicles whose node
+declares `CreatedAtStart`. It hides the original unplaced copies of moving
+sectors and composes the node's X, Y, Z rotations with its position.
+Hong Kong contains 157 placed sector meshes, one Civic and seven taxis.
+The cars use their same-package models and texture banks. Each wheel uses
+its original parent and setup matrix. The direct Blender package resolves
+each part's world matrix before writing it. The retail course sweep
+assembled all 119 literal startup vehicle declarations across 14 zone
+packages, with 292 distinct rigid meshes and 152 bound texture images.
+
+Event-controlled changes, vehicle motion, moving-object collision, retail
+material effects and sky motion, live Levels browsing, and opening the
+direct Blender export still need qualification.
+The retail startup disables the original moving sector's collider.
+Bouncy objects build rigid-body shapes from authored contact points and
+recenter them before the first physics update. The terrain overlay
+continues to use the original static COL faces.
+
 NMT's Models and `mesh` routes recognize the Wii revision of the shared GX
 scene format. The reader checks the 40-byte texture directory records and
 44-byte material passes before using their offsets. It binds the original
 vertex normals and texture ordinals from the companion `.tex.ngc`. A
-source-level scan admitted all 392 retail Downhill Jam scene, model, and skin
-files and all 1,199 Proving Ground files. The Wii-specific layout accounted
+source-level layout census cataloged 392 retail Downhill Jam scene, model, and skin
+files and 1,199 Proving Ground files. The Wii-specific layout accounted
 for 382 and 1,165 of those files respectively, with the remainder using the
 common layout. The matching American Wasteland GameCube and Downhill Jam Wii
 pigeons each yielded 45 triangles and material `86402E3D`.
@@ -1174,15 +1750,23 @@ and six American Wasteland GameCube archives through the ordinary archive
 filesystem. All 28,070 member ranges matched the retail headers. The
 first member of each archive also returned the original bytes in a bounded
 read. The raw sound-bank files that share the suffix remain outside this
-table layout. Packaged CLI extraction and the Explore-tab check are pending.
+table layout.
+
+The published Windows CLI from NMT `72ec6414` on Shared `3964042e` extracted
+1,076 files from eight retail archives, including the Proving Ground
+`m_c2_revman` mission and the Downhill Jam `z_med11_net` zone. An independent
+big-endian table reader matched all 10,601,552 extracted payload bytes to
+their source ranges and checked the 1,054 embedded paths. The Windows
+Explore-tab check remains pending.
 
 ## Raw Nintendo SFX banks
 
 `audio "<install>/sounds/pak/z_Love_sfx.pak.ngc" -o "<output>"` converts
 Proving Ground Wii's bank to mono PCM WAV. Add `--entry F27829EA` to export
 only the sample with that checksum. The same route accepts American
-Wasteland GameCube banks. It joins the raw payload to the exact original
-`*_sfx_dat_ngc.qb.ngc` member from the global or zone package. The script
+Wasteland GameCube and Downhill Jam Wii banks. It joins the raw payload
+to the exact original `*_sfx_dat_ngc.qb.ngc` member in the zone package
+or in `pak/qb.pak.ngc` for global and Downhill Jam headzone sounds. The script
 supplies the bank length, source ranges, ADPCM nibble counts, coefficients,
 initial and loop state, loop flag, and any explicit sample rate. The WAV
 contains one authored pass. In-game mixing and loop repetition are pending.
@@ -1190,18 +1774,80 @@ contains one authored pass. In-game mixing and loop repetition are pending.
 The American Wasteland DOL's optional Freq lookup starts at 22,050 Hz
 at `0x801B1D90`. Proving Ground's standalone Wii ELF supplies the same
 rate for zone and global sounds at `0x8012DF0C` and `0x80200FE4`.
-Both set the active DSP address two nibbles after the sample's base,
+Downhill Jam's retail US Wii executable initializes the same rate in its
+global and headzone loaders at `0x80211CC8` and `0x8018CC54`. An authored
+`Freq` overrides the default. The verified American Wasteland and
+Proving Ground loaders set the active DSP address two nibbles after the sample's base,
 set the inclusive endpoint from AdpcmNibbles, and loop from the first
 playable sample when requested. These defaults cover all 2,561 samples
 from the 58 nonempty retail banks in those two games. Source-linked
 conversion decoded all of them. The CLI also wrote the selected Love
 Park WAV through the normal `audio` command.
 
-Downhill Jam's retail global and San Francisco sidecars bound all 143
-records to the original bytes. Seven carry an explicit 11,025 Hz rate
-and converted successfully. Samples without an explicit rate report
-that the original default is unverified. The Windows Audio tab and
-packaged Windows and Linux checks are pending.
+Source-linked conversion also decoded all 8,883 Downhill Jam samples
+across 217 nonempty banks. The authored rates were 11,025 Hz on 103
+samples. The other 8,780 used 22,050 Hz. Eight empty banks opened with
+no samples. A San Francisco headzone sample passed the DSP probe and
+exported to WAV through the sample source used by the Audio tab.
+
+The Windows Audio tab can scan an extracted installation or select a
+bank directly. Each checksum and occurrence appears as an ordinary DSP
+row and uses the existing preview and WAV conversion path. The source
+retains original inputs for the browsing and export lifetime. Packaged
+Windows and Linux builds and the live Windows Audio tab check are pending.
+
+## Proving Ground Wii stream playback
+
+All 20 flagged DSP streams among the 4,706 distinct retail US WAD ranges
+store `2` in the loop-start, loop-end, and current-address fields. Every
+flagged range is present in all five language indexes. The restart predictor
+and history match the initial decoder state. In standard DSP addressing,
+nibble 2 is sample zero, so the header pair describes a single sample if
+taken literally. [Independent DSP header and loop conversion](https://github.com/vgmstream/vgmstream/blob/71e2361042531fe767fb98300cf8c1ee95e539a0/src/meta/ngc_dsp_std.c#L369-L376)
+
+The retail `skate9cf.elf` streaming callback derives its AX voice addresses
+from the DSP nibble count (`0x8032C72C`) and the two 16 KiB buffer halves.
+After the final read, it clears the AX buffer-wrap flag at `0x8032CB3C`.
+The higher-level update calls `AdvanceStreamFile` when the voice stops
+(`0x8032AC04`) and starts a new voice when that call returns an entry.
+`AdvanceStreamFile` decrements a nonzero wrap count and resets the queue
+index (`0x8011A660`–`0x8011A680`). `ScriptPlayStream` defaults the count
+to zero and reads `num_loops` at `0x80179398`. The object path reads that
+same parameter at `0x8012EE34`. In `scripts/game/skater/skater_sfx.qb.ngc`,
+`SFX_Pigeon_idle` calls `Obj_PlayStream Pigeons_Cooing num_loops=-1`.
+`arcade_mzk_background` also passes `num_loops=-1`, as does `BG_SFX_Play_Bed`
+for the level-select table's bed. The original stereo path resolves the cue
+to a master in `streamsnef.hdp`, then finds its slave via `streamsnef.hds`
+at `0x8032B780`–`0x8032B7A8`. Those tables bind all nine stereo beds to their
+exact left and right WAD ranges. Both channels of each pair agree on frame
+count and rate. The level-select table names eight beds. Together with the
+two mono cues, this accounts for repeat requests on 18 of the 20 flagged
+ranges. The ninth bed, DC Moon, has confirmed channel ownership and an
+unverified cue repeat count.
+
+Run `audio "<install>/streams/streamsnef.hdp"` to list cues selected by
+the original English index. Add `--entry SK9_BG_BMORE_CITY -o out` to
+write `94AAED5A.wav`. The five retail language indexes resolve 26 pairs
+each, except Spanish, which resolves 27. The index lookup follows the
+game's binary search when a checksum has both mono and stereo entries.
+The selected pair exports one interleaved stereo pass. A focused CLI
+source check matched all 4,128,768 Baltimore City PCM samples against an
+independent decode of the two original WAD ranges. The retail executable
+routes the HDP master left and the HDS partner right.
+
+The Audio tab accepts the individual HDP file and uses that language's
+exact lookup. Folder and WAD scans select the first available locale,
+starting with English. Cue rows retain the index name in their paths and
+show the original cue names when known. Direct archive browsing preserves
+its original mono entries. The prepared playback WAV, Audio export through
+the retained source, and CLI WAV matched byte for byte for Baltimore City.
+Live Audio tab playback, Windows package and Linux CLI qualification, and
+cue-driven repetition remain open.
+
+The packaged Windows CLI converted the English index's `pigeons_cooing`
+range (WAD sector 70) into a mono 22,050 Hz WAV with 244,048 signed 16-bit
+samples. The output has `fmt ` and `data` chunks. The audio sample covers
+the archive stream decoder, separate from the raw Nintendo SFX banks above.
 
 ## QB node-prefix lookup tables
 
@@ -1211,11 +1857,17 @@ packaged Windows and Linux checks are pending.
 
 Use `qb rails "<loose RNB file>"` or `qb rails "<PAK or APK>" --entry
 "<member>"` to inspect authored rail nodes. The JSON contains raw coordinates,
-directed links within the table and the undecoded trailer. Add
+directed links within the table and the original trailing bytes. Add
 `--resolve-names` to annotate known checksums or `-o <path.json>` to save the
 result. Retail tables contain both reciprocal and one-way links, including a
-link to node zero. Command validation and rail-geometry interpretation remain
-pending.
+link to node zero. The August 22 PS2 loader reads the two header words and
+then 88 bytes per node at `0x25A888–0x25AA64`. It copies zero-initialized
+96-byte runtime records back over the input at `0x25AA74` and resolves the
+flagged links to pointers. It hands the table to the rail manager at
+`0x25ACF4` when the second header word is nonzero. It never reads the
+trailing bytes on this path. Those bytes include unrelated strings in some
+retail files and are kept opaque. Command validation and the individual
+position roles remain pending.
 
 ## Navigation geometry
 
@@ -1226,12 +1878,13 @@ from an original PAK or APK. All seven sections of American Wasteland's
 retains unknown fields for comparison. The rebuilt command and in-game
 navigation behavior remain unverified.
 
-The standalone Models entry and `mesh` export use the same reader. The native
-preview, GLB and direct Blender paths retain the source coordinates and
-triangle winding. The `z_at` reference has 250 triangles facing +Y at
-Y = 390.625. It has no verified alignment with a rendered level. Empty NAV
-tables are available through the JSON inspection command. The rebuilt Models
-and export workflows still need runtime checks.
+The Models file picker accepts loose NAV geometry including PC `.nav.wpc`
+and Xbox 360 `.nav.nav.xen`. Direct open, folders and archives use the same
+geometry admission. The native preview, GLB and direct Blender paths retain
+the source coordinates and triangle winding. The `z_at` reference has 250
+triangles facing +Y at Y = 390.625. Alignment with a rendered level still
+needs verification. Empty NAV tables are available through the JSON
+inspection command. The updated Models picker still needs a live check.
 
 ## PlayStation 3 PAK companions
 

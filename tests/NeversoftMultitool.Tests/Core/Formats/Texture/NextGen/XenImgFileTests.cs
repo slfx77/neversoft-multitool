@@ -59,6 +59,31 @@ public sealed class XenImgFileTests(TestPaths paths)
     }
 
     [Fact]
+    public void Parse_LinearPitch_SkipsPaddingAndCropsPartialBlocks()
+    {
+        var data = BuildImage(XenImgFile.Project8Magic, 7, 5, 5,
+        [
+            SolidBlock(5, 0xF800), SolidBlock(5, 0x07E0),
+            SolidBlock(5, 0x001F), SolidBlock(5, 0xFFFF)
+        ], false, pitchPixels: 128);
+
+        var result = XenImgFile.Parse(data);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        var texture = Assert.Single(result.Textures);
+        Assert.Equal((7, 5), (texture.Width, texture.Height));
+        var pixels = texture.Pixels!;
+        AssertPixel(pixels, 7, 0, 0, 255, 0, 0);
+        AssertPixel(pixels, 7, 6, 0, 0, 255, 0);
+        AssertPixel(pixels, 7, 0, 4, 0, 0, 255);
+        AssertPixel(pixels, 7, 6, 4, 255, 255, 255);
+
+        var truncated = XenImgFile.Parse(data[..^1]);
+        Assert.False(truncated.Success);
+        Assert.Contains("truncated", truncated.ErrorMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Parse_TiledDxt5_UntilesCompressedBlocksBeforeDecode()
     {
         var data = BuildImage(
@@ -316,7 +341,8 @@ public sealed class XenImgFileTests(TestPaths paths)
         byte format,
         IReadOnlyList<byte[]> blocks,
         bool tiled,
-        byte mipLevels = 1)
+        byte mipLevels = 1,
+        int pitchPixels = 0)
     {
         var blockBytes = format == 1 ? 8 : 16;
         var blocksWide = (width + 3) / 4;
@@ -347,10 +373,13 @@ public sealed class XenImgFileTests(TestPaths paths)
         }
         else
         {
-            payload = new byte[blocks.Count * blockBytes];
+            var rowBlocks = pitchPixels == 0 ? blocksWide : pitchPixels / 4;
+            payload = new byte[((blocksHigh - 1) * rowBlocks + blocksWide) * blockBytes];
             for (var i = 0; i < blocks.Count; i++)
             {
-                blocks[i].CopyTo(payload, i * blockBytes);
+                var row = i / blocksWide;
+                var column = i % blocksWide;
+                blocks[i].CopyTo(payload, (row * rowBlocks + column) * blockBytes);
             }
         }
 
@@ -386,7 +415,8 @@ public sealed class XenImgFileTests(TestPaths paths)
             BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(0x20), (uint)payload.Length);
         }
 
-        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(fetchOffset), tiled ? 0x80000000u : 0u);
+        var pitchField = (uint)(pitchPixels / 32) << 22;
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(fetchOffset), tiled ? 0x80000000u : pitchField);
         BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(fetchOffset + 4), (uint)(0x40 | fetchFormat));
         payload.CopyTo(data, XenImgFile.LevelZeroOffset);
         return data;

@@ -36,8 +36,6 @@ internal static class P8XenParkSource
         new("Z_Training", "z_training", 0x46DD005E, 0xE11C040C)
     ];
 
-    internal sealed record Park(string Name, string Zone, string Package, string MemberName);
-
     private sealed record Profile(string Name, string Zone, uint SceneKey, uint TextureKey)
     {
         internal string Package { get; } = Zone + ".pak.xen";
@@ -50,10 +48,18 @@ internal static class P8XenParkSource
     internal static string? FindPackage(string input) => FindCandidates(input).FirstOrDefault().Path;
 
     /// <summary>Returns occupied exact retail profiles and closes each archive before continuing.</summary>
-    internal static IReadOnlyList<Park> FindCatalog(string input, CancellationToken token)
+    internal static IReadOnlyList<XenParkListing> FindCatalog(string input, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var parks = new List<Park>();
+        if (FindExpandedPackage(input) is { } expanded)
+        {
+            var main = TryOpenOwned(expanded, token, input);
+            using var owner = main?.Backend.FileSystem;
+            return main is null || FindProfile(expanded) is not { } profile
+                ? [] : [new XenParkListing(profile.Name, profile.Zone, expanded, main.EntryName)];
+        }
+
+        var parks = new List<XenParkListing>();
         var seen = new HashSet<Profile>();
         foreach (var (profile, path) in FindCandidates(input))
         {
@@ -63,7 +69,7 @@ internal static class P8XenParkSource
                 continue;
             }
             using var archive = main.Backend.FileSystem;
-            parks.Add(new Park(profile.Name, profile.Zone, path, main.EntryName));
+            parks.Add(new XenParkListing(profile.Name, profile.Zone, path, main.EntryName));
             seen.Add(profile);
         }
         return parks;
@@ -169,17 +175,52 @@ internal static class P8XenParkSource
     }
 
     internal static bool IsMain(AssetSource source, CancellationToken token) =>
-        source is ArchiveAssetSource archive && ReferenceEquals(FindMain(archive.Backend, token)?.Entry, archive.Entry);
+        GetDisplayName(source, token) is not null;
 
-    internal static string? GetDisplayName(AssetSource source, CancellationToken token) =>
-        source is ArchiveAssetSource archive && IsMain(archive, token)
-            ? FindProfile(archive.Backend.ArchivePath)?.Name
-            : null;
+    internal static string? GetDisplayName(AssetSource source, CancellationToken token,
+        ReadOnlyMemory<byte> sceneBytes = default)
+    {
+        if (source is ArchiveAssetSource archive)
+        {
+            return ReferenceEquals(FindMain(archive.Backend, token)?.Entry, archive.Entry)
+                ? FindProfile(archive.Backend.ArchivePath)?.Name : null;
+        }
+
+        var main = TryOpenExpanded(source, token, sceneBytes);
+        using var owner = main?.Backend.FileSystem;
+        return main is null ? null : FindProfile(main.Backend.ArchivePath)?.Name;
+    }
+
+    /// <summary>Finds the original sibling package for a scene in its named extraction folder.</summary>
+    internal static string? FindExpandedPackage(string path)
+    {
+        if (!path.EndsWith(".mdl.xen", StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
+        {
+            return null;
+        }
+
+        var extraction = new FileInfo(path).Directory;
+        return extraction?.Parent is { } parent && FindProfile(extraction.Name + ".xen") is { } profile
+            ? FileSystemAssetSource.FindRelativeFile(parent.FullName, profile.Package) : null;
+    }
+
+    /// <summary>Transfers the original package owner after the selected file matches its exact main entry.</summary>
+    internal static ArchiveAssetSource? TryOpenExpanded(AssetSource source, CancellationToken token,
+        ReadOnlyMemory<byte> sceneBytes = default)
+    {
+        token.ThrowIfCancellationRequested();
+        return source is FileSystemAssetSource file && FindExpandedPackage(file.FileSystemPath) is { } package
+            ? TryOpenOwned(package, token, file.FileSystemPath, sceneBytes) : null;
+    }
 
     /// <summary>Transfers the original package owner to the caller together with its main scene.</summary>
     internal static ArchiveAssetSource? TryOpen(string input, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        if (FindExpandedPackage(input) is { } package)
+        {
+            return TryOpenOwned(package, token, input);
+        }
         foreach (var (_, path) in FindCandidates(input))
         {
             token.ThrowIfCancellationRequested();
@@ -191,7 +232,8 @@ internal static class P8XenParkSource
         return null;
     }
 
-    private static ArchiveAssetSource? TryOpenOwned(string path, CancellationToken token)
+    private static ArchiveAssetSource? TryOpenOwned(string path, CancellationToken token, string? selected = null,
+        ReadOnlyMemory<byte> sceneBytes = default)
     {
         if (ArchiveAssetBackend.TryOpen(path) is not { } backend)
         {
@@ -199,7 +241,8 @@ internal static class P8XenParkSource
         }
         try
         {
-            if (FindMain(backend, token) is { } main)
+            if (FindMain(backend, token) is { } main &&
+                (selected is null || MatchesExpanded(main, selected, sceneBytes.Span, token)))
             {
                 return main;
             }
@@ -211,5 +254,50 @@ internal static class P8XenParkSource
         }
         backend.FileSystem.Dispose();
         return null;
+    }
+
+    private static bool MatchesExpanded(ArchiveAssetSource main, string selected, ReadOnlySpan<byte> sceneBytes,
+        CancellationToken token)
+    {
+        var package = main.Backend.ArchivePath;
+        var folder = Path.GetDirectoryName(package)!;
+        var relative = Path.GetFileNameWithoutExtension(package) + "/" + main.Entry.FullName;
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (!string.Equals(FileSystemAssetSource.FindRelativeFile(folder, relative), Path.GetFullPath(selected), comparison))
+        {
+            return false;
+        }
+
+        using var loose = sceneBytes.IsEmpty ? File.OpenRead(selected) : null;
+        if ((loose?.Length ?? sceneBytes.Length) != main.Entry.Size)
+        {
+            return false;
+        }
+
+        using var packed = main.OpenRead(token);
+        Span<byte> looseBuffer = stackalloc byte[8192];
+        Span<byte> packedBuffer = stackalloc byte[8192];
+        var remaining = main.Entry.Size;
+        while (remaining > 0)
+        {
+            token.ThrowIfCancellationRequested();
+            var count = (int)Math.Min(looseBuffer.Length, remaining);
+            if (loose is null)
+            {
+                sceneBytes[..count].CopyTo(looseBuffer);
+                sceneBytes = sceneBytes[count..];
+            }
+            else
+            {
+                loose.ReadExactly(looseBuffer[..count]);
+            }
+            packed.ReadExactly(packedBuffer[..count]);
+            if (!looseBuffer[..count].SequenceEqual(packedBuffer[..count]))
+            {
+                return false;
+            }
+            remaining -= count;
+        }
+        return (loose is null || loose.ReadByte() == -1) && packed.ReadByte() == -1;
     }
 }

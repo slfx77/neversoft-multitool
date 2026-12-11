@@ -47,16 +47,18 @@ public sealed class NdsCollisionFile
     public const float VertexScale = 32f;
 
     private readonly NdsCollisionGroundGrid? _groundGrid;
+    private readonly NdsCollisionGroundTree? _groundTree;
 
     private NdsCollisionFile(
         int version, Vector3[] vertices, NdsCollisionFace[] faces, NdsCollisionEdge[] edges,
-        NdsCollisionGroundGrid? groundGrid)
+        NdsCollisionGroundGrid? groundGrid, NdsCollisionGroundTree? groundTree)
     {
         Version = version;
         Vertices = vertices;
         Faces = faces;
         Edges = edges;
         _groundGrid = groundGrid;
+        _groundTree = groundTree;
     }
 
     /// <summary>1 = Sk8land, 3 = Downhill Jam, 4 = Proving Ground.</summary>
@@ -84,6 +86,12 @@ public sealed class NdsCollisionFile
 
         groundZ = _groundGrid.GetHeight(x, y, z, Vertices, Faces);
         return true;
+    }
+
+    internal bool TryGetDownhillJamGroundHeight(int x, int y, int z, out int groundZ)
+    {
+        groundZ = z;
+        return _groundTree is not null && _groundTree.TryGetHeight(x, y, z, Vertices, Faces, out groundZ);
     }
 
     public static bool IsCollisionWorld(ReadOnlySpan<byte> data)
@@ -188,18 +196,62 @@ public sealed class NdsCollisionFile
         }
 
         NdsCollisionGroundGrid? groundGrid = null;
-        if (data[3] == 1 && vertexOffset >= 0x24)
+        NdsCollisionGroundTree? groundTree = null;
+        if (data[3] is 1 or 3 && vertexOffset >= 0x24)
         {
             var start = Read(data, 7);
             var end = Read(data, 8);
             if (start >= Align4(edgeOffset + edgeCount * EdgeStride) && start < end && end <= data.Length)
             {
-                groundGrid = NdsCollisionGroundGrid.TryRead(data[start..end], faceCount);
+                if (data[3] == 1)
+                    groundGrid = NdsCollisionGroundGrid.TryRead(data[start..end], faceCount);
+                else
+                    groundTree = NdsCollisionGroundTree.TryRead(data[start..end], faceCount);
             }
         }
 
-        file = new NdsCollisionFile(data[3], vertices, faces, edges, groundGrid);
+        file = new NdsCollisionFile(data[3], vertices, faces, edges, groundGrid, groundTree);
         return true;
+    }
+
+    internal static int? IntersectGroundRay(int x, int y, int top, int bottom, Vector3 first, Vector3 second,
+        Vector3 third)
+    {
+        const int fractionBits = 24;
+        // The parsed coordinates are exactly representable signed 1/32 units. The ray's XY are
+        // 1024 times those source integers. Specialize the game's oriented segment/triangle test
+        // (Sk8land 0x0204750c, Downhill Jam 0x01FF9AD0) to a downward ray: two signed barycentric numerators and the XY area.
+        var a = first * VertexScale;
+        var ab = (second - first) * VertexScale;
+        var ac = (third - first) * VertexScale;
+        var area = (long)ab.X * (int)ac.Y - (long)ab.Y * (int)ac.X;
+        if (area <= 0 || top == bottom)
+        {
+            return null;
+        }
+
+        var dx = (long)x - ((int)a.X << 10);
+        var dy = (long)y - ((int)a.Y << 10);
+        var b = dx * (int)ac.Y - dy * (int)ac.X;
+        var c = (long)(int)ab.X * dy - (long)(int)ab.Y * dx;
+        if (b < 0 || c < 0 || b + c > area << 10)
+        {
+            return null;
+        }
+
+        var extent = top - bottom;
+        var denominator = area * extent;
+        var numerator = area * (top - ((long)(int)a.Z << 10)) - b * (int)ab.Z - c * (int)ac.Z;
+        if (numerator < 0 || numerator > denominator)
+        {
+            return null;
+        }
+
+        // The ARM9 shifts both operands to fit a signed 64-bit hardware division and truncates
+        // to 24 fractional bits. Multiplication afterward uses an arithmetic right shift.
+        var shift = Math.Min(fractionBits, BitOperations.LeadingZeroCount((ulong)numerator) - 1);
+        var fraction = (numerator << shift) / (denominator >> (fractionBits - shift));
+        return top + (int)((-fraction * extent) >> fractionBits);
     }
 
     private static int Read(ReadOnlySpan<byte> data, int word)

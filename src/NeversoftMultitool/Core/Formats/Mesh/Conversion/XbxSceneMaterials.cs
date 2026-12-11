@@ -2,12 +2,19 @@
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
+using Slfx77.Multitool.Core.Models;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 internal static class XbxSceneMaterials
 {
     private const string OpaqueAlphaMode = "OPAQUE";
+    // The standalone Bell terrain view starts with the Xbox renderer's 4:1 cap.
+    private static readonly SceneSampler XenBellDiffuseSampler = new(SceneTextureWrap.Repeat, SceneTextureWrap.Repeat,
+        SceneTextureFilter.LinearMipmapLinear, SceneTextureFilter.Linear)
+    {
+        Anisotropy = new SceneTextureAnisotropy(4)
+    };
 
     internal static void Apply(
         ModelDocument document,
@@ -37,6 +44,8 @@ internal static class XbxSceneMaterials
             }
             // Use the original shader's diffuse inputs. Coverage is applied only for a decoded shader state.
             var pass = material.Passes[0];
+            renderMaterial.AuthoredDiffuseSampler = material.XenDiffuseLowerMips is not null
+                ? XenBellDiffuseSampler : material.Ps3DiffuseSampling?.Sampler;
             if (pass.HasColor)
             {
                 renderMaterial.BaseColor = new System.Numerics.Vector4(pass.Color, pass.ColorW);
@@ -45,14 +54,22 @@ internal static class XbxSceneMaterials
             if (pass.TextureChecksum != 0 && textureProvider?.Invoke(pass.TextureChecksum) is { Length: > 0 } png)
             {
                 var platform = material.NextGenXen is null ? "ps3" : "xen";
-                renderMaterial.TextureIndex = ModelDocumentGeometryAdapter.AddTexture(document,
+                var textureIndex = ModelDocumentGeometryAdapter.AddTexture(document,
                     (textureNamePrefix ?? string.Empty) + $"{platform}_tex_{pass.TextureChecksum:X8}",
                     png, pass.TextureChecksum, ModelTextureWrap.Repeat, ModelTextureWrap.Repeat, true,
                     distinguishChecksumVariantsByName: textureNamePrefix != null);
+                renderMaterial.TextureIndex = textureIndex;
+                if ((material.Ps3DiffuseSampling?.LowerMips ?? material.XenDiffuseLowerMips) is { } levels)
+                {
+                    document.Textures[textureIndex].AuthoredLowerMips = levels;
+                }
                 NextGenSkinAlphaMetadata.Apply(document, renderMaterial, material);
+                ProvingGroundXenBlendCoverage.Apply(document, renderMaterial, material);
+                ProvingGroundXenWibble.Apply(document, renderMaterial, material);
             }
 
-            if (document.NativeSource is XbxSceneNativeSource { IsProvingGroundPs3Park: true } &&
+            if (document.NativeSource is (XbxSceneNativeSource { IsProvingGroundPs3Park: true } or
+                XbxSceneNativeSource { IsProvingGroundXenBell: true }) &&
                 renderMaterial.AlphaMode == ModelAlphaMode.Opaque && renderMaterial.BaseColor.W is < 0f or > 1f)
             {
                 // The portable opaque surface writes alpha one. The native pass keeps its authored factor.

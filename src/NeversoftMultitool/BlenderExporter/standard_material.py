@@ -137,7 +137,8 @@ def _new_standard_image_node(node_tree, image, wrap_u, wrap_v, nearest, lighting
 
 
 def build_standard_shader(material, base_color, image, alpha_mode, alpha_cutoff, wrap_u, wrap_v, nearest, unlit,
-                          color_layer, *, texture_alpha_only=False, blend_cutoff=None):
+                          color_layer, *, texture_alpha_only=False, blend_cutoff=None, strict_alpha_test=False,
+                          additive=False):
     """Build the projected RGB and coverage graph from the declared material inputs."""
     nt = clear_default_nodes(material)
     lighting = "unlit" if unlit else "lit"
@@ -182,7 +183,7 @@ def build_standard_shader(material, base_color, image, alpha_mode, alpha_cutoff,
     set_if_present(material, "blend_method", "BLEND" if mode == "blend" else "HASHED" if mode == "mask" else "OPAQUE")
     if mode == "opaque":
         nt.links.new(surface_shader, output.inputs["Surface"])
-        return
+        return texture
 
     if texture_alpha_only:
         if texture is None:
@@ -203,26 +204,41 @@ def build_standard_shader(material, base_color, image, alpha_mode, alpha_cutoff,
     cutoff = alpha_cutoff if mode == "mask" else blend_cutoff
     if cutoff is not None:
         test = node("ShaderNodeMath", "ALPHA_TEST")
-        test.operation = "LESS_THAN"
+        test.operation = "GREATER_THAN" if strict_alpha_test else "LESS_THAN"
         test.inputs[1].default_value = float(cutoff)
         nt.links.new(alpha_value, test.inputs[0])
-        coverage = node("ShaderNodeMath", "COVERAGE")
-        coverage.operation = "SUBTRACT"
-        coverage.inputs[0].default_value = 1.0
-        nt.links.new(test.outputs["Value"], coverage.inputs[1])
+        coverage = test.outputs["Value"]
+        if not strict_alpha_test:
+            invert = node("ShaderNodeMath", "COVERAGE")
+            invert.operation = "SUBTRACT"
+            invert.inputs[0].default_value = 1.0
+            nt.links.new(coverage, invert.inputs[1])
+            coverage = invert.outputs["Value"]
         if mode == "blend":
             # Test the filtered sample. Surviving fragments retain its fractional alpha.
             tested = node("ShaderNodeMath", "TESTED_ALPHA")
             tested.operation = "MULTIPLY"
             nt.links.new(alpha_value, tested.inputs[0])
-            nt.links.new(coverage.outputs["Value"], tested.inputs[1])
+            nt.links.new(coverage, tested.inputs[1])
             alpha_value = tested.outputs["Value"]
         else:
-            alpha_value = coverage.outputs["Value"]
+            alpha_value = coverage
 
     transparent = node("ShaderNodeBsdfTransparent", "TRANSPARENT")
+    if additive:
+        if not unlit or mode != "blend":
+            raise ValueError("Additive projection requires an unlit blended material")
+        surface = node("ShaderNodeAddShader", "ADDITIVE_SURFACE")
+        nt.links.new(alpha_value, shader.inputs["Strength"])
+        nt.links.new(transparent.outputs["BSDF"], surface.inputs[0])
+        nt.links.new(surface_shader, surface.inputs[1])
+        nt.links.new(surface.outputs["Shader"], output.inputs["Surface"])
+        material["neversoft_viewport_blend_hint"] = "additive"
+        return texture
+
     surface = node("ShaderNodeMixShader", "SURFACE")
     nt.links.new(alpha_value, surface.inputs[0])
     nt.links.new(transparent.outputs["BSDF"], surface.inputs[1])
     nt.links.new(surface_shader, surface.inputs[2])
     nt.links.new(surface.outputs["Shader"], output.inputs["Surface"])
+    return texture

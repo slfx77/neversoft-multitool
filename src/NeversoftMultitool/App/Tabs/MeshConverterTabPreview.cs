@@ -496,7 +496,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                 xbxSkeletonSelection: xbxSkeletonSelection, includeCollisionOverlay: includeCollisionOverlay,
                 cancellationToken: token, preferNative: preferNative && _native is not null,
                 preferNativeWorld: preferNative && _world is not null, animateNdsSelection: preferNative && entry.NdsSkater is not null,
-                preferNativePs2Level: preferNativePs2Level),
+                preferNativePs2Level: preferNativePs2Level, animateWibble: isLevel),
             isLevel, MeshLevelPolicy.ResolveWalkEyeHeight(entry.LevelFacts, isLevel), preserveCamera);
     }
 

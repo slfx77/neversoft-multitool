@@ -25,6 +25,10 @@ internal static class MeshNativePreviewPreparation
 
     internal static string? GetSourceIdentity(MeshFileEntry entry)
     {
+        if (entry.DhjHandsetRider is { } handsetRider)
+        {
+            return handsetRider.Identity;
+        }
         if (entry.DhjLevel is { } handsetTrack)
         {
             return handsetTrack.Identity;
@@ -59,13 +63,25 @@ internal static class MeshNativePreviewPreparation
     /// <param name="gbaInspectionLight">The optional direction for shading a GBA outfit.</param>
     /// <param name="unsupportedReason">The adapter's explanation if it declines the document.</param>
     /// <param name="cancellationToken">Cancels preparation before publication.</param>
+    /// <param name="animateWibble">Prepares live playback for qualified Proving Ground Xbox 360 Bedroom materials.</param>
     /// <param name="stillFrame">Admits PS1 colour pulses and texture wibbles at their stored state, for one picture.</param>
     /// <returns>The prepared native preview, or null for the existing compatibility path.</returns>
     internal static MeshPreviewResult? Prepare(MeshFileEntry entry, ModelDocument document,
         IReadOnlyList<ModelVisibilityGroup> groups, bool skaterPngOnly, Vector3? gbaInspectionLight,
-        out string? unsupportedReason, CancellationToken cancellationToken, bool stillFrame = false)
+        out string? unsupportedReason, CancellationToken cancellationToken, bool animateWibble = false,
+        bool stillFrame = false)
     {
         unsupportedReason = null;
+        if (!skaterPngOnly && entry.DhjHandsetRider is { } handsetRider &&
+            DhjLevelSceneAdapter.TryAdaptRider(document, handsetRider.Identity, out var riderScene,
+                out unsupportedReason, cancellationToken))
+        {
+            return new MeshPreviewResult(null, document.TriangleCount, groups, null, riderScene.SourceFormat)
+            {
+                SourceDocument = document,
+                SharedScene = riderScene
+            };
+        }
         if (!skaterPngOnly && document.SourceKind == ModelSourceKind.Navigation &&
             MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } navigationIdentity)
         {
@@ -129,7 +145,8 @@ internal static class MeshNativePreviewPreparation
             }
             else if (entry.IsProvingGroundXenPark)
             {
-                admitted = ProvingGroundXenParkSceneAdapter.TryAdapt(document, parkIdentity, out park, out unsupportedReason, cancellationToken);
+                admitted = ProvingGroundXenParkSceneAdapter.TryAdapt(document, parkIdentity, out park, out unsupportedReason,
+                    cancellationToken, animateWibble);
             }
             else if (entry.IsP8Ps3Park)
             {
@@ -374,10 +391,11 @@ internal static class MeshNativePreviewPreparation
         return null;
     }
 
-    /// <summary>Checks that the prepared Project 8 PS3 scene contains the requested collision draw.</summary>
+    /// <summary>Checks that the prepared Project 8 scene contains the requested collision draw.</summary>
     internal static bool HasPreparedCollisionOverlay(MeshPreviewResult result)
     {
-        if (result.SharedScene is not { SourceFormat: P8Ps3ParkSceneAdapter.SourceFormat } scene ||
+        if (result.SharedScene is not
+            { SourceFormat: P8Ps3ParkSceneAdapter.SourceFormat or P8XenParkSceneAdapter.SourceFormat } scene ||
             result.SourceDocument?.NativeMetadata.OfType<CollisionOverlayRenderMetadata>()
                 .SingleOrDefault() is not { TriangleCount: > 0 } overlay)
         {

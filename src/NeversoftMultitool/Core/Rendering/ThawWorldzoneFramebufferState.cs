@@ -57,7 +57,7 @@ internal readonly record struct ThawWorldzoneFramebufferState(uint Test, uint Fr
         var test = new GsTest(Test);
         var psm = Psm;
         return psm is (Ps2GsVram.PSMCT32 or Ps2GsVram.PSMCT24 or Ps2GsVram.PSMCT16 or Ps2GsVram.PSMCT16S) &&
-               (!test.Date || psm == Ps2GsVram.PSMCT24 || destinationRgba >> 31 == test.Datm) &&
+               GsAlphaTest.PassesDestination(test, psm, (byte)(destinationRgba >> 24)) &&
                (!test.Zte || !RejectDepth(test.Ztst, z, destinationZ));
     }
 

@@ -45,14 +45,17 @@ internal static class XbxShopSkaterSceneAdapter
         var wasteland = document.NativeMetadata.OfType<ThawXenSkaterMetadata>().SingleOrDefault();
         var project8 = document.NativeMetadata.OfType<P8SkaterMetadata>().SingleOrDefault();
         var pspPortrait = document.NativeMetadata.OfType<PspProject8SkaterPortraitMetadata>().SingleOrDefault();
-        var idleName = pspPortrait is not null ? PspProject8SkaterMotion.IdleName :
-            project8?.IdleName ?? wasteland?.IdleName ?? underground?.IdleName ?? shop?.IdleName ?? ps2?.IdleName;
+        var idleName = pspPortrait?.IdleName ?? project8?.IdleName ?? wasteland?.IdleName ??
+            underground?.IdleName ?? shop?.IdleName ?? ps2?.IdleName;
         var duration = pspPortrait?.IdleDurationSeconds ?? project8?.IdleDurationSeconds ??
                        wasteland?.IdleDurationSeconds ?? underground?.IdleDurationSeconds ??
                        shop?.IdleDurationSeconds ?? ps2?.IdleDurationSeconds ?? 0f;
         var validRigs = (shop, underground, ps2, wasteland, project8, pspPortrait) switch
         {
-            (null, null, null, null, null, not null) => document.Skeletons is [var pspHuman] &&
+            (null, null, null, null, null, { } psp) =>
+                psp.IdleName is PspProject8SkaterMotion.IdleName or PspProject8SkaterMotion.AlternateIdleName &&
+                (psp.AlternateIdleDurationSeconds is null || psp.IdleName == PspProject8SkaterMotion.IdleName) &&
+                document.Skeletons is [var pspHuman] &&
                 PspProject8SkaterPortraitModel.IsHumanHeadRig(pspHuman),
             (null, null, null, null, not null, null) => document.Skeletons is [var human] && P8SkaterModel.IsHumanHeadRig(human) &&
                 document.NativeSource is XbxSceneNativeSource
@@ -70,15 +73,15 @@ internal static class XbxShopSkaterSceneAdapter
                 document.Skeletons[0].Bones[Thps4HeadJoint].NativeChecksum == 0x580C0963,
             _ => false
         };
+        var alternateDuration = pspPortrait?.AlternateIdleDurationSeconds;
         if (!validRigs ||
             document.Meshes.Count == 0 || document.Nodes.Count == 0 ||
-            document.Animations is not [var idle] || idle.Name != idleName ||
+            document.Animations.Count != (alternateDuration.HasValue ? 2 : 1) ||
+            document.Animations[0].Name != idleName ||
             !float.IsFinite(duration) || duration <= 0 ||
-            idle.MorphChannel != null || idle.NativePspPose != null || idle.Channels.Count == 0 ||
-            idle.Channels.Any(channel => (uint)channel.SkeletonIndex >= (uint)document.Skeletons.Count ||
-                (uint)channel.BoneIndex >= (uint)document.Skeletons[channel.SkeletonIndex].Bones.Count ||
-                channel.Interpolation != ModelAnimationInterpolation.Linear) ||
-            idle.Channels.Select(channel => channel.SkeletonIndex).Distinct().Count() != document.Skeletons.Count)
+            (alternateDuration is { } seconds && (!float.IsFinite(seconds) || seconds <= 0 ||
+                document.Animations[1].Name != PspProject8SkaterMotion.AlternateIdleName)) ||
+            document.Animations.Any(action => !HasBoundChannels(document, action)))
         {
             reason = "The selected skater requires its original rig and shop idle.";
             return false;
@@ -193,7 +196,14 @@ internal static class XbxShopSkaterSceneAdapter
             }
         }
         var firstJoints = skins.Select(rig => rig.JointNodeIndices[0]).ToArray();
-        var action = NeutralSceneCopy.BoneAnimation(idle, firstJoints, duration, token);
+        var actions = new List<SceneAnimation>(document.Animations.Count)
+        {
+            NeutralSceneCopy.BoneAnimation(document.Animations[0], firstJoints, duration, token)
+        };
+        if (alternateDuration is { } alternate)
+        {
+            actions.Add(NeutralSceneCopy.BoneAnimation(document.Animations[1], firstJoints, alternate, token));
+        }
         var sourceFormat = (underground, ps2, wasteland, project8, pspPortrait) switch
         {
             (not null, _, _, _, _) => underground.IsRemixPsp ? RemixFormat : Thug2Format,
@@ -204,7 +214,7 @@ internal static class XbxShopSkaterSceneAdapter
             _ => Thps4Format
         };
         var result = new SharedDocument(sourceFormat, document.Name, scenes, nodes, meshes, materials, images, samplers,
-            skins: skins, animations: [action], sourceIdentity: sourceIdentity);
+            skins: skins, animations: actions, sourceIdentity: sourceIdentity);
         if (KeepsAuthoredBackFaceNormals(result))
         {
             _ = ScenePoseEvaluator.CreateRetainingSourceMaterials(result, token);
@@ -217,6 +227,13 @@ internal static class XbxShopSkaterSceneAdapter
         reason = null;
         return true;
     }
+
+    private static bool HasBoundChannels(ModelDocument document, ModelAnimation action) =>
+        action.MorphChannel is null && action.NativePspPose is null && action.Channels.Count > 0 &&
+        action.Channels.All(channel => (uint)channel.SkeletonIndex < (uint)document.Skeletons.Count &&
+            (uint)channel.BoneIndex < (uint)document.Skeletons[channel.SkeletonIndex].Bones.Count &&
+            channel.Interpolation == ModelAnimationInterpolation.Linear) &&
+        action.Channels.Select(channel => channel.SkeletonIndex).Distinct().Count() == document.Skeletons.Count;
 
     private static void ApplyProject8PspSamplers(ModelDocument document, List<SceneImage> images,
         List<SceneSampler> samplers, CancellationToken token)

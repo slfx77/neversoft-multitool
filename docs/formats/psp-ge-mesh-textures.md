@@ -286,9 +286,9 @@ no blend-only draws. Standard blended draws include 10,760 all-zero-alpha images
 12,711 all-opaque images, 8,100 constant-fractional images, 90,391 varying-alpha
 images and 185 untextured draws. Uniform alpha is therefore meaningful data.
 
-The pinned Remix `53=3`/global-alpha-`FF` setup and PPSSPP's
+The verified Remix and Project 8 `53=3`/global-alpha-`FF` setup and PPSSPP's
 [lighting arithmetic](https://github.com/hrydgard/ppsspp/blob/master/GPU/Software/Lighting.cpp)
-preserve vertex alpha for that proven pass; P8's equivalent setup is not promoted.
+preserve stored vertex alpha for the corresponding skinned-model passes.
 Native MODULATE uses `floor((A+1)*T/256)`, not the portable floating-point product.
 For source alpha 153, texture alpha 213 and reference 128, the native byte result
 is 128 (passes), while the float product is 127.8 byte units (fails). Exact
@@ -365,6 +365,69 @@ diffuse/specular types (`5F..61=1`), diffuse colors (`90/93/96`) from runtime
 floats scaled by 128, and float24 directions (`63..6B`) in X,-Z,Y order.
 These instructions prove dependencies, not actual light values or asset ownership.
 
+Project 8's retail frame setup emits the same material-alpha, material-update,
+and separate-specular commands. In Final/Rev1 `BOOT.BIN`, the instruction
+sequences start at virtual addresses `B03C8/B0088` (`58=FF`),
+`B03F4/B00B4` (`53=3`), and `B040C/B00CC` (`5E=1`). The global ambient
+alpha is `FF` at `B0474/B0134` (`5D`). These writes belong to the Skinner
+pass. Its material-update bits select the stored vertex alpha when a vertex
+has color. With global ambient alpha 255, the GE ambient product retains
+that alpha, including Nyjah's 255 and Lyn-Z's zero-alpha head vertices.
+Individual lights supply RGB and have no alpha component.
+[GE software lighting](https://github.com/hrydgard/ppsspp/blob/master/GPU/Software/Lighting.cpp)
+
+### Project 8 portrait hair
+
+In both retail revisions Nyjah's skin has 62 blended draws and Lyn-Z's has
+147. Each declares `DF=000032` and `DB=FF0207`, which blend source-over
+after an inclusive alpha reference of 2 on all eight bits. Every draw uses
+`C6=000107` and `C2=030001` with four authored mips. Nyjah's blended
+textures repeat on both axes. Lyn-Z's clamp. The posed gallery applies these
+samplers and cutoff to the bound texture slots.
+
+The skinned-model pass sets one further sampler input before submitting the skin
+lists. The retail executable labels both calls `Skinner` and passes arguments
+0 and 1 to the same setup routine. Rev1's calls are at `9B2C8` and `9B410`.
+The routine writes `C8F80000` at `AFFC0` before it calls the model-list
+submitter at `B0468`. Final has the corresponding instructions 0x340 higher.
+This sets automatic mip selection with a signed bias of −8 sixteenths, or
+−0.5 mip levels. The two hair skins contain no `C8` write. The earlier native
+preview used the original mip images and minification filter with zero bias.
+The private NMT candidate `3fd0196d` with Shared `5d6fd0a1` applies the bias
+to declared trilinear samplers for these roster portraits. A draw's own
+qualifying automatic texture-level command takes precedence.
+[GE texture level fields](https://github.com/hrydgard/ppsspp/blob/master/GPU/GPUState.h)
+
+Nyjah's two blended slots have vertex alpha 255 and maximum texel alphas of
+252 and 254 across their mip chains. In the earlier native preview the
+sampled alpha stayed below one, so the ordinary blended draw's separate
+alpha-one pass wrote no depth. Lyn-Z has two blended slots with some
+255-alpha texels and a third with 128 head-weighted vertices whose stored
+alpha is zero. The private candidate uses one ordered source-over draw
+with depth writes after the inclusive alpha test and retains destination alpha.
+
+Both skins leave `23`, `DE`, and `E7` to inherited state. In Rev1 the
+batch producer calls the cached state list at `9B1C8` and `9B378`, after
+terrain and before each Skinner call. Its builder at `96BD0..96C18` writes
+`E7=0` (depth writes enabled), `23=1` (depth test enabled), and `DE=7`
+(GE GreaterEqual). Skinner and its list writers leave those fields unchanged.
+Final has corresponding instruction sequences 0x340 higher. The candidate
+maps the GE comparison to LessEqual in the native depth domain. Nyjah's
+authored order ends with 50 hair draws and 12 necklace-atlas draws.
+
+The decoded retail executables establish the reset and command order at the
+inspected call sites. A matched retail selector frame is still needed to
+observe live lighting and register values. The controlled four-mip hair
+fixture shows a cutoff case where GE byte filtering rejects a sample that
+continuous filtering keeps. Its UVs have yet to be located in that frame.
+
+Nyjah's two blended slots have the same display-list offsets in both retail
+revisions. Their first PRIM words are at `0x7D68` and `0x7F60` in the
+original skin. The corresponding `A0` texture and `B0` palette offsets are
+`0x3F00/0x3EC0` and `0x4EC0/0x4E80`, relative to that skin's texture
+data. These pairs identify the draws after the runtime relocates their
+texture storage.
+
 The encoded `61CB8` operand is **not a fixed runtime address**. Remix is a
 relocatable PSP PRX: three exact `.rel.text` records patch code-segment HI16/LO16
 instructions relative to load segment 1. Its file extent is `1A14` and memory
@@ -372,9 +435,9 @@ extent `716C8`; offset `61CB8` is in non-file-backed state. The interpretation
 matches [PPSSPP's PRX relocation loader](https://github.com/hrydgard/ppsspp/blob/master/Core/ELF/ElfReader.cpp#L106-L211).
 Neither reading the same numeric offset from the file nor treating BSS as
 draw-time zero supplies the missing lighting inputs. `PspGeLightingRuntimeTests`
-pins the BOOT, original and extended `78850` span hashes, the three-light loop,
-actual instructions and relocation/segment records. P8's equivalent setup is
-not yet promoted.
+pins the Remix BOOT, original and extended `78850` spans, the three-light loop,
+and the relocation records. The Project 8 fixture pins the Skinner calls and
+texture-level write. Active RGB light values still require a runtime capture.
 
 PPSSPP's [software sampler](https://github.com/hrydgard/ppsspp/blob/master/GPU/Software/Sampler.cpp)
 models MODULATE with 8-bit primary/texture arithmetic, RGB-only doubling, and

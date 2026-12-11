@@ -11,15 +11,19 @@ internal sealed class ProvingGroundXenMaterialLibrary
     private const int ParameterSize = 52;
     private const int AnnotationSize = 20;
     private const uint PbNatasLayeredShader = 0xC73EA4C2;
+    private const uint PropCheckboxShader = 0x2D29C7A8;
+    internal const uint WibbleShader = 0xE2D4E7A3;
     private readonly byte[] _data;
     private readonly int _origin;
     private readonly int _metadataEnd;
+    private readonly bool _bell;
     private readonly Dictionary<uint, int> _shaders = [];
     private readonly Dictionary<uint, ProvingGroundDiffuseBinding> _bindings = [];
 
-    internal ProvingGroundXenMaterialLibrary(byte[] data, CancellationToken token)
+    internal ProvingGroundXenMaterialLibrary(byte[] data, CancellationToken token, bool bell = false)
     {
         _data = data;
+        _bell = bell;
         Require(data.Length >= 24 && data.AsSpan(0, 4).SequenceEqual("MATL"u8) && Word(4) == 2, "header");
         var count = Word(8);
         Require(count > 0 && count <= (data.Length - 24) / 4, "shader directory size");
@@ -50,9 +54,11 @@ internal sealed class ProvingGroundXenMaterialLibrary
             return binding;
         }
         Require(_shaders.TryGetValue(checksum, out var shader), "missing supported diffuse shader");
-        Require(Word(shader + 24) == 1, "shader technique count");
+        var screenAligned = checksum == ProvingGroundBellBillboardDraw.Shader;
+        Require(Word(shader + 24) == (screenAligned ? 2u : 1u), "shader technique count");
         var technique = Address(Word(shader + 28), 20);
-        Require(Name(technique) == "Default" && Word(technique + 12) == 1, "Default technique");
+        var techniqueName = screenAligned ? "ScreenAligned" : "Default";
+        Require(Name(technique) == techniqueName && Word(technique + 12) == 1, "diffuse technique");
         var pass = Address(Word(technique + 16), 72);
         Require(Name(pass) == "P0", "Default pass");
         var parameterCount = Word(pass + 64);
@@ -84,21 +90,23 @@ internal sealed class ProvingGroundXenMaterialLibrary
             }
         }
         Require(sampler >= 0, "base diffuse sampler");
-        Require(pixelConstants.TryGetValue($"m_ps{layer}MaterialColor", out var color), "base material color");
-        binding = ReadCoordinates(checksum, sampler, diffuseRegister, $"m_ps{layer}Tiling", pixelConstants, color);
+        var hasColor = pixelConstants.TryGetValue($"m_ps{layer}MaterialColor", out var color);
+        Require(hasColor || checksum == WibbleShader, "base material color");
+        binding = ReadCoordinates(checksum, sampler, diffuseRegister, $"m_ps{layer}Tiling", pixelConstants,
+            hasColor ? color : null);
         _bindings.Add(checksum, binding);
         return binding;
     }
 
     private ProvingGroundDiffuseBinding ReadCoordinates(uint checksum, int sampler, int diffuseRegister, string tilingName,
-        Dictionary<string, int> pixelConstants, int color)
+        Dictionary<string, int> pixelConstants, int? color)
     {
         var count = Word(sampler + 44);
-        if (count == 0 && checksum == PbNatasLayeredShader)
+        if (count == 0 && checksum is PbNatasLayeredShader or PropCheckboxShader)
         {
-            // The original Xbox program exports UV0 in o0.xy and samples s0 at UV0 * c2.x.
+            // Both Xbox programs sample s0 at UV0 * c2.x and tint with c1.
             Require(pixelConstants.TryGetValue(tilingName, out var slot) && slot == 2 && color == 1,
-                "PB Natas diffuse constants");
+                "unannotated diffuse constants");
             return new(diffuseRegister, 0, slot, color);
         }
         var annotations = Table(Word(sampler + 48), count, AnnotationSize);
@@ -159,15 +167,22 @@ internal sealed class ProvingGroundXenMaterialLibrary
 
     private uint Word(int offset) => ReadUInt32(_data, offset);
 
-    // Verified Default/P0 declarations in the retail Lounge, Warehouse, and prop material tables.
-    private static int? BaseSampler(uint checksum) => checksum switch
+    // Verified Default/P0 declarations in the retail zone and prop material tables.
+    private int? BaseSampler(uint checksum) => checksum switch
     {
         // These two programs place their base diffuse after earlier normal and lighting inputs.
         0x6D5FCB35 or 0x9DDE0964 => 3,
         0x0543D52D or 0x1611ED79 or 0x1F7A935A or 0x2269508B or 0x253CD303 or 0x295D9C09 or
-        0x300A6423 or 0x3B589F65 or 0x42AE8545 or 0x48F6BA65 or
-        0x67AA2AE2 or 0x7244E5BB or 0x92AF2FE3 or 0x976C6B62 or 0x97ACA7E4 or 0xA251CEDF or
-        0xA45C7090 or 0xACA0E469 or 0xB52F4CFE or 0xB9DF8FEC or PbNatasLayeredShader or 0xE0AB9772 or 0xF4E6DB51 => 0,
+        PropCheckboxShader or 0x300A6423 or 0x3B589F65 or 0x42AE8545 or 0x48F6BA65 or
+        0x67AA2AE2 or 0x6C12D228 or 0x7244E5BB or 0x92AF2FE3 or 0x976C6B62 or 0x97ACA7E4 or 0xA251CEDF or
+        0xA45C7090 or 0xACA0E469 or 0xB52F4CFE or 0xB9DF8FEC or PbNatasLayeredShader or
+        0xE0AB9772 or WibbleShader or 0xF4E6DB51 or 0xFCC5667F => 0,
+        // Bell's original MATL declares these base samplers on the selected P0 passes.
+        // Other samplers and operations remain retained source-material inputs.
+        0x4D7335F8 when _bell => 1,
+        ProvingGroundBellBillboardDraw.Shader or 0x078B2497 or 0x0BA67E59 or 0x10AD1A74 or 0x16D7EFB7 or
+        0x2C9189EB or 0x34ABCFB0 or 0x35A9B5D3 or 0x3F9069F4 or 0x623C84DD or 0x739EE1F9 or 0x8FDEBE0D or
+        0x9F837779 or 0xA699384E or 0xD825B71C or 0xE06B5BF4 when _bell => 0,
         _ => null
     };
 

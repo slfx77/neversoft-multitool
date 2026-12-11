@@ -144,6 +144,7 @@ internal static class NativeRenderMetadataJson
                 result["alphaTestEnable"] = psp.State.AlphaTestEnable;
                 result["textureFunction"] = psp.State.TextureFunction;
                 result["textureFilter"] = psp.State.TextureFilter;
+                result["textureLevel"] = psp.State.TextureLevel;
                 result["textureWrap"] = psp.State.TextureWrap;
                 result["textureMode"] = psp.State.TextureMode;
                 result["mapMode"] = psp.State.MapMode;
@@ -157,6 +158,20 @@ internal static class NativeRenderMetadataJson
                 return park.ToDictionary();
             case NextGenSkinAlphaMetadata skinAlpha:
                 return skinAlpha.ToDictionary();
+            case ProvingGroundXenBlendCoverage pgXen:
+                return pgXen.ToDictionary();
+            case ProvingGroundXenWibble wibble:
+                return wibble.ToDictionary();
+            case NgcWiiCoverageRenderMetadata coverage:
+                return coverage.ToDictionary();
+            case NgcWiiOverlayRenderMetadata overlay:
+                return overlay.ToDictionary();
+            case NgcWiiFourLayerRenderMetadata fourLayer:
+                return fourLayer.ToDictionary();
+            case NgcWiiIndirectInputsMetadata indirect:
+                return indirect.ToDictionary();
+            case DhjWiiStartupLightMetadata startupLight:
+                return startupLight.ToDictionary();
             case ThawXenV3MaterialRenderMetadata thawXen:
                 result["checksum"] = thawXen.Checksum;
                 result["version"] = thawXen.Version;
@@ -380,6 +395,9 @@ internal static class NativeRenderMetadataJson
                 {
                     axialBillboard.AxisX, axialBillboard.AxisY, axialBillboard.AxisZ
                 };
+                break;
+            case ProvingGroundBellBillboardMetadata bellBillboard:
+                result["pivot"] = new[] { bellBillboard.Pivot.X, bellBillboard.Pivot.Y, bellBillboard.Pivot.Z };
                 break;
         }
 

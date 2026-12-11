@@ -4,7 +4,7 @@ namespace NeversoftMultitool.Core.Formats.Texture.Ngc;
 
 internal static class NgcTexCmprDecoder
 {
-    public static byte[] DecodeToRgba(ReadOnlySpan<byte> data, int width, int height)
+    public static byte[] DecodeToRgba(ReadOnlySpan<byte> data, int width, int height, bool useGxPalette = false)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
@@ -46,7 +46,8 @@ internal static class NgcTexCmprDecoder
                             paddedPixels,
                             paddedWidth,
                             x + subX,
-                            y + subY);
+                            y + subY,
+                            useGxPalette);
                         offset += 8;
                     }
                 }
@@ -76,11 +77,13 @@ internal static class NgcTexCmprDecoder
         byte[] output,
         int imageWidth,
         int startX,
-        int startY)
+        int startY,
+        bool useGxPalette)
     {
         var color0 = BinaryPrimitives.ReadUInt16BigEndian(block);
         var color1 = BinaryPrimitives.ReadUInt16BigEndian(block[2..]);
-        var palette = BuildPalette(color0, color1);
+        Span<Rgba32> palette = stackalloc Rgba32[4];
+        FillPalette(color0, color1, palette, useGxPalette);
 
         for (var row = 0; row < 4; row++)
         {
@@ -98,16 +101,25 @@ internal static class NgcTexCmprDecoder
         }
     }
 
-    private static Rgba32[] BuildPalette(ushort color0, ushort color1)
+    private static void FillPalette(ushort color0, ushort color1, Span<Rgba32> palette, bool useGxPalette)
     {
-        var palette = new Rgba32[4];
         palette[0] = DecodeRgb565(color0);
         palette[1] = DecodeRgb565(color1);
 
         if (color0 > color1)
         {
-            palette[2] = Interpolate(palette[0], palette[1], 2, 1);
-            palette[3] = Interpolate(palette[0], palette[1], 1, 2);
+            var high = useGxPalette ? 5 : 2;
+            var low = useGxPalette ? 3 : 1;
+            palette[2] = Interpolate(palette[0], palette[1], high, low);
+            palette[3] = Interpolate(palette[0], palette[1], low, high);
+        }
+        else if (useGxPalette)
+        {
+            // The transparent selector retains the same encoded RGB as the midpoint selector.
+            var a = palette[0];
+            var b = palette[1];
+            palette[2] = new Rgba32(Midpoint(a.R, b.R), Midpoint(a.G, b.G), Midpoint(a.B, b.B), 0xFF);
+            palette[3] = palette[2] with { A = 0 };
         }
         else
         {
@@ -115,7 +127,7 @@ internal static class NgcTexCmprDecoder
             palette[3] = new Rgba32(0, 0, 0, 0);
         }
 
-        return palette;
+        static byte Midpoint(byte a, byte b) => (byte)(a + (b - a) / 2);
     }
 
     private static Rgba32 DecodeRgb565(ushort value)

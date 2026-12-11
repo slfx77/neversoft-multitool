@@ -1,11 +1,49 @@
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Rendering;
+using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Tests.Core.Rendering;
 
 public sealed class SoftwareRasterizerTests
 {
+    [Theory]
+    [InlineData(true, 10)]
+    [InlineData(false, 110)]
+    public void WiiOverlay_UsesSecondUvAndAcceptsEqualDepth(bool perspective, byte expectedRed)
+    {
+        var image = new DecodedImage(2, 1, new byte[] { 0, 0, 0, 255, 110, 0, 0, 255 });
+        var submesh = new RenderSubmesh
+        {
+            Positions = [],
+            Triangles = [],
+            TextureData = [0, 0, 0, 255],
+            TextureWidth = 1,
+            TextureHeight = 1,
+            WiiOverlay = new WiiGxOverlayRaster([], image, false)
+        };
+        var triangle = new RenderTriangle
+        {
+            Sx1 = 2f,
+            Sy2 = 2f,
+            Z0 = 1f,
+            Z1 = 0.5f,
+            Z2 = 0.25f,
+            R0 = 1f,
+            R1 = 1f,
+            R2 = 1f,
+            A0 = 1f,
+            A1 = 1f,
+            A2 = 1f,
+            OverlayUvs = new WiiOverlayUvs(Vector2.Zero, Vector2.UnitX, Vector2.UnitX, perspective)
+        };
+        var pixels = new byte[4];
+        // Pixel centre has screen weights (1/2,1/4,1/4) and reciprocal depth 11/16.
+        float[] depth = [11f / 16f];
+        SoftwareRasterizer.RasterizeTriangle(pixels, depth, 1, 1, triangle, [submesh]);
+        Assert.Equal([expectedRed, (byte)0, (byte)0, (byte)255], pixels);
+    }
+
     [Fact]
     public void RasterizeTriangle_TexturedOverbrightColorModulatesInLinearSpace()
     {

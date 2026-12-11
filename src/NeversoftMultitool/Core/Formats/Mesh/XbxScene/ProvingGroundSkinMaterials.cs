@@ -104,6 +104,10 @@ internal static class ProvingGroundSkinMaterials
         {
             state[j] = ReadUInt32(data, record + 0xC8 + j * 4);
         }
+        // Wibble's first sampler is bound after its packed U/V/W clamp overrides are read.
+        var readAddress = xbox && park && shader == ProvingGroundXenMaterialLibrary.WibbleShader &&
+            binding is { Sampler: 0 };
+        var address = readAddress ? data[record + 0xEA] : 0;
         return new XbxMaterial
         {
             Checksum = checksum,
@@ -113,13 +117,16 @@ internal static class ProvingGroundSkinMaterials
             Passes = [new XbxPass
             {
                 TextureChecksum = binding is { } diffuse ? textures[diffuse.Sampler] : 0, Color = new Vector3(color.X, color.Y, color.Z),
-                ColorW = color.W, HasColor = !xbox || binding.HasValue
+                ColorW = color.W, HasColor = !xbox || binding.HasValue,
+                UAddressing = readAddress ? ThawSceneMeshSupport.ConvertThawAddressMode((uint)address & 1) : 0,
+                VAddressing = readAddress ? ThawSceneMeshSupport.ConvertThawAddressMode((uint)address & 2) : 0
             }],
             ProvingGroundDiffuseUv = park ? binding?.UvSet : null,
             ProvingGroundDiffuseTiling = tiling,
             NextGenXen = xbox ? new NextGenXenMaterialInfo(shader, textures, vertex, pixel, state, binding?.Sampler)
             {
-                ProvingGroundAlphaReference = data[record + 0xE8]
+                ProvingGroundAlphaReference = data[record + 0xE8],
+                ProvingGroundOrderGroup = park ? data[record + 0xE9] : null
             } : null,
             NextGenPs3 = xbox ? null : new NextGenPs3MaterialInfo(shader, textures, vertex, pixel, state, binding?.Sampler)
             {

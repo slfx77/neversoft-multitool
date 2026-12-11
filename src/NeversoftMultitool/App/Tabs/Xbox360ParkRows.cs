@@ -10,14 +10,29 @@ internal static class Xbox360ParkRows
 {
     internal static bool IsOtherXenFile(string path) =>
         path.EndsWith(".xen", StringComparison.OrdinalIgnoreCase) &&
-        !path.EndsWith(".pak.xen", StringComparison.OrdinalIgnoreCase);
+        !path.EndsWith(".pak.xen", StringComparison.OrdinalIgnoreCase) && P8XenParkSource.FindExpandedPackage(path) is null;
 
     internal static void AddFolder(List<MeshFileEntry> rows, IEnumerable<string> packages, ExploreSourceLifetime owner,
         CancellationToken token)
     {
+        var represented = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in rows)
+        {
+            token.ThrowIfCancellationRequested();
+            if (row.IsP8XenPark && row.Source.FileSystemPath is { } file &&
+                P8XenParkSource.FindExpandedPackage(file) is { } package)
+            {
+                represented.Add(package);
+            }
+        }
+
         foreach (var package in packages)
         {
             token.ThrowIfCancellationRequested();
+            if (represented.Contains(Path.GetFullPath(package)))
+            {
+                continue;
+            }
             try
             {
                 var backend = owner.OpenFolderArchive(package, token, ".xen", ArchiveAssetType.Pak);

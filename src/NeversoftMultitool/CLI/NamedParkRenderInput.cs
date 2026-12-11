@@ -55,14 +55,14 @@ internal static class NamedParkRenderInput
         {
             return ps3;
         }
-        if (P8XenParkCommand.TryOpenRender(path, name, token) is { } xbox)
+        if (XenParkCommand.TrySelectExpanded(path, name, token) is { } expanded)
+        {
+            return (expanded, null, new MediaInputOwner(new ExploreArchiveOwner(expanded.OpenRead(token))), null);
+        }
+        if (XenParkCommand.TryOpenRender(path, name, token) is { } xbox)
         {
             var archive = MeshRenderArchiveInput.Adopt(xbox, token);
             return (xbox, archive, new MediaInputOwner(archive), null);
-        }
-        if (ProvingGroundXenParkSource.TryOpen(path, token) is { } lounge)
-        {
-            return OpenXenPark(lounge, ProvingGroundXenParkSource.Name, ProvingGroundXenParkSource.Zone, name, token);
         }
         var parks = LevelMeshCommand.FindXbxParks(FindThps4Manifest(path) ?? path, token) ?? [];
         if (parks.Length == 0 && IsPspCandidate(path))
@@ -93,25 +93,6 @@ internal static class NamedParkRenderInput
         }
         var loose = park.Scene ?? throw new InvalidDataException(CliHelp.Format("CLI.MeshLevel.MissingGeometry", park.FileName));
         return (loose, null, new MediaInputOwner(new ExploreArchiveOwner(loose.OpenRead(token))), null);
-    }
-
-    private static (AssetSource Scene, MeshRenderArchiveInput? Archive, MediaInputOwner Inputs, PspRemixParkCatalog.Park? Psp)
-        OpenXenPark(ArchiveAssetSource scene, string name, string zone, string? selection, CancellationToken token)
-    {
-        try
-        {
-            if (selection is not null)
-            {
-                LevelMeshCommand.SelectPark([new LevelMeshCommand.Park(name, zone, scene)], selection);
-            }
-        }
-        catch (Exception failure)
-        {
-            AssetInputRetirement.RetireFailedAdmission(failure, [new ExploreArchiveOwner(scene.Backend.FileSystem)], nameof(NamedParkRenderInput));
-            throw;
-        }
-        var archive = MeshRenderArchiveInput.Adopt(scene, token);
-        return (scene, archive, new MediaInputOwner(archive), null);
     }
 
     private static LevelMeshCommand.Park Select(string path, string? name, LevelMeshCommand.Park[] parks)

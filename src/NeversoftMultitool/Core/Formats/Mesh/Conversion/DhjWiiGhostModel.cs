@@ -29,16 +29,16 @@ internal sealed record DhjWiiGhostModel(DhjWiiGhostAssets Assets, ModelDocument 
     {
         token.ThrowIfCancellationRequested();
         var source = new FileSystemAssetSource(part.Mesh);
-        var scene = NgcSceneFile.Parse(source.ReadBytes(), out var wii);
+        var scene = NgcSceneFile.ParseForExport(source.ReadBytes(), out var wii, out var coverage);
         if (!wii)
         {
             throw new InvalidDataException($"The original '{role}' does not use the Wii GX skin format.");
         }
         var stem = MeshTypeDetector.GetStem(source.EntryName);
-        var provider = MeshCompanionResolver.BuildNgcSceneTextureProvider(source, stem, part.Texture)
+        var textures = MeshCompanionResolver.BuildNgcSceneTextureBank(source, stem, part.Texture, bindings: coverage)
             ?? throw new InvalidDataException($"The original Wii '{role}' texture bank could not be decoded.");
         // The board and body use the same bind space. The board's own GX weights animate its
         // root, deck ends and trucks on the selected actor rig.
-        XbxGeometryWriter.AppendExplicitSkinPart(document, scene, provider, role, 0, rig, null, token);
+        XbxGeometryWriter.AppendExplicitSkinPart(document, scene, textures.ResolveTexture, role, 0, rig, null, token, textures);
     }
 }

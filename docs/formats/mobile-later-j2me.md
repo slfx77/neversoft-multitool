@@ -222,12 +222,11 @@ All paths are relative to `Sample/Builds`; each variant directory contains
 
 | Use | Variant directory | Package SHA-256 |
 | --- | --- | --- |
-| Downhill Jam reference | `Tony Hawk's Downhill Jam (J2ME - Variants)/Variants/1e3351f3dbe14b5def750b977a2b6df78b2a114b1ace68cf976dc82994ee4c04` | `1e3351f3dbe14b5def750b977a2b6df78b2a114b1ace68cf976dc82994ee4c04` |
-| Downhill Jam alternate music | `Tony Hawk's Downhill Jam (J2ME - Variants)/Variants/363edabdd069c0505b4d1d688d00a230895e45efc02576d2b35d2112a1b069aa` | `363edabdd069c0505b4d1d688d00a230895e45efc02576d2b35d2112a1b069aa` |
-| Project 8 monolithic | `Tony Hawk's Project 8 (J2ME - Variants)/Variants/02d89f19a3f890f851ab06b1fe42b8be770e15b2dfe13305d8b767a2c730f4b6` | `02d89f19a3f890f851ab06b1fe42b8be770e15b2dfe13305d8b767a2c730f4b6` |
-| Project 8 external MIDI | `Tony Hawk's Project 8 (J2ME - Variants)/Variants/52ef40c37dfc153a9c2e419b6fb8a08dc5f70eec9c7396a8c91445319b5ba2f8` | `52ef40c37dfc153a9c2e419b6fb8a08dc5f70eec9c7396a8c91445319b5ba2f8` |
-| Proving Ground split | `Tony Hawk's Proving Ground (J2ME - Variants)/Variants/06fc12bbf51d9e2e53de2811ead2799ab3bfba98ca62d083dd725852fc50328e` | `06fc12bbf51d9e2e53de2811ead2799ab3bfba98ca62d083dd725852fc50328e` |
-| Proving Ground SMAF | `Tony Hawk's Proving Ground (J2ME - Variants)/Variants/7a90c4a5d373366ef7cf6d2f503d70e26cb4593bb4fe10babd3c2ffec761b8e1` | `7a90c4a5d373366ef7cf6d2f503d70e26cb4593bb4fe10babd3c2ffec761b8e1` |
+| Downhill Jam reference | package `1e3351f3dbe14b5def750b977a2b6df78b2a114b1ace68cf976dc82994ee4c04` | `1e3351f3dbe14b5def750b977a2b6df78b2a114b1ace68cf976dc82994ee4c04` |
+| Project 8 monolithic | package `02d89f19a3f890f851ab06b1fe42b8be770e15b2dfe13305d8b767a2c730f4b6` | `02d89f19a3f890f851ab06b1fe42b8be770e15b2dfe13305d8b767a2c730f4b6` |
+| Project 8 external MIDI | package `52ef40c37dfc153a9c2e419b6fb8a08dc5f70eec9c7396a8c91445319b5ba2f8` | `52ef40c37dfc153a9c2e419b6fb8a08dc5f70eec9c7396a8c91445319b5ba2f8` |
+| Proving Ground split | package `06fc12bbf51d9e2e53de2811ead2799ab3bfba98ca62d083dd725852fc50328e` | `06fc12bbf51d9e2e53de2811ead2799ab3bfba98ca62d083dd725852fc50328e` |
+| Proving Ground SMAF | package `7a90c4a5d373366ef7cf6d2f503d70e26cb4593bb4fe10babd3c2ffec761b8e1` | `7a90c4a5d373366ef7cf6d2f503d70e26cb4593bb4fe10babd3c2ffec761b8e1` |
 
 ## Implementation boundary
 

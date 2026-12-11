@@ -10,8 +10,8 @@ No game classes were executed. The codec and call sites were examined using `jav
 
 | Game | SHA-256 directory / package | Relevant bytecode |
 |---|---|---|
-| Project 8 | `Sample/Builds/Tony Hawk's Project 8 (J2ME - Variants)/Variants/02d89f19a3f890f851ab06b1fe42b8be770e15b2dfe13305d8b767a2c730f4b6/original.jar` | `a.a(byte[], int)` reads the indexed image body; `a.a(int,int,int,int)` constructs the PNG palette/transparency chunks; `z` supplies resource access. |
-| Proving Ground | `Sample/Builds/Tony Hawk's Proving Ground (J2ME - Variants)/Variants/06fc12bbf51d9e2e53de2811ead2799ab3bfba98ca62d083dd725852fc50328e/original.jar` | `p.a(byte[], int)` implements the same image codec; its PNG construction uses the same palette-zero transparency condition. |
+| Project 8 | package `02d89f19a3f890f851ab06b1fe42b8be770e15b2dfe13305d8b767a2c730f4b6` | `a.a(byte[], int)` reads the indexed image body; `a.a(int,int,int,int)` constructs the PNG palette/transparency chunks; `z` supplies resource access. |
+| Proving Ground | package `06fc12bbf51d9e2e53de2811ead2799ab3bfba98ca62d083dd725852fc50328e` | `p.a(byte[], int)` implements the same image codec; its PNG construction uses the same palette-zero transparency condition. |
 
 Local disassembly outputs are `output/mobile-p8-a.javap.txt`, `output/mobile-p8-z.javap.txt` and `output/mobile-pg-classes.javap.txt`. These are reproducible inspection artifacts, not implementation dependencies. Bytecode class names are variant-specific.
 

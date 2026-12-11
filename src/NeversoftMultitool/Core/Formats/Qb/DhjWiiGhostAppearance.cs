@@ -98,7 +98,7 @@ internal static class DhjWiiGhostAppearance
     }
 
     internal static Thps3ProQb ReadSectionedScript(Stream primary, ArchiveEntry entry, string scriptPath,
-        long maximumBytes, CancellationToken token)
+        long maximumBytes, CancellationToken token, bool literalGlobalsOnly = false)
     {
         token.ThrowIfCancellationRequested();
         if (entry.Size < 28 || entry.Size > maximumBytes || entry.Offset < 0
@@ -116,7 +116,14 @@ internal static class DhjWiiGhostAppearance
             throw new InvalidDataException($"The Wii script '{scriptPath}' is not a complete big-endian sectioned QB.");
         }
         stream.Position = 0;
-        return new Thps3ProQb(QbFile.Parse(stream, scriptPath, token), token);
+        var file = literalGlobalsOnly
+            ? new QbFile
+            {
+                FileName = scriptPath,
+                Tokens = QbSectionParser.ParseLiteralGlobals(new BorrowedBinaryReader(stream, token), scriptPath)
+            }
+            : QbFile.Parse(stream, scriptPath, token);
+        return new Thps3ProQb(file, token);
     }
 
     internal static byte[] ReadMember(Stream input, ArchiveEntry entry, int maximumSize)

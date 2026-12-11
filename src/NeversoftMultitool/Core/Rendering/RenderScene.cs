@@ -6,6 +6,7 @@ namespace NeversoftMultitool.Core.Rendering;
 internal sealed class RenderScene
 {
     public List<RenderSubmesh> Submeshes { get; } = [];
+    internal WiiGxIndirectLighting? WiiIndirectLighting { get; init; }
     public float MinX { get; set; } = float.MaxValue;
     public float MinY { get; set; } = float.MaxValue;
     public float MinZ { get; set; } = float.MaxValue;

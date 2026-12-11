@@ -11,8 +11,9 @@ internal static class ProvingGroundXenParkSceneAdapter
     internal const string PropSourceFormat = "Proving Ground Xbox 360 prop (base textures)";
 
     internal static bool TryAdapt(ModelDocument document, string identity, [NotNullWhen(true)] out SharedDocument? scene,
-        out string? reason, CancellationToken token) =>
-        PreparedXbxParkSceneAdapter.TryAdapt(document, identity, SourceFormat, null, null, out scene, out reason, token);
+        out string? reason, CancellationToken token, bool animateWibble = false) =>
+        PreparedXbxParkSceneAdapter.TryAdapt(document, identity, SourceFormat, null, null, out scene, out reason, token,
+            animateWibble: animateWibble);
 
     internal static bool TryAdaptProp(ModelDocument document, string identity, [NotNullWhen(true)] out SharedDocument? scene,
         out string? reason, CancellationToken token) =>

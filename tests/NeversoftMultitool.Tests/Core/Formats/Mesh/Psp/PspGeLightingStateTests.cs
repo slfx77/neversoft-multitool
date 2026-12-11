@@ -26,6 +26,18 @@ public sealed class PspGeLightingStateTests(TestPaths paths)
     }
 
     [Fact]
+    public void TextureLevel_PreservesMissingAndExplicitBiasAcrossDraws()
+    {
+        var mesh = PspGeMeshFile.Parse(Build([], [Command(0xC8, 0)], [Command(0xC8, 0xF80000)], []));
+        var materials = mesh.Scene.Materials.ToDictionary(material => material.Checksum);
+        var draws = Assert.Single(mesh.Scene.Sectors).Meshes;
+        Assert.Equal(new uint?[] { null, 0, 0xF80000, 0xF80000 },
+            draws.Select(draw => materials[draw.MaterialChecksum].PspGe!.TextureLevel));
+        Assert.Equal(3, materials.Count);
+        Assert.Equal(draws[2].MaterialChecksum, draws[3].MaterialChecksum);
+    }
+
+    [Fact]
     public void SpecularState_PreservesAbsentZeroAndIndependentWritesAcrossGroups()
     {
         var mesh = PspGeMeshFile.Parse(Build([], [Command(0x57, 0)], [],

@@ -18,6 +18,7 @@ using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
+using NeversoftMultitool.Core.Formats.Script;
 using NeversoftMultitool.Core.Settings;
 
 namespace NeversoftMultitool;
@@ -574,11 +575,21 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             var path = await status.PickFileAsync(
                 [
                     ".ps2", ".ps3", ".psp", ".xen", ".ngc", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".gba", ".nds",
-                    ".gob", ".dz",
-                    ".jar", ".0"
+                    ".gob", ".dz", ".dat",
+                    ".jar", ".0", ".nav", ".wpc"
                 ]);
-            return _disposed || path is null || Ps3ParkRows.IsOtherPs3File(path) || Xbox360ParkRows.IsOtherXenFile(path)
-                ? null : new ExploreSourceRequest(path, true);
+            if (_disposed || path is null || Ps3ParkRows.IsOtherPs3File(path))
+            {
+                return null;
+            }
+
+            if ((Xbox360ParkRows.IsOtherXenFile(path) || path.EndsWith(".wpc", StringComparison.OrdinalIgnoreCase))
+                && !QbNavigationMesh.IsCandidateFileName(path))
+            {
+                return null;
+            }
+
+            return new ExploreSourceRequest(path, true);
         });
     }
 
@@ -1618,7 +1629,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         }
         // Retention is only for another clip/options on the same character and rig.
         // Source-qualified row changes withdraw old capture authority before any await.
-        if (_animPanel.Character?.HasThps4PcShopClips == true)
+        if (_animPanel.Character is { HasThps4PcShopClips: true } or { HasProject8PspSelectorActions: true })
         {
             ClearActiveAnimation();
         }
@@ -1936,7 +1947,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         }
 
         await LoadAnimationPreviewAsync(
-            character, entry, character.XbxSkeletonSelection, preserveCamera: character.HasIndexedNdsSkaterClips);
+            character, entry, character.XbxSkeletonSelection,
+            preserveCamera: character.HasIndexedNdsSkaterClips || character.HasProject8PspSelectorActions);
         UpdateRenderButtons();
     }
 
@@ -2347,7 +2359,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private async Task ExportSelectedAnimationGlbAsync()
     {
         var character = _animPanel.Character;
-        if (character == null || ((character.HasThps4PcShopClips || character.HasIndexedNdsSkaterClips) &&
+        if (character == null || ((character.HasThps4PcShopClips || character.HasIndexedNdsSkaterClips ||
+                                  character.HasProject8PspSelectorActions) &&
                                   !IsCurrentSelectedEntry(character)))
         {
             return;
@@ -2368,7 +2381,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private async Task ExportSelectedAnimationBlendAsync()
     {
         var character = _animPanel.Character;
-        if (character == null || ((character.HasThps4PcShopClips || character.HasIndexedNdsSkaterClips) &&
+        if (character == null || ((character.HasThps4PcShopClips || character.HasIndexedNdsSkaterClips ||
+                                  character.HasProject8PspSelectorActions) &&
                                   !IsCurrentSelectedEntry(character)))
         {
             return;
@@ -2384,6 +2398,13 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
     private IReadOnlyList<AnimationProbe> CaptureAnimationExportProbes(MeshFileEntry character)
     {
+        if (character.HasProject8PspSelectorActions)
+        {
+            return _animationAdmission.Accepted is { Probe.Source: Project8PspSelectorAnimationSource action } acceptedPsp &&
+                   ReferenceEquals(action.Character, character)
+                ? [acceptedPsp.Probe]
+                : [];
+        }
         if (!character.HasIndexedNdsSkaterClips)
         {
             return _animPanel.CheckedMatchingProbes();

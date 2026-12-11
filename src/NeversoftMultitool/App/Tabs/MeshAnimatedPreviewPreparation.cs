@@ -46,7 +46,7 @@ internal static class MeshAnimatedPreviewPreparation
                 $"{character.FormatDisplay} | {animation.DisplayName} | {animation.DurationSec:0.00} s | 0 triangles");
         }
         string? unsupportedReason = null;
-        if (preferNative && character.HasThps4PcShopClips &&
+        if (preferNative && (character.HasThps4PcShopClips || character.HasProject8PspSelectorActions) &&
             MeshConverterTabFileConverter.GetNativeSourceIdentity(character) is { } shopIdentity &&
             XbxShopSkaterSceneAdapter.TryAdapt(document, shopIdentity, out var shopScene, out unsupportedReason, token))
         {

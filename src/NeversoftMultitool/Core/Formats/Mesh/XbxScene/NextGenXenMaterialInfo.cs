@@ -16,4 +16,7 @@ public sealed record NextGenXenMaterialInfo(
 {
     /// <summary>Alpha reference byte at +0xE8 of a Proving Ground v4 material.</summary>
     public byte? ProvingGroundAlphaReference { get; init; }
+
+    /// <summary>Original group byte at +0xE9 of a Proving Ground v4 terrain material.</summary>
+    internal byte? ProvingGroundOrderGroup { get; init; }
 }

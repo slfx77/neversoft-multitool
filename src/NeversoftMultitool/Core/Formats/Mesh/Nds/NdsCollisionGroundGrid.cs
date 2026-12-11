@@ -7,7 +7,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 internal sealed class NdsCollisionGroundGrid
 {
     private const int HeaderSize = 0x38;
-    private const int FractionBits = 24;
 
     private readonly record struct Grid(int Width, int Depth, int XCount, int YCount,
         int XOffset, int YOffset, int Top, int Bottom);
@@ -95,7 +94,8 @@ internal sealed class NdsCollisionGroundGrid
                 continue;
             }
 
-            var height = Intersect(x, y, vertices[face.V0], vertices[face.V1], vertices[face.V2]);
+            var height = NdsCollisionFile.IntersectGroundRay(x, y, _grid.Top, _grid.Bottom,
+                vertices[face.V0], vertices[face.V1], vertices[face.V2]);
             if (height is int hit && hit <= ceiling && (!highest.HasValue || hit > highest.Value))
             {
                 highest = hit;
@@ -103,44 +103,6 @@ internal sealed class NdsCollisionGroundGrid
         }
 
         return highest ?? 0;
-    }
-
-    private int? Intersect(int x, int y, Vector3 first, Vector3 second, Vector3 third)
-    {
-        // The parsed coordinates are exactly representable signed 1/32 units. The ray's XY are
-        // 1024 times those source integers. Specialize the game's oriented segment/triangle test
-        // (0x0204750c) to a downward ray: two signed barycentric numerators and the XY area.
-        var a = first * NdsCollisionFile.VertexScale;
-        var ab = (second - first) * NdsCollisionFile.VertexScale;
-        var ac = (third - first) * NdsCollisionFile.VertexScale;
-        var area = (long)ab.X * (int)ac.Y - (long)ab.Y * (int)ac.X;
-        if (area <= 0 || _grid.Top == _grid.Bottom)
-        {
-            return null;
-        }
-
-        var dx = (long)x - ((int)a.X << 10);
-        var dy = (long)y - ((int)a.Y << 10);
-        var b = dx * (int)ac.Y - dy * (int)ac.X;
-        var c = (long)(int)ab.X * dy - (long)(int)ab.Y * dx;
-        if (b < 0 || c < 0 || b + c > area << 10)
-        {
-            return null;
-        }
-
-        var extent = _grid.Top - _grid.Bottom;
-        var denominator = area * extent;
-        var numerator = area * (_grid.Top - ((long)(int)a.Z << 10)) - b * (int)ab.Z - c * (int)ac.Z;
-        if (numerator < 0 || numerator > denominator)
-        {
-            return null;
-        }
-
-        // The ARM9 shifts both operands to fit a signed 64-bit hardware division and truncates
-        // to 24 fractional bits. Multiplication afterward uses an arithmetic right shift.
-        var shift = Math.Min(FractionBits, BitOperations.LeadingZeroCount((ulong)numerator) - 1);
-        var fraction = (numerator << shift) / (denominator >> (FractionBits - shift));
-        return _grid.Top + (int)((-fraction * extent) >> FractionBits);
     }
 
     private static int Int32(ReadOnlySpan<byte> data, int at) => BinaryPrimitives.ReadInt32LittleEndian(data[at..]);

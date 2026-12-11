@@ -69,7 +69,7 @@ requires `game.0`; the memory route requires the complete joined image.
 Representative package SHA-256:
 `0548febde51e5875e0efcb5e3beb0efe482bfa66d78d9ee70e9acd716599e7e7`.
 Relative catalog path:
-`Tony Hawk's American Wasteland (J2ME - Variants)/Variants/<package hash>/Contents/`.
+each American Wasteland build's `Contents/`.
 
 | File | SHA-256 |
 |---|---|
@@ -604,7 +604,7 @@ detailed report is `TestOutput/thaw-media-census.json`.
 
 Representative package:
 `0694a1e2d11472592ff7e39b04e9f22c639e75ab8e9780c43fdc1b2e3612d2f3`,
-under `Tony Hawk's Underground (J2ME - Variants)/Variants/<hash>/Contents/THUG/`.
+under each Underground build's `Contents/THUG/`.
 The Level Pack representative is
 `85a179b553289d8351f4a1b0081af491ce1236daa7a4baa64463e80b871f3b1f`,
 under its own build directory and `Contents/THUG_LevelPack/`.
@@ -1366,7 +1366,7 @@ need validation before claiming complete MIDI fidelity.
 ## THPS4 animation metadata and integrity caveat
 
 Package `45d613c2f60fad9635f96780d16506c08740352cf98409027b81cceebf118922`
-is under `Tony Hawk's Pro Skater 4 (J2ME - Variants)/Variants/<hash>/Contents/`.
+is under the Pro Skater 4 J2ME build's `Contents/`.
 `i.class` SHA-256:
 `8b339cb55ce726e07ea59cb50344d4da16ef595882e7d05c1b98b7a0c3ed8b85`.
 

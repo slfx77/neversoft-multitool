@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using NeversoftMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Core.Models;
 
 namespace NeversoftMultitool.Core.Formats.Texture.NextGen;
 
@@ -155,7 +156,8 @@ public static class NextGenTexFile
 
     /// <summary>Decodes requested Xbox 360 images and optionally reports their original fetch descriptors.</summary>
     internal static List<Ps2Texture> ReadXenonSelection(byte[] data, IReadOnlySet<uint> requested, CancellationToken token,
-        Action<uint, ReadOnlyMemory<byte>>? retainFetch = null)
+        Action<uint, ReadOnlyMemory<byte>>? retainFetch = null,
+        (uint Checksum, Action<IReadOnlyList<SceneImageMipLevel>> Retain)? retainLowerMips = null)
     {
         token.ThrowIfCancellationRequested();
         if (!TryReadDictionary(data, out var body, out var header, out var error) || header.Platform != 1)
@@ -177,6 +179,13 @@ public static class NextGenTexFile
             if (retainFetch is not null && header.AuxStride >= 24 && auxiliaryEnd <= body.Length)
             {
                 retainFetch(key, body.AsSpan(auxiliaryEnd - 24, 24).ToArray());
+            }
+            if (retainLowerMips is { } selected && selected.Checksum == key &&
+                header.RecordSize == XenosPackedMipChain.RecordBytes && header.AuxStride >= 24 &&
+                XenosPackedMipChain.TryReadLayout(body, header.TableOffset, header.Count, index,
+                    auxiliaryEnd, header.DataStart, out var layout))
+            {
+                selected.Retain(XenosPackedMipChain.Decode(body, layout, token));
             }
         }
         return textures;
@@ -288,6 +297,53 @@ public static class NextGenTexFile
             if (cube is null) return null;
         }
         return cube;
+    }
+
+    /// <summary>Checks the complete four-level 32×32 BC1 white texture used by the Training scene.</summary>
+    internal static bool IsPs3WhiteBc1MipChain(byte[] dictionary, ReadOnlySpan<byte> vram, uint checksum)
+    {
+        const int mipBytes = 512 + 128 + 32 + 8;
+        var payload = ReadPs3LinearMipPayload(dictionary, vram, checksum, 32, 32, mipBytes, 0x86040200);
+        for (var offset = 0; offset < payload.Length; offset += 8)
+        {
+            // Both endpoints are RGB565 white. Every BC1 index selects the first endpoint.
+            if (BinaryPrimitives.ReadUInt64BigEndian(payload[offset..]) != 0xFFFFFFFF00000000UL) return false;
+        }
+        return !payload.IsEmpty;
+    }
+
+    internal static ReadOnlySpan<byte> ReadPs3LinearMipPayload(byte[] dictionary, ReadOnlySpan<byte> vram,
+        uint checksum, ushort width, ushort height, int payloadLength, uint formatWord)
+    {
+        if (!TryReadDictionary(dictionary, out var body, out var header, out _) || header.Platform != 2)
+        {
+            return default;
+        }
+
+        ReadOnlySpan<byte> payload = default;
+        for (var index = 0; index < header.Count; index++)
+        {
+            var row = header.TableOffset + index * header.RecordSize;
+            if (BinaryPrimitives.ReadUInt32BigEndian(body.AsSpan(row + 4)) != checksum) continue;
+
+            var record = ReadRecord(body, header, index);
+            var auxiliary = header.AuxOffset(index);
+            var gcm = body.AsSpan(auxiliary, header.AuxStride);
+            if (!payload.IsEmpty || record.Width != width || record.Height != height ||
+                record.PayloadLength != payloadLength || record.PayloadOffset > vram.Length - payloadLength ||
+                BinaryPrimitives.ReadUInt32BigEndian(body.AsSpan(row + 0x28)) != (uint)auxiliary ||
+                BinaryPrimitives.ReadUInt32BigEndian(gcm) != formatWord ||
+                BinaryPrimitives.ReadUInt32BigEndian(gcm[4..]) != 0x0000AAE4 ||
+                BinaryPrimitives.ReadUInt16BigEndian(gcm[8..]) != width ||
+                BinaryPrimitives.ReadUInt16BigEndian(gcm[10..]) != height ||
+                BinaryPrimitives.ReadUInt16BigEndian(gcm[12..]) != 1)
+            {
+                return default;
+            }
+
+            payload = vram.Slice(record.PayloadOffset, payloadLength);
+        }
+        return payload;
     }
 
     private static Ps2Texture ReadTexture(byte[] body, Header header, int index, byte[]? vramPayload)
@@ -465,7 +521,7 @@ public static class NextGenTexFile
     ///     a "KEEP OUT / NO TRESPASSING" sign that only reads correctly after a
     ///     vertical flip — to catch it.
     /// </remarks>
-    private static byte[] FlipRows(byte[] rgba, int width, int height)
+    internal static byte[] FlipRows(byte[] rgba, int width, int height)
     {
         var stride = checked(width * 4);
         var flipped = new byte[rgba.Length];

@@ -23,6 +23,9 @@ public sealed class XbxMesh
     /// <summary>Authored texture coordinates after UV0, in the same compact vertex order.</summary>
     public Vector2[][] ExtraTexCoords { get; init; } = [];
 
+    /// <summary>Original GX NBT3 operands when present, with null slots for vertices without a complete basis.</summary>
+    internal NgcWiiNormalBasis?[]? WiiNormalBasis { get; init; }
+
     /// <summary>Raw physical attribute pairs retained for the verified Proving Ground PS3 skin layout.</summary>
     internal ProvingGroundPs3SkinAttributes? ProvingGroundPs3SkinAttributes { get; init; }
 
@@ -36,6 +39,7 @@ public sealed class XbxMesh
 
     /// <summary>The original second position shared by a Proving Ground Xbox 360 billboard quad.</summary>
     internal Vector3? ProvingGroundBillboardPivot { get; init; }
+    internal ProvingGroundXenTerrainDraw? ProvingGroundXenTerrainDraw { get; set; }
 
     /// <summary>Face indices from LOD 0 (degenerate triangle strip or pre-triangulated).</summary>
     public required ushort[] FaceIndices { get; init; }

@@ -68,12 +68,15 @@ public sealed class P8Ps3ParkDecalTests(TestPaths paths)
         var displayed = preview.Materials[index];
         Assert.Equal(SceneAlphaMode.Blend, displayed.AlphaMode);
         Assert.Equal(material.BaseColor, displayed.BaseColor);
-        Assert.Equal(3f / 255f, displayed.BlendAlphaCutoff);
+        Assert.Equal(MathF.BitIncrement(3f / 255f), displayed.BlendAlphaCutoff);
         Assert.Equal(imageIndex, Assert.IsType<SceneTextureBinding>(displayed.Texture).ImageIndex);
         var projected = preview.Meshes.SelectMany(mesh => mesh.Primitives).Where(p => p.MaterialIndex == index).ToArray();
         Assert.Equal(4, projected.Length);
         Assert.Equal(portable.SelectMany(p => p.Vertices).Select(v => v.Color),
             projected.SelectMany(p => p.Vertices).Select(v => v.Color));
+
+        CheckCoverage("mat_861D5712", ModelAlphaMode.Mask, SceneAlphaMode.Mask, 15, 2);
+        CheckCoverage("mat_923A179D", ModelAlphaMode.Blend, SceneAlphaMode.Blend, 55, 1);
 
         // Exercise the shader rule with mixed alpha on a private copy of a triangle using the same retail material.
         var prim = portable[0];
@@ -95,6 +98,24 @@ public sealed class P8Ps3ParkDecalTests(TestPaths paths)
             var expectedColors = colors.SelectMany(color => Enumerable.Repeat(new Vector4(color >> 24,
                 (color >> 16) & 255, (color >> 8) & 255, color & 255) / 255f, repetitions));
             Assert.Equal(expectedColors, draws[draw].draw.Vertices.Select(v => v.Color));
+        }
+
+        void CheckCoverage(string name, ModelAlphaMode modelMode, SceneAlphaMode sceneMode,
+            byte reference, int drawCount)
+        {
+            var surface = Assert.Single(document.Materials, candidate => candidate.Name == name);
+            var slot = document.Materials.IndexOf(surface);
+            Assert.Equal(modelMode, surface.AlphaMode);
+            var authored = reference / 255f;
+            Assert.Equal(authored, surface.AlphaCutoff);
+            var binding = Assert.IsType<int>(surface.TextureIndex);
+            Assert.Equal(0xC32972BBu, document.Textures[binding].NativeChecksum);
+            var view = preview.Materials[slot];
+            Assert.Equal(sceneMode, view.AlphaMode);
+            var cutoff = sceneMode == SceneAlphaMode.Mask ? view.AlphaCutoff : view.BlendAlphaCutoff;
+            Assert.Equal(MathF.BitIncrement(authored), cutoff);
+            Assert.Equal(drawCount, preview.Meshes.SelectMany(candidate => candidate.Primitives)
+                .Count(primitive => primitive.MaterialIndex == slot));
         }
     }
 }
