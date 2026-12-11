@@ -22,10 +22,13 @@ reference, and optional synthetic JAR. Generate the current combined references
 with `python -B tools/research/gbc/make_gbc_texture_reference.py`. Use
 `TestOutput/gbc-integration/GbcThps1Textures.json` (or titles 2/3), whose `entries`
 contain the original bitmap prefix followed by isolated default sprite frames
-and then any bounded font atlases.
+and then any bounded font atlases. Later source families append: THPS1 scrolling
+backgrounds at 438–440 and THPS2 generic previews at 5,312–5,381.
 Each entry retains the source context, local/source frame identifiers, appearance,
 tilemap origin, OAM offsets, object anchor, canvas origin, nullable font sheet
-and palette style, and RGBA hash. Font atlases have no object anchor.
+and palette style, and RGBA hash. Font atlases and empty generic sprite previews
+have no object anchor. Empty previews explicitly retain zero source geometry
+while displaying a transparent 1×1 image.
 The reference is composed only from the source/Python/native-backed title goldens;
 application output never supplies expected values.
 
@@ -35,8 +38,11 @@ It preserves the authored anchors without recentering. The report lists each
 route separately, including its independently predicted output directory and
 complete PNG membership. Outputs use a `game.gbc-images/<verified-title-id>` directory with separate
 `bitmaps`, `sprites` and `fonts` subdirectories. Current references expect
-438 THPS1, 5,312 THPS2 and 3,412 THPS3 images: 101 backgrounds, 9,053 sprite
-frames and eight font atlases in total. Dynamic text remains outside this list.
+441 THPS1, 5,382 THPS2 and 3,412 THPS3 images: 104 backgrounds, 9,123 sprite
+previews and eight font atlases in total. The 70 appended THPS2 previews include
+five fixed-palette menu icons and five HUD frames for each of 13 characters,
+with clothing 0; 13 HUD entries have empty source geometry. Dynamic text remains
+outside this list.
 
 Older bitmap-only references are explicitly rejected for the broadened Texture
 route. They remain unchanged in the dedicated bitmap Core/CLI tests and retained
@@ -56,3 +62,8 @@ can preserve the exact reference/golden chain from completed runs. Use the PNG
 verifier's `--snapshot <directory>` option for those historical exports. The
 9,151-image baseline is retained at
 `TestOutput/gbc-integration/reference-baseline-9151`.
+The exact current references before the generic append and both matching input
+chains are separately retained at
+`TestOutput/gbc-integration/reference-thps2-before-generic-5312`; its manifest
+distinguishes the active reference's earlier sprite metadata hash from the
+updated Core golden's hash. Their 5,312 complete entry objects are identical.

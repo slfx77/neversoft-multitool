@@ -1,83 +1,82 @@
-"""Import the supplied GBC archives and verify every published byte independently."""
+"""Verify every published GBC cartridge byte against its source ZIP, independently of the application.
+
+Each Game Boy Color build holds one cartridge ROM and nothing else; its source ZIP is the build's
+media in the shared media root. This reads both with the standard library and checks that the ROM
+is exactly the ZIP's single .gbc member, that the ZIP still passes its own CRCs, and that the
+cartridge header parses and agrees with the ROM. Nothing is imported, moved or written to the corpus.
+"""
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
-import subprocess
 import zipfile
 
-from inventory_gbc_sources import DEFAULT_NAMES, ROOT, header
+from inventory_gbc_sources import ROOT, header
+
+sys.path.insert(0, str(ROOT / "tools" / "common"))
+from sample_paths import SAMPLE_BUILDS, gbc_rom  # noqa: E402
 
 
 def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--generator", type=Path, required=True)
-    ap.add_argument("--sources", type=Path, default=Path.home() / "Downloads")
-    ap.add_argument("--research", type=Path, default=ROOT / "TestOutput/gbc-research-cache")
-    ap.add_argument("--samples", type=Path, default=ROOT / "Sample/Builds")
-    ap.add_argument("--output", type=Path, required=True)
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--media", type=Path, default=ROOT.parent / "Media",
+                    help="shared media root holding each build's source ZIP")
+    ap.add_argument("--output", type=Path, help="directory to write validation.json into")
     args = ap.parse_args()
-    args.output.mkdir(parents=True, exist_ok=True)
-    inputs = [(args.sources / name).resolve(strict=True) for name in DEFAULT_NAMES]
-    expected = {}
-    originals = {}
-    for path in inputs:
-        raw = path.read_bytes()
-        archive_hash = digest(raw)
-        originals[str(path)] = archive_hash
-        with zipfile.ZipFile(path) as archive:
-            assert archive.testzip() is None
-            members = [member for member in archive.infolist() if member.filename.lower().endswith(".gbc")]
-            assert len(members) == 1
+
+    builds = sorted(d for d in SAMPLE_BUILDS.iterdir() if d.is_dir() and ", GBC - " in d.name)
+    if not builds:
+        raise SystemExit("no GBC builds are staged")
+
+    cartridges = []
+    for build in builds:
+        rom_path = gbc_rom(build.name)
+        rom = rom_path.read_bytes()
+        files = [p for p in build.rglob("*") if p.is_file()]
+        if files != [rom_path]:
+            raise SystemExit(f"{build.name}: a build holds its cartridge and nothing else; found {len(files)} files")
+
+        media = args.media / build.name
+        zips = sorted(p for p in media.iterdir() if p.is_file() and p.suffix.lower() == ".zip")
+        if len(zips) != 1:
+            raise SystemExit(f"{build.name}: expected one source ZIP in {media}, found {len(zips)}")
+        with zipfile.ZipFile(zips[0]) as archive:
+            if archive.testzip() is not None:
+                raise SystemExit(f"{zips[0].name}: a member failed its stored CRC")
+            members = [m for m in archive.infolist() if m.filename.lower().endswith(".gbc")]
+            if len(members) != 1:
+                raise SystemExit(f"{zips[0].name}: expected one .gbc member, found {len(members)}")
             member = members[0]
-            rom = archive.read(member)
-        record = expected.setdefault(digest(rom), dict(rom=rom, header=header(rom), packages={}))
-        package = record["packages"].setdefault(archive_hash, dict(raw=raw, member=member.filename, crc=member.CRC, sources=[]))
-        package["sources"].append(str(path))
-    assert len(expected) == 3 and sum(len(v["packages"]) for v in expected.values()) == 3
-    command = ["dotnet", str(args.generator.resolve(strict=True)), "--research-root", str(args.research.resolve()),
-               "--sample-root", str(args.samples.resolve())]
-    for path in inputs:
-        command.extend(["--gbc-archive", str(path)])
-    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
-    (args.output / "import.log").write_text(result.stdout + result.stderr, encoding="utf-8")
-    assert result.returncode == 0, result.stdout + result.stderr
-    published = []
-    for root in (args.research, args.samples):
-        catalog = json.loads((root / "gbc-catalog.json").read_text(encoding="utf-8"))
-        assert (catalog["sourceFiles"], catalog["uniquePackages"], catalog["duplicatePackages"], catalog["uniqueRoms"]) == (5, 3, 2, 3)
-        assert {v["romSha256"] for v in catalog["variants"]} == set(expected)
-        for variant in catalog["variants"]:
-            record = expected[variant["romSha256"]]
-            rom_path = root / variant["romPath"]
-            assert rom_path.read_bytes() == record["rom"]
-            assert variant["romBytes"] == len(record["rom"])
-            assert variant["header"]["headerHex"].lower() == record["header"]["source_hex"]
-            variant_root = root / variant["outputPath"]
-            assert json.loads((variant_root / "variant.json").read_text()) == variant
-            index = json.loads((variant_root.parent.parent / "gbc-index.json").read_text())
-            assert variant in index["variants"]
-            assert {p["sha256"] for p in variant["packages"]} == set(record["packages"])
-            for package in variant["packages"]:
-                original = record["packages"][package["sha256"]]
-                assert package["memberName"] == original["member"] and package["memberCrc32"] == original["crc"]
-                assert sorted(package["sources"]) == sorted(original["sources"])
-                assert package["bytes"] == len(original["raw"])
-                assert (variant_root / "Sources" / package["sha256"] / "original.zip").read_bytes() == original["raw"]
-            published.append(dict(path=str(rom_path.resolve()), sha256=variant["romSha256"], bytes=variant["romBytes"]))
-    assert all(digest(Path(path).read_bytes()) == value for path, value in originals.items())
-    report = dict(schemaVersion=1, passed=True, originalArchives=originals, sourceArchivesUnchanged=True,
-                  sourceReferences=5, uniquePackages=3, distinctCartridges=3, publishedCartridges=published, command=command)
-    (args.output / "validation.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-    print(json.dumps(dict(passed=True, sourceReferences=5, uniquePackages=3, distinctCartridges=3,
-                          verifiedRomCopies=len(published), originalsUnchanged=True)))
+            member_bytes = archive.read(member)
+
+        if rom != member_bytes:
+            raise SystemExit(f"{build.name}: the staged ROM differs from its ZIP member")
+        if rom_path.name != member.filename:
+            raise SystemExit(f"{build.name}: the ROM is renamed; expected {member.filename!r}, found {rom_path.name!r}")
+        fields = header(rom)
+        for check in ("nintendo_logo_matches", "rom_size_matches", "header_checksum_matches", "global_checksum_matches"):
+            if not fields.get(check):
+                raise SystemExit(f"{build.name}: cartridge header check {check} failed")
+
+        cartridges.append({"build": build.name, "rom": rom_path.name, "romBytes": len(rom), "romSha256": digest(rom),
+                           "sourceZip": zips[0].name, "sourceZipSha256": digest(zips[0].read_bytes()),
+                           "memberCrc32": f"{member.CRC:08x}", "header": fields})
+
+    report = {"schemaVersion": 2, "passed": True, "cartridges": cartridges}
+    if args.output:
+        args.output.mkdir(parents=True, exist_ok=True)
+        (args.output / "validation.json").write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
+    print(json.dumps({"passed": True, "cartridges": len(cartridges),
+                      "builds": [c["build"] for c in cartridges]}, indent=2))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

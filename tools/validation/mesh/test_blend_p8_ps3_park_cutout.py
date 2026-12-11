@@ -32,13 +32,10 @@ def check_materials():
     assert alpha.inputs[0].links[0].from_socket == base.outputs["Value"]
     assert base.inputs[1].default_value == 1.0
     test = nodes[prefix + "ALPHA_TEST"]
-    assert test.operation == "LESS_THAN"
+    assert test.operation == "GREATER_THAN"
     assert test.inputs[0].links[0].from_socket == alpha.outputs["Value"]
     assert math.isclose(test.inputs[1].default_value, cutoff, abs_tol=1e-7)
-    coverage = nodes[prefix + "COVERAGE"]
-    assert coverage.operation == "SUBTRACT" and coverage.inputs[0].default_value == 1.0
-    assert coverage.inputs[1].links[0].from_node == test
-    assert nodes[prefix + "SURFACE"].inputs[0].links[0].from_node == coverage
+    assert nodes[prefix + "SURFACE"].inputs[0].links[0].from_node == test
     assert cutout.surface_render_method == "DITHERED"
 
     base_color = nodes[prefix + "BASE_COLOR"]
@@ -47,6 +44,18 @@ def check_materials():
     assert modulation.inputs["Color1"].links[0].from_node == base_color
     assert modulation.inputs["Color2"].links[0].from_socket == texture.outputs["Color"]
     assert nodes[prefix + "EMISSION"].inputs["Color"].links[0].from_node == modulation
+
+    decal = bpy.data.materials["mat_923A179D"]
+    nodes = decal.node_tree.nodes
+    test = nodes[prefix + "ALPHA_TEST"]
+    assert test.operation == "GREATER_THAN"
+    assert math.isclose(test.inputs[1].default_value, 55 / 255, abs_tol=1e-7)
+    assert test.inputs[0].links[0].from_node == nodes[prefix + "TEXTURE_ALPHA"]
+    tested_alpha = nodes[prefix + "TESTED_ALPHA"]
+    assert tested_alpha.operation == "MULTIPLY"
+    assert tested_alpha.inputs[0].links[0].from_node == nodes[prefix + "TEXTURE_ALPHA"]
+    assert tested_alpha.inputs[1].links[0].from_node == test
+    assert nodes[prefix + "SURFACE"].inputs[0].links[0].from_node == tested_alpha
 
     opaque = bpy.data.materials["Opaque control"]
     assert opaque["neversoft_viewport_blend_hint"] == "opaque"
@@ -81,6 +90,12 @@ with tempfile.TemporaryDirectory() as output:
                       for name, mode in ((cutout_name, "Mask"), ("Opaque control", "Opaque"))],
     }
     manifest["Materials"].append({
+        "Name": "mat_923A179D", "AlphaMode": "Blend", "AlphaCutoff": 55 / 255, "TextureIndex": 0,
+        "BaseColor": [178 / 255, 178 / 255, 178 / 255, 1], "Unlit": True,
+        "NativeMetadata": [{"kind": "p8_ps3_park_material", "checksum": 0x923A179D,
+                            "inspectionBlend": "source_alpha", "alphaReference": 55}],
+    })
+    manifest["Materials"].append({
         "Name": "Skate Shop light", "AlphaMode": "Opaque", "TextureIndex": 0,
         "BaseColor": [0.75, 0.75, 0.75, 0.5], "Unlit": True,
         "NativeMetadata": [{"kind": "p8_ps3_park_material", "checksum": 0xF9067CA7,
@@ -93,4 +108,4 @@ with tempfile.TemporaryDirectory() as output:
     bpy.ops.wm.save_as_mainfile(filepath=path)
     bpy.ops.wm.open_mainfile(filepath=path)
     check_materials()
-    print("Verified Project 8 PS3 cutout, opaque sampler and additive inspection surface after reopening.")
+    print("Verified Project 8 PS3 strict cutout, strict tested blend, opaque sampler and additive surface after reopening.")

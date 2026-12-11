@@ -186,8 +186,8 @@ gate. The CLI applies the actual translated request functions separately.
 Reproduce from the repository root with fresh output names:
 
 ```powershell
-$thps1Rom = "Sample/Builds/Tony Hawk's Pro Skater (GBC - Variants)/Variants/a365aa4da19001f6894ce64ba1cf184e9144362353cdf3db3eae49ac8a8a347c/game.gbc"
-$thps2Rom = "Sample/Builds/Tony Hawk's Pro Skater 2 (GBC - Variants)/Variants/9b3505986288ff7f7648472e3caa555c044ec1f6b0e8f656f64811fd65b489a3/game.gbc"
+$thps1Rom = "Sample/Builds/Tony Hawk's Pro Skater (2000-3, GBC - Final)/Tony Hawk's Pro Skater (USA, Europe).gbc"
+$thps2Rom = "Sample/Builds/Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)/Tony Hawk's Pro Skater 2 (USA, Europe).gbc"
 python tools/research/gbc/run_bizhawk_probe.py $thps1Rom --output TestOutput/gbc-bizhawk/thps1-audio-state-03 --audio-driver-oracle thps1 --frames 600 --capture-every 100 --timeout 120
 python tools/research/gbc/run_bizhawk_probe.py $thps2Rom --output TestOutput/gbc-bizhawk/thps2-audio-state-03 --audio-driver-oracle thps2 --frames 600 --capture-every 100 --timeout 120
 python tools/research/gbc/compare_thps12_audio_oracle.py TestOutput/gbc-bizhawk/thps1-audio-state-03

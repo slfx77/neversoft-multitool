@@ -26,11 +26,24 @@ def verify_combined(root: Path, report: dict, snapshot: Path | None = None) -> d
     for name, digest in golden['inputGoldenSha256'].items():
         assert hashlib.sha256((golden_root / name).read_bytes()).hexdigest() == digest, name
     entries = golden['entries']
+    sprite_anchors=sum(entry['kind']=='sprite' and entry['objectAnchorX'] is not None for entry in entries)
+    empty_previews=[entry for entry in entries if entry['sourceKind']=='source-bound-empty-generic-sprite']
+    for entry in empty_previews:
+        assert entry['kind']=='sprite' and entry['width']==entry['height']==1
+        assert entry['rgbaSha256']==hashlib.sha256(bytes(4)).hexdigest()
+        assert all(entry[key] is None for key in ('minimumOamOffsetX','minimumOamOffsetY','pixelOriginOffsetX','pixelOriginOffsetY','objectAnchorX','objectAnchorY'))
     fonts=golden.get('fontAtlasCount',0)
     assert len(entries) == golden['bitmapCount'] + golden['spriteFrameCount'] + fonts == report['actualWindowsTextureCount']
     assert [entry['index'] for entry in entries] == list(range(len(entries)))
-    assert all(entry['kind'] == ('bitmap' if index < golden['bitmapCount'] else 'sprite' if index < golden['bitmapCount']+golden['spriteFrameCount'] else 'font')
+    appended = sum(entry['sourceKind'] == 'extra-scrolling' for entry in entries)
+    prefix = golden['bitmapCount'] - appended
+    appended_sprites=sum(entry['sourceKind']=='source-bound-group0-sprite' for entry in entries)
+    prefix_sprites=golden['spriteFrameCount']-appended_sprites
+    appended_bitmap_start=prefix+prefix_sprites+fonts
+    assert all(entry['kind'] == ('bitmap' if index < prefix else 'sprite' if index < prefix+prefix_sprites else 'font' if index < appended_bitmap_start else 'bitmap' if index < appended_bitmap_start+appended else 'sprite')
                for index, entry in enumerate(entries))
+    assert all(entry['sourceKind'] == 'extra-scrolling' for entry in entries[appended_bitmap_start:appended_bitmap_start+appended])
+    assert all(entry['sourceKind'] == 'source-bound-group0-sprite' for entry in entries[len(entries)-appended_sprites:])
     assert report['bitmapCount'] == golden['bitmapCount']
     assert report['spriteFrameCount'] == golden['spriteFrameCount']
     assert report.get('fontAtlasCount',0)==fonts
@@ -45,7 +58,8 @@ def verify_combined(root: Path, report: dict, snapshot: Path | None = None) -> d
     for route in report['routes']:
         assert route['images'] == route['childCount'] == route['pngsWritten'] == len(entries)
         assert route['bitmapCount'] == golden['bitmapCount'] and route['spriteFrameCount'] == golden['spriteFrameCount']
-        assert route['spriteAnchorsChecked'] == golden['spriteFrameCount']
+        assert route['spriteAnchorsChecked'] == sprite_anchors
+        assert route.get('emptySpritePreviewsChecked',0) == len(empty_previews)
         assert route.get('fontAtlasCount',0)==fonts
         extended='fontSheetIndex' in entries[0]
         assert route['facadeMetadataFieldsChecked'] == (23 if extended else 21) * len(entries)
@@ -68,7 +82,7 @@ def verify_combined(root: Path, report: dict, snapshot: Path | None = None) -> d
             assert resolved.is_relative_to(root.resolve())
             wanted[relative] = entry
         route_rows.append(dict(name=route['name'], pngCount=len(entries), pixels=golden['pixels'],
-                               spriteAnchors=golden['spriteFrameCount']))
+                               spriteAnchors=sprite_anchors,emptySpritePreviews=len(empty_previews)))
     actual_paths = {path.relative_to(root).as_posix() for path in root.rglob('*.png')}
     assert actual_paths == set(wanted), dict(missing=sorted(set(wanted) - actual_paths), extra=sorted(actual_paths - set(wanted)))
     rows = []
