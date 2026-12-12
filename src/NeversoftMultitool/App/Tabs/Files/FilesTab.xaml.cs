@@ -93,7 +93,8 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         [
             new FilesThumbnailLane(FilesThumbnailLanes.Models, tree => new FilesModelProducer(tree, _modelRows)),
             new FilesThumbnailLane(FilesThumbnailLanes.Pictures,
-                tree => new FilesPictureProducer(tree, _textureRows, _bitmapRows))
+                tree => new FilesPictureProducer(tree, _textureRows, _bitmapRows)),
+            new FilesThumbnailLane(BrowseMedia.Video, tree => new FilesVideoPosterProducer(tree))
         ]);
         _checks = new(FilesGallery, FilesLayout, FilesExtractionPage,
             _results.SelectVisible, FilesSelectNone, FilesExtractSelected);
