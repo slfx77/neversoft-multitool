@@ -24,7 +24,7 @@ export route is claimed.
 | Tony Hawk's Underground | **Decoded / tested:** ten full-colour mixed 4bpp/8bpp tile surfaces and palettes, plus separately named occlusion masks. | **Decoded / tested geometry:** all ten parametric collision grids execute from the ROM; textured-mesh UV registration is **approximate and centred**. **Rails are drawn.** | **Decoded / tested geometry and animation:** nine `S3D` version-11 models carve, and the four-part rider (body, head, deck and a shopping-cart prop; 300 faces, 5,816 frames) exports statically and per clip across all 202 clips. **The page is rebuilt from the ROM** with THPS4's mechanism and the cart's own precomputed base table, for the first pro's outfit and deck — a stated choice. Per-part visibility is runtime state, so the parked cart is exported with the skater; the five clips that ride it move it into place. | **Decoded / tested:** sparse unsigned-PCM8 banks and seven sequenced songs; structurally validated, not yet byte-compared with emulator audio. |
 | Tony Hawk's Underground 2 | **Decoded / tested:** seven full-colour mixed 4bpp/8bpp tile surfaces and palettes, plus separately named occlusion masks. | **Decoded / tested geometry:** all seven parametric collision grids execute from the ROM; textured-mesh UV registration is **approximate and centred**. **Rails are drawn**, including the hydrant point rails. | **Decoded / tested geometry and animation:** four `S3D` version-11 models carve, and the seven-part rider (365 faces, 4,968 frames) exports statically and across all 193 clips. The page is rebuilt from the ROM as for THUG; the same runtime-visibility caveat applies. | **Decoded / tested:** sparse unsigned-PCM8 banks and six sequenced songs; structurally validated, not yet byte-compared with emulator audio. |
 | Tony Hawk's American Sk8land | **Decoded / tested:** twelve full-colour mixed 4bpp/8bpp tile surfaces and palettes, plus separately named occlusion masks. | **Decoded / tested geometry:** all twelve parametric collision grids execute from the ROM; textured-mesh UV registration is **approximate and centred**. **Rails are drawn.** | **Decoded / tested geometry and animation:** four `S3D` version-11 models carve; the cart ships THUG's rider record byte for byte, so it exports identically across all 202 clips, and its page is rebuilt from the cart's own tables (sizes 16,8,16,16,16,24). | **Decoded / tested:** sparse unsigned-PCM8 banks and nine sequenced songs; structurally validated, not yet byte-compared with emulator audio. |
-| Tony Hawk's Downhill Jam | All 11 courses carry indexed polygon geometry, flat palette fills and texture pages, including the 64×64 page zero. The ordinary mesh exporter writes every drawable triangle. The 16-byte object records supply positions and type IDs. Their meshes are unresolved. | Collision polylines and stored road edges are decoded. The dedicated collision GLB draws them as narrow ribbons and adds a road strip where the two edge arrays have matching lengths. Course 06 has unequal edge counts and course 10 has one edge. | 24 indexed riders share 94 pose clips. Each rider uses the texture and palette paired with its model. Custom bodies retain the cartridge's palette keys. Three pro models also reference a flat color outside their skin palette. | **Decoded / tested:** sparse unsigned-PCM8 banks and 11 sequenced songs; structurally validated, not yet byte-compared with emulator audio. |
+| Tony Hawk's Downhill Jam | All 11 courses carry indexed polygon geometry, flat palette fills and texture pages, including the 64×64 page zero. The ordinary mesh exporter writes every drawable triangle. The 16-byte object records supply positions and type IDs. Five type IDs with ROM-identified sprites export as flat props at their stored positions. Other types retain position markers. | Collision polylines and stored road edges are decoded. The dedicated collision GLB draws them as narrow ribbons and adds a road strip where the two edge arrays have matching lengths. Course 06 has unequal edge counts and course 10 has one edge. | 24 indexed riders share 94 pose clips. Each rider uses the texture and palette paired with its model. Custom bodies retain the cartridge's palette keys. Three pro models also reference a flat color outside their skin palette. | **Decoded / tested:** sparse unsigned-PCM8 banks and 11 sequenced songs; structurally validated, not yet byte-compared with emulator audio. |
 
 The THPS4-through-Sk8land collision corpus covers 37 levels, 68,179 grid
 cells and 2,555 referenced height-object slots. No referenced height function
@@ -170,6 +170,34 @@ also accepts the cartridge directly and can select a single recorded pose.
 NeversoftMultitool gba-dhj-model downhill-jam.gba --output dhj-riders
 NeversoftMultitool gba-dhj-model downhill-jam.gba --output one-pose --index 19 --clip 79 --frame 0
 ```
+
+Front-end art — logos, title cards, menu backdrops, portraits — comes out of
+either engine through one command, because the two carts pack it differently and
+nothing else about it differs:
+
+```text
+NeversoftMultitool gba-image game.gba --output screens
+```
+
+THPS2 stores its 13 screens as BIOS-LZ77 streams found by sweeping the ROM, and
+ships the line's only skateboard decks, portraits and venue photos. Downhill Jam
+numbers its art inside the cartridge's resource table instead, and yields 68
+full-screen images: both studio logos, the legal screen, the title card,
+character portraits, level-select and finish cards, the world map and the
+cross-promotional ads. Each is a 512-byte palette followed by 240x160 indices,
+with palette index 0 exported transparent.
+
+THPS3 through American Sk8land pack a menu backdrop the way they pack a level,
+in the same tiled art record, so the level compositor draws it unchanged; what
+separates the two is the GBA's own 160-pixel screen height, a backdrop being
+wider than the display only when it scrolls. THPS3 yields a skate-shop interior,
+THPS4 the Vicarious Visions logo, THUG a city skyline and two menu plates,
+THUG2 a menu plate and Sk8land a Los Angeles street. Every cartridge in the line
+yields front-end art: 13 / 1 / 1 / 3 / 1 / 1 / 68. Downhill Jam additionally
+yields its destructible street props — a trash can, a traffic cone, a
+barricade, a fire hydrant and a mailbox, each with the four frames of its own
+destruction — bound to their object types by the engine's own dispatcher. The
+desktop **Texture** tab lists and extracts whichever of these a `.gba` holds.
 
 Audio is reachable from the CLI and from the desktop Audio tab for all seven
 games. Open the `.gba` cartridge directly in Audio or browse its install

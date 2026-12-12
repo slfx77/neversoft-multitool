@@ -159,7 +159,7 @@ internal static class TextureSourceDecoding
                     CountParsedTextures(ParseXbxTextures(data, format, source.EntryName)),
                 TextureFileFormat.N64Tex => N64TexFile.IsN64Texture(data) ? 1 : 0,
                 TextureFileFormat.Fnt => FntFile.CountGlyphs(data, source.EntryName),
-                TextureFileFormat.GbaImage => GbaRomImages.ScanFullScreenImages(data).Count,
+                TextureFileFormat.GbaImage => GbaScreenArt.Read(data).Count,
                 TextureFileFormat.NdsTextureBank =>
                     NdsTextureCompanions.TryParseBank(source, data, out var nds, out _, cancellationToken) ? nds.Count : 0,
                 _ => PsxLibrary.EnumerateTextures(data).Count

@@ -2442,6 +2442,7 @@
   "CLI.Mobile.GbaGax.Completed": "Extracted [green]{0}[/] WAV samples to [green]{1}[/]",
   "CLI.Mobile.GbaImage.EmptyInput": "[yellow]No extractable image art found[/] in this ROM",
   "CLI.Mobile.GbaImage.Completed": "Extracted [green]{0}[/] screens, [green]{1}[/] decks, [green]{2}[/] portraits, [green]{3}[/] venue photos to [green]{4}[/]",
+  "CLI.Mobile.GbaImage.PropFrames": "Extracted [green]{0}[/] prop frames",
   "CLI.Mobile.GbaLevel.Found": "Found [green]{0}[/] levels",
   "CLI.Mobile.GbaLevel.Completed": "Reconstructed [green]{0}[/] level images to [green]{1}[/]",
   "CLI.Mobile.GbaLevel.Guidance": "[grey]Each level: the full-colour isometric surface (level_NN_colour, the actual game appearance), the tile-detail render (level_NN), the geometry heightfield (level_NN_iso), the collision drawn over the art at the stored origin (level_NN_overlay), and the palette (level_NN_palette).[/]",

@@ -422,13 +422,14 @@ internal static class TextureTabTextureOperations
                 }
             case TextureFileFormat.GbaImage:
                 {
-                    var images = GbaRomImages.ScanFullScreenImages(data);
+                    var images = GbaScreenArt.Read(data);
                     if (textureIndex < 0 || textureIndex >= images.Count)
                     {
                         return null;
                     }
 
-                    return (images[textureIndex].Rgba, GbaRomImages.ScreenWidth, GbaRomImages.ScreenHeight);
+                    var image = images[textureIndex];
+                    return (image.Rgba, image.Width, image.Height);
                 }
             default:
                 return PsxLibrary.ExtractTextureAt(data, textureIndex, source.EntryName);
@@ -706,14 +707,14 @@ internal static class TextureTabTextureOperations
 
     private static List<PsxTextureEntry> BuildGbaEntries(byte[] data, PsxFileEntry parent)
     {
-        return GbaRomImages.ScanFullScreenImages(data)
+        return GbaScreenArt.Read(data)
             .Select((image, index) => new PsxTextureEntry
             {
                 Parent = parent,
                 NameHash = 0,
-                Width = GbaRomImages.ScreenWidth,
-                Height = GbaRomImages.ScreenHeight,
-                PaletteType = $"GBA 8bpp {image.Layout}",
+                Width = image.Width,
+                Height = image.Height,
+                PaletteType = "GBA 8bpp",
                 Index = index,
                 ResolvedName = image.Name
             })

@@ -69,7 +69,8 @@ public static class GbaImageCommand
         var decks = GbaSpriteArt.ExtractDecks(rom);
         var portraits = GbaSpriteArt.ExtractPortraits(rom);
         var venues = GbaSpriteArt.ExtractVenuePhotos(rom);
-        if (images.Count == 0 && decks.Count == 0 && portraits.Count == 0 && venues.Count == 0)
+        var props = GbaDhjSprites.Read(rom);
+        if (images.Count == 0 && decks.Count == 0 && portraits.Count == 0 && venues.Count == 0 && props.Count == 0)
         {
             AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaImage.EmptyInput"));
             return 0;
@@ -81,7 +82,7 @@ public static class GbaImageCommand
         {
             cancellationToken.ThrowIfCancellationRequested();
             var path = Path.Combine(dir, image.Name + ".png");
-            ImageWriter.WritePng(path, GbaScreenArt.Width, GbaScreenArt.Height, image.Rgba);
+            ImageWriter.WritePng(path, image.Width, image.Height, image.Rgba);
             if (verbose)
             {
                 AnsiConsole.MarkupLine($"  {image.Name}.png");
@@ -127,7 +128,23 @@ public static class GbaImageCommand
                 GbaSpriteArt.GbaVenuePhoto.Size, GbaSpriteArt.GbaVenuePhoto.Size, venue.Rgba);
         }
 
-        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaImage.Completed", images.Count, decks.Count, portraits.Count, venues.Count, Markup.Escape(dir)));
+        if (props.Count > 0)
+        {
+            var propsDirectory = Path.Combine(dir, "props");
+            Directory.CreateDirectory(propsDirectory);
+            foreach (var prop in props)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                ImageWriter.WritePng(Path.Combine(propsDirectory, prop.Name + ".png"), prop.Size, prop.Size, prop.Rgba);
+            }
+        }
+
+        AnsiConsole.MarkupLine(CliHelp.Markup(CliHelp.Catalog, "CLI.Mobile.GbaImage.Completed",
+            images.Count, decks.Count, portraits.Count, venues.Count, Markup.Escape(dir)));
+        if (props.Count > 0)
+        {
+            CliHelp.WriteMarkup(CliHelp.Catalog, "CLI.Mobile.GbaImage.PropFrames", props.Count);
+        }
         return 0;
     }
 }

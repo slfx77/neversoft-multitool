@@ -516,7 +516,7 @@ internal static class FormatProbeTexture
                 FormatProbe.FormatSupport.Unsupported, "GBA ROM", "Not a GBA ROM (missing Nintendo logo)");
         }
 
-        var count = GbaRomImages.ScanFullScreenImages(data).Count;
+        var count = GbaScreenArt.Read(data).Count;
         return count > 0
             ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, $"GBA Image ({count} screens)")
             : new FormatProbe.FormatProbeResult(

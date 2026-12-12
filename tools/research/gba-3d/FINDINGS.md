@@ -2317,6 +2317,169 @@ reported as having no art because the wrong scanner was asked. Routed through
 decks / 15 portraits / 14 venue photos; THPS3 through Sk8land still yield none
 and their container remains the open item.
 
+## SHIPPED (2026-09-06): the later carts' front-end art — every cart in the line now yields some
+
+With Downhill Jam's art open, THPS3 through Sk8land were the last five carts
+reporting nothing. The recorded position — that they "moved most art off BIOS
+LZ77 to a different packaging" and that cracking it "is its own research arc" —
+was half right: the packaging did change, but not into anything new. **They pack
+a menu backdrop exactly the way they pack a level**, in the same parent record
+of a tile pool, a 2x2 metatile table, row-RLE metatile map planes and a
+256-colour palette that `GbaLaterLevelArt` has been compositing since
+2026-08-31. A menu screen is a very small level, and the shipped compositor
+draws it unchanged.
+
+So no decode was needed at all — only a way to find the records the level table
+does not point at. A candidate is a record whose tile dimensions are sane, whose
+tile counts are consistent and whose four asset pointers land in the ROM; the
+compositor is the real gate, since it returns null on any inconsistency between
+map, metatile table and tile pool. **What separates a screen from a level is the
+GBA's own screen height**: every front-end record is exactly 160 pixels tall,
+and may be wider than the display when it scrolls.
+
+Census: THPS3 1 (736x160), THPS4 1 (240x160), THUG 3 (1200x160 + two 240x160),
+THUG2 1 (1200x160), Sk8land 1 (1856x160). They are self-evidencing — Sk8land's
+is a Los Angeles street with legible shop signage (VANS, a STOP sign, "SPACE
+AVAILABLE CALL 555-6301"), THPS3's is a skate shop with legible brand logos
+(billabong, globe, CIRCA) over a wall of decks, THPS4's is the Vicarious Visions
+logo, THUG's is a blue city skyline, THUG2's a skull-and-globe menu plate. A
+scan costs about 1.4 s per cart.
+
+`GbaLaterScreenArt` holds the scan and `GbaLaterLevelArt.RenderColourRecord`
+composites any record of the shape, whether or not the level table owns it.
+With `GbaScreenArt` in front, **all seven cartridges now yield front-end art**:
+13 / 1 / 1 / 3 / 1 / 1 / 68. A front-end asset authored taller than the screen
+would be missed by the height gate, and that is the honest limit of the census.
+
+## SHIPPED (2026-09-06): Downhill Jam's destructible props — read out of the dispatcher
+
+The recorded lead said the cart's placed objects are sprites "in resources
+`0x11`-`0x17`" with a palette in `0x2C`. Rendering that directly **refuted every
+plain reading** — 4bpp 8x8 tiles at every palette bank, 8bpp tiles, linear 4bpp
+and linear 8bpp all come out as noise. The answer was in the code the lead
+already named.
+
+`0x0801BE60` is the object dispatcher: `ldrb r0,[r7,#6]` takes the type byte
+from the 16-byte placed-object record, bounds it at 54, and jumps through a
+55-entry table at `0x0801BE94` (30 distinct handlers; the unused types share one
+arm). A handler is a short prologue that **states its own geometry**:
+`movs rX,#size` at its first halfword and `movs r0,#resource` at `+0x0C`, then
+`bl 0x08004244` — the resource resolver. Afterwards it does `ldrh r1,[r7,#8]`,
+`asr #2`, `lsl #10` and adds that to the resolved pointer, so **frames are 1,024
+bytes apart**; at the stated size of 32 that is exactly one byte per pixel. The
+earlier readings failed because they were 4bpp and tile-ordered; the data is
+linear 8bpp.
+
+Five types bind this way — 50-54 to resources `0x13`-`0x17`, each 4,096 bytes =
+four 32x32 frames, palette from `0x2C` with index 0 the key. They are a **trash
+can, a traffic cone, a barricade, a fire hydrant and a mailbox, each with the
+frames of its own destruction**. The recognition is the validation, and the
+census carries a second one no mis-framed reading could satisfy: drawn area
+falls monotonically across all four frames of all five props
+(596/590/495/301, 371/197/122/48, 395/346/217/121, 313/235/120/44,
+217/179/100/36).
+
+`GbaDhjSprites` reads the size and the resource id **out of the instruction
+stream** rather than tabling them, and gates on the resource's length agreeing
+with `4 * size * size`. The other object types load their art from a pointer the
+level fills in at run time instead of from a numbered resource, so they are not
+claimed. Routed through `gba-image` into a `props/` folder.
+
+## FIXED (2026-09-06): 19 THPS3 gate cells stood open when a fresh game closes them
+
+The collision evaluator hooks three THPS3 accessors that consult live gameplay
+state, and all three returned a flat zero for "an empty scene". Read at
+`0x08010CBC`, one of them is not that simple. `Thps3ObjectIdExists(record, id)`
+tests whether a counter at `0x02000070` lies strictly inside the object's own
+`[lo, hi)` window — two tables the record points at, indexed by
+`((id >> 1) & 0xFF) * 4` — and then compares that verdict against `1 & ~id`
+before returning. **The id's low bit states which answer the caller wants.** In
+an empty scene the counter is zero, so the window is never satisfied and the
+function returns `id & 1`, not zero. Its sibling `0x08010D00` returns the raw
+verdict and really is zero, which is why only one of the three moved.
+
+The fix is one line, and the census confirms the recorded prediction exactly:
+**Suburbia gains 15 omitted cells and Airport 4** — the 19 cells the round-2
+finding named, split the way it named them (15/4), reached here by reading the
+function rather than by taking the claim. Those gates now read closed, as they
+are on a fresh game, instead of standing open as playfield floor. Nothing else
+in the census moves: the runtime-dependent object and cell counts, the retained
+per-level maxima and seven of the nine levels are unchanged.
+
+## OPEN (2026-09-06): the later carts' S-K-A-T-E and C-O-M-B-O letters are not extracted
+
+Reported by the user, and the cartridges say so themselves. Goal text in THUG2:
+"Collect the S-K-A-T-E letters I've hidden around the level" and "see if you can
+find all of the C-O-M-B-O letters in one trick". String census over the line —
+`S-K-A-T-E` / `C-O-M-B-O`: THPS2 2/0, THPS3 1/0, THPS4 1/1, THUG 2/2, THUG2 9/9
+(plus 3 x "COMBO LETTER"), Sk8land 2/2, DHJ 0/0. So every cart from THPS4 on
+ships both letter words; THPS2 and THPS3 ship SKATE only.
+
+**What ships today.** THPS2 places its entity table and groups the markers by the
+gap table's categories, with every non-gap record flattened into one
+`COLLECTIBLES` group. That flattening loses real structure: the type word's bits
+28-29 are a class selector (the engine masks with `0xCFFFFFFF` at `0x0801D830`),
+and the census splits THPS2's collectibles into **three** classes — one with ids
+0-4 appearing exactly once per level, one at `0x20000000 | 0..4` also once per
+level, and one at `0x30000005..7`. Hangar has 24 collectibles across those
+classes. THPS3 through Sk8land place **nothing**: their levels export as surface
+plus rails only.
+
+**The later carts' table is located but not decoded.** The collision complex's
+0x30-byte header carries ten pointers and only four are consumed — grid (+0x08),
+records (+0x0C), surfaces (+0x10) and the rail node pool (+0x1C). **`+0x24` is a
+per-level placement table** of 12-byte records `{u16 id, u16 set, u16 x, u16 y,
+s16 z, u16 0}`, 40-60 records per level, every coordinate inside the level's own
+grid and z signed about zero. Its shape is strikingly uniform: in **all seven**
+THUG2 levels there are exactly **two sets each holding ids 0-9**, spread right
+across the map, alongside a handful of higher ids (53 appears once in every set).
+Ten items x two sets is the right shape for two five-letter words, or for one
+ten-letter layout per difficulty tier.
+
+**Not claimed:** which id range is SKATE and which is COMBO, what `set` selects,
+and where the letter sprite art lives — the sibling unread pointers (`+0x14`,
+`+0x18`, `+0x20`, `+0x28`, `+0x2C`) hold further structured level data but no
+obvious tile blocks. Settle the id->letter mapping against the goal table that
+owns the text before emitting anything, and do not label a marker "S" on the
+strength of the count alone.
+
+## SHIPPED (2026-09-06): the later carts' level objects
+
+Chasing the user's question about SKATE and COMBO letters turned up the table
+that places them. The collision complex's 0x30-byte header carries ten pointers;
+the surface reader consumes three (cell grid, cell records, surface bank) and the
+rail network a fourth at `+0x1C`. **`+0x24` is the level-object table** — 12-byte
+records `{u16 type, u16 group, u16 x, u16 y, s16 z, u16 0}`, coordinates counting
+48 units to a collision cell exactly as the THPS2 entity table does.
+
+It is in all four cartridges and in every playable level of each: THPS4 761
+objects over 8 levels, THUG 504 over 10, THUG2 359 over 7, Sk8land 169 over 12.
+Every record of every level lands inside its own grid, which is the property the
+walk terminates on. The control holds too: of the other eleven header slots, not
+one walks a table as long as this one does.
+
+**Ids 0-9 travel together.** Every level that places any of them places all ten —
+`playable == lettersEverywhere` in the pins, across all four carts. That is the
+right shape for the two five-letter words these games' goal text names ("Collect
+the S-K-A-T-E letters", "all of the C-O-M-B-O letters"), but nothing in the table
+says which id is which letter, so markers are named by the raw id and coloured by
+a deterministic hue that means nothing on its own.
+
+**The stored z is read and NOT applied.** These records carry a height where
+THPS2's do not, but its unit does not settle: measured against the ground beneath
+each object, the best-fitting scale differs by cartridge (THUG2 tightest at 128
+raw/unit with median offset 0.12 and IQR 1.57 against a control IQR of 3.38;
+Sk8land centres best at 64) and no scale puts the objects cleanly on the floor —
+unsurprising, since collectibles hover and some sit on rails or rooftops. So a
+marker takes the height this level's own collision surface has at the record's X
+and Y, the same rule the THPS2 entity layer uses, and the record's z is carried
+but unapplied. Fitting a scale here would be a fit, not a decode.
+
+Shipped as `GbaLaterObjectTable` + `GbaLaterObjectMarkers` behind the default-OFF
+`gba-level-objects` group, and `GbaLaterCollisionSurface.Grid` gained the
+point-height query the marker layer needs. Six of the ten header pointers remain
+unread.
+
 ## Next steps (current, in order)
 
 1. **The rider texture pages** — all six Vicarious Visions carts ship textured.
@@ -2334,19 +2497,10 @@ and their container remains the open item.
    whose height accessor reads a live object/player manager and evaluates it in a
    deterministic empty-scene state. A runtime capture/import path could reproduce
    moving or optional geometry instead of only its authored base.
-4. **Downhill Jam placed objects** — the recorded lead does not survive
-   rendering. It said they are sprites with sheets in resources `0x11`-`0x17`
-   and a BG palette in `0x2C` (dispatcher `0x0801BE60`). `0x13`-`0x17` are each
-   exactly 4,096 bytes, which is 128 4bpp tiles, and `0x2C` really is a
-   512-byte palette opening on the magenta key — but **all four plain readings
-   of that data render as noise**: 4bpp 8x8 tiles (every palette bank tried),
-   8bpp 8x8 tiles, linear 4bpp and linear 8bpp. So those resources are not raw
-   sprite pixels at that layer; they are more likely OAM/frame tables, or
-   payloads the dispatcher expands a second time. Read `0x0801BE60` before
-   trying another layout. The riders' skins and the cart's 68 front-end screens
-   shipped 2026-09-06 (above). Also still on record: a THPS3 gate-hook polarity
-   error (19 cells: `HookThps3ObjectIdExists` should return `r1 & 1` for a
-   fresh game).
+4. **Downhill Jam object types that take a runtime pointer.** Five of the 55
+   bind a numbered sprite resource and now ship; the rest load their art from a
+   pointer the level fills in at load, so binding them needs the course loader,
+   not the dispatcher.
 5. **Lower-priority THPS2 fidelity work.** Decode the skater u16 normal encoding,
    the 0x80 face flag and clipless sibling mesh; finish remaining HUD/font/sprite
    palette binding and the minority detail-plane residue.

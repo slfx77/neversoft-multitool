@@ -497,7 +497,7 @@ internal sealed class TextureExtractionOperation : IExecutableOperation<TextureE
         string outputDir,
         string stem)
     {
-        var images = GbaRomImages.ScanFullScreenImages(data);
+        var images = GbaScreenArt.Read(data);
         if (images.Count == 0)
         {
             return new(0, 0, false, false);
@@ -513,7 +513,7 @@ internal sealed class TextureExtractionOperation : IExecutableOperation<TextureE
         {
             ImageWriter.WritePng(
                 Path.Combine(dir, image.Name + ".png"),
-                GbaRomImages.ScreenWidth, GbaRomImages.ScreenHeight, image.Rgba);
+                image.Width, image.Height, image.Rgba);
             written++;
         }
 

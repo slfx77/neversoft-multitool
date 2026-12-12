@@ -142,8 +142,19 @@ public static class GbaLaterLevelArt
     ///     the parent record or one of its referenced assets is malformed.
     /// </summary>
     public static GbaLevelImages.GbaLevelRender? RenderColourSurface(
-        ReadOnlySpan<byte> rom, LaterLevel level)
+        ReadOnlySpan<byte> rom, LaterLevel level) =>
+        RenderColourRecord(rom, level.LevelRecordOffset, level.PixelWidth, level.PixelHeight);
+
+    /// <summary>
+    ///     Composites any record of this shape, whether or not the level table
+    ///     owns it. The engine draws its front-end art from the same parent-record
+    ///     layout as its levels, so one compositor serves both; see
+    ///     <see cref="Texture.Gba.GbaLaterScreenArt" />.
+    /// </summary>
+    public static GbaLevelImages.GbaLevelRender? RenderColourRecord(
+        ReadOnlySpan<byte> rom, int recordOffset, int pixelWidth, int pixelHeight)
     {
+        var level = new LaterLevel(0, 0, recordOffset, pixelWidth, pixelHeight, 0, 0, AlwaysCompressed);
         var payloads = ReadColourPayloads(rom, level);
         if (payloads == null)
         {

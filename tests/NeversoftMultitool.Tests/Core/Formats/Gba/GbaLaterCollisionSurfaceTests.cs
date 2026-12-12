@@ -254,7 +254,8 @@ public sealed class GbaLaterCollisionSurfaceTests(TestPaths paths)
                 Assert.InRange(Math.Abs(x - sample.TexCoord.X * levels[0].PixelWidth), 0, 0.01);
                 Assert.InRange(Math.Abs(y - sample.TexCoord.Y * levels[0].PixelHeight), 0, 0.01);
             }
-            Assert.Single(document.Materials, material => material.TextureIndex is null);
+            Assert.Single(document.Materials, material => material.TextureIndex is null
+                && !material.Name.StartsWith("object__", StringComparison.Ordinal));
         }
 
         var collision = GbaCollisionRenderer.Render(rom, levels[0]);
