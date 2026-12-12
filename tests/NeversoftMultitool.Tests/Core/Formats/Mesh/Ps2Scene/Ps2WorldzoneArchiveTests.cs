@@ -1,4 +1,6 @@
+using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
@@ -23,6 +25,36 @@ public sealed class Ps2WorldzoneArchiveTests(TestPaths paths)
                 paths.SampleBuildsDir,
                 ThawPs2Build,
                 "DATAP.WAD");
+
+    [CorpusFact]
+    public async Task MeshCommandWritesTheOriginalWorldzoneAndSiblingTexturesDirectlyFromWad()
+    {
+        Assert.SkipWhen(!File.Exists(WadPath), "THAW PS2 DATAP.WAD sample not available");
+        var archive = ArchiveAssetBackend.TryOpen(WadPath);
+        Assert.NotNull(archive);
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = new ExploreArchiveOwnershipFixture();
+        const string zone = "z_bh.pak.ps2";
+        (string FullName, byte[] Bytes)[] entries;
+        using (archive.FileSystem)
+        {
+            entries = archive.Entries
+                .Where(entry => entry.Name.StartsWith("z_bh", StringComparison.OrdinalIgnoreCase))
+                .Select(entry => (entry.FullName, archive.ReadEntryBytes(entry)))
+                .ToArray();
+        }
+        Assert.Contains(entries, entry => Path.GetFileName(entry.FullName)
+            .Equals(zone, StringComparison.OrdinalIgnoreCase));
+
+        var miniWad = await fixture.WriteWadAsync(token, entries);
+        var output = fixture.DirectoryPath;
+        var exit = MeshCommand.Execute(miniWad, output, null, null, null, null, null, 1f,
+            WorldzoneTimeOfDay.All, null, false, MeshOutputFormat.Glb, null, new MeshAnimationExportOptions(), token);
+        Assert.Equal(0, exit);
+        var exported = SharpGLTF.Schema2.ModelRoot.Load(Path.Combine(output, MeshTypeDetector.GetStem(zone) + ".glb"));
+        Assert.NotEmpty(exported.LogicalMeshes);
+        Assert.NotEmpty(exported.LogicalImages);
+    }
 
     [CorpusFact]
     public void WadNestedWorldzonePak_IsDetectedAndConvertsWithTextures()
