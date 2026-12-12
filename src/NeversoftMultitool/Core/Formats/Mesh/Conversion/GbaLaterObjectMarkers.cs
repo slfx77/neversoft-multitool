@@ -36,6 +36,8 @@ internal static class GbaLaterObjectMarkers
     /// <summary>Visibility-group id for the whole marker layer.</summary>
     public const string GroupId = "gba-level-objects";
 
+    internal const string MeshPrefix = "object__type_";
+
     /// <summary>The marker's half-size in world units.</summary>
     private const double MarkerRadius = 0.6;
 
@@ -47,7 +49,6 @@ internal static class GbaLaterObjectMarkers
         ModelDocument document,
         ReadOnlySpan<byte> rom,
         GbaLaterCollisionSurface.Grid grid,
-        int materialIndex,
         double scale,
         bool enabled)
     {
@@ -100,7 +101,7 @@ internal static class GbaLaterObjectMarkers
 
         foreach (var (type, buffers) in groups.OrderBy(static group => group.Key))
         {
-            var name = $"object__type_{type:D2}";
+            var name = $"{MeshPrefix}{type:D2}";
             // A marker carries its own unlit colour rather than the level's
             // material: it has to be visible against the art it stands on, and one
             // type must read the same in every level. The colour is a deterministic
@@ -115,7 +116,7 @@ internal static class GbaLaterObjectMarkers
             var mesh = new ModelMesh { Name = name };
             ModelDocumentGeometryAdapter.AddPrimitive(
                 mesh, name, material, buffers.Vertices, buffers.Indices);
-            ModelDocumentGeometryAdapter.AddMeshNode(document, name, mesh);
+            ModelDocumentGeometryAdapter.AddMeshNode(document, name, mesh, includeInScene: enabled);
         }
 
         document.VisibilityGroups.Add(new ModelVisibilityGroup

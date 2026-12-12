@@ -48,11 +48,7 @@ internal static class GbaLevelSceneAdapter
                 return false;
             }
         }
-        else if (document.Textures.Count != 1 || document.Textures[0] is not
-            { PngBytes.Length: > 0, WrapU: ModelTextureWrap.ClampToEdge, WrapV: ModelTextureWrap.ClampToEdge, NativePspMipLevels: null } ||
-            document.Materials.Count is < 1 or > 2 || document.Materials.Count(m => m.TextureIndex == 0) != 1 ||
-            document.Materials.Any(m => !m.Unlit || m.AlphaMode != ModelAlphaMode.Opaque ||
-                m.TextureIndex is not (null or 0) || m.NativeMetadata.Count != 0))
+        else if (!ValidRegisteredMapMaterials(document))
         {
             reason = "The level requires its original clamped artwork and opaque, unlit surfaces.";
             return false;
@@ -110,6 +106,33 @@ internal static class GbaLevelSceneAdapter
         token.ThrowIfCancellationRequested();
         scene = candidate;
         return true;
+    }
+
+    private static bool ValidRegisteredMapMaterials(ModelDocument document)
+    {
+        if (document.Textures.Count != 1 || document.Textures[0] is not
+            {
+                PngBytes.Length: > 0, WrapU: ModelTextureWrap.ClampToEdge,
+                WrapV: ModelTextureWrap.ClampToEdge, NativePspMipLevels: null
+            }
+            || document.Materials.Count(material => material.TextureIndex == 0) != 1)
+        {
+            return false;
+        }
+
+        var markers = document.Meshes
+            .Where(mesh => mesh.Name.StartsWith(GbaLaterObjectMarkers.MeshPrefix, StringComparison.Ordinal))
+            .SelectMany(mesh => mesh.Primitives)
+            .Select(primitive => primitive.MaterialIndex)
+            .ToHashSet();
+        if (markers.Any(index => index < 0 || index >= document.Materials.Count ||
+                document.Materials[index] is not { TextureIndex: null, DoubleSided: true }) ||
+            document.Materials.Count - markers.Count is < 1 or > 2)
+        {
+            return false;
+        }
+        return document.Materials.All(material => material.Unlit && material.AlphaMode == ModelAlphaMode.Opaque &&
+            material.TextureIndex is null or 0 && material.NativeMetadata.Count == 0);
     }
 
     private static bool ValidCourseMaterial(RenderMaterial material, int imageCount) =>

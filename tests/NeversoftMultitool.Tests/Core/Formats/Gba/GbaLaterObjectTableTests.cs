@@ -129,6 +129,15 @@ public sealed class GbaLaterObjectTableTests(TestPaths paths)
         Assert.False(group.IsEnabled);
         Assert.StartsWith("Level objects (", group.Label, StringComparison.Ordinal);
 
+        Assert.DoesNotContain(document.Scenes[0].RootNodeIndices,
+            index => document.Nodes[index].Name.StartsWith(GbaLaterObjectMarkers.MeshPrefix, StringComparison.Ordinal));
+        var enabled = Convert(rom!, record, offset, new Dictionary<string, bool>
+        {
+            [GbaLaterObjectMarkers.GroupId] = true
+        });
+        Assert.Contains(enabled.Scenes[0].RootNodeIndices,
+            index => enabled.Nodes[index].Name.StartsWith(GbaLaterObjectMarkers.MeshPrefix, StringComparison.Ordinal));
+
         var meshes = document.Meshes
             .Where(static mesh => mesh.Name.StartsWith("object__type_", StringComparison.Ordinal))
             .ToList();

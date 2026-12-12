@@ -349,7 +349,7 @@ internal static class GbaLevelGeometryWriter
                               && visibilityOverrides.TryGetValue(GbaLaterObjectMarkers.GroupId, out var objectsOn)
                               && objectsOn;
             GbaLaterObjectMarkers.Populate(
-                document, rom, laterGrid, materialIndex, Scale, showObjects);
+                document, rom, laterGrid, Scale, showObjects);
             if (GbaLaterRailNetwork.Read(rom, laterGrid) is { } laterRails)
             {
                 GbaLaterRailGeometryWriter.Populate(
