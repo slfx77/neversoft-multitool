@@ -1,5 +1,7 @@
 using System.CommandLine;
 using System.Diagnostics;
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
@@ -303,6 +305,34 @@ public static class MeshCommand
         IStringCatalog? catalog = null,
         string? entry = null)
     {
+        return NdsCartridgeInputs.Run(inputs => ExecuteWithArchiveInputs(
+            input, output, texturePath, skeletonPath, ddxPath, psxPath, ddmTexturePath, coordinateScale,
+            worldzoneTimeOfDay, psxLightPreset, verbose, format, blenderHelperPath, animationOptions,
+            cancellationToken, worldzoneDebugDirectory, includeCollisionOverlay, catalog, entry, inputs));
+    }
+
+    private static int ExecuteWithArchiveInputs(
+        string input,
+        string output,
+        string? texturePath,
+        string? skeletonPath,
+        string? ddxPath,
+        string? psxPath,
+        string? ddmTexturePath,
+        float coordinateScale,
+        WorldzoneTimeOfDay worldzoneTimeOfDay,
+        string? psxLightPreset,
+        bool verbose,
+        MeshOutputFormat format,
+        string? blenderHelperPath,
+        MeshAnimationExportOptions animationOptions,
+        CancellationToken cancellationToken,
+        string? worldzoneDebugDirectory,
+        bool includeCollisionOverlay,
+        IStringCatalog? catalog,
+        string? entry,
+        List<IAsyncDisposable> retainedInputs)
+    {
         cancellationToken.ThrowIfCancellationRequested();
         catalog ??= CliHelp.Catalog;
         if (entry is null && PspArchiveMeshExport.IsPhysicalArchive(input))
@@ -351,7 +381,7 @@ public static class MeshCommand
             {
                 candidates.Add(candidate);
             }
-            else if (File.Exists(file))
+            else if (!ScanArchiveWorldzones(file, candidates, retainedInputs, cancellationToken) && File.Exists(file))
             {
                 skipped.Add((file, reason ?? catalog.GetString("CLI.Mesh.UnsupportedFormat")));
             }
@@ -409,11 +439,29 @@ public static class MeshCommand
 
             var candidate = byFile[file];
             var publishedPaths = new List<string>();
+            var destination = subdirectory.Length == 0 ? output : Path.Combine(output, subdirectory);
+            var displayName = candidate.ArchiveSource?.DisplayName ?? Path.GetFileName(candidate.File);
             try
             {
-                var result = MeshExportCliOptions.ExportFile(
+                var result = candidate.ArchiveSource is { } source
+                    ? MeshExportCliOptions.ExportRequest(new MeshImportRequest
+                    {
+                        Source = source,
+                        FileName = source.EntryName,
+                        OutputStem = candidate.OutputStem,
+                        SourceKind = candidate.SourceKind,
+                        Ps2SubFormat = candidate.Ps2SubFormat,
+                        WorldzoneScale = coordinateScale,
+                        WorldzoneTimeOfDay = worldzoneTimeOfDay,
+                        WorldzoneDebugDirectory = worldzoneDebugDirectory,
+                        IncludeCollisionOverlay = includeCollisionOverlay,
+                        CancellationToken = cancellationToken
+                    }, destination, format, blenderHelperPath, cancellationToken, exportStem,
+                        publication => publishedPaths.AddRange(publication.OutputPaths),
+                        protectedSourcePaths: [source.Backend.DisplayPath])
+                    : MeshExportCliOptions.ExportFile(
                     candidate.File,
-                    subdirectory.Length == 0 ? output : Path.Combine(output, subdirectory),
+                    destination,
                     candidate.SourceKind,
                     format,
                     blenderHelperPath,
@@ -447,27 +495,27 @@ public static class MeshCommand
                     var paths = result.OutputPaths.Count > 0
                         ? string.Join(", ", result.OutputPaths.Select(Path.GetFileName))
                         : catalog.GetString("CLI.Mesh.NoOutputLabel");
-                    CliHelp.WriteMarkup(catalog, "CLI.Mesh.ConvertedFile", Markup.Escape(Path.GetFileName(candidate.File)),
+                    CliHelp.WriteMarkup(catalog, "CLI.Mesh.ConvertedFile", Markup.Escape(displayName),
                         Markup.Escape(candidate.DisplayFormat), result.Triangles, Markup.Escape(paths));
                 }
             }
             catch (OperationCanceledException)
             {
-                MeshExportCliOptions.ReportRetainedOutputs(candidate.File, output, publishedPaths, catalog);
+                MeshExportCliOptions.ReportRetainedOutputs(displayName, output, publishedPaths, catalog);
                 throw;
             }
             catch (Exception ex) when (MeshExportCliOptions.HasPendingRetirement(ex))
             {
-                MeshExportCliOptions.ReportRetainedOutputs(candidate.File, output, publishedPaths, catalog);
+                MeshExportCliOptions.ReportRetainedOutputs(displayName, output, publishedPaths, catalog);
                 throw;
             }
             catch (Exception ex) when (ex is not OperationCanceledException &&
                                        !MeshExportCliOptions.HasPendingRetirement(ex))
             {
                 failed++;
-                CliHelp.WriteMarkup(catalog, "CLI.Mesh.FileError", Markup.Escape(Path.GetFileName(candidate.File)),
+                CliHelp.WriteMarkup(catalog, "CLI.Mesh.FileError", Markup.Escape(displayName),
                     Markup.Escape(ex.Message));
-                MeshExportCliOptions.ReportRetainedOutputs(candidate.File, output, publishedPaths, catalog);
+                MeshExportCliOptions.ReportRetainedOutputs(displayName, output, publishedPaths, catalog);
             }
         }
 
@@ -501,7 +549,59 @@ public static class MeshCommand
     private static bool IsPotentialMeshFile(string path)
     {
         var name = Path.GetFileName(path);
-        return MeshTypeDetector.IsMeshCandidate(name) || MeshTypeDetector.IsWorldzoneCandidate(name);
+        return MeshTypeDetector.IsMeshCandidate(name) || MeshTypeDetector.IsWorldzoneCandidate(name)
+            || IsWorldzoneArchive(name);
+    }
+
+    private static bool IsWorldzoneArchive(string name) =>
+        name.EndsWith(".wad", StringComparison.OrdinalIgnoreCase)
+        || name.EndsWith(".pre", StringComparison.OrdinalIgnoreCase)
+        || name.EndsWith(".pkr", StringComparison.OrdinalIgnoreCase)
+        || name.EndsWith(".pak", StringComparison.OrdinalIgnoreCase)
+        || name.EndsWith(".pak.ps2", StringComparison.OrdinalIgnoreCase);
+
+    private static bool ScanArchiveWorldzones(string file, List<MeshCandidate> candidates,
+        List<IAsyncDisposable> retainedInputs, CancellationToken token)
+    {
+        if (!IsWorldzoneArchive(file) || ArchiveAssetBackend.TryOpen(file) is not { } archive)
+        {
+            return false;
+        }
+
+        retainedInputs.Add(new ExploreArchiveOwner(archive.FileSystem));
+        var before = candidates.Count;
+        for (var ordinal = 0; ordinal < archive.Entries.Count; ordinal++)
+        {
+            token.ThrowIfCancellationRequested();
+            var entry = archive.Entries[ordinal];
+            if (!entry.Name.EndsWith(".pak.ps2", StringComparison.OrdinalIgnoreCase)
+                && !entry.Name.EndsWith(".pak", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            byte[] bytes;
+            try
+            {
+                bytes = archive.ReadEntryBytes(entry);
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException)
+            {
+                token.ThrowIfCancellationRequested();
+                continue;
+            }
+
+            if (Ps2WorldzoneDetection.IsWorldzonePak(bytes))
+            {
+                var stem = MeshTypeDetector.GetStem(entry.Name);
+                var planningPath = Path.Combine(file, $"entry-{ordinal:D6}", stem);
+                candidates.Add(new MeshCandidate(planningPath, ModelSourceKind.Ps2Worldzone, stem,
+                    "THAW PS2 Worldzone", Ps2SceneSubFormat.PakWorldzone,
+                    ArchiveSource: new ArchiveAssetSource(archive, entry)));
+            }
+        }
+
+        return candidates.Count > before;
     }
 
     private static bool TryDetect(
@@ -580,5 +680,6 @@ public static class MeshCommand
         string OutputStem,
         string DisplayFormat,
         Ps2SceneSubFormat Ps2SubFormat = Ps2SceneSubFormat.None,
-        bool HasPlacedPsxCompanion = false);
+        bool HasPlacedPsxCompanion = false,
+        ArchiveAssetSource? ArchiveSource = null);
 }

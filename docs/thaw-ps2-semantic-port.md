@@ -1,5 +1,9 @@
 # THAW PS2 Semantic Port
 
+The mesh CLI also accepts physical WAD, PRE, PKR and PAK files containing
+THAW PS2 worldzone PAKs. For example, use `mesh DATAP.WAD -o worldzones`
+to export directly from the disc archive with the original sibling textures.
+
 ## Status
 
 **Updated 2026-07-18: the replay layer this document planned has SHIPPED as the
