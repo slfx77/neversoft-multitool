@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 
 using System.Text.Json.Nodes;
+using NeversoftMultitool.Core.Formats.Texture.NextGen;
 using Slfx77.Multitool.Core.Models;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -48,7 +49,8 @@ internal static class NeutralSceneCopy
     /// <param name="token">Cancels between original texture occurrences.</param>
     /// <returns>Independent image and sampler lists preserving the existing image-to-sampler index relation.</returns>
     internal static (List<SceneImage> Images, List<SceneSampler> Samplers) ImagesAndSamplers(
-        ModelDocument document, bool includeSamplers, CancellationToken token)
+        ModelDocument document, bool includeSamplers, CancellationToken token,
+        IReadOnlyDictionary<uint, Ps3BcMipChain>? authoredMips = null)
     {
         var images = new List<SceneImage>(document.Textures.Count);
         var samplers = new List<SceneSampler>(document.Textures.Count);
@@ -57,7 +59,13 @@ internal static class NeutralSceneCopy
             token.ThrowIfCancellationRequested();
             var extras = texture.NativeChecksum is { } checksum
                 ? SceneJson.Serialize(new JsonObject { ["neversoftNativeChecksum"] = checksum }) : null;
-            images.Add(new SceneImage(texture.Name, texture.PngBytes, extras, texture.AuthoredLowerMips));
+            var lowerMips = texture.AuthoredLowerMips;
+            if ((lowerMips is null || lowerMips.Count == 0) && texture.NativeChecksum is { } key
+                && texture.PngBytes is { Length: > 0 })
+            {
+                lowerMips = authoredMips?.GetValueOrDefault(key)?.Decode(token);
+            }
+            images.Add(new SceneImage(texture.Name, texture.PngBytes, extras, lowerMips));
             if (includeSamplers)
             {
                 var filter = texture.NearestFilter ? SceneTextureFilter.Nearest : SceneTextureFilter.Automatic;

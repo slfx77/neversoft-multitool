@@ -50,9 +50,11 @@ internal static class PreparedXbxParkSceneAdapter
             return false;
         }
 
+        var mipChains = sourceFormat == P8Ps3ParkSceneAdapter.SourceFormat
+            ? (document.NativeSource as XbxSceneNativeSource)?.P8Ps3ParkTextures?.MipChains : null;
         var (images, samplers) = composition is PspLevelCompositionMetadata
             ? PspLevelSceneTextures.Copy(document, token)
-            : NeutralSceneCopy.ImagesAndSamplers(document, true, token);
+            : NeutralSceneCopy.ImagesAndSamplers(document, true, token, mipChains);
         var terrain = terrainDraws is not null && sourceFormat == P8Ps3ParkSceneAdapter.SourceFormat &&
                       document.NativeSource is XbxSceneNativeSource { IsP8Ps3Park: true, TextureProvider: { } textures } source
             ? new P8Ps3NativeTerrainLighting(document, source, textures, images, samplers, terrainDraws)
@@ -120,8 +122,15 @@ internal static class PreparedXbxParkSceneAdapter
                     blendCutoff = material.NativeMetadata.OfType<ProvingGroundXenBlendCoverage>().SingleOrDefault()?.PreviewCutoff;
                 }
             }
+            var doubleSided = material.DoubleSided;
+            if (sourceFormat == P8Ps3ParkSceneAdapter.SourceFormat &&
+                P8Ps3ParkSceneAdapter.IsSkateShopLight(material) &&
+                material.NativeMetadata is [P8Ps3ParkMaterialRenderMetadata { Shader: { } shader }])
+            {
+                doubleSided = (shader.RenderState[1] & 8) != 0;
+            }
             materials.Add(new SceneMaterial(material.Name, color, binding, alpha, cutoff,
-                material.DoubleSided, material.Unlit)
+                doubleSided, material.Unlit)
             {
                 LightingModel = SceneLightingModel.MetallicRoughness,
                 BlendAlphaCutoff = blendCutoff,

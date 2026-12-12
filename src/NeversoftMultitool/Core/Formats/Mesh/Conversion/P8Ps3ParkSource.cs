@@ -2,6 +2,7 @@
 using System.Diagnostics.CodeAnalysis;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
+using NeversoftMultitool.Core.Formats.Texture.NextGen;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -56,7 +57,25 @@ internal sealed class P8Ps3ParkSource : IDisposable
 
     internal MeshChecksumTextureResolver LoadTextures(XbxScene.XbxScene scene, CancellationToken token) =>
         NextGenSkinTextures.ReadParkWithWaterCubes(Textures, TextureVram, scene.Materials,
+            static material => P8Ps3WaterInputs.From(material)?.CubeChecksum, token).Diffuse;
+
+    internal P8Ps3ParkTextureBank LoadTextureBank(XbxScene.XbxScene scene, CancellationToken token)
+    {
+        var bank = NextGenSkinTextures.ReadParkWithWaterCubes(Textures, TextureVram, scene.Materials,
             static material => P8Ps3WaterInputs.From(material)?.CubeChecksum, token);
+        var textures = new HashSet<uint>();
+        foreach (var material in scene.Materials)
+        {
+            token.ThrowIfCancellationRequested();
+            if (material.NextGenPs3 is { } shader)
+            {
+                textures.UnionWith(shader.TextureChecksums);
+            }
+        }
+
+        var mips = NextGenTexFile.ReadPs3BcMipChains(bank.Dictionary, bank.Vram, textures, token);
+        return new P8Ps3ParkTextureBank(bank.Diffuse, mips);
+    }
 
     internal static string? FindPrimaryPackage(string input) => ResolvePackages(input)
         .Select(static park => park.Package).FirstOrDefault();

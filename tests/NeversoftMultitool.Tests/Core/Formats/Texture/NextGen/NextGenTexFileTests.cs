@@ -890,7 +890,7 @@ public class NextGenTexFileTests(TestPaths paths)
                 NextGenVramPayloadSource.ArchiveIndexedEntry));
     }
 
-    private static byte[] BuildSinglePs3ArgbDictionary(uint checksum = 0x12345678)
+    internal static byte[] BuildSinglePs3ArgbDictionary(uint checksum = 0x12345678)
     {
         const int tableOffset = 0x28;
         const int recordSize = 48;

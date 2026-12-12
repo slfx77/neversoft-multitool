@@ -15,6 +15,7 @@ public sealed record XbxSceneNativeSource(
     internal bool IsProvingGroundXenProp { get; init; }
     internal ProvingGroundWarehousePlacements? WarehousePlacements { get; init; }
     internal bool IsP8Ps3Park { get; init; }
+    internal P8Ps3ParkTextureBank? P8Ps3ParkTextures { get; init; }
     internal CameraFrame? OpeningParkCamera { get; init; }
     internal IReadOnlyList<ModelVisibilityGroup>? AppliedTrainingVisibility { get; init; }
     internal IReadOnlyDictionary<uint, Matrix4x4?>? TrainingCollisionOverrides { get; init; }

@@ -382,10 +382,31 @@ public sealed class P8Ps3ParkCommandTests(TestPaths paths)
         Assert.Equal(929, native.Scene.Sectors.Sum(sector => sector.Meshes.Length));
         Assert.True(P8Ps3ParkSceneAdapter.TryAdapt(document, source.DisplayName, out var preview, out var reason, token), reason);
         Assert.Equal(42, preview.Images.Count);
+
+        var mask = native.P8Ps3ParkTextures!.MipChains[0xDC1D1D9E].Decode(token);
+        Assert.Equal([64, 32, 16, 8, 4], mask.Select(level => level.Width));
+        Assert.Equal([64, 32, 16, 8, 4], mask.Select(level => level.Height));
+        using var firstLower = Image.Load<Rgba32>(mask[0].CopyContent());
+        var minRed = byte.MaxValue;
+        firstLower.ProcessPixelRows(accessor =>
+        {
+            for (var y = 0; y < accessor.Height; y++)
+            {
+                foreach (var pixel in accessor.GetRowSpan(y))
+                {
+                    minRed = Math.Min(minRed, pixel.R);
+                }
+            }
+        });
+        Assert.Equal((byte)16, minRed);
+
+        var diffuseIndex = Assert.Single(document.Textures.Select((texture, index) => (texture, index))
+            .Where(item => item.texture.NativeChecksum == 0xDE1246D4)).index;
+        Assert.Equal([32, 16, 8, 4], preview.Images[diffuseIndex].MipLevels.Select(level => level.Width));
         Assert.Equal(document.TriangleCount, preview.Meshes.Sum(mesh => mesh.Primitives.Sum(primitive => primitive.Indices.Count / 3)));
 
-        var cones = CheckLight(0xF9067CA7, 0xE893F0D3, 11);
-        var lamps = CheckLight(0xB6541A1D, 0x636679FA, 5);
+        var cones = CheckLight(0xF9067CA7, 0xE893F0D3, 11, doubleSided: true);
+        var lamps = CheckLight(0xB6541A1D, 0x636679FA, 5, doubleSided: false);
         Assert.All(preview.Materials.Where((_, index) => index != cones.Index && index != lamps.Index),
             material => Assert.Equal(SceneAlphaMode.Opaque, material.AlphaMode));
 
@@ -432,7 +453,7 @@ public sealed class P8Ps3ParkCommandTests(TestPaths paths)
             Assert.Equal(order, coverage.GetProperty("authoredSortOrder").GetSingle());
         }
 
-        (int Index, int Image) CheckLight(uint materialChecksum, uint textureChecksum, int drawCount)
+        (int Index, int Image) CheckLight(uint materialChecksum, uint textureChecksum, int drawCount, bool doubleSided)
         {
             var index = document.Materials.FindIndex(material =>
                 material.NativeMetadata is [P8Ps3ParkMaterialRenderMetadata sourceMaterial] &&
@@ -444,6 +465,7 @@ public sealed class P8Ps3ParkCommandTests(TestPaths paths)
             Assert.Equal(1u, state.Shader!.RenderState[4]);
             var light = preview.Materials[index];
             Assert.Equal(SceneAlphaMode.Additive, light.AlphaMode);
+            Assert.Equal(doubleSided, light.DoubleSided);
             Assert.Equal(original.BaseColor, light.BaseColor);
             var binding = Assert.IsType<SceneTextureBinding>(light.Texture);
             Assert.Equal(original.TextureIndex, binding.ImageIndex);

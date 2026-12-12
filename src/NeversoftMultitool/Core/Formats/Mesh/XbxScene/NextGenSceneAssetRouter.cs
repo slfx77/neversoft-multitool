@@ -75,7 +75,7 @@ internal static class NextGenSceneAssetRouter
             {
                 P8Ps3ParkName = park.ParkName,
                 TrainingScene = loadParkTextures ? P8Ps3TrainingScene.Read(park.OriginalMain, scene, cancellationToken) : null,
-                P8Ps3ParkTextures = loadParkTextures ? park.LoadTextures(scene, cancellationToken) : null
+                P8Ps3ParkTextures = loadParkTextures ? park.LoadTextureBank(scene, cancellationToken) : null
             };
         }
         using var region = ProvingGroundPs3ParkSource.TryOpen(source, cancellationToken);

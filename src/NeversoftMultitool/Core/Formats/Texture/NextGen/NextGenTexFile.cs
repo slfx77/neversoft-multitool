@@ -346,13 +346,45 @@ public static class NextGenTexFile
         return payload;
     }
 
+    internal static IReadOnlyDictionary<uint, Ps3BcMipChain> ReadPs3BcMipChains(byte[] dictionary,
+        ReadOnlySpan<byte> vram, IReadOnlySet<uint> requested, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!TryReadDictionary(dictionary, out var body, out var header, out var error) || header.Platform != 2)
+        {
+            throw new InvalidDataException($"Expected an original PS3 texture dictionary. {error}");
+        }
+
+        var chains = new Dictionary<uint, Ps3BcMipChain>();
+        for (var index = 0; index < header.Count; index++)
+        {
+            token.ThrowIfCancellationRequested();
+            var record = ReadRecord(body, header, index);
+            if (!requested.Contains(record.Checksum))
+            {
+                continue;
+            }
+
+            var row = header.TableOffset + index * header.RecordSize;
+            var auxiliary = header.AuxOffset(index);
+            if (BinaryPrimitives.ReadUInt32BigEndian(body.AsSpan(row + 0x28)) == (uint)auxiliary
+                && Ps3BcMipChain.Read(record.Width, record.Height, body[row + 0x14], record.PayloadOffset,
+                    record.PayloadLength, body.AsSpan(auxiliary, header.AuxStride), vram) is { } chain)
+            {
+                chains.Add(record.Checksum, chain);
+            }
+        }
+
+        return chains;
+    }
+
     private static Ps2Texture ReadTexture(byte[] body, Header header, int index, byte[]? vramPayload)
     {
         var record = ReadRecord(body, header, index);
         var xenonPayloadLength = header.Platform == 1
             ? GetXenonPayloadLength(body, header, index, record.PayloadOffset)
             : 0;
-        var pixels = DecodePixels(body, header, record, vramPayload, xenonPayloadLength);
+        var pixels = DecodePixels(body, header, index, record, vramPayload, xenonPayloadLength);
         return new Ps2Texture(record.Checksum, record.Width, record.Height,
             record.Format, 0, pixels);
     }
@@ -360,6 +392,7 @@ public static class NextGenTexFile
     private static byte[]? DecodePixels(
         byte[] body,
         Header header,
+        int index,
         Record record,
         byte[]? vramPayload,
         int xenonPayloadLength)
@@ -412,6 +445,13 @@ public static class NextGenTexFile
             }
 
             source = vramPayload.AsSpan(record.PayloadOffset, record.PayloadLength);
+        }
+
+        if (!isXenon && record.Format == GcmFormatArgb8888 &&
+            Ps3SwizzledArgbTexture.TryDecode(source, body.AsSpan(header.AuxOffset(index), header.AuxStride),
+                record.Width, record.Height, record.PayloadOffset) is { } ps3Rgba)
+        {
+            return FlipRows(ps3Rgba, record.Width, record.Height);
         }
 
         // ARGB8888 tiles per TEXEL; the block-compressed formats tile per 4x4

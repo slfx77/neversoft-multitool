@@ -34,7 +34,7 @@ internal sealed class P8Ps3NativeTerrainLighting(ModelDocument document, XbxScen
             CopyUv("UV6", "neversoft.p8.ps3.terrain.uv6", lighting.Uv6, token)
         };
         draws.Add(new P8Ps3TerrainDraw(meshIndex, primitiveIndex,
-            Bind(lighting.Ambient, ambientPng), Bind(lighting.Shadow, shadowPng), 0, 1));
+            Bind(lighting.Ambient, ambientPng, token), Bind(lighting.Shadow, shadowPng, token), 0, 1));
         return attributes;
     }
 
@@ -68,7 +68,7 @@ internal sealed class P8Ps3NativeTerrainLighting(ModelDocument document, XbxScen
         return png;
     }
 
-    private SceneTextureBinding Bind(uint checksum, byte[] png)
+    private SceneTextureBinding Bind(uint checksum, byte[] png, CancellationToken token)
     {
         if (_bindings.TryGetValue(checksum, out var existing))
         {
@@ -84,7 +84,8 @@ internal sealed class P8Ps3NativeTerrainLighting(ModelDocument document, XbxScen
         }
         var binding = new SceneTextureBinding(images.Count, _sampler.Value);
         var extras = SceneJson.Serialize(new JsonObject { ["neversoftNativeChecksum"] = checksum });
-        images.Add(new SceneImage($"ps3_tex_{checksum:X8}", png, extras));
+        var lowerMips = source.P8Ps3ParkTextures?.MipChains.GetValueOrDefault(checksum)?.Decode(token);
+        images.Add(new SceneImage($"ps3_tex_{checksum:X8}", png, extras, lowerMips));
         _bindings.Add(checksum, binding);
         return binding;
     }

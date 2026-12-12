@@ -24,6 +24,6 @@ internal sealed record NextGenSceneAssetRoute(
     internal P8Ps3TrainingScene? TrainingScene { get; init; }
     internal bool IsP8Ps3Park => P8Ps3ParkName is not null;
     internal bool IsP8XenRigid { get; init; }
-    internal MeshChecksumTextureResolver? P8Ps3ParkTextures { get; init; }
+    internal P8Ps3ParkTextureBank? P8Ps3ParkTextures { get; init; }
     internal AssetSource? ThawXenParkTextureBank { get; init; }
 }
