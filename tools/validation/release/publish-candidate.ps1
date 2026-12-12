@@ -96,6 +96,17 @@ try {
             sha256 = (Get-FileHash -LiteralPath $binary.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
         }
     }
+    if ($Target -eq "WindowsGui") {
+        $shaderPack = Get-Item -LiteralPath (Join-Path $outputPath 'neutral.shaderpack')
+        if ($shaderPack.PSIsContainer -or $shaderPack.LinkType -or $shaderPack.Length -eq 0) {
+            throw 'Windows GUI publishing requires the generated neutral.shaderpack file.'
+        }
+        $receipt.shaderPack = [ordered]@{
+            path = $shaderPack.Name
+            bytes = $shaderPack.Length
+            sha256 = (Get-FileHash -LiteralPath $shaderPack.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+    }
     $receipt | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $outputPath 'BUILD-RECEIPT.json') -Encoding utf8
 }
 finally {

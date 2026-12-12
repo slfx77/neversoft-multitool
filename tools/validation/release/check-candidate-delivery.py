@@ -190,6 +190,27 @@ def check_target_notices(directory, framework, platform, notices):
             raise ValueError(f"Candidate notice differs from archived source: {path}")
 
 
+def check_gui_shader_pack(directory, receipt):
+    manifest = receipt.get("shaderPack")
+    name = "neutral.shaderpack"
+    if (not isinstance(manifest, dict) or manifest.get("path") != name or
+            type(manifest.get("bytes")) is not int or manifest["bytes"] <= 0 or
+            not isinstance(manifest.get("sha256"), str) or not re.fullmatch(r"[0-9a-f]{64}", manifest["sha256"])):
+        raise ValueError(f"The Windows GUI receipt must describe its generated {name}.")
+    path = directory / name
+    if not path.is_file() or path.is_symlink() or not path.resolve().is_relative_to(directory.resolve(strict=True)):
+        raise ValueError(f"Candidate shader pack is missing or is not a regular delivery file: {path}")
+    # Shared format 2 writes the magic, version and length-prefixed inventory identifier first.
+    header = b"MTSHPACK" + (2).to_bytes(4, "little") + (7).to_bytes(4, "little") + b"neutral"
+    with path.open("rb") as stream:
+        if stream.read(len(header)) != header:
+            raise ValueError(f"Candidate shader pack is not a Shared neutral inventory: {path}")
+        stream.seek(0)
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    if path.stat().st_size != manifest["bytes"] or digest != manifest["sha256"]:
+        raise ValueError(f"Candidate shader pack differs from the build receipt: {path}")
+
+
 def check_delivery(delivery_root, source_bundle):
     commit, pin, sdk, notices = check_source_bundle(source_bundle)
     inventory_path = delivery_root / INVENTORY
@@ -225,7 +246,10 @@ def check_delivery(delivery_root, source_bundle):
         if (binary["path"] != executable or type(binary["bytes"]) is not int or binary["bytes"] <= 0 or
                 binary["bytes"] != bound_binary["bytes"] or binary["sha256"] != bound_binary["sha256"]):
             raise ValueError(f"The build receipt does not match the bound executable: {receipt_path}")
-        check_target_notices(delivery_root / directory, framework, platform, notices)
+        target_path = delivery_root / directory
+        if "-windows" in framework:
+            check_gui_shader_pack(target_path, receipt)
+        check_target_notices(target_path, framework, platform, notices)
 
     # Recheck the very inventory used for the receipt comparisons, along with its actual files.
     result = subprocess.run(
