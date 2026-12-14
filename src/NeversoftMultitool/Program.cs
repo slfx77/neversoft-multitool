@@ -88,6 +88,7 @@ public static class Program
         ActorThumbnailsCommand.Create,
         CreateSkaterCommand.Create,
         BuildParkCommand.Create,
+        RecordsCommand.Create,
         PsxMeshCommand.Create,
         NgageSceneCommand.Create,
         PsxMeshDumpCommand.Create,

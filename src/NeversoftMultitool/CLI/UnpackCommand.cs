@@ -22,16 +22,33 @@ public static class UnpackCommand
         {
             Description = CliHelp.Get("CLI.Help.UnpackCommand.Create.verboseOption.Help")
         };
+        var scanOption = new Option<bool>("--scan")
+        {
+            Description = CliHelp.Get("CLI.Help.UnpackCommand.Create.scanOption.Help")
+        };
+        var jsonOption = new Option<bool>("--json")
+        {
+            Description = CliHelp.Get("CLI.Help.UnpackCommand.Create.jsonOption.Help")
+        };
 
         var command = new Command("unpack",
             CliHelp.Get("CLI.Help.UnpackCommand.Create.command.Help"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(verboseOption);
+        command.Options.Add(scanOption);
+        command.Options.Add(jsonOption);
 
         var retirement = new RecursiveUnpackRetirement();
         var executionGate = new Lock();
         command.SetAction((parseResult, cancellationToken) =>
         {
+            var scan = parseResult.GetValue(scanOption);
+            var json = parseResult.GetValue(jsonOption);
+            if (scan || json)
+            {
+                return ScanAsync(parseResult, parseResult.GetValue(inputArgument)!, scan, json, catalog, cancellationToken);
+            }
+
             lock (executionGate)
             {
                 return Task.FromResult(ExecuteCore(parseResult.GetValue(inputArgument)!,
@@ -40,6 +57,22 @@ public static class UnpackCommand
         });
 
         return command;
+    }
+
+    // A dry run: lists what the scan finds and writes nothing, so it needs neither the execution gate nor cleanup.
+    private static async Task<int> ScanAsync(ParseResult parseResult, string input, bool scan, bool json,
+        IStringCatalog catalog, CancellationToken cancellationToken)
+    {
+        using var localization = CliHelp.Use(catalog);
+        var error = parseResult.InvocationConfiguration.Error;
+        if (!scan)
+        {
+            await error.WriteLineAsync(CliHelp.Get("CLI.Unpack.JsonNeedsScan")).ConfigureAwait(false);
+            return 1;
+        }
+
+        return await UnpackScanListing.WriteAsync(input, json,
+            parseResult.InvocationConfiguration.Output, error, cancellationToken).ConfigureAwait(false);
     }
 
     internal static int Execute(

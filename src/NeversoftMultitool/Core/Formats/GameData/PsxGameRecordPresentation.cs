@@ -2,17 +2,37 @@
 
 using System.Globalization;
 using NeversoftMultitool.Core.Formats.Animation;
-using NeversoftMultitool.Core.Formats.GameData;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Records;
 
-namespace NeversoftMultitool;
+namespace NeversoftMultitool.Core.Formats.GameData;
 
 /// <summary>Adapts authored PlayStation data to the Shared Records tree and detail sections.</summary>
+/// <remarks>Built by the Data screen's Records page and by the records command, so both show the same tree.</remarks>
 internal sealed class PsxGameRecordPresentation(IStringCatalog strings, PsxRecordAssetLinks? links = null)
 {
     internal static string CategoryKey(string category) => "GameData.Category." + category;
+
+    /// <summary>The Overview's decoded-record counts, in the order the Overview lists them.</summary>
+    /// <param name="files">The decoded files.</param>
+    /// <returns>Each category with its total over every file, zero counts included.</returns>
+    internal static IReadOnlyList<(string Category, long Count)> DecodedCounts(IReadOnlyList<PsxGameRecordSource> files) =>
+    [
+        ("Levels", files.Sum(static file => (long)file.Levels.Count)),
+        ("Skaters", files.Sum(static file => (long)file.Skaters.Count)),
+        ("Cheats", files.Sum(static file => (long)file.Cheats.Count)),
+        ("Bios", files.Sum(static file => (long)file.Bios.Count)),
+        ("Tricks", files.Sum(static file => (long)file.Tricks.Count)),
+        ("Gaps", files.Sum(static file => (long)file.Gaps.Count)),
+        ("Movies", files.Sum(static file => (long)file.Movies.Count)),
+        ("Text", files.Sum(static file => (long)file.GameText.Count)),
+        ("Presets", files.Sum(static file => (long)file.Premades.Count)),
+        ("CreateParts", files.Sum(static file => file.CreateParts is { } parts
+            ? (long)parts.Heads.Count + parts.UpperBodies.Count + parts.LowerGeometries.Count + parts.LowerBodies.Count +
+              parts.Socks.Count + parts.Shoes.Count
+            : 0))
+    ];
 
     internal IReadOnlyList<RecordNode> Build(IReadOnlyList<PsxGameRecordSource> files)
     {
@@ -164,7 +184,8 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings, PsxRecor
             }).ToArray();
             facts.Add(Field("Models", string.Join(", ", skater.Models)) with
             {
-                Children = models, IsExpandedByDefault = true
+                Children = models,
+                IsExpandedByDefault = true
             });
         }
         Add(facts, "ShortName", skater.ShortName);
@@ -203,7 +224,9 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings, PsxRecor
         if (skater.Decks.Count > 0)
         {
             sections.Add(new RecordSection(Label("Decks"), skater.Decks.Select(deck => Deck(path, deck)).ToArray())
-                { Count = skater.Decks.Count });
+            {
+                Count = skater.Decks.Count
+            });
         }
         if (skater.Biography.Count > 0)
         {
@@ -320,7 +343,7 @@ internal sealed class PsxGameRecordPresentation(IStringCatalog strings, PsxRecor
 
     private RecordField? Optional(string label, string? value) => string.IsNullOrWhiteSpace(value) ? null : Field(label, value);
 
-    private static IReadOnlyList<RecordField> Fields(params RecordField?[] fields) => fields.OfType<RecordField>().ToArray();
+    private static RecordField[] Fields(params RecordField?[] fields) => fields.OfType<RecordField>().ToArray();
 
     private void Add(List<RecordField> fields, string label, string? value)
     {
