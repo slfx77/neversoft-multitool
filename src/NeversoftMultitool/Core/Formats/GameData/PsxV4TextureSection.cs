@@ -155,6 +155,78 @@ internal sealed class PsxV4TextureSection
     internal PsxV4TextureSection Clone() =>
         new((byte[])_bytes.Clone(), _pointerTable, [.. Hashes], [.. Textures], _palettes);
 
+    /// <summary>
+    ///     Builds a section whose hash table is <paramref name="hashes" />, holding for each distinct hash the texture
+    ///     the first of <paramref name="sources" /> to have one stores, with its palette. A hash no source has keeps its
+    ///     table entry and no texture, as a model that leaves its textures to a library does.
+    /// </summary>
+    internal static PsxV4TextureSection Compose(IReadOnlyList<uint> hashes, IReadOnlyList<PsxV4TextureSection> sources)
+    {
+        var picks = new List<(PsxV4TextureSection Source, PsxV4Texture Texture, int Index)>();
+        var palettes = new Dictionary<uint, (int Size, byte[] Colours)>();
+        var seen = new HashSet<uint>();
+        for (var index = 0; index < hashes.Count; index++)
+        {
+            if (!seen.Add(hashes[index]))
+            {
+                continue;
+            }
+
+            foreach (var source in sources)
+            {
+                if (source.FindByHash(hashes[index]) is not { } texture)
+                {
+                    continue;
+                }
+
+                picks.Add((source, texture, index));
+                if (source._palettes.TryGetValue(texture.PaletteId, out var palette))
+                {
+                    palettes.TryAdd(texture.PaletteId,
+                        (palette.Count, source._bytes.AsSpan(palette.Offset, palette.Count * 2).ToArray()));
+                }
+
+                break;
+            }
+        }
+
+        var spans = picks.Select(static pick => pick.Source.TextureBytes(pick.Texture)).ToArray();
+        var small = palettes.Where(static palette => palette.Value.Size == SmallPaletteSize).ToArray();
+        var large = palettes.Where(static palette => palette.Value.Size == LargePaletteSize).ToArray();
+        var pointerTable = 4 + (hashes.Count * 4) + 4 + (small.Length * (4 + (SmallPaletteSize * 2))) + 4 +
+            (large.Length * (4 + (LargePaletteSize * 2)));
+        var bytes = new byte[pointerTable + 4 + (picks.Count * 4) + spans.Sum(static span => span.Length)];
+        var cursor = 0;
+        Put(bytes, ref cursor, (uint)hashes.Count);
+        foreach (var hash in hashes)
+        {
+            Put(bytes, ref cursor, hash);
+        }
+
+        foreach (var group in (KeyValuePair<uint, (int Size, byte[] Colours)>[][])[small, large])
+        {
+            Put(bytes, ref cursor, (uint)group.Length);
+            foreach (var (id, palette) in group)
+            {
+                Put(bytes, ref cursor, id);
+                palette.Colours.CopyTo(bytes, cursor);
+                cursor += palette.Colours.Length;
+            }
+        }
+
+        Put(bytes, ref cursor, (uint)picks.Count);
+        var header = cursor + (picks.Count * 4);
+        for (var i = 0; i < picks.Count; i++)
+        {
+            Put(bytes, ref cursor, (uint)header);
+            spans[i].CopyTo(bytes, header);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(header + 12), (uint)picks[i].Index);
+            header += spans[i].Length;
+        }
+
+        return Read(bytes, 0);
+    }
+
     /// <summary>Writes the section for a file in which it starts at <paramref name="origin" />.</summary>
     internal void WriteTo(Span<byte> destination, int origin)
     {
@@ -164,6 +236,27 @@ internal sealed class PsxV4TextureSection
         {
             BinaryPrimitives.WriteUInt32LittleEndian(table[(index * 4)..], (uint)(origin + Textures[index].Header));
         }
+    }
+
+    // A texture's header and texels: up to the next texture this section stores, or to its end.
+    private byte[] TextureBytes(PsxV4Texture texture)
+    {
+        var end = _bytes.Length;
+        foreach (var other in Textures)
+        {
+            if (other.Header > texture.Header && other.Header < end)
+            {
+                end = other.Header;
+            }
+        }
+
+        return _bytes.AsSpan(texture.Header, end - texture.Header).ToArray();
+    }
+
+    private static void Put(byte[] bytes, ref int cursor, uint value)
+    {
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(cursor), value);
+        cursor += 4;
     }
 
     private static int Count(byte[] bytes, ref int cursor, int stride)

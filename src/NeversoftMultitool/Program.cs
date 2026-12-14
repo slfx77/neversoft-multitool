@@ -87,6 +87,7 @@ public static class Program
 #endif
         ActorThumbnailsCommand.Create,
         CreateSkaterCommand.Create,
+        BuildParkCommand.Create,
         PsxMeshCommand.Create,
         NgageSceneCommand.Create,
         PsxMeshDumpCommand.Create,

@@ -32,48 +32,16 @@ internal static class ThpsCreateSkaterWriter
                 $"The skeleton has {skeleton.Objects.Count} objects for {parts.Count} body parts.");
         }
 
-        var meshStart = 12 + (parts.Count * PsxV4RawModel.ObjectSize) + 4 + (parts.Count * 4);
-        var chunkStart = meshStart + parts.Sum(static part => part.Mesh.Bytes.Length);
-        var nameStart = chunkStart + skeleton.Chunks.Sum(static chunk => 8 + chunk.Data.Length) + 4;
-        var textureStart = nameStart + (parts.Count * 4);
-        var data = new byte[textureStart + textures.Length];
-        var span = data.AsSpan();
-        BinaryPrimitives.WriteUInt32LittleEndian(span, PsxV4RawModel.Version);
-        BinaryPrimitives.WriteUInt32LittleEndian(span[4..], (uint)chunkStart);
-        BinaryPrimitives.WriteUInt32LittleEndian(span[8..], (uint)parts.Count);
-        var cursor = 12;
-        for (var i = 0; i < parts.Count; i++, cursor += PsxV4RawModel.ObjectSize)
-        {
-            skeleton.Objects[i].CopyTo(span[cursor..]);
-            BinaryPrimitives.WriteUInt16LittleEndian(span[(cursor + MeshIndexOffset)..], (ushort)i);
-        }
-
-        BinaryPrimitives.WriteUInt32LittleEndian(span[cursor..], (uint)parts.Count);
-        var mesh = meshStart;
+        var objects = new byte[parts.Count][];
         for (var i = 0; i < parts.Count; i++)
         {
-            BinaryPrimitives.WriteUInt32LittleEndian(span[(cursor + 4 + (i * 4))..], (uint)mesh);
-            parts[i].Mesh.Bytes.CopyTo(span[mesh..]);
-            mesh += parts[i].Mesh.Bytes.Length;
+            objects[i] = (byte[])skeleton.Objects[i].Clone();
+            BinaryPrimitives.WriteUInt16LittleEndian(objects[i].AsSpan(MeshIndexOffset), (ushort)i);
         }
 
-        cursor = chunkStart;
-        foreach (var chunk in skeleton.Chunks)
-        {
-            BinaryPrimitives.WriteUInt32LittleEndian(span[cursor..], chunk.Tag);
-            BinaryPrimitives.WriteUInt32LittleEndian(span[(cursor + 4)..], (uint)chunk.Data.Length);
-            chunk.Data.CopyTo(span[(cursor + 8)..]);
-            cursor += 8 + chunk.Data.Length;
-        }
-
-        BinaryPrimitives.WriteUInt32LittleEndian(span[cursor..], PsxV4RawModel.ChunkEnd);
-        for (var i = 0; i < parts.Count; i++)
-        {
-            BinaryPrimitives.WriteUInt32LittleEndian(span[(nameStart + (i * 4))..], source.MeshNameHashes[parts[i].Source.Index]);
-        }
-
-        textures.WriteTo(span[textureStart..], textureStart);
-        return data;
+        var meshes = parts.Select(static part => part.Mesh).ToArray();
+        var names = parts.Select(part => source.MeshNameHashes[part.Source.Index]).ToArray();
+        return PsxV4ModelWriter.Write(objects, meshes, skeleton.Chunks, names, textures);
     }
 
     /// <summary>Writes the part header the model converter names bones from, in the shape of the game's headers.</summary>
