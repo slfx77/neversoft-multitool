@@ -71,6 +71,12 @@ public static class CreateSkaterCommand
                     await File.WriteAllTextAsync(Path.Combine(target, stem + ".psh"), assembled.Header, token).ConfigureAwait(false);
                     await output.WriteLineAsync(CliHelp.Format("CLI.CreateSkater.Wrote", premade.Name, stem + ".psx",
                         assembled.Geometry.WaistStitches, assembled.Geometry.NeckStitches)).ConfigureAwait(false);
+                    if (assembled.Scale != ThpsCreateKit.FullScale)
+                    {
+                        await output.WriteLineAsync(CliHelp.Format("CLI.CreateSkater.Scaled", premade.Name,
+                            Math.Round(assembled.Scale * 100.0 / ThpsCreateKit.FullScale))).ConfigureAwait(false);
+                    }
+
                     written++;
                 }
                 catch (Exception ex) when (ex is ThpsCreateAssemblyException or IOException or UnauthorizedAccessException)

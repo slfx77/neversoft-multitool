@@ -20,6 +20,7 @@ namespace NeversoftMultitool.Core.Formats.GameData;
 /// <param name="Legs">The index into <see cref="ThpsCreateParts.LowerBodies" />.</param>
 /// <param name="Socks">The index into <see cref="ThpsCreateParts.Socks" />.</param>
 /// <param name="Shoes">The index into <see cref="ThpsCreateParts.Shoes" />.</param>
+/// <param name="BuildMode">The skater builder's mode: 0 ordinary, 1 child (drawn smaller, with the child weights), 2 the head-only weights.</param>
 internal sealed record ThpsCreatePremade(
     string Name,
     string Hometown,
@@ -37,4 +38,5 @@ internal sealed record ThpsCreatePremade(
     int? Logo,
     int Legs,
     int Socks,
-    int Shoes);
+    int Shoes,
+    int BuildMode);

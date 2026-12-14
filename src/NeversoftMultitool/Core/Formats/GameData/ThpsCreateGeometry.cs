@@ -37,8 +37,9 @@ internal sealed record ThpsCreateGeometry(IReadOnlyList<ThpsCreateBuiltPart> Par
 ///     <para>
 ///         The weight then scales every vertex that is neither a reference nor a sprite corner (type &amp; 0x12):
 ///         X and Z, and Y on the head, by ((weight·10 − 1000) · table[bodyPart] / 100 + 1000) / 1000, with the weight
-///         clamped to 90..125. The retail game applies this twice for an ordinary skater (0x800740E8 calls
-///         0x800110F0 once with the skater's build mode and once with mode 0), so it is applied twice here.
+///         clamped to 90..125. 0x800740E8 calls 0x800110F0 twice: first with the skater's build mode, which picks
+///         that mode's table and, for mode 1 (child) and mode 2, replaces the weight with 120 and 250; then with mode
+///         0 and the skater's weight. An ordinary skater therefore takes the ordinary table twice.
 ///     </para>
 /// </remarks>
 internal static class ThpsCreateGeometryBuilder
@@ -46,7 +47,8 @@ internal static class ThpsCreateGeometryBuilder
     private const int MatchDistance = 10;
     private const int MinimumWeight = 90;
     private const int MaximumWeight = 125;
-    private const int WeightPasses = 2;
+    private const int ChildWeight = 120;
+    private const int HeadWeight = 250;
     private const int SmatrixSize = 24;
     private const ushort Source = 1;
     private const ushort Reference = 2;
@@ -56,12 +58,18 @@ internal static class ThpsCreateGeometryBuilder
     /// <param name="model">sk2def.psx.</param>
     /// <param name="parts">sk2def.psh's parts.</param>
     /// <param name="groups">The chosen head, upper-body and lower-body groups.</param>
-    /// <param name="weightTable">The executable's per-body-part weight percentages for an ordinary skater.</param>
+    /// <param name="weightTables">The executable's per-body-part weight percentages, one table per build mode.</param>
     /// <param name="weight">The skater's weight byte.</param>
+    /// <param name="buildMode">The skater's build mode: 0 ordinary, 1 child, 2 the head-only table.</param>
     /// <exception cref="ThpsCreateAssemblyException">The choice does not give one part per body part, or a stitch fails.</exception>
     internal static ThpsCreateGeometry Build(PsxV4RawModel model, IReadOnlyList<ThpsCreateSourcePart> parts,
-        ThpsCreateGroups groups, IReadOnlyList<short> weightTable, int weight)
+        ThpsCreateGroups groups, IReadOnlyList<IReadOnlyList<short>> weightTables, int weight, int buildMode)
     {
+        if ((uint)buildMode >= (uint)weightTables.Count)
+        {
+            throw new ThpsCreateAssemblyException($"Build mode {buildMode} has no weight table.");
+        }
+
         var slots = Slots(parts, groups);
         var meshes = new PsxV4MeshBlock[slots.Length];
         for (var slot = 0; slot < slots.Length; slot++)
@@ -76,11 +84,17 @@ internal static class ThpsCreateGeometryBuilder
         var waist = Stitch(model, transforms, slots, meshes, 0, 1);
         var neck = Stitch(model, transforms, slots, meshes, 2, 3);
         var clamped = Math.Clamp(weight, MinimumWeight, MaximumWeight);
-        for (var pass = 0; pass < WeightPasses; pass++)
+        var first = buildMode switch
+        {
+            1 => ChildWeight,
+            2 => HeadWeight,
+            _ => clamped
+        };
+        foreach (var (mode, passWeight) in new[] { (buildMode, first), (0, clamped) })
         {
             for (var slot = 0; slot < slots.Length; slot++)
             {
-                Weigh(meshes[slot], slots[slot].BodyPart, weightTable[slots[slot].BodyPart], clamped);
+                Weigh(meshes[slot], slots[slot].BodyPart, weightTables[mode][slots[slot].BodyPart], passWeight);
             }
         }
 

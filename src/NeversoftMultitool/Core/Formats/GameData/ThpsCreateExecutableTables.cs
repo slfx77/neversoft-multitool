@@ -20,16 +20,16 @@ internal sealed record ThpsCreateHue(int Hue, int Saturation, int Value);
 ///         instead of its palette's average.
 ///     </para>
 ///     <para>
-///         Weights: three consecutive tables of 20 s16 percentages, one per build mode (0x800B5C0C, read by
-///         0x800110F0): the ordinary one within 0..100 with the board and wheels at 0, the second the child shape,
-///         and the third zero except the head.
+///         Weights: three consecutive tables of 20 s16 percentages, one per build mode (0x800B5C0C, 0x800B5C34 and
+///         0x800B5C5C, chosen by 0x800110F0 from its mode argument): the ordinary one within 0..100 with the board and
+///         wheels at 0, the child one within 0..1000, and the third zero except the head.
 ///     </para>
 ///     <para>Each table is accepted only when exactly one run of its shape exists in the file.</para>
 /// </remarks>
 internal sealed record ThpsCreateExecutableTables(
     IReadOnlyList<ThpsCreateHue> Hues,
     IReadOnlyDictionary<string, int> BaseHueOverrides,
-    IReadOnlyList<short> Weights)
+    IReadOnlyList<IReadOnlyList<short>> WeightTables)
 {
     internal const int HueCount = 36;
     private const int HueRow = 12;
@@ -37,6 +37,7 @@ internal sealed record ThpsCreateExecutableTables(
     private const int OverrideName = 16;
     private const int MinimumOverrides = 4;
     private const int WeightEntries = 20;
+    private const int BuildModes = 3;
     private const int MinimumDistinctHues = 8;
 
     /// <summary>Reads the tables, or returns null unless each shape occurs exactly once.</summary>
@@ -154,10 +155,10 @@ internal sealed record ThpsCreateExecutableTables(
         return text.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase) ? (text, hue) : null;
     }
 
-    private static short[]? FindWeights(ReadOnlySpan<byte> data)
+    private static short[][]? FindWeights(ReadOnlySpan<byte> data)
     {
-        short[]? found = null;
-        Span<short> tables = stackalloc short[WeightEntries * 3];
+        short[][]? found = null;
+        Span<short> tables = stackalloc short[WeightEntries * BuildModes];
         for (var start = 0; start <= data.Length - (tables.Length * 2); start += 2)
         {
             for (var i = 0; i < tables.Length; i++)
@@ -181,7 +182,7 @@ internal sealed record ThpsCreateExecutableTables(
                 return null;
             }
 
-            found = ordinary.ToArray();
+            found = [ordinary.ToArray(), child.ToArray(), head.ToArray()];
         }
 
         return found;

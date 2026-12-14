@@ -16,8 +16,10 @@ namespace NeversoftMultitool.Core.Formats.GameData;
 ///         2 show the Vert, Street and All Around icons, and stance 0 and 1 the Regular and Goofy ones (0x4198);
 ///         0x2DBC indexes one table by either this style byte or a skater row's, so both share the skater rows'
 ///         numbering. The colour widgets built at 0x8668, 0x873C, 0x8798 and 0x8830 carry the Cap, Shirt, Sleeve
-///         and Pants color labels, offer 36 hues each and write the same four bytes the loader copies. +0x26, +0x54
-///         and +0x58 are not read here; the remaining bytes are zero.
+///         and Pants color labels, offer 36 hues each and write the same four bytes the loader copies. The loader
+///         also copies the word at +0x54 into the skater builder's state (+0xC), which the builder (SLUS_010.66
+///         0x800740E8) reads as its build mode: 0 ordinary, 1 child, 2 the head-only weights; only Connor Jewett and
+///         Hudson hold 1. +0x26 and +0x58 are not read here; the remaining bytes are zero.
 ///     </para>
 ///     <para>
 ///         The game finds a part by id (SLUS_010.66 0x8006E6B0). cretex.bin's heads, shirts, lower bodies, socks
@@ -36,6 +38,8 @@ internal static class ThpsCreatePremades
     private const int TextLength = 16;
     private const int HueCount = 36;
     private const int CodeHeads = 3;
+    private const int BuildModeOffset = 0x54;
+    private const uint BuildModes = 3;
 
     /// <summary>Finds and reads the one table of pre-made skaters.</summary>
     /// <param name="overlay">The whole creedit.bin file.</param>
@@ -76,7 +80,9 @@ internal static class ThpsCreatePremades
         var name = Text(record[..TextLength]);
         var hometown = Text(record.Slice(TextLength, TextLength));
         int age = record[0x20], weight = record[0x23], style = record[0x24], stance = record[0x25];
+        var buildMode = BinaryPrimitives.ReadUInt32LittleEndian(record[BuildModeOffset..]);
         if (name is null || hometown is null || age is < 5 or > 55 || record[0x21] != 0 || record[0x22] != 0 ||
+            buildMode >= BuildModes ||
             weight is < 70 or > 145 || style > 2 || stance > 1 || record.Slice(0x27, 4).ContainsAnyExceptInRange(
                 (byte)0, (byte)(HueCount - 1)) || record[0x2B..0x54].ContainsAnyExcept((byte)0) ||
             record[0x5C..0x64].ContainsAnyExcept((byte)0))
@@ -110,7 +116,7 @@ internal static class ThpsCreatePremades
         return new ThpsCreatePremade(name, hometown, age, (ThpsPsxSkaterStyle)style, (ThpsPsxSkaterStance)stance,
             weight, record[0x27], record[0x28], record[0x29], record[0x2A], ids[0] < heads ? ids[0] : null,
             ids[0] < heads ? null : ids[0] - shoes, torso, logo == torso ? null : logo, ids[4] - shirts, ids[5] - legs,
-            ids[6] - socks);
+            ids[6] - socks, (int)buildMode);
     }
 
     /// <summary>A printable name of 1 to 15 characters, NUL-terminated and zero-filled; otherwise null.</summary>

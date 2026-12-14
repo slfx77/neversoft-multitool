@@ -26,18 +26,18 @@ public sealed class ThpsCreatePremadesTests(TestPaths paths)
 
         Assert.Equal(
             new ThpsCreatePremade("Jeremy Andersen", "Iowa City IA", 27, ThpsPsxSkaterStyle.Vert,
-                ThpsPsxSkaterStance.Goofy, 105, 16, 3, 3, 8, 46, null, 203, 207, 5, 0, 0), premades[0]);
+                ThpsPsxSkaterStance.Goofy, 105, 16, 3, 3, 8, 46, null, 203, 207, 5, 0, 0, 0), premades[0]);
         Assert.Equal(
             ("Andersen", "shirtless", "Tattoo D", "Black Pads", "No Socks", "Adio Hawk 900"),
             (parts.Heads[46].Label, parts.UpperBodies[203].Label, parts.UpperBodies[207].Label,
                 parts.LowerBodies[5].Label, parts.Socks[0].Label, parts.Shoes[0].Label));
         Assert.Equal(
             new ThpsCreatePremade("Aaron Cammarata", "Teaneck NJ", 28, ThpsPsxSkaterStyle.AllAround,
-                ThpsPsxSkaterStance.Goofy, 120, 16, 24, 24, 6, 47, null, 152, null, 1, 1, 1), premades[1]);
+                ThpsPsxSkaterStance.Goofy, 120, 16, 24, 24, 6, 47, null, 152, null, 1, 1, 1, 0), premades[1]);
 
         Assert.Equal(
             new ThpsCreatePremade("Connor Jewett", "Newbury Park CA", 6, ThpsPsxSkaterStyle.AllAround,
-                ThpsPsxSkaterStance.Regular, 70, 16, 0, 0, 14, null, 0, 198, null, 15, 3, 20), premades[21]);
+                ThpsPsxSkaterStance.Regular, 70, 16, 0, 0, 14, null, 0, 198, null, 15, 3, 20, 1), premades[21]);
         Assert.Equal(new int?[] { 0, 1, 2 }, premades.Skip(21).Select(static skater => skater.CodeHead));
         Assert.Equal(21, premades.Count(static skater => skater.Head is not null));
         Assert.Equal(158, premades[22].Logo);
@@ -73,13 +73,18 @@ public sealed class ThpsCreatePremadesTests(TestPaths paths)
         Assert.Equal(8, premades.Count);
         Assert.Equal(
             new ThpsCreatePremade("Skater", "Town", 20, ThpsPsxSkaterStyle.Street, ThpsPsxSkaterStance.Regular, 100,
-                1, 2, 3, 4, 0, null, 0, 1, 0, 0, 0), premades[0]);
+                1, 2, 3, 4, 0, null, 0, 1, 0, 0, 0, 0), premades[0]);
         Assert.Equal(2, ThpsCreatePremades.Read(Table(8, [8, 1, 1, -1, 3, 4, 5]), parts)[0].CodeHead);
 
         Assert.Empty(ThpsCreatePremades.Read(Table(7, [0, 1, 2, -1, 3, 4, 5]), parts));
         Assert.Empty(ThpsCreatePremades.Read(Table(8, [0, 2, 2, -1, 3, 4, 5]), parts));
         Assert.Empty(ThpsCreatePremades.Read(Table(8, [9, 1, 1, -1, 3, 4, 5]), parts));
         Assert.Empty(ThpsCreatePremades.Read([.. table, .. table], parts));
+        table[0x54] = 1;
+        Assert.Equal(1, ThpsCreatePremades.Read(table, parts)[0].BuildMode);
+        table[0x54] = 3;
+        Assert.Empty(ThpsCreatePremades.Read(table, parts));
+        table[0x54] = 0;
         table[0x20] = 56;
         Assert.Empty(ThpsCreatePremades.Read(table, parts));
     }

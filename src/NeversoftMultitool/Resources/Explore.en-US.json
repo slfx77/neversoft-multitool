@@ -1491,6 +1491,7 @@
   "CLI.CreateSkater.NoPremades": "No pre-made skaters were found in {0}.",
   "CLI.CreateSkater.UnknownSkater": "No pre-made skater is named {0}.",
   "CLI.CreateSkater.Wrote": "{0}: wrote {1} ({2} waist and {3} neck stitches).",
+  "CLI.CreateSkater.Scaled": "{0} is built as a child: the game draws the model at {1}% of its size, which the file does not hold.",
   "CLI.CreateSkater.Refused": "{0}: not assembled. {1}",
   "CLI.CreateSkater.Summary": "Assembled {0} of {1} pre-made skaters.",
   "CLI.BuildPark.Description": "Build PlayStation park-editor parks (THPS2, THPS3, THPS4) into PlayStation model files (.psx) the way the retail editor builds a park to be played: the theme's pieces turned and placed, the floor it generates around them, its lighting, and the shell of the park's size. Convert the result with the mesh command.",
