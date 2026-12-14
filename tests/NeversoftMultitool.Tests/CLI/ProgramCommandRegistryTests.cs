@@ -81,6 +81,7 @@ public sealed class ProgramCommandRegistryTests
         "mesh",
         "mesh-render",
         "generate-actor-thumbnails",
+        "create-skater",
         "psx-mesh",
         "ngage-scene",
         "psx-mesh-dump",

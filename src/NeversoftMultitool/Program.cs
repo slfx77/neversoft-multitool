@@ -86,6 +86,7 @@ public static class Program
         PreviewCensusCommand.Create,
 #endif
         ActorThumbnailsCommand.Create,
+        CreateSkaterCommand.Create,
         PsxMeshCommand.Create,
         NgageSceneCommand.Create,
         PsxMeshDumpCommand.Create,
