@@ -35,6 +35,14 @@ public static class ArchiveCommand
         {
             Description = catalog.GetString("CLI.Archive.VerboseDescription")
         };
+        var listOption = new Option<bool>("--list")
+        {
+            Description = catalog.GetString("CLI.Archive.ListDescription")
+        };
+        var jsonOption = new Option<bool>("--json")
+        {
+            Description = catalog.GetString("CLI.Archive.JsonDescription")
+        };
 
         var command = new Command(
             "archive",
@@ -42,6 +50,8 @@ public static class ArchiveCommand
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
+        command.Options.Add(listOption);
+        command.Options.Add(jsonOption);
 
         // Command-owned failed retirement stays reachable for explicit retry on the next invocation.
         // Only drained jobs enter this collection; concurrently executing jobs retain their own roots.
@@ -58,6 +68,12 @@ public static class ArchiveCommand
             {
                 WriteMessage(catalog, "CLI.Archive.FileNotFound", Markup.Escape(input));
                 return Task.FromResult(1);
+            }
+
+            if (parseResult.GetValue(listOption))
+            {
+                return ArchiveListing.WriteAsync(input, parseResult.GetValue(jsonOption),
+                    parseResult.InvocationConfiguration.Output, parseResult.InvocationConfiguration.Error, cancellationToken);
             }
 
             var ext = RecursiveUnpacker.GetArchiveExtension(input);
