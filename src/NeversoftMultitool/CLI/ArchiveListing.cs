@@ -36,6 +36,29 @@ internal static class ArchiveListing
         return 0;
     }
 
+    /// <summary>Counts entries whose path repeats an earlier entry's, as the file system compares paths.</summary>
+    /// <remarks>Extraction writes such an entry over the earlier one, so the folder holds one file per distinct path.</remarks>
+    /// <returns>The number of repeats and the first repeated path, or 0 and null.</returns>
+    internal static (int Count, string? First) RepeatedPaths(IEnumerable<ArchiveEntry> entries)
+    {
+        var comparer = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+            ? StringComparer.OrdinalIgnoreCase
+            : StringComparer.Ordinal;
+        var seen = new HashSet<string>(comparer);
+        var count = 0;
+        string? first = null;
+        foreach (var entry in entries)
+        {
+            if (!seen.Add(entry.FullName))
+            {
+                count++;
+                first ??= entry.FullName;
+            }
+        }
+
+        return (count, first);
+    }
+
     private static string Text(IArchiveFileSystem archive)
     {
         var text = new StringBuilder();

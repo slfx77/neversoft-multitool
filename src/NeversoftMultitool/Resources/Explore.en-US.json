@@ -1086,6 +1086,7 @@
   "CLI.Archive.UnsupportedFormat": "[red]Unsupported archive format:[/] {0}",
   "CLI.Archive.Error": "[red]Error:[/] {0}",
   "CLI.Archive.Completed": "Extracted [green]{0}[/] files in {1:F2}s",
+  "CLI.Archive.RepeatedNames": "Entries that repeat an earlier entry's path: [yellow]{0}[/] (first: {1}). Each was written over the earlier file, so the count below is of distinct paths.",
   "CLI.Archive.FoundTextures": "Found [green]{0}[/] textures",
   "CLI.Archive.FoundFiles": "Found [green]{0}[/] files",
   "CLI.Archive.NotZip": "[red]Not a PKZip file[/] (no local file header magic)",

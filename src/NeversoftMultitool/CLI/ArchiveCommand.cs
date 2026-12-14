@@ -455,6 +455,12 @@ public static class ArchiveCommand
                                 : $"  [[{current}/{total}]] " + Markup.Escape(name));
                         }
                     }, RetainedInput: job), cancellationToken);
+                if (format == ArchiveExtractionFormat.Wad && filesExtracted == entries.Count &&
+                    ArchiveListing.RepeatedPaths(entries) is { Count: > 0 } repeated)
+                {
+                    filesExtracted -= repeated.Count;
+                    WriteMessage(catalog, "CLI.Archive.RepeatedNames", repeated.Count, Markup.Escape(repeated.First!));
+                }
             }
         }
         catch (Exception error)

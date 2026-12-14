@@ -4,6 +4,7 @@ using System.CommandLine;
 using System.IO.Compression;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
+using NeversoftMultitool.Core.Formats.Archives;
 
 namespace NeversoftMultitool.Tests.CLI;
 
@@ -56,6 +57,18 @@ public sealed class ArchiveListingTests(TestPaths paths)
         {
             Directory.Delete(root, true);
         }
+    }
+
+    /// <summary>A path an archive names twice is counted once on disk, which the extraction summary reports.</summary>
+    [Fact]
+    public void RepeatedPathsCountTheEntriesWrittenOverAnEarlierOne()
+    {
+        var entries = new[] { ("BMX", "amap6to0.dat"), ("BMX", "amap6to1.dat"), ("BMX", "amap6to0.dat"), ("", "x.bin") }
+            .Select(static entry => new ArchiveEntry { Directory = entry.Item1, Name = entry.Item2 })
+            .ToArray();
+
+        Assert.Equal((1, "BMX/amap6to0.dat"), ArchiveListing.RepeatedPaths(entries));
+        Assert.Equal((0, null), ArchiveListing.RepeatedPaths(entries[..2]));
     }
 
     private string Fixture(out string input)
