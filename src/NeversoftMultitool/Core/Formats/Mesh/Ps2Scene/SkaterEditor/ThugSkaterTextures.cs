@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 
 using System.Numerics;
-using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Texture;
-using NeversoftMultitool.Core.Formats.Texture.Ps2;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.SkaterEditor;
 
@@ -12,16 +10,15 @@ internal sealed class ThugSkaterTextures
 {
     private readonly Dictionary<uint, Ps2Texture> _textures = [];
 
-    /// <summary>Reads a part's own pictures.</summary>
-    /// <param name="path">The texture dictionary, or null when the part has none.</param>
-    internal ThugSkaterTextures(string? path)
-    {
-        if (path is null)
-        {
-            return;
-        }
+    private readonly ThugSkaterSource _source;
 
-        foreach (var texture in Parse(path))
+    /// <summary>Reads a part's own pictures.</summary>
+    /// <param name="source">The game's files.</param>
+    /// <param name="mesh">The part, as the scripts spell it.</param>
+    internal ThugSkaterTextures(ThugSkaterSource source, string mesh)
+    {
+        _source = source;
+        foreach (var texture in source.ReadTextures(mesh))
         {
             _textures.TryAdd(texture.Checksum, texture);
         }
@@ -32,16 +29,11 @@ internal sealed class ThugSkaterTextures
     /// <param name="picture">Makes the new picture. It is asked only when the part has the old one.</param>
     internal void Replace(string old, Func<Ps2Texture> picture)
     {
-        if (Thps4ShopTextureLookup.FindSource(old, _textures.ContainsKey) is { } key)
+        if (_source.FindTexture(old, _textures.ContainsKey) is { } key)
         {
             _textures[key] = picture();
         }
     }
-
-    /// <summary>Reads a file that holds one picture.</summary>
-    internal static Ps2Texture ReadPicture(string path) => Parse(path) is [{ Pixels: not null } picture]
-        ? picture
-        : throw new InvalidDataException($"'{path}' does not hold one picture.");
 
     /// <summary>A picture, or null when the part has none of that name.</summary>
     internal Ps2Texture? Find(uint checksum) => _textures.TryGetValue(checksum, out var texture) && texture.Pixels is not null
@@ -78,11 +70,4 @@ internal sealed class ThugSkaterTextures
     }
 
     private static byte Channel(byte value, float factor) => (byte)Math.Min(value * factor, 255);
-
-    private static IReadOnlyList<Ps2Texture> Parse(string path)
-    {
-        // A layer's picture can be wholly transparent on purpose.
-        var file = Ps2TexFile.Parse(File.ReadAllBytes(path), fixAllZeroAlpha: false);
-        return file.Success ? file.Textures : throw new InvalidDataException($"'{path}': {file.ErrorMessage}");
-    }
 }

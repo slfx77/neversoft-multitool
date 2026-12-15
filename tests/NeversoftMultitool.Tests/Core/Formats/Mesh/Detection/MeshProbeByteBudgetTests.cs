@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
+using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Detection;
 
@@ -81,7 +82,6 @@ public class MeshProbeByteBudgetTests(TestPaths paths)
         const int entryCount = 500;
         var data = new byte[64 * 1024];
         BinaryPrimitives.WriteUInt32LittleEndian(data, objectCount);
-        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), entryCount);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(8), entryCount);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(12), checked((uint)data.Length - 16));
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(28), 1f);
@@ -96,6 +96,7 @@ public class MeshProbeByteBudgetTests(TestPaths paths)
         // precompiled-skin FLUSH/DIRECT witness, not a forced parser choice.
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4096), 0x11000000);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4100), 0x50000001);
+        CompiledSkins.WithSection(data);
 
         var budget = MeshTypeDetector.GetProbeByteBudget("character.skin.ps2");
         Assert.InRange(budget, checked(lastOwnerOffset + 4), data.Length - 1);

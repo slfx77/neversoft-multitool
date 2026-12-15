@@ -27,8 +27,6 @@ public sealed class MeshModelParser : IModelParser
 {
     private static readonly string[] Ps2TexExtensions = [".tex.ps2", ".tex", ".img.ps2", ".stex", ".img"];
     private static readonly string[] Ps2TexSubdirs = ["TEX", "Textures", "IMG"];
-    private static readonly string[] PcSkinExtensions = [".skin.wpc", ".skin.xbx"];
-    private static readonly string[] PcSkinSubdirs = ["SKIN", "Models"];
 
     public ModelDocument Parse(MeshImportRequest request)
     {
@@ -1632,20 +1630,10 @@ public sealed class MeshModelParser : IModelParser
                 request.OutputStem,
                 request.Ps2SubFormat,
                 request.SkeletonPath);
-        if (skeleton != null && request.Ps2SubFormat == Ps2SceneSubFormat.ThawSkin)
+        if (skeleton != null && request.Ps2SubFormat == Ps2SceneSubFormat.ThawSkin
+            && !ThawPackagedRig.Fits(skeleton, scene))
         {
-            var pcBytes = request.Source.TryReadCompanion(request.OutputStem, PcSkinExtensions, PcSkinSubdirs);
-            var transferred = pcBytes != null
-                ? ThawPs2SkinningTransfer.TryApplyFromBytes(scene, pcBytes, skeleton)
-                : null;
-            if (transferred is { SkinnedVertexCount: > 0 })
-            {
-                scene = transferred.Scene;
-            }
-            else
-            {
-                skeleton = null;
-            }
+            skeleton = null;
         }
 
         var document = ModelDocument.CreateNative(

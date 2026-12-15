@@ -24,7 +24,7 @@ internal sealed class ReplayBatchBuilder
         Vu1Memory memory,
         int setupIndex,
         Vu1BatchSnapshot snapshot,
-        bool isPreambleBatch,
+        ReplayJoints joints,
         float positionScale = ThawPs2ReplayVertexDecoder.DefaultPositionScale)
     {
         var outputKickPacket = ThawPs2ReplayEngine.DecodeOutputKickPacket(PostBatchElements);
@@ -43,10 +43,19 @@ internal sealed class ReplayBatchBuilder
             VertexCount,
             positionScale);
 
+        var rows = VertexCount * ReplayJoints.RowBytes;
+        if (UvAdcUnpack?.Num == VertexCount && UvAdcOffset >= 0 && UvAdcOffset <= data.Length - rows)
+        {
+            var influences = joints.Read(ContextWrites, data.AsSpan(UvAdcOffset, rows));
+            for (var i = 0; i < influences.Length; i++)
+            {
+                vertexSources[i] = vertexSources[i] with { Joints = influences[i] };
+            }
+        }
+
         return new ThawReplayBatch
         {
             SetupIndex = setupIndex,
-            IsPreambleBatch = isPreambleBatch,
             FirstCommandOffset = FirstCommandOffset,
             PositionOffset = PositionOffset,
             NormalOffset = NormalOffset,

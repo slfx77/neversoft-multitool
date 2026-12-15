@@ -77,53 +77,28 @@ internal static class ThawPs2SkinSetupMapping
         return result;
     }
 
+    /// <summary>
+    ///     What each setup of the drawing commands draws: setup 0 is whatever comes before the first section,
+    ///     and setup i + 1 is section i, whose material the section table names.
+    /// </summary>
     internal static SetupMappingInfo BuildSetupMappingInfo(
         byte[] data,
         byte[]? companionTexData,
-        IReadOnlyList<EntryRecord> entries,
-        IReadOnlyList<int> setupStarts)
+        EntryRecord[] entries,
+        IReadOnlyList<ThawSkinSection> sections)
     {
-        var rawDirectOffsets = ThawPs2SkinVifLayout.FindRawDirectOffsets(data);
-        var setupSectionAlphaRefs = BuildSectionAlphaRefMapping(data, setupStarts);
-
-        if (HasLeadingRawDirectPreamble(rawDirectOffsets, setupStarts))
+        var setupEntryIndices = new int[sections.Count + 1];
+        for (var i = 0; i < sections.Count; i++)
         {
-            var rawSectionTextures = BuildSectionTextureMapping(data, companionTexData, rawDirectOffsets);
-            if (rawSectionTextures is { Count: > 0 })
-            {
-                var rawSectionEntryIndices =
-                    BuildSectionEntryIndices(entries, rawDirectOffsets.Count, rawSectionTextures);
-                var setupEntryIndices = BuildDirectAlignedSetupEntryIndices(
-                    rawSectionEntryIndices,
-                    setupStarts.Count + 1,
-                    entries.Count);
-                var rawSectionAlphaRefs = BuildSectionAlphaRefMapping(data, rawDirectOffsets);
-                var entryAlphaRefs = BuildEntryAlphaRefOverrides(rawSectionAlphaRefs, setupEntryIndices, 0);
-                var preambleTextureOverrides = AugmentTextureOverridesWithTex0Fallback(
-                    data, companionTexData, entries, rawDirectOffsets, setupEntryIndices, null);
-                return new SetupMappingInfo(setupEntryIndices, preambleTextureOverrides, entryAlphaRefs);
-            }
+            var material = sections[i].MaterialChecksum;
+            setupEntryIndices[i + 1] = Math.Max(0, Array.FindIndex(entries, e => e.MaterialChecksum == material));
         }
 
-        if (RawDirectOffsetsMatchSetupStarts(rawDirectOffsets, setupStarts))
-        {
-            var sectionTextures = BuildSectionTextureMapping(data, companionTexData, setupStarts);
-            var setupEntryIndices =
-                BuildSetupEntryIndices(entries, setupStarts.Count, sectionTextures, setupSectionAlphaRefs);
-            var entryTextureOverrides = BuildEntryTextureOverrides(sectionTextures, setupEntryIndices, 1);
-            entryTextureOverrides = AugmentTextureOverridesWithTex0Fallback(
-                data, companionTexData, entries,
-                BuildSlotDirectOffsets(setupStarts), setupEntryIndices, entryTextureOverrides);
-            var entryAlphaRefs = BuildEntryAlphaRefOverrides(setupSectionAlphaRefs, setupEntryIndices, 1);
-            return new SetupMappingInfo(setupEntryIndices, entryTextureOverrides, entryAlphaRefs);
-        }
-
-        var identitySetupEntryIndices = BuildIdentitySetupEntryIndices(setupStarts.Count + 1, entries.Count);
-        var identityAlphaRefs = BuildEntryAlphaRefOverrides(setupSectionAlphaRefs, identitySetupEntryIndices, 1);
-        var identityTextureOverrides = AugmentTextureOverridesWithTex0Fallback(
-            data, companionTexData, entries,
-            BuildSlotDirectOffsets(setupStarts), identitySetupEntryIndices, null);
-        return new SetupMappingInfo(identitySetupEntryIndices, identityTextureOverrides, identityAlphaRefs);
+        int[] setupStarts = [.. sections.Select(section => section.SetupStart)];
+        return new SetupMappingInfo(
+            setupEntryIndices,
+            AugmentTextureOverridesWithTex0Fallback(data, companionTexData, entries,
+                BuildSlotDirectOffsets(setupStarts), setupEntryIndices));
     }
 
     /// <summary>
@@ -131,11 +106,11 @@ internal static class ThawPs2SkinSetupMapping
     ///     the VIF preamble (which has no DIRECT block of its own): slot i+1 maps
     ///     to setup boundary i (the 0x50/0x51 DIRECT VIF code offset).
     /// </summary>
-    private static int[] BuildSlotDirectOffsets(IReadOnlyList<int> setupStarts)
+    private static int[] BuildSlotDirectOffsets(int[] setupStarts)
     {
-        var slots = new int[setupStarts.Count + 1];
+        var slots = new int[setupStarts.Length + 1];
         slots[0] = -1;
-        for (var i = 0; i < setupStarts.Count; i++)
+        for (var i = 0; i < setupStarts.Length; i++)
         {
             slots[i + 1] = setupStarts[i];
         }
@@ -155,21 +130,21 @@ internal static class ThawPs2SkinSetupMapping
     private static Dictionary<int, uint>? AugmentTextureOverridesWithTex0Fallback(
         byte[] data,
         byte[]? companionTexData,
-        IReadOnlyList<EntryRecord> entries,
-        IReadOnlyList<int> slotDirectOffsets,
-        int[] setupEntryIndices,
-        Dictionary<int, uint>? overrides)
+        EntryRecord[] entries,
+        int[] slotDirectOffsets,
+        int[] setupEntryIndices)
     {
-        if (companionTexData is null || entries.Count == 0)
+        Dictionary<int, uint>? overrides = null;
+        if (companionTexData is null || entries.Length == 0)
         {
-            return overrides;
+            return null;
         }
 
         Dictionary<(uint, uint), uint>? tbpCbpToChecksum = null;
         HashSet<uint>? companionChecksums = null;
         Dictionary<uint, uint>? tbpToChecksum = null;
 
-        var slotCount = Math.Min(setupEntryIndices.Length, slotDirectOffsets.Count);
+        var slotCount = Math.Min(setupEntryIndices.Length, slotDirectOffsets.Length);
         for (var slot = 0; slot < slotCount; slot++)
         {
             var directOffset = slotDirectOffsets[slot];
@@ -179,7 +154,7 @@ internal static class ThawPs2SkinSetupMapping
             }
 
             var entryIndex = setupEntryIndices[slot];
-            if ((uint)entryIndex >= (uint)entries.Count)
+            if ((uint)entryIndex >= (uint)entries.Length)
             {
                 continue;
             }
@@ -287,103 +262,6 @@ internal static class ThawPs2SkinSetupMapping
         return texPath != null && File.Exists(texPath)
             ? File.ReadAllBytes(texPath)
             : null;
-    }
-
-    private static Dictionary<int, int>? BuildSectionAlphaRefMapping(
-        byte[] data,
-        IReadOnlyList<int> directOffsets)
-    {
-        if (directOffsets.Count == 0)
-        {
-            return null;
-        }
-
-        var mapping = new Dictionary<int, int>();
-        for (var sectionIndex = 0; sectionIndex < directOffsets.Count; sectionIndex++)
-        {
-            var regs = ParseDirectBlockRegisters(data, directOffsets[sectionIndex]);
-            if (regs.AlphaRef > 0)
-            {
-                mapping[sectionIndex] = regs.AlphaRef;
-            }
-        }
-
-        return mapping.Count > 0 ? mapping : null;
-    }
-
-    private static Dictionary<int, uint>? BuildSectionTextureMapping(
-        byte[] data,
-        byte[]? companionTexData,
-        IReadOnlyList<int> directOffsets)
-    {
-        if (companionTexData is null || directOffsets.Count == 0)
-        {
-            return null;
-        }
-
-        var tbpCbpToChecksum = BuildTbpCbpMap(companionTexData);
-        if (tbpCbpToChecksum.Count == 0)
-        {
-            return null;
-        }
-
-        var mapping = new Dictionary<int, uint>();
-        for (var sectionIndex = 0; sectionIndex < directOffsets.Count; sectionIndex++)
-        {
-            var tex0 = ExtractTex0FromDirect(data, directOffsets[sectionIndex]);
-            if (tex0 is null)
-            {
-                continue;
-            }
-
-            var (tbp, cbp) = tex0.Value;
-            if (tbpCbpToChecksum.TryGetValue((tbp, cbp), out var textureChecksum))
-            {
-                mapping[sectionIndex] = textureChecksum;
-            }
-        }
-
-        return mapping.Count > 0 ? mapping : null;
-    }
-
-    private static bool RawDirectOffsetsMatchSetupStarts(
-        List<int> rawDirectOffsets,
-        IReadOnlyList<int> setupStarts)
-    {
-        if (rawDirectOffsets.Count != setupStarts.Count)
-        {
-            return false;
-        }
-
-        for (var i = 0; i < rawDirectOffsets.Count; i++)
-        {
-            if (rawDirectOffsets[i] != setupStarts[i])
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private static bool HasLeadingRawDirectPreamble(
-        List<int> rawDirectOffsets,
-        IReadOnlyList<int> setupStarts)
-    {
-        if (rawDirectOffsets.Count != setupStarts.Count + 1)
-        {
-            return false;
-        }
-
-        for (var i = 0; i < setupStarts.Count; i++)
-        {
-            if (rawDirectOffsets[i + 1] != setupStarts[i])
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private static (uint Tbp, uint Cbp)? ExtractTex0FromDirect(byte[] data, int directOffset)
@@ -505,234 +383,5 @@ internal static class ThawPs2SkinSetupMapping
         }
 
         return map;
-    }
-
-    private static int[] BuildSetupEntryIndices(
-        IReadOnlyList<EntryRecord> entries,
-        int setupCount,
-        IReadOnlyDictionary<int, uint>? sectionTextures,
-        IReadOnlyDictionary<int, int>? sectionAlphaRefs)
-    {
-        if (entries.Count == 0)
-        {
-            return [];
-        }
-
-        var sectionCount = setupCount;
-        if (sectionTextures is { Count: > 0 })
-        {
-            sectionCount = Math.Max(sectionCount, sectionTextures.Keys.Max() + 1);
-        }
-
-        if (sectionAlphaRefs is { Count: > 0 })
-        {
-            sectionCount = Math.Max(sectionCount, sectionAlphaRefs.Keys.Max() + 1);
-        }
-
-        var sectionEntryIndices = BuildSectionEntryIndices(entries, sectionCount, sectionTextures);
-        var setupEntryIndices = new int[sectionCount + 1];
-        setupEntryIndices[0] = 0;
-
-        for (var sectionIndex = 0; sectionIndex < sectionCount; sectionIndex++)
-        {
-            var fallbackEntryIndex = Math.Min(sectionIndex + 1, entries.Count - 1);
-            var entryIndex = sectionEntryIndices[sectionIndex];
-            setupEntryIndices[sectionIndex + 1] = entryIndex >= 0
-                ? entryIndex
-                : fallbackEntryIndex;
-        }
-
-        return setupEntryIndices;
-    }
-
-    private static int[] BuildIdentitySetupEntryIndices(int setupSlotCount, int entryCount)
-    {
-        if (entryCount == 0 || setupSlotCount <= 0)
-        {
-            return [];
-        }
-
-        var setupEntryIndices = new int[setupSlotCount];
-        for (var setupIndex = 0; setupIndex < setupSlotCount; setupIndex++)
-        {
-            setupEntryIndices[setupIndex] = Math.Min(setupIndex, entryCount - 1);
-        }
-
-        return setupEntryIndices;
-    }
-
-    private static int[] BuildDirectAlignedSetupEntryIndices(
-        int[] sectionEntryIndices,
-        int setupSlotCount,
-        int entryCount)
-    {
-        if (entryCount == 0 || setupSlotCount <= 0)
-        {
-            return [];
-        }
-
-        var setupEntryIndices = new int[setupSlotCount];
-        for (var setupIndex = 0; setupIndex < setupSlotCount; setupIndex++)
-        {
-            if ((uint)setupIndex < (uint)sectionEntryIndices.Length)
-            {
-                var entryIndex = sectionEntryIndices[setupIndex];
-                if ((uint)entryIndex < (uint)entryCount)
-                {
-                    setupEntryIndices[setupIndex] = entryIndex;
-                    continue;
-                }
-            }
-
-            setupEntryIndices[setupIndex] = Math.Min(setupIndex, entryCount - 1);
-        }
-
-        return setupEntryIndices;
-    }
-
-    private static int[] BuildSectionEntryIndices(
-        IReadOnlyList<EntryRecord> entries,
-        int sectionCount,
-        IReadOnlyDictionary<int, uint>? sectionTextures)
-    {
-        var sectionEntryIndices = Enumerable.Repeat(-1, sectionCount).ToArray();
-        if (entries.Count == 0)
-        {
-            return sectionEntryIndices;
-        }
-
-        if (sectionTextures is null || sectionTextures.Count == 0)
-        {
-            for (var sectionIndex = 0; sectionIndex < sectionCount; sectionIndex++)
-            {
-                sectionEntryIndices[sectionIndex] = Math.Min(sectionIndex + 1, entries.Count - 1);
-            }
-
-            return sectionEntryIndices;
-        }
-
-        var entryAssigned = new bool[entries.Count];
-        for (var sectionIndex = 0; sectionIndex < sectionCount; sectionIndex++)
-        {
-            if (!sectionTextures.TryGetValue(sectionIndex, out var sectionTexture))
-            {
-                continue;
-            }
-
-            var entryIndex = ResolveSectionEntryIndex(entries, sectionTexture, sectionIndex, entryAssigned);
-            if (entryIndex < 0)
-            {
-                continue;
-            }
-
-            sectionEntryIndices[sectionIndex] = entryIndex;
-            entryAssigned[entryIndex] = true;
-        }
-
-        for (var sectionIndex = 0; sectionIndex < sectionCount; sectionIndex++)
-        {
-            if (sectionEntryIndices[sectionIndex] >= 0)
-            {
-                continue;
-            }
-
-            if (sectionIndex < entries.Count && !entryAssigned[sectionIndex])
-            {
-                sectionEntryIndices[sectionIndex] = sectionIndex;
-                entryAssigned[sectionIndex] = true;
-                continue;
-            }
-
-            var fallbackIndex = Array.FindIndex(entryAssigned, assigned => !assigned);
-            if (fallbackIndex >= 0)
-            {
-                sectionEntryIndices[sectionIndex] = fallbackIndex;
-                entryAssigned[fallbackIndex] = true;
-            }
-        }
-
-        return sectionEntryIndices;
-    }
-
-    private static Dictionary<int, uint>? BuildEntryTextureOverrides(
-        Dictionary<int, uint>? sectionTextures,
-        int[] setupEntryIndices,
-        int setupIndexBase)
-    {
-        if (sectionTextures is null || sectionTextures.Count == 0)
-        {
-            return null;
-        }
-
-        var overrides = new Dictionary<int, uint>();
-        foreach (var (sectionIndex, textureChecksum) in sectionTextures)
-        {
-            var setupIndex = sectionIndex + setupIndexBase;
-            if ((uint)setupIndex >= (uint)setupEntryIndices.Length)
-            {
-                continue;
-            }
-
-            overrides[setupEntryIndices[setupIndex]] = textureChecksum;
-        }
-
-        return overrides.Count > 0 ? overrides : null;
-    }
-
-    private static Dictionary<int, int>? BuildEntryAlphaRefOverrides(
-        Dictionary<int, int>? sectionAlphaRefs,
-        int[] setupEntryIndices,
-        int setupIndexBase)
-    {
-        if (sectionAlphaRefs is null || sectionAlphaRefs.Count == 0)
-        {
-            return null;
-        }
-
-        var overrides = new Dictionary<int, int>();
-        foreach (var (sectionIndex, alphaRef) in sectionAlphaRefs)
-        {
-            var setupIndex = sectionIndex + setupIndexBase;
-            if ((uint)setupIndex >= (uint)setupEntryIndices.Length)
-            {
-                continue;
-            }
-
-            overrides[setupEntryIndices[setupIndex]] = alphaRef;
-        }
-
-        return overrides.Count > 0 ? overrides : null;
-    }
-
-    private static int ResolveSectionEntryIndex(
-        IReadOnlyList<EntryRecord> entries,
-        uint sectionTexture,
-        int sectionIndex,
-        bool[] entryAssigned)
-    {
-        var bestIndex = -1;
-        var bestDistance = int.MaxValue;
-
-        for (var entryIndex = 0; entryIndex < entries.Count; entryIndex++)
-        {
-            if (entryAssigned[entryIndex] || entries[entryIndex].TextureChecksum != sectionTexture)
-            {
-                continue;
-            }
-
-            if (entryIndex == sectionIndex)
-            {
-                return entryIndex;
-            }
-
-            var distance = Math.Abs(entryIndex - sectionIndex);
-            if (distance < bestDistance)
-            {
-                bestDistance = distance;
-                bestIndex = entryIndex;
-            }
-        }
-
-        return bestIndex;
     }
 }

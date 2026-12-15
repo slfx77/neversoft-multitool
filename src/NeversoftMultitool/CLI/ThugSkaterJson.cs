@@ -10,10 +10,11 @@ internal static class ThugSkaterJson
 {
     /// <summary>Writes the skater as an object property.</summary>
     /// <param name="writer">The writer, inside an object.</param>
+    /// <param name="name">The property's name.</param>
     /// <param name="skater">The skater.</param>
-    internal static void Write(Utf8JsonWriter writer, ThugSkaterSheet skater)
+    internal static void Write(Utf8JsonWriter writer, string name, ThugSkaterSheet skater)
     {
-        writer.WriteStartObject("skater");
+        writer.WriteStartObject(name);
         writer.WriteStartArray("parts");
         foreach (var choice in skater.Choices)
         {

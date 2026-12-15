@@ -60,7 +60,7 @@ internal static class SaveGameText
             Line("Graphic", graphic.Layers.Count);
         }
 
-        if (content.Skater is { } skater)
+        foreach (var (_, skater) in content.Skaters)
         {
             Line("Skater", skater.Choices.Count(choice => choice.Models.Count > 0), skater.Choices.Count, skater.Sizes.Count);
         }

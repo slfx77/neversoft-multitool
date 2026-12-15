@@ -32,6 +32,7 @@ public sealed class ThugSkaterRecipeTests
         ]
         skater_m_hands = [
         { desc_id = hands mesh = "hands.skin" }
+        { desc_id = fingerless bare_hands mesh = "fingerless.skin" }
         { desc_id = gloves mesh = "gloves.skin" default_h = 0 default_s = 0 default_v = 10 }
         ]
         shoes = [
@@ -79,9 +80,13 @@ public sealed class ThugSkaterRecipeTests
         Assert.Equal(meshes, ThugSkaterRecipe.Create(scripts, skater).Parts.Select(part => part.Mesh));
     }
 
-    /// <summary>Underground 2 writes the head's colour into the skin that shows, and leaves gloves and shoes alone.</summary>
+    /// <summary>
+    ///     The games write the head's colour into the skin that shows, and leave gloves and shoes alone. Underground 2 knows bare
+    ///     hands by their name, American Wasteland by a mark that gloves without fingers have too.
+    /// </summary>
     [Theory]
     [InlineData("hands", "barefoot", true, true)]
+    [InlineData("fingerless", "sneaker", true, false)]
     [InlineData("gloves", "sneaker", false, false)]
     public void TheSkinTakesTheColourOfTheHead(string hands, string shoes, bool handsChange, bool feetChange)
     {

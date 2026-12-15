@@ -16,12 +16,12 @@ internal static class ThawPs2ReplayEngine
         var state = new VifReplayState();
         var memory = new Vu1Memory();
         var builder = new ReplayBatchBuilder();
+        var joints = new ReplayJoints();
         var position = chainStart;
         var inInterleaved = false;
         var collectingPostBatch = false;
         var currentSetupIndex = 0;
         var nextBoundaryIndex = 0;
-        var firstSetupStart = setupStarts.Count > 0 ? setupStarts[0] : chainStart;
 
         while (position >= 0 && position < chainEnd &&
                (long)position + 4 <= chainEnd &&
@@ -225,7 +225,7 @@ internal static class ThawPs2ReplayEngine
                         memory,
                         currentSetupIndex,
                         snapshot,
-                        builder.FirstCommandOffset >= 0 && builder.FirstCommandOffset < firstSetupStart,
+                        joints,
                         positionScale));
                 }
 
@@ -255,7 +255,7 @@ internal static class ThawPs2ReplayEngine
                 memory,
                 currentSetupIndex,
                 snapshot,
-                builder.FirstCommandOffset >= 0 && builder.FirstCommandOffset < firstSetupStart,
+                joints,
                 positionScale));
         }
 

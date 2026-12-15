@@ -1509,45 +1509,7 @@ internal static class MeshCompanionResolver
             }
         }
 
-        if (subFormat == Ps2SceneSubFormat.ThawSkin && source.FileSystemPath != null)
-        {
-            var skeletonPath = ThawSkeletonDiscovery.FindSkeletonPath(
-                source.FileSystemPath, stem, true);
-            if (skeletonPath != null)
-            {
-                try
-                {
-                    return skeletonPath.EndsWith(".ske.ps2", StringComparison.OrdinalIgnoreCase)
-                        ? Ps2SkeletonFile.Parse(skeletonPath)
-                        : SkeletonFile.Parse(skeletonPath);
-                }
-                catch
-                {
-                    /* proceed without skeleton */
-                }
-            }
-        }
-
-        if (subFormat == Ps2SceneSubFormat.ThawSkin && source is ArchiveAssetSource archiveSource)
-        {
-            var archiveResult = ThawSkeletonDiscovery.FindInArchive(
-                archiveSource.Backend.Entries, archiveSource.Backend, stem, true);
-            if (archiveResult is { } result)
-            {
-                try
-                {
-                    return result.EntryName.EndsWith(".ske.ps2", StringComparison.OrdinalIgnoreCase)
-                        ? Ps2SkeletonFile.Parse(result.Bytes)
-                        : SkeletonFile.Parse(result.Bytes);
-                }
-                catch
-                {
-                    /* proceed without skeleton */
-                }
-            }
-        }
-
-        return null;
+        return subFormat == Ps2SceneSubFormat.ThawSkin ? ThawPackagedRig.TryLoad(source, stem) : null;
     }
 
     internal static byte[]? ReadTextureCompanion(

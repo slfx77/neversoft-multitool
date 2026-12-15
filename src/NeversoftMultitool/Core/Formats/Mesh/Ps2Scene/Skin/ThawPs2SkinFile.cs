@@ -6,11 +6,10 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skin;
 
 /// <summary>
 ///     Parser for THAW PS2 .skin.ps2 files (pre-compiled VIF/DMA rendering chains).
-///     Also handles THUG2 pre-compiled .skin.ps2 files that have no .iskin.ps2 companion.
-///     Binary layout: 32B header + object table (8B×N) + entry table (64B×M) + gap chunks + DMA/VIF data.
-///     FLUSH+DIRECT pairs mark material/setup changes inside the rendering chain, not true mesh starts.
-///     The VIF stream before the first FLUSH+DIRECT pair can already contain vertex batches for the
-///     first material. THAW parsing now routes through a replay layer that ports the needed VIF/VU1
+///     Binary layout: 32B header + object table (8B×N) + entry table (64B×M) + section table (80B×K) + DMA/VIF data.
+///     The table after the materials names every section's commands, material and layer
+///     (<see cref="ThawSkinSectionTable" />).
+///     THAW parsing routes through a replay layer that ports the needed VIF/VU1
 ///     state handling into C#: STCYCL/BASE/OFFSET/ITOP/STMOD/STMASK, UNPACK addressing, double
 ///     buffering, and batch snapshots at MSCAL/MSCNT. Mesh extraction still consumes the decoded
 ///     interleaved vertex payload plus post-batch kick words, but it does so from replay batches
@@ -109,7 +108,9 @@ public static class ThawPs2SkinFile
             }
         }
 
-        return true;
+        // This also turns down the Underground 2 files with one material, whose shorter record passes the owner
+        // test by chance.
+        return ThawSkinSectionTable.Fits(data);
     }
 
     public static Scene.Ps2Scene Parse(string filePath)
@@ -121,31 +122,10 @@ public static class ThawPs2SkinFile
 
     public static Scene.Ps2Scene Parse(byte[] data, byte[]? companionTexData = null)
     {
-        var numObjects = BitConverter.ToUInt32(data, 0);
-        var totalMeshes2 = BitConverter.ToUInt32(data, 8);
-        var dataSize = BitConverter.ToUInt32(data, 12);
-        var entryTableEnd = (int)(32 + numObjects * 8 + totalMeshes2 * 64);
-        var vifEnd = (int)Math.Min((long)dataSize + 16, data.Length);
-        var (_, setupStarts) = ThawPs2SkinVifLayout.ResolveThawSetupBoundaries(data, entryTableEnd, vifEnd);
-
-        using var ms = new MemoryStream(data);
-        using var reader = new BinaryReader(ms);
-        ms.Position = 0x20;
-
-        for (var i = 0; i < numObjects; i++)
-        {
-            reader.ReadBytes(8);
-        }
-
-        var entries = new EntryRecord[totalMeshes2];
-        for (var i = 0; i < totalMeshes2; i++)
-        {
-            entries[i] = ReadEntry(reader);
-        }
-
-        var mappingInfo = ThawPs2SkinSetupMapping.BuildSetupMappingInfo(data, companionTexData, entries, setupStarts);
+        var sections = ThawSkinSectionTable.Read(data);
+        var entries = ReadEntries(data);
+        var mappingInfo = ThawPs2SkinSetupMapping.BuildSetupMappingInfo(data, companionTexData, entries, sections);
         var entryTextureOverrides = mappingInfo.EntryTextureOverrides;
-        var entryAlphaRefs = mappingInfo.EntryAlphaRefs;
 
         var materialMap = new Dictionary<uint, Ps2Material>();
         for (var i = 0; i < entries.Length; i++)
@@ -160,19 +140,15 @@ public static class ThawPs2SkinFile
 
             if (!materialMap.ContainsKey(entry.MaterialChecksum))
             {
-                var alphaRef = 0;
-                if (entryAlphaRefs != null && entryAlphaRefs.TryGetValue(i, out var directAlphaRef))
-                {
-                    alphaRef = directAlphaRef;
-                }
-
                 materialMap[entry.MaterialChecksum] = new Ps2Material
                 {
                     Checksum = entry.MaterialChecksum,
                     TextureChecksum = textureChecksum,
-                    RegAlpha = entry.GsAlphaLow | ((ulong)entry.GsAlphaHigh << 32),
-                    Flags = entry.MaterialFlags,
-                    AlphaRef = alphaRef
+                    RegAlpha = entry.Alpha,
+                    ClampUMode = (uint)(entry.Clamp & 3),
+                    ClampVMode = (uint)((entry.Clamp >> 2) & 3),
+                    Flags = entry.Flags,
+                    AlphaRef = entry.AlphaRef
                 };
             }
         }
@@ -195,7 +171,7 @@ public static class ThawPs2SkinFile
             {
                 if (mesh.Vertices.Length >= 3)
                 {
-                    list.Add(mesh);
+                    list.Add(WithSection(mesh, sections, kick.SetupIndex - 1));
                 }
             }
         }
@@ -216,23 +192,43 @@ public static class ThawPs2SkinFile
         };
     }
 
+    /// <summary>The same corners, with what the section table says about the layer they belong to.</summary>
+    private static Ps2Mesh WithSection(Ps2Mesh mesh, ThawSkinSection[] sections, int section)
+    {
+        return (uint)section >= (uint)sections.Length
+            ? mesh
+            : new Ps2Mesh
+            {
+                Checksum = mesh.Checksum,
+                MaterialChecksum = mesh.MaterialChecksum,
+                MeshFlags = sections[section].Flags,
+                Pass = sections[section].Pass,
+                MaterialName = sections[section].MaterialName,
+                StartsOnOddOutputSlot = mesh.StartsOnOddOutputSlot,
+                Vertices = mesh.Vertices
+            };
+    }
+
     internal static IReadOnlyList<ThawReplayBatch> ReplayBatches(byte[] data)
     {
-        if (!IsThawPs2Skin(data, data.Length))
+        return IsThawPs2Skin(data, data.Length) ? ReplayBatches(data, ThawSkinSectionTable.Read(data)).Batches : [];
+    }
+
+    private static (List<ThawReplayBatch> Batches, bool Wrapped) ReplayBatches(byte[] data, ThawSkinSection[] sections)
+    {
+        if (sections.Length == 0)
         {
-            return [];
+            return ([], false);
         }
 
-        var numObjects = BitConverter.ToUInt32(data, 0);
-        var totalMeshes2 = BitConverter.ToUInt32(data, 8);
-        var dataSize = BitConverter.ToUInt32(data, 12);
-        var entryTableEnd = (int)(32 + numObjects * 8 + totalMeshes2 * 64);
-        var vifEnd = (int)Math.Min((long)dataSize + 16, data.Length);
-        var (vifStart, setupStarts) = ThawPs2SkinVifLayout.ResolveThawSetupBoundaries(data, entryTableEnd, vifEnd);
-        var positionScale = ThpgPositionUnwrapper.UsesQ412Positions(data, entryTableEnd, vifEnd)
-            ? ThawPs2ReplayVertexDecoder.Q412PositionScale
-            : ThawPs2ReplayVertexDecoder.DefaultPositionScale;
-        return ThawPs2ReplayEngine.ReplayBatches(data, vifStart, vifEnd, setupStarts, positionScale);
+        // Proving Ground stores positions in Q4.12 fixed-point form. Decode at
+        // that finer scale, then unwrap after kick extraction.
+        var start = sections[0].CommandStart;
+        var end = (int)BitConverter.ToUInt32(data, 12);
+        var wrapped = ThpgPositionUnwrapper.UsesQ412Positions(data, start, end);
+        return (ThawPs2ReplayEngine.ReplayBatches(data, start, end, [.. sections.Select(section => section.SetupStart)],
+            wrapped ? ThawPs2ReplayVertexDecoder.Q412PositionScale : ThawPs2ReplayVertexDecoder.DefaultPositionScale),
+            wrapped);
     }
 
     internal static IReadOnlyList<ThawReplayKickExtractor.ExtractedKick> ReplayExtractKicks(
@@ -243,82 +239,39 @@ public static class ThawPs2SkinFile
             return [];
         }
 
-        var numObjects = BitConverter.ToUInt32(data, 0);
-        var totalMeshes2 = BitConverter.ToUInt32(data, 8);
-        var dataSize = BitConverter.ToUInt32(data, 12);
-        var entryTableEnd = (int)(32 + numObjects * 8 + totalMeshes2 * 64);
-        var vifEnd = (int)Math.Min((long)dataSize + 16, data.Length);
-        var (vifStart, setupStarts) = ThawPs2SkinVifLayout.ResolveThawSetupBoundaries(data, entryTableEnd, vifEnd);
-
-        // Proving Ground stores positions in Q4.12 fixed-point form. Decode at
-        // that finer scale, then unwrap after kick extraction.
-        var usesQ412 = ThpgPositionUnwrapper.UsesQ412Positions(data, entryTableEnd, vifEnd);
-        var positionScale = usesQ412
-            ? ThawPs2ReplayVertexDecoder.Q412PositionScale
-            : ThawPs2ReplayVertexDecoder.DefaultPositionScale;
-        var replayBatches = ThawPs2ReplayEngine.ReplayBatches(data, vifStart, vifEnd, setupStarts, positionScale);
-
-        using var ms = new MemoryStream(data);
-        using var reader = new BinaryReader(ms);
-        reader.ReadBytes(32);
-        for (var i = 0; i < numObjects; i++)
+        var sections = ThawSkinSectionTable.Read(data);
+        var entries = ReadEntries(data);
+        var (batches, wrapped) = ReplayBatches(data, sections);
+        var mappingInfo = ThawPs2SkinSetupMapping.BuildSetupMappingInfo(data, companionTexData, entries, sections);
+        var kicks = ThawReplayKickExtractor.ExtractKicks(
+            [.. entries.Select(entry => (entry.MaterialChecksum, entry.HasVertexColors))],
+            mappingInfo.SetupEntryIndices, batches);
+        if (wrapped)
         {
-            reader.ReadBytes(8);
-        }
-
-        var entries = new EntryRecord[totalMeshes2];
-        for (var i = 0; i < totalMeshes2; i++)
-        {
-            entries[i] = ReadEntry(reader);
-        }
-
-        var mappingInfo = ThawPs2SkinSetupMapping.BuildSetupMappingInfo(data, companionTexData, entries, setupStarts);
-        var replayEntries = new (uint MaterialChecksum, bool HasVertexColors)[entries.Length];
-        for (var i = 0; i < entries.Length; i++)
-        {
-            replayEntries[i] = (entries[i].MaterialChecksum, entries[i].HasVertexColors);
-        }
-
-        var kicks = ThawReplayKickExtractor.ExtractKicks(replayEntries, mappingInfo.SetupEntryIndices, replayBatches);
-        if (usesQ412)
-        {
-            UnwrapQ412Kicks(data, kicks);
+            UnwrapQ412Kicks(data, kicks, sections);
         }
 
         return kicks;
     }
 
-    /// <summary>
-    ///     Maps each kick's meshes to the per-section bbox record covering its VIF
-    ///     offset, then reconstructs the Q4.12 absolute bands (Proving Ground skins).
-    /// </summary>
-    private static void UnwrapQ412Kicks(byte[] data, IReadOnlyList<ThawReplayKickExtractor.ExtractedKick> kicks)
+    /// <summary>Rebuilds the absolute positions of Proving Ground's skins inside the box of each section.</summary>
+    private static void UnwrapQ412Kicks(
+        byte[] data,
+        IReadOnlyList<ThawReplayKickExtractor.ExtractedKick> kicks,
+        ThawSkinSection[] sections)
     {
-        var sections = ThpgPositionUnwrapper.ReadSectionBounds(data);
         var allMeshes = new List<Ps2Mesh>();
         var sectionOfMesh = new List<int>();
         foreach (var kick in kicks)
         {
-            var sectionIndex = FindSectionIndex(sections, kick.FirstCommandOffset);
             foreach (var mesh in kick.Meshes)
             {
                 allMeshes.Add(mesh);
-                sectionOfMesh.Add(sectionIndex);
+                sectionOfMesh.Add(kick.SetupIndex - 1);
             }
         }
 
         ThpgPositionUnwrapper.Unwrap(allMeshes, data, sectionOfMesh, sections);
-    }
-
-    private static int FindSectionIndex(List<ThpgPositionUnwrapper.SectionBounds> sections, int vifOffset)
-    {
-        var sectionIndex = -1;
-        for (var s = 0; s < sections.Count && sections[s].VifOffset <= vifOffset; s++)
-        {
-            sectionIndex = s;
-        }
-
-        return sectionIndex;
     }
 
     public static bool IsPakSkin(byte[] data)
@@ -508,36 +461,31 @@ public static class ThawPs2SkinFile
         return ThawPs2SkinVifLayout.VifNextCode(data, offset, end);
     }
 
-    private static EntryRecord ReadEntry(BinaryReader reader)
+    private static EntryRecord[] ReadEntries(byte[] data)
     {
-        reader.ReadUInt32();
-        var materialChecksum = reader.ReadUInt32();
-        var materialFlags = reader.ReadUInt32();
-        reader.ReadUInt32();
-        var gsAlphaLow = reader.ReadUInt32();
-        var gsAlphaHigh = reader.ReadUInt32();
-        reader.ReadUInt32();
-        reader.ReadUInt32();
-        var textureChecksum = reader.ReadUInt32();
-        reader.ReadUInt32();
-        reader.ReadUInt32();
-        var ownerObjectChecksum = reader.ReadUInt32();
-        reader.ReadUInt32();
-        var vertexColorMask = reader.ReadUInt32();
-        reader.ReadUInt32();
-        reader.ReadUInt32();
-
-        return new EntryRecord
+        const int size = 64;
+        var first = 32 + BitConverter.ToInt32(data, 0) * 8;
+        var entries = new EntryRecord[BitConverter.ToInt32(data, 8)];
+        for (var i = 0; i < entries.Length; i++)
         {
-            MaterialChecksum = materialChecksum,
-            MaterialFlags = materialFlags,
-            GsAlphaLow = gsAlphaLow,
-            GsAlphaHigh = gsAlphaHigh,
-            TextureChecksum = textureChecksum,
-            OwnerObjectChecksum = ownerObjectChecksum,
-            HasVertexColors = vertexColorMask != 0
-        };
+            entries[i] = ReadEntry(data.AsSpan(first + i * size, size));
+        }
+
+        return entries;
     }
+
+    private static EntryRecord ReadEntry(ReadOnlySpan<byte> record) => new()
+    {
+        Flags = BinaryPrimitives.ReadUInt32LittleEndian(record),
+        MaterialChecksum = BinaryPrimitives.ReadUInt32LittleEndian(record[4..]),
+        Alpha = BinaryPrimitives.ReadUInt64LittleEndian(record[8..]),
+        // The filtering follows, as the TEX1 register holds it.
+        Clamp = BinaryPrimitives.ReadUInt64LittleEndian(record[24..]),
+        TextureChecksum = BinaryPrimitives.ReadUInt32LittleEndian(record[32..]),
+        AlphaRef = BinaryPrimitives.ReadInt32LittleEndian(record[36..]),
+        OwnerObjectChecksum = BinaryPrimitives.ReadUInt32LittleEndian(record[44..]),
+        HasVertexColors = BinaryPrimitives.ReadUInt32LittleEndian(record[52..]) != 0
+    };
 
     private readonly record struct PakSkinMaterialKey(
         ulong Tex0,

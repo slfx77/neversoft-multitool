@@ -93,7 +93,6 @@ internal static class ThawReplayKickExtractor
                 BatchIndex = batchIndex,
                 SetupIndex = batch.SetupIndex,
                 EntryIndex = entryIndex,
-                IsPreambleBatch = batch.IsPreambleBatch,
                 FirstCommandOffset = batch.FirstCommandOffset,
                 KickPacket = batch.OutputKickPacket,
                 FullOutputWindow = fullOutputWindow,
@@ -209,7 +208,6 @@ internal static class ThawReplayKickExtractor
                 BatchIndex = batchIndex,
                 SetupIndex = batch.SetupIndex,
                 EntryIndex = entryIndex,
-                IsPreambleBatch = batch.IsPreambleBatch,
                 FirstCommandOffset = batch.FirstCommandOffset,
                 KickPacket = batch.OutputKickPacket,
                 FullOutputWindow = fullOutputWindow,
@@ -423,7 +421,6 @@ internal static class ThawReplayKickExtractor
         public required int BatchIndex { get; init; }
         public required int SetupIndex { get; init; }
         public required int EntryIndex { get; init; }
-        public required bool IsPreambleBatch { get; init; }
         public required int FirstCommandOffset { get; init; }
         public required GifKickPacket KickPacket { get; init; }
         public required int[] FullOutputWindow { get; init; }

@@ -3,16 +3,18 @@
 using NeversoftMultitool.Core.Formats.Cas;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.SkaterEditor;
+using NeversoftMultitool.Core.Formats.Qb;
 using NeversoftMultitool.Tests.Core.Formats.Saves;
 using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Ps2Scene.SkaterEditor;
 
-/// <summary>The skaters on the discs of Underground and Underground 2, built from their editors.</summary>
+/// <summary>The skaters on the discs of Underground, Underground 2 and American Wasteland, built from their editors.</summary>
 public sealed class ThugSkaterKitTests(TestPaths paths)
 {
     private const string Underground = "Tony Hawk's Underground (2003-10-2, PS2 - Final)";
     private const string Underground2 = "Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)";
+    private const string Wasteland = "Tony Hawk's American Wasteland (2005-8-22, PS2 - Final)";
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -21,6 +23,8 @@ public sealed class ThugSkaterKitTests(TestPaths paths)
     [InlineData(Underground, "SKATE5", "Steve", 9, 4040, 2322)]
     [InlineData(Underground2, "DATAP", "Chris", 13, 4846, 886)]
     [InlineData(Underground2, "DATAP", "Trisha", 11, 5205, 210)]
+    [InlineData(Wasteland, "DATAP", "Chris", 12, 4783, 191)]
+    [InlineData(Wasteland, "DATAP", "Trisha", 10, 4313, 434)]
     public void AReadyMadeSkaterIsAssembled(string build, string folder, string name, int parts, int triangles, int hidden)
     {
         var kit = Load(build, folder);
@@ -41,10 +45,11 @@ public sealed class ThugSkaterKitTests(TestPaths paths)
         try
         {
             File.WriteAllBytes(path, SaveBuilder.Save(1, SaveBuilder.Struct(), Nest("customskater", Nest("custom", Nest("appearance",
-                Nest("ped_body", SaveBuilder.Struct(SaveBuilder.Field(13, "desc_id", SaveBuilder.Word(SaveBuilder.Key("shrek"))))))))));
+                Nest("ped_body", Choice("shrek")))))));
 
-            var skater = kit.ReadSave(path);
+            var (mode, skater) = Assert.Single(kit.ReadSave(path));
 
+            Assert.Null(mode);
             Assert.Null(skater.Graphic);
             Assert.Equal(1, kit.Compose(skater, "skater", Token).Parts);
         }
@@ -53,15 +58,30 @@ public sealed class ThugSkaterKitTests(TestPaths paths)
             File.Delete(path);
         }
 
-        return;
+    }
 
-        static byte[] Nest(string name, byte[] fields) => SaveBuilder.Struct(SaveBuilder.Field(10, name, fields));
+    /// <summary>American Wasteland keeps a skater for each of its two modes, and the player's graphic with the skater.</summary>
+    [Fact]
+    public void ASaveOfAmericanWastelandHoldsTwoSkaters()
+    {
+        var data = QbStructBuffer.Parse(Nest("customskater", SaveBuilder.Struct(
+            Skater("custom_story", "hawk"), Skater("custom_classic", "alva"))));
+
+        var skaters = ThugSavedSkater.Read(data);
+
+        Assert.Equal([ThugSavedSkater.GameMode.Classic, ThugSavedSkater.GameMode.Story], skaters.Select(skater => skater.Mode!.Value));
+        Assert.Equal([SaveBuilder.Key("alva"), SaveBuilder.Key("hawk")],
+            skaters.Select(skater => skater.Appearance.Slot(SaveBuilder.Key("body"))!.Value("desc_id")!));
+
+        static byte[] Skater(string place, string body) =>
+            SaveBuilder.Field(10, place, Nest("appearance", Nest("body", Choice(body))));
     }
 
     /// <summary>Every skater the games offer: the ready-made ones, their own, and the secret ones.</summary>
     [CorpusTheory]
-    [InlineData(Underground, "SKATE5", 20, 66, 257, 187163, 42656)]
-    [InlineData(Underground2, "DATAP", 19, 105, 339, 233985, 15495)]
+    [InlineData(Underground, "SKATE5", 20, 66, 279, 198916, 42656)]
+    [InlineData(Underground2, "DATAP", 19, 105, 380, 259941, 15495)]
+    [InlineData(Wasteland, "DATAP", 8, 55, 212, 136593, 3145)]
     public void EverySkaterIsAssembled(string build, string folder, int readyMade, int all, int parts, int triangles, int hidden)
     {
         var kit = Load(build, folder);
@@ -99,6 +119,10 @@ public sealed class ThugSkaterKitTests(TestPaths paths)
 
         Assert.Equal((739, 14391), (files, records));
     }
+
+    private static byte[] Nest(string name, byte[] fields) => SaveBuilder.Struct(SaveBuilder.Field(10, name, fields));
+
+    private static byte[] Choice(string name) => SaveBuilder.Struct(SaveBuilder.Field(13, "desc_id", SaveBuilder.Word(SaveBuilder.Key(name))));
 
     private ThugSkaterKit Load(string build, string folder)
     {

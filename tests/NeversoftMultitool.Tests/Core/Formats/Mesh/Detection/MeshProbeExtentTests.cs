@@ -5,6 +5,7 @@ using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skin;
 using NeversoftMultitool.Tests.Core.Formats.Audio;
+using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Detection;
 
@@ -125,6 +126,6 @@ public sealed class MeshProbeExtentTests
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(32 + 8 + 44), 0xAABBCCDD);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(0x200), 0x11000000);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(0x204), 0x50000000);
-        return data;
+        return CompiledSkins.WithSection(data);
     }
 }

@@ -7,10 +7,11 @@ using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Saves;
 
-/// <summary>Created graphics of Underground 2.</summary>
+/// <summary>Created graphics of Underground 2 and American Wasteland.</summary>
 public sealed class CreatedGraphicTests(TestPaths paths)
 {
-    private const string Build = "Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)";
+    private const string Underground2 = "Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)";
+    private const string Wasteland = "Tony Hawk's American Wasteland (2005-8-22, PS2 - Final)";
 
     [Fact]
     public void LayersComeFromTheBackToTheFrontWithoutTheUnusedOnes()
@@ -35,15 +36,11 @@ public sealed class CreatedGraphicTests(TestPaths paths)
     [Fact]
     public void ReadyMadeGraphicsLookLikeTheirFinishedPictures()
     {
-        Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
-        var images = Path.Combine(paths.SampleBuildsDir!, paths.ResolveBuildName(Build), "DATAP");
-        Assert.SkipWhen(!Directory.Exists(images), "Underground 2 is not available");
-        var pieces = CreatedGraphicPieces.Find(images, TestContext.Current.CancellationToken);
-        Assert.NotNull(pieces);
+        var pieces = Pieces(Underground2, out var folder);
         var graphics = pieces.ReadReadyMade(TestContext.Current.CancellationToken);
         Assert.Equal(35, graphics.Count);
 
-        var finished = Directory.GetFiles(Path.Combine(images, "images", "cagr_premade"), "*.img.ps2").ToDictionary(
+        var finished = Directory.GetFiles(Path.Combine(folder, "images", "cagr_premade"), "*.img.ps2").ToDictionary(
             file => Path.GetFileName(file).Split('.')[0].ToLowerInvariant(),
             file => Ps2TexFile.Parse(File.ReadAllBytes(file)).Textures[0].Pixels!);
         Assert.Equal(50, finished.Count);
@@ -53,6 +50,37 @@ public sealed class CreatedGraphicTests(TestPaths paths)
             return finished.MinBy(picture => Difference(drawn, picture.Value)).Key.Equals(entry.Name, StringComparison.OrdinalIgnoreCase);
         });
         Assert.Equal(34, nearest);
+    }
+
+    /// <summary>
+    ///     American Wasteland kept the list of Underground 2, and the finished pictures with it, but drew most of the pictures the
+    ///     list names anew and left others out. So its ready-made graphics cannot look like their finished pictures.
+    /// </summary>
+    [Fact]
+    public void AmericanWastelandKeptTheListOfUnderground2WithOtherPictures()
+    {
+        var older = Pieces(Underground2, out _);
+        var newer = Pieces(Wasteland, out _);
+        var graphics = newer.ReadReadyMade(TestContext.Current.CancellationToken);
+        var before = older.ReadReadyMade(TestContext.Current.CancellationToken);
+        Assert.Equal(before.Select(entry => entry.Name), graphics.Select(entry => entry.Name));
+        Assert.All(before.Zip(graphics), pair => Assert.Equal(pair.First.Graphic.Layers, pair.Second.Graphic.Layers));
+
+        var pictures = graphics.SelectMany(entry => entry.Graphic.Layers).Select(layer => layer.Picture).Where(picture => picture != 0)
+            .Distinct().ToArray();
+        var kept = pictures.Where(picture => newer.Picture(picture) is not null).ToArray();
+        var same = kept.Count(picture => older.Picture(picture)!.Pixels.AsSpan().SequenceEqual(newer.Picture(picture)!.Pixels));
+        Assert.Equal((108, 84, 9), (pictures.Length, kept.Length, same));
+    }
+
+    private CreatedGraphicPieces Pieces(string build, out string folder)
+    {
+        Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
+        folder = Path.Combine(paths.SampleBuildsDir!, paths.ResolveBuildName(build), "DATAP");
+        Assert.SkipWhen(!Directory.Exists(folder), "The game is not available");
+        var pieces = CreatedGraphicPieces.Find(folder, TestContext.Current.CancellationToken);
+        Assert.NotNull(pieces);
+        return pieces;
     }
 
     private static double Difference(byte[] drawn, byte[] finished)

@@ -2,58 +2,53 @@
 
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Animation;
-using NeversoftMultitool.Core.Formats.Cas;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Qb;
 using NeversoftMultitool.Core.Formats.Saves;
 using NeversoftMultitool.Core.Formats.Texture;
-using ParsedPs2Scene = NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene.Ps2Scene;
 using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.SkaterEditor;
 
-/// <summary>The skater editor of an unpacked PS2 copy of Underground or Underground 2.</summary>
+/// <summary>The skater editor of an unpacked PS2 copy of Underground, Underground 2 or American Wasteland.</summary>
 internal sealed class ThugSkaterKit
 {
-    private const string NameScript = "scripts/game/misc/compress.qb";
-    private const string AnyPart = "models/skater_male/skater_male.skin.ps2";
     private const string ClipName = "Idle";
-    private const string FirstGraphic = "images/bits/cag_workspace";
     private const int GraphicSize = 128;
 
-    private readonly ThugSkaterFiles _files;
+    private static readonly uint Board = QbChecksum.HashLower("board");
+    private static readonly uint OwnBoard = QbChecksum.HashLower("ped_board");
+    private static readonly uint UnlockedSkater = QbChecksum.HashLower("ped_skater");
+    private static readonly uint UnlockedSkaters = QbChecksum.HashLower("ped_profile_list");
+
+    private readonly ThugSkaterSource _source;
     private readonly ThugSkaterScripts _scripts;
     private readonly Lazy<QbStructNameTables> _names;
     private readonly Lazy<CreatedGraphicPieces> _pieces;
     private readonly Ps2Skeleton _rig;
     private readonly SkaAnimation _clip;
 
-    private ThugSkaterKit(string root, CancellationToken token)
+    private ThugSkaterKit(ThugSkaterSource source, CancellationToken token)
     {
-        _files = new ThugSkaterFiles(root);
-        _scripts = ThugSkaterScripts.Read(_files.Find, token);
-        _names = new Lazy<QbStructNameTables>(() => QbStructNameTables.TryRead(QbFile.Parse(_files.Require(NameScript)), token)
+        _source = source;
+        _scripts = source.ReadScripts(token);
+        _names = new Lazy<QbStructNameTables>(() => QbStructNameTables.TryRead(source.ReadNameScript(), token)
             ?? throw new InvalidDataException("The game's scripts hold no name tables."));
-        _pieces = new Lazy<CreatedGraphicPieces>(() => CreatedGraphicPieces.Find(root, token)
+        _pieces = new Lazy<CreatedGraphicPieces>(() => CreatedGraphicPieces.Find(source.Root, token)
             ?? throw new InvalidDataException("The game has no graphic editor."));
-        var rig = _files.Require("skeletons/thps6_human.ske.ps2", "skeletons/thps5_human.ske.ps2");
-        _rig = SkeletonAssetLoader.Parse(rig, File.ReadAllBytes(rig));
-        var keys = SkaCompressTable.TryLoad(_files.Require("anims/standardkeyq.bin"), _files.Require("anims/standardkeyt.bin"));
-        _clip = SkaFile.Parse(File.ReadAllBytes(_files.Require($"anims/thps6_skater_basics/{ClipName}.ska.ps2",
-            $"anims/thps5_skater_basics/{ClipName}.ska.ps2")), keys);
+        _rig = source.ReadRig();
+        _clip = source.ReadIdle();
         Skaters = FindSkaters();
     }
 
     /// <summary>A skater the game came with.</summary>
     /// <param name="Name">The name the game shows.</param>
     /// <param name="IsReadyMade">Whether the skater editor offers it as a start, and it is not one of the game's own skaters.</param>
+    /// <param name="IsUnlocked">Whether it is a townsperson, or another secret skater, that a player can unlock.</param>
     /// <param name="Appearance">What it is made of.</param>
-    internal sealed record Skater(string Name, bool IsReadyMade, Thps3ProQb.Value Appearance);
-
-    private sealed record LoadedPart(ThugSkaterRecipe.Part Part, ParsedPs2Scene Scene, CasPolyRemovalDocument? Hidden);
+    internal sealed record Skater(string Name, bool IsReadyMade, bool IsUnlocked, Thps3ProQb.Value Appearance);
 
     /// <summary>The editor's ready-made skaters, then the game's own, then the secret ones.</summary>
     internal IReadOnlyList<Skater> Skaters { get; }
@@ -62,27 +57,39 @@ internal sealed class ThugSkaterKit
     /// <param name="path">The unpacked game, or the folder in it that holds its scripts.</param>
     /// <param name="token">Cancels the reading.</param>
     /// <returns>The editor, or null when the folder holds none of this kind.</returns>
-    internal static ThugSkaterKit? TryLoad(string path, CancellationToken token)
-    {
-        return FindRoot(path) is { } root ? new ThugSkaterKit(root, token) : null;
-    }
+    internal static ThugSkaterKit? TryLoad(string path, CancellationToken token) =>
+        ThugSkaterSource.Find(path) is { } source ? new ThugSkaterKit(source, token) : null;
 
     /// <summary>Reads only the scripts of a game's editor.</summary>
     /// <param name="path">The unpacked game, or the folder in it that holds its scripts.</param>
     /// <param name="token">Cancels the reading.</param>
     /// <returns>The scripts, or null when the folder holds no editor of this kind.</returns>
     internal static ThugSkaterScripts? TryReadScripts(string path, CancellationToken token) =>
-        FindRoot(path) is { } root ? ThugSkaterScripts.Read(new ThugSkaterFiles(root).Find, token) : null;
+        ThugSkaterSource.Find(path)?.ReadScripts(token);
 
     /// <summary>What one of the game's skaters is made of.</summary>
-    internal static ThugSkaterAppearance Read(Skater skater) => new(QbScriptStruct.Read(skater.Appearance));
-
-    /// <summary>Reads the skater a save holds.</summary>
-    /// <exception cref="InvalidDataException">The file is no save of this game, or holds no skater.</exception>
-    internal ThugSkaterAppearance ReadSave(string path)
+    internal static ThugSkaterAppearance Read(Skater skater)
     {
-        var data = NeversoftSaveFile.Read(File.ReadAllBytes(path), _names.Value).Data;
-        return ThugSkaterAppearance.TryRead(data) ?? throw new InvalidDataException("The save holds no skater.");
+        var appearance = new ThugSkaterAppearance(QbScriptStruct.Read(skater.Appearance));
+        if (skater.IsUnlocked)
+        {
+            // The script PedFocus gives them the player's board when they are chosen, and in Underground takes away the one some
+            // carry as townspeople. The later games leave that one, a simpler copy in the same place, under the new one.
+            var board = new QbScriptParameters();
+            board.Set("desc_id", QbChecksum.HashLower("default"));
+            appearance.Set(Board, board);
+            appearance.Clear(OwnBoard);
+        }
+
+        return appearance;
+    }
+
+    /// <summary>Reads the skaters a save holds.</summary>
+    /// <exception cref="InvalidDataException">The file is no save of this game, or holds no skater.</exception>
+    internal IReadOnlyList<ThugSavedSkater> ReadSave(string path)
+    {
+        var skaters = ThugSavedSkater.Read(NeversoftSaveFile.Read(File.ReadAllBytes(path), _names.Value).Data);
+        return skaters.Count > 0 ? skaters : throw new InvalidDataException("The save holds no skater.");
     }
 
     /// <summary>Builds a skater into a model.</summary>
@@ -104,29 +111,22 @@ internal sealed class ThugSkaterKit
         document.Skeletons.Add(rig);
         var skin = new ThugSkaterSkin(document, recipe, scale.Apply(rig));
 
-        var parts = recipe.Parts.Select(part => Load(part, token)).ToArray();
-        var visibility = new Ps2OutfitVisibility([.. parts.Select(part => part.Hidden).OfType<CasPolyRemovalDocument>()]);
+        var (parts, hidden) = _source.ReadParts([.. recipe.Parts.Select(part => part.Mesh)], token);
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var graphic = new Lazy<Ps2Texture>(() => Graphic(appearance, token));
-        var hidden = 0;
-        foreach (var (part, scene, sidecar) in parts)
+        foreach (var (part, scene) in recipe.Parts.Zip(parts))
         {
             token.ThrowIfCancellationRequested();
-            if (sidecar is not null)
-            {
-                hidden += visibility.Apply(scene, sidecar, token);
-            }
-
-            var textures = new ThugSkaterTextures(_files.Textures(part.Mesh));
+            var textures = new ThugSkaterTextures(_source, part.Mesh);
             foreach (var picture in recipe.PicturesFor(part))
             {
-                textures.Replace(picture.Old, () => Picture(picture.New));
+                textures.Replace(picture.Old, () => _source.ReadPicture(picture.New));
             }
 
             foreach (var logo in recipe.LogosFor(part))
             {
-                textures.Replace(logo.Old, () => Thug2CreatedLogo.Fit(graphic.Value, Picture(logo.Template), logo.Scale,
-                    logo.IsTurned, logo.Board is null ? null : Picture(logo.Board)));
+                textures.Replace(logo.Old, () => Thug2CreatedLogo.Fit(graphic.Value, _source.ReadPicture(logo.Template), logo.Scale,
+                    logo.IsTurned, logo.Board is null ? null : _source.ReadPicture(logo.Board)));
             }
 
             skin.Append(part, Unique(names, ModelDocumentGeometryAdapter.ResolveQbName(part.Slot, $"part_{part.Slot:X8}")), scene, textures);
@@ -142,18 +142,10 @@ internal sealed class ThugSkaterKit
         return new ThugSkaterModel(document, recipe.Parts.Count, hidden);
     }
 
-    private static string? FindRoot(string path) => !Directory.Exists(path)
-        ? null
-        : new[] { path }.Concat(Directory.EnumerateDirectories(path).Order(StringComparer.OrdinalIgnoreCase))
-            .FirstOrDefault(folder => FileSystemAssetSource.FindRelativeFile(folder, ThugSkaterScripts.ListScript) is not null
-                                      && new ThugSkaterFiles(folder).Find(AnyPart) is not null);
-
-    private Ps2Texture Picture(string name) => ThugSkaterTextures.ReadPicture(_files.Picture(name));
-
     private Ps2Texture Graphic(ThugSkaterAppearance appearance, CancellationToken token)
     {
         // The game keeps the graphic in this picture, which shows a ready-made one until the player makes their own.
-        var first = Picture(FirstGraphic);
+        var first = _source.ReadPicture(_source.FirstGraphic);
         return appearance.Graphic is null
             ? first
             : first with
@@ -164,54 +156,46 @@ internal sealed class ThugSkaterKit
             };
     }
 
-    private LoadedPart Load(ThugSkaterRecipe.Part part, CancellationToken token)
-    {
-        token.ThrowIfCancellationRequested();
-        var scene = Ps2SceneFile.Parse(File.ReadAllBytes(_files.Skin(part.Mesh)));
-        if (_files.Removal(part.Mesh) is not { } path)
-        {
-            return new LoadedPart(part, scene, null);
-        }
-
-        var hidden = CasPolyRemovalFile.Parse(File.ReadAllBytes(path), CasPolyRemovalPlatform.Ps2);
-        return new LoadedPart(part, scene, _files.Compiled(part.Mesh) is { } compiled
-            ? Thug2CompiledSkin.Renumber(hidden, File.ReadAllBytes(compiled), scene)
-            : hidden);
-    }
-
     private List<Skater> FindSkaters()
     {
         var skaters = new List<Skater>();
         foreach (var entry in _scripts.Require("custom_male_appearances").Elements())
         {
-            Add(entry.Require("name").Text, true, entry.Require("struct").Key);
+            Add(entry.Require("name").Text, true, false, entry.Require("struct").Key);
         }
 
         foreach (var entry in _scripts.Require("master_skater_list").Elements())
         {
-            // One entry opens the list of the skaters a player can unlock.
-            if (entry.Field("profile_list") is { } list)
+            // One entry stands for the skaters a player can unlock. American Wasteland leaves out which list that is.
+            if (entry.Field("profile_list") is not null || entry.Field("name")?.Key == UnlockedSkater)
             {
-                foreach (var secret in _scripts.Global(list.Key)?.Elements() ?? [])
+                foreach (var secret in _scripts.Global(entry.Field("profile_list")?.Key ?? UnlockedSkaters)?.Elements() ?? [])
                 {
-                    Add(secret.Require("display_name").Text, false, secret.Require("ped_appearance_structure").Key);
+                    Add(Title(secret), false, true, secret.Require("ped_appearance_structure").Key);
                 }
             }
             else
             {
-                Add(entry.Require("display_name").Text, false, entry.Require("default_appearance").Key);
+                Add(Title(entry), false, false, entry.Require("default_appearance").Key);
             }
         }
 
         return skaters;
 
-        void Add(string name, bool isReadyMade, uint appearance)
+        string Title(Thps3ProQb.Value entry)
+        {
+            // American Wasteland keeps some names apart, as texts of their own.
+            var name = entry.Require("display_name");
+            return name.Kind == QbTokenType.Name ? _scripts.Global(name.Key)?.Text ?? name.Name : name.Text;
+        }
+
+        void Add(string name, bool isReadyMade, bool isUnlocked, uint appearance)
         {
             // The entry for the player's own skater starts with the first ready-made one.
             if (_scripts.Global(appearance) is { Kind: QbTokenType.StartStruct } fields
                 && !skaters.Exists(other => other.IsReadyMade && other.Appearance == fields))
             {
-                skaters.Add(new Skater(name, isReadyMade, fields));
+                skaters.Add(new Skater(name, isReadyMade, isUnlocked, fields));
             }
         }
     }

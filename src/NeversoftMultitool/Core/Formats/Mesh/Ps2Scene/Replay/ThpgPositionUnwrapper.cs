@@ -1,5 +1,6 @@
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skin;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Replay;
 
@@ -32,67 +33,6 @@ internal static class ThpgPositionUnwrapper
 
     private const int GridCellSize = 4;
     private const float ProximityCap = 12f;
-
-    /// <summary>
-    ///     Parses the per-section bbox records from the gap region. Returns an empty list
-    ///     when the region does not match the expected 80-byte record layout (callers
-    ///     fall back to bounding-sphere placement).
-    /// </summary>
-    internal static List<SectionBounds> ReadSectionBounds(byte[] data)
-    {
-        var result = new List<SectionBounds>();
-        if (data.Length < 0x20)
-        {
-            return result;
-        }
-
-        var numObjects = BitConverter.ToUInt32(data, 0);
-        var totalMeshes = BitConverter.ToUInt32(data, 8);
-        if (totalMeshes == 0 || totalMeshes > 500)
-        {
-            return result;
-        }
-
-        var recordBase = (int)(32 + numObjects * 8 + totalMeshes * 64);
-        var previousOffset = 0;
-        for (var i = 0; i < totalMeshes; i++)
-        {
-            var off = recordBase + i * 80;
-            if (off + 80 > data.Length)
-            {
-                return [];
-            }
-
-            var vifOffset = BitConverter.ToInt32(data, off + 0x14);
-            var center = new Vector3(
-                BitConverter.ToSingle(data, off + 0x38),
-                BitConverter.ToSingle(data, off + 0x3C),
-                BitConverter.ToSingle(data, off + 0x40));
-            var halfExtent = new Vector3(
-                BitConverter.ToSingle(data, off + 0x28),
-                BitConverter.ToSingle(data, off + 0x2C),
-                BitConverter.ToSingle(data, off + 0x30));
-
-            // Sanity: offsets ascend within the file; bbox values are finite and modest.
-            if (vifOffset <= previousOffset || vifOffset >= data.Length ||
-                !IsFinite(center) || !IsFinite(halfExtent) ||
-                halfExtent.X < 0 || halfExtent.Y < 0 || halfExtent.Z < 0 ||
-                MathF.Max(halfExtent.X, MathF.Max(halfExtent.Y, halfExtent.Z)) > 4096)
-            {
-                return [];
-            }
-
-            previousOffset = vifOffset;
-            result.Add(new SectionBounds(vifOffset, center, halfExtent));
-        }
-
-        return result;
-    }
-
-    private static bool IsFinite(Vector3 v)
-    {
-        return float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
-    }
 
     /// <summary>
     ///     Detects the Proving Ground Q4.12 position variant by scanning the interleaved
@@ -171,7 +111,7 @@ internal static class ThpgPositionUnwrapper
         IReadOnlyList<Ps2Mesh> meshes,
         byte[] header,
         IReadOnlyList<int>? sectionOfMesh = null,
-        IReadOnlyList<SectionBounds>? sections = null)
+        IReadOnlyList<ThawSkinSection>? sections = null)
     {
         var center = new Vector3(
             BitConverter.ToSingle(header, 0x10),
@@ -384,7 +324,7 @@ internal static class ThpgPositionUnwrapper
         Vector3[] unwrapped,
         Vector3[] normals,
         int[] vertexSection,
-        IReadOnlyList<SectionBounds>? sections,
+        IReadOnlyList<ThawSkinSection>? sections,
         Dictionary<(int X, int Y, int Z), List<(Vector3 Position, Vector3 Normal)>> placedGrid,
         Dictionary<int, (Vector3 Min, Vector3 Max)> sectionPlacedBounds,
         Vector3 centroid,
@@ -488,7 +428,7 @@ internal static class ThpgPositionUnwrapper
         List<int> component,
         Vector3[] unwrapped,
         int[] vertexSection,
-        IReadOnlyList<SectionBounds>? sections,
+        IReadOnlyList<ThawSkinSection>? sections,
         Dictionary<int, (Vector3 Min, Vector3 Max)> sectionPlacedBounds,
         float centroid,
         float min,
@@ -734,14 +674,6 @@ internal static class ThpgPositionUnwrapper
 
         return MathF.Max(MathF.Max(MathF.Abs(cx), MathF.Abs(cy)), MathF.Abs(cz)) + radius;
     }
-
-    /// <summary>
-    ///     Per-section bounding box parsed from the 80-byte gap-chunk records between the
-    ///     entry table and the VIF stream. Each record carries the section's VIF data
-    ///     offset (+0x14), bbox half-extents (+0x28) and bbox centre (+0x38) — the
-    ///     absolute anchors the Q4.12 encoding relies on.
-    /// </summary>
-    internal readonly record struct SectionBounds(int VifOffset, Vector3 Center, Vector3 HalfExtent);
 
     /// <summary>
     ///     Union-find tracking each node's integer band offset relative to its root

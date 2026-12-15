@@ -9,17 +9,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.SkaterEditor;
 /// <summary>The scripts that hold the skater editor's lists and rules.</summary>
 internal sealed class ThugSkaterScripts
 {
-    internal const string ListScript = "scripts/game/cas_parts.qb";
-
-    // Underground 2 has no deck layers.
-    private static readonly string[] Files =
-    [
-        ListScript, "scripts/game/cas_skater_m.qb", "scripts/game/cas_skater_f.qb", "scripts/game/cas_skater_shared.qb",
-        "scripts/game/decks.qb", "scripts/game/deck_layers.qb", "scripts/game/cas_logos.qb", "scripts/game/scaling.qb",
-        "scripts/game/skater/iniskater_exceptions.qb", "scripts/game/skater/skater_profile.qb", "scripts/game/casutils.qb",
-        "scripts/cas_ped_m.qb", "scripts/cas_ped_f.qb", "scripts/profile_ped.qb", "levels/mainmenu/mainmenu_scripts.qb"
-    ];
-
     private static readonly uint OptionName = QbChecksum.HashLower("desc_id");
     private static readonly uint BuildScript = QbChecksum.HashLower("create_model_from_appearance");
     private static readonly uint SpreadHeadColour = QbChecksum.HashLower("ModelPropagateHeadColor");
@@ -48,15 +37,15 @@ internal sealed class ThugSkaterScripts
     internal bool SpreadsHeadColour => Function(BuildScript)?.Calls(SpreadHeadColour) ?? false;
 
     /// <summary>Reads the scripts of a game.</summary>
-    /// <param name="find">Finds a file of the game, or returns null.</param>
+    /// <param name="scripts">The files. A name that several define has the meaning of the first one.</param>
     /// <param name="token">Cancels the reading.</param>
-    internal static ThugSkaterScripts Read(Func<string, string?> find, CancellationToken token)
+    internal static ThugSkaterScripts Read(IEnumerable<QbFile> scripts, CancellationToken token)
     {
         var files = new List<Thps3ProQb>();
-        foreach (var path in Files.Select(find).OfType<string>())
+        foreach (var script in scripts)
         {
             token.ThrowIfCancellationRequested();
-            files.Add(new Thps3ProQb(QbFile.Parse(path), token));
+            files.Add(new Thps3ProQb(script, token));
         }
 
         return new ThugSkaterScripts(files);
@@ -89,7 +78,8 @@ internal sealed class ThugSkaterScripts
             _lists[slot] = list = [];
             if (Global(slot) is { Kind: QbTokenType.StartArray } options)
             {
-                foreach (var option in options.Elements())
+                // American Wasteland writes an empty list as one with a pair of zeros.
+                foreach (var option in options.Elements().Where(static option => option.Kind == QbTokenType.StartStruct))
                 {
                     if (option.Field("desc_id") is { Kind: QbTokenType.Name } id)
                     {

@@ -2,6 +2,7 @@
 
 using System.Text;
 using System.Text.Json;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.SkaterEditor;
 using NeversoftMultitool.Core.Formats.Qb;
 using NeversoftMultitool.Core.Formats.Saves;
 using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
@@ -54,9 +55,9 @@ internal static class SaveGameJson
                 CreatedGraphicJson.Write(writer, graphic);
             }
 
-            if (content.Skater is { } skater)
+            foreach (var (mode, skater) in content.Skaters)
             {
-                ThugSkaterJson.Write(writer, skater);
+                ThugSkaterJson.Write(writer, mode is ThugSavedSkater.GameMode.Story ? "storySkater" : "skater", skater);
             }
 
             if (content.Goals.Count > 0)

@@ -6,7 +6,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.SkaterEditor;
 
 namespace NeversoftMultitool.CLI;
 
-/// <summary>Builds skaters from Underground's skater editor into models, as glTF files.</summary>
+/// <summary>Builds skaters from the skater editors of Underground, Underground 2 and American Wasteland into models, as glTF files.</summary>
 internal static class ThugSkaterBuildCommand
 {
     private sealed record Entry(string Name, Func<ThugSkaterAppearance> Read);
@@ -22,14 +22,16 @@ internal static class ThugSkaterBuildCommand
     /// <param name="choice">Which skaters to build.</param>
     /// <param name="invocation">Where the results are written.</param>
     /// <param name="token">Cancels the work.</param>
-    /// <returns>The exit code, or null when the folder holds neither game.</returns>
+    /// <returns>The exit code, or null when the folder holds none of the games.</returns>
     internal static async Task<int?> TryRunAsync(string source, string target, Choice choice, InvocationConfiguration invocation,
         CancellationToken token)
     {
         ThugSkaterKit? kit;
+        List<Entry> chosen;
         try
         {
             kit = ThugSkaterKit.TryLoad(Path.GetFullPath(source), token);
+            chosen = kit is null ? [] : Choose(kit, choice);
         }
         catch (Exception ex) when (IsRefusal(ex))
         {
@@ -42,7 +44,6 @@ internal static class ThugSkaterBuildCommand
             return null;
         }
 
-        var chosen = Choose(kit, choice);
         if (chosen.Count == 0)
         {
             await invocation.Error.WriteLineAsync(CliHelp.Format("CLI.CreateSkater.UnknownSkater", choice.Wanted ?? source)).ConfigureAwait(false);
@@ -78,7 +79,11 @@ internal static class ThugSkaterBuildCommand
         var wanted = choice.Wanted;
         if (wanted is not null && File.Exists(wanted))
         {
-            return [new Entry(Path.GetFileNameWithoutExtension(wanted), () => kit.ReadSave(wanted))];
+            var name = Path.GetFileNameWithoutExtension(wanted);
+            return
+            [
+                .. kit.ReadSave(wanted).Select(saved => new Entry(saved.Mode is { } mode ? $"{name} {mode}" : name, () => saved.Appearance))
+            ];
         }
 
         return

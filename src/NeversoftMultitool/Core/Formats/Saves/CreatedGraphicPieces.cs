@@ -13,13 +13,15 @@ namespace NeversoftMultitool.Core.Formats.Saves;
 /// <param name="Spacing">How much of a letter's picture the letter fills.</param>
 internal readonly record struct CreatedGraphicFont(string Name, float Spacing);
 
-/// <summary>The pictures, letters, fonts and ready-made graphics of Underground 2's graphic editor.</summary>
+/// <summary>The pictures, letters, fonts and ready-made graphics of the graphic editor of Underground 2 or American Wasteland.</summary>
 internal sealed class CreatedGraphicPieces
 {
     private const string PictureFolder = "cagr";
     private const string PictureSuffix = ".img.ps2";
-    private const string MenuScript = "edit_graphics_menu.qb";
-    private const string ReadyMadeScript = "edit_graphics_premade.qb";
+
+    // American Wasteland has everything in one script, in the package of the editor.
+    private static readonly string[] MenuScripts = ["edit_graphics_menu.qb", "cagr_assets_scripts.qb.ps2"];
+    private static readonly string[] ReadyMadeScripts = ["edit_graphics_premade.qb", "cagr_assets_scripts.qb.ps2"];
 
     private readonly Dictionary<uint, string> _files;
     private readonly Dictionary<uint, Ps2Texture?> _pictures = [];
@@ -45,17 +47,19 @@ internal sealed class CreatedGraphicPieces
         {
             token.ThrowIfCancellationRequested();
             var name = Path.GetFileName(file);
-            if (name.Equals(MenuScript, StringComparison.OrdinalIgnoreCase))
+            if (MenuScripts.Contains(name, StringComparer.OrdinalIgnoreCase))
             {
                 menu ??= file;
             }
-            else if (name.Equals(ReadyMadeScript, StringComparison.OrdinalIgnoreCase))
+
+            if (ReadyMadeScripts.Contains(name, StringComparer.OrdinalIgnoreCase))
             {
                 readyMade ??= file;
             }
-            else if (name.EndsWith(PictureSuffix, StringComparison.OrdinalIgnoreCase)
-                     && Path.GetRelativePath(game, file).Split(Path.DirectorySeparatorChar)
-                         .Contains(PictureFolder, StringComparer.OrdinalIgnoreCase))
+
+            if (name.EndsWith(PictureSuffix, StringComparison.OrdinalIgnoreCase)
+                && Path.GetRelativePath(game, file).Split(Path.DirectorySeparatorChar)
+                    .Contains(PictureFolder, StringComparer.OrdinalIgnoreCase))
             {
                 files.TryAdd(QbChecksum.HashLower(name[..^PictureSuffix.Length]), file);
             }

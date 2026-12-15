@@ -151,6 +151,7 @@ internal static class ThawReplayKickMeshBuilder
 
     private static Ps2Vertex ToPs2Vertex(ReplayVertexSource source, bool hasColors, bool isNoKick)
     {
+        var joints = source.Joints.GetValueOrDefault();
         return new Ps2Vertex(
             source.Position,
             source.Normal,
@@ -163,7 +164,14 @@ internal static class ThawReplayKickMeshBuilder
             source.HasNormal,
             hasColors,
             source.HasUv,
-            isNoKick);
+            isNoKick,
+            joints.Joint0,
+            joints.Joint1,
+            joints.Joint2,
+            joints.Weight0,
+            joints.Weight1,
+            joints.Weight2,
+            source.Joints.HasValue);
     }
 
     private static bool IsDegenerate(in Ps2Vertex a, in Ps2Vertex b, in Ps2Vertex c)

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skin;
+using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Ps2Scene.Skin;
 
@@ -16,9 +17,23 @@ public sealed class ThawPs2SkinSizeValidationTests
     [Fact]
     public void IsThawPs2Skin_ContainedDeclaredDataSize_IsAccepted()
     {
-        var data = BuildMinimalHeader(88);
+        var data = CompiledSkins.WithSection(BuildMinimalHeader(208));
 
         Assert.True(ThawPs2SkinFile.IsThawPs2Skin(data));
+    }
+
+    /// <summary>The start of a file is judged by as much of the section table as it holds.</summary>
+    [Theory]
+    [InlineData(224)]
+    [InlineData(192)]
+    [InlineData(128)]
+    public void IsThawPs2Skin_SectionsThatDoNotFollowTheirTable_AreRejected(int length)
+    {
+        var data = CompiledSkins.WithSection(BuildMinimalHeader(208));
+        Assert.True(ThawPs2SkinFile.IsThawPs2Skin(data[..length], data.Length));
+
+        data[112 + 12] += 16;
+        Assert.False(ThawPs2SkinFile.IsThawPs2Skin(data[..length], data.Length));
     }
 
     [Theory]
@@ -35,7 +50,7 @@ public sealed class ThawPs2SkinSizeValidationTests
 
     private static byte[] BuildMinimalHeader(uint dataSize)
     {
-        var data = new byte[104];
+        var data = new byte[224];
         BinaryPrimitives.WriteUInt32LittleEndian(data, 1);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), 1);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(8), 1);

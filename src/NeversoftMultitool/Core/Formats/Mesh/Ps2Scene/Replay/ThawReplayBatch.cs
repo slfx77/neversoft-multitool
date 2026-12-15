@@ -3,7 +3,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Replay;
 internal sealed class ThawReplayBatch
 {
     public required int SetupIndex { get; init; }
-    public required bool IsPreambleBatch { get; init; }
     public required int FirstCommandOffset { get; init; }
     public required int PositionOffset { get; init; }
     public required int NormalOffset { get; init; }

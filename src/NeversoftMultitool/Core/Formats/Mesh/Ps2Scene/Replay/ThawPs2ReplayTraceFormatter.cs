@@ -18,11 +18,6 @@ internal static class ThawPs2ReplayTraceFormatter
 
             sb.Append("BATCH ").Append(i);
             sb.Append(" setup=").Append(batch.SetupIndex);
-            if (batch.IsPreambleBatch)
-            {
-                sb.Append(" PREAMBLE");
-            }
-
             sb.AppendLine();
 
             sb.Append("  first=0x").Append(batch.FirstCommandOffset.ToString("X6"));

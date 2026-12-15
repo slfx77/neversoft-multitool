@@ -14,4 +14,8 @@ internal readonly record struct ReplayVertexSource(
     byte OutputAddress,
     byte DuplicateAddress,
     bool OutputNoKick,
-    bool DuplicateNoKick);
+    bool DuplicateNoKick)
+{
+    /// <summary>The joints that move the corner, or null when the file names none that can be read.</summary>
+    internal ReplayInfluences? Joints { get; init; }
+}

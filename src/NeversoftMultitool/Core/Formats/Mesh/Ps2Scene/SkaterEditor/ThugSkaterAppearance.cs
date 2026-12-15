@@ -29,29 +29,10 @@ internal sealed class ThugSkaterAppearance
         }
     }
 
-    /// <summary>Reads the skater a save holds.</summary>
-    /// <param name="data">The save's data.</param>
-    /// <returns>The skater with the save's graphic, or null when the save holds none.</returns>
-    internal static ThugSkaterAppearance? TryRead(IReadOnlyList<QbStructBuffer.Component> data)
-    {
-        var fields = data;
-        foreach (var step in new[] { "customskater", "custom", "appearance" })
-        {
-            if (fields.Value<List<QbStructBuffer.Component>>(step) is not { } inner)
-            {
-                return null;
-            }
-
-            fields = inner;
-        }
-
-        return new ThugSkaterAppearance(fields) { Graphic = CreatedGraphic.TryRead(data) };
-    }
-
     /// <summary>What belongs to the whole skater, such as the body shape.</summary>
     internal QbScriptParameters Fields { get; } = new();
 
-    /// <summary>The graphic its player made, or null for the one Underground 2 starts with.</summary>
+    /// <summary>The graphic its player made, or null for the one the game starts with.</summary>
     internal CreatedGraphic? Graphic { get; init; }
 
     internal QbScriptParameters? Slot(uint name) => _slots.GetValueOrDefault(name);

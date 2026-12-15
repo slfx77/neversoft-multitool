@@ -21,9 +21,8 @@ public sealed class ThawPs2ReplayTests(TestPaths paths)
         Assert.True(batches.Count > 10, "Expected multiple replay batches");
 
         var first = batches[0];
-        Assert.True(first.IsPreambleBatch);
-        Assert.Equal(0, first.SetupIndex);
-        Assert.Equal(0x0004BC, first.FirstCommandOffset);
+        Assert.Equal(1, first.SetupIndex);
+        Assert.Equal(0x0004B8, first.FirstCommandOffset);
         Assert.Equal(51, first.VertexCount);
         Assert.Equal(first.VertexCount, first.VertexSources.Length);
         Assert.Equal(first.VertexCount, first.RawVertexSources.Length);
@@ -41,7 +40,7 @@ public sealed class ThawPs2ReplayTests(TestPaths paths)
     }
 
     [CorpusFact]
-    public void ReplayBatches_SkaterLasek_IncludesInitialMeshZeroPreambleBatch()
+    public void ReplayBatches_SkaterLasek_StartsWithTheFirstSection()
     {
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
         var file = paths.FindSampleFile(BuildName, "skater_lasek.skin.ps2");
@@ -53,10 +52,9 @@ public sealed class ThawPs2ReplayTests(TestPaths paths)
         Assert.True(batches.Count > 0, "Expected at least one replay batch");
 
         var first = batches[0];
-        Assert.True(first.IsPreambleBatch);
-        Assert.Equal(0, first.SetupIndex);
+        Assert.Equal(1, first.SetupIndex);
         Assert.Equal(51, first.VertexCount);
-        Assert.Equal(0x0004BC, first.FirstCommandOffset);
+        Assert.Equal(0x0004B8, first.FirstCommandOffset);
         Assert.True(first.CommandTrace[^1].CommandOffset > first.FirstCommandOffset);
         Assert.Contains(first.CommandTrace, command => command.Kind == VifReplayCommandKind.Direct);
         Assert.Contains(first.CommandTrace, command => command.Kind == VifReplayCommandKind.Offset);
@@ -231,7 +229,7 @@ public sealed class ThawPs2ReplayTests(TestPaths paths)
     }
 
     [CorpusFact]
-    public void ReplayBatches_BodyFTorso_FlagsPreambleBatches()
+    public void ReplayBatches_BodyFTorso_HasABatchInEverySection()
     {
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
         var file = paths.FindSampleFile(BuildName, "body_f_torso.skin.ps2");
@@ -240,12 +238,11 @@ public sealed class ThawPs2ReplayTests(TestPaths paths)
         var data = File.ReadAllBytes(file);
         var batches = ThawPs2SkinFile.ReplayBatches(data);
 
-        Assert.Contains(batches, batch => batch.IsPreambleBatch);
-        Assert.Contains(batches.Where(batch => batch.IsPreambleBatch), batch => batch.SetupIndex == 0);
+        Assert.Equal([1, 2, 3], batches.Select(batch => batch.SetupIndex).Distinct());
     }
 
     [CorpusFact]
-    public void ReplayBatches_SkaterHawk_UsesResolvedChainStartAndPreservesPreambleBatches()
+    public void ReplayBatches_SkaterHawk_StartsWithTheFirstOfNineteenSections()
     {
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
         var file = paths.FindSampleFile(BuildName, "skater_hawk.skin.ps2");
@@ -255,12 +252,12 @@ public sealed class ThawPs2ReplayTests(TestPaths paths)
         var batches = ThawPs2SkinFile.ReplayBatches(data);
 
         Assert.True(batches.Count > 0, "Expected replay batches");
-        Assert.True(batches[0].IsPreambleBatch, "Expected the first replay batch to be marked as preamble");
-        Assert.Contains(batches, batch => batch is { VertexCount: > 0, FirstCommandOffset: 0x000BEC });
+        Assert.True(batches[0] is { VertexCount: > 0, FirstCommandOffset: 0x000BE8, SetupIndex: 1 });
+        Assert.Equal(Enumerable.Range(1, 19), batches.Select(batch => batch.SetupIndex).Distinct());
     }
 
     [CorpusFact]
-    public void ReplayBatches_ProVallelyHead_UsesEarlierRawBoundary()
+    public void ReplayBatches_ProVallelyHead_ChangesTheMaterialAtTheSecondSection()
     {
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
         var file = paths.FindSampleFile(BuildName, "pro_vallely_head.skin.ps2");
@@ -270,10 +267,8 @@ public sealed class ThawPs2ReplayTests(TestPaths paths)
         var batches = ThawPs2SkinFile.ReplayBatches(data);
 
         Assert.True(batches.Count > 1, "Expected replay batches");
-        Assert.Equal(0x00015C, batches[0].FirstCommandOffset);
-        Assert.True(batches[0].IsPreambleBatch);
-        Assert.Equal(45, batches[0].VertexCount);
-        Assert.Contains(batches, batch => batch is { FirstCommandOffset: 0x00217C, SetupIndex: 1 });
+        Assert.Equal((0x000158, 1, 45), (batches[0].FirstCommandOffset, batches[0].SetupIndex, batches[0].VertexCount));
+        Assert.Equal(0x00217C, batches.First(batch => batch.SetupIndex == 2).FirstCommandOffset);
     }
 
     [CorpusFact]
@@ -350,7 +345,7 @@ public sealed class ThawPs2ReplayTests(TestPaths paths)
     }
 
     [CorpusFact]
-    public void ReplayTraceFormatter_BodyFTorso_EmitsPreambleTrace()
+    public void ReplayTraceFormatter_BodyFTorso_EmitsTrace()
     {
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
         var file = paths.FindSampleFile(BuildName, "body_f_torso.skin.ps2");
@@ -360,7 +355,6 @@ public sealed class ThawPs2ReplayTests(TestPaths paths)
         var batches = ThawPs2SkinFile.ReplayBatches(data);
         var trace = ThawPs2ReplayTraceFormatter.FormatBatches(batches);
 
-        Assert.Contains("PREAMBLE", trace);
         Assert.Contains("commands:", trace);
         Assert.Contains("STCYCL", trace);
         Assert.Contains("context:", trace);

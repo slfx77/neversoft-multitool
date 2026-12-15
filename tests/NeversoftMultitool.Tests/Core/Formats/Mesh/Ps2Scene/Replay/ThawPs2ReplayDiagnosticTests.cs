@@ -231,8 +231,7 @@ public sealed class ThawPs2ReplayDiagnosticTests(TestPaths paths)
 
             lines.Add($"--- Kick {kick.KickIndex}: setup={kick.SetupIndex} entry={kick.EntryIndex} " +
                       $"batch={kick.BatchIndex} addr={kick.KickPacket.Address} nloop={kick.KickPacket.Nloop} " +
-                      $"tris={kick.TriangleCount} gaps={gaps.Count} meshes={kick.Meshes.Length} " +
-                      $"preamble={kick.IsPreambleBatch} ---");
+                      $"tris={kick.TriangleCount} gaps={gaps.Count} meshes={kick.Meshes.Length} ---");
 
             var batch = batches[kick.BatchIndex];
             lines.Add($"  Batch info: vtxCount={batch.VertexCount} outputVtxCount={batch.OutputVertexCount}");

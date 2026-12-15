@@ -15,7 +15,7 @@ public sealed class ThawPs2SkinFileTests(TestPaths paths)
 {
     private const string ThawPs2Build = "Tony Hawk's American Wasteland (2005-8-22, PS2 - Final)";
     private const string ThawPcBuild = "Tony Hawk's American Wasteland (2006-3-1, PC - Final)";
-    private const string Thug2Ps2Build = "Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)";
+    private const string ProvingGroundPs2Build = "Tony Hawk's Proving Ground (2007-9-2, PS2 - Final)";
 
     // ── Detection ──
 
@@ -108,62 +108,23 @@ public sealed class ThawPs2SkinFileTests(TestPaths paths)
         AssertPs2MaterialPositionParity(paths, ThawPs2Build, ThawPcBuild, "skater_lasek");
     }
 
-    [CorpusFact]
-    public void DiscoverThawSkeleton_SkaterLasek_FindsThps6Human()
+    /// <summary>Each game keeps the skeleton of its people in its own package, and the skins fit it.</summary>
+    [CorpusTheory]
+    [InlineData(ThawPs2Build, "skater_lasek")]
+    [InlineData(ThawPs2Build, "pro_vallely_head")]
+    [InlineData(ThawPs2Build, "body_f_torso")]
+    [InlineData(ProvingGroundPs2Build, "pro_margera")]
+    [InlineData(ProvingGroundPs2Build, "ped_photoguy")]
+    public void ASkinIsBoundToTheSkeletonOfItsOwnGame(string build, string stem)
     {
-        Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
-        var ps2File = paths.FindSampleFile(ThawPs2Build, "skater_lasek.skin.ps2");
-        Assert.SkipWhen(ps2File is null, "PS2 file not found");
+        var file = paths.FindSampleFile(build, stem + ".skin.ps2");
+        Assert.SkipWhen(file is null, "The game is not here.");
 
-        var skeletonPath = ThawSkeletonDiscovery.FindSkeletonPath(ps2File, "skater_lasek", true);
+        var skeleton = MeshCompanionResolver.TryLoadPs2Skeleton(new FileSystemAssetSource(file), stem, Ps2SceneSubFormat.ThawSkin);
 
-        Assert.NotNull(skeletonPath);
-        Assert.EndsWith("thps6_human.ske.ps2", skeletonPath, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [CorpusFact]
-    public void DiscoverThawSkeleton_ProVallelyHead_FindsLegacyHeadSkeleton()
-    {
-        Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
-        var ps2File = paths.FindSampleFile(ThawPs2Build, "pro_vallely_head.skin.ps2");
-        Assert.SkipWhen(ps2File is null, "PS2 file not found");
-
-        var skeletonPath = ThawSkeletonDiscovery.FindSkeletonPath(ps2File, "pro_vallely_head", true);
-
-        Assert.NotNull(skeletonPath);
-        Assert.EndsWith("vallely_head.ske.ps2", skeletonPath, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [CorpusFact]
-    public void ApplyPcSkinning_SkaterLasek_TransfersSkinDataOntoPs2Vertices()
-    {
-        Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
-        var ps2File = paths.FindSampleFile(ThawPs2Build, "skater_lasek.skin.ps2");
-        var pcFile = paths.FindSampleFile(ThawPcBuild, "skater_lasek.skin.wpc");
-        var skeletonFile = paths.FindSampleFile(Thug2Ps2Build, "thps6_human.ske.ps2");
-        Assert.SkipWhen(ps2File is null, "PS2 file not found");
-        Assert.SkipWhen(pcFile is null, "PC file not found");
-        Assert.SkipWhen(skeletonFile is null, "THUG2 human skeleton not found");
-
-        var ps2Scene = ThawPs2SkinFile.Parse(ps2File);
-        var pcScene = ThawSceneFile.Parse(pcFile);
-        var skeleton = Ps2SkeletonFile.Parse(skeletonFile);
-        var transferred = ThawPs2SkinningTransfer.Apply(ps2Scene, pcScene, skeleton);
-        var skinnedVertices = transferred.Scene.MeshGroups
-            .SelectMany(group => group.Meshes)
-            .SelectMany(mesh => mesh.Vertices)
-            .Where(vertex => vertex.HasSkinData)
-            .ToArray();
-
-        Assert.NotEmpty(skinnedVertices);
-        Assert.True(transferred.SkinnedVertexCount >= transferred.TotalVertexCount * 0.95f,
-            $"Expected >=95% skinning coverage, got {transferred.SkinnedVertexCount}/{transferred.TotalVertexCount}");
-        Assert.All(skinnedVertices.Take(256), vertex =>
-        {
-            var sum = vertex.BoneWeight0 + vertex.BoneWeight1 + vertex.BoneWeight2;
-            Assert.InRange(sum, 0.999f, 1.001f);
-            Assert.InRange(vertex.BoneIndex0, 0, skeleton.Bones.Length - 1);
-        });
+        Assert.NotNull(skeleton);
+        Assert.Equal(52, skeleton.Bones.Length);
+        Assert.True(ThawPackagedRig.Fits(skeleton, ThawPs2SkinFile.Parse(file)));
     }
 
     [CorpusFact]

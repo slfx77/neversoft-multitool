@@ -3,6 +3,7 @@ using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skin;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
+using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Detection;
 
@@ -20,16 +21,16 @@ public class MeshTypeDetectorContentRoutingTests
     /// </summary>
     private static byte[] BuildAmbiguousThawPs2Skin()
     {
-        // 32B header + 1 object (8B) + 1 entry (64B) = 104 bytes minimum.
+        // 32B header + 1 object (8B) + 1 entry (64B) + 1 section (80B, aligned) + its tag = 208 bytes minimum.
         var data = new byte[512];
         BitConverter.GetBytes(1u).CopyTo(data, 0); // numObjects   (also version triple [0])
         BitConverter.GetBytes(1u).CopyTo(data, 4); // totalMeshes1 (also version triple [1])
         BitConverter.GetBytes(1u).CopyTo(data, 8); // totalMeshes2 (also version triple [2])
-        BitConverter.GetBytes(64u).CopyTo(data, 12); // dataSize, must satisfy dataSize + 16 <= fileSize
+        BitConverter.GetBytes(208u).CopyTo(data, 12); // dataSize, must satisfy dataSize + 16 <= fileSize
         BitConverter.GetBytes(1.0f).CopyTo(data, 0x1C); // bounding-sphere radius, must be > 0
         BitConverter.GetBytes(0xAABBCCDDu).CopyTo(data, 0x20); // object[0] checksum
         BitConverter.GetBytes(0u).CopyTo(data, 0x28 + 44); // entry[0] owner = 0 (unowned, valid)
-        return data;
+        return CompiledSkins.WithSection(data);
     }
 
     [Fact]

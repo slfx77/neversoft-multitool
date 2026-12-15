@@ -39,7 +39,7 @@ internal sealed class ThugSkaterSkin(ModelDocument document, ThugSkaterRecipe re
             var placement = recipe.Placement(layer.MaterialName, layer.Pass);
             Ps2SceneGeometryWriter.AddPs2StripPrimitive(mesh, "strip", AddMaterial(name, material, layer, texture, colour),
                 placement is { } change ? Move(layer.Vertices, InTextureSpace(change, material, texture)) : layer.Vertices,
-                startsOnOddOutputSlot: false, dedup: null, preserveVertexAlpha: true, bakeVertexColorsToWhite: false,
+                layer.StartsOnOddOutputSlot, dedup: null, preserveVertexAlpha: true, bakeVertexColorsToWhite: false,
                 skeletonIndex: 0, orientToStoredNormals: false, inverseBinds);
         }
 
@@ -63,13 +63,7 @@ internal sealed class ThugSkaterSkin(ModelDocument document, ThugSkaterRecipe re
             material.BaseColor = new Vector4(Vector3.Min(tint, Vector3.One), 1);
         }
 
-        Ps2MaterialWriter.ApplyPs2Material(document, material, native, _ => picture);
-        if (layer.Pass > 0 && !native.IsOpaqueBlend)
-        {
-            // A later layer lies exactly on the one below it.
-            material.AlphaMode = ModelAlphaMode.Blend;
-        }
-
+        Ps2MaterialWriter.ApplyPs2Material(document, material, native, _ => picture, isLayer: layer.Pass > 0);
         return ModelDocumentGeometryAdapter.AddMaterial(document, material);
     }
 

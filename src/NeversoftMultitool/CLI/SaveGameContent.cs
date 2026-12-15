@@ -32,7 +32,8 @@ internal sealed record SaveGameContent(NeversoftSaveName? Name, int Bytes, Never
     /// <summary>The texts of the goals, or null when the game's folder was not given.</summary>
     internal SavedGoalTitles? Titles { get; private init; }
 
-    internal ThugSkaterSheet? Skater { get; private init; }
+    /// <summary>The skaters in the save, or none when the game's folder was not given.</summary>
+    internal IReadOnlyList<(ThugSavedSkater.GameMode? Mode, ThugSkaterSheet Sheet)> Skaters { get; private init; } = [];
 
     /// <summary>Where the game defines the names the save uses, or null when that was not asked for.</summary>
     internal IReadOnlyList<QbDefinition>? Definitions { get; private init; }
@@ -81,18 +82,20 @@ internal sealed record SaveGameContent(NeversoftSaveName? Name, int Bytes, Never
             Goals = goals,
             Pieces = park is null || folder is null ? null : ThugParkKit.TryReadPieces(folder, token),
             Titles = goals.Count == 0 || folder is null ? null : SavedGoalTitles.Read(fit.BuildFolder(folder), token),
-            Skater = ReadSkater(save, folder, token),
+            Skaters = folder is null ? [] : ReadSkaters(save, folder, token),
             Definitions = withDefinitions && folder is not null
                 ? QbDefinitions.Find(fit.BuildFolder(folder), NamesIn(save), token)
                 : null
         };
     }
 
-    private static ThugSkaterSheet? ReadSkater(NeversoftSaveFile save, string? folder, CancellationToken token) =>
-        folder is not null && ThugSkaterAppearance.TryRead(save.Data) is { } skater
-                           && ThugSkaterKit.TryReadScripts(folder, token) is { } editor
-            ? ThugSkaterSheet.Create(editor, skater)
-            : null;
+    private static (ThugSavedSkater.GameMode?, ThugSkaterSheet)[] ReadSkaters(NeversoftSaveFile save, string folder, CancellationToken token)
+    {
+        var skaters = ThugSavedSkater.Read(save.Data);
+        return skaters.Count > 0 && ThugSkaterKit.TryReadScripts(folder, token) is { } editor
+            ? [.. skaters.Select(skater => (skater.Mode, ThugSkaterSheet.Create(editor, skater.Appearance)))]
+            : [];
+    }
 
     // A map alone needs no tables, so the first set found only names its pieces.
     private static SaveGameContent ReadParkFile(SaveGameContent content, byte[] file, IReadOnlyList<NeversoftSaveScripts> scripts,
