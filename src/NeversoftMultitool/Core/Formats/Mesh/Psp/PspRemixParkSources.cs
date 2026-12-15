@@ -132,7 +132,7 @@ internal sealed class PspRemixParkSources
         {
             return null;
         }
-        var qb = QbFile.ParseLegacyFastBranches(bytes, file.EntryName);
+        var qb = QbFile.ParseUnsectioned(bytes, file.EntryName);
         token.ThrowIfCancellationRequested();
         return qb.Tokens.Count > 0 && qb.Tokens[^1].Type == QbTokenType.EndOfFile &&
             !qb.Tokens.Take(qb.Tokens.Count - 1).Any(t => t.Type == QbTokenType.EndOfFile) ? qb : null;

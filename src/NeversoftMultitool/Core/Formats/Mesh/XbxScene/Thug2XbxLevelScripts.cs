@@ -101,9 +101,9 @@ internal sealed class Thug2XbxLevelScripts
     internal IReadOnlyList<Thug2Ps2LevelManifest.Entry> ReadMenu(CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var levels = QbFile.ParseLegacyFastBranches(_levels, Path.GetFileName(LevelsPath));
+        var levels = QbFile.ParseUnsectioned(_levels, Path.GetFileName(LevelsPath));
         token.ThrowIfCancellationRequested();
-        var menu = QbFile.ParseLegacyFastBranches(_menu, Path.GetFileName(MenuPath));
+        var menu = QbFile.ParseUnsectioned(_menu, Path.GetFileName(MenuPath));
         return Thug2Ps2LevelScripts.TryBuildEntries(levels, menu, out var entries, token) ? entries : [];
     }
 }

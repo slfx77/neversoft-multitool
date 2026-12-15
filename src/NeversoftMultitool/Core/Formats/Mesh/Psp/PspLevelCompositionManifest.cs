@@ -109,7 +109,7 @@ internal static class PspLevelCompositionManifest
                 var bytes = File.ReadAllBytes(manifestPath);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (bytes.Length == 0 || bytes[^1] != (byte)QbTokenType.EndOfFile) return false;
-                qb = QbFile.ParseLegacyFastBranches(bytes, Path.GetFileName(manifestPath));
+                qb = QbFile.ParseUnsectioned(bytes, Path.GetFileName(manifestPath));
             }
             else
             {

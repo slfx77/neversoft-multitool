@@ -65,7 +65,7 @@ internal static class Thps4Ps2ShopRecipe
             ?? throw new InvalidDataException($"Missing PS2 shop script '{name}'.");
         var bytes = ReadBytes(source, token);
         using var stream = new MemoryStream(bytes, writable: false);
-        var parsed = QbFile.Parse(stream, source.EntryName, token, QbDialect.Thps4);
+        var parsed = QbFile.Parse(stream, source.EntryName, token);
         token.ThrowIfCancellationRequested();
         if (parsed.Tokens.LastOrDefault() is not { Type: QbTokenType.EndOfFile } eof || eof.Offset != bytes.Length - 1)
         {

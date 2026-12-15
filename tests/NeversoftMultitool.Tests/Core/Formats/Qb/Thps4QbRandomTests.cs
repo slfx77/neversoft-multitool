@@ -11,21 +11,22 @@ public sealed class Thps4QbRandomTests(TestPaths paths)
     [InlineData(QbTokenType.KeywordRandom)]
     [InlineData(QbTokenType.KeywordRandomNoRepeat)]
     [InlineData(QbTokenType.KeywordRandomPermute)]
-    public void OwningDialectDeterminesChoicePayloadWidth(QbTokenType opcode)
+    [InlineData(QbTokenType.KeywordRandom2)]
+    public void FirstLineEndingDeterminesChoicePayloadWidth(QbTokenType opcode)
     {
-        byte[] early = [(byte)opcode, 2, 0, 0, 0, 4, 0, 0, 0, 1, 0, 0, 0, 1, 0xFE, 0];
-        var result = QbFile.Parse(early, "script.qb", QbDialect.Thps4);
+        byte[] numbered = [2, 1, 0, 0, 0, (byte)opcode, 2, 0, 0, 0, 4, 0, 0, 0, 1, 0, 0, 0, 1, 0xFE, 0];
+        var early = QbFile.Parse(numbered, "script.qb");
         Assert.Equal([(1, 4), (1, 1)],
-            result.Tokens[0].RandomItems!.Select(item => ((int)item.Weight, item.JumpOffset)));
-        Assert.Equal([0L, 13L, 15L], result.Tokens.Select(token => token.Offset));
-        Assert.Equal(QbTokenType.EndOfFile, result.Tokens[^1].Type);
-        Assert.Empty(QbFile.Parse(early[..12], "script.qb", QbDialect.Thps4).Tokens);
+            early.Tokens[1].RandomItems!.Select(item => ((int)item.Weight, item.JumpOffset)));
+        Assert.Equal([0L, 5L, 18L, 20L], early.Tokens.Select(token => token.Offset));
+        Assert.Equal(QbTokenType.EndOfFile, early.Tokens[^1].Type);
+        Assert.Single(QbFile.Parse(numbered[..17], "script.qb").Tokens);
 
-        byte[] weighted = [(byte)opcode, 2, 0, 0, 0, 3, 0, 7, 0, 4, 0, 0, 0, 1, 0, 0, 0, 1, 0xFE, 0];
-        var standard = QbFile.Parse(weighted, "skateshop.qb");
+        byte[] weighted = [1, (byte)opcode, 2, 0, 0, 0, 3, 0, 7, 0, 4, 0, 0, 0, 1, 0, 0, 0, 1, 0xFE, 0];
+        var later = QbFile.Parse(weighted, "skateshop.qb");
         Assert.Equal([(3, 4), (7, 1)],
-            standard.Tokens[0].RandomItems!.Select(item => ((int)item.Weight, item.JumpOffset)));
-        Assert.Equal([0L, 17L, 19L], standard.Tokens.Select(token => token.Offset));
+            later.Tokens[1].RandomItems!.Select(item => ((int)item.Weight, item.JumpOffset)));
+        Assert.Equal([0L, 1L, 18L, 20L], later.Tokens.Select(token => token.Offset));
     }
 
     [Fact]
@@ -34,7 +35,7 @@ public sealed class Thps4QbRandomTests(TestPaths paths)
         byte[] data = [
             22, 1, 0, 0, 0, 7, 3, 2, 10, 0, 0, 0, 4, 2, 11, 0, 0, 0,
             22, 2, 0, 0, 0, 7, 23, 7, 0, 0, 0, 2, 12, 0, 0, 0, 0];
-        var qb = QbFile.Parse(data, "globals.qb", QbDialect.Thps4);
+        var qb = QbFile.Parse(data, "globals.qb");
         Assert.Equal([1u, 2u], qb.Items.Select(item => item.NameChecksum));
         var lines = QbDecompiler.Decompile(qb).Split(Environment.NewLine);
         Assert.Equal(4, lines.Length);
@@ -45,7 +46,7 @@ public sealed class Thps4QbRandomTests(TestPaths paths)
     }
 
     [CorpusFact]
-    public void CapturedDiscScriptKeepsItsDialectAfterTheArchivesClose()
+    public void CapturedDiscScriptReadsTheSameAfterTheArchivesClose()
     {
         Assert.SkipWhen(paths.SampleBuildsDir is null, "Sample builds not available");
         var path = Path.Combine(paths.SampleBuildsDir!, "Tony Hawk's Pro Skater 4 (2002-9-30, PS2 - Final)", "SKATE4.WAD");

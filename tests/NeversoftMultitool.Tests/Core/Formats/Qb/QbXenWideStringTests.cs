@@ -18,8 +18,8 @@ public sealed class QbXenWideStringTests(TestPaths paths)
         var bytes = Document(Encoding.BigEndianUnicode.GetBytes(value + "\0"));
         using var stream = new QbSectionTestStream(bytes, bytes.Length, origin: 7, maximumRead: 3);
         var document = streamInput
-            ? QbFile.Parse(stream, name, TestContext.Current.CancellationToken, QbDialect.Standard, sectionedWideStrings: true)
-            : QbFile.Parse(bytes, name, QbDialect.Standard, sectionedWideStrings: true);
+            ? QbFile.Parse(stream, name, sectionedWideStrings: true, TestContext.Current.CancellationToken)
+            : QbFile.Parse(bytes, name, sectionedWideStrings: true);
 
         Assert.Equal(name, document.FileName);
         Assert.Equal(value, Assert.Single(document.Tokens, token => token.Type == QbTokenType.String).StringValue);
@@ -52,7 +52,7 @@ public sealed class QbXenWideStringTests(TestPaths paths)
         var canceled = new CancellationToken(canceled: true);
 
         var failure = Assert.Throws<OperationCanceledException>(() =>
-            QbFile.Parse(stream, "original.qb.xen", canceled, QbDialect.Standard, sectionedWideStrings: true));
+            QbFile.Parse(stream, "original.qb.xen", sectionedWideStrings: true, canceled));
 
         Assert.Equal(canceled, failure.CancellationToken);
         Assert.Equal(0, stream.ReadCalls);
@@ -66,7 +66,7 @@ public sealed class QbXenWideStringTests(TestPaths paths)
             "DATA", "COMPRESSED", "PAK", "qb.pak", "skater_profile.qb.xen");
         using var stream = File.OpenRead(path);
         var token = TestContext.Current.CancellationToken;
-        var document = QbFile.Parse(stream, Path.GetFileName(path), token, QbDialect.Standard, sectionedWideStrings: true);
+        var document = QbFile.Parse(stream, Path.GetFileName(path), sectionedWideStrings: true, token);
         var script = new Thps3ProQb(document, token);
         var roster = script.RequireGlobal("master_skater_list").Elements().ToArray();
 

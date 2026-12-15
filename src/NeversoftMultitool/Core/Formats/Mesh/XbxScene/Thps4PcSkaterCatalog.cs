@@ -123,7 +123,7 @@ internal sealed class Thps4PcSkaterCatalog
 
             var path = name == Profile ? profile : RequireFile("scripts/" + name);
             using var stream = File.OpenRead(path);
-            var script = new Thps3ProQb(QbFile.Parse(stream, name, token, QbDialect.Thps4), token);
+            var script = new Thps3ProQb(QbFile.Parse(stream, name, token), token);
             scripts.Add(name, script);
             return script;
         }

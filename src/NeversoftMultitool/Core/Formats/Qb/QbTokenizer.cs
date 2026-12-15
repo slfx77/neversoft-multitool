@@ -61,25 +61,26 @@ internal static class QbTokenizer
     /// </summary>
     internal static List<QbToken> Tokenize(
         byte[] data, bool bigEndian, (bool BigEndian, bool NewEncoding, bool Ps3WideStrings)? inlineStructs,
-        QbDialect dialect = QbDialect.Standard, CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default)
     {
         var input = new QbTokenInput(data, cancellationToken);
-        return Tokenize(ref input, bigEndian, inlineStructs, dialect);
+        return Tokenize(ref input, bigEndian, inlineStructs);
     }
 
     /// <summary>Runs the existing token grammar over borrowed bytes or a bounded stream window.</summary>
     /// <param name="data">The synchronous borrowed input; byte-backed callers retain their original inline-struct payload.</param>
     /// <param name="bigEndian">The original scalar byte-order policy.</param>
     /// <param name="inlineStructs">The existing optional sectioned-body dialect and encoding.</param>
-    /// <param name="dialect">The asset owner's classic QB dialect. Sectioned scripts always use the standard layout.</param>
     /// <returns>The original token sequence, including its truncation and resynchronization behavior.</returns>
     internal static List<QbToken> Tokenize(
-        ref QbTokenInput data, bool bigEndian, (bool BigEndian, bool NewEncoding, bool Ps3WideStrings)? inlineStructs, QbDialect dialect)
+        ref QbTokenInput data, bool bigEndian, (bool BigEndian, bool NewEncoding, bool Ps3WideStrings)? inlineStructs)
     {
         var tokens = new List<QbToken>();
         var pos = 0;
         var length = data.Length;
-        var hasFastBranches = inlineStructs is not null || dialect == QbDialect.Thug2Menu;
+        // A script's first line ending says which compiler wrote it. THPS3 and THPS4 number their lines and store
+        // random choices without weights. THUG and later games do neither. No shipped script mixes the two endings.
+        bool? numberedLines = inlineStructs is null ? null : false;
 
         while (pos < length)
         {
@@ -98,9 +99,9 @@ internal static class QbTokenizer
                 continue;
             }
 
-            if (hasFastBranches && tokenByte is 0x47 or 0x48 or 0x49)
+            if (tokenByte is 0x47 or 0x48 or 0x49)
             {
-                // Classic THUG2 and sectioned script bodies both carry a u16 runtime skip.
+                // THUG2 scripts and sectioned script bodies both carry a u16 runtime skip.
                 // Emit if/else for their fast variants. Case/default already have their own tokens.
                 if (pos + 3 > length)
                 {
@@ -112,7 +113,8 @@ internal static class QbTokenizer
                     tokens.Add(new QbToken
                     {
                         Type = tokenByte == 0x47 ? QbTokenType.KeywordIf : QbTokenType.KeywordElse,
-                        Offset = pos
+                        Offset = pos,
+                        IsFastBranch = true
                     });
                 }
 
@@ -129,6 +131,10 @@ internal static class QbTokenizer
 
             var type = (QbTokenType)tokenByte;
             var token = new QbToken { Type = type, Offset = pos };
+            if (type is QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber)
+            {
+                numberedLines ??= type == QbTokenType.EndOfLineNumber;
+            }
 
             switch (type)
             {
@@ -318,8 +324,8 @@ internal static class QbTokenizer
                     pos = nullPos + 1;
                     break;
 
-                // THPS4 retail Random, RandomNoRepeat and RandomPermute have only a signed offset per
-                // choice. THUG and sectioned scripts add a u16 weight per choice before the offsets.
+                // Scripts with numbered lines have only a signed offset per choice. The others put a u16
+                // weight per choice before the offsets.
                 case QbTokenType.KeywordRandom:
                 case QbTokenType.KeywordRandom2:
                 case QbTokenType.KeywordRandomNoRepeat:
@@ -336,7 +342,7 @@ internal static class QbTokenizer
                         continue; // Corrupted
                     }
 
-                    var hasWeights = dialect != QbDialect.Thps4 || type == QbTokenType.KeywordRandom2;
+                    var hasWeights = numberedLines is not true;
                     var weightBytes = hasWeights ? sizeof(ushort) * numItems : 0;
                     var randomSize = 5 + weightBytes + sizeof(int) * numItems;
                     if (randomSize > length - pos)

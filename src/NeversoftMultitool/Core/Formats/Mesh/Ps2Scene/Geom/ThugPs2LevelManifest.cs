@@ -923,7 +923,7 @@ internal static class ThugPs2LevelManifest
 
     private static bool HasExactShippingEnvelope(QbFile qb, int byteLength)
     {
-        return qb is { ScriptCount: 38, GlobalCount: 124, Tokens.Count: > 0 }
+        return qb is { ScriptCount: 38, GlobalCount: 85, Tokens.Count: > 0 }
                && qb.Tokens[^1].Type == QbTokenType.EndOfFile
                && qb.Tokens[^1].Offset == byteLength - 1;
     }

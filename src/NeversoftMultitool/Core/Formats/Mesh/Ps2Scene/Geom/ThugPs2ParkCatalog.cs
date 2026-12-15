@@ -181,7 +181,7 @@ internal static class ThugPs2ParkCatalog
         if (Names.Equals(dataName, "SKATE4"))
         {
             using var stream = manifest.OpenRead(token);
-            var qb = QbFile.Parse(stream, manifest.EntryName, token, QbDialect.Thps4);
+            var qb = QbFile.Parse(stream, manifest.EntryName, token);
             if (!Thps4PcLevelManifest.TryParse(qb, out var definitions)) return [];
             // The PS2 level loader requires a unique owner for both each level and each named structure.
             var owners = new HashSet<string>(Names);

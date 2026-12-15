@@ -159,7 +159,7 @@ public sealed class Thps4PcEddieShopTests(TestPaths paths)
             var path = FileSystemAssetSource.FindRelativeFile(install, "data/scripts/" + file);
             Assert.NotNull(path);
             using var stream = File.OpenRead(path);
-            return new Thps3ProQb(QbFile.Parse(stream, file, token, QbDialect.Thps4), token);
+            return new Thps3ProQb(QbFile.Parse(stream, file, token), token);
         }
 
         var roster = Thps4PcSkaterRecipe.FindProfiles(ReadScript("skater_profile.qb"), token);

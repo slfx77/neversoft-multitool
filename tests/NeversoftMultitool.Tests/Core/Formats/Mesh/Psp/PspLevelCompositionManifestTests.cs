@@ -152,7 +152,7 @@ public sealed class PspLevelCompositionManifestTests(TestPaths paths)
                 : Path.Combine(BuildDatap(build), "pak", "qb.pak", "scripts", "game", "levels.qb.psp");
             var data = File.ReadAllBytes(manifestPath);
             var qb = game == PspLevelCompositionManifest.Game.Thug2Remix
-                ? QbFile.ParseLegacyFastBranches(data, Path.GetFileName(manifestPath))
+                ? QbFile.ParseUnsectioned(data, Path.GetFileName(manifestPath))
                 : QbFile.Parse(data, Path.GetFileName(manifestPath));
             Assert.True(PspLevelCompositionManifest.TryParse(qb, game, out var entries));
             Assert.Equal(editorCount, entries.Count(static entry => entry.IsEditorAlternative));

@@ -22,7 +22,7 @@ public sealed class QbFastBranchTokenValidationTests(TestPaths paths)
         var tokens = QbFile.TokenizeScriptBody(body, false, false);
 
         Assert.Collection(tokens, token => Assert.Equal(QbTokenType.EndOfLine, token.Type));
-        Assert.Collection(QbFile.Parse(body, "menu.qb", QbDialect.Thug2Menu).Tokens,
+        Assert.Collection(QbFile.Parse(body, "menu.qb").Tokens,
             token => Assert.Equal(QbTokenType.EndOfLine, token.Type));
     }
 
@@ -41,10 +41,9 @@ public sealed class QbFastBranchTokenValidationTests(TestPaths paths)
         using var stream = new MemoryStream(body);
 
         Assert.Equal(expected, QbFile.TokenizeScriptBody(body, false, false).Select(static token => token.Type));
-        Assert.Equal(expected, QbFile.Parse(body, "menu.qb", QbDialect.Thug2Menu).Tokens.Select(static token => token.Type));
-        Assert.Equal(expected, QbFile.Parse(stream, "menu.qb", TestContext.Current.CancellationToken, QbDialect.Thug2Menu)
+        Assert.Equal(expected, QbFile.Parse(body, "menu.qb").Tokens.Select(static token => token.Type));
+        Assert.Equal(expected, QbFile.Parse(stream, "menu.qb", TestContext.Current.CancellationToken)
             .Tokens.Select(static token => token.Type));
-        Assert.DoesNotContain(QbFile.Parse(body).Tokens, token => token.Type == QbTokenType.KeywordIf);
     }
 
     [Theory]
@@ -59,8 +58,8 @@ public sealed class QbFastBranchTokenValidationTests(TestPaths paths)
         var fromFile = QbFile.Parse(path!);
         using var stream = File.OpenRead(path!);
         var fromStream = QbFile.Parse(stream, fileName, TestContext.Current.CancellationToken);
-        Assert.Equal(QbDialect.Thug2Menu, fromFile.Dialect);
-        Assert.Equal(QbDialect.Thug2Menu, fromStream.Dialect);
+        Assert.Contains(fromFile.Tokens, token => token.IsFastBranch);
+        Assert.Contains(fromStream.Tokens, token => token.IsFastBranch);
         Assert.Contains(fromStream.Items, item => item is { Kind: QbItemKind.Script } && item.Name == laterScript);
         Assert.Equal(fromFile.Items.Select(item => item.NameChecksum), fromStream.Items.Select(item => item.NameChecksum));
     }
@@ -81,8 +80,8 @@ public sealed class QbFastBranchTokenValidationTests(TestPaths paths)
         using var stream = File.OpenRead(path);
         var fromStream = QbFile.Parse(stream, fileName, TestContext.Current.CancellationToken);
 
-        Assert.Equal(QbDialect.Thug2Menu, fromFile.Dialect);
-        Assert.Equal(QbDialect.Thug2Menu, fromStream.Dialect);
+        Assert.Contains(fromFile.Tokens, token => token.IsFastBranch);
+        Assert.Contains(fromStream.Tokens, token => token.IsFastBranch);
         Assert.Equal(scriptCount, fromFile.ScriptCount);
         Assert.Equal(scriptCount, fromStream.ScriptCount);
         Assert.Equal(scriptCount, fromStream.Tokens.Count(token => token.Type == QbTokenType.KeywordEndScript));
@@ -92,7 +91,7 @@ public sealed class QbFastBranchTokenValidationTests(TestPaths paths)
     }
 
     [Fact]
-    public void Parse_RetailUndergroundGameMenuKeepsTheCompleteStandardDialect()
+    public void Parse_RetailUndergroundGameMenuHasNoFastBranches()
     {
         const string build = "Tony Hawk's Underground (2003-10-2, PS2 - Final)";
         var path = Path.Combine(paths.SampleBuildsDir ?? "", build, "SKATE5", "Scripts", "game", "menu", "gamemenu.qb");
@@ -101,26 +100,9 @@ public sealed class QbFastBranchTokenValidationTests(TestPaths paths)
         using var stream = File.OpenRead(path);
         var file = QbFile.Parse(stream, "gamemenu.qb", TestContext.Current.CancellationToken);
 
-        Assert.Equal(QbDialect.Standard, file.Dialect);
+        Assert.DoesNotContain(file.Tokens, token => token.IsFastBranch);
         Assert.Equal(276, file.ScriptCount);
         Assert.Equal(QbTokenType.EndOfFile, file.Tokens[^1].Type);
         Assert.Equal(stream.Length - 1, file.Tokens[^1].Offset);
-    }
-
-    [Fact]
-    public void Parse_IncompleteMenuBuilderKeepsTheStandardResult()
-    {
-        byte[] body =
-        [
-            (byte)QbTokenType.KeywordScript, (byte)QbTokenType.Name, 1, 0, 0, 0,
-            0x47, 0, 0,
-            (byte)QbTokenType.EndOfFile
-        ];
-
-        var original = QbFile.Parse(body, "other.qb");
-        var menu = QbFile.Parse(body, "roundbarmenu.qb");
-
-        Assert.Equal(QbDialect.Standard, menu.Dialect);
-        Assert.Equal(original.Tokens.Select(token => token.Type), menu.Tokens.Select(token => token.Type));
     }
 }

@@ -20,4 +20,7 @@ public sealed class QbToken
     public int JumpOffset { get; set; }
     public int RandomItemCount { get; set; }
     public (ushort Weight, int JumpOffset)[]? RandomItems { get; set; }
+
+    /// <summary>An if or else stored with the runtime skip that THUG2 introduced.</summary>
+    internal bool IsFastBranch { get; init; }
 }

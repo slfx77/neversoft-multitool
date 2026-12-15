@@ -12,9 +12,8 @@ public sealed record Thps3Ps2ParkRestart(string Name, uint NameChecksum, Vector3
     private static readonly uint Restart = Key.HashLower("Restart");
     private static readonly uint PlayerOne = Key.HashLower("Player1");
 
-    // These retail level scripts use numbered line endings and the offset-only Random branches.
     internal static QbFile ParseScript(AssetSource source, CancellationToken token) =>
-        ScriptAssetParser.ParseQb(source, token, QbDialect.Thps4);
+        ScriptAssetParser.ParseQb(source, token);
 
     internal static Thps3Ps2ParkRestart? Read(QbFile? file, CancellationToken token)
     {

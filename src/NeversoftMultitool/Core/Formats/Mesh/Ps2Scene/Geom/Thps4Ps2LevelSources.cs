@@ -34,7 +34,7 @@ internal sealed record Thps4Ps2LevelSources(
             if (!ReferenceEquals(Find(backend.Entries, string.Join('/', parts), token), main.Entry)
                 || Find(backend.Entries, "scripts/levels.qb", token) is not { } manifest) return null;
             using var stream = backend.FileSystem.OpenRead(manifest, token);
-            var qb = QbFile.Parse(stream, manifest.Name, token, QbDialect.Thps4);
+            var qb = QbFile.Parse(stream, manifest.Name, token);
             if (!Thps4PcLevelManifest.TryParse(qb, out var entries)
                 || !entries.TryGetValue(parts[1], out var entry)
                 || entries.Values.Select(e => e.StructureName).Distinct(StringComparer.OrdinalIgnoreCase).Count() != entries.Count)

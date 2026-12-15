@@ -83,6 +83,13 @@ public static class QbDecompiler
     {
         var t = tokens[i];
 
+        // A sectioned file's scripts follow each other without a line end between them.
+        if (i > 0 && sb.Length > 0 && tokens[i - 1].Type == QbTokenType.KeywordEndScript &&
+            t.Type is not (QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber or QbTokenType.EndOfFile))
+        {
+            sb.AppendLine();
+        }
+
         switch (t.Type)
         {
             // Skip internal tokens
@@ -93,12 +100,8 @@ public static class QbDecompiler
                 break;
 
             case QbTokenType.EndOfLine:
-            case QbTokenType.EndOfLineNumber when file.Dialect == QbDialect.Thps4:
-                sb.AppendLine();
-                break;
-
             case QbTokenType.EndOfLineNumber:
-                // Debug line number — skip (don't emit)
+                sb.AppendLine();
                 break;
 
             // Keywords that decrease indent before emitting

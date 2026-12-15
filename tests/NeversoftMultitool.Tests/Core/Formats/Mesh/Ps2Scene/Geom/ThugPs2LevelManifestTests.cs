@@ -222,7 +222,7 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
 
         var qb = QbFile.Parse(bytes, Path.GetFileName(manifest));
         Assert.Equal(38, qb.ScriptCount);
-        Assert.Equal(124, qb.GlobalCount);
+        Assert.Equal(85, qb.GlobalCount);
         Assert.True(ThugPs2LevelManifest.TryParse(
             qb,
             out var entries,

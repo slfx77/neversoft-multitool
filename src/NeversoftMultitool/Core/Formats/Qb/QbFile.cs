@@ -14,7 +14,6 @@ public sealed class QbFile
 {
     public string FileName { get; init; } = "";
     public List<QbToken> Tokens { get; init; } = [];
-    internal QbDialect Dialect { get; init; }
 
     /// <summary>
     ///     Checksum-to-name mappings defined within this file (from CHECKSUM_NAME tokens).
@@ -54,22 +53,20 @@ public sealed class QbFile
     public static QbFile Parse(string path)
     {
         var data = File.ReadAllBytes(path);
-        return Parse(data, Path.GetFileName(path), QbDialectResolver.ForFile(path));
+        return Parse(data, Path.GetFileName(path));
     }
 
     /// <summary>
     ///     Parse a QB file from a byte array.
     /// </summary>
     public static QbFile Parse(byte[] data, string fileName = "")
-        => Parse(data, fileName, QbDialect.Standard);
+        => Parse(data, fileName, sectionedWideStrings: false);
 
-    internal static QbFile Parse(byte[] data, string fileName, QbDialect dialect, bool sectionedWideStrings = false)
+    internal static QbFile Parse(byte[] data, string fileName, bool sectionedWideStrings)
     {
         if (QbSectionParser.IsSectionedQb(data))
             return FromTokens(QbSectionParser.ParseToTokens(new BorrowedBinaryReader(data), fileName, sectionedWideStrings), fileName);
-        dialect = QbDialectResolver.ForClassicContent(dialect, fileName, data);
-        var input = new QbTokenInput(data);
-        return ParseClassic(ref input, fileName, dialect);
+        return FromTokens(QbTokenizer.Tokenize(data, false, null), fileName);
     }
 
     /// <summary>Parses a borrowed seekable QB cursor without retaining a complete encoded-input copy.</summary>
@@ -90,10 +87,9 @@ public sealed class QbFile
     /// <exception cref="OperationCanceledException">Cancellation is observed before or during parsing.</exception>
     /// <exception cref="EndOfStreamException">The cursor ends before its captured extent.</exception>
     public static QbFile Parse(Stream stream, string fileName = "", CancellationToken cancellationToken = default)
-        => Parse(stream, fileName, cancellationToken, QbDialect.Standard);
+        => Parse(stream, fileName, sectionedWideStrings: false, cancellationToken);
 
-    internal static QbFile Parse(Stream stream, string fileName, CancellationToken cancellationToken, QbDialect dialect,
-        bool sectionedWideStrings = false)
+    internal static QbFile Parse(Stream stream, string fileName, bool sectionedWideStrings, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(stream);
         cancellationToken.ThrowIfCancellationRequested();
@@ -104,58 +100,29 @@ public sealed class QbFile
             throw new NotSupportedException("QB input exceeds the supported encoded-input extent.");
         }
 
-        if (reader.Length >= 7)
+        if (reader.Length >= 28)
         {
-            Span<byte> prefix = stackalloc byte[(int)Math.Min(28, reader.Length)];
+            var prefix = new byte[28];
             reader.Read(0, prefix);
-            if (prefix.Length == 28 && QbSectionParser.IsSectionedQb(prefix.ToArray()))
+            if (QbSectionParser.IsSectionedQb(prefix))
             {
                 return ParseSectionedInput(stream, reader, capturedEnd, fileName, sectionedWideStrings);
             }
-            dialect = QbDialectResolver.ForClassicContent(dialect, fileName, prefix);
         }
 
         var input = new QbTokenInput(reader);
         try
         {
-            return ParseClassic(ref input, fileName, dialect, stream);
+            var tokens = QbTokenizer.Tokenize(ref input, false, null);
+            cancellationToken.ThrowIfCancellationRequested();
+            var parsed = FromTokens(tokens, fileName);
+            cancellationToken.ThrowIfCancellationRequested();
+            return parsed;
         }
         finally
         {
             input.Dispose();
         }
-    }
-
-    /// <summary>Tries fast menu branches when an ordinary parse leaves an authored script open.</summary>
-    private static QbFile ParseClassic(ref QbTokenInput input, string fileName, QbDialect dialect, Stream? stream = null)
-    {
-        var tokens = QbTokenizer.Tokenize(ref input, false, null, dialect);
-        input.CancellationToken.ThrowIfCancellationRequested();
-        // Underground also uses these names. Keep a complete ordinary parse, even when its header matches THUG2.
-        if (dialect == QbDialect.Standard && QbDialectResolver.IsMenuBuilder(fileName) &&
-            tokens.Count(static token => token.Type == QbTokenType.KeywordScript) >
-            tokens.Count(static token => token.Type == QbTokenType.KeywordEndScript))
-        {
-            var position = stream?.Position;
-            var menu = QbTokenizer.Tokenize(ref input, false, null, QbDialect.Thug2Menu);
-            var starts = menu.Count(static token => token.Type == QbTokenType.KeywordScript);
-            if (menu.Count > 0 && menu[^1].Type == QbTokenType.EndOfFile &&
-                menu[^1].Offset == input.Length - 1 && starts > 0 &&
-                starts == menu.Count(static token => token.Type == QbTokenType.KeywordEndScript))
-            {
-                tokens = menu;
-                dialect = QbDialect.Thug2Menu;
-            }
-            else if (stream is not null && position is long previousPosition)
-            {
-                stream.Position = previousPosition;
-            }
-        }
-
-        input.CancellationToken.ThrowIfCancellationRequested();
-        var parsed = FromTokens(tokens, fileName, dialect);
-        input.CancellationToken.ThrowIfCancellationRequested();
-        return parsed;
     }
 
     /// <summary>Retains complete-source read admission while parsing sectioned values from bounded borrowed ranges.</summary>
@@ -212,33 +179,23 @@ public sealed class QbFile
         }
     }
 
-    /// <summary>
-    ///     Parses the late legacy bytecode variant whose scripts use the
-    ///     three-byte fast-if/fast-else operands also used inside sectioned QB.
-    ///     Kept opt-in because older files may contain trailing data after an
-    ///     ordinary EOF token and the generic parser deliberately preserves its
-    ///     long-standing interpretation.
-    /// </summary>
-    internal static QbFile ParseLegacyFastBranches(byte[] data, string fileName = "")
+    /// <summary>Parses a script that must be a plain token stream, refusing the sectioned container.</summary>
+    internal static QbFile ParseUnsectioned(byte[] data, string fileName = "")
     {
         ArgumentNullException.ThrowIfNull(data);
-        if (QbSectionParser.IsSectionedQb(data))
-        {
-            throw new InvalidDataException("Legacy fast-branch parsing does not accept sectioned QB files");
-        }
-
-        return FromTokens(QbTokenizer.Tokenize(data, false, (false, false, false)), fileName);
+        return QbSectionParser.IsSectionedQb(data)
+            ? throw new InvalidDataException("A plain token stream was expected, not a sectioned QB file")
+            : Parse(data, fileName);
     }
 
-    private static QbFile FromTokens(List<QbToken> tokens, string fileName, QbDialect dialect = QbDialect.Standard)
+    private static QbFile FromTokens(List<QbToken> tokens, string fileName)
     {
         var localNames = CollectChecksumNames(tokens);
-        var items = IndexTopLevelItems(tokens, localNames, dialect);
+        var items = IndexTopLevelItems(tokens, localNames);
 
         return new QbFile
         {
             FileName = fileName,
-            Dialect = dialect,
             Tokens = tokens,
             LocalNames = localNames,
             Items = items
@@ -271,6 +228,16 @@ public sealed class QbFile
         return names;
     }
 
+    private static int SkipLineEnds(List<QbToken> tokens, int index)
+    {
+        while (index < tokens.Count && tokens[index].Type is QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber)
+        {
+            index++;
+        }
+
+        return index;
+    }
+
     /// <summary>
     ///     Pass 2: Index top-level items (scripts and global assignments).
     ///     Top-level structure from ParseQB in parse.cpp:
@@ -278,7 +245,7 @@ public sealed class QbFile
     ///     KEYWORD_SCRIPT NAME body... KEYWORD_ENDSCRIPT → Script
     /// </summary>
     private static List<QbItem> IndexTopLevelItems(
-        List<QbToken> tokens, Dictionary<uint, string> localNames, QbDialect dialect)
+        List<QbToken> tokens, Dictionary<uint, string> localNames)
     {
         var items = new List<QbItem>();
         var i = 0;
@@ -306,9 +273,16 @@ public sealed class QbFile
                 var nameChecksum = t.NameChecksum;
                 var startIdx = i;
 
-                // Skip to end of this assignment (find ENDOFLINE at nesting depth 0)
+                // Skip to end of this assignment (find ENDOFLINE at nesting depth 0). The games skip line ends on
+                // either side of the equals sign, and THPS3's scripts put some values on the next line.
                 var depth = 0;
                 i++;
+                var equals = SkipLineEnds(tokens, i);
+                if (equals < tokens.Count && tokens[equals].Type == QbTokenType.Equals)
+                {
+                    i = SkipLineEnds(tokens, equals + 1);
+                }
+
                 while (i < tokens.Count)
                 {
                     var ct = tokens[i];
@@ -320,8 +294,7 @@ public sealed class QbFile
                     {
                         depth--;
                     }
-                    else if (depth <= 0 && (ct.Type == QbTokenType.EndOfLine
-                        || dialect == QbDialect.Thps4 && ct.Type == QbTokenType.EndOfLineNumber))
+                    else if (depth <= 0 && ct.Type is QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber)
                     {
                         i++; // Include the ENDOFLINE
                         break;

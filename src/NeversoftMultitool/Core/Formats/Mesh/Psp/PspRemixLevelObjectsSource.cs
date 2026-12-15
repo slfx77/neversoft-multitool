@@ -71,7 +71,7 @@ internal sealed record PspRemixLevelObjectsSource(string LevelName, bool IsNetwo
                 {
                     return false;
                 }
-                var qb = QbFile.ParseLegacyFastBranches(bytes, "levels.qb");
+                var qb = QbFile.ParseUnsectioned(bytes, "levels.qb");
                 if (!PspLevelCompositionManifest.TryParse(qb, PspLevelCompositionManifest.Game.Thug2Remix,
                         out var entries, cancellationToken))
                 {

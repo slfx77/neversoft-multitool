@@ -29,7 +29,7 @@ internal static class Thug2XbxParkFocusScripts
         QbFile qb;
         try
         {
-            qb = QbFile.ParseLegacyFastBranches(data, stem + ".qb");
+            qb = QbFile.ParseUnsectioned(data, stem + ".qb");
         }
         catch (Exception error) when (error is InvalidDataException or ArgumentException or OverflowException
             or IndexOutOfRangeException or EndOfStreamException)

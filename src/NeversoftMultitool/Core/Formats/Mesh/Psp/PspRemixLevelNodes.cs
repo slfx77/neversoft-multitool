@@ -35,7 +35,7 @@ internal static class PspRemixLevelNodes
         byte[] nodeQb, string levelStem, bool network, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        var qb = QbFile.ParseLegacyFastBranches(nodeQb, levelStem + ".qb");
+        var qb = QbFile.ParseUnsectioned(nodeQb, levelStem + ".qb");
         var tokens = qb.Tokens.Where(t => t.Type is not (T.EndOfLine or T.EndOfLineNumber)).ToArray();
         var globals = new Dictionary<uint, Block>();
         if (tokens.Length == 0 || tokens[^1].Type != T.EndOfFile || !CollectGlobals(tokens, globals, token) ||

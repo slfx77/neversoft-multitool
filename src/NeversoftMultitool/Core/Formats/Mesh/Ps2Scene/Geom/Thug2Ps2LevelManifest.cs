@@ -285,9 +285,9 @@ internal static class Thug2Ps2LevelManifest
             return false;
         }
 
-        var levelsQb = QbFile.ParseLegacyFastBranches(levelsBytes, levelsName);
+        var levelsQb = QbFile.ParseUnsectioned(levelsBytes, levelsName);
         cancellationToken.ThrowIfCancellationRequested();
-        var menuQb = QbFile.ParseLegacyFastBranches(menuBytes, menuName);
+        var menuQb = QbFile.ParseUnsectioned(menuBytes, menuName);
         cancellationToken.ThrowIfCancellationRequested();
         return HasExactLevelsEnvelope(levelsQb, levelsBytes.Length)
                && HasExactMenuEnvelope(menuQb, menuBytes.Length)
@@ -311,7 +311,7 @@ internal static class Thug2Ps2LevelManifest
 
     private static bool HasExactLevelsEnvelope(QbFile qb, int byteLength)
     {
-        return qb is { ScriptCount: 33, GlobalCount: 97 }
+        return qb is { ScriptCount: 33, GlobalCount: 52 }
                && HasExactParsedEnvelope(qb, byteLength);
     }
 

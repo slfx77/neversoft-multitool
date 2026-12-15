@@ -119,7 +119,7 @@ internal static class P8SkaterSources
             return null;
         }
         using var stream = pak!.OpenRead(entry, token);
-        return new Thps3ProQb(QbFile.Parse(stream, entry.Name, token, QbDialect.Standard, sectionedWideStrings), token);
+        return new Thps3ProQb(QbFile.Parse(stream, entry.Name, sectionedWideStrings, token), token);
     }
 
     internal static AssetSource? Detached(IArchiveFileSystem? pak, uint type, uint name, CancellationToken token)

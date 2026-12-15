@@ -229,7 +229,8 @@ public class QbFileTests(TestPaths paths)
         var qb = QbFile.Parse(file);
         Assert.Equal(5_084, qb.Tokens.Count);
         Assert.Equal(450, qb.LocalNames.Count);
-        Assert.Equal(1, qb.GlobalCount);
+        Assert.Equal(11, qb.ScriptCount);
+        Assert.Equal(107, qb.GlobalCount);
         return qb;
     }
 
@@ -237,8 +238,8 @@ public class QbFileTests(TestPaths paths)
     {
         AssertFixtureIdentity(file, "alf_scripts.qb", 105_331);
         var qb = QbFile.Parse(file);
-        Assert.Equal(3_577, qb.Tokens.Count);
-        Assert.Equal(3, qb.ScriptCount);
+        Assert.Equal(17_896, qb.Tokens.Count);
+        Assert.Equal(292, qb.ScriptCount);
         return qb;
     }
 

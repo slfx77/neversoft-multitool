@@ -151,12 +151,12 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
             "BA3A610D0DACA13A3217669AD8477DE68ADF2958EC96970389A095CFEC4F1BCA",
             Convert.ToHexString(SHA256.HashData(menuBytes)));
 
-        var levelsQb = QbFile.ParseLegacyFastBranches(
+        var levelsQb = QbFile.ParseUnsectioned(
             levelsBytes, Path.GetFileName(manifests.Levels));
-        var menuQb = QbFile.ParseLegacyFastBranches(
+        var menuQb = QbFile.ParseUnsectioned(
             menuBytes, Path.GetFileName(manifests.Menu));
         Assert.Equal(33, levelsQb.ScriptCount);
-        Assert.Equal(97, levelsQb.GlobalCount);
+        Assert.Equal(52, levelsQb.GlobalCount);
         Assert.Equal(levelsBytes.Length - 1, levelsQb.Tokens[^1].Offset);
         Assert.Equal(64, menuQb.ScriptCount);
         Assert.Equal(27, menuQb.GlobalCount);

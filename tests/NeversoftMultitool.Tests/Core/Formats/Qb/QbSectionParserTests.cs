@@ -180,7 +180,8 @@ public class QbSectionParserTests(TestPaths paths)
                 {
                     var qb = QbFile.Parse(file);
                     scripts += qb.ScriptCount;
-                    QbDecompiler.Decompile(qb);
+                    // Every script starts on its own line, although the file stores no line end between them.
+                    Assert.DoesNotContain("endscriptscript", QbDecompiler.Decompile(qb));
                 }
                 catch (Exception ex)
                 {

@@ -68,7 +68,7 @@ internal static class Thug2XbxSkaterRoster
     internal static QbFile Parse(byte[] data, string name, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var qb = QbFile.ParseLegacyFastBranches(data, name);
+        var qb = QbFile.ParseUnsectioned(data, name);
         token.ThrowIfCancellationRequested();
         if (qb.Tokens.LastOrDefault() is not { Type: QbTokenType.EndOfFile } eof || eof.Offset != data.Length - 1)
         {

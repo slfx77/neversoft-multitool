@@ -42,7 +42,8 @@ internal static class Thug2MenuLayoutReader
 
     internal static IReadOnlyList<Thug2MenuLayout> Read(QbFile file, AssetReference source, CancellationToken token)
     {
-        if (file.Dialect != QbDialect.Thug2Menu)
+        // THUG ships scripts under the same names. Only THUG2's carry fast branches.
+        if (!file.Tokens.Any(static entry => entry.IsFastBranch))
         {
             return [];
         }
