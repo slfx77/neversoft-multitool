@@ -174,7 +174,8 @@ retained locally. This notice and commit `0a71c71f` retain the method, exposure 
 repository. That revision built without errors. Its focused GS dump and PS2 texture tests recorded
 317 passed, 0 failed, and 33 skipped.
 
-The replacement files are covered by the project's 0BSD grant like the rest of the source. The earlier
+The replacement files are covered by the project's 0BSD grant like the rest of the source. Six of them were
+edited again on December 3, 2026 after PCSX2's source was read; see "Emulator source read in December 2026". The earlier
 files remain in the repository's history up to commit `84c4fd4d`; the earlier notice applies to those
 revisions and to any binary built from them. The local stable tag `v1.3.4` points to `d5e6ddae`,
 which predates the replacement.
@@ -193,3 +194,30 @@ observable behavior and NMT's existing callers and tests, without reading the pr
 or PCSX2 source. A standalone component check matched the previous NMT binary on 12 deterministic
 scenes covering surface reads, scanout alpha, and framebuffer sampling. The new file carries the
 project's 0BSD license. Application build and retail capture verification are pending.
+
+## Emulator source read in December 2026
+
+While writing the changes below, the development sessions read source code of six emulators to learn how
+the consoles' hardware behaves and how its registers and formats are laid out. The records of that work name
+the files that were read and record no copied code. The emulators are named here so that the reading is
+public; this is not a statement that NMT contains their code. The owner chose on December 15, 2026 to keep
+the changes and name every emulator. They had entered the repository in commit `969ea878` on December 10, 2026.
+
+| Project | License | Read for |
+| --- | --- | --- |
+| [xenia](https://github.com/xenia-project/xenia) | BSD-3-Clause | Xbox 360 image row pitch (`XenImgFile.cs`), packed mip levels (`XenosPackedMipChain.cs`), and the Proving Ground Xbox 360 park scenes, texture animation and their Blender scripts. Files read include `texture_util.cc`, `texture_info.cc`, `ucode.h` and the shader translators. |
+| [melonDS](https://github.com/melonDS-emu/melonDS) | GPL-3.0 | Nintendo DS polygon order (`NdsPolygonMetadata.cs`) and the Downhill Jam construction barrels' ground placement (`NdsEntityPlacer.cs`, `NdsCollisionGroundTree.cs`). Files read: `GPU3D.cpp`, `GPU3D_Soft.cpp`. |
+| [PPSSPP](https://github.com/hrydgard/ppsspp) | GPL-2.0-or-later | PSP texture level selection (`PspGeMipChainExport.cs`, `PspGeMaterialRenderMetadata.cs`) and the Project 8 PSP selector portraits. Files read include `ge_constants.h`, `GPUState.h` and `Software/Sampler.cpp`. |
+| [Dolphin](https://github.com/dolphin-emu/dolphin) | GPL-2.0-or-later | Downhill Jam Wii materials (`NgcWiiGxProgram.cs`, `wii_gx_four_layer.py`), read shortly before the Wii course scenes were edited. Files read include `BPMemory.h`, `PixelShaderGen.cpp`, `XFMemory.h`, `VertexLoader_Normal.cpp`, the texture decoder and `Software/Tev.cpp`. |
+| [RPCS3](https://github.com/RPCS3/rpcs3) | GPL-2.0 | Project 8 PS3 park and Training scenes (`P8Ps3Park*.cs`, `P8Ps3Training*.cs`) and a skin alpha test in the Blender scripts. Files read include `gcm_enums.h`, `rsx_methods.h`, `RSXFragmentProgram.h` and `RSXTexture.cpp`. |
+| [PCSX2](https://github.com/PCSX2/pcsx2) | GPL-3.0-or-later | The opcode tables in `VUops.cpp`, used to disassemble American Wasteland's own shadow program (`Ps2ShadowPacket.cs`, `Ps2ShadowRecord.cs`), and the graphics change described next. |
+
+The PlayStation 2 graphics change was written on December 3, 2026 after reading PCSX2's
+`GSDrawScanline.cpp`, `GSRendererSW.cpp`, `GSScanline.cpp` and `GSState.cpp`. It makes the replay of graphics
+captures follow the console's destination alpha test, color clamp, per-pixel blending switch and dither order,
+and it changes the destination alpha test on 24-bit frames in the American Wasteland worldzone view. Six of the
+files it edits are among the November replacements above: `GsAlphaBlend.cs`, `GsAlphaTest.cs`,
+`GsGifInterpreter.cs`, `GsGifPacketReader.cs`, `GsPixelPipeline.cs` and `GsRegisters.cs`. Their authors had not
+read PCSX2's source in November; this later change was made after reading it.
+
+The format notes under `docs/` link further files of these projects beside the findings they support.
