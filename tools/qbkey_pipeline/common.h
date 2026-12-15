@@ -152,9 +152,34 @@ static int strset_contains(const strset_t *ss, const char *s)
     return 0;
 }
 
+/* Doubles the table at three quarters full: the probe loops end only at an empty bucket, so a full table never returns. */
+static void strset_reserve(strset_t *ss)
+{
+    if (ss->count < ss->capacity - ss->capacity / 4)
+        return;
+    uint32_t capacity = ss->capacity * 2;
+    const char **buckets = capacity > ss->capacity
+        ? (const char **)calloc(capacity, sizeof(const char *)) : NULL;
+    if (!buckets) {
+        fprintf(stderr, "Out of memory growing a string set past %u entries\n", ss->count);
+        exit(1);
+    }
+    for (uint32_t i = 0; i < ss->capacity; i++) {
+        if (!ss->buckets[i]) continue;
+        uint32_t idx = fnv1a(ss->buckets[i]) & (capacity - 1);
+        while (buckets[idx]) idx = (idx + 1) & (capacity - 1);
+        buckets[idx] = ss->buckets[i];
+    }
+    free(ss->buckets);
+    ss->buckets = buckets;
+    ss->capacity = capacity;
+    ss->mask = capacity - 1;
+}
+
 /* Returns 1 if newly inserted, 0 if already present */
 static int strset_add(strset_t *ss, const char *s)
 {
+    strset_reserve(ss);
     uint32_t idx = fnv1a(s) & ss->mask;
     while (ss->buckets[idx]) {
         if (strcmp(ss->buckets[idx], s) == 0)
@@ -169,6 +194,7 @@ static int strset_add(strset_t *ss, const char *s)
 /* Intern: returns existing pointer or stores new copy in arena */
 static const char *strset_intern(strset_t *ss, const char *s)
 {
+    strset_reserve(ss);
     uint32_t idx = fnv1a(s) & ss->mask;
     while (ss->buckets[idx]) {
         if (strcmp(ss->buckets[idx], s) == 0)
