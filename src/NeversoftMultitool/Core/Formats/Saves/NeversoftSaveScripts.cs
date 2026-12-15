@@ -12,12 +12,11 @@ namespace NeversoftMultitool.Core.Formats.Saves;
 /// <param name="piecesPath">The script that holds the park editor's piece list, <c>EdPieces2.qb</c>, or null when none is beside the tables.</param>
 internal sealed class NeversoftSaveScripts(string namesPath, QbStructNameTables names, string? piecesPath = null)
 {
-    private const string NamesScript = "compress.qb";
-    private const string PiecesScript = "edpieces2.qb";
+    private const string NamesScript = "compress";
+    private const string PiecesScript = "edpieces2";
     private const int MaximumPieces = 1024;
 
     private static readonly uint PiecesKey = QbChecksum.HashLower("Ed_Save_Map");
-    private static readonly string[] PlatformSuffixes = ["", ".ps2", ".xbx", ".wpc", ".ngc"];
 
     private IReadOnlyList<uint>? _pieces;
 
@@ -46,9 +45,9 @@ internal sealed class NeversoftSaveScripts(string namesPath, QbStructNameTables 
                 : [];
         }
 
-        var pieceScripts = Files(path, PiecesScript).ToArray();
+        var files = QbScriptFiles.Find(path, name => name is NamesScript or PiecesScript).ToLookup(file => QbScriptFiles.Name(file)!);
         var found = new List<NeversoftSaveScripts>();
-        foreach (var file in Files(path, NamesScript))
+        foreach (var file in files[NamesScript])
         {
             token.ThrowIfCancellationRequested();
             if (QbStructNameTables.TryRead(QbFile.Parse(file), token) is not { } names
@@ -57,7 +56,7 @@ internal sealed class NeversoftSaveScripts(string namesPath, QbStructNameTables 
                 continue;
             }
 
-            found.Add(new NeversoftSaveScripts(file, names, pieceScripts.MaxBy(other => SharedLength(file, other))));
+            found.Add(new NeversoftSaveScripts(file, names, files[PiecesScript].MaxBy(other => SharedLength(file, other))));
         }
 
         return found;
@@ -94,25 +93,18 @@ internal sealed class NeversoftSaveScripts(string namesPath, QbStructNameTables 
         };
     }
 
+    /// <summary>The folder of a game that holds this build of it, such as <c>DATAP</c>.</summary>
+    /// <param name="game">The unpacked game the tables were found in.</param>
+    internal string BuildFolder(string game) =>
+        Path.GetRelativePath(game, namesPath).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) is [var first, _, ..]
+            ? Path.Combine(game, first)
+            : game;
+
     /// <summary>The name a park's piece index selects, or null.</summary>
     internal uint? PieceName(int index) => index < Pieces.Count ? Pieces[index] : null;
 
     private static IReadOnlyList<uint> ReadPieces(QbFile script) =>
         new Thps3ProQb(script, CancellationToken.None).Global(PiecesKey) is { } list ? QbNameList.Read(list, MaximumPieces) : [];
-
-    private static IOrderedEnumerable<string> Files(string folder, string script)
-    {
-        var options = new EnumerationOptions
-        {
-            RecurseSubdirectories = true,
-            IgnoreInaccessible = true,
-            MatchCasing = MatchCasing.CaseInsensitive
-        };
-        return Directory.EnumerateFiles(folder, script + "*", options)
-            .Where(file => PlatformSuffixes.Any(suffix =>
-                Path.GetFileName(file).Equals(script + suffix, StringComparison.OrdinalIgnoreCase)))
-            .Order(StringComparer.OrdinalIgnoreCase);
-    }
 
     private static int SharedLength(string left, string right)
     {

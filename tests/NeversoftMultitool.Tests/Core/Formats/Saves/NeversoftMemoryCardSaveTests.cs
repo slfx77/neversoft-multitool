@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 
 using NeversoftMultitool.Core.Formats.Saves;
+using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Saves;
 
@@ -39,7 +40,12 @@ public sealed class NeversoftMemoryCardSaveTests(TestPaths paths)
             try
             {
                 var save = NeversoftSaveScripts.Fit(scripts, names => NeversoftSaveFile.Read(File.ReadAllBytes(file!), names)).Decoded;
-                if (save.Data.Count == 0) failed.Add($"{game} {index}: no fields");
+                if (save.Data.Count == 0)
+                {
+                    failed.Add($"{game} {index}: no fields");
+                }
+
+                failed.AddRange(Mistaken(save, NeversoftSaveName.TryRead(Path.GetFileName(file!)), game).Select(what => $"{game} {index}: {what}"));
             }
             catch (InvalidDataException)
             {
@@ -49,5 +55,31 @@ public sealed class NeversoftMemoryCardSaveTests(TestPaths paths)
 
         Assert.NotEmpty(folders);
         Assert.Empty(failed);
+    }
+
+    private static IEnumerable<string> Mistaken(NeversoftSaveFile save, NeversoftSaveName? name, string game)
+    {
+        var kind = NeversoftSaveKinds.Of(save.Data);
+        if (kind is null)
+        {
+            yield return "of no known kind";
+        }
+
+        // A save a player downloaded or renamed can have any name.
+        if (name is not null && (name.Kind != kind || name.Game != game))
+        {
+            yield return "the name tells something else than the contents";
+        }
+
+        var goals = SavedGoal.Read(save.Data);
+        if (goals.Count > 0 && kind != NeversoftSaveKind.Progress)
+        {
+            yield return "goals outside a saved game";
+        }
+
+        if (goals.Any(goal => QbChecksum.TryResolve(goal.Key) is null))
+        {
+            yield return "a goal has no name";
+        }
     }
 }

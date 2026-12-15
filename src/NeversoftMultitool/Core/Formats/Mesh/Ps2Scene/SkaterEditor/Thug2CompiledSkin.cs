@@ -40,7 +40,7 @@ internal static class Thug2CompiledSkin
             {
                 if (!vertices[corner].IsStripRestart)
                 {
-                    var triangle = new Triangle(Whole(vertices[corner - 2].Position), Whole(vertices[corner - 1].Position),
+                    var triangle = Triangle.Of(Whole(vertices[corner - 2].Position), Whole(vertices[corner - 1].Position),
                         Whole(vertices[corner].Position));
                     (drawn.TryGetValue(triangle, out var same) ? same : drawn[triangle] = new Queue<int>()).Enqueue(first + corner);
                 }
@@ -58,7 +58,14 @@ internal static class Thug2CompiledSkin
                 foreach (var slot in slots)
                 {
                     left--;
-                    corners[slot.Offset] = left == 0 ? [.. same] : same.TryDequeue(out var corner) ? [corner] : [];
+                    if (left == 0)
+                    {
+                        corners[slot.Offset] = [.. same];
+                    }
+                    else
+                    {
+                        corners[slot.Offset] = same.TryDequeue(out var corner) ? [corner] : [];
+                    }
                 }
             }
 
@@ -94,12 +101,10 @@ internal static class Thug2CompiledSkin
         public int CompareTo(Corner other) => (X, Y, Z).CompareTo((other.X, other.Y, other.Z));
     }
 
-    /// <summary>Three corners, whatever their order.</summary>
-    internal readonly record struct Triangle
+    /// <summary>Three corners from the lowest to the highest, so their first order does not matter.</summary>
+    internal readonly record struct Triangle(Corner Low, Corner Middle, Corner High)
     {
-        private readonly (Corner, Corner, Corner) _corners;
-
-        internal Triangle(Corner a, Corner b, Corner c)
+        internal static Triangle Of(Corner a, Corner b, Corner c)
         {
             if (a.CompareTo(b) > 0)
             {
@@ -111,7 +116,7 @@ internal static class Thug2CompiledSkin
                 (b, c) = (c, b);
             }
 
-            _corners = a.CompareTo(b) > 0 ? (b, a, c) : (a, b, c);
+            return a.CompareTo(b) > 0 ? new Triangle(b, a, c) : new Triangle(a, b, c);
         }
     }
 }

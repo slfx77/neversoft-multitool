@@ -18,7 +18,9 @@ internal static class QbScriptStruct
             fields.Add(data is { } stored
                 ? new QbStructBuffer.Component
                 {
-                    NameChecksum = key.Key, Value = Convert(stored), IsNameValue = stored.Kind == QbTokenType.Name
+                    NameChecksum = key.Key,
+                    Value = Convert(stored),
+                    IsNameValue = stored.Kind == QbTokenType.Name
                 }
                 : new QbStructBuffer.Component { Value = key.Key, IsNameValue = true });
         }

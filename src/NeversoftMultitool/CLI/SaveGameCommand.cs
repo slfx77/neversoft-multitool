@@ -17,12 +17,15 @@ public static class SaveGameCommand
         var game = new Option<string?>("--game") { Description = CliHelp.Get("CLI.SaveGame.Game") };
         var json = new Option<bool>("--json") { Description = CliHelp.Get("CLI.SaveGame.Json") };
         var picture = new Option<string?>("--graphic") { Description = CliHelp.Get("CLI.SaveGame.Graphic") };
-        var command = new Command(CommandName, CliHelp.Get("CLI.SaveGame.Description")) { file, game, json, picture };
+        var definitions = new Option<bool>("--definitions") { Description = CliHelp.Get("CLI.SaveGame.Definitions") };
+        var command = new Command(CommandName, CliHelp.Get("CLI.SaveGame.Description")) { file, game, json, definitions, picture };
         command.SetAction((parsed, token) =>
         {
             using var localization = CliHelp.Use(catalog);
-            return Task.FromResult(SaveGameListing.Write(parsed.GetValue(file)!, parsed.GetValue(game), parsed.GetValue(json),
-                parsed.GetValue(picture), catalog, parsed.InvocationConfiguration.Output, parsed.InvocationConfiguration.Error, token));
+            var request = new SaveGameListing.Request(parsed.GetValue(file)!, parsed.GetValue(game), parsed.GetValue(json),
+                parsed.GetValue(definitions), parsed.GetValue(picture));
+            return Task.FromResult(SaveGameListing.Write(request, catalog, parsed.InvocationConfiguration.Output,
+                parsed.InvocationConfiguration.Error, token));
         });
         return command;
     }

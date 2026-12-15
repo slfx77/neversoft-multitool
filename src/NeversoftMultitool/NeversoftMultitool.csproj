@@ -82,6 +82,10 @@
          onto the same build's checksum pool (>=50x-chance cells only). -->
     <EmbeddedResource Include="Core\QbKey\QbKeyNames.TrgStrings.txt" LogicalName="QbKeyNames.TrgStrings.txt" />
 
+    <!-- Names that only PlayStation 2 saves use: goals, which the game names by its level, mode, type and number
+         (THUG source, GoalManager_CreateGoalName), and four fields named in that source. Accepted only on re-hash. -->
+    <EmbeddedResource Include="Core\QbKey\QbKeyNames.SavedNames.txt" LogicalName="QbKeyNames.SavedNames.txt" />
+
     <!-- THAW texture side map: opaque build-tool checksum -> source-art name (NOT QbKeys;
          kept out of Core\QbKey so it can never be loaded as a QbKeyNames dictionary). -->
     <EmbeddedResource Include="Core\Formats\Texture\ThawTextureNames.txt" LogicalName="ThawTextureNames.txt" />

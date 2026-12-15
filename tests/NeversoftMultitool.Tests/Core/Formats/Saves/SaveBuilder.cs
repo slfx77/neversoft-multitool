@@ -19,6 +19,14 @@ internal static class SaveBuilder
     /// <summary>A struct: the encoded fields and the end mark.</summary>
     internal static byte[] Struct(params byte[][] fields) => [.. fields.SelectMany(static field => field), 0];
 
+    /// <summary>A struct with its nested structs and lists, every name stored in full.</summary>
+    internal static byte[] Struct(IReadOnlyList<QbStructBuffer.Component> fields) =>
+        Struct([.. fields.Select(field =>
+        {
+            var (type, value) = Value(field.Value);
+            return (byte[])[type, .. Word(field.NameChecksum), .. value];
+        })]);
+
     /// <summary>A field whose name is stored in full.</summary>
     internal static byte[] Field(byte type, string name, params byte[] value) => [type, .. Word(Key(name)), .. value];
 
@@ -74,4 +82,24 @@ internal static class SaveBuilder
     /// <summary>The map as the list of integers a save stores it as.</summary>
     internal static byte[] MapField(byte[] map) =>
         Field(12, ThugPark.MapField, [1, .. BitConverter.GetBytes((ushort)(map.Length / 4)), .. map]);
+
+    private static (byte Type, byte[] Bytes) Value(object? value) => value switch
+    {
+        int number => (1, BitConverter.GetBytes(number)),
+        float number => (2, BitConverter.GetBytes(number)),
+        string text => (3, Encoding.Latin1.GetBytes(text + "\0")),
+        float[] numbers => ((byte)(numbers.Length == 2 ? 5 : 6), [.. numbers.SelectMany(BitConverter.GetBytes)]),
+        uint name => (13, Word(name)),
+        IReadOnlyList<QbStructBuffer.Component> fields => (10, Struct(fields)),
+        QbStructBuffer.Array array => (12, List(array)),
+        _ => throw new ArgumentException($"A save holds no '{value}'.", nameof(value))
+    };
+
+    // All elements have the type of the first one.
+    private static byte[] List(QbStructBuffer.Array array)
+    {
+        var elements = array.Elements.Select(Value).ToArray();
+        return [elements.Length == 0 ? (byte)0 : elements[0].Type, .. BitConverter.GetBytes((ushort)elements.Length),
+            .. elements.SelectMany(element => element.Bytes)];
+    }
 }

@@ -42,7 +42,7 @@ internal sealed class ThugParkKit
         _scripts = new NeversoftSaveScripts(namePath, QbStructNameTables.TryRead(QbFile.Parse(namePath), token)
             ?? throw new InvalidDataException($"{namePath} holds no name tables."), piecePath);
         var scene = File.ReadAllBytes(Require(ScenePath(Editor)));
-        _pieces = ThugParkPieces.Read(new Thps3ProQb(QbFile.Parse(piecePath), token), Ps2GeomObjectBoxes.Read(scene));
+        _pieces = ReadPieces(piecePath, scene, token);
         _collision = ColFile.Parse(File.ReadAllBytes(Require($"levels/{Editor}/{Editor}.col.ps2",
             $"pre/{Editor}col/levels/{Editor}/{Editor}.col.ps2"))).Objects.ToDictionary(shape => shape.Checksum);
         _editor = ReadLayer(scene, Editor, Editor);
@@ -58,15 +58,17 @@ internal sealed class ThugParkKit
     /// <returns>The editor, or null when the folder holds none of this kind.</returns>
     internal static ThugParkKit? TryLoad(string path, CancellationToken token)
     {
-        if (!Directory.Exists(path))
-        {
-            return null;
-        }
-
-        var root = new[] { path }.Concat(Directory.EnumerateDirectories(path).Order(StringComparer.OrdinalIgnoreCase))
-            .FirstOrDefault(folder => Find(folder, ScenePath(Editor)) is not null && Find(folder, PieceScript) is not null);
-        return root is null ? null : new ThugParkKit(root, token);
+        return FindRoot(path) is { } root ? new ThugParkKit(root, token) : null;
     }
+
+    /// <summary>Reads only what the pieces of a game's editor are made of.</summary>
+    /// <param name="path">The unpacked game, or the folder in it that holds its levels.</param>
+    /// <param name="token">Cancels the reading.</param>
+    /// <returns>The pieces, or null when the folder holds no editor of this kind.</returns>
+    internal static ThugParkPieces? TryReadPieces(string path, CancellationToken token) =>
+        FindRoot(path) is { } root
+            ? ReadPieces(Find(root, PieceScript)!, File.ReadAllBytes(Find(root, ScenePath(Editor))!), token)
+            : null;
 
     /// <summary>Reads a park from one of the game's park files or from a save.</summary>
     /// <exception cref="InvalidDataException">The file holds no park this editor can load.</exception>
@@ -109,6 +111,14 @@ internal sealed class ThugParkKit
         Surroundings($"{theme}_shell", theme, park.Map).AppendTo(document, "shell__", null, token);
         return new ThugParkModel(document, layout, rails, posts);
     }
+
+    private static string? FindRoot(string path) => !Directory.Exists(path)
+        ? null
+        : new[] { path }.Concat(Directory.EnumerateDirectories(path).Order(StringComparer.OrdinalIgnoreCase))
+            .FirstOrDefault(folder => Find(folder, ScenePath(Editor)) is not null && Find(folder, PieceScript) is not null);
+
+    private static ThugParkPieces ReadPieces(string script, byte[] scene, CancellationToken token) =>
+        ThugParkPieces.Read(new Thps3ProQb(QbFile.Parse(script), token), Ps2GeomObjectBoxes.Read(scene));
 
     private static (int Rails, int Posts) AddRails(ThugParkScene scene, IReadOnlyList<IReadOnlyList<ThugParkRailPoint>> rails,
         ThugParkGround ground)

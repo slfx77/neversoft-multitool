@@ -26,12 +26,17 @@ internal static class QbStructJson
     internal static string Hex(uint checksum) => "0x" + checksum.ToString("X8", CultureInfo.InvariantCulture);
 
     /// <summary>Writes a checksum property and, when the name is known, a second property with the name.</summary>
-    internal static void WriteKey(Utf8JsonWriter writer, string property, string nameProperty, uint checksum)
+    /// <param name="writer">The writer, inside an object.</param>
+    /// <param name="property">The checksum's property.</param>
+    /// <param name="nameProperty">The name's property.</param>
+    /// <param name="checksum">The checksum.</param>
+    /// <param name="name">The name where the caller knows it, or null to look it up.</param>
+    internal static void WriteKey(Utf8JsonWriter writer, string property, string nameProperty, uint checksum, string? name = null)
     {
         writer.WriteString(property, Hex(checksum));
-        if (QbChecksum.TryResolve(checksum) is { } name)
+        if ((name ?? QbChecksum.TryResolve(checksum)) is { } known)
         {
-            writer.WriteString(nameProperty, name);
+            writer.WriteString(nameProperty, known);
         }
     }
 

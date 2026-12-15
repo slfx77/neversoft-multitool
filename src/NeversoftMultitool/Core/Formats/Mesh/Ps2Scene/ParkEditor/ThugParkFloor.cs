@@ -140,7 +140,12 @@ internal sealed class ThugParkFloor
                 continue;
             }
 
-            var blocks = !hasWall ? TopBlocks : isTop ? WallAndTopBlocks : WallBlocks;
+            var blocks = (hasWall, isTop) switch
+            {
+                (false, _) => TopBlocks,
+                (true, true) => WallAndTopBlocks,
+                _ => WallBlocks
+            };
             yield return new Block(blocks[Look(y, top, lowest)], x, y, z);
         }
     }

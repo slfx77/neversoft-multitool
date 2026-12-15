@@ -94,6 +94,9 @@ internal sealed class ThugParkScene
 
         private static Ps2Vertex Moved(Ps2Vertex vertex, Vector3 position, Vector3 normal, bool isRestart) =>
             new(position, normal, vertex.R, vertex.G, vertex.B, vertex.A, vertex.U, vertex.V, vertex.HasNormal, vertex.HasColor,
-                vertex.HasUV, isRestart) { SourcePositionW = vertex.SourcePositionW };
+                vertex.HasUV, isRestart)
+            {
+                SourcePositionW = vertex.SourcePositionW
+            };
     }
 }

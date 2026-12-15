@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 
-using System.Globalization;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Qb;
-using NeversoftMultitool.Core.Formats.Saves;
 using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.SkaterEditor;
@@ -12,9 +10,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.SkaterEditor;
 /// <remarks>THUG source, <c>create_model_from_appearance</c> in casutils.q and Gfx/ModelBuilder.cpp.</remarks>
 internal sealed class ThugSkaterRecipe
 {
-    private const int MeshesPerPart = 5;
-    private const int PicturesPerPart = 7;
-
     private static readonly uint Everywhere = QbChecksum.HashLower("all");
     private static readonly uint PlayersGraphic = QbChecksum.HashLower("createdgraphic");
     private static readonly uint Body = QbChecksum.HashLower("body");
@@ -78,9 +73,9 @@ internal sealed class ThugSkaterRecipe
 
         foreach (var layer in scripts.Layers)
         {
-            if (appearance.Slot(layer.Name("part")) is { } choice && choice.Value("use_default_uv") is 0)
+            if (appearance.Slot(layer.Name("part")) is { } choice && ThugSkaterPlacement.Of(choice) is { } placement)
             {
-                recipe._placements[(layer.Name("material"), layer.Value("pass") as int? ?? 0)] = Placement(choice);
+                recipe._placements[(layer.Name("material"), layer.Value("pass") as int? ?? 0)] = placement.Change;
             }
         }
 
@@ -118,27 +113,11 @@ internal sealed class ThugSkaterRecipe
     internal Matrix3x2? Placement(uint material, int pass) =>
         _placements.TryGetValue((material, pass), out var placement) ? placement : null;
 
-    private void AddPart(uint slot, ThugSkaterOption option)
-    {
-        for (var i = 0; i < MeshesPerPart; i++)
-        {
-            if (option.Text("mesh" + Suffix(i)) is { Length: > 0 } mesh)
-            {
-                _parts.Add(new Part(slot, mesh, option.Integer("multicolor") is not (null or 0)));
-            }
-        }
-    }
+    private void AddPart(uint slot, ThugSkaterOption option) =>
+        _parts.AddRange(option.Meshes.Select(mesh => new Part(slot, mesh, option.Integer("multicolor") is not (null or 0))));
 
-    private void AddPictures(uint slot, ThugSkaterOption option)
-    {
-        for (var i = 0; i < PicturesPerPart; i++)
-        {
-            if (option.Text("replace" + Suffix(i)) is { } old && option.Text("with" + Suffix(i)) is { } with)
-            {
-                _pictures.Add(new Picture(option.Name("in" + Suffix(i)) ?? slot, old, with));
-            }
-        }
-    }
+    private void AddPictures(uint slot, ThugSkaterOption option) =>
+        _pictures.AddRange(option.Pictures.Select(picture => new Picture(picture.Target ?? slot, picture.Old, picture.New)));
 
     private void AddLogo(uint slot, ThugSkaterOption option)
     {
@@ -154,18 +133,8 @@ internal sealed class ThugSkaterRecipe
 
     private void AddPaint(QbScriptParameters slot, QbScriptParameters choice, ThugSkaterOption? option)
     {
-        var own = choice.Value("use_default_hsv") is 0;
-        var hsv = own
-            ? (choice.Value("h") as int?, choice.Value("s") as int?, choice.Value("v") as int?)
-            : (option?.Integer("default_h"), option?.Integer("default_s"), option?.Integer("default_v"));
-        Vector3? colour = null;
-        if (hsv is ({ } hue, { } saturation, { } value))
-        {
-            var rgb = NeversoftHsv.ToRgb(hue, saturation / 100f, value / 100f);
-            // The console multiplies with a byte of which 128 leaves the picture as it is, so a colour can also brighten.
-            colour = new Vector3(Factor(rgb.X), Factor(rgb.Y), Factor(rgb.Z));
-        }
-        else if (own)
+        var colour = ThugSkaterColour.Of(choice, option)?.Factors;
+        if (colour is null && ThugSkaterColour.IsSetBy(choice))
         {
             return;
         }
@@ -196,25 +165,4 @@ internal sealed class ThugSkaterRecipe
             }
         }
     }
-
-    private static float Factor(float channel) => (byte)(channel * 255 + 0.5f) / 128f;
-
-    private static Matrix3x2 Placement(QbScriptParameters choice)
-    {
-        var half = new Vector2(0.5f);
-        return Matrix3x2.CreateTranslation(new Vector2(Number(choice, "uv_u"), Number(choice, "uv_v")) / 100)
-               * Matrix3x2.CreateTranslation(-half)
-               * Matrix3x2.CreateScale(Number(choice, "uv_scale") / 100)
-               * Matrix3x2.CreateRotation(float.DegreesToRadians(Number(choice, "uv_rot")))
-               * Matrix3x2.CreateTranslation(half);
-    }
-
-    private static float Number(QbScriptParameters choice, string name) => choice.Value(name) switch
-    {
-        float number => number,
-        int number => number,
-        _ => throw new InvalidDataException($"A moved picture has no '{name}'.")
-    };
-
-    private static string Suffix(int index) => index == 0 ? "" : index.ToString(CultureInfo.InvariantCulture);
 }

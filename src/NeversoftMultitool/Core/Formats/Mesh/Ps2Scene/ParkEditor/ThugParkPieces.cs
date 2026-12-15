@@ -109,6 +109,21 @@ internal sealed class ThugParkPieces
         return [.. parts.Select(part => Turn(part, Footprint(part), width, length, rotation))];
     }
 
+    /// <summary>The cells a turned piece covers and the floor steps it is high, or null when the editor has no such piece.</summary>
+    /// <param name="piece">The piece's name.</param>
+    /// <param name="rotation">Quarter turns.</param>
+    internal (int Width, int Height, int Length)? Extent(uint piece, int rotation)
+    {
+        if (Build(piece, rotation) is not { } parts)
+        {
+            return null;
+        }
+
+        return (parts.Max(part => part.X + Footprint(part).Width) - parts.Min(part => part.X),
+            parts.Max(part => part.Y + Cells(part.SceneObject).Height) - parts.Min(part => part.Y),
+            parts.Max(part => part.Z + Footprint(part).Length) - parts.Min(part => part.Z));
+    }
+
     private static ThugParkPiecePart Turn(ThugParkPiecePart part, (int Width, int Length) footprint, int width, int length,
         int rotation)
     {
@@ -260,6 +275,7 @@ internal sealed class ThugParkPieces
             Math.Max(1, Whole(size.Z, CellSize)) * CellSize);
     }
 
+    /// <summary>What a piece is made of, before it is turned.</summary>
     /// <param name="Name">The piece's name.</param>
     /// <param name="IsSingle">Whether it is one scene object under its own name.</param>
     /// <param name="Parts">What it is made of.</param>

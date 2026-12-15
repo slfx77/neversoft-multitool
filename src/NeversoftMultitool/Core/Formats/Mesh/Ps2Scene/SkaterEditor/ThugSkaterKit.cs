@@ -64,16 +64,15 @@ internal sealed class ThugSkaterKit
     /// <returns>The editor, or null when the folder holds none of this kind.</returns>
     internal static ThugSkaterKit? TryLoad(string path, CancellationToken token)
     {
-        if (!Directory.Exists(path))
-        {
-            return null;
-        }
-
-        var root = new[] { path }.Concat(Directory.EnumerateDirectories(path).Order(StringComparer.OrdinalIgnoreCase))
-            .FirstOrDefault(folder => FileSystemAssetSource.FindRelativeFile(folder, ThugSkaterScripts.ListScript) is not null
-                                      && new ThugSkaterFiles(folder).Find(AnyPart) is not null);
-        return root is null ? null : new ThugSkaterKit(root, token);
+        return FindRoot(path) is { } root ? new ThugSkaterKit(root, token) : null;
     }
+
+    /// <summary>Reads only the scripts of a game's editor.</summary>
+    /// <param name="path">The unpacked game, or the folder in it that holds its scripts.</param>
+    /// <param name="token">Cancels the reading.</param>
+    /// <returns>The scripts, or null when the folder holds no editor of this kind.</returns>
+    internal static ThugSkaterScripts? TryReadScripts(string path, CancellationToken token) =>
+        FindRoot(path) is { } root ? ThugSkaterScripts.Read(new ThugSkaterFiles(root).Find, token) : null;
 
     /// <summary>What one of the game's skaters is made of.</summary>
     internal static ThugSkaterAppearance Read(Skater skater) => new(QbScriptStruct.Read(skater.Appearance));
@@ -83,15 +82,7 @@ internal sealed class ThugSkaterKit
     internal ThugSkaterAppearance ReadSave(string path)
     {
         var data = NeversoftSaveFile.Read(File.ReadAllBytes(path), _names.Value).Data;
-        var fields = data;
-        foreach (var step in new[] { "customskater", "custom", "appearance" })
-        {
-            var key = QbChecksum.HashLower(step);
-            fields = fields.FirstOrDefault(field => field.NameChecksum == key)?.Value as List<QbStructBuffer.Component>
-                ?? throw new InvalidDataException("The save holds no skater.");
-        }
-
-        return new ThugSkaterAppearance(fields) { Graphic = CreatedGraphic.TryRead(data) };
+        return ThugSkaterAppearance.TryRead(data) ?? throw new InvalidDataException("The save holds no skater.");
     }
 
     /// <summary>Builds a skater into a model.</summary>
@@ -151,6 +142,12 @@ internal sealed class ThugSkaterKit
         return new ThugSkaterModel(document, recipe.Parts.Count, hidden);
     }
 
+    private static string? FindRoot(string path) => !Directory.Exists(path)
+        ? null
+        : new[] { path }.Concat(Directory.EnumerateDirectories(path).Order(StringComparer.OrdinalIgnoreCase))
+            .FirstOrDefault(folder => FileSystemAssetSource.FindRelativeFile(folder, ThugSkaterScripts.ListScript) is not null
+                                      && new ThugSkaterFiles(folder).Find(AnyPart) is not null);
+
     private Ps2Texture Picture(string name) => ThugSkaterTextures.ReadPicture(_files.Picture(name));
 
     private Ps2Texture Graphic(ThugSkaterAppearance appearance, CancellationToken token)
@@ -161,7 +158,8 @@ internal sealed class ThugSkaterKit
             ? first
             : first with
             {
-                Width = GraphicSize, Height = GraphicSize,
+                Width = GraphicSize,
+                Height = GraphicSize,
                 Pixels = CreatedGraphicPainter.Draw(appearance.Graphic, _pieces.Value, GraphicSize, token)
             };
     }

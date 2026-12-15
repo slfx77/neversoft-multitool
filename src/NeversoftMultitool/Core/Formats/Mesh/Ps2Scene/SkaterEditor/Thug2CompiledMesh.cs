@@ -103,7 +103,7 @@ internal static class Thug2CompiledMesh
             if ((Half(data, offset) & NoDraw) == 0)
             {
                 drawn.Add(i >= 2
-                    ? new Slot(offset, new Thug2CompiledSkin.Triangle(memory[slot - 2 * SlotStep], memory[slot - SlotStep], memory[slot]))
+                    ? new Slot(offset, Thug2CompiledSkin.Triangle.Of(memory[slot - 2 * SlotStep], memory[slot - SlotStep], memory[slot]))
                     : throw Broken());
             }
         }

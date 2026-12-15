@@ -75,7 +75,8 @@ internal sealed class ThugSkaterScale
         return SkaterJointScaling.Apply(skeleton, scales);
     }
 
-    private static Vector3? Chosen(QbScriptParameters? choice) =>
+    /// <summary>The factors a player gave a group of joints, or null when it keeps its size.</summary>
+    internal static Vector3? Chosen(QbScriptParameters? choice) =>
         choice?.Value("use_default_scale") is 0 && choice.Value("x") is int x && choice.Value("y") is int y && choice.Value("z") is int z
             ? new Vector3(x, y, z) / 100
             : null;

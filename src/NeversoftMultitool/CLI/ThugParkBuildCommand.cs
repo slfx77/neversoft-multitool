@@ -56,7 +56,9 @@ internal static class ThugParkBuildCommand
                 var built = kit.Compose(park, stem, token);
                 ModelExportService.Export(built.Document, new MeshExportRequest
                 {
-                    OutputDirectory = target, OutputStem = stem, CancellationToken = token
+                    OutputDirectory = target,
+                    OutputStem = stem,
+                    CancellationToken = token
                 });
                 await invocation.Output.WriteLineAsync(CliHelp.Format("CLI.BuildPark.WroteLevel",
                     park.Map.Name.Length == 0 ? stem : park.Map.Name, stem + ".glb", built.Layout.Count(ThugParkPartKind.Piece),

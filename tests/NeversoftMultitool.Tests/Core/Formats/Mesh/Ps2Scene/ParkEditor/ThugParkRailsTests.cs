@@ -105,7 +105,11 @@ public sealed class ThugParkRailsTests
     {
         var shape = new ColObject
         {
-            Checksum = 7, Flags = 0, BBoxMin = new Vector3(-10, 0, -10), BBoxMax = new Vector3(10, 9, 10), Intensities = [],
+            Checksum = 7,
+            Flags = 0,
+            BBoxMin = new Vector3(-10, 0, -10),
+            BBoxMax = new Vector3(10, 9, 10),
+            Intensities = [],
             Vertices =
             [
                 new Vector3(-10, 2, -10), new Vector3(10, 2, -10), new Vector3(-10, 2, 10),

@@ -123,51 +123,51 @@ internal sealed class QbScriptRunner(Func<uint, QbScriptBody?> functions, IReadO
             switch (line.First)
             {
                 case QbTokenType.KeywordIf:
-                {
-                    var (otherwise, end) = Branches(script, i, to);
-                    var (start, stop) = line.Condition() ? (i + 1, otherwise) : (Math.Min(otherwise + 1, end), end);
-                    var flow = Run(script, start, stop, locals);
-                    if (flow != Flow.Next)
                     {
-                        return flow;
-                    }
-
-                    i = end;
-                    break;
-                }
-                case QbTokenType.KeywordSwitch:
-                {
-                    var (start, stop, end) = Choice(script, i, to, line.Value(), locals);
-                    var flow = Run(script, start, stop, locals);
-                    if (flow != Flow.Next)
-                    {
-                        return flow;
-                    }
-
-                    i = end;
-                    break;
-                }
-                case QbTokenType.KeywordBegin:
-                {
-                    var end = Closing(script, i, to, QbTokenType.KeywordBegin, QbTokenType.KeywordRepeat);
-                    var times = Line(script, script.Lines[end], locals).Count();
-                    for (var turn = 0; turn < times; turn++)
-                    {
-                        var flow = Run(script, i + 1, end, locals);
-                        if (flow == Flow.Return)
+                        var (otherwise, end) = Branches(script, i, to);
+                        var (start, stop) = line.Condition() ? (i + 1, otherwise) : (Math.Min(otherwise + 1, end), end);
+                        var flow = Run(script, start, stop, locals);
+                        if (flow != Flow.Next)
                         {
                             return flow;
                         }
 
-                        if (flow == Flow.Break)
-                        {
-                            break;
-                        }
+                        i = end;
+                        break;
                     }
+                case QbTokenType.KeywordSwitch:
+                    {
+                        var (start, stop, end) = Choice(script, i, to, line.Value(), locals);
+                        var flow = Run(script, start, stop, locals);
+                        if (flow != Flow.Next)
+                        {
+                            return flow;
+                        }
 
-                    i = end;
-                    break;
-                }
+                        i = end;
+                        break;
+                    }
+                case QbTokenType.KeywordBegin:
+                    {
+                        var end = Closing(script, i, to, QbTokenType.KeywordBegin, QbTokenType.KeywordRepeat);
+                        var times = Line(script, script.Lines[end], locals).Count();
+                        for (var turn = 0; turn < times; turn++)
+                        {
+                            var flow = Run(script, i + 1, end, locals);
+                            if (flow == Flow.Return)
+                            {
+                                return flow;
+                            }
+
+                            if (flow == Flow.Break)
+                            {
+                                break;
+                            }
+                        }
+
+                        i = end;
+                        break;
+                    }
                 case QbTokenType.KeywordBreak:
                     return Flow.Break;
                 case QbTokenType.KeywordReturn:
