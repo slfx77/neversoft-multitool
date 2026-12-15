@@ -96,7 +96,7 @@ internal static class ProbeReporter
     {
         var flags = new List<string>(5)
         {
-            hit.AlphaMode == 1 ? "MASK" : "OPAQUE"
+            hit.AlphaMode switch { 1 => "MASK", 2 => "BLEND", _ => "OPAQUE" }
         };
 
         if (hit.HasTexture)

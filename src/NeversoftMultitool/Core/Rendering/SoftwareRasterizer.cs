@@ -1,11 +1,12 @@
 using System.Numerics;
+using SharpGLTF.Schema2;
 
 namespace NeversoftMultitool.Core.Rendering;
 
 /// <summary>
 ///     Scanline triangle rasterizer with per-pixel Z-buffer, normal-based lighting,
-///     and vertex color support. Ported from Xbox360MemoryCarver's NifScanlineRasterizer,
-///     stripped to essentials (no texture sampling, bump mapping, or alpha blending).
+///     vertex colors, one nearest-sampled texture, and alpha testing or blending.
+///     Ported from Xbox360MemoryCarver's NifScanlineRasterizer.
 /// </summary>
 internal static class SoftwareRasterizer
 {
@@ -66,6 +67,9 @@ internal static class SoftwareRasterizer
         }
         var unlit = submesh?.IsUnlit == true;
         var useLinearBaseColor = unlit || submesh?.TextureData is not null;
+        var isBlended = submesh?.IsBlended == true && !mirrored.HasValue;
+        // A blended layer often lies exactly on a solid one that has the same corners in another order.
+        var layerTolerance = isBlended ? 1e-5f * (MathF.Abs(tri.Z0) + MathF.Abs(tri.Z1) + MathF.Abs(tri.Z2)) : 0f;
 
         for (var py = minPy; py <= maxPy; py++)
         {
@@ -90,7 +94,7 @@ internal static class SoftwareRasterizer
                 var z = tri.Z0 * w0 + tri.Z1 * w1 + tri.Z2 * w2;
                 var idx = py * width + px;
                 // GX ZMODE 0x17 accepts equal depth on the qualified Wii material.
-                if (mirrored.HasValue ? z < depthBuffer[idx] : z <= depthBuffer[idx])
+                if (mirrored.HasValue || isBlended ? z + layerTolerance < depthBuffer[idx] : z <= depthBuffer[idx])
                 {
                     continue;
                 }
@@ -156,9 +160,8 @@ internal static class SoftwareRasterizer
                     var u = tri.U0 * w0 + tri.U1 * w1 + tri.U2 * w2;
                     var v = tri.V0 * w0 + tri.V1 * w1 + tri.V2 * w2;
 
-                    // REPEAT wrap
-                    u = u - MathF.Floor(u);
-                    v = v - MathF.Floor(v);
+                    u = Wrap(u, submesh.WrapU);
+                    v = Wrap(v, submesh.WrapV);
 
                     // Nearest-neighbor sample
                     var tx = Math.Clamp((int)(u * submesh.TextureWidth), 0, submesh.TextureWidth - 1);
@@ -187,6 +190,16 @@ internal static class SoftwareRasterizer
                 {
                     depthBuffer[idx] = prevDepth; // restore depth
                     continue;
+                }
+
+                if (isBlended)
+                {
+                    // What lies behind shows through, and further layers may follow at this depth.
+                    depthBuffer[idx] = prevDepth;
+                    if (effectiveAlpha <= 0f)
+                    {
+                        continue;
+                    }
                 }
 
                 // Base color: texture * vertex color * base color factor * shade
@@ -233,12 +246,40 @@ internal static class SoftwareRasterizer
                 }
 
                 var pIdx = idx * 4;
+                if (isBlended)
+                {
+                    Mix(pixels.AsSpan(pIdx, 4), fr, fg, fb, Math.Min(effectiveAlpha, 1f));
+                    continue;
+                }
+
                 pixels[pIdx + 0] = (byte)Math.Clamp((int)fr, 0, 255);
                 pixels[pIdx + 1] = (byte)Math.Clamp((int)fg, 0, 255);
                 pixels[pIdx + 2] = (byte)Math.Clamp((int)fb, 0, 255);
                 pixels[pIdx + 3] = 255;
             }
         }
+    }
+
+    /// <summary>Takes a texture coordinate into the texture, the way its material says.</summary>
+    private static float Wrap(float coordinate, TextureWrapMode mode)
+    {
+        return mode switch
+        {
+            TextureWrapMode.CLAMP_TO_EDGE => Math.Clamp(coordinate, 0f, 1f),
+            TextureWrapMode.MIRRORED_REPEAT => 1f - MathF.Abs(1f - (coordinate - 2f * MathF.Floor(coordinate / 2f))),
+            _ => coordinate - MathF.Floor(coordinate)
+        };
+    }
+
+    /// <summary>Lays a color over a pixel whose background may still be empty.</summary>
+    private static void Mix(Span<byte> pixel, float red, float green, float blue, float alpha)
+    {
+        var below = pixel[3] / 255f * (1f - alpha);
+        var total = alpha + below;
+        pixel[0] = (byte)Math.Clamp((int)((red * alpha + pixel[0] * below) / total), 0, 255);
+        pixel[1] = (byte)Math.Clamp((int)((green * alpha + pixel[1] * below) / total), 0, 255);
+        pixel[2] = (byte)Math.Clamp((int)((blue * alpha + pixel[2] * below) / total), 0, 255);
+        pixel[3] = (byte)Math.Clamp((int)MathF.Round(total * 255f), 0, 255);
     }
 
     private static float SrgbByteToLinear(float value)

@@ -1,6 +1,7 @@
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Rendering;
+using SharpGLTF.Schema2;
 using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Tests.Core.Rendering;
@@ -157,6 +158,61 @@ public sealed class SoftwareRasterizerTests
 
         Assert.Equal([expectedRed, expectedGreen, expectedBlue, (byte)255], pixels);
     }
+
+    /// <summary>A logo on a shirt lies at the depth of the cloth. It is drawn once, and the cloth shows through and around it.</summary>
+    [Theory]
+    [InlineData(0.25f, TextureWrapMode.CLAMP_TO_EDGE, 127, 127)]
+    [InlineData(1.25f, TextureWrapMode.CLAMP_TO_EDGE, 0, 255)]
+    [InlineData(1.25f, TextureWrapMode.REPEAT, 127, 127)]
+    [InlineData(1.75f, TextureWrapMode.MIRRORED_REPEAT, 127, 127)]
+    [InlineData(1.25f, TextureWrapMode.MIRRORED_REPEAT, 0, 255)]
+    public void ABlendedLayerIsMixedWithTheSolidSurfaceAtItsDepth(float u, TextureWrapMode wrap, byte red, byte green)
+    {
+        var cloth = new RenderSubmesh { Positions = [], Triangles = [], BaseColorR = 0f, BaseColorB = 0f };
+        // The left half is red and half transparent. The right half is empty.
+        var logo = new RenderSubmesh
+        {
+            Positions = [],
+            Triangles = [],
+            TextureData = [255, 0, 0, 128, 0, 0, 0, 0],
+            TextureWidth = 2,
+            TextureHeight = 1,
+            AlphaMode = 2,
+            IsUnlit = true,
+            WrapU = wrap
+        };
+        var triangles = new List<RenderTriangle> { Triangle(1, u, false), Triangle(0, 0f, true) };
+        var pixels = new byte[4];
+        var depth = new[] { float.NegativeInfinity };
+
+        foreach (var triangle in RenderOrder.Of(triangles, [cloth, logo]))
+        {
+            SoftwareRasterizer.RasterizeTriangle(pixels, depth, 1, 1, triangle, [cloth, logo]);
+        }
+
+        Assert.InRange(pixels[0], red == 0 ? 0 : red - 1, red + 1);
+        Assert.InRange(pixels[1], green - 1, green == 255 ? 255 : green + 1);
+        Assert.Equal((0, 255), (pixels[2], pixels[3]));
+        Assert.Equal(1f, depth[0]);
+    }
+
+    private static RenderTriangle Triangle(int submesh, float u, bool hasVertexColors) => new()
+    {
+        Sy1 = 2f,
+        Sx2 = 2f,
+        Z0 = 1f,
+        Z1 = 1f,
+        Z2 = 1f,
+        U0 = u,
+        U1 = u,
+        U2 = u,
+        R0 = 1f, G0 = 1f, B0 = 1f, A0 = 1f,
+        R1 = 1f, G1 = 1f, B1 = 1f, A1 = 1f,
+        R2 = 1f, G2 = 1f, B2 = 1f, A2 = 1f,
+        HasVertexColors = hasVertexColors,
+        FlatShade = 1f,
+        SubmeshIndex = submesh
+    };
 
     private static void AssertZeroAlphaFragmentIsDiscarded(
         float baseColorAlpha,

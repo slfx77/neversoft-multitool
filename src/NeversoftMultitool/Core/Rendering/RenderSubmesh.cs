@@ -1,3 +1,5 @@
+using SharpGLTF.Schema2;
+
 namespace NeversoftMultitool.Core.Rendering;
 
 /// <summary>
@@ -47,10 +49,18 @@ internal sealed class RenderSubmesh
     public float BaseColorB { get; init; } = 1f;
     public float BaseColorA { get; init; } = 1f;
 
-    /// <summary>0 = OPAQUE, 1 = MASK.</summary>
+    /// <summary>0 = OPAQUE, 1 = MASK, 2 = BLEND.</summary>
     public int AlphaMode { get; init; }
 
+    public bool IsBlended => AlphaMode == 2;
+
     public float AlphaCutoff { get; init; } = 0.5f;
+
+    /// <summary>How the texture goes on to the left and right of its edges.</summary>
+    public TextureWrapMode WrapU { get; init; } = TextureWrapMode.REPEAT;
+
+    /// <summary>How the texture goes on above and below its edges.</summary>
+    public TextureWrapMode WrapV { get; init; } = TextureWrapMode.REPEAT;
 
     /// <summary>
     ///     Name of the glTF node that placed this primitive, when it has one.

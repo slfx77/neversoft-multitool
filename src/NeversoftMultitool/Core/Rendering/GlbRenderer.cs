@@ -208,7 +208,7 @@ public static class GlbRenderer
         // Rasterize all triangles
         var submeshes = scene.Submeshes;
         var indirect = WiiGxIndirectFrame.Create(scene, OrthographicForward(azimuthDeg, elevationDeg));
-        foreach (var tri in SubmissionOrder(triangles, scene))
+        foreach (var tri in RenderOrder.Of(triangles, submeshes))
         {
             SoftwareRasterizer.RasterizeTriangle(ssPixels, depthBuffer, ssWidth, ssHeight, tri, submeshes, SsaaFactor, indirect);
         }
@@ -246,25 +246,13 @@ public static class GlbRenderer
 
         var submeshes = scene.Submeshes;
         var indirect = WiiGxIndirectFrame.Create(scene, pose.GetBasis().Forward);
-        foreach (var tri in SubmissionOrder(projected, scene))
+        foreach (var tri in RenderOrder.Of(projected, submeshes))
         {
             SoftwareRasterizer.RasterizeTriangle(ssPixels, depthBuffer, ssWidth, ssHeight, tri, submeshes, SsaaFactor, indirect);
         }
 
         var pixels = SoftwareRasterizer.Downsample(ssPixels, ssWidth, ssHeight, SsaaFactor);
         return PixelsToImage(pixels, pose.Width, pose.Height);
-    }
-
-    private static IEnumerable<RenderTriangle> SubmissionOrder(List<RenderTriangle> triangles, RenderScene scene)
-    {
-        if (!scene.Submeshes.Exists(static mesh => mesh.WiiFourLayer is not null))
-        {
-            return triangles;
-        }
-        // These Wii materials have priority 1000. Preserve their relative order and draw them over
-        // opaque geometry. The original priorities of other transparent GLB draws may be unavailable.
-        return triangles.Where(static tri => tri.WiiFourLayerUvs is null)
-            .Concat(triangles.Where(static tri => tri.WiiFourLayerUvs is not null));
     }
 
     /// <summary>Near-plane distance for a scene, scaled to the model like the viewer does.</summary>

@@ -298,6 +298,7 @@ internal static class GlbModelLoader
         byte[]? textureData = null;
         var textureWidth = 0;
         var textureHeight = 0;
+        TextureSampler? sampler = null;
 
         if (material != null)
         {
@@ -305,7 +306,7 @@ internal static class GlbModelLoader
             alphaMode = material.Alpha switch
             {
                 AlphaMode.MASK => 1,
-                AlphaMode.BLEND => 1, // treat BLEND as MASK for now
+                AlphaMode.BLEND => 2,
                 _ => 0
             };
             alphaCutoff = material.AlphaCutoff;
@@ -320,6 +321,7 @@ internal static class GlbModelLoader
                 baseColorB = factor.Z;
                 baseColorA = factor.W;
 
+                sampler = pbr.Value.TextureSampler;
                 if (DecodeTexture(pbr.Value.Texture) is { } image)
                 {
                     textureWidth = image.Width;
@@ -344,6 +346,8 @@ internal static class GlbModelLoader
             TextureData = textureData,
             TextureWidth = textureWidth,
             TextureHeight = textureHeight,
+            WrapU = sampler?.WrapS ?? TextureWrapMode.REPEAT,
+            WrapV = sampler?.WrapT ?? TextureWrapMode.REPEAT,
             BaseColorR = baseColorR,
             BaseColorG = baseColorG,
             BaseColorB = baseColorB,
