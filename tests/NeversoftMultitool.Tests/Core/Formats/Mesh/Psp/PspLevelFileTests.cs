@@ -8,6 +8,8 @@ using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Texture.XbxScene;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 using ParsedXbxScene = NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psp;
@@ -270,8 +272,11 @@ public sealed class PspLevelFileTests(TestPaths paths)
         Assert.NotNull(first.Rgba);
         Assert.Equal("141FBE4D4849CD3E42B3C6754DB771877C1483219A9C4D04AFEA725A9DACC9D5",
             Convert.ToHexString(SHA256.HashData(first.Rgba!)));
-        Assert.Equal("31964009B545C7E9B2C4CC5B501E8BDB317AFB0E1E84C69F4B4217110EBFB8E7",
-            Convert.ToHexString(SHA256.HashData(parsed.ResolveTexture(first.Checksum)!)));
+        // The PNG is compared by its pixels, because its bytes change with the writer's compression.
+        using var png = Image.Load<Rgba32>(parsed.ResolveTexture(first.Checksum)!);
+        var pixels = new byte[first.Rgba!.Length];
+        png.CopyPixelDataTo(pixels);
+        Assert.Equal(first.Rgba, pixels);
 
         var sibling = XbxTexFile.Parse(xboxPath);
         Assert.True(sibling.Success, sibling.ErrorMessage);

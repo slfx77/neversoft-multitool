@@ -10,7 +10,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 public sealed class P8Ps3ParkImportTests(TestPaths paths)
 {
-    private static readonly string[] CutoutMaterialNames = ["mat_E2962A3B", "mat_F8EF7FE6"];
+    private static readonly string[] CutoutMaterialNames = ["mat_861D5712", "mat_E2962A3B", "mat_F8EF7FE6"];
 
     [CorpusFact]
     public void TrainingUsesOriginalStartupVisibilityAndRetainsItsDiffuseInputs()
@@ -138,12 +138,18 @@ public sealed class P8Ps3ParkImportTests(TestPaths paths)
             cutoutIndices.Select(index => document.Materials[index].Name).Order(StringComparer.Ordinal));
         Assert.All(cutoutIndices, index =>
         {
-            var cutoff = document.Materials[index].Name == "mat_E2962A3B" ? 10f / 255f : 45f / 255f;
+            var cutoff = document.Materials[index].Name switch
+            {
+                "mat_861D5712" => 15f / 255f, // a painted decal
+                "mat_E2962A3B" => 10f / 255f,
+                _ => 45f / 255f
+            };
             Assert.Equal(cutoff, document.Materials[index].AlphaCutoff);
-            Assert.Equal(cutoff, preview.Materials[index].AlphaCutoff);
+            // The preview accepts equality where the game's test does not, so it takes the next value up.
+            Assert.Equal(MathF.BitIncrement(cutoff), preview.Materials[index].AlphaCutoff);
             Assert.Equal(SceneMaskEdge.Exact, preview.Materials[index].MaskEdge);
         });
-        Assert.Equal(16, preview.Meshes.SelectMany(mesh => mesh.Primitives)
+        Assert.Equal(18, preview.Meshes.SelectMany(mesh => mesh.Primitives)
             .Count(primitive => primitive.MaterialIndex is { } index && cutoutIndices.Contains(index)));
         AssertPass0ColorExports(document, native);
 

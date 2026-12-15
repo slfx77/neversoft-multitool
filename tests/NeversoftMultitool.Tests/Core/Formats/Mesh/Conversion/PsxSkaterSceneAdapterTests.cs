@@ -152,7 +152,8 @@ public sealed class PsxSkaterSceneAdapterTests(TestPaths paths)
         var action = Assert.Single(Parse(new IsolatedBank(menu)).Animations);
         Assert.Equal(PsxSkaterSelectPose.ClipName, action.Name);
         Assert.Equal(28f / 30f, action.Channels.Max(channel => channel.Times[^1]));
-        Assert.Equal(29f / 30f, action.DurationSeconds);
+        // A bank with no executable in reach is not known to be a PlayStation file, so its clip stays interpolated.
+        Assert.Null(action.DurationSeconds);
 
         var original = new FileSystemAssetSource(path);
         Assert.Empty(Parse(original, []).Animations);

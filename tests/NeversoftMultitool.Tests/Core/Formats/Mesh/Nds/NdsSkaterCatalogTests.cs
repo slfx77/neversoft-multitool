@@ -81,7 +81,7 @@ public sealed class NdsSkaterCatalogTests(TestPaths paths)
     [CorpusTheory]
     [InlineData("Tony Hawk's Downhill Jam (2006-10-24, DS - Final)", "Tony Hawk's Downhill Jam (USA).nds")]
     [InlineData("Tony Hawk's Proving Ground (2007-10-15, DS - Final)", "Tony Hawk's Proving Ground (USA).nds")]
-    public async Task OtherCartridgesDoNotAcquireSk8landPlayers(string build, string rom)
+    public async Task OtherCartridgesResolveTheirOwnPlayersAndNoneOfSk8lands(string build, string rom)
     {
         var path = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(path is null, $"{build} cartridge unavailable");
@@ -89,7 +89,9 @@ public sealed class NdsSkaterCatalogTests(TestPaths paths)
         await using var session = new BrowserSession();
         await session.ReplaceAsync(new ExploreArchiveSource(path), token);
         await using var owner = new ExploreSourceLifetime(Assert.IsType<BrowserSnapshot>(session.Current));
-        Assert.Empty(NdsSkaterCatalog.ReadCartridge(Assert.IsType<ArchiveAssetBackend>(owner.BorrowArchive()),
-            owner, token));
+        var entries = NdsSkaterCatalog.ReadCartridge(Assert.IsType<ArchiveAssetBackend>(owner.BorrowArchive()),
+            owner, token);
+        Assert.NotEmpty(entries);
+        Assert.All(entries, entry => Assert.DoesNotContain("a4754788", entry.Source.EntryName, StringComparison.OrdinalIgnoreCase));
     }
 }

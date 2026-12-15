@@ -21,19 +21,20 @@ public sealed class VideoCorpusRecognitionTests(TestPaths paths, ITestOutputHelp
 {
     private const string Thps4DemoHost = "Kelly Slater's Pro Surfer (2002-8-8, PS2 - Final)";
     private const string Thps4DemoBuild = "Tony Hawk's Pro Skater 4 (2002-8-8, PS2 - Demo)";
-    private const int ExpectedCandidateCount = 3_994;
-    private const int ExpectedAcceptedCount = 3_970;
+    private const int ExpectedCandidateCount = 4_020;
+    private const int ExpectedAcceptedCount = 3_996;
 
     // Keeping the detailed manifest beside the gate makes a change show exactly which
     // build, family, or rejection reason moved. A build appears here only when it holds
     // video candidates.
     private const string ExpectedManifest =
         """
-        scope|candidates=3994
-        accepted|Bik/BinkFourCc=1688|BikXen/BinkFourCc=1062|Pmf/PsmfExactSizeIdentity=334|Pss/MpegProgramStreamPackHeader=148|Sfd/MpegProgramStreamPackHeader=63|Smo/Thps4PcSmoProfile=47|Str/StrCompleteFrameProbe=331|Tgr/BinkFourCc=27|Vid1/Vid1Parser=270|total=3970
+        scope|candidates=4020
+        accepted|Bik/BinkFourCc=1688|BikXen/BinkFourCc=1062|Pmf/PsmfExactSizeIdentity=334|Pss/MpegProgramStreamPackHeader=174|Sfd/MpegProgramStreamPackHeader=63|Smo/Thps4PcSmoProfile=47|Str/StrCompleteFrameProbe=331|Tgr/BinkFourCc=27|Vid1/Vid1Parser=270|total=3996
         rejected|Bik/InvalidBinkFourCc=1|Str/DreamcastAfsArchive=1|Str/NonVideoOrUnrecognizedStr=3|total=5
         excluded|Ppv/ForeignDemoDiscWtcPpv=14|Vlc/ForeignDemoDiscVlc=5|total=19
         build|Apocalypse (1998-10-13, PSX - Final)|A:Str=33
+        build|Disney's Extreme Skate Adventure (2003-6-30, PS2 - Final)|A:Pss=26
         build|Spider-Man (1999-12-15, PSX - Prototype)|A:Str=7
         build|Spider-Man (2000-2-4, PSX - Prototype)|A:Str=6|R:Str=1|X:Ppv=14,Vlc=5
         build|Spider-Man (2000-4-29, PSX - Prototype)|A:Str=12
