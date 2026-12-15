@@ -101,13 +101,13 @@ internal static class Ps2ObjectMdlParser
 
     internal static void WalkNodeTree(byte[] data, int baseOffset, int rootNodeOffset, List<Ps2GeomLeaf> leaves)
     {
-        var stack = new Stack<int>();
+        var stack = new Stack<(int Offset, uint SceneObject)>();
         var visited = new HashSet<int>();
-        stack.Push(rootNodeOffset);
+        stack.Push((rootNodeOffset, 0));
 
         while (stack.Count > 0)
         {
-            var nodeOffset = stack.Pop();
+            var (nodeOffset, owner) = stack.Pop();
             if (nodeOffset == -1 || !visited.Add(nodeOffset))
             {
                 continue;
@@ -135,6 +135,7 @@ internal static class Ps2ObjectMdlParser
             var textureChecksum = BinaryPrimitives.ReadUInt32LittleEndian(span[0x44..]);
             var nextLod = BinaryPrimitives.ReadInt32LittleEndian(span[0x4C..]);
             var isLeaf = (flags & Ps2GeomFile.NodeFlagLeaf) != 0;
+            var sceneObject = (flags & Ps2GeomFile.NodeFlagObject) != 0 ? checksum : owner;
 
             if (isLeaf && u1 != -1)
             {
@@ -152,6 +153,7 @@ internal static class Ps2ObjectMdlParser
                         leaves.Add(new Ps2GeomLeaf
                         {
                             Checksum = checksum,
+                            SceneObject = sceneObject,
                             TextureChecksum = textureChecksum,
                             GroupChecksum = groupChecksum,
                             Colour = colour,
@@ -176,17 +178,17 @@ internal static class Ps2ObjectMdlParser
 
             if (nextLod != -1)
             {
-                stack.Push(nextLod);
+                stack.Push((nextLod, owner));
             }
 
             if (sibling != -1)
             {
-                stack.Push(sibling);
+                stack.Push((sibling, owner));
             }
 
             if (!isLeaf && u1 != -1)
             {
-                stack.Push(u1);
+                stack.Push((u1, sceneObject));
             }
         }
     }

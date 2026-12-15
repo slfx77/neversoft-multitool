@@ -21,6 +21,9 @@ public sealed class Ps2GeomLeaf
     internal uint? SectorChecksum => LevelNode?.SectorColour?.Sector;
     internal uint ActivationChecksum => LevelNode.HasValue ? SectorChecksum.GetValueOrDefault() : Checksum;
 
+    /// <summary>The checksum of the object a <c>.geom.ps2</c> leaf belongs to. Zero when it belongs to none.</summary>
+    internal uint SceneObject { get; init; }
+
     /// <summary>Independent VIF strip starts when a compatibility leaf combines multiple batches.</summary>
     internal int[] SourceBatchStarts { get; init; } = [];
     public uint Checksum { get; init; }
@@ -138,4 +141,48 @@ public sealed class Ps2GeomLeaf
     ///     .blend and an axis-rotated fallback quad in .glb.
     /// </summary>
     public Ps2BillboardDescriptor? BillboardDescriptor { get; init; }
+
+    /// <summary>The same mesh with other triangles.</summary>
+    /// <param name="vertices">The new vertices.</param>
+    /// <param name="batchStarts">Where the strips in them start.</param>
+    internal Ps2GeomLeaf WithGeometry(Ps2Vertex[] vertices, int[] batchStarts)
+    {
+        var lowest = new Vector3(float.PositiveInfinity);
+        var highest = new Vector3(float.NegativeInfinity);
+        foreach (var vertex in vertices)
+        {
+            lowest = Vector3.Min(lowest, vertex.Position);
+            highest = Vector3.Max(highest, vertex.Position);
+        }
+
+        return new Ps2GeomLeaf
+        {
+            SourceGsContext = SourceGsContext,
+            LevelNode = LevelNode,
+            Reflection = Reflection,
+            UvMotion = UvMotion,
+            SceneObject = SceneObject,
+            SourceBatchStarts = batchStarts,
+            Checksum = Checksum,
+            TextureChecksum = TextureChecksum,
+            GroupChecksum = GroupChecksum,
+            Colour = Colour,
+            Flags = Flags,
+            BoundingSphere = new Vector4((lowest + highest) / 2, (highest - lowest).Length() / 2),
+            Vertices = vertices,
+            DmaTex0 = DmaTex0,
+            DmaTex1 = DmaTex1,
+            DmaMipTbp1 = DmaMipTbp1,
+            DmaMipTbp2 = DmaMipTbp2,
+            DmaClamp1 = DmaClamp1,
+            DmaAlpha1 = DmaAlpha1,
+            DmaTest1 = DmaTest1,
+            DmaFrame1 = DmaFrame1,
+            DmaTexa = DmaTexa,
+            IsLocalSpace = IsLocalSpace,
+            IsLodPlane = IsLodPlane,
+            IsBillboard = IsBillboard,
+            BillboardDescriptor = BillboardDescriptor
+        };
+    }
 }

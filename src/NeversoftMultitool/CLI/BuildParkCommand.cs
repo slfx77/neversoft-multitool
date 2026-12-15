@@ -6,7 +6,7 @@ using NeversoftMultitool.Core.Formats.GameData;
 
 namespace NeversoftMultitool.CLI;
 
-/// <summary>Builds PlayStation park-editor parks into model files the way the retail editor builds them to be played.</summary>
+/// <summary>Builds park-editor parks into model files the way the retail editors build them to be played.</summary>
 public static class BuildParkCommand
 {
     public static Command Create()
@@ -34,6 +34,12 @@ public static class BuildParkCommand
             {
                 await error.WriteLineAsync(CliHelp.Format("CLI.BuildPark.InvalidOutput", target)).ConfigureAwait(false);
                 return 1;
+            }
+
+            if (await ThugParkBuildCommand.TryRunAsync(source, target, parsed.GetValue(park), parsed.InvocationConfiguration, token)
+                    .ConfigureAwait(false) is { } exit)
+            {
+                return exit;
             }
 
             ThpsParkKit kit;

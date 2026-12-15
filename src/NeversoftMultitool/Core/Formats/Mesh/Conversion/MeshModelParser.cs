@@ -1798,7 +1798,7 @@ public sealed class MeshModelParser : IModelParser
     ///     Precompiled skins also use the resolver and may opt into a unique indexed-layout
     ///     match when only the CLUT address was relocated; ordinary GEOM callers cannot.
     /// </summary>
-    private static Ps2Tex0ChecksumResolver? BuildPs2GeomTex0Resolver(
+    internal static Ps2Tex0ChecksumResolver? BuildPs2GeomTex0Resolver(
         byte[]? companionTexData, bool allowRelocatedSkinClut = false)
     {
         if (companionTexData == null)
@@ -1889,7 +1889,7 @@ public sealed class MeshModelParser : IModelParser
         return document;
     }
 
-    private static int AppendPs2GeomMaterials(
+    internal static int AppendPs2GeomMaterials(
         ModelDocument document,
         Ps2GeomScene scene,
         Ps2Tex0ChecksumResolver? tex0Resolver,

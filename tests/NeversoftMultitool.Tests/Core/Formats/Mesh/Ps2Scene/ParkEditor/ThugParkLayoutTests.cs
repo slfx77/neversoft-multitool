@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: 0BSD
+
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.ParkEditor;
+using NeversoftMultitool.Core.Formats.Saves;
+
+namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Ps2Scene.ParkEditor;
+
+/// <summary>The ready-made parks on the discs of Underground and Underground 2, built from their editors.</summary>
+public sealed class ThugParkLayoutTests(TestPaths paths)
+{
+    private const string Underground = "Tony Hawk's Underground (2003-10-2, PS2 - Final)";
+    private const string Underground2 = "Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)";
+
+    /// <summary>
+    ///     Every piece of every park is in its editor, and the floor stands exactly as high as the map says. Counts alone
+    ///     would not show a floor one step too low. In Underground a piece can fill a cell, which then has no floor.
+    /// </summary>
+    [Theory]
+    [InlineData(Underground, "SKATE5", 9, 1451, 11705, 508, 128, 50)]
+    [InlineData(Underground2, "DATAP", 25, 4380, 18492, 1320, 251, 0)]
+    public void EveryParkStandsOnItsOwnFloor(string build, string folder, int parks, int pieces, int floor, int fences,
+        int hidden, int filled)
+    {
+        var (kit, data) = Load(build, folder);
+        var boxes = Ps2GeomObjectBoxes.Read(File.ReadAllBytes(
+            FileSystemAssetSource.FindRelativeFile(data, "levels/sk5ed/sk5ed.geom.ps2")!));
+
+        var layouts = kit.Parks.Select(entry => TryRead(kit, entry.Path)).OfType<ThugPark>()
+            .Select(park => (park.Map, Layout: kit.Lay(park))).ToArray();
+
+        var bare = 0;
+        foreach (var (map, layout) in layouts)
+        {
+            Assert.Equal(0, layout.Unresolved);
+            var tops = TopsByCell(map, layout, boxes);
+            for (var x = map.X; x < map.X + map.Width; x++)
+            {
+                for (var z = map.Z; z < map.Z + map.Length; z++)
+                {
+                    if (!tops.TryGetValue((x, z), out var top))
+                    {
+                        bare++;
+                        continue;
+                    }
+
+                    Assert.Equal(map.FloorHeight(x, z) * ThugParkPieces.StepHeight, MathF.Round(top));
+                }
+            }
+        }
+
+        Assert.Equal((parks, pieces, floor, fences, hidden, filled), (layouts.Length, Count(ThugParkPartKind.Piece),
+            Count(ThugParkPartKind.Floor), Count(ThugParkPartKind.Fence), layouts.Sum(entry => entry.Layout.HiddenInPlay), bare));
+        return;
+
+        int Count(ThugParkPartKind kind) => layouts.Sum(entry => entry.Layout.Count(kind));
+    }
+
+    /// <summary>One whole park of each game: its rails, its posts, and the triangles of park, sky and surroundings.</summary>
+    [Theory]
+    [InlineData(Underground, "SKATE5", 1, 34, 50, 26548, 68, 4159)]
+    [InlineData(Underground2, "DATAP", 1, 12, 15, 12042, 44, 1532)]
+    public void AParkIsBuiltWithItsRailsSkyAndSurroundings(string build, string folder, int number, int rails, int posts,
+        int park, int sky, int surroundings)
+    {
+        var (kit, _) = Load(build, folder);
+
+        var model = kit.Compose(kit.Read(kit.Parks.First(entry => entry.Number == number).Path), "park",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal((rails, posts, park, sky, surroundings),
+            (model.Rails, model.Posts, Triangles("level__"), Triangles("sky__"), Triangles("shell__")));
+        Assert.All(model.Document.Materials, material => Assert.InRange(material.TextureIndex ?? 0, 0, model.Document.Textures.Count - 1));
+        return;
+
+        int Triangles(string prefix) => model.Document.Meshes
+            .Where(mesh => mesh.Name.StartsWith(prefix, StringComparison.Ordinal))
+            .Sum(mesh => mesh.Primitives.Sum(primitive => primitive.Indices.Length / 3));
+    }
+
+    private (ThugParkKit Kit, string Data) Load(string build, string folder)
+    {
+        var data = Path.Combine(paths.SampleBuildsDir ?? "", paths.ResolveBuildName(build), folder);
+        Assert.SkipUnless(Directory.Exists(data), $"{build} is unavailable.");
+        var kit = ThugParkKit.TryLoad(data, TestContext.Current.CancellationToken);
+        Assert.NotNull(kit);
+        return (kit, data);
+    }
+
+    private static ThugPark? TryRead(ThugParkKit kit, string path)
+    {
+        try
+        {
+            return kit.Read(path);
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    private static Dictionary<(int X, int Z), float> TopsByCell(ThugParkMap map, ThugParkLayout layout,
+        IReadOnlyDictionary<uint, Ps2GeomObjectBox> boxes)
+    {
+        var tops = new Dictionary<(int, int), float>();
+        foreach (var part in layout.Parts.Where(part => part.Kind == ThugParkPartKind.Floor))
+        {
+            var cell = (Cell(part.Position.X), Cell(part.Position.Z));
+            var box = boxes[part.SceneObject];
+            var top = part.Position.Y + box.Centre.Y + box.HalfExtents.Y;
+            tops[cell] = Math.Max(tops.GetValueOrDefault(cell, float.MinValue), top);
+        }
+
+        return tops;
+
+        int Cell(float place) => (int)MathF.Floor(place / ThugParkPieces.CellSize) + map.FloorSide / 2;
+    }
+}

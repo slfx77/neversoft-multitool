@@ -15,6 +15,9 @@ public static class Ps2GeomFile
 {
     internal const uint NodeFlagLeaf = 1 << 1;
 
+    /// <summary>The node is the root of an object, and its checksum is the object's name.</summary>
+    internal const uint NodeFlagObject = 1 << 2;
+
     public static Ps2GeomScene Parse(string filePath)
     {
         return Parse(File.ReadAllBytes(filePath));

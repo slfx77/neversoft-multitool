@@ -165,6 +165,26 @@ internal sealed class Thps3ProQb
             }
         }
 
+        /// <summary>The values in a structure that have no name and are not names themselves, such as a list on its own.</summary>
+        internal IEnumerable<Value> Unnamed()
+        {
+            if (Kind != QbTokenType.StartStruct) throw Source.Bad("Expected a structure.");
+            var end = Source._ends[Index];
+            for (var i = Index + 1; i < end;)
+            {
+                var value = new Value(Source, i);
+                i = value.Next;
+                if (value.Kind != QbTokenType.Name)
+                {
+                    yield return value;
+                }
+                else if (i < end && Source._tokens[i].Type == QbTokenType.Equals)
+                {
+                    i = new Value(Source, i + 1).Next;
+                }
+            }
+        }
+
         internal IEnumerable<(Value Key, Value? Data)> Fields()
         {
             if (Kind != QbTokenType.StartStruct) throw Source.Bad("Expected a structure.");
