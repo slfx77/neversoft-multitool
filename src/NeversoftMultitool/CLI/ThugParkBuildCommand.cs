@@ -7,7 +7,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.ParkEditor;
 
 namespace NeversoftMultitool.CLI;
 
-/// <summary>Builds parks from Underground's and Underground 2's editors into levels, as glTF files.</summary>
+/// <summary>Builds parks from the PS2 editors of Underground, Underground 2 and American Wasteland into levels, as glTF files.</summary>
 internal static class ThugParkBuildCommand
 {
     /// <summary>Builds parks when the folder holds one of these games.</summary>
@@ -16,7 +16,7 @@ internal static class ThugParkBuildCommand
     /// <param name="wanted">A shipped park's number, the path of a park file or a save, or null for every shipped park.</param>
     /// <param name="invocation">Where the results are written.</param>
     /// <param name="token">Cancels the work.</param>
-    /// <returns>The exit code, or null when the folder holds neither game.</returns>
+    /// <returns>The exit code, or null when the folder holds none of these games.</returns>
     internal static async Task<int?> TryRunAsync(string source, string target, string? wanted, InvocationConfiguration invocation,
         CancellationToken token)
     {

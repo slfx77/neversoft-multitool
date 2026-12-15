@@ -32,9 +32,9 @@ public readonly struct Ps2Vertex(
     public byte R { get; } = r;
     public byte G { get; } = g;
     public byte B { get; } = b;
-    public byte A { get; } = a;
-    public float U { get; } = u;
-    public float V { get; } = v;
+    public byte A { get; init; } = a;
+    public float U { get; init; } = u;
+    public float V { get; init; } = v;
     public bool HasNormal { get; } = hasNormal;
     public bool HasColor { get; } = hasColor;
     public bool HasUV { get; } = hasUV;

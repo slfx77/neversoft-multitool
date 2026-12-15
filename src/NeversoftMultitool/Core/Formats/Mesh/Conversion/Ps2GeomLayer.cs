@@ -20,6 +20,12 @@ internal sealed record Ps2GeomLayer(Ps2GeomScene Scene, MeshChecksumTextureResol
                 : null);
     }
 
+    /// <summary>Reads a scene and its textures as American Wasteland stores them in a package.</summary>
+    /// <param name="scene">The scene.</param>
+    /// <param name="textures">Its textures.</param>
+    internal static Ps2GeomLayer ReadPackaged(byte[] scene, byte[] textures) => new(Ps2GeomFile.ParsePakMdl(scene),
+        MeshCompanionResolver.BuildPs2TextureProvider(textures, true), MeshModelParser.BuildPs2GeomTex0Resolver(textures));
+
     /// <summary>Adds the scene to a level.</summary>
     /// <param name="document">The level.</param>
     /// <param name="prefix">Keeps the names of this scene's meshes, materials and textures apart from the others'.</param>

@@ -40,11 +40,14 @@ internal static class Ps2SceneGeometryWriter
             nativeMaterials.TryAdd(material.Checksum, material);
         }
 
+        var layers = scene.MeshGroups.SelectMany(group => group.Meshes).Where(mesh => mesh.Pass > 0)
+            .Select(mesh => mesh.MaterialChecksum).ToHashSet();
         for (var i = 0; i < scene.Materials.Count && firstMaterial + i < document.Materials.Count; i++)
         {
             token.ThrowIfCancellationRequested();
             materialMap[scene.Materials[i].Checksum] = firstMaterial + i;
-            Ps2MaterialWriter.ApplyPs2Material(document, document.Materials[firstMaterial + i], scene.Materials[i], textureProvider);
+            Ps2MaterialWriter.ApplyPs2Material(document, document.Materials[firstMaterial + i], scene.Materials[i], textureProvider,
+                layers.Contains(scene.Materials[i].Checksum));
         }
 
         // THPS4 (mesh version 4) strips carry no reliable winding: the ADC
@@ -183,6 +186,7 @@ internal static class Ps2SceneGeometryWriter
         }
 
         var prefix = namePrefix ?? string.Empty;
+        var layers = new Ps2GeomMaskedLayers(scene.Leaves, textureProvider, tex0Resolver);
         for (var leafIndex = 0; leafIndex < scene.Leaves.Count; leafIndex++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -196,12 +200,16 @@ internal static class Ps2SceneGeometryWriter
                 ? materialStartIndex + leafIndex
                 : ModelDocumentGeometryAdapter.AddMaterial(document,
                     new RenderMaterial { Name = $"{prefix}leaf_{leafIndex:D5}" });
-            Ps2MaterialWriter.ApplyPs2GeomMaterial(document, document.Materials[materialIndex], leaf, textureProvider,
-                tex0Resolver, textureNamePrefix: textureNamePrefix);
+            var masked = layers.Find(leaf);
+            leaf = masked?.Surface ?? leaf;
+            Ps2MaterialWriter.ApplyPs2GeomMaterial(document, document.Materials[materialIndex], leaf,
+                masked is { Picture: var picture } ? _ => picture : textureProvider, tex0Resolver,
+                textureChecksumOverride: masked?.Checksum, alphaModeOverride: masked is null ? null : "BLEND",
+                textureNamePrefix: textureNamePrefix);
 
             var mesh = new ModelMesh { Name = $"{prefix}leaf_{leafIndex:D5}" };
             var alphaMode = Ps2GeomRenderSemantics.ClassifyWorldzoneAlphaMode(leaf);
-            var preserveVertexAlpha = ShouldPreservePs2GeomVertexAlpha(leaf, alphaMode);
+            var preserveVertexAlpha = masked is not null || ShouldPreservePs2GeomVertexAlpha(leaf, alphaMode);
             var primitive = AddPs2StripPrimitive(
                 mesh,
                 "strip",

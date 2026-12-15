@@ -17,6 +17,7 @@ public sealed class Ps2WorldzoneDebugDumpTests(TestPaths paths)
         "entry_out_of_bounds",
         "not_pak_mdl",
         "qb_resolved_empty",
+        "object_without_placement",
         "too_few_vertices",
         "time_of_day_night_overlay",
         "geometric_quarantine",

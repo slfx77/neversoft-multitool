@@ -124,8 +124,8 @@ internal static class Ps2WorldzoneGeometryWriter
                 .Where(static entry => entry.TypeHash is
                     Ps2WorldzoneDetection.WorldzoneMdlTypeHash or
                     Ps2WorldzoneDetection.WorldzoneLevelMdlTypeHash)
-                .Select(static entry => entry.Entry)
                 .ToList();
+            var isLevel = mdlEntries.Exists(static entry => entry.TypeHash == Ps2WorldzoneDetection.WorldzoneLevelMdlTypeHash);
 
             if (mdlEntries.Count == 0)
             {
@@ -140,13 +140,12 @@ internal static class Ps2WorldzoneGeometryWriter
                 coordinateScale));
 
             var materialCache = new Dictionary<Ps2WorldzoneMaterialWriter.Ps2WorldzoneMaterialKey, int>();
-            // QB-placed props are emitted AFTER every level MDL so the level
-            // floor exists in the document for the spawn-seating query below.
+            // The placed props follow the scenes of the level.
             var qbWork = new List<(string MdlName, long MdlOffset, Ps2GeomScene Scene,
                 Ps2Tex0ChecksumResolver? Tex0Resolver,
                 Func<ulong, uint, Ps2GeomTextureResolution>? DebugTex0Resolver,
                 List<(Vector3 Position, Quaternion Rotation)> Placements)>();
-            foreach (var mdlEntry in mdlEntries)
+            foreach (var (typeHash, mdlEntry) in mdlEntries)
             {
                 nativePreparation?.CancellationToken.ThrowIfCancellationRequested();
                 var entryName = $"{mdlEntry.Offset:X8}";
@@ -207,6 +206,16 @@ internal static class Ps2WorldzoneGeometryWriter
                             geomScene.Leaves.Count, 0, Vector3.Zero, Vector3.Zero));
                     }
 
+                    continue;
+                }
+
+                // An object has its own origin. The game draws it where a script creates it, such as each car of a level.
+                if (isLevel && typeHash == Ps2WorldzoneDetection.WorldzoneMdlTypeHash &&
+                    geomScene.MdlPreamble is { Bones.Count: 0 })
+                {
+                    debugCollector?.AddRejection(new Ps2GeomLeafRejection(
+                        mdlName, "writer", "object_without_placement", -1,
+                        geomScene.Leaves.Count, 0, Vector3.Zero, Vector3.Zero));
                     continue;
                 }
 
@@ -281,29 +290,23 @@ internal static class Ps2WorldzoneGeometryWriter
                 }
             }
 
-            if (qbWork.Count > 0)
+            foreach (var work in qbWork)
             {
-                var floorTriangles = Ps2WorldzonePlacements.CollectWorldFloorTriangles(document);
-                foreach (var work in qbWork)
-                {
-                    PopulatePs2WorldzoneLeaves(
-                        document,
-                        work.Scene,
-                        work.MdlName,
-                        nativePreparation is null
-                            ? Ps2WorldzonePlacements.SeatQbPlacementsOnFloor(work.Scene, work.Placements, floorTriangles)
-                            : work.Placements,
-                        ExcludeReason,
-                        materialCache,
-                        textureProvider,
-                        texaTextureProvider,
-                        work.Tex0Resolver,
-                        coordinateScale,
-                        "qb",
-                        debugCollector,
-                        work.DebugTex0Resolver,
-                        GateFor, nativePreparation, work.MdlOffset);
-                }
+                PopulatePs2WorldzoneLeaves(
+                    document,
+                    work.Scene,
+                    work.MdlName,
+                    work.Placements,
+                    ExcludeReason,
+                    materialCache,
+                    textureProvider,
+                    texaTextureProvider,
+                    work.Tex0Resolver,
+                    coordinateScale,
+                    "qb",
+                    debugCollector,
+                    work.DebugTex0Resolver,
+                    GateFor, nativePreparation, work.MdlOffset);
             }
 
             ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);

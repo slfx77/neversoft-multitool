@@ -54,6 +54,19 @@ public sealed class ThugParkRailsTests
         AssertNear(points[1].Position, rails[1][Starts[Apex]]);
     }
 
+    /// <summary>The vertices can stand in another order, as they do in American Wasteland, and others can repeat a corner.</summary>
+    [Fact]
+    public void TheOrderOfTheVerticesDoesNotMatter()
+    {
+        ThugParkRailPoint[] points = [Point(new Vector3(0, 50, 0)), Point(new Vector3(100, 70, 0)), Point(new Vector3(160, 50, 80))];
+        var model = RailModel();
+        int[] order = [.. Enumerable.Range(0, model.Length).Reverse(), 7, 2];
+
+        var other = ThugParkRails.Rails(points, [.. order.Select(corner => model[corner])]);
+
+        Assert.Equal(ThugParkRails.Rails(points, model).Select(rail => order.Select(corner => rail[corner])), other);
+    }
+
     /// <summary>A post reaches from under the rail to the ground. A point without one, or too near the ground, has none.</summary>
     [Fact]
     public void APostReachesTheGround()
@@ -77,9 +90,9 @@ public sealed class ThugParkRailsTests
     {
         Assert.True(ThugParkRails.IsRailModel(RailModel()));
         Assert.True(ThugParkRails.IsPostModel(PostModel()));
-        var swapped = RailModel();
-        (swapped[0], swapped[1]) = (swapped[1], swapped[0]);
-        Assert.False(ThugParkRails.IsRailModel(swapped));
+        var lopsided = RailModel();
+        lopsided[0] += Vector3.UnitZ;
+        Assert.False(ThugParkRails.IsRailModel(lopsided));
         Assert.False(ThugParkRails.IsRailModel(PostModel()));
         Assert.False(ThugParkRails.IsPostModel([.. PostModel().Select(static corner => corner + Vector3.UnitY)]));
     }
@@ -130,12 +143,15 @@ public sealed class ThugParkRailsTests
 
     private static Vector3[] RailModel()
     {
+        // Underground 2's own corners. Several vertices share each one.
+        (float Y, float Z)[] face = [(1.3125f, 0), (0, 1.5f), (0, -1.5f), (-1.3125f, 1.5f), (-1.3125f, -1.5f)];
+        int[] corners = [0, 0, 1, 2, 1, 2, 1, 3, 4, 3, 4];
         var model = new Vector3[22];
-        for (var corner = 0; corner < Starts.Length; corner++)
+        for (var vertex = 0; vertex < Starts.Length; vertex++)
         {
-            var profile = new Vector3(0, -ThugParkRails.RailHeight * corner / (Starts.Length - 1), (corner & 1) - 0.5f);
-            model[Starts[corner]] = profile with { X = -60, Z = corner == Apex ? 0 : profile.Z };
-            model[Ends[corner]] = model[Starts[corner]] with { X = 60 };
+            var (y, z) = face[corners[vertex]];
+            model[Starts[vertex]] = new Vector3(-60, y, z);
+            model[Ends[vertex]] = new Vector3(60, y, z);
         }
 
         return model;

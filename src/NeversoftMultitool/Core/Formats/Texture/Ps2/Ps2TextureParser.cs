@@ -8,9 +8,12 @@ namespace NeversoftMultitool.Core.Formats.Texture.Ps2;
 /// </summary>
 public static class Ps2TextureParser
 {
-    public static Ps2TexResult Parse(byte[] data)
+    public static Ps2TexResult Parse(byte[] data) => Parse(data, fixAllZeroAlpha: true);
+
+    /// <summary>Controls whether a fully transparent texture becomes opaque for standalone viewing.</summary>
+    internal static Ps2TexResult Parse(byte[] data, bool fixAllZeroAlpha)
     {
-        var result = Ps2TexFile.Parse(data);
-        return result.Success ? result : ThawSceneTexFile.Parse(data);
+        var result = Ps2TexFile.Parse(data, fixAllZeroAlpha);
+        return result.Success ? result : ThawSceneTexFile.Parse(data, fixAllZeroAlpha);
     }
 }

@@ -12,6 +12,7 @@ public sealed class ThugParkLayoutTests(TestPaths paths)
 {
     private const string Underground = "Tony Hawk's Underground (2003-10-2, PS2 - Final)";
     private const string Underground2 = "Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)";
+    private const string Wasteland = "Tony Hawk's American Wasteland (2005-8-22, PS2 - Final)";
 
     /// <summary>
     ///     Every piece of every park is in its editor, and the floor stands exactly as high as the map says. Counts alone
@@ -20,12 +21,12 @@ public sealed class ThugParkLayoutTests(TestPaths paths)
     [Theory]
     [InlineData(Underground, "SKATE5", 9, 1451, 11705, 508, 128, 50)]
     [InlineData(Underground2, "DATAP", 25, 4380, 18492, 1320, 251, 0)]
+    [InlineData(Wasteland, "DATAP", 9, 1687, 7901, 532, 105, 0)]
     public void EveryParkStandsOnItsOwnFloor(string build, string folder, int parks, int pieces, int floor, int fences,
         int hidden, int filled)
     {
         var (kit, data) = Load(build, folder);
-        var boxes = Ps2GeomObjectBoxes.Read(File.ReadAllBytes(
-            FileSystemAssetSource.FindRelativeFile(data, "levels/sk5ed/sk5ed.geom.ps2")!));
+        var boxes = Ps2GeomObjectBoxes.Read(ThugParkSource.Find(data)!.ReadPieceScene());
 
         var layouts = kit.Parks.Select(entry => TryRead(kit, entry.Path)).OfType<ThugPark>()
             .Select(park => (park.Map, Layout: kit.Lay(park))).ToArray();
@@ -61,6 +62,7 @@ public sealed class ThugParkLayoutTests(TestPaths paths)
     [Theory]
     [InlineData(Underground, "SKATE5", 1, 34, 50, 26548, 68, 4159)]
     [InlineData(Underground2, "DATAP", 1, 12, 15, 12042, 44, 1532)]
+    [InlineData(Wasteland, "DATAP", 7, 33, 56, 26156, 44, 1710)]
     public void AParkIsBuiltWithItsRailsSkyAndSurroundings(string build, string folder, int number, int rails, int posts,
         int park, int sky, int surroundings)
     {

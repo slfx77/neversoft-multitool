@@ -89,10 +89,17 @@ public static class Ps2GeomFile
 
         // Level MDLs (0x7EA7357B) carry no bone section but thousands of preamble records; the
         // leaves among them drive the authoritative sub-chunk list (see ParseLevelMdlFromLeaves
-        // for the field-by-field derivation). Object MDLs take the scanner path below.
+        // for the field-by-field derivation).
         if (Ps2LevelMdlParser.IsLevelMdl(preamble))
         {
             return Ps2LevelMdlParser.ParseLevelMdlFromLeaves(data, preamble!, diagnosticsName, rejectionLogger);
+        }
+
+        // Small scenes and objects have the same tree. The scanner, which knows neither where a mesh stands nor whether
+        // it found them all, is for the files whose tree does not read.
+        if (Ps2LevelMdlParser.TryParseTree(data, preamble, diagnosticsName) is { } scene)
+        {
+            return scene;
         }
 
         return Ps2ObjectMdlParser.ParseObjectMdl(data, preamble, bones, vifStart, diagnosticsName, rejectionLogger);
@@ -116,6 +123,7 @@ public static class Ps2GeomFile
         {
             SourceGsContext = gsCtx,
             LevelNode = levelNode,
+            SceneObject = levelNode?.SectorColour?.Sector ?? 0,
             Reflection = reflection,
             UvMotion = uvMotion,
             SourceBatchStarts = sourceBatchStarts ?? [],
@@ -135,7 +143,7 @@ public static class Ps2GeomFile
             DmaTest1 = gsCtx.Test1,
             DmaFrame1 = gsCtx.Frame1,
             DmaTexa = gsCtx.Texa,
-            IsLocalSpace = IsLocalSpaceBatch(vertices.Count, min, max),
+            IsLocalSpace = levelNode is null && IsLocalSpaceBatch(vertices.Count, min, max),
             IsLodPlane = IsLodPlaneBatch(vertices.Count, min, max),
             IsBillboard = isBillboard,
             BillboardDescriptor = billboardDescriptor

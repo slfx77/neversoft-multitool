@@ -21,11 +21,15 @@ public sealed class Ps2GeomLeaf
     internal uint? SectorChecksum => LevelNode?.SectorColour?.Sector;
     internal uint ActivationChecksum => LevelNode.HasValue ? SectorChecksum.GetValueOrDefault() : Checksum;
 
-    /// <summary>The checksum of the object a <c>.geom.ps2</c> leaf belongs to. Zero when it belongs to none.</summary>
+    /// <summary>The checksum of the scene object the leaf belongs to. Zero when it belongs to none.</summary>
     internal uint SceneObject { get; init; }
 
     /// <summary>Independent VIF strip starts when a compatibility leaf combines multiple batches.</summary>
     internal int[] SourceBatchStarts { get; init; } = [];
+
+    /// <summary>Which of the surfaces on one shape this is, counted from the lowest: how far the game lifts it (NODEFLAG_ZPUSH).</summary>
+    internal int Pass => (int)((Flags >> 6 & 3) | (Flags >> 15 & 12));
+
     public uint Checksum { get; init; }
     public uint TextureChecksum { get; init; }
     public uint GroupChecksum { get; init; }
@@ -115,7 +119,8 @@ public sealed class Ps2GeomLeaf
     ///     and small "local" batches (per-sector car mesh in bone-local coordinates,
     ///     meant to be rendered once per non-root bone). This flag is set by
     ///     <see cref="Ps2GeomFile.ParsePakMdl" /> when the leaf's vertex bbox
-    ///     is small and centred near the origin.
+    ///     is small and centred near the origin. It is never set for a leaf of a scene's tree, which says where
+    ///     the leaf stands.
     /// </summary>
     public bool IsLocalSpace { get; init; }
 
@@ -145,7 +150,8 @@ public sealed class Ps2GeomLeaf
     /// <summary>The same mesh with other triangles.</summary>
     /// <param name="vertices">The new vertices.</param>
     /// <param name="batchStarts">Where the strips in them start.</param>
-    internal Ps2GeomLeaf WithGeometry(Ps2Vertex[] vertices, int[] batchStarts)
+    /// <param name="clamp">How the picture goes on past its edges (CLAMP_1), or null for as before.</param>
+    internal Ps2GeomLeaf WithGeometry(Ps2Vertex[] vertices, int[] batchStarts, ulong? clamp = null)
     {
         var lowest = new Vector3(float.PositiveInfinity);
         var highest = new Vector3(float.NegativeInfinity);
@@ -174,7 +180,7 @@ public sealed class Ps2GeomLeaf
             DmaTex1 = DmaTex1,
             DmaMipTbp1 = DmaMipTbp1,
             DmaMipTbp2 = DmaMipTbp2,
-            DmaClamp1 = DmaClamp1,
+            DmaClamp1 = clamp ?? DmaClamp1,
             DmaAlpha1 = DmaAlpha1,
             DmaTest1 = DmaTest1,
             DmaFrame1 = DmaFrame1,

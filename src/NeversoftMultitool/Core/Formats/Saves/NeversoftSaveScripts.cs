@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.ParkEditor;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Qb;
 using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
@@ -9,7 +10,10 @@ namespace NeversoftMultitool.Core.Formats.Saves;
 /// <summary>The scripts of one build of a game that its saves refer to.</summary>
 /// <param name="namesPath">The script that holds the name tables, <c>compress.qb</c>.</param>
 /// <param name="names">The name tables.</param>
-/// <param name="piecesPath">The script that holds the park editor's piece list, <c>EdPieces2.qb</c>, or null when none is beside the tables.</param>
+/// <param name="piecesPath">
+///     The script that holds the park editor's piece list, <c>EdPieces2.qb</c>, or American Wasteland's package with it. Null
+///     when the game's folder has neither.
+/// </param>
 internal sealed class NeversoftSaveScripts(string namesPath, QbStructNameTables names, string? piecesPath = null)
 {
     private const string NamesScript = "compress";
@@ -27,7 +31,7 @@ internal sealed class NeversoftSaveScripts(string namesPath, QbStructNameTables 
     internal string? PiecesPath => piecesPath;
 
     /// <summary>The names a park's piece indexes select, in order. Empty without a piece list. Read when a park first asks.</summary>
-    internal IReadOnlyList<uint> Pieces => _pieces ??= piecesPath is null ? [] : ReadPieces(QbFile.Parse(piecesPath));
+    internal IReadOnlyList<uint> Pieces => _pieces ??= piecesPath is null ? [] : ReadPieces(ReadScript(piecesPath));
 
     /// <summary>Finds every different set of name tables under a folder, or reads the one in a script.</summary>
     /// <param name="path">An unpacked game folder, or a <c>compress.qb</c> file.</param>
@@ -56,7 +60,8 @@ internal sealed class NeversoftSaveScripts(string namesPath, QbStructNameTables 
                 continue;
             }
 
-            found.Add(new NeversoftSaveScripts(file, names, files[PiecesScript].MaxBy(other => SharedLength(file, other))));
+            found.Add(new NeversoftSaveScripts(file, names,
+                files[PiecesScript].MaxBy(other => SharedLength(file, other)) ?? ThugParkSource.Find(path)?.PiecePath));
         }
 
         return found;
@@ -102,6 +107,9 @@ internal sealed class NeversoftSaveScripts(string namesPath, QbStructNameTables 
 
     /// <summary>The name a park's piece index selects, or null.</summary>
     internal uint? PieceName(int index) => index < Pieces.Count ? Pieces[index] : null;
+
+    private static QbFile ReadScript(string path) =>
+        ThugParkPackage.Is(path) ? ThugParkPackage.ReadScript(path) : QbFile.Parse(path);
 
     private static IReadOnlyList<uint> ReadPieces(QbFile script) =>
         new Thps3ProQb(script, CancellationToken.None).Global(PiecesKey) is { } list ? QbNameList.Read(list, MaximumPieces) : [];

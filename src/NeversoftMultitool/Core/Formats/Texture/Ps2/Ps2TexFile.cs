@@ -35,7 +35,7 @@ public static class Ps2TexFile
     /// <summary>In-memory variant of <see cref="Parse(string)" />.</summary>
     public static Ps2TexResult Parse(byte[] data) => Parse(data, fixAllZeroAlpha: true);
 
-    /// <summary>Controls whether a fully transparent native TEX or v2 IMG becomes opaque for standalone viewing.</summary>
+    /// <summary>Controls whether a fully transparent native TEX or IMG becomes opaque for standalone viewing.</summary>
     internal static Ps2TexResult Parse(byte[] data, bool fixAllZeroAlpha)
     {
         try
@@ -66,7 +66,7 @@ public static class Ps2TexFile
             // Version 4 is shared between THUG TEX dictionaries and THAW IMG files.
             if (IsThawImg(data))
             {
-                return ParseThawImg(data);
+                return ParseThawImg(data, fixAllZeroAlpha);
             }
 
             return version switch
@@ -135,7 +135,7 @@ public static class Ps2TexFile
     ///     and pixel data. PSMs: PSMT4, PSMT8, PSMCT16, PSMCT32.
     ///     Layout: Header(96) + [CLUT_GIF(96) + palette + TEX_GIF(96)] + pixel_data.
     /// </summary>
-    private static Ps2TexResult ParseThawImg(byte[] data)
+    private static Ps2TexResult ParseThawImg(byte[] data, bool fixAllZeroAlpha)
     {
         if (data.Length < 96)
         {
@@ -193,7 +193,7 @@ public static class Ps2TexFile
             height = origHeight;
         }
 
-        var pixels = Ps2TexPixelDecoder.DecodePixels(texData, width, height, psm, cpsm, clut);
+        var pixels = Ps2TexPixelDecoder.DecodePixels(texData, width, height, psm, cpsm, clut, fixAllZeroAlpha: fixAllZeroAlpha);
         if (pixels == null)
         {
             return Ps2TexResult.Fail("Failed to decode THAW IMG pixel data");

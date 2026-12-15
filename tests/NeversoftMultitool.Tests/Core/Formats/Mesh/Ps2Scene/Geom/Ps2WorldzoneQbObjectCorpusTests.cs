@@ -302,13 +302,8 @@ public sealed class Ps2WorldzoneQbObjectCorpusTests(TestPaths paths, ITestOutput
     }
 
     /// <summary>
-    ///     QB props seat on the level floor. The prop models are vertically
-    ///     center-pivoted while their authored node Y sits at floor level, so
-    ///     a faithful origin-at-node placement sank chairs/tables/barricades
-    ///     by ~half their height (chairs 19-24.5 units); PCSX2 GS captures of
-    ///     the z_ho patio show the engine standing them ON the floor. The
-    ///     writer's spawn-seating lift must leave every floored instance
-    ///     resting within a small tolerance.
+    ///     Placed props stand on the level's floor where the game puts them, without any lifting: their scenes say how high each
+    ///     mesh stands above the point they are placed by. Captures of the game show the patio chairs of z_ho like this.
     /// </summary>
     [CorpusFact]
     public void PopulatePs2Worldzone_ZHo_QbPropsRestOnTheLevelFloor()
@@ -367,10 +362,13 @@ public sealed class Ps2WorldzoneQbObjectCorpusTests(TestPaths paths, ITestOutput
                 continue;
             }
 
-            if (!props.TryGetValue(node.Name, out var points))
+            // The pieces of a prop are named by scene, piece and placement.
+            var parts = node.Name.Split('_');
+            var prop = $"{parts[0]}_{parts[^1]}";
+            if (!props.TryGetValue(prop, out var points))
             {
                 points = [];
-                props[node.Name] = points;
+                props[prop] = points;
             }
 
             foreach (var primitive in mesh.Primitives)
@@ -389,66 +387,27 @@ public sealed class Ps2WorldzoneQbObjectCorpusTests(TestPaths paths, ITestOutput
         foreach (var (name, points) in props)
         {
             var baseY = points.Min(static p => p.Y);
-            var topY = points.Max(static p => p.Y);
-            var centerY = (baseY + topY) * 0.5f;
-            var basePoints = points.Where(p => p.Y <= baseY + 5f).ToList();
-            var sampleX = basePoints.Average(static p => p.X);
-            var sampleZ = basePoints.Average(static p => p.Z);
-
-            // Same minimal-correction rule as the writer: the supporting
-            // surface is the first floor at-or-above the base, no higher than
-            // the spawn height (vertical center). The tolerance absorbs the
-            // patio's ~2.7-unit terrace steps, which a point sample cannot
-            // always attribute to the same step the writer's sample hit —
-            // the pre-fix defect was 19-38 units.
-            float? floorY = null;
+            var x = points.Average(static p => p.X);
+            var z = points.Average(static p => p.Z);
+            var gaps = new List<float>();
             foreach (var (a, b, c) in floorTriangles)
             {
-                if (!TryGetTrianglePlaneY(a, b, c, sampleX, sampleZ, out var y))
+                if (TryGetTrianglePlaneY(a, b, c, x, z, out var y))
                 {
-                    continue;
-                }
-
-                if (y > centerY + 1f || y < baseY - 6f)
-                {
-                    continue;
-                }
-
-                if (floorY == null || y < floorY.Value)
-                {
-                    floorY = y;
+                    gaps.Add(MathF.Abs(baseY - y));
                 }
             }
 
-            if (floorY is not { } floor)
+            if (gaps.Count == 0)
             {
                 continue;
             }
 
             measured++;
-            var embed = floor - baseY;
-            // The patio furniture (the reported defect: pre-fix embeds of
-            // 19-24.5 units, GS-capture-proven to rest on the floor in-game)
-            // gates strictly. The strict bound is 8, not ~0, because seating
-            // is a Y-only lift to the lowest sampled support and the patio's
-            // ~2.7-unit terrace steps add sample noise. Slope-sitting props
-            // take a loose regression bound instead: a rotated barricade on
-            // the road bank grounds its downhill corner and reads up to ~14
-            // embedded at the uphill end (the engine's collision rest TILTS,
-            // which a translation cannot express), and the wide plants span
-            // ~113 units of terraced hillside where two legitimate samples
-            // land on different terraces. Pre-fix those were 19-38 and 9-52.
-            var marker = name.IndexOf("_qb_leaf_", StringComparison.Ordinal);
-            var owner = marker > 0 && ownerByMdl.TryGetValue(name[..marker], out var ownerName)
-                ? ownerName
-                : "?";
-            var bound = owner.StartsWith("chair_", StringComparison.OrdinalIgnoreCase)
-                        || owner.StartsWith("table_", StringComparison.OrdinalIgnoreCase)
-                ? 8f
-                : 50f;
-            Assert.True(
-                Math.Abs(embed) <= bound,
-                $"{name} ({owner}): base {baseY:0.###} vs floor {floor:0.###} (embed {embed:0.###})");
+            var owner = ownerByMdl.GetValueOrDefault(name.Split('_')[0], "?");
+            // A barricade reaches over a slope.
+            Assert.True(gaps.Min() <= (owner.StartsWith("barricade_", StringComparison.OrdinalIgnoreCase) ? 9f : 2f),
+                $"{name} ({owner}) stands {gaps.Min():0.###} from the next floor");
         }
 
         Assert.True(measured >= 50, $"expected most props to have a measurable floor, measured {measured}");

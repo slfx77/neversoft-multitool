@@ -20,6 +20,26 @@ internal static class Ps2LevelMdlParser
     }
 
     /// <summary>
+    ///     Reads a small scene from its tree of meshes, which is the same as a level's: it says where each mesh stands and leaves
+    ///     none out.
+    /// </summary>
+    /// <param name="data">The scene.</param>
+    /// <param name="preamble">Its tree.</param>
+    /// <param name="diagnosticsName">The name to report.</param>
+    /// <returns>The scene, or null when it has bones or a mesh of the tree does not read, as in most of Proving Ground's.</returns>
+    internal static Ps2GeomScene? TryParseTree(byte[] data, Ps2MdlPreamble.Preamble? preamble, string? diagnosticsName)
+    {
+        if (preamble is null or { Bones.Count: > 0 })
+        {
+            return null;
+        }
+
+        var isWhole = true;
+        var scene = ParseLevelMdlFromLeaves(data, preamble, diagnosticsName, _ => isWhole = false);
+        return isWhole && scene.Leaves.Count > 0 ? scene : null;
+    }
+
+    /// <summary>
     ///     Level-MDL path. Each preamble leaf's Field40 is a *data-section-relative* offset to
     ///     a self-contained VIF packet, NOT an absolute file offset. The leaf chunk layout (per
     ///     phase 420 decomp of FUN_001d1f58 / FUN_001d3388, verified 100% across 3,977 BH leaves

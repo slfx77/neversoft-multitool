@@ -190,6 +190,64 @@ public sealed class ModelDocumentGeometryAdapterPs2AlphaTests
         Assert.All(primitive.Vertices, vertex => Assert.Equal(1f, vertex.Color.W));
     }
 
+    /// <summary>
+    ///     A picture with holes is cut out where it stands alone. As a layer on another surface it is blended, which is how the game
+    ///     draws it whether or not its material has the flag, so that the two do not fight for the same depth.
+    /// </summary>
+    [Theory]
+    [InlineData(0, true, ModelAlphaMode.Mask)]
+    [InlineData(0, false, ModelAlphaMode.Opaque)]
+    [InlineData(1, true, ModelAlphaMode.Blend)]
+    [InlineData(1, false, ModelAlphaMode.Blend)]
+    public void ALayerIsBlendedWithTheSurfaceBelow(int pass, bool hasFlag, ModelAlphaMode expected)
+    {
+        var document = new ModelDocument { Name = "layers", SourceKind = ModelSourceKind.Ps2Scene };
+        document.Materials.Add(new RenderMaterial { Name = "logo" });
+        var scene = new ParsedPs2Scene
+        {
+            MaterialVersion = 6,
+            MeshVersion = 6,
+            VertexVersion = 1,
+            Materials =
+            [
+                new Ps2Material
+                {
+                    Checksum = MaterialChecksum,
+                    TextureChecksum = MaterialChecksum,
+                    Flags = hasFlag ? (uint)Ps2MaterialFlags.Transparent : 0,
+                    RegAlpha = 0x44
+                }
+            ],
+            MeshGroups =
+            [
+                new Ps2MeshGroup
+                {
+                    Checksum = 0x11111111,
+                    Meshes = [new Ps2Mesh { Checksum = 1, MaterialChecksum = MaterialChecksum, Pass = pass, Vertices = TriangleStrip(128) }]
+                }
+            ]
+        };
+
+        Ps2SceneGeometryWriter.PopulatePs2Scene(document, scene, _ => PictureWithHoles());
+
+        Assert.Equal(expected, Assert.Single(document.Materials).AlphaMode);
+    }
+
+    private static byte[] PictureWithHoles()
+    {
+        using var image = new Image<Rgba32>(8, 8, new Rgba32(64, 96, 128, 255));
+        image.ProcessPixelRows(rows =>
+        {
+            for (var y = 0; y < 4; y++)
+            {
+                rows.GetRowSpan(y).Clear();
+            }
+        });
+        using var stream = new MemoryStream();
+        image.SaveAsPng(stream);
+        return stream.ToArray();
+    }
+
     private static Ps2Vertex[] TriangleStrip(byte alpha)
     {
         return

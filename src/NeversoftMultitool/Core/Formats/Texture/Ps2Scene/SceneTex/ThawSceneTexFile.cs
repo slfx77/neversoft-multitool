@@ -44,11 +44,14 @@ public static class ThawSceneTexFile
     }
 
     /// <summary>Parse a THAW .tex.ps2 scene texture byte array.</summary>
-    public static Ps2TexResult Parse(ReadOnlySpan<byte> data)
+    public static Ps2TexResult Parse(ReadOnlySpan<byte> data) => Parse(data, fixAllZeroAlpha: true);
+
+    /// <summary>Controls whether a fully transparent texture becomes opaque for standalone viewing.</summary>
+    internal static Ps2TexResult Parse(ReadOnlySpan<byte> data, bool fixAllZeroAlpha)
     {
         try
         {
-            return TryParseExact(data);
+            return TryParseExact(data, fixAllZeroAlpha: fixAllZeroAlpha);
         }
         catch (Exception ex)
         {
@@ -162,7 +165,8 @@ public static class ThawSceneTexFile
 
     private static Ps2TexResult TryParseExact(
         ReadOnlySpan<byte> data,
-        bool requireDeclaredCount = true)
+        bool requireDeclaredCount = true,
+        bool fixAllZeroAlpha = true)
     {
         if (data.Length < 0x40)
         {
@@ -192,7 +196,7 @@ public static class ThawSceneTexFile
             return Ps2TexResult.Fail("No valid TEX0 entries found in metadata");
         }
 
-        var textures = DecodeEntries(data, entries, off2);
+        var textures = DecodeEntries(data, entries, off2, fixAllZeroAlpha);
         return textures.Any(static texture => texture.Pixels != null)
             ? new Ps2TexResult(textures)
             : Ps2TexResult.Fail("No decodable textures found");
@@ -262,7 +266,7 @@ public static class ThawSceneTexFile
     }
 
     private static List<Ps2Texture> DecodeEntries(ReadOnlySpan<byte> data,
-        List<Tex0Entry> entries, int dataPos)
+        List<Tex0Entry> entries, int dataPos, bool fixAllZeroAlpha)
     {
         var textures = new List<Ps2Texture>();
         var decoded = new Dictionary<uint, Ps2Texture>();
@@ -278,7 +282,7 @@ public static class ThawSceneTexFile
             Ps2Texture tex;
             try
             {
-                tex = DecodeEntry(data, entry, ref dataPos);
+                tex = DecodeEntry(data, entry, ref dataPos, fixAllZeroAlpha);
             }
             catch
             {
@@ -292,7 +296,7 @@ public static class ThawSceneTexFile
         return textures;
     }
 
-    private static Ps2Texture DecodeEntry(ReadOnlySpan<byte> data, Tex0Entry entry, ref int dataPos)
+    private static Ps2Texture DecodeEntry(ReadOnlySpan<byte> data, Tex0Entry entry, ref int dataPos, bool fixAllZeroAlpha)
     {
         var psm = entry.Psm;
         var cpsm = entry.Cpsm;
@@ -351,7 +355,7 @@ public static class ThawSceneTexFile
             texData = Ps2TexSwizzle.UnswizzlePsmt4(texData, width, height);
         }
 
-        var pixels = Ps2TexPixelDecoder.DecodePixels(texData, width, height, psm, cpsm, clut);
+        var pixels = Ps2TexPixelDecoder.DecodePixels(texData, width, height, psm, cpsm, clut, fixAllZeroAlpha: fixAllZeroAlpha);
         return new Ps2Texture(entry.Checksum, width, height, psm, cpsm, pixels);
     }
 

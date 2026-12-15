@@ -104,16 +104,15 @@ public sealed class ThawWorldzoneArchiveOwnerPreludeTests(TestPaths paths)
         Assert.Equal("z_sz.pak.ps2::000018A0", textureHint);
         var resolver = catalog.CreateDebugTex0Resolver(textureHint);
         var scene = Ps2GeomFile.ParsePakMdl(mdlBytes);
-        Assert.Equal(25, scene.Leaves.Count);
+        Assert.Equal(27, scene.Leaves.Count);
 
         var bindings = scene.Leaves
             .Select(leaf => resolver(leaf.DmaTex0, leaf.GroupChecksum))
             .ToList();
-        Assert.All(bindings, binding =>
-        {
-            Assert.Equal(0x3B870D67u, binding.Checksum);
-            Assert.Equal("entry_exact", binding.ResolveMode);
-        });
+        // Each piece names its own texture and material, and both lead to the same record.
+        Assert.All(bindings, binding => Assert.Equal("entry_material_group_exact", binding.ResolveMode));
+        Assert.Equal([(0x3B870D67u, 12), (0x7C2777B7u, 12), (0xDC2B4564u, 3)],
+            bindings.CountBy(binding => binding.Checksum).Select(pair => (pair.Key, pair.Value)).Order());
     }
 
     private sealed record TextureAnchor(uint Checksum, int Width, int Height, string RgbaSha256);

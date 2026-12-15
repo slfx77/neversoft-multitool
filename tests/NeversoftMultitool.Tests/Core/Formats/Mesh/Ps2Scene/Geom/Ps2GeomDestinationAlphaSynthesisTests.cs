@@ -51,6 +51,45 @@ public sealed class Ps2GeomDestinationAlphaSynthesisTests
         Assert.Equal(new Rgba32(0, 64, 255, 192), pixel);
     }
 
+    [Theory]
+    [InlineData(0f, 0.5f, 200)] // V is counted from below: these corners see the lower half of the mask
+    [InlineData(0.5f, 1f, 0)]
+    public void TryCreateSyntheticTexture_SeesThePartOfTheMaskThatLiesOnTheSurface(float lowest, float highest, byte expected)
+    {
+        const uint maskChecksum = 0x11112222;
+        const uint layerChecksum = 0x33334444;
+        var layerLeaf = MakeTexturedQuadLeaf(layerChecksum, 0x54, [(0f, 0f), (1f, 0f), (0f, 1f), (1f, 1f)]);
+        var maskLeaf = MakeTexturedQuadLeaf(maskChecksum, 0x44, [(0f, lowest), (1f, lowest), (0f, highest), (1f, highest)]);
+        using var mask = new Image<Rgba32>(1, 2) { [0, 0] = new Rgba32(255, 255, 255, 0), [0, 1] = new Rgba32(255, 255, 255, 200) };
+        using var stream = new MemoryStream();
+        mask.SaveAsPng(stream);
+        var textures = new Dictionary<uint, byte[]>
+        {
+            [maskChecksum] = stream.ToArray(),
+            [layerChecksum] = MakeSolidPng(new Rgba32(0, 64, 255, 255), 2, 2)
+        };
+        var synthetic = new Dictionary<uint, byte[]>();
+
+        using var _ = WithDestinationAlphaStrategy("synthesize");
+        Assert.True(Ps2GeomDestinationAlphaSynthesis.TryCreateSyntheticTexture(
+            layerLeaf,
+            layerChecksum,
+            Ps2GeomRenderSemantics.GetWorldzoneRenderOrderKey(layerLeaf),
+            Ps2GeomDestinationAlphaSynthesis.BuildMaskCandidates(
+                Ps2GeomRenderSemantics.OrderWorldzoneLeavesForDraw([layerLeaf, maskLeaf]),
+                (checksum, _) => textures.GetValueOrDefault(checksum),
+                null,
+                null,
+                null),
+            new Dictionary<Ps2DestinationAlphaLeafGeometryKey, Ps2DestinationAlphaMaskCandidate>(),
+            (checksum, _) => textures.GetValueOrDefault(checksum),
+            synthetic,
+            out var made));
+
+        using var picture = Image.Load<Rgba32>(synthetic[made]);
+        Assert.Equal((expected, expected), (picture[0, 0].A, picture[1, 1].A));
+    }
+
     [Fact]
     public void TryCreateSyntheticTexture_RespectsMaskUvTransform()
     {

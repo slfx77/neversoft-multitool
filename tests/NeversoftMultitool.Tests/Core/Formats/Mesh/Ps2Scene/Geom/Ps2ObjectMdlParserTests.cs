@@ -188,59 +188,44 @@ public sealed class Ps2ObjectMdlParserTests(TestPaths paths, ITestOutputHelper o
         Assert.Equal(0, parseFailureCount);
     }
 
+    /// <summary>A prop's tree names all of its pieces and says that each stands where the prop does.</summary>
     [Fact]
-    public void ParsePakMdl_ZBhCompactProps_WorldzoneRootPassEmitsFourteenTriangles()
+    public void ParsePakMdl_ZBhCompactProps_AreReadWholeFromTheirTrees()
     {
         const string build = "Tony Hawk's American Wasteland (2005-8-22, PS2 - Final)";
         var pakPath = paths.FindSampleFile(build, "z_bh.pak.ps2");
         Assert.SkipWhen(pakPath == null, "THAW PS2 z_bh.pak.ps2 sample not available");
 
-        var expected = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["0003D1D0.mdl"] = 0,
-            ["00040420.mdl"] = 2,
-            ["00042FB0.mdl"] = 0,
-            ["00045120.mdl"] = 6,
-            ["00047960.mdl"] = 6
-        };
         var pakBytes = File.ReadAllBytes(pakPath);
         var typedEntries = PakArchive.GetTypedEntries(pakBytes);
-        var totalTriangles = 0;
 
-        foreach (var (name, expectedTriangles) in expected)
+        int Triangles(string name)
         {
-            var typedEntry = Assert.Single(typedEntries,
-                entry => entry.Entry.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-            var data = pakBytes.AsSpan(
-                checked((int)typedEntry.Entry.Offset),
-                checked((int)typedEntry.Entry.Size)).ToArray();
+            var entry = Assert.Single(typedEntries,
+                entry => entry.Entry.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Entry;
+            var data = pakBytes.AsSpan(checked((int)entry.Offset), checked((int)entry.Size)).ToArray();
             var scene = Ps2GeomFile.ParsePakMdl(data, name);
             Assert.Empty(scene.Bones ?? []);
+            Assert.DoesNotContain(scene.Leaves, leaf => leaf.IsLocalSpace);
 
             var document = new ModelDocument { Name = name };
-            var materialCache =
-                new Dictionary<Ps2WorldzoneMaterialWriter.Ps2WorldzoneMaterialKey, int>();
             Ps2WorldzoneGeometryWriter.PopulatePs2WorldzoneLeaves(
                 document,
                 scene,
                 Path.GetFileNameWithoutExtension(name),
                 [(Vector3.Zero, Quaternion.Identity)],
-                static leaf => leaf.IsLocalSpace ? "wrong_space" : null,
-                materialCache,
+                static _ => null,
+                new Dictionary<Ps2WorldzoneMaterialWriter.Ps2WorldzoneMaterialKey, int>(),
                 null,
                 null,
                 null,
                 1f,
                 "world");
-
-            var triangles = document.Meshes
-                .SelectMany(static mesh => mesh.Primitives)
-                .Sum(static primitive => primitive.TriangleCount);
-            Assert.Equal(expectedTriangles, triangles);
-            totalTriangles += triangles;
+            return document.Meshes.SelectMany(static mesh => mesh.Primitives).Sum(static primitive => primitive.TriangleCount);
         }
 
-        Assert.Equal(14, totalTriangles);
+        string[] names = ["0003D1D0.mdl", "00040420.mdl", "00042FB0.mdl", "00045120.mdl", "00047960.mdl"];
+        Assert.Equal([12, 20, 9, 52, 52], names.Select(Triangles));
     }
 
     private static byte[] BuildProvenTableLayout(int secondChainSuppressedTriangles = 16)

@@ -478,10 +478,11 @@ internal static class Ps2GeomDestinationAlphaSynthesis
                     byte maskA;
                     if (maskFromSourceUv is { } transform)
                     {
+                        // The console counts V from below, and a picture its rows from above.
                         var sourceU = (x + 0.5f) / width;
-                        var sourceV = (y + 0.5f) / height;
+                        var sourceV = 1f - (y + 0.5f) / height;
                         var (maskU, maskV) = transform.Transform(sourceU, sourceV);
-                        maskA = SampleAlpha(maskAlpha, maskWidth, maskHeight, maskU, maskV, clampS, clampT);
+                        maskA = SampleAlpha(maskAlpha, maskWidth, maskHeight, maskU, 1f - maskV, clampS, clampT);
                     }
                     else
                     {

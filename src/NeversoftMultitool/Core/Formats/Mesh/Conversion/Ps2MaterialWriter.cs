@@ -27,11 +27,18 @@ internal static class Ps2MaterialWriter
         return mode is 1 or 2 ? ModelTextureWrap.ClampToEdge : ModelTextureWrap.Repeat;
     }
 
+    /// <summary>Gives a material its picture and decides how its transparency is exported.</summary>
+    /// <param name="document">The model the picture is added to.</param>
+    /// <param name="renderMaterial">The material to fill.</param>
+    /// <param name="material">The game's material.</param>
+    /// <param name="textureProvider">Finds a picture by its checksum.</param>
+    /// <param name="isLayer">Whether the material draws a layer that lies exactly on another one.</param>
     internal static void ApplyPs2Material(
         ModelDocument document,
         RenderMaterial renderMaterial,
         Ps2Material material,
-        MeshChecksumTextureResolver? textureProvider)
+        MeshChecksumTextureResolver? textureProvider,
+        bool isLayer = false)
     {
         byte[]? pngBytes = null;
         if (textureProvider != null && material.TextureChecksum != 0)
@@ -57,7 +64,10 @@ internal static class Ps2MaterialWriter
         // overlay (stubble/hair cards) fully opaque — the THAW "corrupted textures"
         // regression introduced by 884d018. Only a deliberately programmed higher
         // AREF exports as a mask cutoff.
-        if ((material.Flags & (uint)Ps2MaterialFlags.Transparent) == 0)
+        //
+        // The flag is about the order things are drawn in. Most layers that mix with the one below do not have it.
+        var mixes = isLayer && !material.IsOpaqueBlend;
+        if ((material.Flags & (uint)Ps2MaterialFlags.Transparent) == 0 && !mixes)
         {
             if (material.AlphaRef >= 2)
             {
@@ -118,7 +128,8 @@ internal static class Ps2MaterialWriter
         // depth-write stays on — mirrors the geom path's classification.
         // An AREF of one or less (the always-pass default) is not a real test,
         // so graduated overlays remain blended when that default is used.
-        if (pngBytes != null &&
+        // A layer writes no depth of its own, and as a cutout it would fight with the surface it lies on.
+        if (!mixes && pngBytes != null &&
             Ps2GeomRenderSemantics.IsStandardSourceAlphaBlend((byte)(material.RegAlpha & 0xFF)))
         {
             var textureAlphaMode = Ps2GeomDestinationAlphaSynthesis.ClassifyTextureAlphaMode(pngBytes);
