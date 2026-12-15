@@ -116,49 +116,19 @@ internal sealed class Thug2XbxSkaterScale
         {
             return null;
         }
-        var count = skeleton.Bones.Count;
+        var scales = new Dictionary<int, SkaterJointScaling.Scale>();
         var inherited = _fromOrigin;
-        var inverse = skeleton.Bones.Select(bone => bone.InverseBindMatrix).ToList();
         // THUG2.exe 0x4A3570 walks the actual rig. Missing joint names are ignored and
         // reaching any named nonlocal joint changes the mode for the remainder of this shape.
-        for (var index = 0; index < count; index++)
+        for (var index = 0; index < skeleton.Bones.Count; index++)
         {
-            var bone = skeleton.Bones[index];
-            if (!_jointScales.TryGetValue(bone.NativeChecksum, out var scale))
+            var name = skeleton.Bones[index].NativeChecksum;
+            if (_jointScales.TryGetValue(name, out var scale))
             {
-                continue;
+                inherited |= _nonlocal.Contains(name);
+                scales.Add(index, new SkaterJointScaling.Scale(scale, inherited));
             }
-            inherited |= _nonlocal.Contains(bone.NativeChecksum);
-            if (scale == Vector3.One)
-            {
-                continue;
-            }
-            var transform = Matrix4x4.CreateScale(scale);
-            if (!inherited)
-            {
-                // Local basis-row scale is applied after building the animated hierarchy, before inverse-neutral multiplication.
-                inverse[index] *= transform;
-                continue;
-            }
-            // Native row vectors use localAnimated * scale * parentWorld here. A static parent
-            // preserves this order, including animated translations and shear from nonuniform scales.
-            var parent = skeleton.Bones.Count;
-            skeleton.Bones.Add(new ModelBone
-            {
-                Name = $"{bone.Name}__body_scale",
-                ParentIndex = bone.ParentIndex,
-                LocalTransform = transform
-            });
-            inverse.Add(Matrix4x4.Identity);
-            skeleton.Bones[index] = new ModelBone
-            {
-                Name = bone.Name,
-                NativeChecksum = bone.NativeChecksum,
-                ParentIndex = parent,
-                LocalTransform = bone.LocalTransform,
-                InverseBindMatrix = bone.InverseBindMatrix
-            };
         }
-        return inverse.ToArray();
+        return SkaterJointScaling.Apply(skeleton, scales);
     }
 }

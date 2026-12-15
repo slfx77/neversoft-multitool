@@ -23,6 +23,20 @@ internal static class QbScriptStruct
                 : new QbStructBuffer.Component { Value = key.Key, IsNameValue = true });
         }
 
+        foreach (var unnamed in value.Unnamed())
+        {
+            if (unnamed.Kind == QbTokenType.StartStruct)
+            {
+                // The game has no structs without a name: the fields go to the struct around it.
+                fields.AddRange(Read(unnamed));
+            }
+            else if (unnamed.Kind != QbTokenType.KeywordScript)
+            {
+                // An inline script belongs to the struct but is no value of it.
+                fields.Add(new QbStructBuffer.Component { Value = Convert(unnamed) });
+            }
+        }
+
         return fields;
     }
 

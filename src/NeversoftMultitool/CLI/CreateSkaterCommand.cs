@@ -6,7 +6,7 @@ using NeversoftMultitool.Core.Formats.GameData;
 
 namespace NeversoftMultitool.CLI;
 
-/// <summary>Assembles THPS2's pre-made Create-A-Skaters into model files the way the game's skater builder does.</summary>
+/// <summary>Assembles created skaters into model files the way their game's skater builder does.</summary>
 public static class CreateSkaterCommand
 {
     public static Command Create()
@@ -19,10 +19,12 @@ public static class CreateSkaterCommand
             Description = CliHelp.Get("CLI.CreateSkater.Output")
         };
         var skater = new Option<string?>("--skater") { Description = CliHelp.Get("CLI.CreateSkater.Skater") };
+        var everyone = new Option<bool>("--all") { Description = CliHelp.Get("CLI.CreateSkater.All") };
         var command = new Command("create-skater", CliHelp.Get("CLI.CreateSkater.Description"));
         command.Arguments.Add(build);
         command.Options.Add(destination);
         command.Options.Add(skater);
+        command.Options.Add(everyone);
         command.SetAction(async (parsed, token) =>
         {
             using var localization = CliHelp.Use(catalog);
@@ -34,6 +36,13 @@ public static class CreateSkaterCommand
             {
                 await error.WriteLineAsync(CliHelp.Format("CLI.CreateSkater.InvalidOutput", target)).ConfigureAwait(false);
                 return 1;
+            }
+
+            var choice = new ThugSkaterBuildCommand.Choice(parsed.GetValue(skater), parsed.GetValue(everyone));
+            if (await ThugSkaterBuildCommand.TryRunAsync(source, target, choice, parsed.InvocationConfiguration, token)
+                    .ConfigureAwait(false) is { } exit)
+            {
+                return exit;
             }
 
             ThpsCreateKit kit;

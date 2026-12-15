@@ -12,13 +12,32 @@ internal sealed class Thps3ProQb
     private readonly int[] _ends;
     private readonly Dictionary<uint, int> _globals = [];
     private readonly Dictionary<uint, int> _functions = [];
+    private readonly HashSet<QbToken> _lineStarts = [];
 
     internal Thps3ProQb(QbFile file, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(file);
         _file = file;
-        _tokens = file.Tokens.Where(t => t.Type is not (QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber
-            or QbTokenType.ChecksumName or QbTokenType.Comma or QbTokenType.DebugInfo)).ToArray();
+        var kept = new List<QbToken>(file.Tokens.Count);
+        var startsLine = false;
+        foreach (var t in file.Tokens)
+        {
+            if (t.Type is QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber)
+            {
+                startsLine = true;
+            }
+            else if (t.Type is not (QbTokenType.ChecksumName or QbTokenType.Comma or QbTokenType.DebugInfo))
+            {
+                kept.Add(t);
+                if (startsLine)
+                {
+                    _lineStarts.Add(t);
+                    startsLine = false;
+                }
+            }
+        }
+
+        _tokens = [.. kept];
         _ends = new int[_tokens.Length];
         var opens = new Stack<int>();
         var script = -1;
@@ -95,6 +114,33 @@ internal sealed class Thps3ProQb
         start += 2;
         var end = Array.FindIndex(_tokens, start, token => token.Type == QbTokenType.KeywordEndScript);
         return _tokens.AsMemory(start, end - start);
+    }
+
+    /// <summary>Splits a function's or an inline script's body into its lines, without running it.</summary>
+    internal QbScriptBody Lines(ReadOnlyMemory<QbToken> body)
+    {
+        // A break inside brackets continues the line, as the game's own parser reads it.
+        var starts = new List<int>();
+        var depth = 0;
+        for (var i = 0; i < body.Length; i++)
+        {
+            var token = body.Span[i];
+            if (depth == 0 && _lineStarts.Contains(token))
+            {
+                starts.Add(i);
+            }
+
+            depth += token.Type switch
+            {
+                QbTokenType.StartStruct or QbTokenType.StartArray or QbTokenType.OpenParenth => 1,
+                QbTokenType.EndStruct or QbTokenType.EndArray or QbTokenType.CloseParenth => -1,
+                _ => 0
+            };
+        }
+
+        var defaults = body[..(starts.Count == 0 ? body.Length : starts[0])];
+        return new QbScriptBody(this, defaults,
+            [.. starts.Select((start, i) => body[start..(i + 1 < starts.Count ? starts[i + 1] : body.Length)])]);
     }
 
     /// <summary>Recognizes a callback consisting solely of ReplaceSkinTexture with one literal input and a texture argument.</summary>

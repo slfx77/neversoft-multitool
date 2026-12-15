@@ -48,7 +48,7 @@ internal static class Thps4Ps2ShopModel
             token.ThrowIfCancellationRequested();
             sidecars[i] = CasPolyRemovalFile.Parse(assets.Parts[i].Cas.Bytes, CasPolyRemovalPlatform.Ps2);
         }
-        var visibility = new Thps4Ps2ShopVisibility(sidecars);
+        var visibility = new Ps2OutfitVisibility(sidecars);
         for (var i = 0; i < sidecars.Length; i++)
         {
             Thps4Ps2ShopSkin.Append(document, assets.Parts[i], 0, visibility, sidecars[i], inverseBinds, token);

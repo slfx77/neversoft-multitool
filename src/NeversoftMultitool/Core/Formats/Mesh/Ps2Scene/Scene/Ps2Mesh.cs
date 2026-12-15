@@ -14,5 +14,11 @@ public sealed class Ps2Mesh
     public Ps2MeshFlags MeshFlags { get; init; }
     public Vector4 BoundingSphere { get; init; }
     public bool StartsOnOddOutputSlot { get; init; }
+
+    /// <summary>The layer of the material this mesh draws, from 0. Stored since Underground.</summary>
+    public int Pass { get; init; }
+
+    /// <summary>The checksum of the name scripts call the material by, or 0 in older files. Stored since Underground.</summary>
+    public uint MaterialName { get; init; }
     public required Ps2Vertex[] Vertices { get; init; }
 }

@@ -27,6 +27,6 @@ internal static class Thps4Ps2ShopPropModel
             prop.IdleName, duration);
 
         var cas = CasPolyRemovalFile.Parse(prop.Part.Cas.Bytes, CasPolyRemovalPlatform.Ps2);
-        Thps4Ps2ShopSkin.Append(document, prop.Part, rigIndex, new Thps4Ps2ShopVisibility(cas), cas, null, token);
+        Thps4Ps2ShopSkin.Append(document, prop.Part, rigIndex, new Ps2OutfitVisibility(cas), cas, null, token);
     }
 }

@@ -18,19 +18,21 @@ internal static class CreatedGraphicPainter
     /// <summary>Draws the graphic.</summary>
     /// <param name="graphic">The graphic.</param>
     /// <param name="pieces">The game's pictures and fonts.</param>
+    /// <param name="size">How many pixels the picture is wide and high. The layers stay where they are on the canvas.</param>
     /// <param name="token">Cancels the drawing.</param>
-    /// <returns>The canvas as RGBA bytes, top row first.</returns>
+    /// <returns>The picture as RGBA bytes, top row first.</returns>
     /// <exception cref="InvalidDataException">The game has no such picture, letter or font.</exception>
-    internal static byte[] Draw(CreatedGraphic graphic, CreatedGraphicPieces pieces, CancellationToken token = default)
+    internal static byte[] Draw(CreatedGraphic graphic, CreatedGraphicPieces pieces, int size = CreatedGraphic.Canvas,
+        CancellationToken token = default)
     {
         // Colours are kept multiplied by the opacity until the end.
-        var canvas = new Vector4[CreatedGraphic.Canvas * CreatedGraphic.Canvas];
+        var canvas = new Vector4[size * size];
         foreach (var layer in graphic.Layers)
         {
             foreach (var sprite in layer.Picture == 0 ? Letters(layer, pieces) : [Picture(layer, pieces)])
             {
                 token.ThrowIfCancellationRequested();
-                Paint(canvas, layer, sprite);
+                Paint(canvas, size, layer, sprite);
             }
         }
 
@@ -81,17 +83,18 @@ internal static class CreatedGraphicPainter
     private static Ps2Texture Require(CreatedGraphicPieces pieces, uint key, string name) =>
         pieces.Picture(key) ?? throw new InvalidDataException($"The game has no graphic piece '{name}'.");
 
-    private static void Paint(Vector4[] canvas, CreatedGraphicLayer layer, Sprite sprite)
+    private static void Paint(Vector4[] canvas, int size, CreatedGraphicLayer layer, Sprite sprite)
     {
         var tint = new Vector4(NeversoftHsv.ToRgb(layer.Hue, layer.Saturation / 100, layer.Value / 100) * (255f / Neutral),
             layer.Alpha / Neutral);
         var (sine, cosine) = MathF.SinCos(float.DegreesToRadians(layer.Rotation));
         var half = new Vector2(sprite.Picture.Width, sprite.Picture.Height) / 2;
-        for (var y = 0; y < CreatedGraphic.Canvas; y++)
+        var pixel = CreatedGraphic.Canvas / (float)size;
+        for (var y = 0; y < size; y++)
         {
-            for (var x = 0; x < CreatedGraphic.Canvas; x++)
+            for (var x = 0; x < size; x++)
             {
-                var offset = (new Vector2(x + 0.5f, y + 0.5f) - sprite.Centre) / sprite.Scale;
+                var offset = (new Vector2(x + 0.5f, y + 0.5f) * pixel - sprite.Centre) / sprite.Scale;
                 var place = new Vector2(offset.X * cosine + offset.Y * sine, offset.Y * cosine - offset.X * sine);
                 place = new Vector2(layer.FlipX ? -place.X : place.X, layer.FlipY ? -place.Y : place.Y) + half;
                 if (place.X < 0 || place.Y < 0 || place.X >= sprite.Picture.Width || place.Y >= sprite.Picture.Height)
@@ -100,7 +103,7 @@ internal static class CreatedGraphicPainter
                 }
 
                 var colour = Vector4.Clamp(Sample(sprite.Picture, place) * tint, Vector4.Zero, Vector4.One);
-                ref var under = ref canvas[y * CreatedGraphic.Canvas + x];
+                ref var under = ref canvas[y * size + x];
                 under = under * (1 - colour.W) + new Vector4(colour.AsVector3() * colour.W, colour.W);
             }
         }

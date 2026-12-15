@@ -49,7 +49,7 @@ public sealed class CreatedGraphicTests(TestPaths paths)
         Assert.Equal(50, finished.Count);
         var nearest = graphics.Count(entry =>
         {
-            var drawn = CreatedGraphicPainter.Draw(entry.Graphic, pieces, TestContext.Current.CancellationToken);
+            var drawn = CreatedGraphicPainter.Draw(entry.Graphic, pieces, token: TestContext.Current.CancellationToken);
             return finished.MinBy(picture => Difference(drawn, picture.Value)).Key == entry.Name.ToLowerInvariant();
         });
         Assert.Equal(34, nearest);

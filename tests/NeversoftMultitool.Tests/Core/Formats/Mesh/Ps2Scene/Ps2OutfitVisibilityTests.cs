@@ -5,7 +5,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Ps2Scene;
 
-public sealed class Thps4Ps2ShopVisibilityTests(TestPaths paths)
+public sealed class Ps2OutfitVisibilityTests(TestPaths paths)
 {
     [CorpusFact]
     public void HawksCapSuppressesOnlyTheHeadKicksNamedByHisRetailSidecar()
@@ -32,10 +32,10 @@ public sealed class Thps4Ps2ShopVisibilityTests(TestPaths paths)
         var meshes = Assert.Single(scene.MeshGroups).Meshes;
         Assert.Equal([774, 28, 84, 28, 12], meshes.Select(mesh => mesh.Vertices.Length).ToArray());
         var before = meshes.SelectMany(mesh => mesh.Vertices).ToArray();
-        Assert.Equal(0, new Thps4Ps2ShopVisibility(head, shirt).Apply(scene, head));
+        Assert.Equal(0, new Ps2OutfitVisibility(head, shirt).Apply(scene, head));
         Assert.Equal(before, meshes.SelectMany(mesh => mesh.Vertices).ToArray());
 
-        var outfit = new Thps4Ps2ShopVisibility(head, shirt, cap);
+        var outfit = new Ps2OutfitVisibility(head, shirt, cap);
         Assert.Equal(172, outfit.Apply(scene, head));
         var changedByMesh = new List<int>();
         var corner = 0;

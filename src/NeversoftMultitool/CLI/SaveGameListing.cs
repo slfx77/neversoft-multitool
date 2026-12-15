@@ -62,7 +62,7 @@ internal static class SaveGameListing
         var graphic = content.Graphic ?? throw new InvalidDataException(catalog.GetString("CLI.SaveGame.NoGraphic"));
         var pieces = (Directory.Exists(game) ? CreatedGraphicPieces.Find(game, token) : null)
                      ?? throw new InvalidDataException(catalog.GetString("CLI.SaveGame.NoGraphicPieces"));
-        ImageWriter.WritePng(picture, CreatedGraphic.Canvas, CreatedGraphic.Canvas, CreatedGraphicPainter.Draw(graphic, pieces, token));
+        ImageWriter.WritePng(picture, CreatedGraphic.Canvas, CreatedGraphic.Canvas, CreatedGraphicPainter.Draw(graphic, pieces, token: token));
     }
 
     private static Content Read(byte[] file, string? game, IStringCatalog catalog, CancellationToken token)

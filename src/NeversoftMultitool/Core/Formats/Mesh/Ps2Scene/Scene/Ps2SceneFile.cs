@@ -286,17 +286,9 @@ public static class Ps2SceneFile
         var sr = r.ReadSingle();
         var boundingSphere = new Vector4(sx, sy, sz, sr);
 
-        // Pass (mesh_ver >= 5)
-        if (meshVer >= 5)
-        {
-            r.ReadUInt32();
-        }
-
-        // MaterialName (mesh_ver >= 6)
-        if (meshVer >= 6)
-        {
-            r.ReadUInt32();
-        }
+        // Pass (mesh_ver >= 5) and MaterialName (mesh_ver >= 6): what the game's scripts select a layer of a model with.
+        var pass = meshVer >= 5 ? r.ReadInt32() : 0;
+        var materialName = meshVer >= 6 ? r.ReadUInt32() : 0;
 
         // Vertices
         var numVertices = r.ReadInt32();
@@ -316,6 +308,8 @@ public static class Ps2SceneFile
             MaterialChecksum = materialChecksum,
             MeshFlags = meshFlags,
             BoundingSphere = boundingSphere,
+            Pass = pass,
+            MaterialName = materialName,
             Vertices = vertices
         };
     }

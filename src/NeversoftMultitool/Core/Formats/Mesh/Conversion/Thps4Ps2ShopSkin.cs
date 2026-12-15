@@ -16,7 +16,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 internal static class Thps4Ps2ShopSkin
 {
     internal static void Append(ModelDocument document, Thps4Ps2ShopCatalog.Part part, int skeletonIndex,
-        Thps4Ps2ShopVisibility visibility, CasPolyRemovalDocument cas, Matrix4x4[]? inverseBinds, CancellationToken token)
+        Ps2OutfitVisibility visibility, CasPolyRemovalDocument cas, Matrix4x4[]? inverseBinds, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var skin = part.Skin;
