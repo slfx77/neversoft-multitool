@@ -67,15 +67,32 @@ internal static class QbTokenizer
         return Tokenize(ref input, bigEndian, inlineStructs);
     }
 
+    /// <summary>Measures the script body at the start of some bytes, through its closing "endscript".</summary>
+    /// <param name="data">The body, with any other data behind it.</param>
+    /// <param name="inlineStructs">The sectioned-body dialect and encoding.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The body's byte length, or zero when it is never closed.</returns>
+    internal static int ScriptBodyLength(byte[] data, (bool BigEndian, bool NewEncoding, bool Ps3WideStrings) inlineStructs,
+        CancellationToken cancellationToken)
+    {
+        var input = new QbTokenInput(data, cancellationToken);
+        return Tokenize(ref input, false, inlineStructs, singleScript: true) is [.., { Type: QbTokenType.KeywordEndScript } last]
+            ? (int)last.Offset + 1
+            : 0;
+    }
+
     /// <summary>Runs the existing token grammar over borrowed bytes or a bounded stream window.</summary>
     /// <param name="data">The synchronous borrowed input; byte-backed callers retain their original inline-struct payload.</param>
     /// <param name="bigEndian">The original scalar byte-order policy.</param>
     /// <param name="inlineStructs">The existing optional sectioned-body dialect and encoding.</param>
+    /// <param name="singleScript">Stops behind the "endscript" that closes the body the input starts in.</param>
     /// <returns>The original token sequence, including its truncation and resynchronization behavior.</returns>
     internal static List<QbToken> Tokenize(
-        ref QbTokenInput data, bool bigEndian, (bool BigEndian, bool NewEncoding, bool Ps3WideStrings)? inlineStructs)
+        ref QbTokenInput data, bool bigEndian, (bool BigEndian, bool NewEncoding, bool Ps3WideStrings)? inlineStructs,
+        bool singleScript = false)
     {
         var tokens = new List<QbToken>();
+        var innerScripts = 0;
         var pos = 0;
         var length = data.Length;
         // A script's first line ending says which compiler wrote it. THPS3 and THPS4 number their lines and store
@@ -195,6 +212,12 @@ internal static class QbTokenizer
                 case QbTokenType.At:
                     tokens.Add(token);
                     pos += 1;
+                    if (singleScript && type == QbTokenType.KeywordEndScript && innerScripts-- == 0)
+                    {
+                        return tokens;
+                    }
+
+                    innerScripts += type == QbTokenType.KeywordScript ? 1 : 0;
                     break;
 
                 // 5-byte tokens (1 + 4 bytes payload)

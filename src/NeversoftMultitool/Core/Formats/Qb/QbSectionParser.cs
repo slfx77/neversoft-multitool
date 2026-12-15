@@ -460,10 +460,21 @@ public static class QbSectionParser
                 var scriptData = ctx.Pointer(ptr + 8);
                 var scriptNext = ctx.U32(ptr + 12) == 0 ? 0 : ctx.Pointer(ptr + 12);
                 VerifyPointer(scriptData, ptr + 16, ptr);
+                var padding = 0;
+                if (scriptSize == 0)
+                {
+                    // Underground 2's PlayStation 2 files leave the length out. The body runs to its own "endscript",
+                    // and the next item starts at a multiple of four.
+                    var room = (scriptNext > scriptData ? scriptNext : ctx.Limit) - scriptData;
+                    scriptSize = QbTokenizer.ScriptBodyLength(ctx.ReadBlob(scriptData, room),
+                        (ctx.BigEndian, ctx.NewEncoding, ctx.Ps3WideStrings), ctx.CancellationToken);
+                    padding = -scriptSize & 3;
+                }
+
                 if (!ctx.IncludeScriptBodies)
                 {
                     ctx.RequireRange(scriptData, scriptSize);
-                    end = scriptData + scriptSize;
+                    end = scriptData + scriptSize + padding;
                     ptr = scriptNext;
                     continue;
                 }
@@ -481,7 +492,7 @@ public static class QbSectionParser
                     tokens.Add(new QbToken { Type = QbTokenType.KeywordEndScript, Offset = scriptData + scriptSize });
                 }
 
-                end = scriptData + scriptSize;
+                end = scriptData + scriptSize + padding;
                 ptr = scriptNext;
                 continue;
             }
