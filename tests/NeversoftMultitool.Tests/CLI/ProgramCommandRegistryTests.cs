@@ -84,6 +84,7 @@ public sealed class ProgramCommandRegistryTests
         "create-skater",
         "build-park",
         "records",
+        "savegame",
         "psx-mesh",
         "ngage-scene",
         "psx-mesh-dump",

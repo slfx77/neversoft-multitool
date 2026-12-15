@@ -12,8 +12,9 @@ namespace NeversoftMultitool.Core.Formats.Qb;
 ///         ship in this format. The name-compression path (type-byte bits 7/6 index the
 ///         <c>WriteToBuffer_CompressionLookupTable_8/16</c> script arrays) is only taken by
 ///         in-game senders — the PC build tools write full names (<c>__PLAT_WN32__</c>
-///         branch). It is rejected by default; Downhill Jam Wii ghost appearances can
-///         opt in with their original 8-bit name table. The 16-bit path remains unsupported.
+///         branch). It is rejected unless the caller supplies the writing game's own tables
+///         (<see cref="QbStructNameTables" />): memory-card saves need both, Downhill Jam Wii
+///         ghost appearances the 8-bit one.
 ///     </para>
 /// </summary>
 public static class QbStructBuffer
@@ -37,7 +38,9 @@ public static class QbStructBuffer
     private const byte TypeUnsignedIntegerTwoBytes = 17;
     private const byte TypeZeroInteger = 18;
     private const byte TypeZeroFloat = 19;
-    private const byte MaskNameLookup = 0x80 | 0x40; // 8-/16-bit compression-table names
+    private const byte MaskNameLookup8 = 0x80; // the name is a u8 index into the 8-bit table
+    private const byte MaskNameLookup16 = 0x40; // the name is a u16 index into the 16-bit table
+    private const byte MaskNameLookup = MaskNameLookup8 | MaskNameLookup16;
 
     /// <summary>
     ///     Parses a complete serialized struct; throws <see cref="InvalidDataException" />
@@ -59,13 +62,23 @@ public static class QbStructBuffer
     internal static List<Component> Parse(ReadOnlySpan<byte> data, IReadOnlyList<uint> nameTable8)
     {
         ArgumentNullException.ThrowIfNull(nameTable8);
-        if (nameTable8.Count is < 1 or > 256)
+        if (nameTable8.Count is < 1 or > QbStructNameTables.MaximumNames8)
         {
             throw new ArgumentException("The 8-bit name table must contain 1 to 256 checksums.", nameof(nameTable8));
         }
+        return Parse(data, new QbStructNameTables(nameTable8, []));
+    }
+
+    /// <summary>Parses a struct written by a game whose name tables are supplied.</summary>
+    /// <param name="data">Borrowed complete encoded struct.</param>
+    /// <param name="names">The writing game's name tables.</param>
+    /// <returns>Detached components with compressed names resolved to their original checksums.</returns>
+    internal static List<Component> Parse(ReadOnlySpan<byte> data, QbStructNameTables names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
         Span<byte> scratch = stackalloc byte[QbStructBufferCursor.ScalarScratchLength];
         var cursor = new QbStructBufferCursor(data, scratch);
-        return Parse(ref cursor, nameTable8);
+        return Parse(ref cursor, names);
     }
 
     /// <summary>
@@ -90,11 +103,11 @@ public static class QbStructBuffer
 
     /// <summary>Runs the same component grammar and exact-end check over either borrowed transport.</summary>
     /// <param name="cursor">Encoded cursor, advanced only for consumed grammar values.</param>
-    /// <param name="nameTable8">Explicit original name table, or null to preserve default rejection.</param>
+    /// <param name="names">The writing game's name tables, or null to reject compressed names.</param>
     /// <returns>The decoded root components.</returns>
-    private static List<Component> Parse(ref QbStructBufferCursor cursor, IReadOnlyList<uint>? nameTable8)
+    private static List<Component> Parse(ref QbStructBufferCursor cursor, QbStructNameTables? names)
     {
-        var components = ParseStruct(ref cursor, 0, nameTable8);
+        var components = ParseStruct(ref cursor, 0, names);
         if (cursor.Remaining != 0)
         {
             throw new InvalidDataException($"{cursor.Remaining} trailing bytes after struct");
@@ -106,10 +119,10 @@ public static class QbStructBuffer
     /// <summary>Reads named components until their NONE terminator, retaining original symbol and nesting rules.</summary>
     /// <param name="cursor">Borrowed transport positioned at the struct's first component.</param>
     /// <param name="depth">Current nested struct or array depth.</param>
-    /// <param name="nameTable8">Optional original 8-bit name table shared by nested values.</param>
+    /// <param name="names">Optional name tables shared by nested values.</param>
     /// <returns>The decoded named components.</returns>
     private static List<Component> ParseStruct(ref QbStructBufferCursor cursor, int depth,
-        IReadOnlyList<uint>? nameTable8)
+        QbStructNameTables? names)
     {
         EnsureNestingDepth(depth);
         var components = new List<Component>();
@@ -127,22 +140,22 @@ public static class QbStructBuffer
                 return components;
             }
 
-            if ((type & MaskNameLookup) != 0 && (nameTable8 is null || (type & 0x40) != 0))
+            if ((type & MaskNameLookup) != 0 && (names is null || (type & MaskNameLookup) == MaskNameLookup))
             {
                 throw new InvalidDataException(
                     $"compression-table name at 0x{cursor.Position:X} (type byte 0x{type:X2}) — tables are game data");
             }
 
             uint name;
-            if ((type & 0x80) != 0)
+            if ((type & MaskNameLookup8) != 0)
             {
-                var index = cursor.Slice(2)[1];
-                if (index >= nameTable8!.Count)
-                {
-                    throw new InvalidDataException($"name-table index {index} is outside the original table");
-                }
-                name = nameTable8[index];
-                type &= 0x7F;
+                name = LookUp(names!.Names8, cursor.Slice(2)[1]);
+                type &= MaskNameLookup8 ^ 0xFF;
+            }
+            else if ((type & MaskNameLookup16) != 0)
+            {
+                name = LookUp(names!.Names16, BitConverter.ToUInt16(cursor.Slice(3)[1..]));
+                type &= MaskNameLookup16 ^ 0xFF;
             }
             else
             {
@@ -183,10 +196,10 @@ public static class QbStructBuffer
                         break;
                     }
                 case TypeStructure:
-                    value = ParseStruct(ref cursor, depth + 1, nameTable8);
+                    value = ParseStruct(ref cursor, depth + 1, names);
                     break;
                 case TypeArray:
-                    value = ParseArray(ref cursor, depth + 1, nameTable8);
+                    value = ParseArray(ref cursor, depth + 1, names);
                     break;
                 case TypeName:
                     value = BitConverter.ToUInt32(cursor.Slice(4));
@@ -218,12 +231,16 @@ public static class QbStructBuffer
         }
     }
 
+    private static uint LookUp(IReadOnlyList<uint> table, int index) => index < table.Count
+        ? table[index]
+        : throw new InvalidDataException($"name-table index {index} is outside the original table");
+
     /// <summary>Reads the original homogeneous-array grammar with the shared nesting limit.</summary>
     /// <param name="cursor">Borrowed transport positioned at the array header.</param>
     /// <param name="depth">Current nested struct or array depth.</param>
-    /// <param name="nameTable8">Optional original 8-bit name table shared by nested values.</param>
+    /// <param name="names">Optional name tables shared by nested values.</param>
     /// <returns>The element type and decoded values in source order.</returns>
-    private static Array ParseArray(ref QbStructBufferCursor cursor, int depth, IReadOnlyList<uint>? nameTable8)
+    private static Array ParseArray(ref QbStructBufferCursor cursor, int depth, QbStructNameTables? names)
     {
         EnsureNestingDepth(depth);
         var header = cursor.Slice(3);
@@ -268,10 +285,10 @@ public static class QbStructBuffer
                         break;
                     }
                 case TypeStructure:
-                    array.Elements.Add(ParseStruct(ref cursor, depth + 1, nameTable8));
+                    array.Elements.Add(ParseStruct(ref cursor, depth + 1, names));
                     break;
                 case TypeArray:
-                    array.Elements.Add(ParseArray(ref cursor, depth + 1, nameTable8));
+                    array.Elements.Add(ParseArray(ref cursor, depth + 1, names));
                     break;
                 case TypeNone:
                     break;

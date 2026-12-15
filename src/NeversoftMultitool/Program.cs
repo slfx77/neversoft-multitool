@@ -89,6 +89,7 @@ public static class Program
         CreateSkaterCommand.Create,
         BuildParkCommand.Create,
         RecordsCommand.Create,
+        SaveGameCommand.Create,
         PsxMeshCommand.Create,
         NgageSceneCommand.Create,
         PsxMeshDumpCommand.Create,
@@ -154,7 +155,8 @@ public static class Program
         var selected = parseResult.CommandResult;
         var isMeshReport = selected.Command.Name is "info" or "formats" or "dump" &&
                            selected.Parent is System.CommandLine.Parsing.CommandResult { Command.Name: "mesh" };
-        if (selected.Command.Name is not (CapabilitiesCommand.CommandName or GbcThps1ProgramsCommand.CommandName) &&
+        if (selected.Command.Name is not (CapabilitiesCommand.CommandName or GbcThps1ProgramsCommand.CommandName
+                or SaveGameCommand.CommandName) &&
             !isMeshReport)
         {
             AnsiConsole.Write(
