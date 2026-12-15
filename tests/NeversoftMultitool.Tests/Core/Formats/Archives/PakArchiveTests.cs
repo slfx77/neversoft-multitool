@@ -37,10 +37,30 @@ public class PakArchiveTests(TestPaths paths)
     [CorpusFact]
     public void IsPakArchive_WithRawDataPak_ReturnsFalse()
     {
-        var pakPath = paths.FindSampleFile(BuildName, "cap_assets_fast_particle_data.pak.ps2");
-        Assert.SkipWhen(pakPath is null, "cap_assets_fast_particle_data.pak.ps2 not found");
+        var pakPath = paths.FindSampleFile(BuildName, "z_mainmenu_sfx.pak.ps2");
+        Assert.SkipWhen(pakPath is null, "z_mainmenu_sfx.pak.ps2 not found");
 
         Assert.False(PakArchive.IsPakArchive(pakPath));
+    }
+
+    /// <summary>Packages whose entries carry flag 0x04 or 0x08 are read to their first entry, not only past the last such one.</summary>
+    /// <param name="build">The build.</param>
+    /// <param name="pak">The package.</param>
+    /// <param name="entries">How many entries its table holds.</param>
+    [CorpusTheory]
+    [InlineData(BuildName, "cap_assets.pak.ps2", 49)]
+    [InlineData(BuildName, "cap_assets_net.pak.ps2", 34)]
+    [InlineData(BuildName, "cap_assets_fast_particle_data.pak.ps2", 2)]
+    [InlineData("Tony Hawk's American Wasteland (2006-3-1, PC - Final)", "cap_assets.pak.wpc", 91)]
+    [InlineData("Tony Hawk's Proving Ground (2007-9-2, PS2 - Final)", "z_bcity.pak.ps2", 32)]
+    [InlineData("Tony Hawk's Proving Ground (2007-9-2, PS2 - Final)", "z_harbor_net.pak.ps2", 22)]
+    public void GetFileList_PakWithExtraEntryFlags_IsComplete(string build, string pak, int entries)
+    {
+        var pakPath = paths.FindSampleFile(build, pak);
+        Assert.SkipWhen(pakPath is null, $"{pak} not found");
+
+        Assert.True(PakArchive.IsPakArchive(pakPath));
+        Assert.Equal(entries, PakArchive.GetFileList(pakPath).Count);
     }
 
     [CorpusFact]
@@ -230,7 +250,7 @@ public class PakArchiveTests(TestPaths paths)
 
         // Validate broad corpus coverage without pinning the exact split between table-backed and raw PAKs.
         Assert.True(archiveCount >= 700, $"Expected ≥700 archives, got {archiveCount}");
-        Assert.True(rawCount >= 50, $"Expected ≥50 raw data files, got {rawCount}");
+        Assert.True(rawCount >= 40, $"Expected ≥40 raw data files, got {rawCount}");
         Assert.True(totalEntries >= 30000, $"Expected ≥30,000 entries, got {totalEntries}");
     }
 }

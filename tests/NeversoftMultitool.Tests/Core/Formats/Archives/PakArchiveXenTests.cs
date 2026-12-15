@@ -74,10 +74,7 @@ public class PakArchiveXenTests(TestPaths paths)
     {
         var data = Wrap(BuildBigEndianPak(DotLastSentinel, 4), wrapper);
 
-        Assert.False(PakArchive.IsPakArchive(data));
-        Assert.Null(ArchiveTypeDetector.DetectNestedAssetType("theme.pak.ngc", data));
-        Assert.Null(ArchiveTypeDetector.DetectNestedAssetType("build.xen/theme.pak.ngc", data));
-        Assert.Null(ArchiveTypeDetector.DetectNestedAssetType("theme.xen.pak.ngc", data));
+        Assert.True(PakArchive.IsPakArchive(data));
         Assert.Equal(ArchiveAssetType.Pak, ArchiveTypeDetector.DetectNestedAssetType("build.ps3/theme.PAK.XEN", data));
         var entry = Assert.Single(PakArchive.GetFileList(data, false, "theme.pak.xen"));
         Assert.Equal(4u, entry.PakFlags);

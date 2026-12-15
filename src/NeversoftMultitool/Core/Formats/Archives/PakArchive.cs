@@ -57,8 +57,12 @@ public static class PakArchive
     /// <summary>Flag bit indicating the entry has an embedded filename.</summary>
     private const uint HasFilenameFlag = 0x20;
 
-    /// <summary>Known additive family flag bits that still use the standard entry layout.</summary>
-    private const uint SupportedVariantFlags = 0x13;
+    /// <summary>
+    ///     Flag bits that leave the entry's layout and offsets as they are. 0x04 marks the small parts beside a level's main
+    ///     scene (Project 8 and Proving Ground) and 0x08 the pieces of THAW's Create-A-Park packages. An entry with a flag
+    ///     outside this set ends the table, so a missing bit loses every entry on its far side.
+    /// </summary>
+    private const uint SupportedVariantFlags = 0x1F;
 
     /// <summary>GC flag bit: entry data lives in the archive itself, not the companion.</summary>
     private const uint DataInPakFlag = 0x80000000;
@@ -717,7 +721,7 @@ public static class PakArchive
         }
 
         var flags = ReadU32(data, current + 0x1C, bigEndian);
-        if (!IsValidPakFlags(flags, context))
+        if (!IsValidPakFlags(flags))
         {
             return null;
         }
@@ -1064,7 +1068,7 @@ public static class PakArchive
             }
 
             var flags = ReadU32(data, current + 0x1C, bigEndian);
-            if (!IsValidPakFlags(flags, context))
+            if (!IsValidPakFlags(flags))
             {
                 break;
             }
@@ -1130,7 +1134,7 @@ public static class PakArchive
         var candidateFlags = ReadU32(data, pos + 0x1C, bigEndian);
         if (candidateType == 0 ||
             IsSentinel(candidateType) ||
-            !IsValidPakFlags(candidateFlags, context) ||
+            !IsValidPakFlags(candidateFlags) ||
             HasEmbeddedFilename(candidateFlags) != hasFilename)
         {
             return false;
@@ -1153,18 +1157,8 @@ public static class PakArchive
         return true;
     }
 
-    private static bool IsValidPakFlags(uint flags, PakContext context)
-    {
-        // The Xbox 360 Skate Park PAK puts five compact, header-relative subzone
-        // records between the main scene and the prop records. PS3 also uses this
-        // bit on full records with embedded names.
-        if (flags == 4 && context is { BigEndian: true, BeSourceSuffix: ".xen" })
-        {
-            return true;
-        }
-        var familyFlags = SupportedVariantFlags | (context.BeSourceSuffix == ".ps3" || context.HeaderRelativeWiiPrimary ? 4u : 0u);
-        return (flags & ~(familyFlags | HasFilenameFlag | DataInPakFlag)) == 0;
-    }
+    private static bool IsValidPakFlags(uint flags) =>
+        (flags & ~(SupportedVariantFlags | HasFilenameFlag | DataInPakFlag)) == 0;
 
     private static bool HasEmbeddedFilename(uint flags)
     {

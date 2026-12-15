@@ -54,7 +54,7 @@ public sealed class P8Ps3ParkSourceTests(TestPaths paths)
     }
 
     [Fact]
-    public void Ps3SubzoneFlagRetainsEarlierEntriesAndExactResourceKeys()
+    public void SubzoneFlagRetainsEarlierEntriesAndExactResourceKeys()
     {
         var bytes = Package(
             ("main.mdl.ps3", SceneType, MainKey, BankKey, 0, [11]),
@@ -71,8 +71,8 @@ public sealed class P8Ps3ParkSourceTests(TestPaths paths)
         Assert.Equal(0x24u, entries[1].PakFlags);
         Assert.Equal(entries.Select(static entry => entry.PakFullNameChecksum),
             typed.Select(static item => item.Entry.PakFullNameChecksum));
-        // The PS3 marker does not broaden the existing Xenon/LE admission mask.
-        Assert.Single(PakArchive.GetFileList(bytes, sourceName: "probe.pak.xen"));
+        // The flag leaves the layout of the entry alone on the other platforms too.
+        Assert.Equal(3, PakArchive.GetFileList(bytes, sourceName: "probe.pak.xen").Count);
     }
 
     [Theory]

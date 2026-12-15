@@ -133,18 +133,21 @@ public sealed class PakArchiveMetadataTests
     }
 
     [Theory]
-    [InlineData(true, "probe.pak.xen", 2)]
-    [InlineData(true, "probe.pak.ps3", 2)]
-    [InlineData(true, "probe.pak.ngc", 1)]
-    [InlineData(false, "probe.pak.xen", 1)]
-    public void CompactSubzoneFlagUsesTheSelectedBigEndianPlatform(bool bigEndian, string name, int count)
+    [InlineData(true, "probe.pak.xen", 0x04)]
+    [InlineData(true, "probe.pak.ps3", 0x04)]
+    [InlineData(true, "probe.pak.ngc", 0x04)]
+    [InlineData(false, "probe.pak.ps2", 0x04)]
+    [InlineData(false, "probe.pak.ps2", 0x08)]
+    [InlineData(false, "probe.pak.wpc", 0x08)]
+    public void AnEntryWithAnExtraFlagDoesNotEndTheTable(bool bigEndian, string name, uint flag)
     {
         var data = CreatePak(false, bigEndian, ShortNameChecksum, FullNameChecksum);
-        WriteU32(data, 0x1C, 4, bigEndian);
+        WriteU32(data, 0x1C, flag, bigEndian);
         WriteU32(data, 0x3C, 0, bigEndian);
         var ordinary = PakArchive.GetFileList(data, sourceName: name);
         var typed = PakArchive.GetTypedEntries(data, sourceName: name);
-        Assert.Equal(count, ordinary.Count);
+        Assert.Equal(2, ordinary.Count);
+        Assert.Equal(flag, ordinary[0].PakFlags);
         Assert.Equal(ordinary.Select(e => e.PakAssetChecksum), typed.Select(e => e.Entry.PakAssetChecksum));
     }
 
