@@ -14,6 +14,12 @@ internal static class QbScriptStruct
         var fields = new List<QbStructBuffer.Component>();
         foreach (var (key, data) in value.Fields())
         {
+            if (data is { Kind: QbTokenType.KeywordScript })
+            {
+                // An inline script belongs to the struct but is no value of it.
+                continue;
+            }
+
             // A save stores a flag as a name in a field that has no name itself.
             fields.Add(data is { } stored
                 ? new QbStructBuffer.Component
@@ -34,7 +40,6 @@ internal static class QbScriptStruct
             }
             else if (unnamed.Kind != QbTokenType.KeywordScript)
             {
-                // An inline script belongs to the struct but is no value of it.
                 fields.Add(new QbStructBuffer.Component { Value = Convert(unnamed) });
             }
         }

@@ -486,12 +486,20 @@ public static class QbSectionParser
 
                 tokens.Add(new QbToken { Type = QbTokenType.KeywordScript, Offset = scriptData });
                 var body = ctx.ReadBlob(scriptData, scriptSize);
-                tokens.AddRange(QbFile.TokenizeScriptBody(body, ctx.BigEndian, ctx.NewEncoding, ctx.Ps3WideStrings, ctx.CancellationToken));
-                if (tokens[^1].Type != QbTokenType.KeywordEndScript)
+                var bodyTokens = QbFile.TokenizeScriptBody(body, ctx.BigEndian, ctx.NewEncoding, ctx.Ps3WideStrings, ctx.CancellationToken);
+                // American Wasteland's bodies go on behind their own "endscript", with the end of a line and of a file.
+                var last = bodyTokens.FindLastIndex(static token =>
+                    token.Type is not (QbTokenType.EndOfFile or QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber));
+                if (last >= 0 && bodyTokens[last].Type == QbTokenType.KeywordEndScript)
                 {
-                    tokens.Add(new QbToken { Type = QbTokenType.KeywordEndScript, Offset = scriptData + scriptSize });
+                    bodyTokens.RemoveRange(last + 1, bodyTokens.Count - last - 1);
+                }
+                else
+                {
+                    bodyTokens.Add(new QbToken { Type = QbTokenType.KeywordEndScript, Offset = scriptData + scriptSize });
                 }
 
+                tokens.AddRange(bodyTokens);
                 end = scriptData + scriptSize + padding;
                 ptr = scriptNext;
                 continue;

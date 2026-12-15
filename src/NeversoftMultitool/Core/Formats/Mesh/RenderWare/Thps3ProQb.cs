@@ -49,7 +49,8 @@ internal sealed class Thps3ProQb
             {
                 if (script >= 0) throw Bad("A script is nested inside another script.");
                 script = i;
-                if (i + 1 < _tokens.Length && _tokens[i + 1].Type == QbTokenType.Name)
+                // A script inside a literal is a value of it. The name behind the keyword can be its first command.
+                if (opens.Count == 0 && i + 1 < _tokens.Length && _tokens[i + 1].Type == QbTokenType.Name)
                     Index(_functions, _tokens[i + 1].NameChecksum, i);
             }
             if (script >= 0)
@@ -184,12 +185,22 @@ internal sealed class Thps3ProQb
             ? Source._ends[Index] + 1 : Index + 1;
 
         // An option can own a named inline script. Its command arguments are not fields of the enclosing option.
+        // From American Wasteland on the script is the value of a field, and the field's name is its name.
         internal IEnumerable<(uint Name, ReadOnlyMemory<QbToken> Commands)> InlineScripts()
         {
-            if (Kind != QbTokenType.StartStruct) throw Source.Bad("Expected a structure.");
+            foreach (var (key, data) in Fields())
+            {
+                if (data is { Kind: QbTokenType.KeywordScript } script)
+                    yield return (key.Key, Source._tokens.AsMemory(script.Index + 1, Source._ends[script.Index] - script.Index - 1));
+            }
             for (var i = Index + 1; i < Source._ends[Index];)
             {
                 var child = new Value(Source, i);
+                if (child.Kind == QbTokenType.Equals)
+                {
+                    i = new Value(Source, i + 1).Next;
+                    continue;
+                }
                 if (child.Kind == QbTokenType.KeywordScript)
                 {
                     if (i + 1 >= Source._ends[i] || Source._tokens[i + 1].Type != QbTokenType.Name)

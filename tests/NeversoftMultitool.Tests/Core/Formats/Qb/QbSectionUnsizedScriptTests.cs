@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 
+using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Qb;
 using NeversoftMultitool.Tests.Helpers;
 
@@ -25,6 +26,27 @@ public sealed class QbSectionUnsizedScriptTests(TestPaths paths)
         Assert.NotEmpty(classic);
         Assert.Equal(classic, Scripts(QbFile.Parse(file + ".ps2")));
     }
+
+    /// <summary>An option keeps its outfit rule under the same name in both formats.</summary>
+    [Fact]
+    public void AnOptionHasItsRuleInBothFormats()
+    {
+        Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
+        var file = Path.Combine(paths.SampleBuildsDir!, paths.ResolveBuildName(Build), "DATAP", "scripts", "game", "cas_skater_m.qb");
+        Assert.SkipWhen(!File.Exists(file), "Underground 2 is not available");
+        var classic = Rules(file);
+
+        Assert.NotEmpty(classic);
+        Assert.Equal(classic, Rules(file + ".ps2"));
+    }
+
+    private static string[] Rules(string file) =>
+    [
+        .. new Thps3ProQb(QbFile.Parse(file), TestContext.Current.CancellationToken).RequireGlobal("skater_m_head").Elements()
+            .SelectMany(static option => option.InlineScripts())
+            .Select(static rule => $"{rule.Name:X8} " + string.Join(' ', rule.Commands.ToArray()
+                .Select(static token => $"{token.Type}:{token.NameChecksum:X8}")))
+    ];
 
     /// <summary>Each inline script as its tokens' types and names, line ends left out.</summary>
     private static List<string> Scripts(QbFile file)
