@@ -15,9 +15,14 @@ internal static class QbStructFields
     internal static int? Integer(this IReadOnlyList<QbStructBuffer.Component> fields, string name) =>
         fields.Find(name)?.Value as int?;
 
-    /// <summary>The number of the first field with the name, or null.</summary>
+    /// <summary>The number of the first field with the name, whole or not, or null.</summary>
     internal static float? Number(this IReadOnlyList<QbStructBuffer.Component> fields, string name) =>
-        fields.Find(name)?.Value as float?;
+        fields.Find(name)?.Value switch
+        {
+            int whole => whole,
+            float number => number,
+            _ => null
+        };
 
     /// <summary>The name held by the first field with the name, or null.</summary>
     internal static uint? Key(this IReadOnlyList<QbStructBuffer.Component> fields, string name) =>
