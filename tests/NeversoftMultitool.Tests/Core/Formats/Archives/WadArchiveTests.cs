@@ -128,6 +128,36 @@ public class WadArchiveTests(TestPaths paths)
         }
     }
 
+    /// <summary>Project 8's archive is larger than 2 GB, and its index stores the sectors past that point as negative numbers.</summary>
+    [Fact]
+    public void SectorsPastTwoGigabytesAreReadAsPositive()
+    {
+        var tempRoot = CreateTempRoot();
+        try
+        {
+            var wadPath = Path.Combine(tempRoot, "large.wad");
+            File.WriteAllBytes(wadPath, [0x2A]);
+            using (var writer = new BinaryWriter(File.Create(WadArchive.GetHedPath(wadPath))))
+            {
+                foreach (var (sector, name) in new[] { (0u, "a.bin\0\0\0"), (1u, "b.bin\0\0\0"), (0x0F000002u, "c.bin\0\0\0"), (0xFFF01B18u, "d.bin\0\0\0") })
+                {
+                    writer.Write(sector);
+                    writer.Write(2048u);
+                    writer.Write(System.Text.Encoding.ASCII.GetBytes(name));
+                }
+
+                writer.Write(uint.MaxValue);
+            }
+
+            Assert.Equal([0L, 2048L, 4096L, 0x101B18L * 2048],
+                WadArchive.GetFileList(wadPath, TestContext.Current.CancellationToken).Select(static entry => entry.Offset));
+        }
+        finally
+        {
+            Directory.Delete(tempRoot, true);
+        }
+    }
+
     [Fact]
     public void GetFileList_HashedLowByteAsciiAndNull_RemainsHashed()
     {

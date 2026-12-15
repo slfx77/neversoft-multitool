@@ -322,13 +322,14 @@ public static class WadArchive
             });
         }
 
-        // Some THAW HEDs store lower-24-bit sector indices plus region flags in the upper byte.
-        // Convert those sector-addressed offsets into byte offsets when the table layout matches.
+        // From American Wasteland on an offset counts sectors, in the lower 21 bits. The upper byte of a music or voice index
+        // holds region flags. Project 8's large archive instead has every upper bit set from 2 GB on, because the offset
+        // was a negative number when it was divided.
         if (IsSectorBased(entries))
         {
             foreach (var entry in entries)
             {
-                entry.Offset = (entry.Offset & 0x00FFFFFF) * 2048;
+                entry.Offset = (entry.Offset & 0x001FFFFF) * 2048;
             }
         }
 
