@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 
+using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Qb;
 using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 
@@ -7,7 +8,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.SkaterEditor;
 
 /// <summary>Runs the outfit rules, the scripts that options carry: a closed hood replaces long hair, for example.</summary>
 /// <remarks>THUG source, Gfx/ModelAppearance.cpp, <c>CModelAppearance::CallMemberFunction</c>.</remarks>
-internal sealed class ThugSkaterRules
+internal sealed class ThugSkaterRules : IQbScriptHost
 {
     private static readonly uint SetPart = QbChecksum.HashLower("SetPart");
     private static readonly uint ClearPart = QbChecksum.HashLower("ClearPart");
@@ -29,7 +30,7 @@ internal sealed class ThugSkaterRules
     /// <summary>Runs the rules of every choice in the editor's order. An earlier rule can take a later choice away.</summary>
     internal static void Apply(ThugSkaterScripts scripts, ThugSkaterAppearance appearance)
     {
-        var runner = new QbScriptRunner(scripts.Function, Questions, new ThugSkaterRules(scripts, appearance).Run);
+        var runner = new QbScriptRunner(new ThugSkaterRules(scripts, appearance));
         foreach (var slot in scripts.Slots)
         {
             if (scripts.Option(slot.Name("part"), appearance)?.Script("disqualify_script") is { } rule)
@@ -39,7 +40,16 @@ internal sealed class ThugSkaterRules
         }
     }
 
-    private bool? Run(uint command, QbScriptParameters arguments, QbScriptParameters locals)
+    QbScriptBody? IQbScriptHost.Function(uint name) => _scripts.Function(name);
+
+    // The rules name lists and options only to the commands below, which look them up themselves.
+    Thps3ProQb.Value? IQbScriptHost.Global(uint name) => null;
+
+    bool IQbScriptHost.Asks(uint name) => Questions.Contains(name);
+
+    float IQbScriptHost.Draw() => throw new InvalidDataException("An outfit rule draws lots.");
+
+    bool? IQbScriptHost.Perform(uint command, QbScriptParameters arguments, QbScriptParameters locals)
     {
         if (command == SetPart)
         {

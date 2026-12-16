@@ -11,8 +11,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>
 ///     The nodes of a THPS4, Underground or Underground 2 level, from the script beside its scene: which parts of the scene are
-///     there from the start, where the movable ones stand, and which models stand in the level. A switch in the document shows
-///     what is not there from the start.
+///     there from the start, where the movable ones stand, and which models and people stand in the level. A switch in the
+///     document shows what is not there from the start.
 /// </summary>
 internal sealed class LevelNodes
 {
@@ -31,17 +31,24 @@ internal sealed class LevelNodes
     /// <summary>How the switch for a kind of item begins, such as the letters to collect.</summary>
     internal const string ItemsIdPrefix = "level.items.";
 
+    /// <summary>The switch for the people and animals.</summary>
+    internal const string PeopleId = "level.people";
+
+    /// <summary>The switch for the people and animals that only a script creates, such as those of one goal.</summary>
+    internal const string ScriptedPeopleId = "level.scripted-people";
+
     private const string NetworkSuffix = "_net";
     private const string NightPrefix = "NightOn";
     private const string ProSetPrefix = "ProSet";
     private static readonly uint LevelGeometry = QbChecksum.HashLower("LevelGeometry");
     private static readonly uint LevelObject = QbChecksum.HashLower("LevelObject");
 
-    // Those who walk about name a model only for the program that places the nodes. The game builds most of them from a profile.
     private static readonly uint Pedestrian = QbChecksum.HashLower("Pedestrian");
 
     private readonly Dictionary<uint, Part> _parts = [];
     private readonly List<Model> _models = [];
+    private readonly List<LevelPerson> _people = [];
+    private readonly HashSet<uint> _present = [];
     private readonly IReadOnlyDictionary<string, bool>? _choices;
     private readonly bool _isNetworkLevel;
 
@@ -56,6 +63,15 @@ internal sealed class LevelNodes
 
     /// <summary>The nodes that name a model file.</summary>
     internal IReadOnlyList<Model> Models => _models;
+
+    /// <summary>The nodes for people and animals.</summary>
+    internal IReadOnlyList<LevelPerson> People => _people;
+
+    /// <summary>Whether the viewer wants to see the people and animals.</summary>
+    internal bool ShowsPeople => _choices?.GetValueOrDefault(PeopleId, true) != false;
+
+    /// <summary>Whether a node of this name is there from the start.</summary>
+    internal bool HasAtStart(uint name) => _present.Contains(name);
 
     /// <summary>Reads the nodes of a level from the script beside its scene.</summary>
     /// <param name="scene">The scene.</param>
@@ -105,7 +121,7 @@ internal sealed class LevelNodes
             nodes.Add(WithSharedFields(script, node));
         }
 
-        return nodes._parts.Count > 0 || nodes._models.Count > 0 ? nodes : null;
+        return nodes._parts.Count > 0 || nodes._models.Count > 0 || nodes._people.Count > 0 ? nodes : null;
     }
 
     /// <summary>Whether something is there, by the engine's rules: ParseNodeArray in the released source of Underground.</summary>
@@ -142,6 +158,11 @@ internal sealed class LevelNodes
             return;
         }
 
+        if (Flag(fields, "CreatedAtStart") && !(_isNetworkLevel && Flag(fields, "AbsentInNetGames")))
+        {
+            _present.Add(name.Key);
+        }
+
         var kind = Field(fields, "Class")?.Key;
         if (kind == LevelGeometry || kind == LevelObject)
         {
@@ -149,7 +170,11 @@ internal sealed class LevelNodes
             _parts[name.Key] = new Part(
                 kind == LevelObject ? ReadPlace(fields) : null, Flag(fields, "Occluder"), ReadGates(fields, id, label));
         }
-        else if (kind != Pedestrian && ReadModelPath(fields) is { } path)
+        else if (kind == Pedestrian)
+        {
+            _people.Add(ReadPerson(fields, name));
+        }
+        else if (ReadModelPath(fields) is { } path)
         {
             var item = LevelItems.Find(path);
             _models.Add(new Model(name.Name, path, ReadPlace(fields), ReadGates(fields,
@@ -163,6 +188,36 @@ internal sealed class LevelNodes
         model.Text.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase)
             ? AssetSource.NormalizeRelativeCompanionPath(model.Text[..^".mdl".Length])
             : null;
+
+    private static LevelPerson ReadPerson(List<Thps3ProQb.Value> fields, Thps3ProQb.Value name)
+    {
+        var gates = ReadGates(fields, ScriptedPeopleId, "People and animals that a script creates");
+        var profile = Name(fields, "Profile");
+        return new LevelPerson(name.Name, name.Key, ReadPlace(fields), gates)
+        {
+            // Those with a profile name a model only for the program that places the nodes.
+            Skin = profile is null && LastField(fields, "Model") is { Kind: QbTokenType.String or QbTokenType.LocalString } model &&
+                   model.Text.EndsWith(".skin", StringComparison.OrdinalIgnoreCase)
+                ? model.Text.Replace('\\', '/')
+                : null,
+            Profile = profile,
+            Skeleton = Name(fields, "SkeletonName"),
+            Clips = [.. new[] { Name(fields, "AnimName"), Name(fields, "Extra_Anims") }.OfType<uint>()],
+            DefaultClip = Name(fields, "defaultAnimName"),
+            Script = Name(fields, "TriggerScript")
+        };
+    }
+
+    private static uint? Name(List<Thps3ProQb.Value> fields, string name) =>
+        LastField(fields, name) is { Kind: QbTokenType.Name } value ? value.Key : null;
+
+    // Some people have a field twice. The game then takes the second one.
+    private static Thps3ProQb.Value? LastField(List<Thps3ProQb.Value> fields, string name)
+    {
+        var key = QbChecksum.HashLower(name);
+        return fields.Select(structure => structure.Fields().LastOrDefault(field => field.Key.Key == key && field.Data is not null).Data)
+            .FirstOrDefault(static value => value is not null);
+    }
 
     private static Gates ReadGates(List<Thps3ProQb.Value> fields, string id, string label) =>
         new(Flag(fields, "CreatedAtStart"), Flag(fields, "AbsentInNetGames"), id, label);

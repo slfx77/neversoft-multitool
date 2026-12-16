@@ -2,23 +2,18 @@
 
 using System.Globalization;
 using System.Text;
+using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 
 namespace NeversoftMultitool.Core.Formats.Qb;
 
 /// <summary>Runs the small scripts a game keeps beside its data, such as the rules that keep two pieces of clothing apart.</summary>
-/// <param name="functions">Finds a script function by name.</param>
-/// <param name="questions">The host's commands that a condition can ask.</param>
-/// <param name="command">
-///     Runs one of the game's own commands with its parameters and the caller's, and returns its answer, or null when it is not
-///     one this host offers.
-/// </param>
+/// <param name="host">Stands in for the game.</param>
 /// <remarks>
-///     It knows conditions, choices, counted loops, assignments, calls and a few commands that only compute. Anything else stops
-///     the run, so a script never has half its effect without notice.
+///     It knows conditions, choices, loops, assignments, calls and a few commands that only compute. A command that the host does
+///     not offer ends the run with an exception, so a script never has half its effect without notice.
 /// </remarks>
-internal sealed class QbScriptRunner(Func<uint, QbScriptBody?> functions, IReadOnlySet<uint> questions,
-    Func<uint, QbScriptParameters, QbScriptParameters, bool?> command)
+internal sealed class QbScriptRunner(IQbScriptHost host)
 {
     private const int MaximumDepth = 32;
     private const int MaximumSteps = 100_000;
@@ -33,6 +28,7 @@ internal sealed class QbScriptRunner(Func<uint, QbScriptBody?> functions, IReadO
 
     private int _depth;
     private int _steps;
+    private bool _isStopped;
 
     private enum Flow
     {
@@ -44,8 +40,9 @@ internal sealed class QbScriptRunner(Func<uint, QbScriptBody?> functions, IReadO
     /// <summary>Runs a script.</summary>
     /// <param name="script">The script.</param>
     /// <param name="arguments">The parameters it is called with, or null for none.</param>
+    /// <returns>What the script returns, or null.</returns>
     /// <exception cref="InvalidDataException">The script uses something this runner does not know.</exception>
-    internal void Run(QbScriptBody script, QbScriptParameters? arguments = null)
+    internal QbScriptParameters? Run(QbScriptBody script, QbScriptParameters? arguments = null)
     {
         if (++_depth > MaximumDepth)
         {
@@ -63,12 +60,22 @@ internal sealed class QbScriptRunner(Func<uint, QbScriptBody?> functions, IReadO
             locals.Append(arguments);
         }
 
-        Run(script, 0, script.Lines.Count, locals);
+        Run(script, 0, script.Lines.Count, locals, out var result);
         _depth--;
+        return result;
     }
 
+    /// <summary>Ends the run after the command that is being performed.</summary>
+    internal void Stop() => _isStopped = true;
+
     /// <summary>Whether a name in a condition is a question to the game and not a value.</summary>
-    internal bool Knows(uint name) => name == GotParam || name == ChecksumEquals || questions.Contains(name);
+    internal bool Knows(uint name) => name == GotParam || name == ChecksumEquals || host.Asks(name);
+
+    /// <summary>Finds a value the scripts define outside of functions, or returns null.</summary>
+    internal Thps3ProQb.Value? Global(uint name) => host.Global(name);
+
+    /// <summary>A number from 0 up to 1 for a script that draws lots.</summary>
+    internal float Draw() => host.Draw();
 
     /// <summary>Runs a command or a script function.</summary>
     /// <returns>Its answer. A script function and a command without an answer say yes.</returns>
@@ -101,19 +108,31 @@ internal sealed class QbScriptRunner(Func<uint, QbScriptBody?> functions, IReadO
             return true;
         }
 
-        if (command(name, arguments, locals) is { } answer)
+        if (host.Perform(name, arguments, locals) is { } answer)
         {
             return answer;
         }
 
-        Run(functions(name) ?? throw caller.Source.Bad($"The script command '{caller.Source.ResolveName(name)}' is not known."), arguments);
+        // What a script returns goes to the one that called it.
+        if (Run(host.Function(name) ?? throw caller.Source.Bad($"The script command '{caller.Source.ResolveName(name)}' is not known."),
+                arguments) is { } result)
+        {
+            locals.Append(result);
+        }
+
         return true;
     }
 
-    private Flow Run(QbScriptBody script, int from, int to, QbScriptParameters locals)
+    private Flow Run(QbScriptBody script, int from, int to, QbScriptParameters locals, out QbScriptParameters? result)
     {
+        result = null;
         for (var i = from; i < to; i++)
         {
+            if (_isStopped)
+            {
+                return Flow.Return;
+            }
+
             if (++_steps > MaximumSteps)
             {
                 throw script.Source.Bad("A script does not end.");
@@ -126,7 +145,7 @@ internal sealed class QbScriptRunner(Func<uint, QbScriptBody?> functions, IReadO
                     {
                         var (otherwise, end) = Branches(script, i, to);
                         var (start, stop) = line.Condition() ? (i + 1, otherwise) : (Math.Min(otherwise + 1, end), end);
-                        var flow = Run(script, start, stop, locals);
+                        var flow = Run(script, start, stop, locals, out result);
                         if (flow != Flow.Next)
                         {
                             return flow;
@@ -138,7 +157,7 @@ internal sealed class QbScriptRunner(Func<uint, QbScriptBody?> functions, IReadO
                 case QbTokenType.KeywordSwitch:
                     {
                         var (start, stop, end) = Choice(script, i, to, line.Value(), locals);
-                        var flow = Run(script, start, stop, locals);
+                        var flow = Run(script, start, stop, locals, out result);
                         if (flow != Flow.Next)
                         {
                             return flow;
@@ -150,10 +169,10 @@ internal sealed class QbScriptRunner(Func<uint, QbScriptBody?> functions, IReadO
                 case QbTokenType.KeywordBegin:
                     {
                         var end = Closing(script, i, to, QbTokenType.KeywordBegin, QbTokenType.KeywordRepeat);
-                        var times = Line(script, script.Lines[end], locals).Count();
-                        for (var turn = 0; turn < times; turn++)
+                        int? times = null;
+                        for (var turn = 0; times is null || turn < times; turn++)
                         {
-                            var flow = Run(script, i + 1, end, locals);
+                            var flow = Run(script, i + 1, end, locals, out result);
                             if (flow == Flow.Return)
                             {
                                 return flow;
@@ -163,6 +182,12 @@ internal sealed class QbScriptRunner(Func<uint, QbScriptBody?> functions, IReadO
                             {
                                 break;
                             }
+
+                            // The game reads the number after the first turn. A loop without one ends only in itself.
+                            if (turn == 0)
+                            {
+                                times = Line(script, script.Lines[end], locals).Rest().Number;
+                            }
                         }
 
                         i = end;
@@ -171,6 +196,7 @@ internal sealed class QbScriptRunner(Func<uint, QbScriptBody?> functions, IReadO
                 case QbTokenType.KeywordBreak:
                     return Flow.Break;
                 case QbTokenType.KeywordReturn:
+                    result = line.Rest();
                     return Flow.Return;
                 default:
                     line.Perform();

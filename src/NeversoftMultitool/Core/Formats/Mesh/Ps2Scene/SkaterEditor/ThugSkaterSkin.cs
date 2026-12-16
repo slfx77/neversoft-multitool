@@ -12,8 +12,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.SkaterEditor;
 /// <summary>Adds one part of a skater to a model, with the pictures, colours and placements the skater has.</summary>
 /// <param name="document">The model, whose first skeleton is the skater's rig.</param>
 /// <param name="recipe">What the skater is built from.</param>
-/// <param name="inverseBinds">The rig's inverse bind matrices, after scaling.</param>
-internal sealed class ThugSkaterSkin(ModelDocument document, ThugSkaterRecipe recipe, Matrix4x4[] inverseBinds)
+/// <param name="inverseBinds">The rig's inverse bind matrices after scaling, or null when no joint is scaled.</param>
+internal sealed class ThugSkaterSkin(ModelDocument document, ThugSkaterRecipe recipe, Matrix4x4[]? inverseBinds)
 {
     // A repeating picture's coordinates are fixed-point texels, and the game moves them by 64 texels where it moves
     // the others by one whole picture.
@@ -63,7 +63,8 @@ internal sealed class ThugSkaterSkin(ModelDocument document, ThugSkaterRecipe re
             material.BaseColor = new Vector4(Vector3.Min(tint, Vector3.One), 1);
         }
 
-        Ps2MaterialWriter.ApplyPs2Material(document, material, native, _ => picture, isLayer: layer.Pass > 0);
+        Ps2MaterialWriter.ApplyPs2Material(document, material, native, _ => picture, isLayer: layer.Pass > 0,
+            Ps2SceneGeometryWriter.IsFaded(layer));
         return ModelDocumentGeometryAdapter.AddMaterial(document, material);
     }
 

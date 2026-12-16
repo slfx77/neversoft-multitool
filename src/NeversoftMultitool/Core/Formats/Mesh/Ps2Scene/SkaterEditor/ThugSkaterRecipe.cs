@@ -48,17 +48,28 @@ internal sealed class ThugSkaterRecipe
 
     internal IReadOnlyList<Part> Parts => _parts;
 
+    /// <summary>The recipe for someone whose whole body is one file, such as an animal.</summary>
+    /// <param name="mesh">The file, as the scripts spell it.</param>
+    internal static ThugSkaterRecipe OfOneFile(string mesh)
+    {
+        var recipe = new ThugSkaterRecipe();
+        recipe._parts.Add(new Part(Body, mesh, ColoursByLayer: false));
+        return recipe;
+    }
+
     /// <summary>Works out what a skater is built from.</summary>
     /// <param name="scripts">The game's scripts.</param>
     /// <param name="appearance">The skater, after the outfit rules have run.</param>
-    internal static ThugSkaterRecipe Create(ThugSkaterScripts scripts, ThugSkaterAppearance appearance)
+    /// <param name="hidden">The editor's lists whose parts are not shown, or null for none.</param>
+    internal static ThugSkaterRecipe Create(
+        ThugSkaterScripts scripts, ThugSkaterAppearance appearance, IReadOnlyCollection<uint>? hidden = null)
     {
         var recipe = new ThugSkaterRecipe();
         foreach (var slot in scripts.Slots)
         {
             var name = slot.Name("part");
             var option = scripts.Option(name, appearance);
-            if (option is not null)
+            if (option is not null && hidden?.Contains(name) != true)
             {
                 recipe.AddPart(name, option);
                 recipe.AddPictures(name, option);

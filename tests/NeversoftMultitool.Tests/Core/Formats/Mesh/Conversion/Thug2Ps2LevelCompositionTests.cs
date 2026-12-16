@@ -64,7 +64,7 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
                 .ToArray();
             Assert.NotEmpty(skyMeshes);
             Assert.NotEmpty(levelMeshes);
-            Assert.Equal(document.Meshes.Count, skyMeshes.Length + levelMeshes.Length + document.Meshes.Count(LevelLayers.IsModel));
+            Assert.Equal(document.Meshes.Count, skyMeshes.Length + levelMeshes.Length + document.Meshes.Count(LevelLayers.IsPlaced));
             LevelLayers.AssertOrder(document.Meshes);
 
             Assert.All(skyMeshes.SelectMany(static mesh => mesh.Primitives), primitive =>
@@ -127,12 +127,8 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
         }
 
         Assert.Equal(15, networkCount);
-        Assert.Equal(1_202_401, triangleCount);
-        Assert.Equal(12_508, emittedTextureCount);
-        Assert.Equal(364, paintedCount);
-        Assert.Equal(67_136, boundMaterialCount);
-        Assert.Equal(138, skyBoundMaterialCount);
-        Assert.Equal(66_177, levelBoundMaterialCount);
+        Assert.Equal((1_652_599, 13_210, 364), (triangleCount, emittedTextureCount, paintedCount));
+        Assert.Equal((67_957, 138, 66_177), (boundMaterialCount, skyBoundMaterialCount, levelBoundMaterialCount));
     }
 
     [CorpusFact]
@@ -199,7 +195,7 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
                     .ToArray();
                 Assert.NotEmpty(skyMeshes);
                 Assert.NotEmpty(levelMeshes);
-                Assert.Equal(document.Meshes.Count, skyMeshes.Length + levelMeshes.Length + document.Meshes.Count(LevelLayers.IsModel));
+                Assert.Equal(document.Meshes.Count, skyMeshes.Length + levelMeshes.Length + document.Meshes.Count(LevelLayers.IsPlaced));
                 LevelLayers.AssertOrder(document.Meshes);
                 Assert.All(skyMeshes.SelectMany(static mesh => mesh.Primitives), primitive =>
                     Assert.Single(primitive.NativeMetadata.OfType<PsxSkyRenderMetadata>()));
@@ -233,12 +229,8 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
             }
 
             Assert.Equal(15, networkCount);
-            Assert.Equal(1_202_401, triangleCount);
-            Assert.Equal(12_508, emittedTextureCount);
-            Assert.Equal(364, paintedCount);
-            Assert.Equal(67_136, boundMaterialCount);
-            Assert.Equal(138, skyBoundMaterialCount);
-            Assert.Equal(66_177, levelBoundMaterialCount);
+            Assert.Equal((1_652_599, 13_210, 364), (triangleCount, emittedTextureCount, paintedCount));
+            Assert.Equal((67_957, 138, 66_177), (boundMaterialCount, skyBoundMaterialCount, levelBoundMaterialCount));
         }
         finally
         {

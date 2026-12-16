@@ -33,12 +33,14 @@ internal static class Ps2MaterialWriter
     /// <param name="material">The game's material.</param>
     /// <param name="textureProvider">Finds a picture by its checksum.</param>
     /// <param name="isLayer">Whether the material draws a layer that lies exactly on another one.</param>
+    /// <param name="isFaded">Whether some corners of what the material draws are not solid themselves.</param>
     internal static void ApplyPs2Material(
         ModelDocument document,
         RenderMaterial renderMaterial,
         Ps2Material material,
         MeshChecksumTextureResolver? textureProvider,
-        bool isLayer = false)
+        bool isLayer = false,
+        bool isFaded = true)
     {
         byte[]? pngBytes = null;
         if (textureProvider != null && material.TextureChecksum != 0)
@@ -139,6 +141,12 @@ internal static class Ps2MaterialWriter
                 renderMaterial.AlphaCutoff = material.AlphaRef >= 2
                     ? GsAlphaRefToCutoff(material.AlphaRef)
                     : 0.5f;
+                return;
+            }
+
+            // Nothing of it lets anything through, so it is solid: as a blended surface it would not hide what is behind it.
+            if (textureAlphaMode == "OPAQUE" && !isFaded)
+            {
                 return;
             }
         }

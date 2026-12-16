@@ -4,7 +4,7 @@ using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 
 namespace NeversoftMultitool.Core.Formats.Qb;
 
-/// <summary>The parameters of a running script or a call: named values, flags, and unnamed texts.</summary>
+/// <summary>The parameters of a running script or a call: named values, flags, and other values without a name.</summary>
 /// <remarks>
 ///     A value is an <see cref="int" />, a <see cref="float" />, a <see cref="string" />, a <see cref="uint" /> for a name, or
 ///     anything else a struct in a script can hold, which a script can only pass on.
@@ -17,6 +17,12 @@ internal sealed class QbScriptParameters
     /// <summary>The first text without a name, or null.</summary>
     internal string? Text { get; private set; }
 
+    /// <summary>The first whole number without a name, or null.</summary>
+    internal int? Number { get; private set; }
+
+    /// <summary>The first thing without a name, which can be a flag, or null.</summary>
+    internal object? First { get; private set; }
+
     /// <summary>The names that stand without a value.</summary>
     internal IReadOnlySet<uint> Flags => _flags;
 
@@ -24,9 +30,30 @@ internal sealed class QbScriptParameters
 
     internal void Set(string name, object value) => Set(QbChecksum.HashLower(name), value);
 
-    internal void Flag(uint name) => _flags.Add(name);
+    /// <summary>Adds something without a name. A name that stands like this is a flag.</summary>
+    internal void Add(object value)
+    {
+        First ??= value;
+        switch (value)
+        {
+            case uint flag:
+                _flags.Add(flag);
+                break;
+            case string text:
+                Text ??= text;
+                break;
+            case int number:
+                Number ??= number;
+                break;
+        }
+    }
 
-    internal void AddText(string text) => Text ??= text;
+    /// <summary>Takes away a value and a flag.</summary>
+    internal void Remove(uint name)
+    {
+        _values.Remove(name);
+        _flags.Remove(name);
+    }
 
     /// <summary>Whether a value or a flag has the name.</summary>
     internal bool Has(uint name) => _values.ContainsKey(name) || _flags.Contains(name);
@@ -48,7 +75,9 @@ internal sealed class QbScriptParameters
         }
 
         _flags.UnionWith(other._flags);
+        First ??= other.First;
         Text ??= other.Text;
+        Number ??= other.Number;
     }
 
     /// <summary>Adds the fields and flags of a struct.</summary>
@@ -58,9 +87,9 @@ internal sealed class QbScriptParameters
         {
             if (field.NameChecksum == 0)
             {
-                if (field.Value is uint flag)
+                if (field.Value is { } unnamed)
                 {
-                    _flags.Add(flag);
+                    Add(unnamed);
                 }
             }
             else if (field.Value is { } value)

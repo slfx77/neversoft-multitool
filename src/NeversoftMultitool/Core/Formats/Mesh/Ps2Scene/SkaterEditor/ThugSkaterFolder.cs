@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 
 using NeversoftMultitool.Core.Formats.Animation;
+using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Cas;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
@@ -10,15 +11,18 @@ using ParsedPs2Scene = NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene.Ps2Sc
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.SkaterEditor;
 
-/// <summary>The skater editor of Underground and Underground 2, whose files an unpacked copy holds one by one.</summary>
-/// <param name="root">The folder that holds the game's data.</param>
-internal sealed class ThugSkaterFolder(string root) : ThugSkaterSource(root)
+/// <summary>The skater editor of Underground and Underground 2, whose files have places of their own in the game's data.</summary>
+/// <param name="files">The game's files.</param>
+/// <param name="packages">The folders of packages, besides those that hold the editor's own files.</param>
+internal sealed class ThugSkaterFolder(GameFiles files, params IEnumerable<string> packages) : ThugSkaterSource(files)
 {
     private const string ListScript = "scripts/game/cas_parts.qb";
     private const string AnyPart = "models/skater_male/skater_male.skin.ps2";
 
-    private static readonly string[] Packages =
-        ["", "pre/skaterparts/", "pre/casfiles/", "pre/skeletons/", "pre/anims/", "pre/unloadableanims/", "pre/netanims/", "pre/bits/"];
+    private readonly GameFiles _files = files;
+
+    private readonly string[] _packages =
+        ["", "pre/skaterparts/", "pre/casfiles/", "pre/skeletons/", "pre/anims/", "pre/unloadableanims/", "pre/netanims/", "pre/bits/", .. packages];
 
     // Underground 2 has no deck layers.
     private static readonly string[] Scripts =
@@ -32,33 +36,27 @@ internal sealed class ThugSkaterFolder(string root) : ThugSkaterSource(root)
     /// <inheritdoc />
     internal override string FirstGraphic => "images/bits/cag_workspace";
 
-    /// <summary>Opens the editor in a folder, or returns null when the folder has none of this kind.</summary>
-    internal static ThugSkaterFolder? TryOpen(string folder)
+    /// <summary>Opens the editor of a game, or returns null when the game has none of this kind.</summary>
+    internal static ThugSkaterFolder? TryOpen(GameFiles files)
     {
-        var source = new ThugSkaterFolder(folder);
-        return FileSystemAssetSource.FindRelativeFile(folder, ListScript) is not null && source.Find(folder, AnyPart) is not null
-            ? source
-            : null;
+        var source = new ThugSkaterFolder(files);
+        return files.Has(ListScript) && source.Read(AnyPart) is not null ? source : null;
     }
 
     /// <inheritdoc />
     internal override ThugSkaterScripts ReadScripts(CancellationToken token) =>
-        ThugSkaterScripts.Read(Scripts.Select(script => Find(Root, script)).OfType<string>().Select(path => QbFile.Parse(path)), token);
+        ThugSkaterScripts.Read(Scripts.Select(Read).OfType<byte[]>().Select(static script => QbFile.Parse(script)), token);
 
     /// <inheritdoc />
     internal override QbFile ReadNameScript() => QbFile.Parse(Require("scripts/game/misc/compress.qb"));
 
     /// <inheritdoc />
-    internal override Ps2Skeleton ReadRig()
-    {
-        var path = Require("skeletons/thps6_human.ske.ps2", "skeletons/thps5_human.ske.ps2");
-        return SkeletonAssetLoader.Parse(path, File.ReadAllBytes(path));
-    }
+    internal override Ps2Skeleton ReadRig() =>
+        SkeletonAssetLoader.Parse("human.ske.ps2", Require("skeletons/thps6_human.ske.ps2", "skeletons/thps5_human.ske.ps2"));
 
     /// <inheritdoc />
-    internal override SkaAnimation ReadIdle() => SkaFile.Parse(
-        File.ReadAllBytes(Require("anims/thps6_skater_basics/Idle.ska.ps2", "anims/thps5_skater_basics/Idle.ska.ps2")),
-        SkaCompressTable.TryLoad(Require("anims/standardkeyq.bin"), Require("anims/standardkeyt.bin")));
+    internal override SkaAnimation ReadIdle() =>
+        SkaFile.Parse(Require("anims/thps6_skater_basics/Idle.ska.ps2", "anims/thps5_skater_basics/Idle.ska.ps2"), ReadMovementTables());
 
     /// <inheritdoc />
     internal override (IReadOnlyList<ParsedPs2Scene> Parts, int Hidden) ReadParts(IReadOnlyList<string> meshes, CancellationToken token)
@@ -84,21 +82,21 @@ internal sealed class ThugSkaterFolder(string root) : ThugSkaterSource(root)
     internal override uint? FindTexture(string name, Func<uint, bool> contains) => Thps4ShopTextureLookup.FindSource(name, contains);
 
     /// <inheritdoc />
-    protected override string? Find(string folder, string place) =>
-        Packages.Select(package => base.Find(folder, package + place)).FirstOrDefault(path => path is not null);
+    internal override byte[]? Read(string place) =>
+        _packages.Select(package => _files.Read(package + place)).FirstOrDefault(static file => file is not null);
 
     private (ParsedPs2Scene Scene, CasPolyRemovalDocument? Sidecar) ReadPart(string stem)
     {
         // Underground 2 keeps the model that can still be edited beside the one it draws.
-        var editable = Find(Root, stem + ".iskin.ps2");
-        var drawn = Find(Root, stem + ".skin.ps2");
-        var scene = Ps2SceneFile.Parse(File.ReadAllBytes(editable ?? drawn ?? Require(stem + ".skin.ps2")));
-        if (Find(Root, stem + ".cas.ps2") is not { } sidecar)
+        var editable = Read(stem + ".iskin.ps2");
+        var drawn = Read(stem + ".skin.ps2");
+        var scene = Ps2SceneFile.Parse(editable ?? drawn ?? Require(stem + ".skin.ps2"));
+        if (Read(stem + ".cas.ps2") is not { } sidecar)
         {
             return (scene, null);
         }
 
-        var hidden = CasPolyRemovalFile.Parse(File.ReadAllBytes(sidecar), CasPolyRemovalPlatform.Ps2);
-        return (scene, editable is null || drawn is null ? hidden : Thug2CompiledSkin.Renumber(hidden, File.ReadAllBytes(drawn), scene));
+        var hidden = CasPolyRemovalFile.Parse(sidecar, CasPolyRemovalPlatform.Ps2);
+        return (scene, editable is null || drawn is null ? hidden : Thug2CompiledSkin.Renumber(hidden, drawn, scene));
     }
 }

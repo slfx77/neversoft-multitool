@@ -13,22 +13,26 @@ internal sealed class Thps3ProQb
     private readonly Dictionary<uint, int> _globals = [];
     private readonly Dictionary<uint, int> _functions = [];
     private readonly HashSet<QbToken> _lineStarts = [];
+    private readonly int[] _stored;
 
     internal Thps3ProQb(QbFile file, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(file);
         _file = file;
         var kept = new List<QbToken>(file.Tokens.Count);
+        var stored = new List<int>(file.Tokens.Count);
         var startsLine = false;
-        foreach (var t in file.Tokens)
+        for (var i = 0; i < file.Tokens.Count; i++)
         {
-            if (t.Type is QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber)
+            var t = file.Tokens[i];
+            if (IsLineEnd(t))
             {
                 startsLine = true;
             }
-            else if (t.Type is not (QbTokenType.ChecksumName or QbTokenType.Comma or QbTokenType.DebugInfo))
+            else if (HasMeaning(t))
             {
                 kept.Add(t);
+                stored.Add(i);
                 if (startsLine)
                 {
                     _lineStarts.Add(t);
@@ -38,6 +42,7 @@ internal sealed class Thps3ProQb
         }
 
         _tokens = [.. kept];
+        _stored = [.. stored];
         _ends = new int[_tokens.Length];
         var opens = new Stack<int>();
         var script = -1;
@@ -86,6 +91,12 @@ internal sealed class Thps3ProQb
         if (!locations.TryAdd(key, index)) locations[key] = -1;
     }
 
+    /// <summary>The functions the file defines once.</summary>
+    internal IEnumerable<uint> FunctionNames => _functions.Where(static entry => entry.Value >= 0).Select(static entry => entry.Key);
+
+    /// <summary>The values the file defines once.</summary>
+    internal IEnumerable<uint> GlobalNames => _globals.Where(static entry => entry.Value >= 0).Select(static entry => entry.Key);
+
     internal bool IsAmbiguousGlobal(uint key) => _globals.TryGetValue(key, out var index) && index < 0;
 
     internal Value? Global(uint key)
@@ -110,15 +121,80 @@ internal sealed class Thps3ProQb
     /// <summary>Returns a defined function's literal body, excluding its name and endscript tokens.</summary>
     internal ReadOnlyMemory<QbToken>? Function(uint key)
     {
-        if (!_functions.TryGetValue(key, out var start)) return null;
-        if (start < 0) throw Bad($"Ambiguous function '{_file.ResolveName(key)}'.");
-        start += 2;
-        var end = Array.FindIndex(_tokens, start, token => token.Type == QbTokenType.KeywordEndScript);
+        if (Extent(key) is not var (start, end))
+        {
+            // Not in one expression with the line below: there, null would turn into an empty body.
+            return null;
+        }
+
         return _tokens.AsMemory(start, end - start);
     }
 
+    /// <summary>Splits a function's body into its lines for one run, with one choice in the place of every random operator.</summary>
+    /// <param name="key">The function's name.</param>
+    /// <param name="choose">Chooses by the weights.</param>
+    /// <returns>The lines, or null when the file does not define the function.</returns>
+    internal QbScriptBody? Lines(uint key, Func<IReadOnlyList<QbRandomChoices.Choice>, int> choose)
+    {
+        if (Extent(key) is not var (start, end))
+        {
+            return null;
+        }
+
+        var choices = new QbRandomChoices(_file.Tokens, _stored[start - 1], _stored[end]);
+        var tokens = new List<QbToken>();
+        var starts = new HashSet<int>();
+        var startsLine = false;
+        Take(_stored[start - 1] + 1, _stored[end]);
+        return Lines(tokens.ToArray(), starts.Contains);
+
+        void Take(int from, int to)
+        {
+            for (var i = from; i < to; i++)
+            {
+                var token = _file.Tokens[i];
+                if (IsLineEnd(token))
+                {
+                    startsLine = true;
+                }
+                else if (choices.At(i) is { } random)
+                {
+                    var choice = random.Choices[choose(random.Choices)];
+                    Take(choice.Start, choice.End);
+                    i = random.End - 1;
+                }
+                else if (HasMeaning(token))
+                {
+                    if (startsLine)
+                    {
+                        starts.Add(tokens.Count);
+                        startsLine = false;
+                    }
+
+                    tokens.Add(token);
+                }
+            }
+        }
+    }
+
     /// <summary>Splits a function's or an inline script's body into its lines, without running it.</summary>
-    internal QbScriptBody Lines(ReadOnlyMemory<QbToken> body)
+    internal QbScriptBody Lines(ReadOnlyMemory<QbToken> body) => Lines(body, i => _lineStarts.Contains(body.Span[i]));
+
+    private static bool IsLineEnd(QbToken token) => token.Type is QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber;
+
+    private static bool HasMeaning(QbToken token) =>
+        token.Type is not (QbTokenType.ChecksumName or QbTokenType.Comma or QbTokenType.DebugInfo);
+
+    // Where a function's body begins and ends, without its name and the endscript.
+    private (int Start, int End)? Extent(uint key)
+    {
+        if (!_functions.TryGetValue(key, out var start)) return null;
+        if (start < 0) throw Bad($"Ambiguous function '{_file.ResolveName(key)}'.");
+        start += 2;
+        return (start, Array.FindIndex(_tokens, start, token => token.Type == QbTokenType.KeywordEndScript));
+    }
+
+    private QbScriptBody Lines(ReadOnlyMemory<QbToken> body, Func<int, bool> startsLine)
     {
         // A break inside brackets continues the line, as the game's own parser reads it.
         var starts = new List<int>();
@@ -126,7 +202,7 @@ internal sealed class Thps3ProQb
         for (var i = 0; i < body.Length; i++)
         {
             var token = body.Span[i];
-            if (depth == 0 && _lineStarts.Contains(token))
+            if (depth == 0 && startsLine(i))
             {
                 starts.Add(i);
             }

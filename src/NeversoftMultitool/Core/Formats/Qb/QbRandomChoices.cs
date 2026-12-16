@@ -15,7 +15,7 @@ internal sealed class QbRandomChoices
     private readonly IReadOnlyList<QbToken> _tokens;
     private readonly int _end;
     private readonly Dictionary<int, Mark> _marks = [];
-    private readonly HashSet<int> _operators = [];
+    private readonly Dictionary<int, Operator> _operators = [];
 
     /// <summary>Finds the choices among the tokens of a script.</summary>
     /// <param name="tokens">The file's tokens.</param>
@@ -30,7 +30,9 @@ internal sealed class QbRandomChoices
             if (tokens[i].RandomItems is { Length: > 0 } items && FindStarts(i, items) is { } starts &&
                 FindEnd(starts) is { } found)
             {
-                _operators.Add(i);
+                // The jump at the end of a choice does not belong to it.
+                _operators.Add(i, new Operator([.. starts.Select((from, choice) => new Choice(
+                    from, choice + 1 < starts.Length ? starts[choice + 1] - 1 : found, items[choice].Weight))], found));
                 _marks[found] = Before(found) with { Ends = Before(found).Ends + 1 };
                 for (var choice = 0; choice < starts.Length; choice++)
                 {
@@ -45,8 +47,22 @@ internal sealed class QbRandomChoices
     /// <param name="Weight">How often the choice that begins there is taken, or zero when none begins.</param>
     internal readonly record struct Mark(int Ends, int Weight);
 
+    /// <summary>One choice of an operator.</summary>
+    /// <param name="Start">Its first token.</param>
+    /// <param name="End">The token after its last one.</param>
+    /// <param name="Weight">How often it is taken.</param>
+    internal readonly record struct Choice(int Start, int End, int Weight);
+
+    /// <summary>A random operator.</summary>
+    /// <param name="Choices">What it chooses from.</param>
+    /// <param name="End">The token after it.</param>
+    internal sealed record Operator(IReadOnlyList<Choice> Choices, int End);
+
     /// <summary>Whether the choices of the operator at an index were found.</summary>
-    internal bool Knows(int index) => _operators.Contains(index);
+    internal bool Knows(int index) => _operators.ContainsKey(index);
+
+    /// <summary>The operator at an index, or null when there is none whose choices were found.</summary>
+    internal Operator? At(int index) => _operators.GetValueOrDefault(index);
 
     /// <summary>What happens before the token at an index.</summary>
     internal Mark Before(int index) => _marks.GetValueOrDefault(index);

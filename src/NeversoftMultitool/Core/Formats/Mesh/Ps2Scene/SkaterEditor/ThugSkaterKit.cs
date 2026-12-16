@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: 0BSD
 
-using System.Numerics;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
@@ -24,6 +23,7 @@ internal sealed class ThugSkaterKit
     private static readonly uint UnlockedSkaters = QbChecksum.HashLower("ped_profile_list");
 
     private readonly ThugSkaterSource _source;
+    private readonly ThugSkaterBody _body;
     private readonly ThugSkaterScripts _scripts;
     private readonly Lazy<QbStructNameTables> _names;
     private readonly Lazy<CreatedGraphicPieces> _pieces;
@@ -33,6 +33,7 @@ internal sealed class ThugSkaterKit
     private ThugSkaterKit(ThugSkaterSource source, CancellationToken token)
     {
         _source = source;
+        _body = new ThugSkaterBody(source);
         _scripts = source.ReadScripts(token);
         _names = new Lazy<QbStructNameTables>(() => QbStructNameTables.TryRead(source.ReadNameScript(), token)
             ?? throw new InvalidDataException("The game's scripts hold no name tables."));
@@ -104,42 +105,10 @@ internal sealed class ThugSkaterKit
             Thug2SkinColour.Apply(_scripts, appearance);
         }
 
-        var recipe = ThugSkaterRecipe.Create(_scripts, appearance);
-        var scale = new ThugSkaterScale(_scripts, appearance);
-        var document = new ModelDocument { Name = name, SourceKind = ModelSourceKind.Ps2Scene, PreserveVertexNormals = true };
-        var rig = Ps2SceneGeometryWriter.BuildPs2Skeleton(_rig, Matrix4x4.CreateScale(scale.Whole));
-        document.Skeletons.Add(rig);
-        var skin = new ThugSkaterSkin(document, recipe, scale.Apply(rig));
-
-        var (parts, hidden) = _source.ReadParts([.. recipe.Parts.Select(part => part.Mesh)], token);
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var graphic = new Lazy<Ps2Texture>(() => Graphic(appearance, token));
-        foreach (var (part, scene) in recipe.Parts.Zip(parts))
-        {
-            token.ThrowIfCancellationRequested();
-            var textures = new ThugSkaterTextures(_source, part.Mesh);
-            foreach (var picture in recipe.PicturesFor(part))
-            {
-                textures.Replace(picture.Old, () => _source.ReadPicture(picture.New));
-            }
-
-            foreach (var logo in recipe.LogosFor(part))
-            {
-                textures.Replace(logo.Old, () => Thug2CreatedLogo.Fit(graphic.Value, _source.ReadPicture(logo.Template), logo.Scale,
-                    logo.IsTurned, logo.Board is null ? null : _source.ReadPicture(logo.Board)));
-            }
-
-            skin.Append(part, Unique(names, ModelDocumentGeometryAdapter.ResolveQbName(part.Slot, $"part_{part.Slot:X8}")), scene, textures);
-        }
-
-        ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
-        if (document.TriangleCount == 0)
-        {
-            throw new InvalidDataException("The skater has no visible parts.");
-        }
-
-        SkaAnimationWriter.PopulateSkaAnimations(document, 0, [(ClipName, _clip)], preserveConstantChannels: true);
-        return new ThugSkaterModel(document, recipe.Parts.Count, hidden);
+        var skater = _body.Build(ThugSkaterRecipe.Create(_scripts, appearance), _rig, new ThugSkaterScale(_scripts, appearance), name,
+            new Lazy<Ps2Texture>(() => Graphic(appearance, token)), token);
+        SkaAnimationWriter.PopulateSkaAnimations(skater.Document, 0, [(ClipName, _clip)], preserveConstantChannels: true);
+        return skater;
     }
 
     private Ps2Texture Graphic(ThugSkaterAppearance appearance, CancellationToken token)
@@ -200,20 +169,4 @@ internal sealed class ThugSkaterKit
         }
     }
 
-    private static string Unique(HashSet<string> names, string name)
-    {
-        var unique = name;
-        for (var number = 2; !names.Add(unique); number++)
-        {
-            unique = $"{name}_{number}";
-        }
-
-        return unique;
-    }
 }
-
-/// <summary>A skater built into a model.</summary>
-/// <param name="Document">The model.</param>
-/// <param name="Parts">How many part files it uses.</param>
-/// <param name="Hidden">How many faces other parts hide.</param>
-internal sealed record ThugSkaterModel(ModelDocument Document, int Parts, int Hidden);

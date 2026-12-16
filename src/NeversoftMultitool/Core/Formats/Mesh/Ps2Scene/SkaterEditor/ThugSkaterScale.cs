@@ -39,7 +39,7 @@ internal sealed class ThugSkaterScale
             }
         }
 
-        Whole = Size(appearance.Fields) ?? Size(_shape) ?? Chosen(appearance.Slot(QbChecksum.HashLower("object_scaling"))) ?? Vector3.One;
+        Whole = Of(appearance.Fields) ?? Of(_shape) ?? Chosen(appearance.Slot(QbChecksum.HashLower("object_scaling"))) ?? Vector3.One;
     }
 
     /// <summary>The size of the whole skater.</summary>
@@ -81,7 +81,8 @@ internal sealed class ThugSkaterScale
             ? new Vector3(x, y, z) / 100
             : null;
 
-    private static Vector3? Size(QbScriptParameters? fields)
+    /// <summary>The factors that a struct or a call gives a whole body, or null when it gives none.</summary>
+    internal static Vector3? Of(QbScriptParameters? fields)
     {
         if (fields is null)
         {

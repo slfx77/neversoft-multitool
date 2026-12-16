@@ -352,7 +352,7 @@ public sealed class Thps4Ps2PackagedCollisionCorpusTests(TestPaths paths)
         Assert.Equal(13, accepted);
         Assert.Equal(15, componentCount);
         Assert.Equal(2, dictionaryCount);
-        Assert.Equal(762_856, plainTriangles);
+        Assert.Equal(892_043, plainTriangles);
         Assert.Equal(427_381, overlayTriangles);
     }
 

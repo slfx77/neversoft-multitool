@@ -2029,6 +2029,7 @@ public sealed class MeshModelParser : IModelParser
             if (nodes is not null)
             {
                 LevelModels.Append(composed, nodes, composition.Main, request.CancellationToken);
+                LevelPeople.Append(composed, nodes, composition.Main, request.CancellationToken);
             }
 
             composed.NativeMetadata.Add(new Thps4Ps2LevelCompositionMetadata(
@@ -2218,6 +2219,7 @@ public sealed class MeshModelParser : IModelParser
             if (nodes is not null)
             {
                 LevelModels.Append(composed, nodes, composition.LevelSource, request.CancellationToken);
+                LevelPeople.Append(composed, nodes, composition.LevelSource, request.CancellationToken);
             }
 
             request.CancellationToken.ThrowIfCancellationRequested();
@@ -2376,6 +2378,7 @@ public sealed class MeshModelParser : IModelParser
             if (nodes is not null)
             {
                 LevelModels.Append(composed, nodes, composition.LevelSource, request.CancellationToken);
+                LevelPeople.Append(composed, nodes, composition.LevelSource, request.CancellationToken);
             }
 
             request.CancellationToken.ThrowIfCancellationRequested();

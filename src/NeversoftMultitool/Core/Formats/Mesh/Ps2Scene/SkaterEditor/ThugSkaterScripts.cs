@@ -14,20 +14,20 @@ internal sealed class ThugSkaterScripts
     private static readonly uint SpreadHeadColour = QbChecksum.HashLower("ModelPropagateHeadColor");
 
     private readonly IReadOnlyList<Thps3ProQb> _files;
-    private readonly Dictionary<uint, Dictionary<uint, Thps3ProQb.Value>> _lists = [];
+    private readonly Dictionary<uint, OrderedDictionary<uint, Thps3ProQb.Value>> _lists = [];
 
     internal ThugSkaterScripts(IReadOnlyList<Thps3ProQb> files)
     {
         _files = files;
         Slots = [.. Entries("master_editable_list")];
-        Layers = [.. Entries("master_uv_list")];
+        Layers = Global(QbChecksum.HashLower("master_uv_list")) is null ? [] : [.. Entries("master_uv_list")];
         Scales = [.. Entries("master_scaling_list").Select(entry => entry.Name("part"))];
     }
 
     /// <summary>The editor's lists, in the order the game builds them in: which part each one fills and which layers it colours.</summary>
     internal IReadOnlyList<QbScriptParameters> Slots { get; }
 
-    /// <summary>The layers whose picture a player can move.</summary>
+    /// <summary>The layers whose picture a player can move. THPS4 has none.</summary>
     internal IReadOnlyList<QbScriptParameters> Layers { get; }
 
     /// <summary>The groups of joints a player can scale.</summary>
@@ -70,8 +70,14 @@ internal sealed class ThugSkaterScripts
         return null;
     }
 
+    /// <summary>All choices in a list, in its order.</summary>
+    internal IEnumerable<ThugSkaterOption> Options(uint slot) => List(slot).Values.Select(found => new ThugSkaterOption(found, Fields(found)));
+
     /// <summary>The choice in a list, or null when the list has none of that name.</summary>
-    internal ThugSkaterOption? Option(uint slot, uint name)
+    internal ThugSkaterOption? Option(uint slot, uint name) =>
+        List(slot).TryGetValue(name, out var found) ? new ThugSkaterOption(found, Fields(found)) : null;
+
+    private OrderedDictionary<uint, Thps3ProQb.Value> List(uint slot)
     {
         if (!_lists.TryGetValue(slot, out var list))
         {
@@ -81,16 +87,16 @@ internal sealed class ThugSkaterScripts
                 // American Wasteland writes an empty list as one with a pair of zeros.
                 foreach (var option in options.Elements().Where(static option => option.Kind == QbTokenType.StartStruct))
                 {
-                    if (option.Field("desc_id") is { Kind: QbTokenType.Name } id)
+                    // One option of THPS4 has every field twice. The game keeps the second value, and takes the first option of a name.
+                    if (Fields(option).Value(OptionName) is uint id)
                     {
-                        // The game takes the first one it finds.
-                        list.TryAdd(id.Key, option);
+                        list.TryAdd(id, option);
                     }
                 }
             }
         }
 
-        return list.TryGetValue(name, out var found) ? new ThugSkaterOption(found, Fields(found)) : null;
+        return list;
     }
 
     /// <summary>The choice a skater has made in a list, or null.</summary>

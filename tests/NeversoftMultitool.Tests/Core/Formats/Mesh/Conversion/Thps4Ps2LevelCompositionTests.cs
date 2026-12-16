@@ -128,7 +128,7 @@ public sealed class Thps4Ps2LevelCompositionTests(TestPaths paths)
             Assert.NotEmpty(skyMeshes);
             Assert.NotEmpty(levelMeshes);
             Assert.Equal(document.Meshes.Count,
-                skyMeshes.Length + levelMeshes.Length + shellMeshes.Length + document.Meshes.Count(LevelLayers.IsModel));
+                skyMeshes.Length + levelMeshes.Length + shellMeshes.Length + document.Meshes.Count(LevelLayers.IsPlaced));
             Assert.All(skyMeshes.SelectMany(static mesh => mesh.Primitives), primitive =>
                 Assert.Single(primitive.NativeMetadata.OfType<PsxSkyRenderMetadata>()));
             Assert.All(levelMeshes.Concat(shellMeshes).SelectMany(static mesh => mesh.Primitives), primitive =>
@@ -153,7 +153,7 @@ public sealed class Thps4Ps2LevelCompositionTests(TestPaths paths)
         }
 
         Assert.Equal(2, shellCount);
-        Assert.Equal(762_856, triangleCount);
+        Assert.Equal(892_043, triangleCount);
     }
 
     [CorpusFact]
@@ -166,7 +166,7 @@ public sealed class Thps4Ps2LevelCompositionTests(TestPaths paths)
         var composition = Assert.Single(
             document.NativeMetadata.OfType<Thps4Ps2LevelCompositionMetadata>());
         Assert.Equal("Hof_Sky.geom.ps2", composition.SkySceneName, true);
-        Assert.Equal(31_944, document.TriangleCount);
+        Assert.Equal(32_556, document.TriangleCount);
         var (glb, triangles) = ModelExportService.BuildGlbBytes(document);
         Assert.NotNull(glb);
         Assert.Equal(document.TriangleCount, triangles);

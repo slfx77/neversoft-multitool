@@ -120,7 +120,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         AssertGlbProvenance(defaultGlb, []);
         if (owner == "motox")
         {
-            Assert.Equal(31_944, defaults.TriangleCount);
+            Assert.Equal(32_556, defaults.TriangleCount);
         }
 
         var overlaid = Parse(parser, path, true);

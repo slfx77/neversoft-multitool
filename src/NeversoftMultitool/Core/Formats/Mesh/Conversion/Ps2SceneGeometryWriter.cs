@@ -42,12 +42,13 @@ internal static class Ps2SceneGeometryWriter
 
         var layers = scene.MeshGroups.SelectMany(group => group.Meshes).Where(mesh => mesh.Pass > 0)
             .Select(mesh => mesh.MaterialChecksum).ToHashSet();
+        var faded = scene.MeshGroups.SelectMany(group => group.Meshes).Where(IsFaded).Select(mesh => mesh.MaterialChecksum).ToHashSet();
         for (var i = 0; i < scene.Materials.Count && firstMaterial + i < document.Materials.Count; i++)
         {
             token.ThrowIfCancellationRequested();
             materialMap[scene.Materials[i].Checksum] = firstMaterial + i;
             Ps2MaterialWriter.ApplyPs2Material(document, document.Materials[firstMaterial + i], scene.Materials[i], textureProvider,
-                layers.Contains(scene.Materials[i].Checksum));
+                layers.Contains(scene.Materials[i].Checksum), faded.Contains(scene.Materials[i].Checksum));
         }
 
         // THPS4 (mesh version 4) strips carry no reliable winding: the ADC
@@ -416,6 +417,9 @@ internal static class Ps2SceneGeometryWriter
 
         return result;
     }
+
+    /// <summary>Whether some corners of a surface are not solid.</summary>
+    internal static bool IsFaded(Ps2Mesh mesh) => mesh.Vertices.Any(static vertex => vertex is { HasColor: true, A: < 128 });
 
     private static bool ShouldPreservePs2SceneVertexAlpha(Ps2Material material)
     {

@@ -16,8 +16,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.SkaterEditor;
 ///     carries the list of the faces that clothes hide. The packages of the other languages (<c>cas_ps2_f</c> and so on) hold
 ///     the same lists.
 /// </remarks>
-/// <param name="root">The folder that holds the game's data.</param>
-internal sealed class ThugSkaterPackage(string root) : ThugSkaterSource(root)
+/// <param name="folder">The folder that holds the game's data.</param>
+internal sealed class ThugSkaterPackage(GameFolder folder) : ThugSkaterSource(folder)
 {
     private const string Extension = ".ps2";
     private const string ScriptPackage = "pak/qb.pak.ps2";
@@ -39,8 +39,7 @@ internal sealed class ThugSkaterPackage(string root) : ThugSkaterSource(root)
     internal override string FirstGraphic => "images/cagr/cag_workspace";
 
     /// <summary>Opens the editor in a folder, or returns null when the folder has none of this kind.</summary>
-    internal static ThugSkaterPackage? TryOpen(string folder) =>
-        FileSystemAssetSource.FindRelativeFile(folder, ListPackage) is null ? null : new ThugSkaterPackage(folder);
+    internal static ThugSkaterPackage? TryOpen(GameFolder folder) => folder.Has(ListPackage) ? new ThugSkaterPackage(folder) : null;
 
     /// <inheritdoc />
     internal override ThugSkaterScripts ReadScripts(CancellationToken token)
@@ -74,8 +73,7 @@ internal sealed class ThugSkaterPackage(string root) : ThugSkaterSource(root)
         using var archive = Open(MovementPackage);
         var entry = archive.Entries.FirstOrDefault(entry => entry.PakAssetChecksum == Idle)
                     ?? throw new InvalidDataException("The game has no movement for a skater who stands still.");
-        return SkaFile.Parse(archive.ReadEntry(entry),
-            SkaCompressTable.TryLoad(Require("anims/standardkeyq.bin"), Require("anims/standardkeyt.bin")));
+        return SkaFile.Parse(archive.ReadEntry(entry), ReadMovementTables());
     }
 
     /// <inheritdoc />
@@ -86,7 +84,7 @@ internal sealed class ThugSkaterPackage(string root) : ThugSkaterSource(root)
         foreach (var mesh in meshes)
         {
             token.ThrowIfCancellationRequested();
-            var file = File.ReadAllBytes(Require(Stem(mesh) + ".skin.ps2"));
+            var file = Require(Stem(mesh) + ".skin.ps2");
             if (!ThawPs2SkinFile.IsThawPs2Skin(file))
             {
                 throw new InvalidDataException($"The part '{mesh}' is not a compiled skin.");
@@ -102,7 +100,7 @@ internal sealed class ThugSkaterPackage(string root) : ThugSkaterSource(root)
         {
             token.ThrowIfCancellationRequested();
             hidden += ThawSkinHiding.Hide(file, removed);
-            parts.Add(ThawPs2SkinFile.Parse(file, Find(Root, TexturePlace(mesh)) is { } textures ? File.ReadAllBytes(textures) : null));
+            parts.Add(ThawPs2SkinFile.Parse(file, Read(TexturePlace(mesh))));
         }
 
         return (parts, hidden);
@@ -132,7 +130,7 @@ internal sealed class ThugSkaterPackage(string root) : ThugSkaterSource(root)
 
     private IArchiveFileSystem Open(string package)
     {
-        var path = Require(package);
+        var path = FileSystemAssetSource.FindRelativeFile(Root, package) ?? throw new InvalidDataException($"The game has no {package}.");
         return ArchiveFileSystem.TryOpen(path) ?? throw new InvalidDataException($"{path} is not a package.");
     }
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 
+using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Qb;
 using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 
@@ -95,22 +96,134 @@ public sealed class QbScriptRunnerTests
         Assert.Contains("is not known", error.Message, StringComparison.Ordinal);
     }
 
-    private static List<string> Run(string text)
-    {
-        var source = QbSource.Read(text);
-        var said = new List<string>();
-        var runner = new QbScriptRunner(name => source.Function(name) is { } body ? source.Lines(body) : null, new HashSet<uint>(),
-            (command, arguments, _) =>
-            {
-                if (command != QbChecksum.HashLower("say"))
-                {
-                    return null;
-                }
+    [Fact]
+    public void ALoopReadsItsCountAfterTheFirstTurn() => Assert.Equal(["1", "1", "1", "2", "2"], Run("""
+        script main
+        begin
+        say n = 1
+        <turns = 3
+        repeat <turns
+        begin
+        say n = 2
+        repeat turns RandomRange (2,2)
+        endscript
+        """));
 
-                said.Add(arguments.Value("n")?.ToString() ?? "nothing");
+    [Fact]
+    public void ALoopWithoutACountEndsOnlyInItself() => Assert.Equal(["0", "1", "2", "3"], Run("""
+        script main
+        <i = 0
+        begin
+        say n = <i
+        if ( <i = 3 )
+        stop
+        endif
+        <i = ( <i + 1 )
+        repeat
+        say n = 99
+        endscript
+        """));
+
+    [Fact]
+    public void FieldsAndItemsAreReadOutOfAValue() => Assert.Equal(["7", "20", "5", "3"], Run("""
+        house = { door = { size = 5 } }
+        shared = { n = 3 }
+        script main
+        <box = { lid = { size = 7 } }
+        say n = ( <box . lid . size )
+        <list = [ 10 20 ]
+        say n = ( <list [ 1 ] )
+        say n = ( house . door . size )
+        say shared
+        endscript
+        """));
+
+    [Fact]
+    public void WhatAScriptReturnsGoesToTheCaller() => Assert.Equal(["6"], Run("""
+        script main
+        give
+        say n = <n
+        endscript
+        script give
+        return n = 6
+        endscript
+        """));
+
+    [Fact]
+    public void ACommandForAnotherObjectDoesNothingAndAnswersNo() => Assert.Equal(["2"], Run("""
+        script main
+        skater : fly high
+        if skater : flies
+        say n = 1
+        else
+        say n = 2
+        endif
+        endscript
+        """));
+
+    /// <summary>The host's lots are the last ones, so the last choice and the highest number come out.</summary>
+    [Fact]
+    public void AChanceIsDrawnOnceForARun()
+    {
+        byte[] script =
+        [
+            .. QbSource.Bytes("script main")[..^1], .. QbSource.Words("say n ="),
+            .. QbSource.Random(QbTokenType.KeywordRandom, (1, QbSource.Words("5")), (3, QbSource.Words("6"))),
+            .. QbSource.Bytes("\nsay n = RandomRange (1,4)\nendscript")
+        ];
+
+        Assert.Equal(["6", "4"], Run(QbSource.Read(script)));
+    }
+
+    private static List<string> Run(string text) => Run(QbSource.Read(text));
+
+    private static List<string> Run(Thps3ProQb source)
+    {
+        var game = new Game(source);
+        game.Run();
+        return game.Said;
+    }
+
+    private sealed class Game : IQbScriptHost
+    {
+        private static readonly uint Say = QbChecksum.HashLower("say");
+        private static readonly uint Stop = QbChecksum.HashLower("stop");
+        private readonly Thps3ProQb _source;
+        private readonly QbScriptRunner _runner;
+
+        internal Game(Thps3ProQb source)
+        {
+            _source = source;
+            _runner = new QbScriptRunner(this);
+        }
+
+        internal List<string> Said { get; } = [];
+
+        internal void Run() => _runner.Run(Function(QbChecksum.HashLower("main"))!);
+
+        public QbScriptBody? Function(uint name) => _source.Lines(name, static choices => choices.Count - 1);
+
+        public Thps3ProQb.Value? Global(uint name) => _source.Global(name);
+
+        public bool Asks(uint name) => false;
+
+        public bool? Perform(uint command, QbScriptParameters arguments, QbScriptParameters locals)
+        {
+            if (command == Stop)
+            {
+                _runner.Stop();
                 return true;
-            });
-        runner.Run(source.Lines(source.Function(QbChecksum.HashLower("main"))!.Value));
-        return said;
+            }
+
+            if (command != Say)
+            {
+                return null;
+            }
+
+            Said.Add(arguments.Value("n")?.ToString() ?? "nothing");
+            return true;
+        }
+
+        public float Draw() => 0.999f;
     }
 }

@@ -47,7 +47,8 @@ internal static class QbScriptStruct
         return fields;
     }
 
-    private static object Convert(Thps3ProQb.Value value) => value.Kind switch
+    /// <summary>Converts one value.</summary>
+    internal static object Convert(Thps3ProQb.Value value) => value.Kind switch
     {
         QbTokenType.Integer => value.Integer,
         QbTokenType.Float => value.Number,

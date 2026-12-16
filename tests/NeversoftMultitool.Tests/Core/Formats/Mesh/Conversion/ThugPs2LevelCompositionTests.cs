@@ -63,7 +63,7 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
                 .Where(static mesh => mesh.Name.StartsWith("level__", StringComparison.Ordinal))
                 .ToArray();
             Assert.NotEmpty(levelMeshes);
-            Assert.Equal(document.Meshes.Count, skyMeshes.Length + levelMeshes.Length + document.Meshes.Count(LevelLayers.IsModel));
+            Assert.Equal(document.Meshes.Count, skyMeshes.Length + levelMeshes.Length + document.Meshes.Count(LevelLayers.IsPlaced));
             LevelLayers.AssertOrder(document.Meshes);
 
             if (main.Composition.SkyScenePath == null)
@@ -154,12 +154,8 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
         Assert.Equal(32, skyCount);
         Assert.Equal(19, networkCount);
         Assert.Equal(ExpectedSceneNames.Order(StringComparer.OrdinalIgnoreCase), noSky.Order(StringComparer.OrdinalIgnoreCase));
-        Assert.Equal(1_473_298, triangleCount);
-        Assert.Equal(15_114, emittedTextureCount);
-        Assert.Equal(502, paintedCount);
-        Assert.Equal(93_345, boundMaterialCount);
-        Assert.Equal(228, skyBoundMaterialCount);
-        Assert.Equal(91_871, levelBoundMaterialCount);
+        Assert.Equal((1_699_134, 15_756, 502), (triangleCount, emittedTextureCount, paintedCount));
+        Assert.Equal((94_050, 228, 91_871), (boundMaterialCount, skyBoundMaterialCount, levelBoundMaterialCount));
     }
 
     [CorpusFact]
@@ -262,12 +258,8 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
 
             Assert.Equal(19, networkCount);
             Assert.Equal(32, skyCount);
-            Assert.Equal(1_473_298, triangles);
-            Assert.Equal(15_114, textures);
-            Assert.Equal(502, paintedTextures);
-            Assert.Equal(93_345, boundMaterials);
-            Assert.Equal(228, skyBoundMaterials);
-            Assert.Equal(91_871, levelBoundMaterials);
+            Assert.Equal((1_699_134, 15_756, 502), (triangles, textures, paintedTextures));
+            Assert.Equal((94_050, 228, 91_871), (boundMaterials, skyBoundMaterials, levelBoundMaterials));
 
             Assert.NotNull(archiveNj);
             var looseNjPath = FindLevelScene("NJ");
