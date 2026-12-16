@@ -372,6 +372,7 @@ internal static partial class CollisionOverlayResolver
                 return false;
             }
 
+            collision = LevelParts.Place(collision, composition.LevelSource, document, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             mutation = DocumentMutationSnapshot.Capture(document);
             var before = CountDocumentTriangles(document);
@@ -959,6 +960,7 @@ internal static partial class CollisionOverlayResolver
                 return false;
             }
 
+            collision = LevelParts.Place(collision, composition.LevelSource, document, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             mutation = DocumentMutationSnapshot.Capture(document);
             var before = CountDocumentTriangles(document);

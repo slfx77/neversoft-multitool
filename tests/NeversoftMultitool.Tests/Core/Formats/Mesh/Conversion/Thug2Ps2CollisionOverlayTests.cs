@@ -112,7 +112,6 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
         }
 
         Assert.Equal(903_326, allCollisionTriangles);
-        Assert.Equal(2_159_058, 1_323_958 + ownerEmittedTriangles);
     }
 
     [CorpusFact]
@@ -451,7 +450,6 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
             }
 
             Assert.Equal(903_326, allCollisionTriangles);
-            Assert.Equal(2_159_058, 1_323_958 + ownerEmittedTriangles);
         }
         finally
         {

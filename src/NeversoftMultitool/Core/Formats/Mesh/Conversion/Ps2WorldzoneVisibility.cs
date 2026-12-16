@@ -18,16 +18,6 @@ internal sealed class Ps2WorldzoneVisibility
     /// <summary>How the switch for a kind of item begins, such as the letters to collect.</summary>
     internal const string ItemsIdPrefix = "thaw.items.";
 
-    // The folders below "gameobjects". The goals and modes of the game create these items.
-    private static readonly Dictionary<string, string> Items = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["skate"] = "S-K-A-T-E letters",
-        ["combo"] = "C-O-M-B-O letters",
-        ["secret_tape"] = "Secret tape",
-        ["classic_icon"] = "Classic mode icons",
-        ["flags"] = "Capture the Flag"
-    };
-
     private readonly bool _isNetworkArchive;
     private readonly HashSet<uint> _storyStates = [];
     private readonly HashSet<string> _shownModels = [];
@@ -53,7 +43,7 @@ internal sealed class Ps2WorldzoneVisibility
             document.VisibilityGroups.Add(new ModelVisibilityGroup
             {
                 Id = group.Key,
-                Label = group.Key == ScriptedModelsId ? "Models that a script creates" : Items[group.Key[ItemsIdPrefix.Length..]],
+                Label = LevelItems.Find(group.First().Model)?.Label ?? "Models that a script creates",
                 DefaultEnabled = false,
                 IsEnabled = isShown,
                 Source = ModelVisibilityGroupSource.TriggerCondition,
@@ -96,10 +86,7 @@ internal sealed class Ps2WorldzoneVisibility
         gates is { CreatedAtStart: false, CreatedFromVariable: 0, CreatedFromTod: 0 };
 
     private static string ScriptedId(string model) =>
-        model.Split('\\', '/') is [var root, var folder, ..] && root.Equals("gameobjects", StringComparison.OrdinalIgnoreCase) &&
-        Items.ContainsKey(folder)
-            ? ItemsIdPrefix + folder.ToLowerInvariant()
-            : ScriptedModelsId;
+        LevelItems.Find(model) is { Folder: var folder } ? ItemsIdPrefix + folder : ScriptedModelsId;
 
     private void AddStoryStates(ModelDocument document, List<Ps2WorldzoneNodeGates> gates,
         IReadOnlyDictionary<string, bool>? choices, CancellationToken token)

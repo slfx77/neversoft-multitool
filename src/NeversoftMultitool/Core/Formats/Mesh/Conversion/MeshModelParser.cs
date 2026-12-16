@@ -1959,6 +1959,9 @@ public sealed class MeshModelParser : IModelParser
                 request.OutputStem,
                 ModelSourceKind.Ps2Geom,
                 new Ps2GeomNativeSource(levelScene, levelTextureProvider, levelTex0Resolver));
+            // The native source keeps the scene as it is stored, which is what the collision is matched to.
+            var nodes = LevelNodes.TryRead(composition.Main, request.VisibilityOverrides, request.CancellationToken);
+            var placedLevel = nodes is null ? levelScene : LevelParts.Place(nodes, levelScene, composed);
 
             // Shipping load_level order is sky, main level, then the optional
             // park-editor outer shell. Separate names keep equal checksums from
@@ -1987,13 +1990,13 @@ public sealed class MeshModelParser : IModelParser
             request.CancellationToken.ThrowIfCancellationRequested();
             var levelMaterialStart = AppendPs2GeomMaterials(
                 composed,
-                levelScene,
+                placedLevel,
                 levelTex0Resolver,
                 "level__",
                 request.CancellationToken);
             Ps2SceneGeometryWriter.PopulatePs2GeomCancellable(
                 composed,
-                levelScene,
+                placedLevel,
                 levelTextureProvider,
                 levelTex0Resolver,
                 levelMaterialStart,
@@ -2021,6 +2024,11 @@ public sealed class MeshModelParser : IModelParser
                     null,
                     "shell__",
                     request.CancellationToken);
+            }
+
+            if (nodes is not null)
+            {
+                LevelModels.Append(composed, nodes, composition.Main, request.CancellationToken);
             }
 
             composed.NativeMetadata.Add(new Thps4Ps2LevelCompositionMetadata(
@@ -2140,6 +2148,9 @@ public sealed class MeshModelParser : IModelParser
                 request.OutputStem,
                 ModelSourceKind.Ps2Geom,
                 new Ps2GeomNativeSource(levelScene, levelTextureProvider, levelTex0Resolver));
+            // The native source keeps the scene as it is stored, which is what the collision is matched to.
+            var nodes = LevelNodes.TryRead(composition.LevelSource, request.VisibilityOverrides, request.CancellationToken);
+            var placedLevel = nodes is null ? levelScene : LevelParts.Place(nodes, levelScene, composed);
 
             // THUG's load_level script loads the unsuffixed sky first, then the
             // selected normal/_net main. Prefixes preserve separately loaded
@@ -2168,13 +2179,13 @@ public sealed class MeshModelParser : IModelParser
             request.CancellationToken.ThrowIfCancellationRequested();
             var levelMaterialStart = AppendPs2GeomMaterials(
                 composed,
-                levelScene,
+                placedLevel,
                 levelTex0Resolver,
                 "level__",
                 request.CancellationToken);
             Ps2SceneGeometryWriter.PopulatePs2GeomCancellable(
                 composed,
-                levelScene,
+                placedLevel,
                 levelTextureProvider,
                 levelTex0Resolver,
                 levelMaterialStart,
@@ -2202,6 +2213,11 @@ public sealed class MeshModelParser : IModelParser
                     null,
                     "shell__",
                     request.CancellationToken);
+            }
+
+            if (nodes is not null)
+            {
+                LevelModels.Append(composed, nodes, composition.LevelSource, request.CancellationToken);
             }
 
             request.CancellationToken.ThrowIfCancellationRequested();
@@ -2283,6 +2299,9 @@ public sealed class MeshModelParser : IModelParser
                 request.OutputStem,
                 ModelSourceKind.Ps2Geom,
                 new Ps2GeomNativeSource(levelScene, levelTextureProvider, levelTex0Resolver));
+            // The native source keeps the scene as it is stored, which is what the collision is matched to.
+            var nodes = LevelNodes.TryRead(composition.LevelSource, request.VisibilityOverrides, request.CancellationToken);
+            var placedLevel = nodes is null ? levelScene : LevelParts.Place(nodes, levelScene, composed);
 
             // The shipping load_level scripts load the unsuffixed sky before
             // either the normal or _net main. Independent namespaces preserve
@@ -2325,13 +2344,13 @@ public sealed class MeshModelParser : IModelParser
             var levelTriangleStart = composed.TriangleCount;
             var levelMaterialStart = AppendPs2GeomMaterials(
                 composed,
-                levelScene,
+                placedLevel,
                 levelTex0Resolver,
                 "level__",
                 request.CancellationToken);
             Ps2SceneGeometryWriter.PopulatePs2GeomCancellable(
                 composed,
-                levelScene,
+                placedLevel,
                 levelTextureProvider,
                 levelTex0Resolver,
                 levelMaterialStart,
@@ -2352,6 +2371,11 @@ public sealed class MeshModelParser : IModelParser
             {
                 throw new InvalidDataException(
                     "THUG2 PS2 authored main emitted no complete renderable level layer");
+            }
+
+            if (nodes is not null)
+            {
+                LevelModels.Append(composed, nodes, composition.LevelSource, request.CancellationToken);
             }
 
             request.CancellationToken.ThrowIfCancellationRequested();

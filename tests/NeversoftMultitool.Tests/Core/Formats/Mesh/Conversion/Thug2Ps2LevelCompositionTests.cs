@@ -64,8 +64,8 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
                 .ToArray();
             Assert.NotEmpty(skyMeshes);
             Assert.NotEmpty(levelMeshes);
-            Assert.Equal(document.Meshes.Count, skyMeshes.Length + levelMeshes.Length);
-            AssertLayerOrder(document.Meshes);
+            Assert.Equal(document.Meshes.Count, skyMeshes.Length + levelMeshes.Length + document.Meshes.Count(LevelLayers.IsModel));
+            LevelLayers.AssertOrder(document.Meshes);
 
             Assert.All(skyMeshes.SelectMany(static mesh => mesh.Primitives), primitive =>
                 Assert.Single(primitive.NativeMetadata.OfType<PsxSkyRenderMetadata>()));
@@ -73,18 +73,12 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
                 Assert.Empty(primitive.NativeMetadata.OfType<PsxSkyRenderMetadata>()));
             Assert.All(document.Meshes.SelectMany(static mesh => mesh.Primitives), primitive =>
                 Assert.InRange(primitive.MaterialIndex, 0, document.Materials.Count - 1));
-            Assert.All(document.Materials, static material =>
-                Assert.True(material.Name.StartsWith("sky__", StringComparison.Ordinal)
-                            || material.Name.StartsWith("level__", StringComparison.Ordinal)));
-            Assert.All(document.Textures, static texture =>
-                Assert.True(texture.Name.StartsWith("sky__", StringComparison.Ordinal)
-                            || texture.Name.StartsWith("level__", StringComparison.Ordinal)));
+            Assert.All(document.Materials, static material => Assert.NotEqual("shell__", LevelLayers.PrefixOf(material.Name)));
+            Assert.All(document.Textures, static texture => Assert.NotEqual("shell__", LevelLayers.PrefixOf(texture.Name)));
 
             foreach (var mesh in document.Meshes)
             {
-                var expectedPrefix = mesh.Name.StartsWith("sky__", StringComparison.Ordinal)
-                    ? "sky__"
-                    : "level__";
+                var expectedPrefix = LevelLayers.PrefixOf(mesh.Name);
                 foreach (var primitive in mesh.Primitives)
                 {
                     var material = document.Materials[primitive.MaterialIndex];
@@ -133,12 +127,12 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
         }
 
         Assert.Equal(15, networkCount);
-        Assert.Equal(1_323_958, triangleCount);
-        Assert.Equal(13_012, emittedTextureCount);
-        Assert.Equal(487, paintedCount);
-        Assert.Equal(74_927, boundMaterialCount);
+        Assert.Equal(1_202_401, triangleCount);
+        Assert.Equal(12_508, emittedTextureCount);
+        Assert.Equal(364, paintedCount);
+        Assert.Equal(67_136, boundMaterialCount);
         Assert.Equal(138, skyBoundMaterialCount);
-        Assert.Equal(74_789, levelBoundMaterialCount);
+        Assert.Equal(66_177, levelBoundMaterialCount);
     }
 
     [CorpusFact]
@@ -205,8 +199,8 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
                     .ToArray();
                 Assert.NotEmpty(skyMeshes);
                 Assert.NotEmpty(levelMeshes);
-                Assert.Equal(document.Meshes.Count, skyMeshes.Length + levelMeshes.Length);
-                AssertLayerOrder(document.Meshes);
+                Assert.Equal(document.Meshes.Count, skyMeshes.Length + levelMeshes.Length + document.Meshes.Count(LevelLayers.IsModel));
+                LevelLayers.AssertOrder(document.Meshes);
                 Assert.All(skyMeshes.SelectMany(static mesh => mesh.Primitives), primitive =>
                     Assert.Single(primitive.NativeMetadata.OfType<PsxSkyRenderMetadata>()));
                 Assert.All(levelMeshes.SelectMany(static mesh => mesh.Primitives), primitive =>
@@ -221,7 +215,7 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
                     {
                         skyBoundMaterialCount++;
                     }
-                    else
+                    else if (LevelLayers.PrefixOf(material.Name) == "level__")
                     {
                         levelBoundMaterialCount++;
                     }
@@ -239,12 +233,12 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
             }
 
             Assert.Equal(15, networkCount);
-            Assert.Equal(1_323_958, triangleCount);
-            Assert.Equal(13_012, emittedTextureCount);
-            Assert.Equal(487, paintedCount);
-            Assert.Equal(74_927, boundMaterialCount);
+            Assert.Equal(1_202_401, triangleCount);
+            Assert.Equal(12_508, emittedTextureCount);
+            Assert.Equal(364, paintedCount);
+            Assert.Equal(67_136, boundMaterialCount);
             Assert.Equal(138, skyBoundMaterialCount);
-            Assert.Equal(74_789, levelBoundMaterialCount);
+            Assert.Equal(66_177, levelBoundMaterialCount);
         }
         finally
         {
@@ -543,23 +537,6 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
                 ? TestContext.Current.CancellationToken
                 : cancellationToken
         });
-    }
-
-    private static void AssertLayerOrder(IReadOnlyList<ModelMesh> meshes)
-    {
-        var reachedLevel = false;
-        foreach (var mesh in meshes)
-        {
-            if (mesh.Name.StartsWith("sky__", StringComparison.Ordinal))
-            {
-                Assert.False(reachedLevel);
-            }
-            else
-            {
-                Assert.StartsWith("level__", mesh.Name, StringComparison.Ordinal);
-                reachedLevel = true;
-            }
-        }
     }
 
     private static void CopyFile(string source, string destination)

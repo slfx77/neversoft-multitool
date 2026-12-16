@@ -145,8 +145,10 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
             var component = components[index];
             var overlay = overlays[index];
             var binding = bindings[index];
+            // The level's nodes place and hide parts of its own scene, not of the shell around it.
+            var shown = index == 0 ? LevelParts.Place(component.Scene, source, defaults, Token) : component.Scene;
             Assert.Equal(component.CompanionName, overlay.CompanionName);
-            Assert.Equal(component.Scene.Objects.Length, overlay.ObjectCount);
+            Assert.Equal(shown.Objects.Length, overlay.ObjectCount);
             Assert.Equal(resolved.Composition.ManifestEntry.StructureName, binding.StructureName);
             Assert.Equal(component.OwnerName, binding.OwnerName);
             Assert.Equal(component.CompanionName, binding.CompanionName);
@@ -168,7 +170,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
                 Assert.Equal(340, binding.MatchedRenderObjects);
             }
 
-            var standalone = CollisionDocument(component.Scene);
+            var standalone = CollisionDocument(shown);
             Assert.Equal(standalone.TriangleCount, overlay.TriangleCount);
             var expected = Assert.Single(Assert.Single(standalone.Meshes).Primitives);
             var actual = Assert.Single(overlaid.Meshes[defaults.Meshes.Count + index].Primitives);

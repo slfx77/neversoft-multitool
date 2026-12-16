@@ -214,7 +214,6 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
             Assert.Equal(979_765, smallVertices);
             Assert.Equal(805_683, largeFaces + smallFaces);
             Assert.Equal(803_879, emittedTriangles);
-            Assert.Equal(2_285_583, 1_481_704 + emittedTriangles);
         }
         finally
         {
@@ -247,9 +246,9 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
             Assert.Equal("NJ_Sky.geom.ps2", owner.SkySceneName, true);
             Assert.False(owner.IsNetworkVariant);
             Assert.Empty(plain.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());
-            Assert.Equal(84_550, plain.TriangleCount);
-            Assert.Equal(853, plain.Textures.Count);
-            Assert.Equal(5_594, plain.Materials.Count(static material =>
+            Assert.Equal(84_813, plain.TriangleCount);
+            Assert.Equal(970, plain.Textures.Count);
+            Assert.Equal(5_549, plain.Materials.Count(static material =>
                 material.TextureIndex != null));
 
             var overlay = Assert.Single(
@@ -258,9 +257,9 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
                 "pre/njcol.pre::levels/nj/nj.col.ps2",
                 NormalizeArchivePath(overlay.CompanionName),
                 true);
-            Assert.Equal(1_700, overlay.ObjectCount);
-            Assert.Equal(38_084, overlay.TriangleCount);
-            Assert.Equal(122_634, overlaid.TriangleCount);
+            Assert.Equal(1_474, overlay.ObjectCount);
+            Assert.Equal(36_178, overlay.TriangleCount);
+            Assert.Equal(120_991, overlaid.TriangleCount);
 
             var loosePath = Path.Combine(
                 Path.GetDirectoryName(wadPath)!,

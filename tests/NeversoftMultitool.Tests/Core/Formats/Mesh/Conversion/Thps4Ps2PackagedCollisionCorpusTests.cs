@@ -330,9 +330,13 @@ public sealed class Thps4Ps2PackagedCollisionCorpusTests(TestPaths paths)
             Assert.Equal(components.Count, provenance.Length);
             for (var index = 0; index < components.Count; index++)
             {
+                // The level's nodes place and hide parts of its own scene, not of the shell around it.
+                var shown = index == 0
+                    ? LevelParts.Place(components[index].Scene, source, plain, TestContext.Current.CancellationToken)
+                    : components[index].Scene;
                 Assert.Equal(components[index].CompanionName, overlays[index].CompanionName);
-                Assert.Equal(components[index].Scene.Objects.Length, overlays[index].ObjectCount);
-                Assert.Equal(CountEmitted(components[index].Scene), overlays[index].TriangleCount);
+                Assert.Equal(shown.Objects.Length, overlays[index].ObjectCount);
+                Assert.Equal(CountEmitted(shown), overlays[index].TriangleCount);
                 Assert.Equal(entry.StructureName, provenance[index].StructureName);
                 Assert.Equal(components[index].OwnerName, provenance[index].OwnerName);
                 Assert.Equal(components[index].IsDictionary, provenance[index].IsDictionary);
@@ -348,8 +352,8 @@ public sealed class Thps4Ps2PackagedCollisionCorpusTests(TestPaths paths)
         Assert.Equal(13, accepted);
         Assert.Equal(15, componentCount);
         Assert.Equal(2, dictionaryCount);
-        Assert.Equal(837_055, plainTriangles);
-        Assert.Equal(485_334, overlayTriangles);
+        Assert.Equal(762_856, plainTriangles);
+        Assert.Equal(427_381, overlayTriangles);
     }
 
     [Fact]

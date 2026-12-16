@@ -159,7 +159,10 @@ internal static partial class CollisionOverlayResolver
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var before = CountDocumentTriangles(document);
-                CollisionGeometryWriter.PopulateCollision(document, component.Scene,
+                var collision = component == components[0]
+                    ? LevelParts.Place(component.Scene, composition.Main, document, cancellationToken)
+                    : component.Scene;
+                CollisionGeometryWriter.PopulateCollision(document, collision,
                     true, cancellationToken: cancellationToken);
                 var added = CountDocumentTriangles(document) - before;
                 if (added <= 0)
@@ -169,7 +172,7 @@ internal static partial class CollisionOverlayResolver
                 }
 
                 document.NativeMetadata.Add(new CollisionOverlayRenderMetadata(
-                    component.CompanionName, component.Scene.Objects.Length, added));
+                    component.CompanionName, collision.Objects.Length, added));
                 document.NativeMetadata.Add(new Thps4Ps2CollisionOverlayMetadata(
                     composition.Definition.StructureName,
                     component.OwnerName, component.CompanionName,

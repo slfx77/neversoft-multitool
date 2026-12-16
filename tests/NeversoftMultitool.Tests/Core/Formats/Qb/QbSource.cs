@@ -64,6 +64,11 @@ internal static class QbSource
                 case QbTokenType.Float:
                     writer.Write(token.FloatValue);
                     break;
+                case QbTokenType.Vector:
+                    writer.Write(token.FloatX);
+                    writer.Write(token.FloatY);
+                    writer.Write(token.FloatZ);
+                    break;
                 case QbTokenType.String:
                     writer.Write(token.StringValue!.Length + 1);
                     writer.Write(Encoding.ASCII.GetBytes(token.StringValue + "\0"));
@@ -98,12 +103,27 @@ internal static class QbSource
 
         if (word[0] == '<')
         {
-            return [new QbToken { Type = QbTokenType.Arg }, Name(word[1..])];
+            return [new QbToken { Type = QbTokenType.Arg }, Name(word[1..].TrimEnd('>'))];
         }
 
         if (word[0] == '"')
         {
             return [new QbToken { Type = QbTokenType.String, StringValue = word.Trim('"') }];
+        }
+
+        // A vector is one word: (1,0,2.5).
+        if (word[0] == '(' && word[1..^1].Split(',') is [var x, var y, var z])
+        {
+            return
+            [
+                new QbToken
+                {
+                    Type = QbTokenType.Vector,
+                    FloatX = float.Parse(x, CultureInfo.InvariantCulture),
+                    FloatY = float.Parse(y, CultureInfo.InvariantCulture),
+                    FloatZ = float.Parse(z, CultureInfo.InvariantCulture)
+                }
+            ];
         }
 
         if (int.TryParse(word, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var integer))

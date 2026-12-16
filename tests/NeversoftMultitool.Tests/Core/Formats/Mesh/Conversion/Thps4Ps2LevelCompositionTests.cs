@@ -128,22 +128,16 @@ public sealed class Thps4Ps2LevelCompositionTests(TestPaths paths)
             Assert.NotEmpty(skyMeshes);
             Assert.NotEmpty(levelMeshes);
             Assert.Equal(document.Meshes.Count,
-                skyMeshes.Length + levelMeshes.Length + shellMeshes.Length);
+                skyMeshes.Length + levelMeshes.Length + shellMeshes.Length + document.Meshes.Count(LevelLayers.IsModel));
             Assert.All(skyMeshes.SelectMany(static mesh => mesh.Primitives), primitive =>
                 Assert.Single(primitive.NativeMetadata.OfType<PsxSkyRenderMetadata>()));
             Assert.All(levelMeshes.Concat(shellMeshes).SelectMany(static mesh => mesh.Primitives), primitive =>
                 Assert.Empty(primitive.NativeMetadata.OfType<PsxSkyRenderMetadata>()));
             Assert.All(document.Meshes.SelectMany(static mesh => mesh.Primitives), primitive =>
                 Assert.InRange(primitive.MaterialIndex, 0, document.Materials.Count - 1));
-            Assert.All(document.Materials, static material =>
-                Assert.True(material.Name.StartsWith("sky__", StringComparison.Ordinal)
-                            || material.Name.StartsWith("level__", StringComparison.Ordinal)
-                            || material.Name.StartsWith("shell__", StringComparison.Ordinal)));
-            Assert.All(document.Textures, static texture =>
-                Assert.True(texture.Name.StartsWith("sky__", StringComparison.Ordinal)
-                            || texture.Name.StartsWith("level__", StringComparison.Ordinal)
-                            || texture.Name.StartsWith("shell__", StringComparison.Ordinal)));
-            AssertLayerOrder(document.Meshes);
+            Assert.All(document.Materials, static material => Assert.NotEmpty(LevelLayers.PrefixOf(material.Name)));
+            Assert.All(document.Textures, static texture => Assert.NotEmpty(LevelLayers.PrefixOf(texture.Name)));
+            LevelLayers.AssertOrder(document.Meshes);
 
             if (composition.OuterShellSceneName == null)
             {
@@ -159,7 +153,7 @@ public sealed class Thps4Ps2LevelCompositionTests(TestPaths paths)
         }
 
         Assert.Equal(2, shellCount);
-        Assert.Equal(837_055, triangleCount);
+        Assert.Equal(762_856, triangleCount);
     }
 
     [CorpusFact]
@@ -282,28 +276,6 @@ public sealed class Thps4Ps2LevelCompositionTests(TestPaths paths)
             SourceKind = ModelSourceKind.Ps2Geom,
             CancellationToken = TestContext.Current.CancellationToken
         });
-    }
-
-    private static void AssertLayerOrder(IReadOnlyList<ModelMesh> meshes)
-    {
-        var phase = 0;
-        foreach (var mesh in meshes)
-        {
-            if (mesh.Name.StartsWith("sky__", StringComparison.Ordinal))
-            {
-                Assert.Equal(0, phase);
-            }
-            else if (mesh.Name.StartsWith("level__", StringComparison.Ordinal))
-            {
-                Assert.InRange(phase, 0, 1);
-                phase = 1;
-            }
-            else
-            {
-                Assert.StartsWith("shell__", mesh.Name, StringComparison.Ordinal);
-                phase = 2;
-            }
-        }
     }
 
     private string? FindShippingManifest()
