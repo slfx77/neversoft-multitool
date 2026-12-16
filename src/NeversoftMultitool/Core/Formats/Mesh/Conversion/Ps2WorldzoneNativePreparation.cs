@@ -107,7 +107,7 @@ internal sealed class Ps2WorldzoneNativePreparation(
     internal void Append(Ps2GeomScene scene, string mdlName,
         List<(Vector3 Position, Quaternion Rotation)> placements, Func<Ps2GeomLeaf, string?> exclusion,
         Func<ulong, uint, Ps2GeomTextureResolution>? resolveTexture, string space, long? physicalMdlOffset = null,
-        Func<Ps2GeomLeaf, uint?>? sectorColour = null)
+        Func<Ps2GeomLeaf, uint?>? sectorColour = null, ZoneTextureCatalog? ownTextures = null)
     {
         CancellationToken.ThrowIfCancellationRequested();
         List<(Vector3 Position, Quaternion Rotation)> instances = placements.Count == 0
@@ -132,7 +132,7 @@ internal sealed class Ps2WorldzoneNativePreparation(
             var resolution = resolveTexture?.Invoke(leaf.DmaTex0, leaf.GroupChecksum) ??
                              new Ps2GeomTextureResolution(leaf.TextureChecksum, "unresolved", "", "");
             var state = SourceState(leaf, resolution.Checksum);
-            var texture = textures?.ResolveNativeTexture(resolution, state.Texa);
+            var texture = (ownTextures ?? textures)?.ResolveNativeTexture(resolution, state.Texa);
             var group = owner is { } offset ? textures?.ResolveNativeGroup(offset, leaf.GroupChecksum) : null;
             var activeColour = sectorColour?.Invoke(leaf);
             for (var placement = 0; placement < instances.Count; placement++)

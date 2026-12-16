@@ -99,7 +99,10 @@ internal static class Ps2MdlPlacementResolver
         return placements;
     }
 
-    internal static Ps2Vertex[] ApplyPlacement(Ps2Vertex[] vertices, in BatchPlacement placement)
+    internal static Ps2Vertex[] ApplyPlacement(Ps2Vertex[] vertices, in BatchPlacement placement) =>
+        ApplyPlacement(vertices, placement.Transform);
+
+    internal static Ps2Vertex[] ApplyPlacement(Ps2Vertex[] vertices, Matrix4x4 transform)
     {
         if (vertices.Length == 0)
         {
@@ -113,7 +116,7 @@ internal static class Ps2MdlPlacementResolver
             var normal = vertex.Normal;
             if (vertex.HasNormal)
             {
-                normal = Vector3.TransformNormal(normal, placement.Transform);
+                normal = Vector3.TransformNormal(normal, transform);
                 if (normal != Vector3.Zero)
                 {
                     normal = Vector3.Normalize(normal);
@@ -121,7 +124,7 @@ internal static class Ps2MdlPlacementResolver
             }
 
             transformed[i] = new Ps2Vertex(
-                Vector3.Transform(vertex.Position, placement.Transform),
+                Vector3.Transform(vertex.Position, transform),
                 normal,
                 vertex.R,
                 vertex.G,

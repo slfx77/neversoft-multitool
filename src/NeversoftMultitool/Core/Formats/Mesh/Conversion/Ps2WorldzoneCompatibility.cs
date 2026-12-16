@@ -122,6 +122,13 @@ internal static class Ps2WorldzoneCompatibility
             var alphaMode =
                 Ps2MaterialWriter.ClassifyPs2GeomEffectiveAlphaMode(leaf, alphaModePng,
                     usesSynthesizedDestinationAlpha);
+            var depthMode = alphaMode;
+            if (space == "qb" && alphaMode == "BLEND" && alphaModePng is not null && !leaf.IsBillboard &&
+                Ps2GeomRenderSemantics.IsStandardSourceAlphaBlend((byte)(leaf.DmaAlpha1 & 0xFF)))
+            {
+                alphaMode = Ps2ShownTexels.Classify(leaf, alphaModePng);
+            }
+
             // Vertices are exported at their AUTHORED positions. The PS2 resolves
             // coplanar multi-pass stacks by submission order, so instead of baking
             // a depth-bias offset into the mesh (the pre-B1 approach — it corrupted
@@ -140,7 +147,7 @@ internal static class Ps2WorldzoneCompatibility
             overlapPassCounters.TryGetValue(geometryKey, out var passIndex);
             overlapPassCounters[geometryKey] = passIndex + 1;
 
-            var depthBias = Ps2GeomRenderSemantics.ComputeWorldzoneMaterialDepthBias(leaf, alphaMode, passIndex);
+            var depthBias = Ps2GeomRenderSemantics.ComputeWorldzoneMaterialDepthBias(leaf, depthMode, passIndex);
             var blendOffset = Vector3.Zero;
             if (depthBias > 0f && coordinateScale > 0f)
             {

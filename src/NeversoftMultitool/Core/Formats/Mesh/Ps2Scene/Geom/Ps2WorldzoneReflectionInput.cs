@@ -12,6 +12,19 @@ internal sealed record Ps2WorldzoneReflectionInput(ReadOnlyMemory<Vector3> Norma
     /// <summary>Original floating point leaf centre, before the retail position-row conversion.</summary>
     internal Vector3 Center { get; init; }
 
+    /// <summary>The same mirror at another place.</summary>
+    /// <param name="place">A rotation and a position.</param>
+    internal Ps2WorldzoneReflectionInput Moved(Matrix4x4 place)
+    {
+        var normals = Normals.ToArray();
+        for (var index = 0; index < normals.Length; index++)
+        {
+            normals[index] = Vector3.TransformNormal(normals[index], place);
+        }
+
+        return this with { Normals = normals, Center = Vector3.Transform(Center, place) };
+    }
+
     internal static Ps2WorldzoneReflectionInput? Read(byte[] data, int nodeOffset, Ps2GeomReflectionLane? lane, int vertexCount)
     {
         if (lane is not { } source || source.Count != vertexCount || source.Count is < 3 or > 255 ||

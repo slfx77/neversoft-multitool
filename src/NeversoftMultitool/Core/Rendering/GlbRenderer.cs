@@ -17,10 +17,10 @@ public static class GlbRenderer
     // Transparent background
     private const byte BgR = 0, BgG = 0, BgB = 0, BgA = 0;
 
-    // Near plane as a fraction of the model radius, matching the interactive viewer's
-    // `perspCamera.near = framingRadius / 100` so a replayed pose clips where the live
-    // one did.
-    private const float NearPlaneModelFraction = 0.01f;
+    // Near plane as a fraction of the model radius. The viewer's orbit camera uses 1/100 and its walking camera far less, which
+    // in a city is the difference between losing a parked car's side and seeing it. Depth is stored as 1 / distance, so a near
+    // plane this close costs no precision.
+    private const float NearPlaneModelFraction = 0.0001f;
     private const float MinNearPlane = 1e-4f;
 
     /// <summary>
@@ -255,7 +255,7 @@ public static class GlbRenderer
         return PixelsToImage(pixels, pose.Width, pose.Height);
     }
 
-    /// <summary>Near-plane distance for a scene, scaled to the model like the viewer does.</summary>
+    /// <summary>Near-plane distance for a scene, scaled to the model.</summary>
     internal static float NearPlaneFor(RenderScene scene)
     {
         if (!scene.HasGeometry)

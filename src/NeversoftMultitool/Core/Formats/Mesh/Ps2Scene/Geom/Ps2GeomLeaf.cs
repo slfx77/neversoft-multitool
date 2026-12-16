@@ -151,7 +151,23 @@ public sealed class Ps2GeomLeaf
     /// <param name="vertices">The new vertices.</param>
     /// <param name="batchStarts">Where the strips in them start.</param>
     /// <param name="clamp">How the picture goes on past its edges (CLAMP_1), or null for as before.</param>
-    internal Ps2GeomLeaf WithGeometry(Ps2Vertex[] vertices, int[] batchStarts, ulong? clamp = null)
+    internal Ps2GeomLeaf WithGeometry(Ps2Vertex[] vertices, int[] batchStarts, ulong? clamp = null) =>
+        Copy(vertices, batchStarts, clamp ?? DmaClamp1, LevelNode, Reflection);
+
+    /// <summary>The same mesh at another place, for a part of a level that is stored around its own origin.</summary>
+    /// <param name="position">Where its origin goes.</param>
+    /// <param name="rotation">How it is turned about its origin.</param>
+    internal Ps2GeomLeaf MovedTo(Vector3 position, Quaternion rotation)
+    {
+        var place = Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(position);
+        var node = LevelNode is { Bounds: { } bounds } level
+            ? level with { Bounds = new Ps2WorldzoneLeafBounds(bounds.Sector.Moved(place), bounds.Leaf.Moved(place)) }
+            : LevelNode;
+        return Copy(Ps2MdlPlacementResolver.ApplyPlacement(Vertices, place), SourceBatchStarts, DmaClamp1, node, Reflection?.Moved(place));
+    }
+
+    private Ps2GeomLeaf Copy(Ps2Vertex[] vertices, int[] batchStarts, ulong clamp, Ps2GeomSectorColour.Leaf? levelNode,
+        Ps2WorldzoneReflectionInput? reflection)
     {
         var lowest = new Vector3(float.PositiveInfinity);
         var highest = new Vector3(float.NegativeInfinity);
@@ -164,8 +180,8 @@ public sealed class Ps2GeomLeaf
         return new Ps2GeomLeaf
         {
             SourceGsContext = SourceGsContext,
-            LevelNode = LevelNode,
-            Reflection = Reflection,
+            LevelNode = levelNode,
+            Reflection = reflection,
             UvMotion = UvMotion,
             SceneObject = SceneObject,
             SourceBatchStarts = batchStarts,
@@ -180,7 +196,7 @@ public sealed class Ps2GeomLeaf
             DmaTex1 = DmaTex1,
             DmaMipTbp1 = DmaMipTbp1,
             DmaMipTbp2 = DmaMipTbp2,
-            DmaClamp1 = clamp ?? DmaClamp1,
+            DmaClamp1 = clamp,
             DmaAlpha1 = DmaAlpha1,
             DmaTest1 = DmaTest1,
             DmaFrame1 = DmaFrame1,

@@ -197,7 +197,9 @@ internal static class Ps2MaterialWriter
             // bimodal flag so the cutoff rule below still sees it.
             if (alphaModeOverride != null)
             {
-                ClassifyPs2GeomEffectiveAlphaMode(leaf, pngBytes, useTextureAlphaMode, out bimodalTextureMask);
+                // When the whole picture is no mask, the part of it that a placed model's surface shows is one.
+                var wholeMode = ClassifyPs2GeomEffectiveAlphaMode(leaf, pngBytes, useTextureAlphaMode, out bimodalTextureMask);
+                bimodalTextureMask |= wholeMode != "MASK";
             }
 
             renderMaterial.AlphaMode = ModelAlphaMode.Mask;

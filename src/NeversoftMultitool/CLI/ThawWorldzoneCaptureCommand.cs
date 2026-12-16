@@ -22,7 +22,7 @@ internal static class ThawWorldzoneCaptureCommand
             {
                 var visible = value.Equals("visible", StringComparison.OrdinalIgnoreCase);
                 if ((visible || value.Equals("hidden", StringComparison.OrdinalIgnoreCase)) &&
-                    states.TryAdd(Ps2WorldzoneGeometryWriter.StoryStateIdPrefix + flag.ToLowerInvariant(), visible))
+                    states.TryAdd(Ps2WorldzoneVisibility.StoryStateIdPrefix + flag.ToLowerInvariant(), visible))
                 {
                     continue;
                 }
@@ -115,7 +115,7 @@ internal static class ThawWorldzoneCaptureCommand
                     if (!scene.VisibilityGroups.Any(group => string.Equals(group.Id, key, StringComparison.Ordinal)))
                     {
                         throw new ArgumentException(CliHelp.Format("CLI.Console.MeshRender.WorldzoneStateUnknown",
-                            key[Ps2WorldzoneGeometryWriter.StoryStateIdPrefix.Length..]));
+                            key[Ps2WorldzoneVisibility.StoryStateIdPrefix.Length..]));
                     }
                 }
             }

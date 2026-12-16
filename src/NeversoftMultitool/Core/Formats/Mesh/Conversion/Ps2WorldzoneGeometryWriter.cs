@@ -13,8 +13,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// </summary>
 internal static class Ps2WorldzoneGeometryWriter
 {
-    internal const string StoryStateIdPrefix = "thaw.variant.";
-
     public static void PopulatePs2Worldzone(
         ModelDocument document,
         byte[] pakBytes,
@@ -73,8 +71,19 @@ internal static class Ps2WorldzoneGeometryWriter
                 nodeGates = Ps2WorldzoneQbObjectResolver.ResolveLevelGeometryGates(pakBytes, typedEntries, out var lightGroups, token);
                 sectorColour = leaf => Ps2WorldzoneSectorTint.Resolve(leaf, levelTint, lightGroups);
             }
-            var enabledVariants = RegisterVariantVisibilityGroups(document, nodeGates, visibilityOverrides,
-                isNetworkArchive, token);
+            var (placedModels, movableObjects) = Ps2WorldzonePlacedModels.Read(pakBytes, typedEntries, token);
+            var ownModels = placedModels.Where(static model => model.Geometry is not null)
+                .ToDictionary(static model => model.Geometry!.Offset);
+            var sharedModels = document.NativeSource is Ps2WorldzoneNativeSource zone
+                ? Ps2WorldzoneSharedModels.Read(zone.Source, [.. placedModels.Where(static model => model.Geometry is null)],
+                    nativePreparation is not null, token)
+                : [];
+            // The engine's load-state rule (cfuncs.cpp:6276-6281): a sector
+            // without CreatedAtStart is inactive until a script activates it.
+            // TOD groups follow the Day/Night selection. Story sectors follow the original
+            // startup state when available, with explicit visibility choices taking precedence.
+            var visibility = new Ps2WorldzoneVisibility(document, nodeGates.Values,
+                [.. ownModels.Values, .. sharedModels.Select(static shared => shared.Model)], visibilityOverrides, isNetworkArchive, token);
 
             // Authored levellight nodes ship as document metadata → GLB scene
             // extras (positions rescaled into export space). Data-only: the
@@ -95,24 +104,12 @@ internal static class Ps2WorldzoneGeometryWriter
                 return owner != 0 && nodeGates.TryGetValue(owner, out var gate) ? gate : null;
             }
 
-            // The engine's load-state rule (cfuncs.cpp:6276-6281): a sector
-            // without CreatedAtStart is inactive until a script activates it.
-            // TOD groups follow the Day/Night selection. Story sectors follow the original
-            // startup state when available, with explicit visibility choices taking precedence.
             string? ExcludeReason(Ps2GeomLeaf leaf)
             {
                 var gate = GateFor(leaf);
-                if (gate != null)
+                if (gate is not null && visibility.ExcludeReason(gate) is { } reason)
                 {
-                    if (isNetworkArchive && gate.AbsentInNetGames)
-                    {
-                        return "absent_in_net_games";
-                    }
-
-                    if (gate.CreatedFromVariable != 0 && !enabledVariants.Contains(gate.CreatedFromVariable))
-                    {
-                        return "variant_state_disabled";
-                    }
+                    return reason;
                 }
 
                 return ShouldIncludeWorldzoneLeaf(leaf, timeOfDay, gate)
@@ -141,10 +138,7 @@ internal static class Ps2WorldzoneGeometryWriter
 
             var materialCache = new Dictionary<Ps2WorldzoneMaterialWriter.Ps2WorldzoneMaterialKey, int>();
             // The placed props follow the scenes of the level.
-            var qbWork = new List<(string MdlName, long MdlOffset, Ps2GeomScene Scene,
-                Ps2Tex0ChecksumResolver? Tex0Resolver,
-                Func<ulong, uint, Ps2GeomTextureResolution>? DebugTex0Resolver,
-                List<(Vector3 Position, Quaternion Rotation)> Placements)>();
+            var qbWork = new List<PlacedScene>();
             foreach (var (typeHash, mdlEntry) in mdlEntries)
             {
                 nativePreparation?.CancellationToken.ThrowIfCancellationRequested();
@@ -182,6 +176,10 @@ internal static class Ps2WorldzoneGeometryWriter
                     mdlData,
                     mdlName,
                     debugCollector != null ? debugCollector.AddRejection : null);
+                if (typeHash == Ps2WorldzoneDetection.WorldzoneLevelMdlTypeHash)
+                {
+                    geomScene = Ps2WorldzonePlacedModels.PlaceObjects(geomScene, movableObjects);
+                }
 
                 // Compact THAW object resources have no MDL bone-placement table.
                 // Their preceding model QB establishes ownership and the main NQB
@@ -196,7 +194,7 @@ internal static class Ps2WorldzoneGeometryWriter
                         var qbPlacements = qbResource.Instances
                             .Select(static instance => (instance.Position, instance.Rotation))
                             .ToList();
-                        qbWork.Add((mdlName, mdlEntry.Offset, geomScene, mdlTex0Resolver, mdlDebugTex0Resolver,
+                        qbWork.Add(new PlacedScene(mdlName, mdlEntry.Offset, geomScene, mdlTex0Resolver, mdlDebugTex0Resolver,
                             qbPlacements));
                     }
                     else
@@ -209,7 +207,26 @@ internal static class Ps2WorldzoneGeometryWriter
                     continue;
                 }
 
-                // An object has its own origin. The game draws it where a script creates it, such as each car of a level.
+                // The nodes of cars, boats and the like name the model itself.
+                if (geomScene.MdlPreamble is { Bones.Count: 0 } && ownModels.TryGetValue(mdlEntry.Offset, out var placed))
+                {
+                    var places = visibility.Places(placed);
+                    var whole = placed.Parts is { } parts ? Ps2WorldzonePlacedModels.Assemble(geomScene, parts) : geomScene;
+                    if (places.Count > 0 && whole is not null)
+                    {
+                        qbWork.Add(new PlacedScene(mdlName, mdlEntry.Offset, whole, mdlTex0Resolver, mdlDebugTex0Resolver, places));
+                    }
+                    else
+                    {
+                        debugCollector?.AddRejection(new Ps2GeomLeafRejection(
+                            mdlName, "writer", whole is null ? "part_without_placement" : "model_not_created", -1,
+                            geomScene.Leaves.Count, 0, Vector3.Zero, Vector3.Zero));
+                    }
+
+                    continue;
+                }
+
+                // An object has its own origin. Without a node that names it, only a script knows where it goes.
                 if (isLevel && typeHash == Ps2WorldzoneDetection.WorldzoneMdlTypeHash &&
                     geomScene.MdlPreamble is { Bones.Count: 0 })
                 {
@@ -290,6 +307,18 @@ internal static class Ps2WorldzoneGeometryWriter
                 }
             }
 
+            foreach (var shared in sharedModels)
+            {
+                var places = visibility.Places(shared.Model);
+                if (places.Count > 0)
+                {
+                    var catalog = shared.PackageTextures.Value;
+                    qbWork.Add(new PlacedScene(Path.GetFileName(shared.Model.Model.Replace('\\', '/')), null, shared.Scene,
+                        catalog?.CreateTex0ChecksumResolver(shared.TextureHint), catalog?.CreateDebugTex0Resolver(shared.TextureHint),
+                        places, catalog));
+                }
+            }
+
             foreach (var work in qbWork)
             {
                 PopulatePs2WorldzoneLeaves(
@@ -299,14 +328,14 @@ internal static class Ps2WorldzoneGeometryWriter
                     work.Placements,
                     ExcludeReason,
                     materialCache,
-                    textureProvider,
-                    texaTextureProvider,
+                    work.OwnTextures?.CreateTextureResolver() ?? textureProvider,
+                    work.OwnTextures?.CreateTexaAwareTextureResolver() ?? texaTextureProvider,
                     work.Tex0Resolver,
                     coordinateScale,
                     "qb",
                     debugCollector,
                     work.DebugTex0Resolver,
-                    GateFor, nativePreparation, work.MdlOffset);
+                    GateFor, nativePreparation, work.MdlOffset, ownTextures: work.OwnTextures);
             }
 
             ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
@@ -329,12 +358,12 @@ internal static class Ps2WorldzoneGeometryWriter
         Func<ulong, uint, Ps2GeomTextureResolution>? debugTex0Resolver = null,
         Func<Ps2GeomLeaf, Ps2WorldzoneNodeGates?>? gateResolver = null,
         Ps2WorldzoneNativePreparation? nativePreparation = null, long? physicalMdlOffset = null,
-        Func<Ps2GeomLeaf, uint?>? sectorColour = null)
+        Func<Ps2GeomLeaf, uint?>? sectorColour = null, ZoneTextureCatalog? ownTextures = null)
     {
         if (nativePreparation is not null)
         {
             nativePreparation.Append(scene, mdlName, placements, leafExclusion, debugTex0Resolver, space,
-                physicalMdlOffset, sectorColour);
+                physicalMdlOffset, sectorColour, ownTextures);
             return;
         }
         Ps2WorldzoneCompatibility.PopulatePs2WorldzoneLeaves(document, scene, mdlName, placements,
@@ -361,52 +390,9 @@ internal static class Ps2WorldzoneGeometryWriter
             : layer != Ps2GeomRenderLayer.NightOverlay;
     }
 
-    /// <summary>
-    ///     Resolves story sectors for the selected state and exposes each switch to the viewer.
-    /// </summary>
-    private static HashSet<uint> RegisterVariantVisibilityGroups(
-        ModelDocument document,
-        IReadOnlyDictionary<uint, Ps2WorldzoneNodeGates> nodeGates,
-        IReadOnlyDictionary<string, bool>? visibilityOverrides, bool isNetworkArchive, CancellationToken token)
-    {
-        var enabled = new HashSet<uint>();
-        var variants = nodeGates.Values
-            .Where(static gate => gate.CreatedFromVariable != 0)
-            .GroupBy(static gate => gate.CreatedFromVariable)
-            .OrderBy(static group => group.Key)
-            .ToList();
-
-        var defaults = variants.Count > 0 && !isNetworkArchive && document.NativeSource is Ps2WorldzoneNativeSource native
-            ? Ps2WorldzoneStoryDefaults.TryRead(native.Source, token)
-            : null;
-        foreach (var variant in variants)
-        {
-            var resolved = QbKey.QbKey.TryResolve(variant.Key);
-            var label = resolved ?? $"0x{variant.Key:X8}";
-            if (label.StartsWith("NODEFLAG_", StringComparison.OrdinalIgnoreCase))
-            {
-                label = label["NODEFLAG_".Length..];
-            }
-            var id = StoryStateIdPrefix + (resolved ?? variant.Key.ToString("X8")).ToLowerInvariant();
-            var defaultEnabled = defaults?.Contains(variant.Key) == true;
-            var isEnabled = visibilityOverrides?.TryGetValue(id, out var selected) == true ? selected : defaultEnabled;
-            document.VisibilityGroups.Add(new ModelVisibilityGroup
-            {
-                Id = id,
-                Label = $"Story state: {label}",
-                DefaultEnabled = defaultEnabled,
-                IsEnabled = isEnabled,
-                Source = ModelVisibilityGroupSource.AlternateGeometry,
-                SourceReference =
-                    $"createdfromvariable {resolved ?? $"0x{variant.Key:X8}"} ({variant.Count()} nodes)"
-            });
-            if (isEnabled)
-            {
-                enabled.Add(variant.Key);
-            }
-        }
-
-        return enabled;
-    }
-
+    /// <summary>A model that nodes place, after the level itself.</summary>
+    private sealed record PlacedScene(
+        string MdlName, long? MdlOffset, Ps2GeomScene Scene,
+        Ps2Tex0ChecksumResolver? Tex0Resolver, Func<ulong, uint, Ps2GeomTextureResolution>? DebugTex0Resolver,
+        List<(Vector3 Position, Quaternion Rotation)> Placements, ZoneTextureCatalog? OwnTextures = null);
 }

@@ -364,6 +364,12 @@ public sealed class Ps2WorldzoneQbObjectCorpusTests(TestPaths paths, ITestOutput
 
             // The pieces of a prop are named by scene, piece and placement.
             var parts = node.Name.Split('_');
+            if (!ownerByMdl.ContainsKey(parts[0]))
+            {
+                // A vehicle: Ps2WorldzonePlacedModelsTests puts them together.
+                continue;
+            }
+
             var prop = $"{parts[0]}_{parts[^1]}";
             if (!props.TryGetValue(prop, out var points))
             {
@@ -404,7 +410,7 @@ public sealed class Ps2WorldzoneQbObjectCorpusTests(TestPaths paths, ITestOutput
             }
 
             measured++;
-            var owner = ownerByMdl.GetValueOrDefault(name.Split('_')[0], "?");
+            var owner = ownerByMdl[name.Split('_')[0]];
             // A barricade reaches over a slope.
             Assert.True(gaps.Min() <= (owner.StartsWith("barricade_", StringComparison.OrdinalIgnoreCase) ? 9f : 2f),
                 $"{name} ({owner}) stands {gaps.Min():0.###} from the next floor");
