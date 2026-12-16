@@ -119,6 +119,13 @@ internal static class SoftwareRasterizer
                         new Vector3(w0, w1, w2), stepX, stepY, px, py, samplesPerPixel);
                     continue;
                 }
+                if (tri.IsPerspective)
+                {
+                    // Equal steps on the screen are not equal steps on a surface that leads away from the eye.
+                    (w0, w1) = (w0 * tri.Z0 / z, w1 * tri.Z1 / z);
+                    w2 = 1f - w0 - w1;
+                }
+
                 // Compute shade
                 float shade;
                 if (unlit)

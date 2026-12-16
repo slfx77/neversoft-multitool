@@ -150,6 +150,35 @@ public sealed class PerspectiveProjectorTests
         });
     }
 
+    [Theory]
+    [InlineData(false, 110)]
+    [InlineData(true, 10)]
+    public void ATextureFollowsTheDistanceUnlessThePoseIsAffine(bool affine, byte expected)
+    {
+        // A floor from 2 to 18 units ahead, with a texture that is dark in the distance. Halfway up its picture on the
+        // screen lies a place 3.6 units ahead, a tenth of the way along the floor.
+        var pose = new ViewPose(Vector3.Zero, 0f, 0f, 90f, 90, 90) { HasAffineTextures = affine };
+        var floor = WorldTriangle(0f, -1f, -2f, 18f, -1f, -18f, -18f, -1f, -18f) with { U0 = 0.9f, IsDoubleSided = true };
+        var picture = new RenderSubmesh
+        {
+            Positions = [],
+            Triangles = [],
+            IsUnlit = true,
+            TextureData = [10, 0, 0, 255, 110, 0, 0, 255],
+            TextureWidth = 2,
+            TextureHeight = 1
+        };
+
+        var drawn = Assert.Single(PerspectiveProjector.Project([floor], pose, 90, 90, 0.1f));
+        var pixels = new byte[90 * 90 * 4];
+        var depth = new float[90 * 90];
+        SoftwareRasterizer.RasterizeTriangle(pixels, depth, 90, 90, drawn, [picture]);
+
+        var row = (int)((drawn.Sy0 + drawn.Sy1) / 2f);
+        Assert.Equal(57, row);
+        Assert.Equal(expected, pixels[(row * 90 + 45) * 4], 1.0);
+    }
+
     [Fact]
     public void Project_MovingTheEyeCloser_EnlargesTheProjection()
     {

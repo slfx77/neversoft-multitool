@@ -1381,6 +1381,7 @@
   "CLI.Help.GlbRenderCommand.Create.cameraPitchOption.Help": "Camera pitch in degrees (positive looks up)",
   "CLI.Help.GlbRenderCommand.Create.cameraFovOption.Help": "Vertical field of view in degrees (default {0})",
   "CLI.Help.GlbRenderCommand.Create.cameraSizeOption.Help": "Output size as WxH; aspect must match the view being reproduced",
+  "CLI.Help.GlbRenderCommand.Create.affineOption.Help": "With a camera, bend textures the way the PlayStation did",
   "CLI.Help.GlbRenderCommand.Create.probeOption.Help": "List every surface along the centre ray with the gap between them",
   "CLI.Help.GlbRenderCommand.Create.probeAtOption.Help": "Probe through pixel X,Y instead of the centre of the frame",
   "CLI.Help.GlbRenderCommand.Create.command.Help": "Render .glb files to .png images",

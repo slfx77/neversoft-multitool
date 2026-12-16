@@ -22,9 +22,9 @@ namespace NeversoftMultitool.Core.Rendering;
 ///         so the depth buffer stays exact.
 ///     </para>
 ///     <para>
-///         The default rasterizer interpolates colour, UV and normal using screen-space
-///         barycentric weights. The Wii GX overlay uses reciprocal depth to interpolate
-///         its two texture coordinates and vertex colour through the same clipped corners.
+///         The rasterizer uses that reciprocal distance to interpolate colour, UV and normal,
+///         unless the pose asks for the PlayStation's way, which weighs the corners on the
+///         screen alone and bends textures.
 ///     </para>
 /// </remarks>
 internal static class PerspectiveProjector
@@ -72,9 +72,9 @@ internal static class PerspectiveProjector
             // input; the rasterizer decides backfacing from screen winding.
             for (var i = 1; i + 1 < count; i++)
             {
-                projected.Add(BuildTriangle(
-                    tri, clipped[0], clipped[i], clipped[i + 1],
-                    focal, centreX, centreY));
+                var part = BuildTriangle(tri, clipped[0], clipped[i], clipped[i + 1], focal, centreX, centreY);
+                part.IsPerspective = !pose.HasAffineTextures;
+                projected.Add(part);
             }
         }
 

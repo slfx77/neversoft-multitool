@@ -59,6 +59,9 @@ public readonly record struct ViewPose(
     /// <summary>A float option that was never supplied on the command line.</summary>
     public static float Unsupplied => float.NaN;
 
+    /// <summary>Whether textures bend the way they did on the PlayStation, which ignored distance inside a triangle.</summary>
+    public bool HasAffineTextures { get; init; }
+
     /// <summary>
     ///     Render the pose as command-line arguments for <c>glb-render</c> / <c>glb-gif</c>.
     /// </summary>

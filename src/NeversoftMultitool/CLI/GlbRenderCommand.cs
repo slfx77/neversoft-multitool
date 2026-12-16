@@ -75,6 +75,10 @@ public static class GlbRenderCommand
         {
             Description = CliHelp.Get("CLI.Help.GlbRenderCommand.Create.cameraSizeOption.Help")
         };
+        var affineOption = new Option<bool>("--affine-textures")
+        {
+            Description = CliHelp.Get("CLI.Help.GlbRenderCommand.Create.affineOption.Help")
+        };
         var probeOption = new Option<bool>("--probe")
         {
             Description = CliHelp.Get("CLI.Help.GlbRenderCommand.Create.probeOption.Help")
@@ -99,6 +103,7 @@ public static class GlbRenderCommand
         command.Options.Add(cameraPitchOption);
         command.Options.Add(cameraFovOption);
         command.Options.Add(cameraSizeOption);
+        command.Options.Add(affineOption);
         command.Options.Add(probeOption);
         command.Options.Add(probeAtOption);
 
@@ -142,7 +147,8 @@ public static class GlbRenderCommand
 
             return Task.FromResult(Execute(
                 input, output, size, azimuth, elevation, preset, animIndex, time, verbose,
-                cancellationToken: cancellationToken, pose: pose, probe: probe));
+                cancellationToken: cancellationToken,
+                pose: pose is { } camera ? camera with { HasAffineTextures = parseResult.GetValue(affineOption) } : null, probe: probe));
         });
 
         return command;

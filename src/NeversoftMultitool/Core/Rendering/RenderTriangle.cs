@@ -41,4 +41,7 @@ internal struct RenderTriangle
     public float FlatShade;
 
     public bool IsDoubleSided;
+
+    /// <summary>Z is the reciprocal of the distance, and what lies between the corners follows the distance.</summary>
+    public bool IsPerspective;
 }
