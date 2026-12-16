@@ -371,9 +371,7 @@ internal static class ThawZoneTexOwnerBlobDecoder
         // register alpha rather than per-texel alpha at runtime. The decoded RGBA
         // buffer would be invisible if we kept that as alpha-0; force-opaque it
         // (mirrors Ps2TexPixelDecoder.FixAllZeroAlpha for the public TEX path).
-        FixAllZeroAlphaIfRgbVisible(rgba);
-
-        return new Ps2Texture(entry.Checksum, tw, th, psm, cpsm, rgba);
+        return new Ps2Texture(entry.Checksum, tw, th, psm, cpsm, rgba) { IsTransparent = FixAllZeroAlphaIfRgbVisible(rgba) };
     }
 
     private static bool TryDecodeAlphaBearingPsmt8Mip(
@@ -481,14 +479,15 @@ internal static class ThawZoneTexOwnerBlobDecoder
     ///     also zero keeps unused/empty record regions invisible rather than
     ///     turning them into solid black.
     /// </summary>
-    private static void FixAllZeroAlphaIfRgbVisible(byte[] rgba)
+    /// <returns>Whether every alpha byte was 0.</returns>
+    private static bool FixAllZeroAlphaIfRgbVisible(byte[] rgba)
     {
         var hasRgb = false;
         for (var i = 0; i < rgba.Length; i += 4)
         {
             if (rgba[i + 3] != 0)
             {
-                return; // any non-zero alpha — no fixup needed
+                return false; // any non-zero alpha — no fixup needed
             }
 
             if (!hasRgb && (rgba[i] != 0 || rgba[i + 1] != 0 || rgba[i + 2] != 0))
@@ -497,15 +496,12 @@ internal static class ThawZoneTexOwnerBlobDecoder
             }
         }
 
-        if (!hasRgb)
-        {
-            return;
-        }
-
-        for (var i = 3; i < rgba.Length; i += 4)
+        for (var i = 3; hasRgb && i < rgba.Length; i += 4)
         {
             rgba[i] = 255;
         }
+
+        return true;
     }
 
     /// <summary>

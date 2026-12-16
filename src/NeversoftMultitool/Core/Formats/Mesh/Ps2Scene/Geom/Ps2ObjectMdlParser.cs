@@ -40,6 +40,9 @@ internal static class Ps2ObjectMdlParser
         }
 
         var placements = Ps2MdlPlacementResolver.ResolveObjectPlacements(preamble, batchRanges);
+        var unit = preamble is not null && Ps2LevelMdlParser.TryFindLeaves(data, preamble, out var meshes, out var streams)
+            ? Ps2MdlUnit.Read(data, meshes, streams)
+            : Ps2MdlUnit.Inches;
 
         for (var batchIndex = 0; batchIndex < batchRanges.Count; batchIndex++)
         {
@@ -71,7 +74,7 @@ internal static class Ps2ObjectMdlParser
             }
 
             var batchVerts = Ps2GeomVifVertexDecoder.ExtractVerticesFromVif(data, batchStart, batchEnd,
-                currentCenter, out var batchStarts);
+                currentCenter, out var batchStarts, unit.Step);
             if (placements.TryGetValue(batchIndex, out var placement))
             {
                 batchVerts = Ps2MdlPlacementResolver.ApplyPlacement(batchVerts, placement);
@@ -96,7 +99,13 @@ internal static class Ps2ObjectMdlParser
                     sourceBatchStarts: batchStarts));
         }
 
-        return new Ps2GeomScene { Leaves = leaves, MdlPreamble = preamble, Bones = bones };
+        return new Ps2GeomScene
+        {
+            Leaves = leaves,
+            MdlPreamble = preamble,
+            Bones = bones,
+            Inch = unit.Inch
+        };
     }
 
     internal static void WalkNodeTree(byte[] data, int baseOffset, int rootNodeOffset, List<Ps2GeomLeaf> leaves)

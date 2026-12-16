@@ -327,6 +327,10 @@ public sealed class ZoneTextureCatalog
         return GetPng;
     }
 
+    /// <summary>Whether a texture has no texel that is not fully transparent.</summary>
+    /// <param name="checksum">The texture.</param>
+    internal bool IsTransparent(uint checksum) => _textureCache.TryGetValue(checksum, out var texture) && texture.IsTransparent;
+
     internal GsTexture? ResolveNativeTexture(Ps2GeomTextureResolution resolution, ulong? texa)
     {
         return _nativeTextures?.Resolve(resolution, texa ?? UnsetTexaDeterministicDefault);

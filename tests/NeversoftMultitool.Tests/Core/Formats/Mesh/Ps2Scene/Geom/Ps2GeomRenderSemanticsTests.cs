@@ -94,12 +94,31 @@ public sealed class Ps2GeomRenderSemanticsTests
         Assert.False(Ps2GeomRenderSemantics.WritesFramebufferAlpha(MakeLeaf(frame: MakeFrame(0xFF000000))));
     }
 
+    [Theory]
+    [InlineData(5, 1, 0, true, true)]
+    [InlineData(6, 0, 0, true, true)]
+    // Depth alone is kept of the failed texels, so no colour shows.
+    [InlineData(5, 1, 2, true, true)]
+    // Failed texels still reach the picture.
+    [InlineData(5, 1, 1, true, false)]
+    // Every texel passes.
+    [InlineData(5, 0, 0, true, false)]
+    // The alpha comes from the corners, not from the picture.
+    [InlineData(5, 1, 0, false, false)]
+    public void LeavesOutTransparentTexels_FollowsTheAlphaTest(int atst, int aref, int afail, bool usesPictureAlpha, bool expected)
+    {
+        var leaf = MakeLeaf(test: MakeTest(atst, aref, afail), tex0: usesPictureAlpha ? 1UL << 34 : 0);
+
+        Assert.Equal(expected, Ps2GeomRenderSemantics.LeavesOutTransparentTexels(leaf));
+    }
+
     private static Ps2GeomLeaf MakeLeaf(
         uint groupChecksum = 0,
         ulong alpha = 0x0A,
         ulong test = 0,
         ulong frame = 0,
-        bool isBillboard = false)
+        bool isBillboard = false,
+        ulong tex0 = 0)
     {
         return new Ps2GeomLeaf
         {
@@ -116,6 +135,7 @@ public sealed class Ps2GeomRenderSemanticsTests
             DmaAlpha1 = alpha,
             DmaTest1 = test,
             DmaFrame1 = frame,
+            DmaTex0 = tex0,
             IsBillboard = isBillboard
         };
     }

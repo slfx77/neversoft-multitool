@@ -21,11 +21,14 @@ internal readonly record struct Ps2WorldzoneNodeBounds(Vector3 Center, float Rad
     }
 
     /// <summary>The bounds at another place. The box keeps its edges along the world's axes, so it grows when it is turned.</summary>
-    /// <param name="place">A rotation and a position.</param>
-    internal Ps2WorldzoneNodeBounds Moved(Matrix4x4 place) => new(Vector3.Transform(Center, place), Radius,
+    /// <param name="place">A size, a rotation and a position.</param>
+    internal Ps2WorldzoneNodeBounds Moved(Matrix4x4 place) => new(Vector3.Transform(Center, place), Radius * LongestAxis(place),
         HalfExtents.X * Vector3.Abs(new Vector3(place.M11, place.M12, place.M13)) +
         HalfExtents.Y * Vector3.Abs(new Vector3(place.M21, place.M22, place.M23)) +
         HalfExtents.Z * Vector3.Abs(new Vector3(place.M31, place.M32, place.M33)));
+
+    private static float LongestAxis(Matrix4x4 place) => MathF.Max(new Vector3(place.M11, place.M12, place.M13).Length(),
+        MathF.Max(new Vector3(place.M21, place.M22, place.M23).Length(), new Vector3(place.M31, place.M32, place.M33).Length()));
 
     private static Vector3 Vector(ReadOnlySpan<byte> bytes) => new(BinaryPrimitives.ReadSingleLittleEndian(bytes),
         BinaryPrimitives.ReadSingleLittleEndian(bytes[4..]), BinaryPrimitives.ReadSingleLittleEndian(bytes[8..]));

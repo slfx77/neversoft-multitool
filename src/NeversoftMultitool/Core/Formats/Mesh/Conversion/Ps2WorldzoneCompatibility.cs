@@ -41,8 +41,7 @@ internal static class Ps2WorldzoneCompatibility
             orderedLeaves,
             sourceTextureProvider,
             tex0Resolver,
-            leaf => leafExclusion(leaf) == null,
-            ShouldSkipWorldzoneLeaf);
+            leaf => leafExclusion(leaf) == null);
         var recentAlphaMasks = new Dictionary<Ps2DestinationAlphaLeafGeometryKey, Ps2DestinationAlphaMaskCandidate>();
         var overlapGroupIds = new Dictionary<Ps2DestinationAlphaLeafGeometryKey, int>();
         var overlapPassCounters = new Dictionary<Ps2DestinationAlphaLeafGeometryKey, int>();
@@ -67,15 +66,14 @@ internal static class Ps2WorldzoneCompatibility
             var leafGates = gateResolver?.Invoke(leaf);
             var exclusionReason = leafExclusion(leaf);
             if (leaf.Vertices.Length < 3 ||
-                exclusionReason != null ||
-                ShouldSkipWorldzoneLeaf(leaf))
+                exclusionReason != null)
             {
                 if (debugCollector != null && ownsLeaf(leaf))
                 {
                     var (skipMin, skipMax) = ComputeBbox(leaf.Vertices);
                     var reason = leaf.Vertices.Length < 3
                         ? "too_few_vertices"
-                        : exclusionReason ?? "geometric_quarantine";
+                        : exclusionReason!;
                     debugCollector.AddRejection(new Ps2GeomLeafRejection(
                         mdlName, "writer", reason, leafIndex,
                         leaf.Vertices.Length, leaf.DmaTex0, skipMin, skipMax));
@@ -152,7 +150,7 @@ internal static class Ps2WorldzoneCompatibility
             if (depthBias > 0f && coordinateScale > 0f)
             {
                 var offsetDirection = ComputeOverlayOffsetDirection(leaf.Vertices);
-                blendOffset = offsetDirection * (depthBias * coordinateScale);
+                blendOffset = offsetDirection * (depthBias * scene.Inch * coordinateScale);
             }
 
             var sourceVertices = leaf.Vertices;
@@ -281,45 +279,6 @@ internal static class Ps2WorldzoneCompatibility
                     new Ps2DestinationAlphaMaskCandidate(geometryKey, textureChecksum, leaf);
             }
         }
-    }
-
-    private static bool ShouldSkipWorldzoneLeaf(Ps2GeomLeaf leaf)
-    {
-        // Format-B billboard leaves used to be quarantined here because the static
-        // export had no way to face them at the camera. They now carry a full
-        // Ps2BillboardDescriptor and the Blender importer attaches a Track-To
-        // constraint per billboard, so they're allowed through.
-        if (leaf.IsBillboard)
-        {
-            return false;
-        }
-
-        if (leaf.Vertices.Length < 4)
-        {
-            return false;
-        }
-
-        if (leaf.Vertices.Any(static vertex => vertex.HasNormal))
-        {
-            return false;
-        }
-
-        var (min, max) = ComputeBbox(leaf.Vertices);
-        var size = max - min;
-        var maxDimension = Math.Max(size.X, Math.Max(size.Y, size.Z));
-        if (maxDimension < 1000f)
-        {
-            return false;
-        }
-
-        var center = (min + max) * 0.5f;
-        if (Math.Abs(center.X) > 10f || Math.Abs(center.Y) > 10f || Math.Abs(center.Z) > 10f)
-        {
-            return false;
-        }
-
-        var restartCount = leaf.Vertices.Count(static vertex => vertex.IsStripRestart);
-        return restartCount >= Math.Max(2, leaf.Vertices.Length / 5);
     }
 
     private static Ps2Vertex[] LocalizePs2Vertices(Ps2Vertex[] vertices, Vector3 origin, float scale, uint? sectorColour)

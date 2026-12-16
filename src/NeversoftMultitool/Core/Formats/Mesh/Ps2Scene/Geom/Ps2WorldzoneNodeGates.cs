@@ -9,9 +9,12 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 ///     <c>createdfromtod</c> names the time-of-day group
 ///     (TOD_{Morning|Afternoon|Evening|Night}{On|Off}_NN). The two gate kinds
 ///     are mutually exclusive with CreatedAtStart in the shipped corpus.
+///     An <c>occluder</c> only hides what lies behind it: the engine never draws it
+///     (THUG <c>cfuncs.cpp</c>, <c>SetOccluder</c> followed by <c>SetActive(false)</c>).
 /// </summary>
 public sealed record Ps2WorldzoneNodeGates(
     bool CreatedAtStart,
     uint CreatedFromVariable,
     uint CreatedFromTod,
-    bool AbsentInNetGames);
+    bool AbsentInNetGames,
+    bool IsOccluder = false);

@@ -70,6 +70,11 @@ internal sealed class Ps2WorldzoneVisibility
     /// <param name="gates">When the sector is there.</param>
     internal string? ExcludeReason(Ps2WorldzoneNodeGates gates)
     {
+        if (gates.IsOccluder)
+        {
+            return "occluder";
+        }
+
         if (_isNetworkArchive && gates.AbsentInNetGames)
         {
             return "absent_in_net_games";

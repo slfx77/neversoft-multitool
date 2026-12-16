@@ -152,22 +152,27 @@ public sealed class Ps2GeomLeaf
     /// <param name="batchStarts">Where the strips in them start.</param>
     /// <param name="clamp">How the picture goes on past its edges (CLAMP_1), or null for as before.</param>
     internal Ps2GeomLeaf WithGeometry(Ps2Vertex[] vertices, int[] batchStarts, ulong? clamp = null) =>
-        Copy(vertices, batchStarts, clamp ?? DmaClamp1, LevelNode, Reflection);
+        Copy(vertices, batchStarts, clamp ?? DmaClamp1, LevelNode, Reflection, SceneObject);
 
     /// <summary>The same mesh at another place, for a part of a level that is stored around its own origin.</summary>
-    /// <param name="position">Where its origin goes.</param>
-    /// <param name="rotation">How it is turned about its origin.</param>
-    internal Ps2GeomLeaf MovedTo(Vector3 position, Quaternion rotation)
+    /// <param name="place">Where its origin goes, how the mesh is turned about it and its size there.</param>
+    /// <param name="sector">The checksum of the scene object that it belongs to there, or null for the same one.</param>
+    internal Ps2GeomLeaf MovedTo(Matrix4x4 place, uint? sector = null)
     {
-        var place = Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(position);
         var node = LevelNode is { Bounds: { } bounds } level
             ? level with { Bounds = new Ps2WorldzoneLeafBounds(bounds.Sector.Moved(place), bounds.Leaf.Moved(place)) }
             : LevelNode;
-        return Copy(Ps2MdlPlacementResolver.ApplyPlacement(Vertices, place), SourceBatchStarts, DmaClamp1, node, Reflection?.Moved(place));
+        if (sector is { } name && node is { SectorColour: { } colour } own)
+        {
+            node = own with { SectorColour = colour with { Sector = name } };
+        }
+
+        return Copy(Ps2MdlPlacementResolver.ApplyPlacement(Vertices, place), SourceBatchStarts, DmaClamp1, node, Reflection?.Moved(place),
+            sector ?? SceneObject);
     }
 
     private Ps2GeomLeaf Copy(Ps2Vertex[] vertices, int[] batchStarts, ulong clamp, Ps2GeomSectorColour.Leaf? levelNode,
-        Ps2WorldzoneReflectionInput? reflection)
+        Ps2WorldzoneReflectionInput? reflection, uint sceneObject)
     {
         var lowest = new Vector3(float.PositiveInfinity);
         var highest = new Vector3(float.NegativeInfinity);
@@ -183,7 +188,7 @@ public sealed class Ps2GeomLeaf
             LevelNode = levelNode,
             Reflection = reflection,
             UvMotion = UvMotion,
-            SceneObject = SceneObject,
+            SceneObject = sceneObject,
             SourceBatchStarts = batchStarts,
             Checksum = Checksum,
             TextureChecksum = TextureChecksum,

@@ -360,8 +360,10 @@ Per-item verdicts:
 - **B4 (z_bhsm not fully rendering)** 🔶 **cause confirmed** — MDL 0001C7D0 emits 17 leaves while
   **18 are eaten by the geometric quarantine** (`ShouldSkipWorldzoneLeaf`): the transition
   corridor's road/tunnel segments are large, origin-centred, normal-less strips — exactly the
-  junk-heuristic's shape. Follow-up: refine the quarantine without re-admitting the junk it was
-  built for. (258 triangles total exported; rejections.csv rows carry every quarantined bbox.)
+  junk-heuristic's shape. (258 triangles total exported; rejections.csv rows carry every
+  quarantined bbox.) **FIXED 2026-12-15**: the quarantine is gone. Over every package of American
+  Wasteland, Project 8 and Proving Ground it hid only real geometry. The passage's four occluder
+  walls, which the game never draws, are left out by their node flag.
 - **B5 (road over glass)** 🔶 **cause confirmed** — three +0 day/night pane pairs (family above).
   Follow-up: TOD variant-pair selection beyond the additive-only NightOverlay rule.
 - **B6 (misaligned windows)** 🔶 — window MASK over wall OPAQUE at +0.359 (not coplanar);

@@ -330,6 +330,11 @@ internal static class Ps2GeomRenderSemantics
         return afail is 0 or 2;
     }
 
+    /// <summary>Whether the game leaves out the texels of a surface that are fully transparent.</summary>
+    /// <param name="leaf">The surface.</param>
+    internal static bool LeavesOutTransparentTexels(Ps2GeomLeaf leaf) =>
+        UsesAlphaTestMask(leaf.DmaTest1) && ((leaf.DmaTest1 >> 1) & 0x7) is 5 or 6 && ((leaf.DmaTex0 >> 34) & 1) != 0;
+
     /// <summary>
     ///     True when the alpha-test register carries a DELIBERATE cutout
     ///     threshold, as opposed to the engine's unconditional default

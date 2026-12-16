@@ -20,6 +20,7 @@ internal static class Ps2WorldzoneQbNodeResolver
     private static readonly uint OutdoorGroup = QbKeyHash.HashLower("outdoor");
     private static readonly uint CreatedAtStartFlag = QbKeyHash.HashLower("CreatedAtStart");
     private static readonly uint AbsentInNetGamesFlag = QbKeyHash.HashLower("AbsentInNetGames");
+    private static readonly uint OccluderFlag = QbKeyHash.HashLower("occluder");
     private static readonly uint CreatedFromVariableKey = QbKeyHash.HashLower("createdfromvariable");
     private static readonly uint CreatedFromTodKey = QbKeyHash.HashLower("createdfromtod");
     private static readonly uint LevelLightValue = QbKeyHash.HashLower("levellight");
@@ -149,7 +150,8 @@ internal static class Ps2WorldzoneQbNodeResolver
                 resolved.Flags.Contains(CreatedAtStartFlag),
                 variable,
                 tod,
-                resolved.Flags.Contains(AbsentInNetGamesFlag));
+                resolved.Flags.Contains(AbsentInNetGamesFlag),
+                resolved.Flags.Contains(OccluderFlag));
             if (!gates.TryAdd(nodeName, gate) && gates[nodeName] != gate)
             {
                 ambiguous.Add(nodeName);

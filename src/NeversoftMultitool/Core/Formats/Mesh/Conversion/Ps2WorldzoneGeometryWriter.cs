@@ -71,7 +71,8 @@ internal static class Ps2WorldzoneGeometryWriter
                 nodeGates = Ps2WorldzoneQbObjectResolver.ResolveLevelGeometryGates(pakBytes, typedEntries, out var lightGroups, token);
                 sectorColour = leaf => Ps2WorldzoneSectorTint.Resolve(leaf, levelTint, lightGroups);
             }
-            var (placedModels, movableObjects) = Ps2WorldzonePlacedModels.Read(pakBytes, typedEntries, token);
+            var nodes = Ps2WorldzonePlacedModels.Read(pakBytes, typedEntries, token);
+            var placedModels = nodes.Models;
             var ownModels = placedModels.Where(static model => model.Geometry is not null)
                 .ToDictionary(static model => model.Geometry!.Offset);
             var sharedModels = document.NativeSource is Ps2WorldzoneNativeSource zone
@@ -116,6 +117,13 @@ internal static class Ps2WorldzoneGeometryWriter
                     ? null
                     : "time_of_day_night_overlay";
             }
+
+            // The preparation for the app's own view keeps every texel as it is and needs no such rule.
+            string? WhyNotSeen(Ps2GeomLeaf leaf, ZoneTextureCatalog? textures, Ps2Tex0ChecksumResolver? resolver) =>
+                nativePreparation is null && textures is not null && Ps2GeomRenderSemantics.LeavesOutTransparentTexels(leaf) &&
+                textures.IsTransparent(Ps2WorldzoneMaterialWriter.ResolvePs2GeomTextureChecksum(leaf, resolver))
+                    ? "transparent_picture"
+                    : null;
 
             var mdlEntries = typedEntries
                 .Where(static entry => entry.TypeHash is
@@ -178,7 +186,7 @@ internal static class Ps2WorldzoneGeometryWriter
                     debugCollector != null ? debugCollector.AddRejection : null);
                 if (typeHash == Ps2WorldzoneDetection.WorldzoneLevelMdlTypeHash)
                 {
-                    geomScene = Ps2WorldzonePlacedModels.PlaceObjects(geomScene, movableObjects);
+                    geomScene = Ps2WorldzonePlacedModels.PlaceObjects(geomScene, nodes);
                 }
 
                 // Compact THAW object resources have no MDL bone-placement table.
@@ -257,7 +265,7 @@ internal static class Ps2WorldzoneGeometryWriter
                     geomScene,
                     mdlName,
                     rootPlacements,
-                    leaf => leaf.IsLocalSpace ? "wrong_space" : ExcludeReason(leaf),
+                    leaf => leaf.IsLocalSpace ? "wrong_space" : ExcludeReason(leaf) ?? WhyNotSeen(leaf, textureCatalog, mdlTex0Resolver),
                     materialCache,
                     textureProvider,
                     texaTextureProvider,
@@ -275,7 +283,7 @@ internal static class Ps2WorldzoneGeometryWriter
                         geomScene,
                         mdlName,
                         bonePlacements,
-                        leaf => leaf.IsLocalSpace ? ExcludeReason(leaf) : "wrong_space",
+                        leaf => leaf.IsLocalSpace ? ExcludeReason(leaf) ?? WhyNotSeen(leaf, textureCatalog, mdlTex0Resolver) : "wrong_space",
                         materialCache,
                         textureProvider,
                         texaTextureProvider,
@@ -326,7 +334,7 @@ internal static class Ps2WorldzoneGeometryWriter
                     work.Scene,
                     work.MdlName,
                     work.Placements,
-                    ExcludeReason,
+                    leaf => ExcludeReason(leaf) ?? WhyNotSeen(leaf, work.OwnTextures ?? textureCatalog, work.Tex0Resolver),
                     materialCache,
                     work.OwnTextures?.CreateTextureResolver() ?? textureProvider,
                     work.OwnTextures?.CreateTexaAwareTextureResolver() ?? texaTextureProvider,

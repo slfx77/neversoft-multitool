@@ -30,7 +30,6 @@ public sealed class Ps2GeomDestinationAlphaSynthesisTests
             orderedLeaves,
             (checksum, _) => textures.GetValueOrDefault(checksum),
             null,
-            null,
             null);
         var syntheticTextures = new Dictionary<uint, byte[]>();
 
@@ -79,7 +78,6 @@ public sealed class Ps2GeomDestinationAlphaSynthesisTests
                 Ps2GeomRenderSemantics.OrderWorldzoneLeavesForDraw([layerLeaf, maskLeaf]),
                 (checksum, _) => textures.GetValueOrDefault(checksum),
                 null,
-                null,
                 null),
             new Dictionary<Ps2DestinationAlphaLeafGeometryKey, Ps2DestinationAlphaMaskCandidate>(),
             (checksum, _) => textures.GetValueOrDefault(checksum),
@@ -119,7 +117,6 @@ public sealed class Ps2GeomDestinationAlphaSynthesisTests
             orderedLeaves,
             (checksum, _) => textures.GetValueOrDefault(checksum),
             null,
-            null,
             null);
         var syntheticTextures = new Dictionary<uint, byte[]>();
 
@@ -155,7 +152,6 @@ public sealed class Ps2GeomDestinationAlphaSynthesisTests
         var candidates = Ps2GeomDestinationAlphaSynthesis.BuildMaskCandidates(
             orderedLeaves,
             (checksum, _) => textures.GetValueOrDefault(checksum),
-            null,
             null,
             null);
         var syntheticTextures = new Dictionary<uint, byte[]>();
@@ -193,7 +189,6 @@ public sealed class Ps2GeomDestinationAlphaSynthesisTests
             orderedLeaves,
             (checksum, _) => textures.GetValueOrDefault(checksum),
             null,
-            null,
             null);
         var syntheticTextures = new Dictionary<uint, byte[]>();
 
@@ -229,7 +224,6 @@ public sealed class Ps2GeomDestinationAlphaSynthesisTests
         var candidates = Ps2GeomDestinationAlphaSynthesis.BuildMaskCandidates(
             orderedLeaves,
             (checksum, _) => textures.GetValueOrDefault(checksum),
-            null,
             null,
             null);
         var syntheticTextures = new Dictionary<uint, byte[]>();
@@ -267,7 +261,6 @@ public sealed class Ps2GeomDestinationAlphaSynthesisTests
         var candidates = Ps2GeomDestinationAlphaSynthesis.BuildMaskCandidates(
             orderedLeaves,
             (checksum, _) => textures.GetValueOrDefault(checksum),
-            null,
             null,
             null);
         var syntheticTextures = new Dictionary<uint, byte[]>();

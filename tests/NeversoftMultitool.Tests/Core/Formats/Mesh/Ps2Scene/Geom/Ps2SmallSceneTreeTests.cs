@@ -27,10 +27,30 @@ public sealed class Ps2SmallSceneTreeTests(TestPaths paths)
         Assert.Equal(Bounds(Ps2GeomFile.Parse(File.ReadAllBytes(older))), Bounds(Assert.Single(Scenes(newer)).Scene));
     }
 
+    /// <summary>The tree keeps the box of each mesh in the game's unit: metres in Proving Ground, inches before it.</summary>
+    [Theory]
+    [InlineData(ProvingGround, "testlevel_sky.pak.ps2", 0.0254f)]
+    [InlineData(ProvingGround, "a_harbor_sky.pak.ps2", 0.0254f)]
+    [InlineData(Wasteland, "cap_shell1_sky.pak.ps2", 1f)]
+    public void MeshesFillTheirBoxes(string build, string name, float inch)
+    {
+        var path = paths.FindSampleFile(build, name);
+        Assert.SkipWhen(path is null, "The game is not available");
+
+        var (_, scene) = Assert.Single(Scenes(path));
+
+        Assert.Equal(inch, scene.Inch);
+        var (least, most) = Bounds(scene);
+        var boxes = scene.MdlPreamble!.Records.Values.Where(static record => record.IsLeaf).ToArray();
+        var size = boxes.Select(static box => box.Centre + box.Size).Aggregate(Vector3.Max)
+                   - boxes.Select(static box => box.Centre - box.Size).Aggregate(Vector3.Min);
+        Assert.InRange((most - least).Length() / size.Length(), 0.99f, 1.01f);
+    }
+
     [CorpusTheory]
     [InlineData(Wasteland, 1295, 1295)]
     [InlineData(Project8, 560, 560)]
-    [InlineData(ProvingGround, 180, 53)]
+    [InlineData(ProvingGround, 180, 180)]
     public void SmallScenesReadWholeFromTheirTrees(string build, int scenes, int whole)
     {
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");

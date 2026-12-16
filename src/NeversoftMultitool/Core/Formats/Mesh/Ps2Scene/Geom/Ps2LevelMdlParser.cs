@@ -26,7 +26,7 @@ internal static class Ps2LevelMdlParser
     /// <param name="data">The scene.</param>
     /// <param name="preamble">Its tree.</param>
     /// <param name="diagnosticsName">The name to report.</param>
-    /// <returns>The scene, or null when it has bones or a mesh of the tree does not read, as in most of Proving Ground's.</returns>
+    /// <returns>The scene, or null when it has bones or a mesh of the tree does not read.</returns>
     internal static Ps2GeomScene? TryParseTree(byte[] data, Ps2MdlPreamble.Preamble? preamble, string? diagnosticsName)
     {
         if (preamble is null or { Bones.Count: > 0 })
@@ -62,27 +62,12 @@ internal static class Ps2LevelMdlParser
         string? diagnosticsName,
         Action<Ps2GeomLeafRejection>? rejectionLogger)
     {
-        var sortedLeaves = preamble.Records.Values
-            .Where(r => r.IsLeaf)
-            .OrderBy(r => r.Field40)
-            .ToList();
-
-        if (sortedLeaves.Count == 0)
+        if (!TryFindLeaves(data, preamble, out var sortedLeaves, out var k))
         {
             return new Ps2GeomScene { Leaves = [], MdlPreamble = preamble, Bones = null };
         }
 
-        var preambleStart = sortedLeaves[0].Offset;
-        foreach (var r in preamble.Records.Values)
-        {
-            preambleStart = Math.Min(preambleStart, r.Offset);
-        }
-
-        if (!TryDeriveDataSectionOffset(data, sortedLeaves[0].Field40, preambleStart, out var k))
-        {
-            return new Ps2GeomScene { Leaves = [], MdlPreamble = preamble, Bones = null };
-        }
-
+        var unit = Ps2MdlUnit.Read(data, sortedLeaves, k);
         var outLeaves = new List<Ps2GeomLeaf>(sortedLeaves.Count);
         var nodes = Ps2GeomSectorColour.ReadTree(data, k);
 
@@ -144,7 +129,7 @@ internal static class Ps2LevelMdlParser
             // would either mix textures (picking only the first batch's TEX0) or stitch phantom
             // triangles across batches. Split into one leaf per batch with per-batch GS context.
             var batches = Ps2GeomVifVertexDecoder.ExtractBatchesFromVif(
-                data, vifStreamStart, vifStreamEnd, leaf.Centre);
+                data, vifStreamStart, vifStreamEnd, leaf.Centre, unit.Step);
             if (batches.Count == 0)
             {
                 // Fallback: Format B billboard leaves (~5% of BH's leaves) encode V4_32 float
@@ -220,7 +205,31 @@ internal static class Ps2LevelMdlParser
             }
         }
 
-        return new Ps2GeomScene { Leaves = outLeaves, MdlPreamble = preamble, Bones = null };
+        return new Ps2GeomScene
+        {
+            Leaves = outLeaves,
+            MdlPreamble = preamble,
+            Bones = null,
+            Inch = unit.Inch
+        };
+    }
+
+    /// <summary>Finds the meshes of a scene's tree, in the order of their data, and where that data starts.</summary>
+    /// <param name="data">The scene.</param>
+    /// <param name="preamble">Its tree.</param>
+    /// <param name="sortedLeaves">The meshes.</param>
+    /// <param name="k">What their <see cref="Ps2MdlPreamble.PreambleRecord.Field40" /> counts from.</param>
+    /// <returns>Whether there are any.</returns>
+    internal static bool TryFindLeaves(byte[] data, Ps2MdlPreamble.Preamble preamble,
+        out List<Ps2MdlPreamble.PreambleRecord> sortedLeaves, out int k)
+    {
+        k = 0;
+        sortedLeaves = preamble.Records.Values
+            .Where(r => r.IsLeaf)
+            .OrderBy(r => r.Field40)
+            .ToList();
+        return sortedLeaves.Count > 0 && TryDeriveDataSectionOffset(data, sortedLeaves[0].Field40,
+            preamble.Records.Values.Min(static r => r.Offset), out k);
     }
 
     private static Ps2GeomGsContext ResolveInheritedGsContext(

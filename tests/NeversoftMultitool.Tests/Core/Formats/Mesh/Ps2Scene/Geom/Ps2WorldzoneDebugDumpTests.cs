@@ -22,8 +22,8 @@ public sealed class Ps2WorldzoneDebugDumpTests(TestPaths paths)
         "model_not_created",
         "too_few_vertices",
         "time_of_day_night_overlay",
-        "geometric_quarantine",
         "redundant_blend_layer",
+        "transparent_picture",
         "local_space_no_bone_placements",
         "absent_in_net_games",
         "variant_state_disabled"

@@ -16,6 +16,7 @@ public sealed class Ps2WorldzoneMovableObjectsTests(TestPaths paths)
     private const string AmericanWasteland = "Tony Hawk's American Wasteland (2005-8-22, PS2 - Final)";
     private const string ProvingGround = "Tony Hawk's Proving Ground (2007-9-2, PS2 - Final)";
     private const uint Door = 0x1234;
+    private const uint Bush = 0x5678;
 
     [Fact]
     public void PlaceObjects_MovesOnlyTheObjectsWithEverythingThatHasAPlace()
@@ -36,7 +37,8 @@ public sealed class Ps2WorldzoneMovableObjectsTests(TestPaths paths)
             Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2), false, new Ps2WorldzoneNodeGates(true, 0, 0, false));
 
         var level = Ps2WorldzonePlacedModels.PlaceObjects(new Ps2GeomScene { Leaves = [door, wall] },
-            new Dictionary<uint, Ps2WorldzonePlacedModels.PlacedNode> { [Door] = node });
+            new Ps2WorldzonePlacedModels.Placements([], new Dictionary<uint, Ps2WorldzonePlacedModels.PlacedNode> { [Door] = node },
+                new Dictionary<uint, List<Ps2WorldzonePlacedModels.PlacedCopy>>()));
 
         Assert.Same(wall, level.Leaves[1]);
         var placed = level.Leaves[0];
@@ -50,9 +52,44 @@ public sealed class Ps2WorldzoneMovableObjectsTests(TestPaths paths)
         AssertNear(-Vector3.UnitZ, placed.Reflection.Normals.Span[0]);
     }
 
+    [Fact]
+    public void PlaceObjects_DrawsWhatIsCopiedOnlyWhereItsCopiesStand()
+    {
+        var bounds = new Ps2WorldzoneNodeBounds(new Vector3(1, 0, 0), 2, new Vector3(1, 2, 0));
+        var bush = new Ps2GeomLeaf
+        {
+            Checksum = 1,
+            LevelNode = new Ps2GeomSectorColour.Leaf(1, 0, new Ps2GeomSectorColour(Bush, null, null))
+            {
+                Bounds = new Ps2WorldzoneLeafBounds(bounds, bounds)
+            },
+            Vertices = [At(0, 0, 0), At(2, 2, 0)]
+        };
+        var wall = new Ps2GeomLeaf { Checksum = 2, Vertices = [At(7, 8, 9)] };
+        Ps2WorldzonePlacedModels.PlacedCopy[] copies =
+        [
+            new(0x11, Matrix4x4.CreateTranslation(10, 0, 0)),
+            new(0x12, Matrix4x4.CreateScale(1, 3, 1) * Matrix4x4.CreateRotationY(MathF.PI / 2) * Matrix4x4.CreateTranslation(20, 0, 0))
+        ];
+
+        var level = Ps2WorldzonePlacedModels.PlaceObjects(new Ps2GeomScene { Leaves = [bush, wall], Inch = 0.0254f },
+            new Ps2WorldzonePlacedModels.Placements([], new Dictionary<uint, Ps2WorldzonePlacedModels.PlacedNode>(),
+                new Dictionary<uint, List<Ps2WorldzonePlacedModels.PlacedCopy>> { [Bush] = [.. copies] }));
+
+        Assert.Equal(0.0254f, level.Inch);
+        Assert.Equal(new uint[] { 0x11, 0x12 }, level.Leaves.Take(2).Select(static leaf => leaf.ActivationChecksum));
+        Assert.Same(wall, level.Leaves[2]);
+        AssertNear(new Vector3(12, 2, 0), level.Leaves[0].Vertices[1].Position);
+        AssertNear(new Vector3(20, 6, -2), level.Leaves[1].Vertices[1].Position);
+        var grown = Assert.NotNull(level.Leaves[1].LevelNode?.Bounds).Leaf;
+        AssertNear(new Vector3(20, 0, -1), grown.Center);
+        AssertNear(new Vector3(0, 6, 1), grown.HalfExtents);
+        Assert.Equal(6, grown.Radius, 4);
+    }
+
     [CorpusTheory]
     [InlineData(AmericanWasteland, 528)]
-    [InlineData(ProvingGround, 41)]
+    [InlineData(ProvingGround, 68)]
     public void EveryMovableObjectIsStoredAroundItsOwnOrigin(string build, int expected)
     {
         Assert.SkipWhen(paths.SampleBuildsDir is null, "The games are not available");

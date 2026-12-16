@@ -11,8 +11,7 @@ internal static class Ps2GeomDestinationAlphaSynthesis
         IReadOnlyList<WorldzoneLeafDrawItem> orderedLeaves,
         Ps2TexaTextureResolver? textureProvider,
         Ps2Tex0ChecksumResolver? tex0Resolver,
-        Func<Ps2GeomLeaf, bool>? leafFilter,
-        Func<Ps2GeomLeaf, bool>? skipLeaf)
+        Func<Ps2GeomLeaf, bool>? leafFilter)
     {
         if (textureProvider == null ||
             !orderedLeaves.Any(static item =>
@@ -26,7 +25,6 @@ internal static class Ps2GeomDestinationAlphaSynthesis
         {
             if (leaf.Vertices.Length < 3 ||
                 (leafFilter != null && !leafFilter(leaf)) ||
-                (skipLeaf != null && skipLeaf(leaf)) ||
                 !Ps2GeomRenderSemantics.WritesFramebufferAlpha(leaf) ||
                 Ps2GeomRenderSemantics.UsesDestinationAlphaBlend((byte)(leaf.DmaAlpha1 & 0xFF)))
             {

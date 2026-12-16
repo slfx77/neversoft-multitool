@@ -11,7 +11,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 
 /// <summary>
 ///     Finds where a zone's nodes put what has its own origin: the models that they name by file, such as American Wasteland's
-///     cars, and the movable objects among the level's own geometry, such as a Ferris wheel.
+///     cars, the movable objects among the level's own geometry, such as a Ferris wheel, and the copies that Proving Ground
+///     makes of one bush or lamp.
 /// </summary>
 /// <remarks>
 ///     A node has <c>model = "veh\veh_cop\veh_cop.mdl"</c>. The package keeps the model under the checksum of that path below
@@ -25,6 +26,8 @@ internal static class Ps2WorldzonePlacedModels
     private static readonly uint ClassKey = QbKeyHash.HashLower("Class");
     private static readonly uint LevelObject = QbKeyHash.HashLower("levelobject");
     private static readonly uint NameKey = QbKeyHash.HashLower("name");
+    private static readonly uint MasterKey = QbKeyHash.HashLower("mastername");
+    private static readonly uint ScaleKey = QbKeyHash.HashLower("scale");
     private static readonly uint PositionKey = QbKeyHash.HashLower("pos");
     private static readonly uint AnglesKey = QbKeyHash.HashLower("Angles");
     private static readonly uint VariableKey = QbKeyHash.HashLower("createdfromvariable");
@@ -32,26 +35,27 @@ internal static class Ps2WorldzonePlacedModels
     private static readonly uint CreatedAtStart = QbKeyHash.HashLower("CreatedAtStart");
     private static readonly uint AbsentInNetGames = QbKeyHash.HashLower("AbsentInNetGames");
 
-    // The modelling program counts height along Z. Its picture of a part is turned over, then rotated about X, Z and Y: the
-    // program's X, Y and Z. The bodies of three kinds of car have three angles and only then stand over their shadow and wheels.
+    // The modelling program counts height along Z. The bodies of three kinds of car have three angles and only stand over their
+    // shadow and wheels when the body is turned over first and then by its angles.
     private static readonly Matrix4x4 HeightAlongY = new(1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
 
     /// <summary>Reads the nodes of a zone.</summary>
     /// <param name="package">The zone's package.</param>
     /// <param name="entries">The files in it.</param>
     /// <param name="token">Cancels the reading.</param>
-    /// <returns>The placed models, also those that are in another package, and the movable objects.</returns>
+    /// <returns>The placed models, also those that are in another package, the movable objects and the copies.</returns>
     internal static Placements Read(
         byte[] package, IReadOnlyList<(uint TypeHash, ArchiveEntry Entry)> entries, CancellationToken token)
     {
         var nodes = new Dictionary<string, List<PlacedNode>>(StringComparer.OrdinalIgnoreCase);
         var objects = new Dictionary<uint, PlacedNode>();
+        var copies = new Dictionary<uint, List<PlacedCopy>>();
         foreach (var (type, entry) in entries)
         {
             token.ThrowIfCancellationRequested();
             if (type == NodeQbTypeHash)
             {
-                ReadNodes(package, entry, nodes, objects);
+                ReadNodes(package, entry, nodes, objects, copies);
             }
         }
 
@@ -61,27 +65,37 @@ internal static class Ps2WorldzonePlacedModels
                 model.Value.Exists(static node => node.HasSkeleton)
                     ? ReadParts(package, Find(entries, ModelQbTypeHash, $"models\\{model.Key}.qb"))
                     : null))
-        ], objects);
+        ], objects, copies);
     }
 
-    /// <summary>Puts the movable objects of a level in their places.</summary>
-    /// <param name="level">The level's own geometry. Everything in it stands in its place but the movable objects.</param>
-    /// <param name="objects">The nodes of the movable objects, by the checksum of their names.</param>
-    /// <returns>The level.</returns>
-    internal static Ps2GeomScene PlaceObjects(Ps2GeomScene level, IReadOnlyDictionary<uint, PlacedNode> objects) =>
-        objects.Count == 0
-            ? level
-            : new Ps2GeomScene
+    /// <summary>Puts the movable objects and the copies of a level in their places.</summary>
+    /// <param name="level">The level's own geometry. Everything else in it stands in its place.</param>
+    /// <param name="nodes">The zone's nodes.</param>
+    /// <returns>The level. What was copied is in it only where its copies stand, as in the game.</returns>
+    internal static Ps2GeomScene PlaceObjects(Ps2GeomScene level, Placements nodes)
+    {
+        if (nodes.Objects.Count == 0 && nodes.Copies.Count == 0)
+        {
+            return level;
+        }
+
+        var leaves = new List<Ps2GeomLeaf>(level.Leaves.Count);
+        foreach (var leaf in level.Leaves)
+        {
+            if (nodes.Copies.TryGetValue(leaf.ActivationChecksum, out var copies))
             {
-                Leaves =
-                [
-                    .. level.Leaves.Select(leaf => objects.TryGetValue(leaf.ActivationChecksum, out var node)
-                        ? leaf.MovedTo(node.Position, node.Rotation)
-                        : leaf)
-                ],
-                MdlPreamble = level.MdlPreamble,
-                Bones = level.Bones
-            };
+                leaves.AddRange(copies.Select(copy => leaf.MovedTo(copy.Place, copy.Name)));
+            }
+            else
+            {
+                leaves.Add(nodes.Objects.TryGetValue(leaf.ActivationChecksum, out var node)
+                    ? leaf.MovedTo(Matrix4x4.CreateFromQuaternion(node.Rotation) * Matrix4x4.CreateTranslation(node.Position))
+                    : leaf);
+            }
+        }
+
+        return new Ps2GeomScene { Leaves = leaves, MdlPreamble = level.MdlPreamble, Bones = level.Bones, Inch = level.Inch };
+    }
 
     /// <summary>Finds the geometry of a model in a package.</summary>
     /// <param name="entries">The files in the package.</param>
@@ -107,11 +121,12 @@ internal static class Ps2WorldzonePlacedModels
             leaves.Add(leaf.WithGeometry(Ps2MdlPlacementResolver.ApplyPlacement(leaf.Vertices, place), leaf.SourceBatchStarts));
         }
 
-        return new Ps2GeomScene { Leaves = leaves, MdlPreamble = scene.MdlPreamble, Bones = scene.Bones };
+        return new Ps2GeomScene { Leaves = leaves, MdlPreamble = scene.MdlPreamble, Bones = scene.Bones, Inch = scene.Inch };
     }
 
     private static void ReadNodes(
-        byte[] package, ArchiveEntry entry, Dictionary<string, List<PlacedNode>> models, Dictionary<uint, PlacedNode> objects)
+        byte[] package, ArchiveEntry entry, Dictionary<string, List<PlacedNode>> models, Dictionary<uint, PlacedNode> objects,
+        Dictionary<uint, List<PlacedCopy>> copies)
     {
         if (ReadGlobals(package, entry) is not { } globals)
         {
@@ -130,7 +145,8 @@ internal static class Ps2WorldzonePlacedModels
                 ? Path.ChangeExtension(path.String, null)
                 : null;
             var isObject = TryGetName(node, ClassKey, out var kind) && kind == LevelObject;
-            if ((model is null && !isObject) ||
+            TryGetName(node, MasterKey, out var master);
+            if ((model is null && !isObject && master == 0) ||
                 !TryGetName(node, NameKey, out var name) || !TryGetVector(node, PositionKey, out var position) || !IsFinite(position))
             {
                 continue;
@@ -139,6 +155,23 @@ internal static class Ps2WorldzonePlacedModels
             if (!TryGetVector(node, AnglesKey, out var angles) || !IsFinite(angles))
             {
                 angles = Vector3.Zero;
+            }
+
+            if (master != 0)
+            {
+                if (!TryGetVector(node, ScaleKey, out var scale) || !IsFinite(scale))
+                {
+                    scale = Vector3.One;
+                }
+
+                if (!copies.TryGetValue(master, out var places))
+                {
+                    copies[master] = places = [];
+                }
+
+                places.Add(new PlacedCopy(name,
+                    Matrix4x4.CreateScale(scale) * Turn(angles) * Matrix4x4.CreateTranslation(position)));
+                continue;
             }
 
             TryGetName(node, VariableKey, out var variable);
@@ -150,9 +183,9 @@ internal static class Ps2WorldzonePlacedModels
             {
                 objects.TryAdd(name, place);
             }
-            else if (models.TryGetValue(model, out var places))
+            else if (models.TryGetValue(model, out var modelPlaces))
             {
-                places.Add(place);
+                modelPlaces.Add(place);
             }
             else
             {
@@ -176,13 +209,17 @@ internal static class Ps2WorldzonePlacedModels
             if (structures.TryResolveInline(item, out var node) && TryGetName(node, NameKey, out var name) &&
                 TryGetVector(node, PositionKey, out var position) && TryGetVector(node, AnglesKey, out var angles))
             {
-                parts[name] = HeightAlongY * Matrix4x4.CreateRotationX(angles.X) * Matrix4x4.CreateRotationZ(angles.Z) *
-                              Matrix4x4.CreateRotationY(angles.Y) * Matrix4x4.CreateTranslation(position);
+                parts[name] = HeightAlongY * Turn(angles) * Matrix4x4.CreateTranslation(position);
             }
         }
 
         return parts;
     }
+
+    // The order of the program that wrote the nodes. It shows where a level has the same thing twice, stored in place: the two
+    // become one when each is turned back by its own node. The game turns what moves in another order: CreateNodeArrayRotation.
+    private static Matrix4x4 Turn(Vector3 angles) =>
+        Matrix4x4.CreateRotationX(angles.X) * Matrix4x4.CreateRotationZ(angles.Z) * Matrix4x4.CreateRotationY(angles.Y);
 
     private static IReadOnlyDictionary<uint, IValue>? ReadGlobals(byte[] package, ArchiveEntry entry)
     {
@@ -207,7 +244,14 @@ internal static class Ps2WorldzonePlacedModels
     /// <summary>What the nodes of a zone put in its place.</summary>
     /// <param name="Models">The models.</param>
     /// <param name="Objects">The movable objects of the level's own geometry, by the checksum of their names.</param>
-    internal sealed record Placements(IReadOnlyList<PlacedModel> Models, IReadOnlyDictionary<uint, PlacedNode> Objects);
+    /// <param name="Copies">The copies of parts of that geometry, by the checksum of the part's name.</param>
+    internal sealed record Placements(IReadOnlyList<PlacedModel> Models, IReadOnlyDictionary<uint, PlacedNode> Objects,
+        IReadOnlyDictionary<uint, List<PlacedCopy>> Copies);
+
+    /// <summary>A copy of a part of the level.</summary>
+    /// <param name="Name">The checksum of its own name.</param>
+    /// <param name="Place">Its size, its turn and its position. The part itself is stored around its origin and unturned.</param>
+    internal readonly record struct PlacedCopy(uint Name, Matrix4x4 Place);
 
     /// <summary>A model and the nodes that name it.</summary>
     /// <param name="Model">Its path below <c>models</c>, as the nodes write it but without the extension.</param>

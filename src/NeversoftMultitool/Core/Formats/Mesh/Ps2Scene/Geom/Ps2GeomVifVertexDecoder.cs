@@ -6,7 +6,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 
 internal static class Ps2GeomVifVertexDecoder
 {
-    private const float PositionScale = 1f / 16f;
     private const float UvScale = 1f / 4096f;
 
     internal static Ps2Vertex[] ExtractVerticesFromDma(byte[] data, int dmaOffset, Vector3 center)
@@ -34,7 +33,7 @@ internal static class Ps2GeomVifVertexDecoder
     ///     per batch.
     /// </summary>
     internal static List<Ps2GeomBatch> ExtractBatchesFromVif(
-        byte[] data, int pStart, int pEnd, Vector3 center)
+        byte[] data, int pStart, int pEnd, Vector3 center, float positionScale = Ps2MdlUnit.InchStep)
     {
         var decoded = new List<Ps2GeomBatch>();
         var batches = ParseBatches(data, pStart, pEnd);
@@ -45,7 +44,7 @@ internal static class Ps2GeomVifVertexDecoder
                 continue;
             }
 
-            var verts = BuildVertices(data, batch, center, false);
+            var verts = BuildVertices(data, batch, center, false, positionScale);
             if (verts.Length > 0)
             {
                 decoded.Add(new Ps2GeomBatch(verts, batchStart, batchEnd));
@@ -60,7 +59,7 @@ internal static class Ps2GeomVifVertexDecoder
 
     /// <summary>Also retains independent VIF batch boundaries without changing the compatibility vertex array.</summary>
     internal static Ps2Vertex[] ExtractVerticesFromVif(byte[] data, int pStart, int pEnd, Vector3 center,
-        out int[] batchStarts)
+        out int[] batchStarts, float positionScale = Ps2MdlUnit.InchStep)
     {
         batchStarts = [];
         var batches = ParseBatches(data, pStart, pEnd);
@@ -81,7 +80,7 @@ internal static class Ps2GeomVifVertexDecoder
 
             // Force strip restart on the first vertex of every batch after the first so
             // we never form a phantom triangle that bridges two MSCAL batches.
-            var verts = BuildVertices(data, batch, center, firstBatchEmitted);
+            var verts = BuildVertices(data, batch, center, firstBatchEmitted, positionScale);
             if (verts.Length == 0)
             {
                 continue;
@@ -248,7 +247,8 @@ internal static class Ps2GeomVifVertexDecoder
     ///     outside a sane envelope (±200k units) are treated as a sign of misidentified UNPACKs
     ///     and drop the whole batch.
     /// </summary>
-    private static Ps2Vertex[] BuildVertices(byte[] data, VifBatch batch, Vector3 center, bool forceFirstRestart)
+    private static Ps2Vertex[] BuildVertices(byte[] data, VifBatch batch, Vector3 center, bool forceFirstRestart,
+        float positionScale)
     {
         if (batch.PositionCount == 0)
         {
@@ -264,7 +264,7 @@ internal static class Ps2GeomVifVertexDecoder
         const float sanityLimit = 200_000f;
         for (var i = 0; i < batch.PositionCount; i++)
         {
-            var preview = ReadPosition(data, batch, i, center);
+            var preview = ReadPosition(data, batch, i, center, positionScale);
             if (!preview.HasValue)
             {
                 return [];
@@ -281,7 +281,7 @@ internal static class Ps2GeomVifVertexDecoder
         var verts = new List<Ps2Vertex>(batch.PositionCount);
         for (var i = 0; i < batch.PositionCount; i++)
         {
-            var position = ReadPosition(data, batch, i, center);
+            var position = ReadPosition(data, batch, i, center, positionScale);
             if (!position.HasValue)
             {
                 break;
@@ -436,7 +436,8 @@ internal static class Ps2GeomVifVertexDecoder
         byte[] data,
         VifBatch batch,
         int index,
-        Vector3 center)
+        Vector3 center,
+        float positionScale)
     {
         if (batch.PositionIs16Bit)
         {
@@ -450,7 +451,7 @@ internal static class Ps2GeomVifVertexDecoder
             var sy = BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(off + 2));
             var sz = BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(off + 4));
             var sw = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(off + 6));
-            return (sx * PositionScale + center.X, sy * PositionScale + center.Y, sz * PositionScale + center.Z,
+            return (sx * positionScale + center.X, sy * positionScale + center.Y, sz * positionScale + center.Z,
                 sw);
         }
 
@@ -464,7 +465,7 @@ internal static class Ps2GeomVifVertexDecoder
         var y = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(off32 + 4));
         var z = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(off32 + 8));
         var w = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(off32 + 12));
-        return (x * PositionScale + center.X, y * PositionScale + center.Y, z * PositionScale + center.Z,
+        return (x * positionScale + center.X, y * positionScale + center.Y, z * positionScale + center.Z,
             w);
     }
 
