@@ -44,7 +44,7 @@ public static class Ps2GeomFile
         }
 
         var leaves = new List<Ps2GeomLeaf>();
-        Ps2ObjectMdlParser.WalkNodeTree(data, baseOffset, rootNodeOffset, leaves);
+        Ps2ObjectMdlParser.WalkNodeTree(data, baseOffset, rootNodeOffset, leaves, Ps2ModelParts.ReadFromGeom(data));
         return new Ps2GeomScene { Leaves = leaves };
     }
 

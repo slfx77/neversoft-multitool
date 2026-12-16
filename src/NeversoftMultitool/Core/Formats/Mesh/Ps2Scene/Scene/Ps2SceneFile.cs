@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Numerics;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
@@ -82,6 +83,7 @@ public static class Ps2SceneFile
             meshGroups.Add(ReadMeshGroup(r, meshVersion));
         }
 
+        PlaceParts(data.AsSpan((int)ms.Position), meshGroups);
         return new Ps2Scene
         {
             MaterialVersion = matVersion,
@@ -90,6 +92,27 @@ public static class Ps2SceneFile
             Materials = materials,
             MeshGroups = meshGroups
         };
+    }
+
+    // The table of the parts follows the meshes. The game itself takes a car from the .geom file, where the table is the same.
+    private static void PlaceParts(ReadOnlySpan<byte> rest, List<Ps2MeshGroup> groups)
+    {
+        if (rest.Length < sizeof(int) ||
+            Ps2ModelParts.Read(rest[sizeof(int)..], BinaryPrimitives.ReadInt32LittleEndian(rest)) is not { } parts)
+        {
+            return;
+        }
+
+        foreach (var meshes in groups.Select(static group => group.Meshes))
+        {
+            for (var i = 0; i < meshes.Count; i++)
+            {
+                if (parts.FindByName(meshes[i].Checksum) is { } place)
+                {
+                    meshes[i] = meshes[i].MovedTo(place);
+                }
+            }
+        }
     }
 
     // ================================================================

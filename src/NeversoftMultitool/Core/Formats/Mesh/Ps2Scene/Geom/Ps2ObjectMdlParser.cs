@@ -9,6 +9,9 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 /// </summary>
 internal static class Ps2ObjectMdlParser
 {
+    /// <summary>Where a node has the number of the model part it belongs to. It is -1 for a node that belongs to its parent's part.</summary>
+    private const int PartOffset = 0x41;
+
     /// <summary>
     ///     Object-MDL path (THAW worldzone object MDLs — cars etc., 0x9BCC234D). These have
     ///     explicit bone sections and few preamble records; the scanner + ScanBatchForCenter
@@ -108,15 +111,16 @@ internal static class Ps2ObjectMdlParser
         };
     }
 
-    internal static void WalkNodeTree(byte[] data, int baseOffset, int rootNodeOffset, List<Ps2GeomLeaf> leaves)
+    internal static void WalkNodeTree(byte[] data, int baseOffset, int rootNodeOffset, List<Ps2GeomLeaf> leaves,
+        Ps2ModelParts? parts = null)
     {
-        var stack = new Stack<(int Offset, uint SceneObject)>();
+        var stack = new Stack<(int Offset, uint SceneObject, int Part)>();
         var visited = new HashSet<int>();
-        stack.Push((rootNodeOffset, 0));
+        stack.Push((rootNodeOffset, 0, -1));
 
         while (stack.Count > 0)
         {
-            var (nodeOffset, owner) = stack.Pop();
+            var (nodeOffset, owner, ownerPart) = stack.Pop();
             if (nodeOffset == -1 || !visited.Add(nodeOffset))
             {
                 continue;
@@ -145,6 +149,7 @@ internal static class Ps2ObjectMdlParser
             var nextLod = BinaryPrimitives.ReadInt32LittleEndian(span[0x4C..]);
             var isLeaf = (flags & Ps2GeomFile.NodeFlagLeaf) != 0;
             var sceneObject = (flags & Ps2GeomFile.NodeFlagObject) != 0 ? checksum : owner;
+            var part = (sbyte)span[PartOffset] is var own and >= 0 ? own : ownerPart;
 
             if (isLeaf && u1 != -1)
             {
@@ -159,7 +164,7 @@ internal static class Ps2ObjectMdlParser
 
                     if (vertices.Length > 0)
                     {
-                        leaves.Add(new Ps2GeomLeaf
+                        var leaf = new Ps2GeomLeaf
                         {
                             Checksum = checksum,
                             SceneObject = sceneObject,
@@ -180,24 +185,25 @@ internal static class Ps2ObjectMdlParser
                             DmaFrame1 = gsCtx.Frame1,
                             DmaTexa = gsCtx.Texa,
                             SourceGsContext = gsCtx
-                        });
+                        };
+                        leaves.Add(parts?.FindByBone(part) is { } place ? leaf.MovedTo(place) : leaf);
                     }
                 }
             }
 
             if (nextLod != -1)
             {
-                stack.Push((nextLod, owner));
+                stack.Push((nextLod, owner, ownerPart));
             }
 
             if (sibling != -1)
             {
-                stack.Push((sibling, owner));
+                stack.Push((sibling, owner, ownerPart));
             }
 
             if (!isLeaf && u1 != -1)
             {
-                stack.Push((u1, sceneObject));
+                stack.Push((u1, sceneObject, part));
             }
         }
     }

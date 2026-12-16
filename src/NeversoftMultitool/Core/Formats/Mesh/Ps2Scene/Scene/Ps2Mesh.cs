@@ -1,4 +1,5 @@
 using System.Numerics;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
 
@@ -21,4 +22,22 @@ public sealed class Ps2Mesh
     /// <summary>The checksum of the name scripts call the material by, or 0 in older files. Stored since Underground.</summary>
     public uint MaterialName { get; init; }
     public required Ps2Vertex[] Vertices { get; init; }
+
+    /// <summary>The same mesh at another place.</summary>
+    /// <param name="place">Where its origin goes and how it is turned.</param>
+    internal Ps2Mesh MovedTo(Matrix4x4 place)
+    {
+        var centre = Vector3.Transform(BoundingSphere.AsVector3(), place);
+        return new Ps2Mesh
+        {
+            Checksum = Checksum,
+            MaterialChecksum = MaterialChecksum,
+            MeshFlags = MeshFlags,
+            BoundingSphere = new Vector4(centre, BoundingSphere.W),
+            StartsOnOddOutputSlot = StartsOnOddOutputSlot,
+            Pass = Pass,
+            MaterialName = MaterialName,
+            Vertices = Ps2MdlPlacementResolver.ApplyPlacement(Vertices, place)
+        };
+    }
 }
