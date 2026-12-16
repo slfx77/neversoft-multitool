@@ -8,7 +8,8 @@ public sealed class QbClassicScriptCorpusTests(TestPaths paths)
 {
     /// <summary>
     /// The tokenizer gives up quietly on a wrong reading, so a script can lose most of its text without an error.
-    /// Reaching the last byte, with every random choice landing on a token, rules that out.
+    /// Reaching the last byte, with every random choice landing on a token, rules that out. As text, every choice has to
+    /// have a beginning and an end, and every script has to begin and end at the margin.
     /// </summary>
     [CorpusTheory]
     [InlineData("Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)", 455, 8876, false)]
@@ -35,7 +36,13 @@ public sealed class QbClassicScriptCorpusTests(TestPaths paths)
             var data = File.ReadAllBytes(path);
             if (QbSectionParser.IsSectionedQb(data)) continue;
             read++;
-            var tokens = QbFile.Parse(data, Path.GetFileName(path)).Tokens;
+            var script = QbFile.Parse(data, Path.GetFileName(path));
+            var tokens = script.Tokens;
+            var readable = new QbRandomChoices(tokens, 0, tokens.Count);
+            wrong.AddRange(tokens.Where((token, index) => token.RandomItems is not null && !readable.Knows(index))
+                .Select(token => $"{Path.GetRelativePath(root, path)} has unreadable choices at {token.Offset}"));
+            wrong.AddRange(script.Items.Where(item => item.Kind == QbItemKind.Script && !StandsAtTheMargin(script, item))
+                .Select(item => $"{Path.GetRelativePath(root, path)} has script {item.Name} away from the margin"));
             var offsets = tokens.Select(static token => token.Offset).ToHashSet();
             var numbered = tokens.Exists(static token => token.Type == QbTokenType.EndOfLineNumber);
             sawFastBranch |= tokens.Any(static token => token.IsFastBranch);
@@ -57,6 +64,13 @@ public sealed class QbClassicScriptCorpusTests(TestPaths paths)
 
         Assert.Empty(wrong);
         Assert.Equal((scripts, choices, fastBranches), (read, targets, sawFastBranch));
+    }
+
+    private static bool StandsAtTheMargin(QbFile file, QbItem item)
+    {
+        var text = QbDecompiler.DecompileItem(file, item).TrimEnd();
+        return text.StartsWith("script ", StringComparison.Ordinal) &&
+            text.EndsWith("\nendscript", StringComparison.Ordinal);
     }
 
     private static bool IsScript(string path)

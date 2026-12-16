@@ -87,7 +87,7 @@ public sealed class Thps4QbRandomTests(TestPaths paths)
         var lines = QbDecompiler.DecompileItem(qb, selector).Split(Environment.NewLine);
         Assert.Equal(588, lines.Length);
         Assert.Contains(lines, line => line.Trim().Equals("case Jango", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(lines, line => line.Trim().Equals("playanim anim = Idle_Jango", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(lines, line => line.Trim().Equals("@ playanim anim = Idle_Jango", StringComparison.OrdinalIgnoreCase));
 
         var offsets = qb.Tokens.Select(token => token.Offset).ToHashSet();
         var choices = qb.Tokens.Where(token => token.RandomItems is not null).ToArray();
