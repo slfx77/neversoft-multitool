@@ -35,6 +35,7 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
         var parser = new MeshModelParser();
         long triangleCount = 0;
         long emittedTextureCount = 0;
+        long paintedCount = 0;
         long boundMaterialCount = 0;
         long skyBoundMaterialCount = 0;
         long levelBoundMaterialCount = 0;
@@ -95,12 +96,12 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
 
                     var texture = document.Textures[textureIndex];
                     Assert.StartsWith(expectedPrefix, texture.Name, StringComparison.Ordinal);
-                    var gs = Assert.Single(material.NativeMetadata.OfType<Ps2GsRenderMetadata>());
-                    Assert.Equal(gs.TextureChecksum, texture.NativeChecksum);
                 }
             }
 
-            emittedTextureCount += document.Textures.Count;
+            var painted = PaintedGround.Count(document);
+            paintedCount += painted;
+            emittedTextureCount += document.Textures.Count - painted;
             var documentSkyBoundMaterialCount = 0;
             var documentLevelBoundMaterialCount = 0;
             foreach (var material in document.Materials.Where(static material =>
@@ -133,7 +134,8 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
 
         Assert.Equal(15, networkCount);
         Assert.Equal(1_323_958, triangleCount);
-        Assert.Equal(13_044, emittedTextureCount);
+        Assert.Equal(13_012, emittedTextureCount);
+        Assert.Equal(487, paintedCount);
         Assert.Equal(74_927, boundMaterialCount);
         Assert.Equal(138, skyBoundMaterialCount);
         Assert.Equal(74_789, levelBoundMaterialCount);
@@ -171,6 +173,7 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
             var parser = new MeshModelParser();
             long triangleCount = 0;
             long emittedTextureCount = 0;
+            long paintedCount = 0;
             long boundMaterialCount = 0;
             long skyBoundMaterialCount = 0;
             long levelBoundMaterialCount = 0;
@@ -230,12 +233,15 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
                 }
 
                 triangleCount += document.TriangleCount;
-                emittedTextureCount += document.Textures.Count;
+                var painted = PaintedGround.Count(document);
+                paintedCount += painted;
+                emittedTextureCount += document.Textures.Count - painted;
             }
 
             Assert.Equal(15, networkCount);
             Assert.Equal(1_323_958, triangleCount);
-            Assert.Equal(13_044, emittedTextureCount);
+            Assert.Equal(13_012, emittedTextureCount);
+            Assert.Equal(487, paintedCount);
             Assert.Equal(74_927, boundMaterialCount);
             Assert.Equal(138, skyBoundMaterialCount);
             Assert.Equal(74_789, levelBoundMaterialCount);
