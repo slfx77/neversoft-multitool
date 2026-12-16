@@ -47,6 +47,8 @@ internal static class Ps2WorldzoneCompatibility
         var overlapGroupIds = new Dictionary<Ps2DestinationAlphaLeafGeometryKey, int>();
         var overlapPassCounters = new Dictionary<Ps2DestinationAlphaLeafGeometryKey, int>();
 
+        var isLevel = space == "world" && Ps2LevelMdlParser.IsLevelMdl(scene.MdlPreamble);
+
         // Rejections are logged only for leaves this pass OWNS by space — the
         // world/local passes each see every leaf and filter the other space
         // out, so logging unconditionally would record every leaf as
@@ -151,6 +153,7 @@ internal static class Ps2WorldzoneCompatibility
             var localOrigin = (min + max) * 0.5f;
             var localizedVertices = LocalizePs2Vertices(sourceVertices, localOrigin, coordinateScale, sectorColour?.Invoke(leaf));
 
+            var showsOneSide = isLevel && Ps2GeomRenderSemantics.ShowsOneSide(leaf);
             var materialIndex = Ps2WorldzoneMaterialWriter.GetOrCreatePs2WorldzoneMaterial(
                 document,
                 materialCache,
@@ -160,7 +163,8 @@ internal static class Ps2WorldzoneCompatibility
                 tex0Resolver,
                 textureChecksum,
                 usesSynthesizedDestinationAlpha,
-                alphaMode);
+                alphaMode,
+                showsOneSide);
             var preserveVertexAlpha = Ps2SceneGeometryWriter.ShouldPreservePs2GeomVertexAlpha(leaf, alphaMode);
 
             var emittedLeaf = false;
@@ -179,7 +183,8 @@ internal static class Ps2WorldzoneCompatibility
                     false,
                     null,
                     preserveVertexAlpha,
-                    false);
+                    false,
+                    showsOneSide: showsOneSide);
 
                 if (primitive == null)
                 {
@@ -351,7 +356,8 @@ internal static class Ps2WorldzoneCompatibility
             vertex.BoneWeight0,
             vertex.BoneWeight1,
             vertex.BoneWeight2,
-            vertex.HasSkinData);
+            vertex.HasSkinData)
+            { SourcePositionW = vertex.SourcePositionW };
     }
 
     internal static (Vector3 Min, Vector3 Max) ComputeBbox(Ps2Vertex[] vertices)

@@ -241,7 +241,8 @@ internal static class Ps2SceneGeometryWriter
         bool bakeVertexColorsToWhite,
         int? skeletonIndex = null,
         bool orientToStoredNormals = false,
-        Matrix4x4[]? inverseBinds = null)
+        Matrix4x4[]? inverseBinds = null,
+        bool showsOneSide = false)
     {
         var vertices = new List<ModelVertex>();
         var indices = new List<int>();
@@ -277,7 +278,7 @@ internal static class Ps2SceneGeometryWriter
             }
 
             int aIdx, bIdx;
-            if (((localIndex + parityBias) & 1) == 0)
+            if (showsOneSide ? Ps2GeomRenderSemantics.FacesAlongUploadOrder(c) : ((localIndex + parityBias) & 1) == 0)
             {
                 aIdx = i - 2;
                 bIdx = i - 1;

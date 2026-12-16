@@ -52,7 +52,8 @@ internal static class Ps2WorldzoneMaterialWriter
         Ps2Tex0ChecksumResolver? tex0Resolver,
         uint? textureChecksumOverride = null,
         bool useTextureAlphaMode = false,
-        string? alphaModeOverride = null)
+        string? alphaModeOverride = null,
+        bool showsOneSide = false)
     {
         var textureChecksum = textureChecksumOverride ?? ResolvePs2GeomTextureChecksum(leaf, tex0Resolver);
         var alphaModeKey = alphaModeOverride ?? Ps2GeomRenderSemantics.ClassifyWorldzoneAlphaMode(leaf);
@@ -64,7 +65,8 @@ internal static class Ps2WorldzoneMaterialWriter
             leaf.DmaTexa,
             leaf.GroupChecksum,
             leaf.IsBillboard,
-            alphaModeKey);
+            alphaModeKey,
+            showsOneSide);
         if (materialCache.TryGetValue(key, out var existing))
         {
             return existing;
@@ -92,6 +94,7 @@ internal static class Ps2WorldzoneMaterialWriter
             textureChecksum,
             useTextureAlphaMode,
             alphaModeOverride);
+        renderMaterial.DoubleSided = !showsOneSide;
         var index = ModelDocumentGeometryAdapter.AddMaterial(document, renderMaterial);
         materialCache[key] = index;
         return index;
@@ -152,5 +155,6 @@ internal static class Ps2WorldzoneMaterialWriter
         ulong Texa,
         uint GroupChecksum,
         bool IsBillboard,
-        string AlphaMode);
+        string AlphaMode,
+        bool ShowsOneSide);
 }

@@ -1,3 +1,4 @@
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
 using QbKeyTable = NeversoftMultitool.Core.QbKey.QbKey;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
@@ -9,6 +10,7 @@ internal static class Ps2GeomRenderSemantics
     private const float WorldzoneOpaqueOverlayDepthBias = 0.005f;
     private const float WorldzoneRenderGroupSpacing = 0.002f;
     private const int FixBlendOpaqueThreshold = 96;
+    private const uint FacingBit = 0x20;
 
     internal static IReadOnlyList<WorldzoneLeafDrawItem> OrderWorldzoneLeavesForDraw(IReadOnlyList<Ps2GeomLeaf> leaves)
     {
@@ -49,6 +51,17 @@ internal static class Ps2GeomRenderSemantics
 
         return groupBias + modeBias;
     }
+
+    /// <summary>Tells whether the console draws a level's surface only when it is seen from the front.</summary>
+    /// <remarks>The road of a city is the ceiling of the rooms below it: two surfaces in one plane, of which one is seen at a time.</remarks>
+    internal static bool ShowsOneSide(Ps2GeomLeaf leaf) =>
+        leaf is { IsBillboard: false, SourceGsContext: { DrawDispatch: 0x3C, DrawSingleSided: true } } &&
+        leaf.Vertices.All(static corner => corner.IsStripRestart || (corner.SourcePositionW & 0xFFFF) is 0 or FacingBit);
+
+    /// <summary>Tells which side of a triangle of such a surface is its front.</summary>
+    /// <param name="last">The triangle's last corner, which stores it.</param>
+    /// <returns>Whether the corners run counterclockwise around the front as they are stored, or clockwise.</returns>
+    internal static bool FacesAlongUploadOrder(in Ps2Vertex last) => (last.SourcePositionW & FacingBit) != 0;
 
     internal static string ClassifyWorldzoneAlphaMode(Ps2GeomLeaf leaf)
     {
