@@ -3040,13 +3040,20 @@ public sealed class MeshModelParser : IModelParser
         var explicitSkeleton = request.PreparedSkeleton != null
             ? ResolveCompatiblePreparedMeshSkeleton(request, false)
             : TryLoadExplicitXbxSkeleton(request.SkeletonPath, request.OutputStem);
+        var nodes = LevelNodes.TryRead(request.Source, request.VisibilityOverrides, request.CancellationToken);
         XbxGeometryWriter.PopulateXbxScene(
             document,
             levelScene,
             levelTextureProvider,
             request.WorldzoneScale,
             explicitSkeleton,
-            levelMaterialStart);
+            levelMaterialStart,
+            sectorOverrides: nodes is null ? null : LevelParts.Place(nodes, levelScene, document));
+        if (nodes is not null)
+        {
+            LevelModels.Append(document, nodes, request.Source, request.CancellationToken, request.WorldzoneScale);
+            LevelPeople.Append(document, nodes, request.Source, request.CancellationToken, request.WorldzoneScale);
+        }
 
         if (shellScene != null)
         {

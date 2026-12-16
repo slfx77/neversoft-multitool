@@ -116,6 +116,7 @@ internal static class XbxGeometryWriter
         IReadOnlyDictionary<XbxSector, Matrix4x4?>? sectorOverrides = null)
     {
         var materialMap = new Dictionary<uint, int>();
+        var layers = shop is null ? new XbxPassLayers(scene, textureProvider, textureNamePrefix) : null;
         for (var i = 0;
              i < scene.Materials.Length && materialStartIndex + i < document.Materials.Count;
              i++)
@@ -128,7 +129,7 @@ internal static class XbxGeometryWriter
                 if (ngcTextures?.TryApplyMaterial(document, material, scene, i, textureNamePrefix) != true)
                 {
                     XbxSceneMaterials.Apply(document, material, scene.Materials[i], textureProvider, textureNamePrefix,
-                        skinProfile: scene.NativeSkinProfile);
+                        skinProfile: scene.NativeSkinProfile, layers: layers);
                 }
             }
             else
@@ -182,7 +183,7 @@ internal static class XbxGeometryWriter
                     .OfType<PspGeMaterialRenderMetadata>()
                     .Any(static metadata => metadata.State is { CullEnable: 1, CullMode: 1 });
                 var textureAlphaOnly = document.Materials[materialIndex].NativeMetadata
-                    .Exists(static metadata => metadata is NextGenSkinAlphaMetadata);
+                    .Exists(static metadata => metadata is NextGenSkinAlphaMetadata) || layers?.IgnoresCorners(xbxMesh.MaterialChecksum) == true;
                 var wiiCoverage = document.Materials[materialIndex].NativeMetadata.OfType<NgcWiiCoverageRenderMetadata>()
                     .FirstOrDefault();
                 var wiiRasterAlpha = wiiCoverage?.Source.MultiplyVertexAlpha;
@@ -245,16 +246,15 @@ internal static class XbxGeometryWriter
                     ? null : [];
                 XbxTriangleWriter.Append(vertices, indices, influences, xbxMesh, coordinateScale, reverseWinding,
                     sourceBottomUp, textureAlphaOnly, diffuseUvs, sourceSecondary, secondaryUvs, attributeCorners,
-                    wiiRasterAlpha);
+                    wiiRasterAlpha, layers?.Tint(xbxMesh.MaterialChecksum));
 
-                var skin = influences is { Count: > 0 }
-                    ? new ModelSkinBinding
-                    {
-                        SkeletonIndex = skeletonIndex!.Value,
-                        Influences = influences.ToArray(),
-                        InverseBindMatrices = inverseBindMatrices
-                    }
-                    : null;
+                Func<List<ModelBoneInfluences>, ModelSkinBinding>? bind = influences is null ? null : corners => new ModelSkinBinding
+                {
+                    SkeletonIndex = skeletonIndex!.Value,
+                    Influences = corners.ToArray(),
+                    InverseBindMatrices = inverseBindMatrices
+                };
+                var skin = influences is { Count: > 0 } ? bind!(influences) : null;
                 var primitive = ModelDocumentGeometryAdapter.AddPrimitive(
                     mesh, "triangles", materialIndex, vertices, indices, skin, secondaryTexCoords: secondaryUvs?.ToArray());
                 if (primitive is not null && xbxMesh.ProvingGroundXenTerrainDraw is { } terrainDraw)
@@ -293,6 +293,7 @@ internal static class XbxGeometryWriter
                     primitive.NativeMetadata.Add(primitiveMetadata);
                 }
 
+                layers?.Append(document, mesh, xbxMesh, coordinateScale, bind, primitiveMetadata);
                 if (rigidMesh is null)
                     ModelDocumentGeometryAdapter.AddMeshNode(document, mesh.Name, mesh, hierarchyPlacement);
             }

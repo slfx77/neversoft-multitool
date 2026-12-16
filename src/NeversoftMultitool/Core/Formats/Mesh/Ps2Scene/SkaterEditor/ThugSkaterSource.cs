@@ -5,17 +5,19 @@ using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Qb;
 using NeversoftMultitool.Core.Formats.Texture;
-using NeversoftMultitool.Core.Formats.Texture.Ps2;
 using ParsedPs2Scene = NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene.Ps2Scene;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.SkaterEditor;
 
-/// <summary>The files of a skater editor in a PS2 game.</summary>
+/// <summary>The files of a game's skater editor. Its townspeople are made of the same ones.</summary>
 /// <param name="files">The game's files.</param>
-internal abstract class ThugSkaterSource(GameFiles files)
+/// <param name="console">How its console names and stores them.</param>
+internal abstract class ThugSkaterSource(GameFiles files, ThugConsole console)
 {
     private const string SkinExtension = ".skin";
     private const string PictureExtension = ".png";
+
+    private SkaCompressTable? _movementTables;
 
     /// <summary>The folder that holds the game's data, or the name of its archive.</summary>
     internal string Root => files.Name;
@@ -61,19 +63,27 @@ internal abstract class ThugSkaterSource(GameFiles files)
     internal IReadOnlyList<Ps2Texture> ReadTextures(string mesh)
     {
         var place = TexturePlace(mesh);
-        return Read(place) is { } file ? Parse(place, file) : [];
+        return Read(place) is { } file ? Pictures(place, console.ReadTextures(file)) : [];
     }
 
     /// <summary>Reads a picture that the scripts name with or without its extension.</summary>
     internal Ps2Texture ReadPicture(string name)
     {
-        var place = (name.EndsWith(PictureExtension, StringComparison.OrdinalIgnoreCase)
+        var place = console.NameOf((name.EndsWith(PictureExtension, StringComparison.OrdinalIgnoreCase)
             ? name[..^PictureExtension.Length]
-            : name) + ".img.ps2";
-        return Parse(place, Require(place)) is [{ Pixels: not null } picture]
+            : name) + ".img");
+        return Pictures(place, console.ReadPicture(Require(place))) is [{ Pixels: not null } picture]
             ? picture
             : throw new InvalidDataException($"'{place}' does not hold one picture.");
     }
+
+    /// <summary>Reads a skeleton, or returns null when the game has none of that name.</summary>
+    /// <param name="name">The skeleton, as the scripts spell it: <c>skeletons/x.ske</c>.</param>
+    internal Ps2Skeleton? ReadSkeleton(string name) => FindNamed(name) is var (place, file) ? SkeletonAssetLoader.Parse(place, file) : null;
+
+    /// <summary>Reads an animation, or returns null when the game has none of that name.</summary>
+    /// <param name="name">The animation, as the scripts spell it: <c>anims/x/y.ska</c>.</param>
+    internal SkaAnimation? ReadClip(string name) => FindNamed(name) is var (_, file) ? console.ReadClip(file, MovementTables) : null;
 
     /// <summary>Reads a file of the game without regard to upper and lower case, or returns null when the game has none.</summary>
     /// <param name="place">The file's place in the game's data.</param>
@@ -85,22 +95,32 @@ internal abstract class ThugSkaterSource(GameFiles files)
         places.Select(Read).FirstOrDefault(static file => file is not null)
         ?? throw new InvalidDataException($"The game has no {places[0]}.");
 
-    /// <summary>Reads the tables that the game's animations are packed with.</summary>
-    protected SkaCompressTable? ReadMovementTables() =>
-        SkaCompressTable.TryLoad(Require("anims/standardkeyq.bin"), Require("anims/standardkeyt.bin"));
+    /// <summary>The tables that the game's animations are packed with, or null when it has none.</summary>
+    protected SkaCompressTable? MovementTables => _movementTables ??=
+        Read("anims/standardkeyq.bin") is { } rotations && Read("anims/standardkeyt.bin") is { } translations
+            ? SkaCompressTable.TryLoad(rotations, translations)
+            : null;
 
     /// <summary>The place of a part's texture dictionary.</summary>
-    protected static string TexturePlace(string mesh) => Stem(mesh) + ".tex.ps2";
+    protected string TexturePlace(string mesh) => console.NameOf(Stem(mesh) + ".tex");
 
     /// <summary>A part's place without its extension.</summary>
     protected static string Stem(string mesh) => mesh.EndsWith(SkinExtension, StringComparison.OrdinalIgnoreCase)
         ? mesh[..^SkinExtension.Length]
         : throw new InvalidDataException($"The part '{mesh}' is not a skin.");
 
-    private static IReadOnlyList<Ps2Texture> Parse(string place, byte[] data)
+    // THPS4 has skeletons whose names are the ones that the scripts give them.
+    private (string Place, byte[] File)? FindNamed(string name)
     {
-        // A layer's picture can be wholly transparent on purpose.
-        var file = Ps2TextureParser.Parse(data, fixAllZeroAlpha: false);
-        return file.Success ? file.Textures : throw new InvalidDataException($"'{place}': {file.ErrorMessage}");
+        var place = console.NameOf(name);
+        if (Read(place) is { } file)
+        {
+            return (place, file);
+        }
+
+        return Read(name) is { } plain ? (name, plain) : null;
     }
+
+    private static IReadOnlyList<Ps2Texture> Pictures(string place, Ps2TexResult file) =>
+        file.Success ? file.Textures : throw new InvalidDataException($"'{place}': {file.ErrorMessage}");
 }

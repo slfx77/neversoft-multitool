@@ -209,13 +209,15 @@ public static class NgcSceneFile
                 throw new InvalidDataException("A Wii GX draw refers to a missing material.");
             }
         }
-        var links = ReadHierarchy(span, offset, wii);
+        var links = ReadHierarchy(span, offset);
 
         return new XbxScene
         {
             Materials = materials,
             Sectors = sectors.ToArray(),
             Links = links,
+            // The Wii models of Downhill Jam get their places where they are put together.
+            ApplyHierarchyTransforms = !wii && XbxLinkTable.PlacesAll(links, sectors),
             NgcPositionPools = new NgcScenePositionPools
             {
                 StaticPositions = ReadStaticPositions(span, pools),
@@ -984,10 +986,10 @@ public static class NgcSceneFile
 
     /// <summary>
     ///     Hierarchy tail: u32 count + 80-byte CHierarchyObject entries
-    ///     {checksum, parent checksum, parent index i16, pad, 4x4 f32 matrix at +16}.
+    ///     {checksum, parent checksum, parent index i16, bone i8, pad, 4x4 f32 matrix at +16}.
     ///     Any CAS footer after the hierarchy is ignored.
     /// </summary>
-    private static XbxLink[] ReadHierarchy(ReadOnlySpan<byte> span, int offset, bool wii)
+    private static XbxLink[] ReadHierarchy(ReadOnlySpan<byte> span, int offset)
     {
         if (offset + 4 > span.Length)
         {
@@ -1019,8 +1021,8 @@ public static class NgcSceneFile
             {
                 SectorChecksum = BinaryPrimitives.ReadUInt32BigEndian(span[lo..]),
                 ParentChecksum = BinaryPrimitives.ReadUInt32BigEndian(span[(lo + 4)..]),
-                ParentIndex = wii ? BinaryPrimitives.ReadInt16BigEndian(span[(lo + 8)..]) : (short)0,
-                BoneIndex = wii ? unchecked((sbyte)span[lo + 10]) : (sbyte)0,
+                ParentIndex = BinaryPrimitives.ReadInt16BigEndian(span[(lo + 8)..]),
+                BoneIndex = unchecked((sbyte)span[lo + 10]),
                 Index = (ushort)i,
                 Transform = matrix
             };

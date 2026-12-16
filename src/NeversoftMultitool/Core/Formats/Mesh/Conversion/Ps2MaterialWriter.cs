@@ -291,8 +291,11 @@ internal static class Ps2MaterialWriter
             }
 
             // Bimodal cutout textures (crosses, fringes) render better as MASK:
-            // hard edges are preserved and depth-write stays on.
-            if (pngBytes != null &&
+            // hard edges are preserved and depth-write stays on. Grass that the
+            // corners fade into the dirt is no cutout, and neither is a layer that
+            // lies exactly on another surface, with which a cutout would fight.
+            if (pngBytes != null && leaf.Pass == 0 &&
+                !Array.Exists(leaf.Vertices, static vertex => vertex.A < 126) &&
                 Ps2GeomDestinationAlphaSynthesis.ClassifyTextureAlphaMode(pngBytes) == "MASK")
             {
                 bimodalTextureMask = true;

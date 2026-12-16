@@ -2,9 +2,7 @@
 
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
-using NeversoftMultitool.Core.Formats.Cas;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Qb;
 using ParsedPs2Scene = NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene.Ps2Scene;
@@ -13,13 +11,16 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.SkaterEditor;
 
 /// <summary>The skater editor of Underground and Underground 2, whose files have places of their own in the game's data.</summary>
 /// <param name="files">The game's files.</param>
+/// <param name="console">How the console names and stores them.</param>
 /// <param name="packages">The folders of packages, besides those that hold the editor's own files.</param>
-internal sealed class ThugSkaterFolder(GameFiles files, params IEnumerable<string> packages) : ThugSkaterSource(files)
+internal sealed class ThugSkaterFolder(GameFiles files, ThugConsole console, params IEnumerable<string> packages)
+    : ThugSkaterSource(files, console)
 {
     private const string ListScript = "scripts/game/cas_parts.qb";
-    private const string AnyPart = "models/skater_male/skater_male.skin.ps2";
+    private const string AnyPart = "models/skater_male/skater_male.skin";
 
     private readonly GameFiles _files = files;
+    private readonly ThugConsole _console = console;
 
     private readonly string[] _packages =
         ["", "pre/skaterparts/", "pre/casfiles/", "pre/skeletons/", "pre/anims/", "pre/unloadableanims/", "pre/netanims/", "pre/bits/", .. packages];
@@ -39,8 +40,8 @@ internal sealed class ThugSkaterFolder(GameFiles files, params IEnumerable<strin
     /// <summary>Opens the editor of a game, or returns null when the game has none of this kind.</summary>
     internal static ThugSkaterFolder? TryOpen(GameFiles files)
     {
-        var source = new ThugSkaterFolder(files);
-        return files.Has(ListScript) && source.Read(AnyPart) is not null ? source : null;
+        var source = new ThugSkaterFolder(files, ThugConsole.Ps2);
+        return files.Has(ListScript) && source.Read(ThugConsole.Ps2.NameOf(AnyPart)) is not null ? source : null;
     }
 
     /// <inheritdoc />
@@ -51,32 +52,17 @@ internal sealed class ThugSkaterFolder(GameFiles files, params IEnumerable<strin
     internal override QbFile ReadNameScript() => QbFile.Parse(Require("scripts/game/misc/compress.qb"));
 
     /// <inheritdoc />
-    internal override Ps2Skeleton ReadRig() =>
-        SkeletonAssetLoader.Parse("human.ske.ps2", Require("skeletons/thps6_human.ske.ps2", "skeletons/thps5_human.ske.ps2"));
+    internal override Ps2Skeleton ReadRig() => ReadSkeleton("skeletons/thps6_human.ske") ?? ReadSkeleton("skeletons/thps5_human.ske")
+        ?? throw new InvalidDataException("The game has no skeleton for people.");
 
     /// <inheritdoc />
     internal override SkaAnimation ReadIdle() =>
-        SkaFile.Parse(Require("anims/thps6_skater_basics/Idle.ska.ps2", "anims/thps5_skater_basics/Idle.ska.ps2"), ReadMovementTables());
+        ReadClip("anims/thps6_skater_basics/Idle.ska") ?? ReadClip("anims/thps5_skater_basics/Idle.ska")
+        ?? throw new InvalidDataException("The game has no movement for a skater who stands still.");
 
     /// <inheritdoc />
-    internal override (IReadOnlyList<ParsedPs2Scene> Parts, int Hidden) ReadParts(IReadOnlyList<string> meshes, CancellationToken token)
-    {
-        var parts = new List<(ParsedPs2Scene Scene, CasPolyRemovalDocument? Sidecar)>(meshes.Count);
-        foreach (var mesh in meshes)
-        {
-            token.ThrowIfCancellationRequested();
-            parts.Add(ReadPart(Stem(mesh)));
-        }
-
-        var visibility = new Ps2OutfitVisibility([.. parts.Select(part => part.Sidecar).OfType<CasPolyRemovalDocument>()]);
-        var hidden = 0;
-        foreach (var (scene, sidecar) in parts)
-        {
-            hidden += sidecar is null ? 0 : visibility.Apply(scene, sidecar, token);
-        }
-
-        return ([.. parts.Select(part => part.Scene)], hidden);
-    }
+    internal override (IReadOnlyList<ParsedPs2Scene> Parts, int Hidden) ReadParts(IReadOnlyList<string> meshes, CancellationToken token) =>
+        _console.ReadParts([.. meshes.Select(Stem)], Read, token);
 
     /// <inheritdoc />
     internal override uint? FindTexture(string name, Func<uint, bool> contains) => Thps4ShopTextureLookup.FindSource(name, contains);
@@ -84,19 +70,4 @@ internal sealed class ThugSkaterFolder(GameFiles files, params IEnumerable<strin
     /// <inheritdoc />
     internal override byte[]? Read(string place) =>
         _packages.Select(package => _files.Read(package + place)).FirstOrDefault(static file => file is not null);
-
-    private (ParsedPs2Scene Scene, CasPolyRemovalDocument? Sidecar) ReadPart(string stem)
-    {
-        // Underground 2 keeps the model that can still be edited beside the one it draws.
-        var editable = Read(stem + ".iskin.ps2");
-        var drawn = Read(stem + ".skin.ps2");
-        var scene = Ps2SceneFile.Parse(editable ?? drawn ?? Require(stem + ".skin.ps2"));
-        if (Read(stem + ".cas.ps2") is not { } sidecar)
-        {
-            return (scene, null);
-        }
-
-        var hidden = CasPolyRemovalFile.Parse(sidecar, CasPolyRemovalPlatform.Ps2);
-        return (scene, editable is null || drawn is null ? hidden : Thug2CompiledSkin.Renumber(hidden, drawn, scene));
-    }
 }

@@ -64,13 +64,7 @@ internal sealed class Ps2GeomMaskedLayers
             return null;
         }
 
-        var top = new Ps2SurfaceTexels(surface, picture);
-        (int A, int B, int C)[] triangles =
-            [.. Enumerable.Range(2, surface.Vertices.Length - 2).Where(i => !surface.Vertices[i].IsStripRestart).Select(static i => (i - 2, i - 1, i))];
-        var (made, pixels) = PictureSize(top, below[0], triangles) is { } size
-            ? Painted(top, below, triangles, size)
-            : ByCorner(top, below, picture);
-
+        var (made, pixels) = Paint(surface, picture, below);
         var png = PngExporter.Encode(pixels);
         // High, like the other pictures this program makes itself.
         var checksum = BitOperations.RotateLeft(Ps2WorldzoneMaterialWriter.ResolvePs2GeomTextureChecksum(surface, _tex0), 7) | 0x80000000u;
@@ -83,11 +77,28 @@ internal sealed class Ps2GeomMaskedLayers
         return (made, checksum, png);
     }
 
+    /// <summary>Gives a surface the alpha that the surfaces below it leave.</summary>
+    /// <param name="surface">The surface.</param>
+    /// <param name="picture">Its picture.</param>
+    /// <param name="below">The surfaces below it, with the same corners, the uppermost first.</param>
+    /// <param name="inverse">Whether it shows where that alpha is low.</param>
+    /// <returns>The surface with other corners, and its picture.</returns>
+    internal static (Ps2GeomLeaf Surface, DecodedImage Picture) Paint(Ps2GeomLeaf surface, DecodedImage picture, Ps2SurfaceTexels[] below,
+        bool inverse = false)
+    {
+        var top = new Ps2SurfaceTexels(surface, picture);
+        (int A, int B, int C)[] triangles =
+            [.. Enumerable.Range(2, surface.Vertices.Length - 2).Where(i => !surface.Vertices[i].IsStripRestart).Select(static i => (i - 2, i - 1, i))];
+        return PictureSize(top, below[0], triangles) is { } size
+            ? Painted(top, below, triangles, size, inverse)
+            : ByCorner(top, below, picture, inverse);
+    }
+
     /// <summary>The mask hardly changes between two corners, or its picture would be too large: each corner takes its own value.</summary>
-    private static (Ps2GeomLeaf, DecodedImage) ByCorner(Ps2SurfaceTexels top, Ps2SurfaceTexels[] below, DecodedImage picture)
+    private static (Ps2GeomLeaf, DecodedImage) ByCorner(Ps2SurfaceTexels top, Ps2SurfaceTexels[] below, DecodedImage picture, bool inverse)
     {
         Ps2Vertex[] corners = [.. top.Surface.Vertices.Select((corner, i) =>
-            corner with { A = (byte)MathF.Round(128f * Kept(below, [.. below.Select(layer => layer.At(i, i, i))], Vector3.UnitX)) })];
+            corner with { A = (byte)MathF.Round(128f * Shown(below, [.. below.Select(layer => layer.At(i, i, i))], Vector3.UnitX, inverse)) })];
         var pixels = picture.Pixels.ToArray();
         for (var at = 3; at < pixels.Length; at += 4)
         {
@@ -99,7 +110,7 @@ internal sealed class Ps2GeomMaskedLayers
 
     /// <summary>Paints the part of the mask that the surface shows, with the surface's own picture repeated over it.</summary>
     private static (Ps2GeomLeaf, DecodedImage) Painted(Ps2SurfaceTexels top, Ps2SurfaceTexels[] below, (int A, int B, int C)[] triangles,
-        (Vector2 Low, Vector2 Extent, int Width, int Height) size)
+        (Vector2 Low, Vector2 Extent, int Width, int Height) size, bool inverse)
     {
         var (low, extent, width, height) = size;
         Vector2[] places = [.. Enumerable.Range(0, top.Surface.Vertices.Length).Select(i => (below[0].Place(i) - low) / extent)];
@@ -135,7 +146,7 @@ internal sealed class Ps2GeomMaskedLayers
 
                     nearness[y * width + x] = near;
                     var color = top.Color(triangle, shares);
-                    var alpha = top.Passes(color.W) ? Kept(below, lower, shares) : 0f;
+                    var alpha = top.Passes(color.W) ? Shown(below, lower, shares, inverse) : 0f;
                     var pixel = pixels.AsSpan((y * width + x) * 4, 4);
                     (pixel[0], pixel[1], pixel[2], pixel[3]) = (Byte(color.X), Byte(color.Y), Byte(color.Z), Byte(alpha));
                 }
@@ -171,6 +182,12 @@ internal sealed class Ps2GeomMaskedLayers
         return widest > 1f && extent is { X: > 0f, Y: > 0f } && size is { X: <= LargestPicture, Y: <= LargestPicture }
             ? (low, extent, (int)MathF.Ceiling(size.X), (int)MathF.Ceiling(size.Y))
             : null;
+    }
+
+    private static float Shown(Ps2SurfaceTexels[] below, Ps2SurfaceTexels.Triangle[] triangles, Vector3 shares, bool inverse)
+    {
+        var kept = Kept(below, triangles, shares);
+        return inverse ? 1f - kept : kept;
     }
 
     /// <summary>The alpha the surfaces below leave at a place. A texel that fails its test leaves what was there before.</summary>

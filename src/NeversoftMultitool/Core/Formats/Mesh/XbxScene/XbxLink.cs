@@ -3,7 +3,7 @@ using System.Numerics;
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
 /// <summary>
-///     Hierarchy link entry: sector-to-parent bone relationship with transform matrix.
+///     Hierarchy link entry (CHierarchyObject): sector-to-parent bone relationship with transform matrix.
 ///     Present in MDL files with multiple sectors (vehicles, multi-part objects).
 /// </summary>
 public sealed class XbxLink

@@ -87,10 +87,10 @@ public sealed class ThawXenV3MaterialRosettaTests(TestPaths paths)
                     Assert.Equal(BitConverter.SingleToUInt32Bits(pcPass.ColorW),
                         xenPass.ColorWBits);
                     Assert.Equal(pcPass.UAddressing,
-                        ThawSceneMeshSupport.ConvertThawAddressMode(
+                        XbxPass.AddressMode(
                             xenPass.RawAddressingWord & 0xFFFF));
                     Assert.Equal(pcPass.VAddressing,
-                        ThawSceneMeshSupport.ConvertThawAddressMode(
+                        XbxPass.AddressMode(
                             xenPass.RawAddressingWord >> 16));
                 }
 

@@ -59,7 +59,8 @@ public static class Thps4PcDatSceneFile
 
     public static XbxScene Parse(byte[] data) => Parse(data, null, default);
 
-    private static XbxScene Parse(byte[] data, Thps4PcCasBinding? removals, CancellationToken token)
+    /// <summary>Reads a skin without the triangles that other parts of an outfit hide.</summary>
+    internal static XbxScene Parse(byte[] data, Thps4PcCasBinding? removals, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(data);
         var reader = new Thps4PcSceneReader(data);

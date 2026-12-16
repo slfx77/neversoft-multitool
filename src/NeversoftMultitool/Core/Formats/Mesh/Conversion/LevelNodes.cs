@@ -37,7 +37,6 @@ internal sealed class LevelNodes
     /// <summary>The switch for the people and animals that only a script creates, such as those of one goal.</summary>
     internal const string ScriptedPeopleId = "level.scripted-people";
 
-    private const string NetworkSuffix = "_net";
     private const string NightPrefix = "NightOn";
     private const string ProSetPrefix = "ProSet";
     private static readonly uint LevelGeometry = QbChecksum.HashLower("LevelGeometry");
@@ -80,17 +79,11 @@ internal sealed class LevelNodes
     /// <returns>The nodes, or null when there is no such script or it has none. The scene is then shown as it is stored.</returns>
     internal static LevelNodes? TryRead(AssetSource scene, IReadOnlyDictionary<string, bool>? choices, CancellationToken token)
     {
-        var level = Path.GetFileName(scene.EntryName.Replace('\\', '/')).Split('.')[0];
-        var isNetworkLevel = level.EndsWith(NetworkSuffix, StringComparison.OrdinalIgnoreCase);
-        if (isNetworkLevel)
-        {
-            level = level[..^NetworkSuffix.Length];
-        }
-
         try
         {
-            return scene.TryReadRelativeCompanion(level + ".qb") is { } script
-                ? Read(new Thps3ProQb(QbFile.Parse(script, level), token), level, isNetworkLevel, choices)
+            using var files = LevelFiles.Of(scene);
+            return files?.ReadNodes() is { } script
+                ? Read(new Thps3ProQb(QbFile.Parse(script, files.Name), token), files.Name, files.IsNetworkLevel, choices)
                 : null;
         }
         catch (Exception failure) when (Thps4Ps2LevelSources.IsInputFailure(failure))

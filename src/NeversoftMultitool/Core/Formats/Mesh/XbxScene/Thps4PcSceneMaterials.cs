@@ -132,8 +132,8 @@ internal static class Thps4PcSceneMaterials
             Color = color,
             BlendMode = blendMode,
             FixedAlpha = fixedAlpha,
-            UAddressing = uAddressing,
-            VAddressing = vAddressing,
+            UAddressing = XbxPass.AddressMode(uAddressing),
+            VAddressing = XbxPass.AddressMode(vAddressing),
             FilteringMode = filteringMode
         };
     }

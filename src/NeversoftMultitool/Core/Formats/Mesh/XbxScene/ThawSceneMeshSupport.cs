@@ -5,6 +5,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 internal static class ThawSceneMeshSupport
 {
     private const int SMeshHeaderSize = 224;
+    private const int TexCoordSize = 8;
 
     public static XbxMaterial ReadMaterial(BinaryReader r)
     {
@@ -71,8 +72,8 @@ internal static class ThawSceneMeshSupport
                 // material.cpp:671) — survey-confirmed: nonzero for every
                 // *_FIXED-mode pass in the THAW PC corpus, ~zero elsewhere.
                 FixedAlpha = (uint)Math.Clamp(MathF.Round(passColorWs[p] * 128f), 0f, 255f),
-                UAddressing = ConvertThawAddressMode(passAddressing[p] & 0xFFFF),
-                VAddressing = ConvertThawAddressMode((passAddressing[p] >> 16) & 0xFFFF),
+                UAddressing = XbxPass.AddressMode(passAddressing[p] & 0xFFFF),
+                VAddressing = XbxPass.AddressMode((passAddressing[p] >> 16) & 0xFFFF),
                 ColorW = passColorWs[p],
                 BlendModeExtra = passBlendModeExtras[p]
             };
@@ -159,6 +160,7 @@ internal static class ThawSceneMeshSupport
         }
 
         XbxVertex[] vertices = [];
+        Vector2[][] extraTexCoords = [];
         if (vertexCount > 0 && vertexOffsetRaw > 0 && vertexStride > 0)
         {
             var vertexOffset = offScene + vertexOffsetRaw;
@@ -167,7 +169,7 @@ internal static class ThawSceneMeshSupport
             if (vertexStride >= minimumVertexStride && CanRead(r, vertexOffset, vertexBytes))
             {
                 r.BaseStream.Position = vertexOffset;
-                vertices = ReadVertexBuffer(r, sectorFlags, vertexCount, vertexStride, passCount);
+                (vertices, extraTexCoords) = ReadVertexBuffer(r, sectorFlags, vertexCount, vertexStride, passCount);
             }
         }
 
@@ -178,17 +180,10 @@ internal static class ThawSceneMeshSupport
             MeshFlags = meshFlags,
             MaterialChecksum = materialChecksum,
             Vertices = vertices,
+            ExtraTexCoords = extraTexCoords,
             FaceIndices = faceIndices,
             IsPreTriangulated = true
         };
-    }
-
-    internal static uint ConvertThawAddressMode(uint mode)
-    {
-        // THAW PC stores pass addressing as packed 16-bit fields where 0 is
-        // wrap and 1 is clamp. Normalize to the D3D-style values used by the
-        // THUG2 reader: 1 = wrap, 3 = clamp.
-        return mode == 0 ? 1u : 3u;
     }
 
     private static bool CanRead(BinaryReader r, long offset, long byteCount)
@@ -289,10 +284,11 @@ internal static class ThawSceneMeshSupport
         }
     }
 
-    private static XbxVertex[] ReadVertexBuffer(
+    private static (XbxVertex[] Vertices, Vector2[][] ExtraTexCoords) ReadVertexBuffer(
         BinaryReader r, int sectorFlags, int vertexCount, int vertexStride, int passCount)
     {
         var vertices = new XbxVertex[vertexCount];
+        Vector2[][] extraTexCoords = [];
         var isSkinned = (sectorFlags & ThawSceneFile.SecflagHasWeights) != 0;
         var hasNormals = (sectorFlags & ThawSceneFile.SecflagHasNormals) != 0;
         var hasColors = (sectorFlags & ThawSceneFile.SecflagHasColors) != 0;
@@ -351,13 +347,24 @@ internal static class ThawSceneMeshSupport
                 var u = r.ReadSingle();
                 var v = r.ReadSingle();
                 vertex.TexCoord = new Vector2(u, 1.0f - v);
+                if (i == 0)
+                {
+                    var stored = (vertStart + vertexStride - r.BaseStream.Position) / TexCoordSize;
+                    extraTexCoords = [.. Enumerable.Range(1, passCount).Take((int)Math.Clamp(stored, 0, passCount - 1))
+                        .Select(_ => new Vector2[vertexCount])];
+                }
+
+                foreach (var set in extraTexCoords)
+                {
+                    set[i] = new Vector2(r.ReadSingle(), 1.0f - r.ReadSingle());
+                }
             }
 
             vertices[i] = vertex;
             r.BaseStream.Position = vertStart + vertexStride;
         }
 
-        return vertices;
+        return (vertices, extraTexCoords);
     }
 
     private static Vector3 UnpackNormal(uint packed)

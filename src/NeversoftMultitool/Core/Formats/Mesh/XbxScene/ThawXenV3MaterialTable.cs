@@ -172,9 +172,9 @@ internal static class ThawXenV3MaterialTable
                         ColorW = baseColor.W,
                         BlendMode = 0,
                         FixedAlpha = 0,
-                        UAddressing = ThawSceneMeshSupport.ConvertThawAddressMode(
+                        UAddressing = XbxPass.AddressMode(
                             rawAddressing & 0xFFFF),
-                        VAddressing = ThawSceneMeshSupport.ConvertThawAddressMode(
+                        VAddressing = XbxPass.AddressMode(
                             rawAddressing >> 16)
                     }
                 ],

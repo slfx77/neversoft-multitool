@@ -84,9 +84,17 @@ internal static class Thug2XbxLevelComposer
             var skyTriangles = composed.TriangleCount;
             var levelMaterialStart = MeshModelParser.AppendXbxMaterials(composed, levelScene, "level__");
             var skeleton = MeshModelParser.ResolveExplicitXbxSkeleton(request, XbxMeshSkeletonDomain.Legacy);
+            var nodes = LevelNodes.TryRead(request.Source, request.VisibilityOverrides, token);
             XbxGeometryWriter.PopulateXbxScene(composed, levelScene, levelTextures, request.WorldzoneScale,
-                skeleton, levelMaterialStart, "level__", textureNamePrefix: "level__");
+                skeleton, levelMaterialStart, "level__", textureNamePrefix: "level__",
+                sectorOverrides: nodes is null ? null : LevelParts.Place(nodes, levelScene, composed));
             if (composed.TriangleCount <= skyTriangles) return false;
+            if (nodes is not null)
+            {
+                LevelModels.Append(composed, nodes, request.Source, token, request.WorldzoneScale);
+                LevelPeople.Append(composed, nodes, request.Source, token, request.WorldzoneScale);
+            }
+
             token.ThrowIfCancellationRequested();
             composed.NativeMetadata.Add(inputs.Metadata);
             document = composed;

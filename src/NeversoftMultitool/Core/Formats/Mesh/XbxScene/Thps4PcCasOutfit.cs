@@ -32,23 +32,20 @@ internal sealed class Thps4PcCasOutfit
         var parts = new Dictionary<string, Face[]>(Paths);
         foreach (var (path, part) in sources)
         {
-            var active = new HashSet<Face>();
-            if (removalMask != 0)
-            {
-                foreach (CasXboxPolyRemovalEntry entry in part.Entries)
-                {
-                    token.ThrowIfCancellationRequested();
-                    if ((entry.Mask & removalMask) == 0) continue;
-                    var indices = entry.VertexIndices;
-                    if (indices[0] == indices[1] || indices[1] == indices[2] || indices[0] == indices[2])
-                        throw new InvalidDataException($"'{path}' identifies a degenerate CAS triangle.");
-                    active.Add(new Face(entry.MeshLoadOrder, indices[0], indices[1], indices[2]));
-                }
-            }
-            parts.Add(path, active.ToArray());
+            token.ThrowIfCancellationRequested();
+            parts.Add(path, Faces(part.Entries.Cast<CasXboxPolyRemovalEntry>().Where(entry => (entry.Mask & removalMask) != 0)));
         }
         return new Thps4PcCasOutfit(removalMask, parts);
     }
+
+    /// <summary>The triangles that records name, each one once.</summary>
+    /// <exception cref="InvalidDataException">A record names one corner twice.</exception>
+    internal static Face[] Faces(IEnumerable<CasXboxPolyRemovalEntry> entries) =>
+    [
+        .. entries.Select(static entry => entry.VertexIndices is [var a, var b, var c] && a != b && b != c && a != c
+            ? new Face(entry.MeshLoadOrder, a, b, c)
+            : throw new InvalidDataException("The list of hidden faces identifies a degenerate CAS triangle.")).Distinct()
+    ];
 
     internal int ActiveTriangleCount(string casPath) => FacesFor(casPath).Length;
 

@@ -10,13 +10,17 @@ internal static class XbxMaterialFlags
     public const uint UvWibble = 1u << 0;
     public const uint VcWibble = 1u << 1;
     public const uint Environment = 1u << 3;
+
+    /// <summary>The colours a player picks do not reach this pass.</summary>
+    public const uint PassColorLocked = 1u << 7;
+
     public const uint PassTextureAnimates = 1u << 11;
+    public const uint PassIgnoreVertexAlpha = 1u << 12;
     public const uint ExplicitUvWibble = 1u << 14;
     public const uint WaterEffect = 1u << 27;
 
     // The source header also names these zero-based flag bits: Textured at bit 2,
-    // Decal at bit 4, Smooth at bit 5, Transparent at bit 6, PassColorLocked at bit 7,
-    // Specular at bit 8, PassIgnoreVertexAlpha at bit 12, and NoMatColMod at bit 28.
+    // Decal at bit 4, Smooth at bit 5, Transparent at bit 6, Specular at bit 8, and NoMatColMod at bit 28.
     // Each value has only its named bit set.
 
     /// <summary>

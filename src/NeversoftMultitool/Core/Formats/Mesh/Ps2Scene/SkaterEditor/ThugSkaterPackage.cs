@@ -17,7 +17,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.SkaterEditor;
 ///     the same lists.
 /// </remarks>
 /// <param name="folder">The folder that holds the game's data.</param>
-internal sealed class ThugSkaterPackage(GameFolder folder) : ThugSkaterSource(folder)
+internal sealed class ThugSkaterPackage(GameFolder folder) : ThugSkaterSource(folder, ThugConsole.Ps2)
 {
     private const string Extension = ".ps2";
     private const string ScriptPackage = "pak/qb.pak.ps2";
@@ -73,7 +73,7 @@ internal sealed class ThugSkaterPackage(GameFolder folder) : ThugSkaterSource(fo
         using var archive = Open(MovementPackage);
         var entry = archive.Entries.FirstOrDefault(entry => entry.PakAssetChecksum == Idle)
                     ?? throw new InvalidDataException("The game has no movement for a skater who stands still.");
-        return SkaFile.Parse(archive.ReadEntry(entry), ReadMovementTables());
+        return SkaFile.Parse(archive.ReadEntry(entry), MovementTables);
     }
 
     /// <inheritdoc />

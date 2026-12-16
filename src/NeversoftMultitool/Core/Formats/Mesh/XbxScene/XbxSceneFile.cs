@@ -15,6 +15,7 @@ public static class XbxSceneFile
     private const int SectorHasNormals = 1 << 2;
     private const int SectorHasWeights = 1 << 4;
     private const int SectorBillboard = 0x00800000;
+    private const int TexCoordSize = 8;
 
     public static readonly string[] SupportedExtensions =
         [".skin.xbx", ".mdl.xbx", ".scn.xbx", ".skin.wpc", ".mdl.wpc", ".scn.wpc"];
@@ -75,7 +76,13 @@ public static class XbxSceneFile
         // Hierarchy links (present in MDL files with multi-part objects)
         var links = ReadLinks(r);
 
-        return new XbxScene { Materials = materials, Sectors = sectors, Links = links };
+        return new XbxScene
+        {
+            Materials = materials,
+            Sectors = sectors,
+            Links = links,
+            ApplyHierarchyTransforms = XbxLinkTable.PlacesAll(links, sectors)
+        };
     }
     // ── Sectors (CGeom + per-mesh vertex data) ────────────────────────────
 
@@ -146,14 +153,16 @@ public static class XbxSceneFile
 
         XbxVertex[] vertices = [];
         ushort[] faceIndices = [];
+        Vector2[][] extraTexCoords = [];
 
         for (var lod = 0; lod < lodCount; lod++)
         {
-            var (lodVerts, lodFaces) = ReadMeshLod(r, sectorFlags, passCount, lod);
+            var (lodVerts, lodFaces, lodTexCoords) = ReadMeshLod(r, sectorFlags, passCount, lod);
             if (lod == 0)
             {
                 vertices = lodVerts;
                 faceIndices = lodFaces;
+                extraTexCoords = lodTexCoords;
             }
         }
 
@@ -166,6 +175,7 @@ public static class XbxSceneFile
             MeshFlags = meshFlags,
             MaterialChecksum = materialChecksum,
             Vertices = vertices,
+            ExtraTexCoords = extraTexCoords,
             FaceIndices = faceIndices
         };
     }
@@ -174,7 +184,7 @@ public static class XbxSceneFile
     ///     Read a single LOD level: indices + vertex buffer + trailing metadata.
     ///     Layout from nxtools ReadSMeshLOD.
     /// </summary>
-    private static (XbxVertex[] vertices, ushort[] faces) ReadMeshLod(
+    private static (XbxVertex[] vertices, ushort[] faces, Vector2[][] extraTexCoords) ReadMeshLod(
         BinaryReader r, int sectorFlags, int passCount, int lodIndex)
     {
         // Global vertex indices
@@ -205,6 +215,7 @@ public static class XbxSceneFile
 
         // Read vertex buffers — we only decode buffer 0 of LOD 0
         XbxVertex[] vertices = [];
+        Vector2[][] extraTexCoords = [];
         for (var vb = 0; vb < vertexBufCount; vb++)
         {
             if (vb > 0)
@@ -229,7 +240,7 @@ public static class XbxSceneFile
                         $"Xbox scene vertex data requires {requiredVertexBytes} bytes, exceeding the declared {blockBytes}-byte block");
                 }
 
-                vertices = ReadVertexBuffer(r, sectorFlags, vertexCount, vertexStride, passCount);
+                (vertices, extraTexCoords) = ReadVertexBuffer(r, sectorFlags, vertexCount, vertexStride, passCount);
                 r.BaseStream.Position = bufStart + blockBytes;
             }
             else
@@ -244,7 +255,7 @@ public static class XbxSceneFile
         // Trailing LOD metadata
         ReadLodTrailer(r, vertexCount);
 
-        return (vertices, faceIndices);
+        return (vertices, faceIndices, extraTexCoords);
     }
 
     /// <summary>
@@ -252,13 +263,14 @@ public static class XbxSceneFile
     ///     Skinned vertices preserve packed weight/index data when present.
     ///     Non-skinned: pos(3f) + [normal(3f)] + [color(4B)] + UVs.
     /// </summary>
-    private static XbxVertex[] ReadVertexBuffer(
+    private static (XbxVertex[] Vertices, Vector2[][] ExtraTexCoords) ReadVertexBuffer(
         BinaryReader r, int sectorFlags, int vertexCount, int vertexStride, int passCount)
     {
         var vertices = new XbxVertex[vertexCount];
         var isSkinned = (sectorFlags & SectorHasWeights) != 0;
         var hasNormals = (sectorFlags & SectorHasNormals) != 0;
         var hasColors = (sectorFlags & SectorHasColors) != 0;
+        Vector2[][] extraTexCoords = [];
 
         for (var i = 0; i < vertexCount; i++)
         {
@@ -299,21 +311,32 @@ public static class XbxSceneFile
                 v.HasColor = true;
             }
 
-            // UVs — one set per material pass, we keep only the first
+            // UVs — one set per material pass
             if (passCount > 0)
             {
                 var u = r.ReadSingle();
                 var vCoord = r.ReadSingle();
                 v.TexCoord = new Vector2(u, vCoord);
+                if (i == 0)
+                {
+                    var stored = (vertStart + vertexStride - r.BaseStream.Position) / TexCoordSize;
+                    extraTexCoords = [.. Enumerable.Range(1, passCount).Take((int)Math.Clamp(stored, 0, passCount - 1))
+                        .Select(_ => new Vector2[vertexCount])];
+                }
+
+                foreach (var set in extraTexCoords)
+                {
+                    set[i] = new Vector2(r.ReadSingle(), r.ReadSingle());
+                }
             }
 
             vertices[i] = v;
 
-            // Advance to next vertex using stride (skips extra UV sets etc.)
+            // Advance to next vertex using stride
             r.BaseStream.Position = vertStart + vertexStride;
         }
 
-        return vertices;
+        return (vertices, extraTexCoords);
     }
 
     /// <summary>Unpack THUG2-style packed normal from u32 (same as PS2 format).</summary>
@@ -387,10 +410,7 @@ public static class XbxSceneFile
 
     // ── Links ─────────────────────────────────────────────────────────────
 
-    /// <summary>
-    ///     Read hierarchy links: link_count(u32) + N × 80 bytes.
-    ///     Per link: sector_checksum(u32) + parent_checksum(u32) + pad_u16 + index(u16) + pad(u32) + 4×4 matrix.
-    /// </summary>
+    /// <summary>Read hierarchy links: link_count(u32) + N × 80 bytes.</summary>
     private static XbxLink[] ReadLinks(BinaryReader r)
     {
         if (r.BaseStream.Position >= r.BaseStream.Length)
@@ -409,32 +429,7 @@ public static class XbxSceneFile
             return [];
         }
 
-        var links = new XbxLink[numLinks];
-        for (var i = 0; i < numLinks; i++)
-        {
-            var sectorChecksum = r.ReadUInt32();
-            var parentChecksum = r.ReadUInt32();
-            r.ReadUInt16(); // always 0
-            var index = r.ReadUInt16();
-            r.ReadUInt32(); // always 0
-
-            // 4×4 matrix read column-major
-            var m = new Matrix4x4(
-                r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(),
-                r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(),
-                r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(),
-                r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
-
-            links[i] = new XbxLink
-            {
-                SectorChecksum = sectorChecksum,
-                ParentChecksum = parentChecksum,
-                Index = index,
-                Transform = m
-            };
-        }
-
-        return links;
+        return XbxLinkTable.Read(r, numLinks);
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────

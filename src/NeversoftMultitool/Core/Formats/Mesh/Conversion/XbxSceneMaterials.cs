@@ -22,7 +22,7 @@ internal static class XbxSceneMaterials
         XbxMaterial material,
         MeshChecksumTextureResolver? textureProvider,
         string? textureNamePrefix, bool windowsShop = false, Thps4PcOutfitOverlay.Variant? outfitTexture = null,
-        XbxNativeSkinProfile skinProfile = XbxNativeSkinProfile.None)
+        XbxNativeSkinProfile skinProfile = XbxNativeSkinProfile.None, XbxPassLayers? layers = null)
     {
         if (material.PspGe is { } psp)
         {
@@ -97,7 +97,8 @@ internal static class XbxSceneMaterials
         }
 
         var (textureAlphaMode, bakeApplied) =
-            RegisterPass0Texture(document, renderMaterial, material, textureProvider, textureNamePrefix, windowsShop, outfitTexture);
+            RegisterPass0Texture(document, renderMaterial, material, textureProvider, textureNamePrefix, windowsShop, outfitTexture,
+                layers?.Separates(material.Checksum) == true);
 
         // Pass-0 blend mode — not the texture's alpha histogram — decides
         // framebuffer blending: the engine alpha-BLENDS hair/overlay cards
@@ -110,7 +111,8 @@ internal static class XbxSceneMaterials
         // opaque — the bake moved the blend strength into its alpha channel.
         var firstBlendMode = material.Passes.Length > 0 ? material.Passes[0].BlendMode : 0;
         var framebufferBlends = firstBlendMode is >= 1 and <= 6;
-        if (framebufferBlends && (textureAlphaMode != OpaqueAlphaMode || bakeApplied))
+        // Corners that fade a solid picture let through what is behind it all the same.
+        if (framebufferBlends && (textureAlphaMode != OpaqueAlphaMode || bakeApplied || layers?.Fades(material.Checksum) == true))
         {
             renderMaterial.AlphaMode = ModelAlphaMode.Blend;
         }
@@ -228,7 +230,7 @@ internal static class XbxSceneMaterials
         RenderMaterial renderMaterial,
         XbxMaterial material,
         MeshChecksumTextureResolver? textureProvider,
-        string? textureNamePrefix, bool windowsShop = false, Thps4PcOutfitOverlay.Variant? outfitTexture = null)
+        string? textureNamePrefix, bool windowsShop = false, Thps4PcOutfitOverlay.Variant? outfitTexture = null, bool firstPassOnly = false)
     {
         if (textureProvider == null || material.Passes.Length == 0)
         {
@@ -264,13 +266,29 @@ internal static class XbxSceneMaterials
             finalPng = outfitTexture.Png;
             composited = outfitTexture.CompositedCount;
         }
-        else if (!windowsShop && material.Passes.Length > 1 && material.ThawXenV3 == null)
+        else if (!windowsShop && !firstPassOnly && material.Passes.Length > 1 && material.ThawXenV3 == null)
         {
             (finalPng, composited) = XbxPassCompositor.CompositeOverlays(material, finalPng, textureProvider);
         }
 
         var bakeApplied = material.ThawXenV3 == null
                           && XbxPassCompositor.IsFramebufferBakeMode(pass.BlendMode);
+        var variant = composited > 0 || bakeApplied;
+        if (material.ThawXenV3 == null && XbxPassCompositor.HasFixedAlpha(pass))
+        {
+            if (textureAlphaMode != OpaqueAlphaMode)
+            {
+                finalPng = MeshTextureHelper.MakeSolid(finalPng, material.AlphaCutoff);
+                variant = true;
+            }
+
+            if (pass.BlendMode == 6 && pass.FixedAlpha < 128)
+            {
+                renderMaterial.BaseColor = renderMaterial.BaseColor with { W = XbxPassCompositor.FixedAlphaScale(pass.FixedAlpha) };
+                renderMaterial.AlphaMode = ModelAlphaMode.Blend;
+            }
+        }
+
         if (bakeApplied)
         {
             finalPng = XbxPassCompositor.ApplyFramebufferBlendBake(finalPng, pass.BlendMode, pass.FixedAlpha);
@@ -280,7 +298,7 @@ internal static class XbxSceneMaterials
         // Baked variants register under a synthetic checksum + name suffix so a
         // plain material sharing the same source texture keeps the pristine
         // copy (the PSX per-ABR-rate precedent).
-        var checksum = composited > 0 || bakeApplied
+        var checksum = variant
             ? XbxPassCompositor.CreateSyntheticTextureChecksum(material)
             : pass.TextureChecksum;
         var name = (textureNamePrefix ?? string.Empty) +
@@ -292,8 +310,8 @@ internal static class XbxSceneMaterials
             name,
             finalPng,
             checksum,
-            pass.UAddressing == (windowsShop ? 1u : 3u) ? ModelTextureWrap.ClampToEdge : ModelTextureWrap.Repeat,
-            pass.VAddressing == (windowsShop ? 1u : 3u) ? ModelTextureWrap.ClampToEdge : ModelTextureWrap.Repeat,
+            pass.UAddressing == XbxPass.Clamp ? ModelTextureWrap.ClampToEdge : ModelTextureWrap.Repeat,
+            pass.VAddressing == XbxPass.Clamp ? ModelTextureWrap.ClampToEdge : ModelTextureWrap.Repeat,
             true,
             distinguishChecksumVariantsByName: textureNamePrefix != null);
 

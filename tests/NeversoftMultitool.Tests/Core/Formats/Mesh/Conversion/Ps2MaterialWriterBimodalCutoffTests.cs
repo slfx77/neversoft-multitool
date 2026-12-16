@@ -1,5 +1,6 @@
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
@@ -68,7 +69,19 @@ public sealed class Ps2MaterialWriterBimodalCutoffTests
         Assert.Equal(1f / 128f, material.AlphaCutoff);
     }
 
-    private static RenderMaterial Apply(ulong alpha, ulong test, string? alphaModeOverride = null)
+    /// <summary>Grass that the corners fade into the dirt, and a layer that lies exactly on another surface, stay mixed.</summary>
+    [Theory]
+    [InlineData(0, 128, ModelAlphaMode.Mask)]
+    [InlineData(0, 60, ModelAlphaMode.Blend)]
+    [InlineData(1, 128, ModelAlphaMode.Blend)]
+    public void FadedCornersAndLayersAreNoCutout(int pass, byte alpha, ModelAlphaMode expected)
+    {
+        var corner = new Ps2Vertex(default, default, 128, 128, 128, alpha, 0, 0, false, true, true, false);
+
+        Assert.Equal(expected, Apply(StandardBlendAlpha, EngineDefaultTest, null, pass, corner).AlphaMode);
+    }
+
+    private static RenderMaterial Apply(ulong alpha, ulong test, string? alphaModeOverride = null, int pass = 0, params Ps2Vertex[] corners)
     {
         var document = new ModelDocument { Name = "b8_bimodal_cutoff" };
         var material = new RenderMaterial { Name = "fence" };
@@ -83,7 +96,8 @@ public sealed class Ps2MaterialWriterBimodalCutoffTests
                 TextureChecksum = TextureChecksum,
                 DmaAlpha1 = alpha,
                 DmaTest1 = test,
-                Vertices = []
+                Flags = (uint)pass << 6,
+                Vertices = corners
             },
             checksum => checksum == TextureChecksum ? png : null,
             null,

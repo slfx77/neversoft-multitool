@@ -178,22 +178,13 @@ internal static class Thps4PcOutfitOverlay
 
         private static (int First, int Second, float Fraction) Axis(float uv, int size, uint address)
         {
-            var normalized = address switch
-            {
-                0 => uv - Math.Floor(uv),
-                1 => Math.Clamp((double)uv, 0, 1),
-                _ => throw new InvalidDataException($"Unsupported THPS4 outfit texture address mode {address}.")
-            };
+            var normalized = address == XbxPass.Clamp ? Math.Clamp((double)uv, 0, 1) : uv - Math.Floor(uv);
             var x = normalized * size - 0.5;
             var first = (int)Math.Floor(x);
             return (Address(first, size, address), Address(first + 1, size, address), (float)(x - first));
         }
 
-        internal static int Address(int value, int size, uint address) => address switch
-        {
-            0 => ((value % size) + size) % size,
-            1 => Math.Clamp(value, 0, size - 1),
-            _ => throw new InvalidDataException($"Unsupported THPS4 outfit texture address mode {address}.")
-        };
+        internal static int Address(int value, int size, uint address) =>
+            address == XbxPass.Clamp ? Math.Clamp(value, 0, size - 1) : ((value % size) + size) % size;
     }
 }

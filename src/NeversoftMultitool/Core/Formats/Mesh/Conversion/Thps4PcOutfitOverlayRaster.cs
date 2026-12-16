@@ -91,7 +91,7 @@ internal sealed class Thps4PcOutfitOverlayRaster(Surface basis, XbxPass basePass
             throw Bad(mesh, "a face spans more than one base texture period.");
         }
 
-        var origin = address == 0 ? Math.Floor(low) : 0;
+        var origin = address == XbxPass.Clamp ? 0 : Math.Floor(low);
         var min = Math.Ceiling((low - origin) * size - 0.5);
         var max = Math.Floor((high - origin) * size - 0.5);
         if (min < int.MinValue || max >= int.MaxValue)

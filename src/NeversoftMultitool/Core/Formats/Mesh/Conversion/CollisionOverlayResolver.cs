@@ -276,6 +276,11 @@ internal static partial class CollisionOverlayResolver
                 return false;
             }
 
+            if (document.NativeMetadata.OfType<Thps4PcLevelCompositionMetadata>().Any())
+            {
+                scene = LevelParts.Place(scene, source, document, cancellationToken);
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
             mutation = DocumentMutationSnapshot.Capture(document);
             var before = CountDocumentTriangles(document);
@@ -674,7 +679,8 @@ internal static partial class CollisionOverlayResolver
                 return false;
             }
 
-            return AppendThug2XbxCollision(document, collision, companionName, positionScale, cancellationToken);
+            return AppendThug2XbxCollision(document, LevelParts.Place(collision, source, document, cancellationToken),
+                companionName, positionScale, cancellationToken);
         }
         catch (Exception error) when (Thug2XbxLevelComposer.IsOptionalFailure(error))
         {

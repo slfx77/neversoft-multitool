@@ -44,8 +44,8 @@ internal static class Thug2XbxPackedCollision
                 || inputs is null || collision is null || companionName is null) return false;
             var owners = document.NativeMetadata.OfType<Thug2XbxLevelCompositionMetadata>().Take(2).ToArray();
             if (owners.Length != 1 || owners[0] != inputs.Metadata) return false;
-            return CollisionOverlayResolver.AppendThug2XbxCollision(document, collision,
-                companionName, scale, token);
+            return CollisionOverlayResolver.AppendThug2XbxCollision(document,
+                LevelParts.Place(collision, source, document, token), companionName, scale, token);
         }
         catch (Exception error) when (Thug2XbxLevelComposer.IsOptionalFailure(error)) { return false; }
     }

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 
 using NeversoftMultitool.Core.Formats.Animation;
-using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.SkaterEditor;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Qb;
@@ -14,7 +13,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Townspeople;
 /// <param name="files">The game's files.</param>
 internal sealed class TownClips(QbScriptSet scripts, ThugSkaterSource files)
 {
-    private const string ConsoleExtension = ".ps2";
     private static readonly uint ClipName = QbChecksum.HashLower("descChecksum");
     private static readonly uint DefaultPose = QbChecksum.HashLower("default");
     private static readonly uint SkeletonList = QbChecksum.HashLower("skeletonload_all");
@@ -22,10 +20,6 @@ internal sealed class TownClips(QbScriptSet scripts, ThugSkaterSource files)
     private readonly Dictionary<uint, Dictionary<uint, string>> _lists = [];
     private readonly Dictionary<string, SkaAnimation?> _clips = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<uint, Ps2Skeleton?> _skeletons = [];
-    private readonly Lazy<SkaCompressTable?> _table = new(() =>
-        files.Read("anims/standardkeyq.bin") is { } rotations && files.Read("anims/standardkeyt.bin") is { } translations
-            ? SkaCompressTable.TryLoad(rotations, translations)
-            : null);
 
     /// <summary>Reads an animation, or returns null when the game has none of that name.</summary>
     /// <param name="lists">The scripts that load animations. One that comes later replaces names of those before it.</param>
@@ -40,7 +34,7 @@ internal sealed class TownClips(QbScriptSet scripts, ThugSkaterSource files)
 
         if (!_clips.TryGetValue(path, out var clip))
         {
-            _clips[path] = clip = Read(path) is { } bytes ? SkaFile.Parse(bytes, _table.Value) : null;
+            _clips[path] = clip = files.ReadClip(path);
         }
 
         return clip;
@@ -54,7 +48,7 @@ internal sealed class TownClips(QbScriptSet scripts, ThugSkaterSource files)
         if (!_skeletons.TryGetValue(name, out var skeleton))
         {
             var path = List(SkeletonList).GetValueOrDefault(name);
-            skeleton = path is not null && Read(path) is { } bytes ? SkeletonAssetLoader.Parse(path, bytes) : null;
+            skeleton = path is null ? null : files.ReadSkeleton(path);
             if (skeleton is { Version: 1 })
             {
                 skeleton = Clip(lists, DefaultPose) is { } pose ? Ps2SkeletonDefaultPose.EnrichWithDefaultPose(skeleton, pose) : null;
@@ -65,8 +59,6 @@ internal sealed class TownClips(QbScriptSet scripts, ThugSkaterSource files)
 
         return skeleton;
     }
-
-    private byte[]? Read(string path) => files.Read(path + ConsoleExtension) ?? files.Read(path);
 
     // A list loads each file in a line of its own, or asks other lists to load theirs.
     private Dictionary<uint, string> List(uint name)

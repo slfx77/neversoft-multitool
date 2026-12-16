@@ -48,6 +48,9 @@ internal static class XbxPassCompositor
         return blendMode is >= 1 and <= 4;
     }
 
+    /// <summary>Whether a pass is mixed in with one number, whatever the alpha of its picture and of the corners is.</summary>
+    internal static bool HasFixedAlpha(XbxPass pass) => pass.BlendMode is 2 or 4 or 6 && pass.FixedAlpha != 0;
+
     /// <summary>
     ///     The *_FIXED blend scalar: <c>fixedAlpha / 128</c> with 128 = 1.0
     ///     (THUG <c>material.cpp:671</c>), clamped — glTF cannot over-brighten.
@@ -85,9 +88,9 @@ internal static class XbxPassCompositor
     ///     Composites every eligible pass-k (k ≥ 1) overlay onto the pass-0
     ///     image. Eligible = textured, blend mode 1-6, and none of
     ///     <see cref="XbxMaterialFlags.OverlayCompositingSkipMask" /> (generated
-    ///     or animated UVs cannot bake). Overlay UVs are assumed to share
-    ///     pass-0's mapping (pass-k UV sets are not parsed); vertex-alpha
-    ///     modulation is per-vertex and is deliberately not baked. The base
+    ///     or animated UVs cannot bake). The overlays must share pass-0's
+    ///     mapping and must not fade from corner to corner: materials where one
+    ///     does not are drawn pass by pass (<see cref="XbxPassLayers" />). The base
     ///     alpha channel is preserved throughout — the engine takes framebuffer
     ///     alpha from pass 0 alone.
     /// </summary>
@@ -244,10 +247,7 @@ internal static class XbxPassCompositor
 
         internal OverlayBlend(XbxPass pass, float fixedAlpha)
         {
-            // Pass colour is doubled by the source shader; 0.5 is neutral.
-            var delta = Vector3.Abs(pass.Color - new Vector3(0.5f));
-            var modulate = pass.HasColor && (delta.X > 0.001f || delta.Y > 0.001f || delta.Z > 0.001f);
-            _factor = modulate ? pass.Color * 2f : Vector3.One;
+            _factor = pass.Tint;
             _fixedAlpha = pass.BlendMode is 2 or 4 or 6 ? fixedAlpha : -1f;
             _lerp = pass.BlendMode is 5 or 6;
             _sign = pass.BlendMode is 3 or 4 ? -1f : 1f;

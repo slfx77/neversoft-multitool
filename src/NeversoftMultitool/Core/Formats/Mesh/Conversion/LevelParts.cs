@@ -3,6 +3,7 @@
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Collision;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
+using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -19,9 +20,7 @@ internal static class LevelParts
     /// <returns>What is there, each part in its place.</returns>
     internal static Ps2GeomScene Place(LevelNodes nodes, Ps2GeomScene scene, ModelDocument document)
     {
-        nodes.AddSwitches(document, scene.Leaves.Select(static leaf => leaf.ActivationChecksum).Distinct()
-            .Where(nodes.Parts.ContainsKey).Select(name => nodes.Parts[name]).Where(static part => !part.IsOccluder)
-            .Select(static part => part.Gates));
+        AddSwitches(nodes, scene.Leaves.Select(static leaf => leaf.ActivationChecksum), document);
         var leaves = new List<Ps2GeomLeaf>(scene.Leaves.Count);
         foreach (var leaf in scene.Leaves)
         {
@@ -36,6 +35,35 @@ internal static class LevelParts
         }
 
         return new Ps2GeomScene { Leaves = leaves, MdlPreamble = scene.MdlPreamble, Bones = scene.Bones, Inch = scene.Inch };
+    }
+
+    /// <summary>Where the game shows the parts of an Xbox or Windows scene, with the same switches in the document.</summary>
+    /// <param name="nodes">The level's nodes.</param>
+    /// <param name="scene">The scene as it is stored.</param>
+    /// <param name="document">The document.</param>
+    /// <returns>The place of each movable part, and null for a part that is not there. The others are stored in their place.</returns>
+    internal static IReadOnlyDictionary<XbxSector, Matrix4x4?> Place(LevelNodes nodes, XbxScene.XbxScene scene, ModelDocument document)
+    {
+        AddSwitches(nodes, scene.Sectors.Select(static sector => sector.Checksum), document);
+        var places = new Dictionary<XbxSector, Matrix4x4?>(ReferenceEqualityComparer.Instance);
+        foreach (var sector in scene.Sectors)
+        {
+            if (!nodes.Parts.TryGetValue(sector.Checksum, out var part))
+            {
+                continue;
+            }
+
+            if (part.IsOccluder || !nodes.IsThere(part.Gates))
+            {
+                places[sector] = null;
+            }
+            else if (part.Place is { } place)
+            {
+                places[sector] = place;
+            }
+        }
+
+        return places;
     }
 
     /// <summary>The collision of a level that a document shows, with each part in its place.</summary>
@@ -66,6 +94,10 @@ internal static class LevelParts
 
         return new ColScene { Version = collision.Version, Objects = [.. objects] };
     }
+
+    private static void AddSwitches(LevelNodes nodes, IEnumerable<uint> parts, ModelDocument document) =>
+        nodes.AddSwitches(document, parts.Distinct().Where(nodes.Parts.ContainsKey).Select(name => nodes.Parts[name])
+            .Where(static part => !part.IsOccluder).Select(static part => part.Gates));
 
     private static ColObject Moved(ColObject stored, Matrix4x4 place)
     {

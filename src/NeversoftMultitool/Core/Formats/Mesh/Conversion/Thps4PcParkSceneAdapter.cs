@@ -134,6 +134,11 @@ internal static class Thps4PcParkSceneAdapter
                     }
                     overlayTriangles += primitive.TriangleCount;
                 }
+                else if (!isSky && (mesh.Name.StartsWith(LevelModels.Prefix, StringComparison.Ordinal)
+                                    || mesh.Name.StartsWith(LevelPeople.Prefix, StringComparison.Ordinal)))
+                {
+                    // What the level's nodes put there belongs to no sector of the main scene.
+                }
                 else
                 {
                     if (isSky || !names.Contains(mesh.Name))

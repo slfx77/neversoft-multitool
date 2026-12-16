@@ -509,7 +509,9 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
             withOverlay.TriangleCount);
         var (glb, triangles) = ModelExportService.BuildGlbBytes(withOverlay);
         Assert.NotNull(glb);
-        Assert.Equal(withOverlay.TriangleCount, triangles);
+        // Cars and animals of a kind share their meshes.
+        Assert.Equal(withOverlay.Nodes.Where(static node => node.MeshIndex is not null)
+            .Sum(node => withOverlay.Meshes[node.MeshIndex!.Value].Primitives.Sum(static part => part.TriangleCount)), triangles);
     }
 
     [CorpusFact]

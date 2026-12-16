@@ -5,8 +5,10 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
+using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Tests.Core.Formats.Qb;
 using static NeversoftMultitool.Core.QbKey.QbKey;
+using ParsedXbxScene = NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
@@ -86,6 +88,43 @@ public sealed class LevelPartsTests(TestPaths paths)
         Assert.Contains(document.VisibilityGroups, static group => group.Id == LevelNodes.ScriptedPartsId);
         Assert.InRange(level.Leaves.Count, stored.Leaves.Count / 2, stored.Leaves.Count - 1);
         Assert.Contains(level.Leaves, leaf => !stored.Leaves.Contains(leaf));
+    }
+
+    [Fact]
+    public void AnXboxSceneStaysAndItsPartsGetPlaces()
+    {
+        var sectors = Array.ConvertAll(Stored, static name => new XbxSector { Checksum = HashLower(name), Meshes = [] });
+        var document = Document();
+
+        var places = LevelParts.Place(LevelNodes.Read(QbSource.Read(Nodes), "test", false, null)!,
+            new ParsedXbxScene { Materials = [], Sectors = sectors, Links = [] }, document);
+
+        Assert.Equal(["Banner", "Hider", "NightOn_01_AU_CG_GlobeLamp_01", "Proset3_01"], NamesOf(places.Where(static place => place.Value is null)));
+        Assert.Equal(["Car", "Bin"], NamesOf(places.Where(static place => place.Value is not null)));
+        Assert.True(Vector3.Distance(new Vector3(10, 0, 4), Vector3.Transform(Vector3.UnitX, places[sectors[4]]!.Value)) < 1e-4f);
+        Assert.Equal(3, document.VisibilityGroups.Count);
+
+        static IEnumerable<string> NamesOf(IEnumerable<KeyValuePair<XbxSector, Matrix4x4?>> places) =>
+            places.Select(static place => Stored.Single(name => HashLower(name) == place.Key.Checksum));
+    }
+
+    [Theory]
+    [InlineData("Tony Hawk's Pro Skater 4 (2003-7-18, PC - Final)", "Alcscn.dat")]
+    [InlineData("Tony Hawk's Underground 2 (2004-10-5, PC - Final)", "BO.scn.xbx")]
+    [InlineData("Tony Hawk's Underground 2 (2004-8-25, Xbox - Final)", "BO.scn.xbx")]
+    public void TheLevelsOfTheOtherConsolesHaveNodesToo(string build, string name)
+    {
+        var path = paths.FindSampleFiles(build, name).FirstOrDefault();
+        Assert.SkipWhen(path is null, "The game is not available");
+        var scene = path.EndsWith(Thps4PcDatSceneFile.SceneSuffix, StringComparison.OrdinalIgnoreCase)
+            ? Thps4PcDatSceneFile.Parse(path) : XbxSceneFile.Parse(File.ReadAllBytes(path));
+
+        var places = LevelParts.Place(
+            LevelNodes.TryRead(new FileSystemAssetSource(path), null, TestContext.Current.CancellationToken)!, scene, Document());
+
+        Assert.Contains(places.Values, static place => place is null);
+        Assert.Contains(places.Values, static place => place is { IsIdentity: false });
+        Assert.InRange(places.Count, 1, scene.Sectors.Length / 2);
     }
 
     private static (Ps2GeomScene Level, ModelDocument Document) Place(bool isNetworkLevel, params string[] switches)

@@ -118,8 +118,8 @@ internal static class ProvingGroundSkinMaterials
             {
                 TextureChecksum = binding is { } diffuse ? textures[diffuse.Sampler] : 0, Color = new Vector3(color.X, color.Y, color.Z),
                 ColorW = color.W, HasColor = !xbox || binding.HasValue,
-                UAddressing = readAddress ? ThawSceneMeshSupport.ConvertThawAddressMode((uint)address & 1) : 0,
-                VAddressing = readAddress ? ThawSceneMeshSupport.ConvertThawAddressMode((uint)address & 2) : 0
+                UAddressing = readAddress ? XbxPass.AddressMode((uint)address & 1) : 0,
+                VAddressing = readAddress ? XbxPass.AddressMode((uint)address & 2) : 0
             }],
             ProvingGroundDiffuseUv = park ? binding?.UvSet : null,
             ProvingGroundDiffuseTiling = tiling,

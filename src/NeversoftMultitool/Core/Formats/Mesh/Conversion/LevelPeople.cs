@@ -17,17 +17,23 @@ internal sealed class LevelPeople
     internal const string Prefix = "person__";
 
     private readonly ModelDocument _document;
+    private readonly Matrix4x4 _scale;
     private readonly Dictionary<(string Name, int? Texture, ModelAlphaMode Mode, float Cutoff, Vector4 Colour), int> _materials = [];
     private readonly Dictionary<(object Look, SkaAnimation Clip, float Moment), int> _meshes = [];
 
-    private LevelPeople(ModelDocument document) => _document = document;
+    private LevelPeople(ModelDocument document, float scale)
+    {
+        _document = document;
+        _scale = Matrix4x4.CreateScale(scale);
+    }
 
     /// <summary>Adds the people to a level, with a switch for all of them and one for those that are not there from the start.</summary>
     /// <param name="document">The level.</param>
     /// <param name="nodes">The level's nodes.</param>
     /// <param name="level">The level's scene.</param>
     /// <param name="token">Cancels the work.</param>
-    internal static void Append(ModelDocument document, LevelNodes nodes, AssetSource level, CancellationToken token)
+    /// <param name="scale">How much larger the document is than the game.</param>
+    internal static void Append(ModelDocument document, LevelNodes nodes, AssetSource level, CancellationToken token, float scale = 1)
     {
         using var town = nodes.People.Count == 0 ? null : TryOpen(level, nodes, token);
         if (town is null)
@@ -51,7 +57,7 @@ internal sealed class LevelPeople
         }
 
         // Those who are there from the start choose their clothes first, so a switch does not change how they look.
-        var people = new LevelPeople(document);
+        var people = new LevelPeople(document, scale);
         foreach (var person in nodes.People.Where(person => nodes.IsThere(person.Gates)).OrderBy(static person => !person.Gates.IsCreatedAtStart))
         {
             token.ThrowIfCancellationRequested();
@@ -82,7 +88,8 @@ internal sealed class LevelPeople
             {
                 // Animals of one kind share a model, so it has the name of the kind.
                 var mesh = AddMesh(town, figure, Prefix + (Path.GetFileNameWithoutExtension(person.Skin) ?? person.Name), token);
-                ModelDocumentGeometryAdapter.AddMeshNode(_document, Prefix + person.Name, mesh, Matrix4x4.CreateScale(figure.Size) * person.Place);
+                ModelDocumentGeometryAdapter.AddMeshNode(_document, Prefix + person.Name, mesh,
+                    Matrix4x4.CreateScale(figure.Size) * person.Place * _scale);
             }
         }
         catch (Exception failure) when (Thps4Ps2LevelSources.IsInputFailure(failure))

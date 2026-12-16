@@ -81,7 +81,8 @@ public sealed class Thug2XbxParkFocusSourceTests(TestPaths paths)
         Assert.True(Thug2XbxParkSceneAdapter.TryAdapt(document, source.DisplayName, out var scene, out var reason, token), reason);
         var mainTriangles = scene.Meshes.Where(static mesh => mesh.Name.StartsWith("level__", StringComparison.Ordinal))
             .Sum(CountTriangles);
-        Assert.Equal(7627, mainTriangles);
+        // Without the 720 of the goals and puddles that a script shows later.
+        Assert.Equal(6907, mainTriangles);
         Assert.True(triangles > mainTriangles);
         Assert.Equal(triangles, scene.Meshes.Sum(CountTriangles));
 

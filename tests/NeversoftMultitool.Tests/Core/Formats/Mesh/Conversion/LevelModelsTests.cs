@@ -37,6 +37,28 @@ public sealed class LevelModelsTests(TestPaths paths)
             nodes.Models.Select(static model => model.Gates.Switch));
     }
 
+    /// <summary>The name of the second model is too long for the Windows game, which has it without its last letter.</summary>
+    [Theory]
+    [InlineData("Tony Hawk's Pro Skater 4 (2003-7-18, PC - Final)", "Cnvscn.dat", "Levels/Cnv/Veh_CnvBigCoaster_Body/Veh_CnvBigCoaster_Body")]
+    [InlineData("Tony Hawk's Pro Skater 4 (2003-7-18, PC - Final)", "Cnvscn.dat", "Levels/Cnv/Veh_CnvBigCoaster_Body2/Veh_CnvBigCoaster_Body2")]
+    [InlineData("Tony Hawk's Underground 2 (2004-10-5, PC - Final)", "BO.scn.xbx", "veh/BA/Veh_BA_Tram/Veh_BA_Tram")]
+    [InlineData("Tony Hawk's Underground 2 (2004-8-25, Xbox - Final)", "BO.scn.xbx", "veh/BA/Veh_BA_Tram/Veh_BA_Tram")]
+    public void TheOtherConsolesHaveTheirOwnFilesOfAModel(string build, string name, string model)
+    {
+        var level = paths.FindSampleFiles(build, name).FirstOrDefault();
+        Assert.SkipWhen(level is null, "The game is not available");
+        var nodes = LevelNodes.Read(QbSource.Read(
+            $"NodeArray = [ {{ Name = Ride Class = Vehicle CreatedAtStart Model = \"{model}.mdl\" Pos = (10,0,5) }} ]"), "test", false, null);
+        var document = new ModelDocument { Name = "level", SourceKind = ModelSourceKind.XbxScene };
+
+        LevelModels.Append(document, nodes!, new FileSystemAssetSource(level), TestContext.Current.CancellationToken);
+
+        var place = document.Nodes[Assert.Single(document.Scenes[0].RootNodeIndices)];
+        Assert.Equal((LevelModels.Prefix + "Ride", new Vector3(10, 0, 5)), (place.Name, place.Transform.Translation));
+        Assert.True(document.TriangleCount > 50);
+        Assert.Contains(document.Materials, static look => look.TextureIndex is not null);
+    }
+
     [Theory]
     [InlineData(null, "TRG_Car01")]
     [InlineData(LevelNodes.ScriptedModelsId, "TRG_Car01", "TRG_Car02")]

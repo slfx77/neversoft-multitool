@@ -184,6 +184,21 @@ internal static class MeshTextureHelper
         });
     }
 
+    /// <summary>Takes the transparency from a picture. Only what fails the alpha test stays away.</summary>
+    /// <param name="pngBytes">The picture.</param>
+    /// <param name="cutoff">The least alpha that passes, from 0 to 255.</param>
+    internal static byte[] MakeSolid(byte[] pngBytes, int cutoff)
+    {
+        return PngExporter.TransformRootRgba8(pngBytes, (_, _, memory) =>
+        {
+            var pixels = memory.Span;
+            for (var offset = 3; offset < pixels.Length; offset += 4)
+            {
+                pixels[offset] = pixels[offset] >= cutoff ? (byte)255 : (byte)0;
+            }
+        });
+    }
+
     internal static byte[] ScaleTextureAlpha(byte[] pngBytes, float scale)
     {
         return PngExporter.TransformRootRgba8(pngBytes, (_, _, memory) =>

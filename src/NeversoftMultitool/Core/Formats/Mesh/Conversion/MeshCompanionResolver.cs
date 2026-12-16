@@ -1079,15 +1079,11 @@ internal static class MeshCompanionResolver
 
     internal static MeshChecksumTextureResolver CreateXbxTextureResolver(IReadOnlyDictionary<uint, Ps2Texture> textures)
     {
-        return checksum =>
-        {
-            if (!textures.TryGetValue(checksum, out var tex) || tex.Pixels == null)
-            {
-                return null;
-            }
-
-            return ImageWriter.WritePngToMemory(tex.Width, tex.Height, tex.Pixels);
-        };
+        // Several materials and passes of a level show the same picture.
+        var written = new ConcurrentDictionary<uint, byte[]>();
+        return checksum => textures.TryGetValue(checksum, out var texture) && texture.Pixels is { } pixels
+            ? written.GetOrAdd(checksum, _ => ImageWriter.WritePngToMemory(texture.Width, texture.Height, pixels))
+            : null;
     }
 
     /// <summary>

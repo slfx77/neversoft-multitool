@@ -17,6 +17,12 @@ public sealed class LevelPeopleTests(TestPaths paths)
     private const string Underground = "Tony Hawk's Underground (2003-10-2, PS2 - Final)";
     private const string Underground2 = "Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)";
 
+    private const string Pro4Windows = "Tony Hawk's Pro Skater 4 (2003-7-18, PC - Final)";
+    private const string Underground2Windows = "Tony Hawk's Underground 2 (2004-10-5, PC - Final)";
+    private const string Underground2Xbox = "Tony Hawk's Underground 2 (2004-8-25, Xbox - Final)";
+
+    private static readonly string[] LevelKinds = ["*.geom.ps2", "*scn.dat", "*.scn.xbx"];
+
     private const string Nodes = """
         NodeArray = [
         { Name = Dog Class = Pedestrian CreatedAtStart Model = "Animals\anl_dog\anl_dog.skin" SkeletonName = dog AnimName = animload_dog }
@@ -97,6 +103,26 @@ public sealed class LevelPeopleTests(TestPaths paths)
         Assert.All(pigeons, node => Assert.Equal(LevelPeople.Prefix + "anl_pigeon", document.Meshes[node.MeshIndex!.Value].Name, ignoreCase: true));
     }
 
+    /// <summary>The consoles have files of their own for the same people. All are in the same pose at the same place.</summary>
+    [Theory]
+    [InlineData(Pro4, "Alc.geom.ps2", Pro4Windows, "Alcscn.dat")]
+    [InlineData(Underground2, "bo.geom.ps2", Underground2Windows, "BO.scn.xbx")]
+    [InlineData(Underground2, "bo.geom.ps2", Underground2Xbox, "BO.scn.xbx")]
+    public void TheSamePeopleAreInTheOtherConsolesLevel(string build, string name, string otherBuild, string otherName)
+    {
+        var expected = Figures(Place(build, name, null).Document);
+
+        var figures = Figures(Place(otherBuild, otherName, null).Document);
+
+        Assert.NotEmpty(figures);
+        Assert.Equal(expected.Select(static figure => figure.Name), figures.Select(static figure => figure.Name));
+        Assert.All(figures.Zip(expected), static pair =>
+        {
+            Assert.True(Vector3.Distance(pair.First.Low, pair.Second.Low) < 0.5f && Vector3.Distance(pair.First.High, pair.Second.High) < 0.5f,
+                $"{pair.First} and {pair.Second}");
+        });
+    }
+
     /// <summary>
     ///     Everyone can be built. Those who are not to be seen hide at the start, or stand in a level that is left over from the
     ///     game before and have animations or parts that their own game lacks.
@@ -105,10 +131,14 @@ public sealed class LevelPeopleTests(TestPaths paths)
     [InlineData(Pro4, 271, 7)]
     [InlineData(Underground, 228, 29)]
     [InlineData(Underground2, 501, 2)]
+    [InlineData(Pro4Windows, 271, 7)]
+    [InlineData(Underground2Windows, 501, 2)]
+    [InlineData(Underground2Xbox, 501, 2)]
     public void EveryoneOfAGameCanBeBuilt(string build, int seen, int unseen)
     {
-        var levels = paths.FindSampleFiles(build, "*.geom.ps2").Where(static scene =>
-            File.Exists(Path.Combine(Path.GetDirectoryName(scene)!, Path.GetFileName(scene).Split('.')[0] + ".qb"))).ToArray();
+        var levels = LevelKinds.SelectMany(kind => paths.FindSampleFiles(build, kind))
+            .Where(static scene => !Path.GetFileName(scene).Contains("_net", StringComparison.OrdinalIgnoreCase))
+            .DistinctBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase).ToArray();
         Assert.SkipWhen(levels.Length == 0, "The game is not available");
         var (built, hidden) = (0, 0);
         foreach (var scene in levels)
@@ -136,6 +166,16 @@ public sealed class LevelPeopleTests(TestPaths paths)
 
         Assert.Equal((seen, unseen), (built, hidden));
     }
+
+    private static (string Name, Vector3 Low, Vector3 High)[] Figures(ModelDocument document) =>
+    [
+        .. document.Nodes.Select(node =>
+        {
+            var corners = document.Meshes[node.MeshIndex!.Value].Primitives.SelectMany(static part => part.Vertices)
+                .Select(corner => Vector3.Transform(corner.Position, node.Transform)).ToArray();
+            return (node.Name, corners.Aggregate(Vector3.Min), corners.Aggregate(Vector3.Max));
+        }).OrderBy(static figure => figure.Name, StringComparer.Ordinal)
+    ];
 
     private (ModelDocument Document, LevelNodes Nodes) Place(string build, string name, string? choice, bool isShown = true)
     {

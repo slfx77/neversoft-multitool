@@ -17,6 +17,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Townspeople;
 internal sealed class Town : IDisposable
 {
     private const string ScriptExtension = ".qb";
+    private const string ScriptFolder = "scripts";
+    private const string ProfileScript = "/profile_ped.qb";
     private const string ModelFolder = "models/";
 
     // Animals of one kind that do the same share a model when they are in the same part of it.
@@ -38,10 +40,10 @@ internal sealed class Town : IDisposable
     private readonly TownWardrobe _wardrobe;
     private readonly Func<uint, bool> _isThere;
 
-    private Town(GameFiles files, IReadOnlyList<Thps3ProQb> scripts, string level, Func<uint, bool> isThere)
+    private Town(GameFiles files, ThugConsole console, IReadOnlyList<Thps3ProQb> scripts, string level, Func<uint, bool> isThere)
     {
         // The people's parts and animations are in the packages that the game loads for every level and in those of this one.
-        var source = new ThugSkaterFolder(files, $"pre/{level}/", $"pre/{level}_scripts/", $"pre/{level}ped/");
+        var source = new ThugSkaterFolder(files, console, $"pre/{level}/", $"pre/{level}_scripts/", $"pre/{level}ped/");
         _files = files;
         _scripts = new QbScriptSet(scripts);
         _parts = new ThugSkaterScripts(scripts);
@@ -63,25 +65,34 @@ internal sealed class Town : IDisposable
         object Look, ThugSkaterRecipe Recipe, ThugSkaterScale? Scale, Ps2Skeleton Rig, SkaAnimation Clip, float Moment, Vector3 Size);
 
     /// <summary>Opens the files of the game that a level belongs to.</summary>
-    /// <param name="scene">The level's scene in the game: <c>levels/x/x.geom.ps2</c>.</param>
+    /// <param name="scene">The level's scene in the game, such as <c>levels/x/x.geom.ps2</c>.</param>
     /// <param name="isThere">Whether something of a name is in the level from the start.</param>
     /// <param name="token">Cancels the reading.</param>
     /// <returns>The town, or null when the level's folder is not in such a game.</returns>
     internal static Town? TryOpen(AssetSource scene, Func<uint, bool> isThere, CancellationToken token)
     {
-        if (GameFiles.OfLevel(scene) is not var (files, folder) || !files.Has("scripts/profile_ped.qb"))
+        if (LevelFiles.ConsoleOf(scene) is not { } console || GameFiles.OfLevel(scene) is not var (files, folder))
         {
             return null;
         }
 
+        // The Xbox game has its scripts in packages, those of a level in one of its own.
+        var level = Path.GetFileName(folder);
+        var common = FindScripts(files, ScriptFolder, $"pre/qb_scripts/{ScriptFolder}");
+        if (!common.Any(static place => place.EndsWith(ProfileScript, StringComparison.OrdinalIgnoreCase)))
+        {
+            files.Dispose();
+            return null;
+        }
+
         var scripts = new List<Thps3ProQb>();
-        foreach (var place in files.Below(folder, ScriptExtension).Concat(files.Below("scripts", ScriptExtension)))
+        foreach (var place in FindScripts(files, folder, $"pre/{level}_scripts/levels/{level}").Concat(common))
         {
             token.ThrowIfCancellationRequested();
             scripts.Add(new Thps3ProQb(QbFile.Parse(files.Read(place)!, Path.GetFileName(place)), token));
         }
 
-        return new Town(files, scripts, Path.GetFileName(folder), isThere);
+        return new Town(files, console, scripts, level, isThere);
     }
 
     /// <inheritdoc />
@@ -127,6 +138,9 @@ internal sealed class Town : IDisposable
         StillPose.Take(model, figure.Clip, figure.Moment);
         return model;
     }
+
+    private static IReadOnlyList<string> FindScripts(GameFiles files, string folder, string packed) =>
+        files.Below(folder, ScriptExtension) is { Count: > 0 } places ? places : files.Below(packed, ScriptExtension);
 
     private static Lazy<Ps2Texture> NoGraphic => new(() => throw new InvalidDataException("A townsperson has no graphic of their own."));
 

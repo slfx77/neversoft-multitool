@@ -159,6 +159,14 @@ public static class ThawSceneFile
             runningMeshIndex += meshCounts[i];
         }
 
+        // ── Hierarchy links (80 bytes per link, same format as THUG2) ───────
+        XbxLink[] links = [];
+        if (numLinks > 0)
+        {
+            r.BaseStream.Position = offHierarchy;
+            links = XbxLinkTable.Read(r, numLinks);
+        }
+
         // ── sMeshes + vertex/face data ──────────────────────────────────────
         var sectors = new XbxSector[sectorCount];
         for (var s = 0; s < sectorCount; s++)
@@ -173,16 +181,19 @@ public static class ThawSceneFile
             sectors[s] = new XbxSector
             {
                 Checksum = sectorChecksums[s],
-                BoneIndex = -1,
+                BoneIndex = Array.Find(links, link => link.SectorChecksum == sectorChecksums[s])?.BoneIndex ?? -1,
                 Flags = sectorFlags[s],
                 Meshes = meshes
             };
         }
 
-        // ── Hierarchy links ─────────────────────────────────────────────────
-        var links = numLinks > 0 ? ReadLinks(r, offHierarchy, numLinks) : [];
-
-        return new XbxScene { Materials = materials, Sectors = sectors, Links = links };
+        return new XbxScene
+        {
+            Materials = materials,
+            Sectors = sectors,
+            Links = links,
+            ApplyHierarchyTransforms = XbxLinkTable.PlacesAll(links, sectors)
+        };
     }
 
     internal static bool TryFindSceneOffset(ReadOnlySpan<byte> data, out int offset)
@@ -261,39 +272,5 @@ public static class ThawSceneFile
 
         var sceneObjectSize = BitConverter.ToUInt16(data[(int)(sceneOffset + 2)..]);
         return sceneObjectSize is > 0 and < 0x1000;
-    }
-
-    // ── Links ───────────────────────────────────────────────────────────────
-
-    /// <summary>Read hierarchy links: 80 bytes per link (same format as THUG2).</summary>
-    private static XbxLink[] ReadLinks(BinaryReader r, int offset, int count)
-    {
-        r.BaseStream.Position = offset;
-        var links = new XbxLink[count];
-
-        for (var i = 0; i < count; i++)
-        {
-            var sectorChecksum = r.ReadUInt32();
-            var parentChecksum = r.ReadUInt32();
-            r.ReadUInt16(); // always 0
-            var index = r.ReadUInt16();
-            r.ReadUInt32(); // always 0
-
-            var m = new Matrix4x4(
-                r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(),
-                r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(),
-                r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(),
-                r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
-
-            links[i] = new XbxLink
-            {
-                SectorChecksum = sectorChecksum,
-                ParentChecksum = parentChecksum,
-                Index = index,
-                Transform = m
-            };
-        }
-
-        return links;
     }
 }

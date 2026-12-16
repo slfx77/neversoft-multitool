@@ -239,7 +239,9 @@ internal static class PreparedXbxParkSceneAdapter
         {
             return "An original main park scene is required.";
         }
+        // The level's nodes decided what the document has when it was made. A change of a switch makes it again.
         var unsupportedVisibility = document.VisibilityGroups.Count != 0 &&
+            composition is not (Thps4PcLevelCompositionMetadata or Thug2XbxLevelCompositionMetadata) &&
             (sourceFormat != P8Ps3ParkSceneAdapter.SourceFormat ||
              document.NativeSource is not XbxSceneNativeSource { AppliedTrainingVisibility: { } applied } ||
              !applied.SequenceEqual(document.VisibilityGroups));
@@ -421,7 +423,8 @@ internal static class PreparedXbxParkSceneAdapter
                 _ => ThawXenParkSceneAdapter.CheckBaseMaterial(document, primitive.MaterialIndex)
             };
         }
-        if (!material.Unlit || material.NativeMetadata.Any(static value => value is not XbxMaterialRenderMetadata))
+        // The people of a level are built with the kit that is made for the PS2.
+        if (!material.Unlit || material.NativeMetadata.Any(static value => value is not (XbxMaterialRenderMetadata or Ps2GsRenderMetadata)))
         {
             return "The prepared park contains unsupported lighting or material behavior.";
         }

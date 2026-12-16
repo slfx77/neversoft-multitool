@@ -13,13 +13,13 @@ public sealed class Thps4PcOutfitOverlayTests
     private static readonly Rgba32 Green = new(0, 255, 0, 255);
 
     [Theory]
-    [InlineData(0, 255, 0)]
-    [InlineData(1, 0, 255)]
-    public void UsesOverlayUvsAndOriginalAddressingOnlyOnCoveredTexels(int address, int r, int g)
+    [InlineData(XbxPass.Wrap, 255, 0)]
+    [InlineData(XbxPass.Clamp, 0, 255)]
+    public void UsesOverlayUvsAndOriginalAddressingOnlyOnCoveredTexels(uint address, int r, int g)
     {
         var mesh = Mesh([1.25f]);
         var layer = Png(2, 1, [Red, Green]);
-        var result = Assert.Single(Thps4PcOutfitOverlay.Bake(Material((uint)address), BasePng(), _ => layer, [mesh],
+        var result = Assert.Single(Thps4PcOutfitOverlay.Bake(Material(address), BasePng(), _ => layer, [mesh],
             TestContext.Current.CancellationToken));
 
         Assert.Equal(1, result.CompositedCount);

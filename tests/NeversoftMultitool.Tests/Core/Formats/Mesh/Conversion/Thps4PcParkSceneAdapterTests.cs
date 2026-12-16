@@ -134,10 +134,14 @@ public sealed class Thps4PcParkSceneAdapterTests(TestPaths paths)
         Assert.Null(scene);
     }
 
+    /// <summary>
+    ///     The counts are without the parts that a script shows later (9,771 triangles in the college, 2,222 in the parks), and with
+    ///     further passes that are surfaces of their own, cars, and people.
+    /// </summary>
     [CorpusTheory]
-    [InlineData("sch", 66_918, 0)]
-    [InlineData("sk4ed", 41_140, 9_897)]
-    [InlineData("sk4ed2", 41_268, 10_025)]
+    [InlineData("sch", 81_107, 0)]
+    [InlineData("sk4ed", 43_195, 10_097)]
+    [InlineData("sk4ed2", 43_127, 10_027)]
     public void OriginalCollegeAndBothCreatedParksKeepEveryPreparedDraw(string stem, int triangles, int shellTriangles)
     {
         var path = paths.FindSampleFile(Build, stem + "scn.dat");

@@ -228,7 +228,9 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
             Assert.All(levelMeshes.SelectMany(static mesh => mesh.Primitives), primitive =>
                 Assert.Empty(primitive.NativeMetadata.OfType<PsxSkyRenderMetadata>()));
             Assert.NotEmpty(document.Textures);
-            emittedTriangles += document.TriangleCount;
+            // Further passes lie on the same triangles, and cars and people are files of their own.
+            emittedTriangles += levelMeshes.Concat(skyMeshes).SelectMany(static mesh => mesh.Primitives)
+                .Where(static part => !part.Name.StartsWith("pass_", StringComparison.Ordinal)).Sum(static part => part.TriangleCount);
         }
 
         Assert.InRange(emittedTriangles, 2_000_000, 2_493_816);
