@@ -564,13 +564,14 @@ public sealed class FntFileTests(TestPaths paths)
         }
 
         // 443 through 2026-08-23; +26 paletted PS1 fonts with the THPS2 E3 demo
-        // and +16 THAW-class rejects with the Project 8 PSP builds (2026-08-24).
-        Assert.Equal(485, files.Length);
+        // and +16 THAW-class rejects with the Project 8 PSP builds (2026-08-24); +26 more
+        // from the global packages of Project 8 and Proving Ground on the PS2, unpacked in full on 2026-12-17.
+        Assert.Equal(511, files.Length);
         Assert.Equal(408, paletted);
         Assert.Equal(1, intensity);
-        // 48 THAW, 12 THPS3-PS2 and 16 Project 8 PSP files share the extension
-        // and are genuinely other formats.
-        Assert.Equal(76, rejected);
+        // 48 THAW, 12 THPS3-PS2, 16 Project 8 PSP and 26 Project 8 and Proving Ground PS2 files
+        // share the extension and are genuinely other formats.
+        Assert.Equal(102, rejected);
         Assert.Equal(20883, glyphs);
         // Baseline is signed: 19 glyphs sit entirely below the text baseline.
         Assert.Equal(19, negativeBaselines);

@@ -255,13 +255,12 @@ internal static class Ps2GeomVifVertexDecoder
             return [];
         }
 
-        // World z_bh fits in ±20,000 units; ±200k gives 10x headroom for outlier
-        // billboards while still rejecting wrong-attribute decodes (UV sint16 / 16
-        // peaked at ~2k, packed normal sint16 / 16 ~2k — both well inside ±200k, so
-        // we're depending on positional sanity AFTER the GIF-tag prologue skip lands
-        // the right UNPACK). The original ±1M envelope was sized to mask the
-        // wrong-attribute bug.
-        const float sanityLimit = 200_000f;
+        // World z_bh fits in ±20,000 units, but Project 8's PS2 default sky is American
+        // Wasteland's dome made 8.6 times larger and reaches 663,614 units. Misread
+        // attributes cannot be told apart by size (UV sint16 / 16 and packed normal
+        // sint16 / 16 both stay near 2k); what this keeps out is float bits read as
+        // integers, which land in the tens of millions.
+        const float sanityLimit = 2_000_000f;
         for (var i = 0; i < batch.PositionCount; i++)
         {
             var preview = ReadPosition(data, batch, i, center, positionScale);

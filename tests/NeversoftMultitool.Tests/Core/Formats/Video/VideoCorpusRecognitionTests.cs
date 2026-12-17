@@ -21,16 +21,17 @@ public sealed class VideoCorpusRecognitionTests(TestPaths paths, ITestOutputHelp
 {
     private const string Thps4DemoHost = "Kelly Slater's Pro Surfer (2002-8-8, PS2 - Final)";
     private const string Thps4DemoBuild = "Tony Hawk's Pro Skater 4 (2002-8-8, PS2 - Demo)";
-    private const int ExpectedCandidateCount = 4_020;
-    private const int ExpectedAcceptedCount = 3_996;
+    // Project 8 on the PS2 gained 43 movies when its archive was unpacked again in full (2026-12-17).
+    private const int ExpectedCandidateCount = 4_063;
+    private const int ExpectedAcceptedCount = 4_039;
 
     // Keeping the detailed manifest beside the gate makes a change show exactly which
     // build, family, or rejection reason moved. A build appears here only when it holds
     // video candidates.
     private const string ExpectedManifest =
         """
-        scope|candidates=4020
-        accepted|Bik/BinkFourCc=1688|BikXen/BinkFourCc=1062|Pmf/PsmfExactSizeIdentity=334|Pss/MpegProgramStreamPackHeader=174|Sfd/MpegProgramStreamPackHeader=63|Smo/Thps4PcSmoProfile=47|Str/StrCompleteFrameProbe=331|Tgr/BinkFourCc=27|Vid1/Vid1Parser=270|total=3996
+        scope|candidates=4063
+        accepted|Bik/BinkFourCc=1731|BikXen/BinkFourCc=1062|Pmf/PsmfExactSizeIdentity=334|Pss/MpegProgramStreamPackHeader=174|Sfd/MpegProgramStreamPackHeader=63|Smo/Thps4PcSmoProfile=47|Str/StrCompleteFrameProbe=331|Tgr/BinkFourCc=27|Vid1/Vid1Parser=270|total=4039
         rejected|Bik/InvalidBinkFourCc=1|Str/DreamcastAfsArchive=1|Str/NonVideoOrUnrecognizedStr=3|total=5
         excluded|Ppv/ForeignDemoDiscWtcPpv=14|Vlc/ForeignDemoDiscVlc=5|total=19
         build|Apocalypse (1998-10-13, PSX - Final)|A:Str=33
@@ -66,7 +67,7 @@ public sealed class VideoCorpusRecognitionTests(TestPaths paths, ITestOutputHelp
         build|Tony Hawk's Project 8 (2006-10-15, PSP - Final)|A:Pmf=155
         build|Tony Hawk's Project 8 (2006-10-6, PS3 - Final)|A:BikXen=169
         build|Tony Hawk's Project 8 (2006-11-7, X360 - Final)|A:BikXen=169
-        build|Tony Hawk's Project 8 (2006-9-22, PS2 - Final)|A:Bik=183
+        build|Tony Hawk's Project 8 (2006-9-22, PS2 - Final)|A:Bik=226
         build|Tony Hawk's Project 8 (2007-2-17, PSP - Rev1)|A:Pmf=155
         build|Tony Hawk's Proving Ground (2007-10-16, Wii - Final)|A:Bik=120,Vid1=1
         build|Tony Hawk's Proving Ground (2007-8-30, X360 - Final)|A:BikXen=344

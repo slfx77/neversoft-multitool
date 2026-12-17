@@ -105,7 +105,13 @@ public sealed class Thps4PcDatNameTests(TestPaths paths)
         Assert.Equal(
             new Dictionary<string, int>
             {
-                ["ska"] = 96, ["ska|skin"] = 3, ["ska|skin|scn"] = 6, ["img"] = 71, ["mdl"] = 3, ["tex"] = 3, ["col"] = 3,
+                ["ska"] = 96,
+                ["ska|skin"] = 3,
+                ["ska|skin|scn"] = 6,
+                ["img"] = 71,
+                ["mdl"] = 3,
+                ["tex"] = 3,
+                ["col"] = 3,
             },
             counts);
     }

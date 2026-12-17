@@ -32,6 +32,8 @@ public sealed class Ps2SmallSceneTreeTests(TestPaths paths)
     [InlineData(ProvingGround, "testlevel_sky.pak.ps2", 0.0254f)]
     [InlineData(ProvingGround, "a_harbor_sky.pak.ps2", 0.0254f)]
     [InlineData(Wasteland, "cap_shell1_sky.pak.ps2", 1f)]
+    // Wasteland's default dome made 8.6 times larger: 663,614 inches across at its widest.
+    [InlineData(Project8, "default_sky.pak.ps2", 1f)]
     public void MeshesFillTheirBoxes(string build, string name, float inch)
     {
         var path = paths.FindSampleFile(build, name);
@@ -49,7 +51,7 @@ public sealed class Ps2SmallSceneTreeTests(TestPaths paths)
 
     [CorpusTheory]
     [InlineData(Wasteland, 1295, 1295)]
-    [InlineData(Project8, 560, 560)]
+    [InlineData(Project8, 685, 685)]
     [InlineData(ProvingGround, 180, 180)]
     public void SmallScenesReadWholeFromTheirTrees(string build, int scenes, int whole)
     {
@@ -57,11 +59,14 @@ public sealed class Ps2SmallSceneTreeTests(TestPaths paths)
         var root = Path.Combine(paths.SampleBuildsDir!, paths.ResolveBuildName(build));
         Assert.SkipWhen(!Directory.Exists(root), "The game is not available");
 
-        var trees = Directory.EnumerateFiles(root, "*.pak.ps2", SearchOption.AllDirectories).SelectMany(Scenes)
+        var trees = Directory.EnumerateFiles(root, "*.pak.ps2", SearchOption.AllDirectories)
+            .SelectMany(path => Scenes(path).Select(entry => (Path: path, entry.Data, entry.Scene)))
             .Where(entry => !Ps2LevelMdlParser.IsLevelMdl(entry.Scene.MdlPreamble))
-            .Select(entry => Ps2LevelMdlParser.TryParseTree(entry.Data, entry.Scene.MdlPreamble, null)).ToArray();
+            .Select(entry => (entry.Path, Tree: Ps2LevelMdlParser.TryParseTree(entry.Data, entry.Scene.MdlPreamble, null))).ToArray();
+        var broken = trees.Where(static entry => entry.Tree is null).Select(entry => Path.GetRelativePath(root, entry.Path)).ToArray();
 
-        Assert.Equal((scenes, whole), (trees.Length, trees.Count(tree => tree is not null)));
+        Assert.Equal(scenes, trees.Length);
+        Assert.True(scenes - whole == broken.Length, "Not whole: " + string.Join(", ", broken));
     }
 
     private static IEnumerable<(byte[] Data, Ps2GeomScene Scene)> Scenes(string path)
