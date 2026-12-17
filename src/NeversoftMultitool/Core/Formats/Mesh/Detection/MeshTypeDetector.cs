@@ -151,7 +151,21 @@ public static class MeshTypeDetector
             }
         }
 
-        return best;
+        return best ?? MatchCutThps4PcSuffix(fileName);
+    }
+
+    /// <summary>The whole suffix of a THPS4 PC model, skin, level scene or collision whose name the game cut, such as <c>xmdl.da</c>.</summary>
+    private static string? MatchCutThps4PcSuffix(string fileName)
+    {
+        foreach (var suffix in Thps4PcDatSceneSuffixes)
+        {
+            if (Thps4PcDatName.NamesOnly(fileName, suffix[..^".dat".Length]))
+            {
+                return suffix;
+            }
+        }
+
+        return IsThps4PcDatCollisionFileName(fileName) ? Thps4PcDatCollisionSuffix : null;
     }
 
     /// <summary>
@@ -159,17 +173,7 @@ public static class MeshTypeDetector
     ///     <c>col.dat</c> has no asset stem, while <c>name.col.dat</c> belongs to
     ///     a different compound-extension namespace and must not be captured.
     /// </summary>
-    public static bool IsThps4PcDatCollisionFileName(string fileName)
-    {
-        var name = Path.GetFileName(fileName);
-        if (name.Length <= Thps4PcDatCollisionSuffix.Length
-            || !name.EndsWith(Thps4PcDatCollisionSuffix, StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        return name[name.Length - Thps4PcDatCollisionSuffix.Length - 1] != '.';
-    }
+    public static bool IsThps4PcDatCollisionFileName(string fileName) => Thps4PcDatName.NamesOnly(fileName, "col");
 
     /// <summary>
     ///     Cheap name-only gate for directory walks and archive entry walks: could
@@ -488,7 +492,15 @@ public static class MeshTypeDetector
         // Original archive member names can use Windows separators on any host.
         var name = Path.GetFileName(fileName.Replace("::", "/", StringComparison.Ordinal).Replace('\\', '/'));
         var suffix = MatchSuffix(name);
-        return suffix == null ? Path.GetFileNameWithoutExtension(name) : name[..^suffix.Length];
+        if (suffix == null)
+        {
+            return Path.GetFileNameWithoutExtension(name);
+        }
+
+        // A THPS4 PC name the game cut ends in only part of its suffix.
+        return name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
+            ? name[..^suffix.Length]
+            : Thps4PcDatName.StemOf(name, suffix[..^".dat".Length]) ?? Path.GetFileNameWithoutExtension(name);
     }
 
     /// <summary>

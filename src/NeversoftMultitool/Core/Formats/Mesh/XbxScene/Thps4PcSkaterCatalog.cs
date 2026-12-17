@@ -165,8 +165,8 @@ internal sealed class Thps4PcSkaterCatalog
             return null;
         }
 
-        var parts = outfit.Parts.Select(part => new Part(part.Slot, requireFile(part.Stem + "skin.dat"),
-            requireFile(part.Stem + "tex.dat"), requireFile(part.Stem + "cas.dat"))).ToArray();
+        var parts = outfit.Parts.Select(part => new Part(part.Slot, requireFile(Thps4PcDatName.SpellPath(part.Stem, "skin")),
+            requireFile(Thps4PcDatName.SpellPath(part.Stem, "tex")), requireFile(Thps4PcDatName.SpellPath(part.Stem, "cas")))).ToArray();
         var cas = Thps4PcCasOutfit.Read(parts.Select(part => part.CasPath), token);
         var partsBySlot = new Dictionary<string, Part>(Names);
         foreach (var part in parts)

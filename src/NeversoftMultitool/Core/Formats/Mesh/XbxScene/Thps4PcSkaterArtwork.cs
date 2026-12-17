@@ -71,7 +71,7 @@ internal sealed class Thps4PcSkaterArtwork(Func<string, string> requireFile)
             return null;
         }
 
-        var relative = imageStem.Replace('\\', '/') + "img.dat";
+        var relative = Thps4PcDatName.SpellPath(imageStem.Replace('\\', '/'), "img");
         var path = requireFile(relative);
         if (!_checkedImages.Contains(path))
         {

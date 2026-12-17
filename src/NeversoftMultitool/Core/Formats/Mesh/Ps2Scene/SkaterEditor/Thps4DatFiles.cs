@@ -12,21 +12,12 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.SkaterEditor;
 /// <summary>The files that people are made of in THPS4 on Windows.</summary>
 internal sealed class Thps4DatFiles : ThugXboxFiles
 {
-    private const int LongestName = 30;
-
     // The kind is a part of the name: x.skin is xskin.dat. A name that is too long was cut first, when it was still x.skin.dat.
     /// <inheritdoc />
     internal override string NameOf(string file)
     {
-        var folder = file.AsSpan().LastIndexOfAny('/', '\\') + 1;
-        var kind = file.Length - Path.GetExtension(file).Length;
-        var name = file + ".dat";
-        if (name.Length - folder > LongestName)
-        {
-            name = name[..(folder + LongestName)].TrimEnd('.');
-        }
-
-        return name.Length > file.Length ? name.Remove(kind, 1) : name;
+        var extension = Path.GetExtension(file);
+        return Thps4PcDatName.SpellPath(file[..^extension.Length], extension.TrimStart('.'));
     }
 
     /// <inheritdoc />

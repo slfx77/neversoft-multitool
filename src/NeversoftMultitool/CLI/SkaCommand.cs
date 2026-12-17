@@ -626,7 +626,7 @@ public static class SkaCommand
         string stem;
         if (Thps4PcDatAnimationFile.IsCandidateFileName(fileName))
         {
-            stem = fileName[..^Thps4PcDatAnimationFile.Suffix.Length];
+            stem = Thps4PcDatName.StemOf(fileName, "ska")!;
         }
         else
         {

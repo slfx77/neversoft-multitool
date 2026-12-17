@@ -30,21 +30,19 @@ public static class Thps4PcDatSceneFile
     private const uint SectorHasBillboard = 0x00800000;
 
     /// <summary>
-    ///     True only for the three delimiter-free THPS4 PC spellings. A bare
-    ///     asset-kind name has no stem, and a dotted compound name belongs to a
-    ///     different format namespace.
+    ///     True only for the three delimiter-free THPS4 PC spellings, whole or cut to 30 characters.
+    ///     A bare asset-kind name has no stem, a dotted compound name belongs to a different format
+    ///     namespace, and a cut that could be another kind (<c>x.s</c>, <c>x.sk</c>) is left out.
     /// </summary>
     public static bool IsCandidateFileName(string fileName)
     {
-        var name = Path.GetFileName(fileName);
-        return IsSkinFileName(name)
-               || IsDelimiterFreeSuffix(name, ModelSuffix)
-               || IsDelimiterFreeSuffix(name, SceneSuffix);
+        return Thps4PcDatName.NamesOnly(fileName, "skin")
+               || Thps4PcDatName.NamesOnly(fileName, "mdl")
+               || Thps4PcDatName.NamesOnly(fileName, "scn");
     }
 
     /// <summary>Matches the delimiter-free skin name used by the Windows port.</summary>
-    public static bool IsSkinFileName(string fileName) =>
-        IsDelimiterFreeSuffix(Path.GetFileName(fileName), SkinSuffix);
+    public static bool IsSkinFileName(string fileName) => Thps4PcDatName.NamesOnly(fileName, "skin");
 
     public static XbxScene Parse(string filePath)
     {
@@ -444,12 +442,5 @@ public static class Thps4PcDatSceneFile
         }
 
         return links;
-    }
-
-    private static bool IsDelimiterFreeSuffix(string name, string suffix)
-    {
-        return name.Length > suffix.Length
-               && name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
-               && name[name.Length - suffix.Length - 1] != '.';
     }
 }

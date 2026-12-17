@@ -1022,7 +1022,7 @@ internal static class MeshCompanionResolver
         string? explicitTexturePath = null)
     {
         var isThps4PcDat = Thps4PcDatSceneFile.IsCandidateFileName(source.EntryName);
-        string[] extensions = isThps4PcDat ? [Thps4PcDatTextureFile.Suffix] : XbxTexExtensions;
+        string[] extensions = isThps4PcDat ? [Thps4PcDatName.EndingFor(stem, "tex")] : XbxTexExtensions;
         var texBytes = ReadTextureCompanion(source, stem, extensions, XbxTexSubdirs, explicitTexturePath);
         if (texBytes == null)
         {

@@ -24,13 +24,7 @@ public static class Thps4PcDatImageFile
     ///     <c>blackimg.dat</c>. A conventional <c>black.img.dat</c> is a
     ///     different filename family and is deliberately excluded.
     /// </summary>
-    public static bool IsCandidateFileName(string fileName)
-    {
-        var name = Path.GetFileName(fileName);
-        return name.Length > Suffix.Length
-               && name.EndsWith(Suffix, StringComparison.OrdinalIgnoreCase)
-               && !name.EndsWith(".img.dat", StringComparison.OrdinalIgnoreCase);
-    }
+    public static bool IsCandidateFileName(string fileName) => Thps4PcDatName.NamesOnly(fileName, "img");
 
     /// <summary>
     ///     Parses one image and requires its palette and pixel surface to end

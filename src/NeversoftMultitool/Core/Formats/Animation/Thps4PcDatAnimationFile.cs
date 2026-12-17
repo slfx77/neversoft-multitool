@@ -26,16 +26,11 @@ public static class Thps4PcDatAnimationFile
     };
 
     /// <summary>
-    ///     Matches only the delimiter-free PC spelling. Conventional
-    ///     <c>name.ska.dat</c> files are deliberately outside this family.
+    ///     Matches only the delimiter-free PC spelling, whole or cut to 30 characters. Conventional
+    ///     <c>name.ska.dat</c> files are deliberately outside this family. A cut such as <c>x.s</c>
+    ///     could also be a skin, so the content decides those.
     /// </summary>
-    public static bool IsCandidateFileName(string fileName)
-    {
-        var name = Path.GetFileName(fileName);
-        return name.Length > Suffix.Length
-               && name.EndsWith(Suffix, StringComparison.OrdinalIgnoreCase)
-               && !name.EndsWith(".ska.dat", StringComparison.OrdinalIgnoreCase);
-    }
+    public static bool IsCandidateFileName(string fileName) => Thps4PcDatName.Names(fileName, "ska");
 
     internal static SkaProbeResult? TryProbeExact(ReadOnlySpan<byte> data)
     {

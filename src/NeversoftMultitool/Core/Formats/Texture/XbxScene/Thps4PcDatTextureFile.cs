@@ -17,13 +17,7 @@ public static class Thps4PcDatTextureFile
     ///     The delimiter-free THPS4 PC spelling. Deliberately excludes
     ///     <c>name.tex.dat</c>, which is the unrelated next-gen FACECAA7 family.
     /// </summary>
-    public static bool IsCandidateFileName(string fileName)
-    {
-        var name = Path.GetFileName(fileName);
-        return name.Length > Suffix.Length
-               && name.EndsWith(Suffix, StringComparison.OrdinalIgnoreCase)
-               && !name.EndsWith(".tex.dat", StringComparison.OrdinalIgnoreCase);
-    }
+    public static bool IsCandidateFileName(string fileName) => Thps4PcDatName.NamesOnly(fileName, "tex");
 
     /// <summary>
     ///     Parses only a structurally complete dictionary whose last mip ends at
