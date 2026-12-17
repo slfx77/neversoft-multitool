@@ -242,6 +242,10 @@
     // Session-lived user preference like the surface-animation flags:
     // unloadCurrent deliberately does not reset it.
     let wireframeEnabled = false;
+    // The original hardware's limits, both off until the user turns one on.
+    // OriginalHardwareLook.Default in Core holds the starting value; a test
+    // pins these two to it. Session-lived like the flags above.
+    let originalHardware = { warpedTextures: false, reducedColors: false };
     let psxGpuMaterials = [];
     let psxParkOrdering = null;
     let skyLockObjects = [];
@@ -1031,7 +1035,8 @@
           material.map.needsUpdate = true;
         }
         // The PC and Dreamcast ports also carry PSX packets. Only the
-        // verified PlayStation park scene requests affine texture sampling.
+        // verified PlayStation park scene can draw its textures warped, as
+        // the console does; psxWarpedTextures says whether it does.
         if (affineTextures && state.hasTexturedPacket) {
           material.defines = { ...material.defines, PSX_AFFINE_UV: 1 };
         }
@@ -1041,6 +1046,8 @@
           previousOnBeforeCompile.call(this, shader, webglRenderer);
           renderer.getDrawingBufferSize(psxDrawingBufferSize);
           shader.uniforms.psxViewportHeight = { value: psxDrawingBufferSize.y };
+          shader.uniforms.psxWarpedTextures = { value: originalHardware.warpedTextures ? 1 : 0 };
+          shader.uniforms.psxReducedColors = { value: originalHardware.reducedColors ? 1 : 0 };
 
           // Multiplying each packet attribute by clip W before interpolation,
           // then dividing by interpolated W, gives screen-linear color and UVs.
@@ -1071,6 +1078,8 @@ vPsxMapUvTimesW = vMapUv * gl_Position.w;
               '#include <color_pars_fragment>',
               `#include <color_pars_fragment>
 uniform float psxViewportHeight;
+uniform float psxWarpedTextures;
+uniform float psxReducedColors;
 varying vec4 vPsxPacketColorTimesW;
 varying vec3 vPsxFlagsTimesW;
 varying float vPsxClipW;
@@ -1135,13 +1144,19 @@ float psxDitherValue() {
 
 vec3 psxQuantize5(vec3 display8, float ditherValue) {
   return clamp(floor((display8 + vec3(ditherValue)) / 8.0), 0.0, 31.0) / 31.0;
+}
+
+// The same display value without the 15-bit frame buffer: d / 248 is the
+// 5-bit value d / 8 / 31 before it is cut, so nothing is dithered.
+vec3 psxFullColor(vec3 display8) {
+  return clamp(display8 / 248.0, 0.0, 1.0);
 }`)
             .replace(
               '#include <map_fragment>',
               `float psxSafeClipW = max(vPsxClipW, 0.000001);
 vec3 psxFlags = vPsxFlagsTimesW / psxSafeClipW;
 #if defined( USE_MAP ) && defined( PSX_AFFINE_UV )
-vec2 psxDiffuseUv = psxFlags.z >= 0.5 && psxFlags.x >= 0.5
+vec2 psxDiffuseUv = psxWarpedTextures >= 0.5 && psxFlags.z >= 0.5 && psxFlags.x >= 0.5
   ? vPsxMapUvTimesW / psxSafeClipW
   : vMapUv;
 ${THREE.ShaderChunk.map_fragment.replace(/\bvMapUv\b/g, 'psxDiffuseUv')}
@@ -1159,6 +1174,8 @@ if (psxFlags.z < 0.5) {
   #endif
 } else {
   vec3 packet8 = floor(clamp(psxPacketColor.rgb, 0.0, 1.0) * 255.0 + 0.0001);
+  vec3 packetFull = clamp(psxPacketColor.rgb, 0.0, 1.0) * 255.0;
+  bool psxReduced = psxReducedColors >= 0.5;
   float ditherValue = psxDitherValue();
   if (psxFlags.x >= 0.5) {
     // Authored textured faces remain texture-modulated even when their image
@@ -1171,19 +1188,23 @@ if (psxFlags.z < 0.5) {
     // Retail PS1 GPU v2: (5-bit texel * 8-bit packet colour) >> 4,
     // followed by the 4x4 dither and conversion back to 5-bit display RGB.
     vec3 modulated8 = floor(texel5 * packet8 / 16.0);
-    diffuseColor.rgb = psxSrgbToLinear(psxQuantize5(modulated8, ditherValue));
+    diffuseColor.rgb = psxSrgbToLinear(psxReduced
+      ? psxQuantize5(modulated8, ditherValue)
+      : psxFullColor(texel5 * packetFull / 16.0));
   } else {
     // Flat untextured primitives bypass dithering; authored Gouraud state is
     // explicit instead of being guessed from screen-space derivatives.
     float flatDither = psxFlags.y >= 0.5 ? ditherValue : 0.0;
-    diffuseColor.rgb = psxSrgbToLinear(psxQuantize5(packet8, flatDither));
+    diffuseColor.rgb = psxSrgbToLinear(psxReduced
+      ? psxQuantize5(packet8, flatDither)
+      : psxFullColor(packetFull));
   }
   diffuseColor.a *= clamp(psxPacketColor.a, 0.0, 1.0);
 }`);
 
           material.userData.psxGpuShader = shader;
         };
-        material.customProgramCacheKey = () => 'psx-gpu-color-v3';
+        material.customProgramCacheKey = () => 'psx-gpu-color-v4';
         material.needsUpdate = true;
       }
     }
@@ -1475,6 +1496,20 @@ if (psxFlags.z < 0.5) {
       textureWibblesEnabled = !!enableTextureWibbles;
       if (!colourPulsesEnabled) applyPsxColourPulses(0);
       if (!textureWibblesEnabled) restorePsxTextureWibbles();
+    }
+
+    function setOriginalHardware(warpedTextures, reducedColors) {
+      // Live: the PS1 programs read both as uniforms, so nothing reloads.
+      originalHardware = {
+        warpedTextures: !!warpedTextures,
+        reducedColors: !!reducedColors
+      };
+      for (const material of psxGpuMaterials) {
+        const shader = material.userData.psxGpuShader;
+        if (!shader) continue;
+        shader.uniforms.psxWarpedTextures.value = originalHardware.warpedTextures ? 1 : 0;
+        shader.uniforms.psxReducedColors.value = originalHardware.reducedColors ? 1 : 0;
+      }
     }
 
     function psxWibbleSample(basePhase, phase, amplitude) {
@@ -2588,6 +2623,7 @@ if (psxFlags.z < 0.5) {
     window.setControlMode = setControlMode;
     window.setLightingMode = setLightingMode;
     window.setSurfaceAnimationsEnabled = setSurfaceAnimationsEnabled;
+    window.setOriginalHardware = setOriginalHardware;
     window.setWireframeEnabled = setWireframeEnabled;
     window.cancelModelLoad = cancelModelLoad;
     post({ type: 'ready' });

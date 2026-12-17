@@ -10,6 +10,7 @@ using Vortice.Direct3D;
 using Vortice.Direct3D12;
 using Vortice.DXGI;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Rendering;
 using ModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Rendering;
@@ -40,6 +41,8 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
     private const int BlendRateCount = 4;
     private const int ConstantWordCount = 20;
     private const uint SolidTexelsOnly = 4, MarkedTexelsOnly = 8, QuarterFront = 16, HalfAlpha = 32;
+    // The original hardware's limits, read by the v3/v4 shader (warping by v4 alone) and ignored by v6.
+    private const uint WarpedTexels = 64, ReducedColors = 128;
 
     private static readonly InputElementDescription[] InputElements =
     [
@@ -91,6 +94,8 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
     private bool _initializationAttempted;
     private bool _initialized;
     private bool _stopping;
+    // The surface flags of OriginalHardware, written by the UI thread and read at each draw.
+    private volatile uint _originalHardwareFlags = FlagsOf(OriginalHardwareLook.Default);
 
     /// <summary>Validates the exact immutable admitted scene without acquiring source or graphics ownership.</summary>
     /// <param name="document">The owned snapshot returned by the static v6 adapter.</param>
@@ -153,6 +158,19 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
     ///     drawn or the scene has none. An orthographic view always leaves sprite primitives out.
     /// </summary>
     internal string? SpriteOmission => _sprites?.Omission;
+    /// <summary>
+    ///     Gets or sets the original hardware's limits this route copies. Each draw reads them, so a change shows in the
+    ///     next frame without preparing the scene again.
+    /// </summary>
+    internal OriginalHardwareLook OriginalHardware
+    {
+        get
+        {
+            var flags = _originalHardwareFlags;
+            return new OriginalHardwareLook((flags & WarpedTexels) != 0, (flags & ReducedColors) != 0);
+        }
+        set => _originalHardwareFlags = FlagsOf(value);
+    }
     /// <summary>Gets the pipelines of one vertex stage: colour and inspection variants, then the blend variants.</summary>
     private int FamilySize => VariantCount * 2 + (_blendRates is null ? 0 : BlendRateCount * BlendVariantCount);
     /// <summary>Gets the first pipeline of the family behind the animated primitives' input layout.</summary>
@@ -430,7 +448,8 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
         }
         commands.SetGraphicsRoot32BitConstant(0, checked((uint)context.InstanceIndex + 1), 16);
         commands.SetGraphicsRoot32BitConstant(0, (uint)context.InspectionFaces, 17);
-        var surfaceFlags = (material.Texture is null ? 0u : 1u) | (material.AlphaMode == SceneAlphaMode.Mask ? 2u : 0u);
+        var surfaceFlags = (material.Texture is null ? 0u : 1u) | (material.AlphaMode == SceneAlphaMode.Mask ? 2u : 0u) |
+            _originalHardwareFlags;
         commands.SetGraphicsRoot32BitConstant(0, surfaceFlags, 18);
         commands.SetGraphicsRoot32BitConstant(0, BitConverter.SingleToUInt32Bits(material.AlphaCutoff), 19);
         if (_inspectionFill)
@@ -484,6 +503,10 @@ internal sealed class PsxV6StaticSceneRoute : IDirect3D12NativeSceneDrawRoute
     /// <param name="variant">Winding and sidedness bits of a filled draw.</param>
     /// <returns>The pipeline slot.</returns>
     private static int BlendSlot(int rate, int variant) => VariantCount * 2 + rate * BlendVariantCount + variant;
+
+    /// <summary>Gives the surface flags that ask the shader for the original hardware's limits.</summary>
+    private static uint FlagsOf(OriginalHardwareLook look) =>
+        (look.WarpedTextures ? WarpedTexels : 0u) | (look.ReducedColors ? ReducedColors : 0u);
 
     /// <summary>Rejects callback or release access from a thread other than the initializing graphics owner.</summary>
     private void VerifyThread()

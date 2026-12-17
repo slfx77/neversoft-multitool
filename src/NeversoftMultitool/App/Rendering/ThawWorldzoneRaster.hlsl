@@ -16,6 +16,8 @@ cbuffer WorldzoneViewport : register(b0)
     uint TileColumns;
     uint SkyTriangleCount;
     uint2 TileOrigin;
+    // Zero keeps a 16-bit buffer's full colour and skips its dither (OriginalHardwareLook.ReducedColors).
+    uint ReducedColors;
 };
 
 [numthreads(8, 8, 1)]
@@ -53,6 +55,11 @@ void RasterizeWorldzone(uint3 group : SV_GroupID, uint3 thread : SV_DispatchThre
         // Framebuffer uint4, DIMX uint2, then two shading uint4s.
         uint draw = coverage.DrawIndex * 56u;
         uint4 framebuffer = WorldzoneDraws.Load4(draw);
+        if (ReducedColors == 0u)
+        {
+            framebuffer.z |= WorldzoneFullColor;
+        }
+
         if (!WorldzoneAcceptsTarget(framebuffer, coverage.Depth, rgba, depth))
         {
             continue;

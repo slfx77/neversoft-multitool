@@ -100,9 +100,13 @@ internal sealed class ThawWorldzoneNativePipelines : IDisposable
     }
 
     /// <summary>Records source-ordered rasterization and presents the completed framebuffer.</summary>
-    /// <remarks>The caller retains the bound buffers and these pipelines until their GPU use has retired.</remarks>
+    /// <remarks>
+    ///     The caller retains the bound buffers and these pipelines until their GPU use has retired. With
+    ///     <c>reducedColors</c> a 16-bit buffer is cut to five bits per channel after the GS dither, as the console draws
+    ///     it; without, it keeps eight bits and is not dithered.
+    /// </remarks>
     internal void Record(in Direct3D12FrameContext context, ThawWorldzoneGpuFrame frame, ID3D12Resource texture,
-        ID3D12Resource triangles, ID3D12Resource draws, ID3D12Resource tiles, ID3D12Resource pixels)
+        ID3D12Resource triangles, ID3D12Resource draws, ID3D12Resource tiles, ID3D12Resource pixels, bool reducedColors)
     {
         ObjectDisposedException.ThrowIf(_stopping, this);
         if (!_ready)
@@ -139,6 +143,7 @@ internal sealed class ThawWorldzoneNativePipelines : IDisposable
         commands.SetComputeRoot32BitConstant(ConstantsParameter, skyTriangles, 3);
         commands.SetComputeRoot32BitConstant(ConstantsParameter, 0, 4);
         commands.SetComputeRoot32BitConstant(ConstantsParameter, 0, 5);
+        commands.SetComputeRoot32BitConstant(ConstantsParameter, reducedColors ? 1u : 0u, 6);
         commands.SetComputeRootDescriptorTable(BufferTableParameter, rasterTable);
         commands.Dispatch(columns, rows, 1);
         commands.ResourceBarrierTransition(pixels, ResourceStates.UnorderedAccess, ResourceStates.PixelShaderResource);
@@ -171,7 +176,7 @@ internal sealed class ThawWorldzoneNativePipelines : IDisposable
     private static VersionedRootSignatureDescription RasterSignature() => new(
         new RootSignatureDescription1(RootSignatureFlags.None,
         [
-            new RootParameter1(new RootConstants(0, 0, 6), ShaderVisibility.All),
+            new RootParameter1(new RootConstants(0, 0, 7), ShaderVisibility.All),
             new RootParameter1(new RootDescriptorTable1(
                 BufferRange(DescriptorRangeType.ShaderResourceView, RasterSrvCount, 0,
                     DescriptorRangeFlags.DataStaticWhileSetAtExecute),

@@ -16,6 +16,8 @@ static const uint WorldzoneBlendEnabled = 1u << 8u;
 static const uint WorldzoneDepthWriteEnabled = 1u << 9u;
 static const uint WorldzoneForceAlpha = 1u << 10u;
 static const uint WorldzoneDitherEnabled = 1u << 11u;
+// Not a GS register but the viewer's choice: a 16-bit buffer keeps 8-bit channels and is not dithered.
+static const uint WorldzoneFullColor = 1u << 12u;
 
 static const uint WorldzoneFailKeep = 0u;
 static const uint WorldzoneFailFramebufferOnly = 1u;
@@ -28,9 +30,16 @@ bool WorldzoneIsColor16(uint psm)
     return psm == WorldzonePsmct16 || psm == WorldzonePsmct16s;
 }
 
+// The bits a 16-bit buffer keeps: five per colour channel and one of alpha, or all colour bits in full color.
+uint WorldzoneColor16Bits(uint formatFlags)
+{
+    return (formatFlags & WorldzoneFullColor) != 0u ? 0x80FFFFFFu : WorldzoneColor16Mask;
+}
+
 bool WorldzoneUsesDither(uint formatFlags)
 {
-    return (formatFlags & WorldzoneDitherEnabled) != 0u && WorldzoneIsColor16(formatFlags & 0x3Fu);
+    return (formatFlags & (WorldzoneDitherEnabled | WorldzoneFullColor)) == WorldzoneDitherEnabled &&
+        WorldzoneIsColor16(formatFlags & 0x3Fu);
 }
 
 int WorldzoneDitherOffset(uint2 packedDimx, uint2 pixel)
@@ -162,7 +171,8 @@ uint WorldzoneApplySample(uint4 state, uint sourceRgba, uint z, int dither, inou
     }
 
     bool color16 = WorldzoneIsColor16(psm);
-    uint storedBits = color16 ? WorldzoneColor16Mask : 0xFFFFFFFFu;
+    uint color16Bits = WorldzoneColor16Bits(state.z);
+    uint storedBits = color16 ? color16Bits : 0xFFFFFFFFu;
     if (psm == WorldzonePsmct24 || outcome == WorldzoneFailRgbOnly)
     {
         storedBits &= WorldzoneRgbMask;
@@ -184,7 +194,7 @@ uint WorldzoneApplySample(uint4 state, uint sourceRgba, uint z, int dither, inou
         }
         else if (color16)
         {
-            blendDestination &= WorldzoneColor16Mask;
+            blendDestination &= color16Bits;
         }
 
         color = WorldzonePackClampedRgb(WorldzoneBlend(state.w, sourceRgba, blendDestination) + dither, sourceRgba);
@@ -202,7 +212,7 @@ uint WorldzoneApplySample(uint4 state, uint sourceRgba, uint z, int dither, inou
     destinationRgba = (destinationRgba & ~writable) | (color & writable);
     if (color16)
     {
-        destinationRgba &= WorldzoneColor16Mask;
+        destinationRgba &= color16Bits;
     }
 
     writes |= (writable & WorldzoneRgbMask) != 0u ? 1u : 0u;

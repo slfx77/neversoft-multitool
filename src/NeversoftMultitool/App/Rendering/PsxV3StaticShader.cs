@@ -3,8 +3,11 @@
 namespace NeversoftMultitool.Rendering;
 
 /// <summary>Implements the existing compatibility renderer's unlit PS1 packet arithmetic on native targets.</summary>
-/// <remarks>Packet colors interpolate in screen space. PS1 v4 also interpolates texel addresses in screen space.
-/// The historical v3 compatibility profile retains its perspective-correct UVs.
+/// <remarks>Packet colors interpolate in screen space. PS1 v4 can also interpolate texel addresses in screen space,
+/// as the console does, when the surface flags ask for warped textures (64); the historical v3 compatibility profile
+/// retains its perspective-correct UVs. The console's 15-bit frame buffer and its dither apply when the surface flags
+/// ask for reduced colors (128); otherwise the same display value keeps its precision.
+/// <see cref="NeversoftMultitool.Core.Rendering.OriginalHardwareLook" /> names both.
 /// A semi-transparent group is drawn twice: its ordinary texels solid, then its STP texels through the group's
 /// blend state. With PSX_DISPLAY_TARGET the output stays display-encoded so that blending happens on the values
 /// the PS1 frame buffer holds. With PSX_SPRITE_CORNER the vertex stage places each vertex as the PS1 block path
@@ -112,10 +115,9 @@ internal static class PsxV3StaticShader
         #ifdef PSX_INSPECTION_FILL
             float3 PosedPosition : TEXCOORD2;
         #endif
-        #ifdef PSX_AFFINE_UV
-            noperspective float2 TexCoord : TEXCOORD0;
-        #else
             float2 TexCoord : TEXCOORD0;
+        #ifdef PSX_AFFINE_UV
+            noperspective float2 AffineTexCoord : TEXCOORD5;
         #endif
             noperspective float4 PacketColor : COLOR1;
             nointerpolation float3 PrimitiveFlags : TEXCOORD1;
@@ -159,6 +161,9 @@ internal static class PsxV3StaticShader
         #endif
             output.ClipNear = output.Position.z;
             output.TexCoord = input.TexCoord;
+        #ifdef PSX_AFFINE_UV
+            output.AffineTexCoord = input.TexCoord;
+        #endif
             output.PacketColor = input.PacketColor;
             output.PrimitiveFlags = input.PrimitiveFlags;
             return output;
@@ -181,10 +186,20 @@ internal static class PsxV3StaticShader
         {
             return clamp(floor((display8 + dither) / 8.0), 0.0, 31.0) / 31.0;
         }
+        float3 FullColor(float3 display8)
+        {
+            // The same display value before the 15-bit buffer cuts it: d / 248 is the 5-bit value d / 8 / 31.
+            return saturate(display8 / 248.0);
+        }
         float4 SampleSurface(PixelInput input)
         {
+        #ifdef PSX_AFFINE_UV
+            float2 address = (SurfaceFlags & 64u) != 0u ? input.AffineTexCoord : input.TexCoord;
+        #else
+            float2 address = input.TexCoord;
+        #endif
             float4 texel = (SurfaceFlags & 1u) != 0u
-                ? SourceTexture.Sample(SourceSampler, input.TexCoord) : float4(1, 1, 1, 1);
+                ? SourceTexture.Sample(SourceSampler, address) : float4(1, 1, 1, 1);
             if ((SurfaceFlags & 2u) != 0u) clip(texel.a - AlphaCutoff);
             // The decoder writes alpha 254 for a CLUT entry whose STP bit is set and 253 for an ordinary entry.
             // An untextured semi-transparent primitive blends everywhere.
@@ -213,17 +228,20 @@ internal static class PsxV3StaticShader
         #endif
             float4 texel = SampleSurface(input);
             float3 packet8 = floor(saturate(input.PacketColor.rgb) * 255.0 + 0.0001);
+            float3 packetFull = saturate(input.PacketColor.rgb) * 255.0;
+            bool reduced = (SurfaceFlags & 128u) != 0u;
             float dither = DitherValue(input.Position.xy);
             float3 display;
             if (input.PrimitiveFlags.x >= 0.5)
             {
                 float3 texel5 = floor(saturate(texel.rgb) * 31.0 + 0.5);
                 float3 modulated8 = floor(texel5 * packet8 / 16.0);
-                display = Quantize5(modulated8, dither);
+                display = reduced ? Quantize5(modulated8, dither) : FullColor(texel5 * packetFull / 16.0);
             }
             else
             {
-                display = Quantize5(packet8, input.PrimitiveFlags.y >= 0.5 ? dither : 0.0);
+                display = reduced ? Quantize5(packet8, input.PrimitiveFlags.y >= 0.5 ? dither : 0.0)
+                    : FullColor(packetFull);
             }
         #ifdef PSX_INSPECTION_FILL
             // Add fill in proportion to the actual texel or untextured packet color.

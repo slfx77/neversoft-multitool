@@ -30,6 +30,7 @@ internal sealed class ThawWorldzoneNativeRenderer : INativeViewportRenderer
     private double _animationMilliseconds;
     private bool _closed;
     private bool _pipelinesDisposed;
+    private OriginalHardwareLook _originalHardware = OriginalHardwareLook.Default;
 
     internal ThawWorldzoneNativeRenderer(Ps2RasterFrameSource scene, DispatcherQueue dispatcher,
         Func<float, int, int, ViewPose?> advanceCamera, Func<bool> cameraIsMoving, CancellationToken sourceCancellation)
@@ -45,6 +46,23 @@ internal sealed class ThawWorldzoneNativeRenderer : INativeViewportRenderer
     internal Exception? Failure { get; private set; }
     internal ViewPose? LastPresentedView => _presented?.View;
     internal void SuspendAnimation() => _animationTick = null;
+
+    /// <summary>
+    ///     Gets or sets the original hardware's limits this renderer copies: of them, a PS2 zone has reduced colours. A
+    ///     change records the prepared frame again at the next frame the viewport asks for.
+    /// </summary>
+    internal OriginalHardwareLook OriginalHardware
+    {
+        get => _originalHardware;
+        set
+        {
+            if (_originalHardware != value)
+            {
+                _originalHardware = value;
+                _presented = null;
+            }
+        }
+    }
 
     internal void StopPreparation()
     {
@@ -121,7 +139,8 @@ internal sealed class ThawWorldzoneNativeRenderer : INativeViewportRenderer
                 var buffers = work.Owner._buffers!;
                 var upload = buffers.Write(in recording, work.Frame);
                 work.Owner._pipelines.Record(in recording, work.Frame, buffers.Texture,
-                    upload.Triangles, upload.Draws, upload.Tiles, upload.Pixels);
+                    upload.Triangles, upload.Draws, upload.Tiles, upload.Pixels,
+                    work.Owner._originalHardware.ReducedColors);
             }, _token);
         if (presented)
         {
