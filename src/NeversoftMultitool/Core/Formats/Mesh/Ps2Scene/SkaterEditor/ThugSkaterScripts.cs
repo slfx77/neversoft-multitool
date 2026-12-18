@@ -16,10 +16,23 @@ internal sealed class ThugSkaterScripts
     private readonly IReadOnlyList<Thps3ProQb> _files;
     private readonly Dictionary<uint, OrderedDictionary<uint, Thps3ProQb.Value>> _lists = [];
 
-    internal ThugSkaterScripts(IReadOnlyList<Thps3ProQb> files)
+    /// <summary>Reads the lists and rules from the scripts.</summary>
+    /// <param name="files">The files. A name that several define has the meaning of the first one.</param>
+    /// <param name="partLists">
+    ///     The lists of parts, the first of which the scripts must have: by default the skater editor's
+    ///     <c>master_editable_list</c>. American Wasteland dresses the people of a level from <c>ped_editable_list</c> and the
+    ///     level's own list, such as <c>z_ho_editable_list</c>.
+    /// </param>
+    internal ThugSkaterScripts(IReadOnlyList<Thps3ProQb> files, IReadOnlyList<string>? partLists = null)
     {
         _files = files;
-        Slots = [.. Entries("master_editable_list")];
+        partLists ??= ["master_editable_list"];
+        Slots =
+        [
+            .. Entries(partLists[0]),
+            .. partLists.Skip(1).Select(name => Global(QbChecksum.HashLower(name))).OfType<Thps3ProQb.Value>()
+                .SelectMany(static list => list.Elements()).Select(Fields)
+        ];
         Layers = Global(QbChecksum.HashLower("master_uv_list")) is null ? [] : [.. Entries("master_uv_list")];
         Scales = [.. Entries("master_scaling_list").Select(entry => entry.Name("part"))];
     }

@@ -83,8 +83,14 @@ internal static class Ps2WorldzoneGeometryWriter
             // without CreatedAtStart is inactive until a script activates it.
             // TOD groups follow the Day/Night selection. Story sectors follow the original
             // startup state when available, with explicit visibility choices taking precedence.
+            // Both routes offer the story states that only people wait on. People are skinned models of their own, which
+            // only the document draws.
+            var people = document.NativeSource is Ps2WorldzoneNativeSource
+                ? Ps2WorldzonePeds.Read(pakBytes, typedEntries, token)
+                : [];
             var visibility = new Ps2WorldzoneVisibility(document, nodeGates.Values,
-                [.. ownModels.Values, .. sharedModels.Select(static shared => shared.Model)], visibilityOverrides, isNetworkArchive, token);
+                [.. ownModels.Values, .. sharedModels.Select(static shared => shared.Model)], visibilityOverrides, isNetworkArchive, token,
+                people.Select(static person => person.Gates));
 
             // Authored levellight nodes ship as document metadata → GLB scene
             // extras (positions rescaled into export space). Data-only: the
@@ -344,6 +350,12 @@ internal static class Ps2WorldzoneGeometryWriter
                     debugCollector,
                     work.DebugTex0Resolver,
                     GateFor, nativePreparation, work.MdlOffset, ownTextures: work.OwnTextures);
+            }
+
+            if (people.Count > 0 && nativePreparation is null && document.NativeSource is Ps2WorldzoneNativeSource home)
+            {
+                Ps2WorldzonePeople.Append(document, home.Source, pakBytes, typedEntries, people, visibility, visibilityOverrides,
+                    coordinateScale, token);
             }
 
             ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);

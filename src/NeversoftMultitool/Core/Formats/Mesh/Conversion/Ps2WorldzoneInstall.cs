@@ -45,6 +45,9 @@ internal sealed class Ps2WorldzoneInstall
             FindWadEntry(member.Backend, memberPath, token)) ? new Ps2WorldzoneInstall(null, member.Backend) : null;
     }
 
+    /// <summary>Opens the files of the game by their places below DATAP, from its folder or its archive.</summary>
+    internal GameFiles OpenFiles() => _wad is { } wad ? new GameArchive(wad.FileSystem) : new GameFolder(_dataDirectory!);
+
     internal AssetSource? Find(string path, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();

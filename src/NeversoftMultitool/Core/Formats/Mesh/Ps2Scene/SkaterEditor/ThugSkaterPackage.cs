@@ -3,7 +3,6 @@
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
-using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skin;
 using NeversoftMultitool.Core.Formats.Qb;
 using ParsedPs2Scene = NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene.Ps2Scene;
 using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
@@ -77,34 +76,8 @@ internal sealed class ThugSkaterPackage(GameFolder folder) : ThugSkaterSource(fo
     }
 
     /// <inheritdoc />
-    internal override (IReadOnlyList<ParsedPs2Scene> Parts, int Hidden) ReadParts(IReadOnlyList<string> meshes, CancellationToken token)
-    {
-        var files = new List<byte[]>(meshes.Count);
-        uint removed = 0;
-        foreach (var mesh in meshes)
-        {
-            token.ThrowIfCancellationRequested();
-            var file = Require(Stem(mesh) + ".skin.ps2");
-            if (!ThawPs2SkinFile.IsThawPs2Skin(file))
-            {
-                throw new InvalidDataException($"The part '{mesh}' is not a compiled skin.");
-            }
-
-            files.Add(file);
-            removed |= ThawSkinHiding.RemovedBy(file);
-        }
-
-        var parts = new List<ParsedPs2Scene>(meshes.Count);
-        var hidden = 0;
-        foreach (var (file, mesh) in files.Zip(meshes))
-        {
-            token.ThrowIfCancellationRequested();
-            hidden += ThawSkinHiding.Hide(file, removed);
-            parts.Add(ThawPs2SkinFile.Parse(file, Read(TexturePlace(mesh))));
-        }
-
-        return (parts, hidden);
-    }
+    internal override (IReadOnlyList<ParsedPs2Scene> Parts, int Hidden) ReadParts(IReadOnlyList<string> meshes, CancellationToken token) =>
+        ThawCompiledParts.Read(meshes, Read, token);
 
     /// <inheritdoc />
     internal override uint? FindTexture(string name, Func<uint, bool> contains)

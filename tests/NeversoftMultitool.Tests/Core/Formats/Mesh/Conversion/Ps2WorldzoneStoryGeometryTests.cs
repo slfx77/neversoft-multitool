@@ -58,7 +58,9 @@ public sealed class Ps2WorldzoneStoryGeometryTests(TestPaths paths)
         }
 
         var native = new Ps2WorldzoneNativeSource(source).Prepare(WorldzoneTimeOfDay.Day, 1, visibility, false, token);
-        Assert.Equal(scene.VisibilityGroups, native.VisibilityGroups);
+        // The app's zone view draws no people yet, so it offers everything but their two switches.
+        Assert.Equal(scene.VisibilityGroups.Where(static group => group.Id is not (LevelNodes.PeopleId or LevelNodes.ScriptedPeopleId)),
+            native.VisibilityGroups);
         var nativeLeaves = native.Draws.Where(draw => draw.Id.MdlName == "003A11E0" && draw.Id.Space == "world")
             .Select(draw => draw.Id.LeafIndex).ToHashSet();
         Assert.Equal(!changeState, nativeLeaves.Contains(1586));

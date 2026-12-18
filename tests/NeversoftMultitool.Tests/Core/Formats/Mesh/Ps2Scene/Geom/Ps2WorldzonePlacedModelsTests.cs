@@ -115,7 +115,9 @@ public sealed class Ps2WorldzonePlacedModelsTests(TestPaths paths)
         Assert.DoesNotContain(scene.Meshes, static mesh => mesh.Name.StartsWith("flag_", StringComparison.Ordinal));
 
         var native = new Ps2WorldzoneNativeSource(source).Prepare(WorldzoneTimeOfDay.Day, 1, choices, false, token);
-        Assert.Equal(scene.VisibilityGroups, native.VisibilityGroups);
+        // The app's zone view draws no people yet, so it offers everything but their two switches.
+        Assert.Equal(scene.VisibilityGroups.Where(static group => group.Id is not (LevelNodes.PeopleId or LevelNodes.ScriptedPeopleId)),
+            native.VisibilityGroups);
         var draws = native.Draws.Where(static draw => draw.Id.MdlName.StartsWith("letter_", StringComparison.Ordinal)).ToList();
         Assert.Equal(letters.Count, draws.Count);
         Assert.All(draws, static draw => Assert.NotNull(draw.Texture));

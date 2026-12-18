@@ -29,13 +29,17 @@ internal sealed class Ps2WorldzoneVisibility
     /// <param name="choices">What the viewer chose, by the switch.</param>
     /// <param name="isNetworkArchive">Whether this is the zone as network games load it.</param>
     /// <param name="token">Cancels the reading of the story's first state.</param>
+    /// <param name="people">When the zone's people are there.</param>
     internal Ps2WorldzoneVisibility(ModelDocument document, IEnumerable<Ps2WorldzoneNodeGates> sectors,
-        IReadOnlyCollection<PlacedModel> models, IReadOnlyDictionary<string, bool>? choices, bool isNetworkArchive, CancellationToken token)
+        IReadOnlyCollection<PlacedModel> models, IReadOnlyDictionary<string, bool>? choices, bool isNetworkArchive, CancellationToken token,
+        IEnumerable<Ps2WorldzoneNodeGates>? people = null)
     {
         _isNetworkArchive = isNetworkArchive;
         var nodes = models.SelectMany(static model => model.Nodes.Select(node => (model.Model, node.Gates)))
             .Where(node => !isNetworkArchive || !node.Gates.AbsentInNetGames).ToList();
-        AddStoryStates(document, [.. sectors, .. nodes.Select(static node => node.Gates)], choices, token);
+        AddStoryStates(document,
+            [.. sectors, .. nodes.Select(static node => node.Gates), .. (people ?? []).Where(gates => !isNetworkArchive || !gates.AbsentInNetGames)],
+            choices, token);
         foreach (var group in nodes.Where(static node => IsScripted(node.Gates)).GroupBy(static node => ScriptedId(node.Model))
                      .OrderBy(static group => group.Key, StringComparer.Ordinal))
         {
@@ -82,7 +86,14 @@ internal sealed class Ps2WorldzoneVisibility
             .Select(static node => (node.Position, node.Rotation))];
     }
 
-    private static bool IsScripted(Ps2WorldzoneNodeGates gates) =>
+    /// <summary>Whether someone is there: their story state is on, and only a script creates them when that is shown too.</summary>
+    /// <param name="gates">When they are there.</param>
+    /// <param name="showsScripted">Whether those that only a script creates are shown.</param>
+    internal bool IsThere(Ps2WorldzoneNodeGates gates, bool showsScripted) =>
+        ExcludeReason(gates) is null && (showsScripted || !IsScripted(gates));
+
+    /// <summary>Whether only a script creates what a node has: it is not there from the start and waits for no story state.</summary>
+    internal static bool IsScripted(Ps2WorldzoneNodeGates gates) =>
         gates is { CreatedAtStart: false, CreatedFromVariable: 0, CreatedFromTod: 0 };
 
     private static string ScriptedId(string model) =>

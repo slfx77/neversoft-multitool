@@ -27,6 +27,11 @@ internal sealed class LevelPeople
         _scale = Matrix4x4.CreateScale(scale);
     }
 
+    /// <summary>Starts putting people into a level.</summary>
+    /// <param name="document">The level.</param>
+    /// <param name="scale">How much larger the document is than the game.</param>
+    internal static LevelPeople Into(ModelDocument document, float scale) => new(document, scale);
+
     /// <summary>Adds the people to a level, with a switch for all of them and one for those that are not there from the start.</summary>
     /// <param name="document">The level.</param>
     /// <param name="nodes">The level's nodes.</param>
@@ -87,9 +92,8 @@ internal sealed class LevelPeople
             if (town.Meet(person) is { } figure)
             {
                 // Animals of one kind share a model, so it has the name of the kind.
-                var mesh = AddMesh(town, figure, Prefix + (Path.GetFileNameWithoutExtension(person.Skin) ?? person.Name), token);
-                ModelDocumentGeometryAdapter.AddMeshNode(_document, Prefix + person.Name, mesh,
-                    Matrix4x4.CreateScale(figure.Size) * person.Place * _scale);
+                Add(figure, name => town.Build(figure, name, token), Path.GetFileNameWithoutExtension(person.Skin) ?? person.Name,
+                    person.Name, person.Place);
             }
         }
         catch (Exception failure) when (Thps4Ps2LevelSources.IsInputFailure(failure))
@@ -98,7 +102,19 @@ internal sealed class LevelPeople
         }
     }
 
-    private int AddMesh(Town town, Town.Figure figure, string name, CancellationToken token)
+    /// <summary>Puts someone in the level. Those who look and do the same share one model.</summary>
+    /// <param name="figure">What they look like and do.</param>
+    /// <param name="build">Builds their model, without a skeleton, under a name.</param>
+    /// <param name="kind">The name of the model when it is built.</param>
+    /// <param name="name">Their own name.</param>
+    /// <param name="place">Where they stand and how they are turned, in the game's units.</param>
+    internal void Add(Town.Figure figure, Func<string, ModelDocument> build, string kind, string name, Matrix4x4 place)
+    {
+        var mesh = AddMesh(figure, build, Prefix + kind);
+        ModelDocumentGeometryAdapter.AddMeshNode(_document, Prefix + name, mesh, Matrix4x4.CreateScale(figure.Size) * place * _scale);
+    }
+
+    private int AddMesh(Town.Figure figure, Func<string, ModelDocument> build, string name)
     {
         var key = (figure.Look, figure.Clip, figure.Moment);
         if (_meshes.TryGetValue(key, out var known))
@@ -106,7 +122,7 @@ internal sealed class LevelPeople
             return known;
         }
 
-        var model = town.Build(figure, name, token);
+        var model = build(name);
         var materials = model.Materials.ConvertAll(material => AddMaterial(model, material));
         var mesh = new ModelMesh { Name = name };
         mesh.Primitives.AddRange(model.Meshes.SelectMany(static part => part.Primitives)

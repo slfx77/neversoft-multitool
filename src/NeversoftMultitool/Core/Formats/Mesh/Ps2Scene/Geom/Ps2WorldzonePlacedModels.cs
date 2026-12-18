@@ -221,7 +221,8 @@ internal static class Ps2WorldzonePlacedModels
     private static Matrix4x4 Turn(Vector3 angles) =>
         Matrix4x4.CreateRotationX(angles.X) * Matrix4x4.CreateRotationZ(angles.Z) * Matrix4x4.CreateRotationY(angles.Y);
 
-    private static IReadOnlyDictionary<uint, IValue>? ReadGlobals(byte[] package, ArchiveEntry entry)
+    /// <summary>Reads the names and values of a script in a zone's package, or returns null when it cannot be read.</summary>
+    internal static IReadOnlyDictionary<uint, IValue>? ReadGlobals(byte[] package, ArchiveEntry entry)
     {
         try
         {
