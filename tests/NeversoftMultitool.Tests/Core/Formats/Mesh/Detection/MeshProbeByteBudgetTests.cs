@@ -142,6 +142,43 @@ public class MeshProbeByteBudgetTests(TestPaths paths)
         }
     }
 
+    /// <summary>A THAW PC zone's level model states a material list longer than the probe, and is read whole.</summary>
+    [Theory]
+    [InlineData("level.mdl.wpc")]
+    [InlineData("level.mdl")]
+    public void ThawPcScene_WhoseMaterialListPassesTheProbeBudget_IsReadCompletely(string fileName)
+    {
+        var budget = MeshTypeDetector.GetProbeByteBudget(fileName);
+        var materials = checked(budget + 1024);
+        var data = new byte[checked(0x20 + materials + 16)];
+        for (var offset = 4; offset < 0x20; offset += 4)
+        {
+            BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset), 0xFAAABACA);
+        }
+
+        data[0x20] = 2;
+        data[0x21] = 16;
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(0x22), 1);
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(0x24), materials);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(0x20 + materials), 0xBABEFACE);
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(0x20 + materials + 10), 0xAC);
+        var path = Path.Combine(Path.GetTempPath(), $"nmt-thaw-pc-{Guid.NewGuid():N}-{fileName}");
+        try
+        {
+            File.WriteAllBytes(path, data);
+
+            Assert.False(MeshTypeDetector.DetectFromBytes(fileName, data[..budget], data.Length).IsSupported);
+            var route = MeshTypeDetector.Detect(path);
+            Assert.True(route.IsSupported, route.UnsupportedReason);
+            Assert.Equal(MeshFileKind.XbxScene, route.Kind);
+            Assert.Equal("THAW Scene", route.DisplayFormat);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     /// <summary>
     ///     The actual promise: budgeted detection must agree with whole-file
     ///     detection. This is the check the docstring claimed existed.

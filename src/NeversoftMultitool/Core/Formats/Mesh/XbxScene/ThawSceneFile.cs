@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Numerics;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
@@ -11,6 +12,9 @@ namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 public static class ThawSceneFile
 {
     private const uint BabefaceMagic = 0xBABEFACE;
+
+    // The PC exporter fills the header's reserved words with this.
+    private const uint ReservedFiller = 0xFAAABACA;
     internal const int MaxPasses = 4;
     private const int SMeshHeaderSize = 224;
 
@@ -27,6 +31,23 @@ public static class ThawSceneFile
     ///     Detect THAW scene format: not THUG2 (version 1,1,1), pre_material_header_size=16 at 0x21.
     ///     PAK-extracted PC worldzone MDLs may prepend a small CGeom header before the normal scene payload.
     /// </summary>
+    /// <summary>
+    ///     Whether the start of a file opens a PC scene whose material list, as its header states, ends past that start.
+    ///     A zone's level model has about 1,400 materials, and its list can run past 400 KB.
+    /// </summary>
+    /// <param name="start">The start of the file.</param>
+    /// <param name="fileLength">The length of the whole file.</param>
+    internal static bool StatesMoreThan(ReadOnlySpan<byte> start, long fileLength)
+    {
+        if (start.Length < 0x30 || BinaryPrimitives.ReadUInt32BigEndian(start[4..]) != ReservedFiller || start[0x21] != 16)
+        {
+            return false;
+        }
+
+        var end = 0x20L + BinaryPrimitives.ReadInt32LittleEndian(start[0x24..]) + 16;
+        return end > start.Length && end <= fileLength;
+    }
+
     public static bool IsThawScene(byte[] data)
     {
         if (XbxSceneFile.IsXbxScene(data))

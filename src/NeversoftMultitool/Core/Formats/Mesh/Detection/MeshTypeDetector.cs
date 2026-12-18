@@ -430,11 +430,12 @@ public static class MeshTypeDetector
             // whether the later records are the supported THAW layout requires
             // the complete payload. Re-read only that positively identified
             // family so large bare NGC scenes are not rejected merely because
-            // TryParse saw the 64/256 KiB prefix.
+            // TryParse saw the 64/256 KiB prefix. A THAW PC zone's level model
+            // likewise states a material list longer than the prefix.
+            var isBare = route.Suffix is ".skin" or ".mdl";
             if (length > buffer.Length
-                && route.Suffix is ".skin" or ".mdl"
-                && (NgcSceneFile.IsNgcScene(buffer)
-                    || PspGeMeshFile.ContainsMagic(buffer)))
+                && ((isBare && (NgcSceneFile.IsNgcScene(buffer) || PspGeMeshFile.ContainsMagic(buffer)))
+                    || ((isBare || route.Kind == MeshFileKind.XbxScene) && ThawSceneFile.StatesMoreThan(buffer, length))))
             {
                 buffer = File.ReadAllBytes(filePath);
             }
