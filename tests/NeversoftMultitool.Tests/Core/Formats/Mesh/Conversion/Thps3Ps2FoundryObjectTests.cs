@@ -46,8 +46,10 @@ public sealed class Thps3Ps2FoundryObjectTests(TestPaths paths)
             return;
         }
 
-        Assert.Equal(38_474, park.TriangleCount);
-        Assert.Equal(7, park.Meshes.Count);
+        // Twelve workers and guards of five kinds stand there too, one model for each kind; the secret tape is there only in a
+        // career.
+        Assert.Equal(40_980, park.TriangleCount);
+        Assert.Equal(12, park.Meshes.Count);
         Assert.Equal(["CoolingVat_Crate_01", "Barrel_01", "Barrel_02", "Barrel_03", "Barrel_04", "Barrel_06"],
             retained.Select(prop => prop.Name));
         CheckBlenderWorldMaterials(park, TestContext.Current.CancellationToken);

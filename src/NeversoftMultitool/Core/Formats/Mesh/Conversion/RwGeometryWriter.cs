@@ -45,6 +45,18 @@ internal static class RwGeometryWriter
         AppendRigidGeometry(document, prop.Clump, materials, prop.Placement, prop.Name);
     }
 
+    /// <summary>Adds a clump that does not bend in its own frame, for a caller that places it. All that it adds begins with the prefix.</summary>
+    /// <param name="document">The document.</param>
+    /// <param name="clump">The clump.</param>
+    /// <param name="textureProvider">The clump's textures.</param>
+    /// <param name="prefix">How the names begin.</param>
+    internal static void AppendRigidModel(ModelDocument document, RwDffClump clump, MeshNamedTextureResolver? textureProvider,
+        string prefix)
+    {
+        var materials = AddDffMaterials(document, clump, textureProvider, textureNamePrefix: prefix);
+        AppendRigidGeometry(document, clump, materials, Matrix4x4.Identity, namePrefix: prefix);
+    }
+
     private static Dictionary<(int Geometry, int Material), int> AddDffMaterials(ModelDocument document,
         RwDffClump clump, MeshNamedTextureResolver? textureProvider,
         IReadOnlyList<RwGeometryTextures>? geometryTextures = null, string? textureNamePrefix = null)
@@ -65,7 +77,8 @@ internal static class RwGeometryWriter
     }
 
     private static void AppendRigidGeometry(ModelDocument document, RwDffClump clump,
-        Dictionary<(int Geometry, int Material), int> materialMap, Matrix4x4 placement, string? propName = null)
+        Dictionary<(int Geometry, int Material), int> materialMap, Matrix4x4 placement, string? propName = null,
+        string? namePrefix = null)
     {
         var frameWorld = BuildRwFrameWorldTransforms(clump.Frames);
         foreach (var atomic in clump.Atomics)
@@ -81,7 +94,7 @@ internal static class RwGeometryWriter
                 continue;
             }
 
-            var mesh = new ModelMesh { Name = propName ?? $"geom_{atomic.GeometryIndex}" };
+            var mesh = new ModelMesh { Name = propName ?? $"{namePrefix}geom_{atomic.GeometryIndex}" };
             foreach (var group in geometry.Triangles.GroupBy(static tri => tri.MaterialIndex))
             {
                 var materialIndex = materialMap.TryGetValue((atomic.GeometryIndex, group.Key), out var mapped)
@@ -106,7 +119,7 @@ internal static class RwGeometryWriter
             var authoredWorld = atomic.FrameIndex >= 0 && atomic.FrameIndex < frameWorld.Length
                 ? frameWorld[atomic.FrameIndex]
                 : Matrix4x4.Identity;
-            ModelDocumentGeometryAdapter.AddMeshNode(document, propName ?? $"atomic_{atomic.GeometryIndex}", mesh,
+            ModelDocumentGeometryAdapter.AddMeshNode(document, propName ?? $"{namePrefix}atomic_{atomic.GeometryIndex}", mesh,
                 authoredWorld * placement);
         }
     }

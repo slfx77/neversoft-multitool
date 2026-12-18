@@ -6,8 +6,8 @@ using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>
-///     Puts the cars and items of a THPS4, Underground or Underground 2 level where its nodes have them. The level's nodes name
-///     their files.
+///     Puts the cars and items of a THPS3, THPS4, Underground or Underground 2 level where its nodes have them. The level's nodes
+///     name their files.
 /// </summary>
 internal static class LevelModels
 {
@@ -24,17 +24,27 @@ internal static class LevelModels
         ModelDocument document, LevelNodes nodes, AssetSource level, CancellationToken token, float scale = 1)
     {
         using var files = LevelFiles.Of(level);
-        if (files is null)
+        if (files is not null)
         {
-            return;
+            Append(document, nodes, files.ReadModel, token, scale);
         }
+    }
 
+    /// <summary>Adds the models to a level, with a switch for every kind that is not there from the start.</summary>
+    /// <param name="document">The level.</param>
+    /// <param name="nodes">The level's nodes.</param>
+    /// <param name="read">Reads a model by the path that its nodes give, or returns null when the game does not have it.</param>
+    /// <param name="token">Cancels the work.</param>
+    /// <param name="scale">What the level's size is multiplied with.</param>
+    internal static void Append(ModelDocument document, LevelNodes nodes, Func<string, LevelFiles.Append?> read,
+        CancellationToken token, float scale = 1)
+    {
         nodes.AddSwitches(document, nodes.Models.Select(static model => model.Gates));
         foreach (var places in nodes.Models.Where(model => nodes.IsThere(model.Gates))
                      .GroupBy(static model => model.Path, StringComparer.OrdinalIgnoreCase))
         {
             token.ThrowIfCancellationRequested();
-            if (TryRead(files, places.Key) is not { } model)
+            if (TryRead(read, places.Key) is not { } model)
             {
                 continue;
             }
@@ -54,11 +64,11 @@ internal static class LevelModels
     }
 
     // A level without one of its models is still worth showing.
-    private static LevelFiles.Append? TryRead(LevelFiles files, string model)
+    private static LevelFiles.Append? TryRead(Func<string, LevelFiles.Append?> read, string model)
     {
         try
         {
-            return files.ReadModel(model);
+            return read(model);
         }
         catch (Exception failure) when (Thps4Ps2LevelSources.IsInputFailure(failure))
         {

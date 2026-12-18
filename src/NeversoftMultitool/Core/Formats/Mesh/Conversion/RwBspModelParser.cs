@@ -8,15 +8,16 @@ internal static class RwBspModelParser
 {
     internal static ModelDocument Parse(MeshImportRequest request)
     {
-        var (entry, skyWorld, nodes, lighting, scripts) = ReadComposition(request.Source, request.IncludeLevelObjects,
+        var (entry, skyWorld, nodes, lighting, scripts, models) = ReadComposition(request.Source, request.IncludeLevelObjects,
             request.CancellationToken);
         var source = entry is not null && request.Source is ArchiveAssetSource archived
             ? new MeshCompanionResolver.SameDirectoryArchiveAssetSource(archived) : request.Source;
         var main = ReadWorld(source, request.FileName, request.TexturePath, request.CancellationToken) with { Sky = skyWorld };
-        var pieces = ReadPieces(nodes, scripts, request);
-        if (pieces is not null)
+        var (pieces, level, globals) = ReadPieces(nodes, scripts, request);
+        if (pieces is not null && level is not null)
         {
             main = main with { AbsentSectors = Absent(main.World, pieces) };
+            Thps3Ps2LevelGround.Settle(pieces, level, globals, main.World, main.AbsentSectors, request.CancellationToken);
         }
 
         main = main.PrepareStaticLoad(entry, request.CancellationToken);
@@ -68,34 +69,59 @@ internal static class RwBspModelParser
                 }
                 ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
             }
+
+            if (pieces is not null && level is not null && models is not null && OpenModels(models) is { } files)
+            {
+                using (files)
+                {
+                    LevelModels.Append(document, pieces, files.ReadRigid, request.CancellationToken);
+                    Thps3Ps2LevelPeople.Append(document, pieces, files, level, globals, request.CancellationToken);
+                }
+
+                ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
+            }
         }
         return document;
     }
 
+    // A level whose models cannot be read is still worth showing.
+    private static Thps3Ps2LevelModelFiles? OpenModels(Func<Thps3Ps2LevelModelFiles?> open)
+    {
+        try
+        {
+            return open();
+        }
+        catch (Exception failure) when (Thps3Ps2ParkCatalog.OptionalFailure(failure))
+        {
+            return null;
+        }
+    }
+
     // The level's nodes say which pieces of the scene are there when it starts, and its start script creates more.
-    private static LevelNodes? ReadPieces(QbFile? nodes, IReadOnlyList<QbFile> scripts, MeshImportRequest request)
+    private static (LevelNodes? Pieces, Thps3ProQb? Level, Thps3ProQb[] Globals) ReadPieces(QbFile? nodes,
+        IReadOnlyList<QbFile> scripts, MeshImportRequest request)
     {
         var token = request.CancellationToken;
         try
         {
             if (nodes is null)
             {
-                return null;
+                return (null, null, []);
             }
 
             var level = new Thps3ProQb(nodes, token);
             var pieces = LevelNodes.ReadThps3(level, request.VisibilityOverrides);
+            var globals = scripts.Select(script => new Thps3ProQb(script, token)).ToArray();
             if (pieces is not null && Thps3Ps2ParkRestart.Read(nodes, token)?.TriggerScript is { } start)
             {
-                var globals = scripts.Select(script => new Thps3ProQb(script, token)).ToArray();
                 pieces.Start(Thps3Ps2LevelStart.Read(level, globals, start, token));
             }
 
-            return pieces;
+            return (pieces, level, globals);
         }
         catch (Exception failure) when (Thps3Ps2ParkCatalog.OptionalFailure(failure))
         {
-            return null;
+            return (null, null, []);
         }
     }
 
@@ -139,7 +165,7 @@ internal static class RwBspModelParser
     }
 
     private static (Thps3Ps2LevelManifest.Entry? Entry, RenderWareBspNativeSource? Sky, QbFile? Nodes,
-        Thps3Ps2ParkLighting? Lighting, IReadOnlyList<QbFile> Scripts) ReadComposition(AssetSource source, bool includeLevelObjects,
+        Thps3Ps2ParkLighting? Lighting, IReadOnlyList<QbFile> Scripts, Func<Thps3Ps2LevelModelFiles?>? Models) ReadComposition(AssetSource source, bool includeLevelObjects,
             CancellationToken token)
     {
         try
@@ -151,11 +177,13 @@ internal static class RwBspModelParser
                 QbFile? nodes = null;
                 Thps3Ps2ParkLighting? lighting = null;
                 IReadOnlyList<QbFile> scripts = [];
+                Func<Thps3Ps2LevelModelFiles?>? models = null;
                 var entry = Thps3Ps2LevelPackages.Read(archive, skySource =>
                     sky = ReadWorld(new MeshCompanionResolver.SameDirectoryArchiveAssetSource(skySource),
                         skySource.EntryName, null, token), token, readNodes: file => nodes = file,
-                    readLighting: includeLevelObjects ? value => lighting = value : null, readScripts: files => scripts = files);
-                return (entry, sky, nodes, lighting, scripts);
+                    readLighting: includeLevelObjects ? value => lighting = value : null, readScripts: files => scripts = files,
+                    readModels: includeLevelObjects ? open => models = () => Thps3Ps2LevelModelFiles.Open(open, token) : null);
+                return (entry, sky, nodes, lighting, scripts, models);
             }
             if (source.FileSystemPath is { } path && Thps3Ps2LevelManifest.TryResolve(path, out var loose)
                 && loose is not null)
@@ -164,14 +192,15 @@ internal static class RwBspModelParser
                 var nodes = Thps3Ps2ParkRestart.ReadExpandedScript(loose, token);
                 return (loose.ManifestEntry, sky is null ? null : ReadWorld(sky, sky.EntryName, null, token), nodes,
                     includeLevelObjects ? Thps3Ps2LevelPackages.ReadExpandedLighting(loose, token) : null,
-                    nodes is null ? [] : ReadLooseScripts(loose, token));
+                    nodes is null ? [] : ReadLooseScripts(loose, token),
+                    includeLevelObjects && nodes is not null ? () => Thps3Ps2LevelModelFiles.OpenExpanded(loose, token) : null);
             }
         }
         catch (Exception ex) when (Thps3Ps2ParkCatalog.OptionalFailure(ex))
         {
             // Optional composition failures leave the selected BSP available on its own.
         }
-        return (null, null, null, null, []);
+        return (null, null, null, null, [], null);
     }
 
     private static IReadOnlyList<QbFile> ReadLooseScripts(Thps3Ps2LevelManifest.Resolved level, CancellationToken token)

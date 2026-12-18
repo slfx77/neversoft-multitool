@@ -15,11 +15,19 @@ internal static class StillPose
     /// <param name="moment">The moment, as a share of the animation's length.</param>
     internal static void Take(ModelDocument document, SkaAnimation clip, float moment)
     {
+        SkaAnimationWriter.PopulateSkaAnimations(document, 0, [("pose", clip)], preserveConstantChannels: true);
+        Hold(document, moment);
+    }
+
+    /// <summary>Holds a model in a moment of the one animation that it has, or as it is bound when it has none.</summary>
+    /// <param name="document">The model. It has one skeleton and loses it, with its animation.</param>
+    /// <param name="moment">The moment, as a share of the animation's length.</param>
+    internal static void Hold(ModelDocument document, float moment)
+    {
         var skeleton = document.Skeletons[0];
         var sampler = new PsxSkeletonPoseSampler(skeleton, skeleton.Bones.Count);
         var rest = sampler.Rest();
         var pose = rest;
-        SkaAnimationWriter.PopulateSkaAnimations(document, 0, [("pose", clip)], preserveConstantChannels: true);
         if (document.Animations is [var animation])
         {
             var length = animation.Channels.Max(static channel => channel.Times[^1]);

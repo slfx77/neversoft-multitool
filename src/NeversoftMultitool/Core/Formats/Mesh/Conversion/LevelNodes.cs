@@ -47,6 +47,10 @@ internal sealed class LevelNodes
 
     private static readonly uint Pedestrian = QbChecksum.HashLower("Pedestrian");
 
+    // THPS3's people and animals of other classes, which have models that bend.
+    private static readonly uint PedestrianPro = QbChecksum.HashLower("Pedestrian_Pro");
+    private static readonly uint AnimatingObject = QbChecksum.HashLower("AnimatingObject");
+
     private readonly Dictionary<uint, Part> _parts = [];
     private readonly Dictionary<uint, string> _partNames = [];
     private readonly List<Model> _models = [];
@@ -55,12 +59,14 @@ internal sealed class LevelNodes
     private readonly IReadOnlyDictionary<string, bool>? _choices;
     private readonly bool _isNetworkLevel;
     private readonly uint[] _pieces;
+    private readonly bool _isThps3;
 
-    private LevelNodes(IReadOnlyDictionary<string, bool>? choices, bool isNetworkLevel, uint[] pieces)
+    private LevelNodes(IReadOnlyDictionary<string, bool>? choices, bool isNetworkLevel, uint[] pieces, bool isThps3)
     {
         _choices = choices;
         _isNetworkLevel = isNetworkLevel;
         _pieces = pieces;
+        _isThps3 = isThps3;
     }
 
     /// <summary>The nodes for parts of the scene, by the checksum of the part's name. A part without a node is always there.</summary>
@@ -106,16 +112,16 @@ internal sealed class LevelNodes
     /// <returns>The nodes, or null when the script has none for what the level shows.</returns>
     internal static LevelNodes? Read(
         Thps3ProQb script, string level, bool isNetworkLevel, IReadOnlyDictionary<string, bool>? choices) =>
-        Read(script, level, isNetworkLevel, choices, [LevelGeometry, LevelObject]);
+        Read(script, level, isNetworkLevel, choices, [LevelGeometry, LevelObject], false);
 
     /// <summary>Reads the nodes of a THPS3 level, which name the pieces of its scene EnvironmentObject.</summary>
     /// <param name="script">The level's script.</param>
     /// <param name="choices">What the viewer chose, by the switch.</param>
     /// <returns>The nodes, or null when the script has none for what the level shows.</returns>
     internal static LevelNodes? ReadThps3(Thps3ProQb script, IReadOnlyDictionary<string, bool>? choices) =>
-        Read(script, string.Empty, false, choices, [EnvironmentObject]);
+        Read(script, string.Empty, false, choices, [EnvironmentObject], true);
 
-    /// <summary>Applies what the level's start script creates and removes to the parts of its scene.</summary>
+    /// <summary>Applies what the level's start script creates and removes to the parts, models and people that it names.</summary>
     /// <param name="changes">The creations and removals, in the order they happen.</param>
     internal void Start(IReadOnlyList<Thps3Ps2LevelStart.Change> changes)
     {
@@ -129,11 +135,27 @@ internal sealed class LevelNodes
                     _parts[key] = part with { Gates = part.Gates with { IsCreatedAtStart = change.Creates } };
                 }
             }
+
+            for (var index = 0; index < _models.Count; index++)
+            {
+                if (_models[index] is var model && change.Applies(model.Key, model.Name))
+                {
+                    _models[index] = model with { Gates = model.Gates with { IsCreatedAtStart = change.Creates } };
+                }
+            }
+
+            for (var index = 0; index < _people.Count; index++)
+            {
+                if (_people[index] is var person && change.Applies(person.Key, person.Name))
+                {
+                    _people[index] = person with { Gates = person.Gates with { IsCreatedAtStart = change.Creates } };
+                }
+            }
         }
     }
 
-    private static LevelNodes? Read(
-        Thps3ProQb script, string level, bool isNetworkLevel, IReadOnlyDictionary<string, bool>? choices, uint[] pieces)
+    private static LevelNodes? Read(Thps3ProQb script, string level, bool isNetworkLevel,
+        IReadOnlyDictionary<string, bool>? choices, uint[] pieces, bool isThps3)
     {
         // Underground 2 puts the level's name in front.
         var list = script.Global(QbChecksum.HashLower("NodeArray")) ?? script.Global(QbChecksum.HashLower(level + "_NodeArray"));
@@ -142,10 +164,12 @@ internal sealed class LevelNodes
             return null;
         }
 
-        var nodes = new LevelNodes(choices, isNetworkLevel, pieces);
-        foreach (var node in stored.Elements())
+        var nodes = new LevelNodes(choices, isNetworkLevel, pieces, isThps3);
+        var all = stored.Elements().Select(node => WithSharedFields(script, node)).ToList();
+        var positions = isThps3 ? all.ConvertAll(ReadLinkedPosition) : null;
+        foreach (var fields in all)
         {
-            nodes.Add(WithSharedFields(script, node));
+            nodes.Add(fields, positions);
         }
 
         return nodes._parts.Count > 0 || nodes._models.Count > 0 || nodes._people.Count > 0 ? nodes : null;
@@ -178,7 +202,31 @@ internal sealed class LevelNodes
         }
     }
 
-    private void Add(List<Thps3ProQb.Value> fields)
+    /// <summary>Moves the models, people and animals as their scripts do first.</summary>
+    /// <param name="start">
+    ///     From the script one starts with, the node it links to first and where its node has it: where it stands, the animation it
+    ///     plays or null, and whether it stays. One that takes itself away is there only later, as far as the level's start goes.
+    /// </param>
+    internal void Move(Func<uint?, Vector3?, Matrix4x4, (Matrix4x4 Place, uint? Clip, bool Stays)> start)
+    {
+        for (var index = 0; index < _models.Count; index++)
+        {
+            var model = _models[index];
+            var (place, _, stays) = start(model.Script, model.Next, model.Place);
+            _models[index] = model with { Place = place, Gates = Stay(model.Gates, stays) };
+        }
+
+        for (var index = 0; index < _people.Count; index++)
+        {
+            var person = _people[index];
+            var (place, clip, stays) = start(person.Script, person.Next, person.Place);
+            _people[index] = person with { Place = place, Plays = clip, Gates = Stay(person.Gates, stays) };
+        }
+
+        static Gates Stay(Gates gates, bool stays) => stays ? gates : gates with { IsCreatedAtStart = false };
+    }
+
+    private void Add(List<Thps3ProQb.Value> fields, List<Vector3>? positions)
     {
         if (Field(fields, "Name") is not { } name)
         {
@@ -198,17 +246,41 @@ internal sealed class LevelNodes
             _parts[name.Key] = new Part(
                 kind == LevelObject ? ReadPlace(fields) : null, Flag(fields, "Occluder"), ReadGates(fields, id, label));
         }
+        else if (_isThps3 && ReadModelName(fields) is var model &&
+                 (kind == Pedestrian || ((kind == PedestrianPro || kind == AnimatingObject) && model is not null)))
+        {
+            _people.Add(ReadPerson(fields, name) with { Skin = model, Next = ReadNext(fields, positions) });
+        }
         else if (kind == Pedestrian)
         {
             _people.Add(ReadPerson(fields, name));
         }
-        else if (ReadModelPath(fields) is { } path)
+        else if ((_isThps3 ? ReadModelName(fields) : ReadModelPath(fields)) is { } path)
         {
-            var item = LevelItems.Find(path);
+            var item = _isThps3 ? LevelItems.FindThps3(path) : LevelItems.Find(path);
             _models.Add(new Model(name.Name, path, ReadPlace(fields), ReadGates(fields,
-                item is { Folder: var folder } ? ItemsIdPrefix + folder : ScriptedModelsId, item?.Label ?? "Models that a script creates")));
+                item is { Folder: var folder } ? ItemsIdPrefix + folder : ScriptedModelsId, item?.Label ?? "Models that a script creates"))
+            {
+                Key = name.Key,
+                Script = _isThps3 ? Name(fields, "TriggerScript") : null,
+                Next = ReadNext(fields, positions)
+            });
         }
     }
+
+    // The node that the first of its links leads to.
+    private static Vector3? ReadNext(List<Thps3ProQb.Value> fields, List<Vector3>? positions) =>
+        positions is not null && Field(fields, "Links") is { Kind: QbTokenType.StartArray } links &&
+        links.Elements().Take(1).ToArray() is [{ Kind: QbTokenType.Integer } first] && (uint)first.Integer < (uint)positions.Count
+            ? positions[first.Integer]
+            : null;
+
+    // THPS3 names the folder of the model below Models, which holds a file of the same name.
+    private static string? ReadModelName(List<Thps3ProQb.Value> fields) =>
+        Field(fields, "Model") is { Kind: QbTokenType.String or QbTokenType.LocalString, Text: var model } &&
+        model.Length > 0 && model.IndexOfAny(['/', '\\', '.']) < 0
+            ? model
+            : null;
 
     // Without a model of its own a node says "none", and skaters and animals have skins.
     private static string? ReadModelPath(List<Thps3ProQb.Value> fields) =>
@@ -294,6 +366,20 @@ internal sealed class LevelNodes
                Matrix4x4.CreateTranslation(position);
     }
 
+    // Where a node is, for those that link to it. One whose position is missing or is no vector is at the origin, since a
+    // waypoint without one must not cost the level its other nodes.
+    private static Vector3 ReadLinkedPosition(List<Thps3ProQb.Value> fields)
+    {
+        if (Field(fields, "Pos") is { Kind: QbTokenType.Vector } pos)
+        {
+            return pos.Vector;
+        }
+
+        return Field(fields, "Position") is { Kind: QbTokenType.Vector } position
+            ? position.Vector * new Vector3(1, 1, -1)
+            : Vector3.Zero;
+    }
+
     // The scripts create and remove parts by the beginning of their names.
     private static (string Id, string Label) SwitchForPart(string name)
     {
@@ -330,5 +416,15 @@ internal sealed class LevelNodes
     /// <param name="Path">The model's path below <c>models</c>, without an extension.</param>
     /// <param name="Place">Where it stands and how it is turned.</param>
     /// <param name="Gates">When it is there.</param>
-    internal readonly record struct Model(string Name, string Path, Matrix4x4 Place, Gates Gates);
+    internal readonly record struct Model(string Name, string Path, Matrix4x4 Place, Gates Gates)
+    {
+        /// <summary>The checksum of the node's name, by which scripts create and remove it.</summary>
+        internal uint Key { get; init; }
+
+        /// <summary>The script it starts with, for THPS3.</summary>
+        internal uint? Script { get; init; }
+
+        /// <summary>Where the first node that it links to is, for THPS3.</summary>
+        internal Vector3? Next { get; init; }
+    }
 }

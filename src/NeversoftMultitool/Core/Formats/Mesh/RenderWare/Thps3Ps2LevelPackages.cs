@@ -17,7 +17,8 @@ internal static class Thps3Ps2LevelPackages
     /// </summary>
     internal static Thps3Ps2LevelManifest.Entry? Read(ArchiveAssetSource source, Action<ArchiveAssetSource> readSky,
         CancellationToken token, Action<Thps3Ps2ParkRestart>? readRestart = null, Action<QbFile>? readNodes = null,
-        Action<Thps3Ps2ParkLighting>? readLighting = null, Action<IReadOnlyList<QbFile>>? readScripts = null)
+        Action<Thps3Ps2ParkLighting>? readLighting = null, Action<IReadOnlyList<QbFile>>? readScripts = null,
+        Action<Func<ArchiveAssetBackend?>>? readModels = null)
     {
         token.ThrowIfCancellationRequested();
         var memberPath = Normalize(source.Entry.FullName);
@@ -99,6 +100,9 @@ internal static class Thps3Ps2LevelPackages
             token.ThrowIfCancellationRequested();
             readNodes?.Invoke(nodes);
             readScripts?.Invoke(ReadRuntimeScripts(install, token));
+
+            // The models that the nodes name are in the same package as the nodes.
+            readModels?.Invoke(nodePackage.OpenArchive);
         }
         if (readLighting is not null && RenderWareBspNativeSource.IsFoundryLoad(level.LevelAssetPath, level.SkyAssetPath))
         {
