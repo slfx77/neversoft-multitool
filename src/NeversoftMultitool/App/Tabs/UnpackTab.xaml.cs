@@ -16,6 +16,7 @@ using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Operations;
 using Slfx77.Multitool.WinUI.Workflows;
+using Slfx77.Multitool.WinUI.Workspaces;
 using SharedTable = Slfx77.Multitool.WinUI.Tables.FileTableBehavior;
 
 namespace NeversoftMultitool;
@@ -36,6 +37,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
     private long _unpackStatusRevision;
     private LocalizationController? _localization;
     private NativeExportJobStatus? _exportPresentation;
+    private ToolWorkspace? _page;
     private IStringCatalog _catalog = ExploreStrings.Create(CultureInfo.GetCultureInfo("en-US"));
     private Task? _disposal;
     private RecursiveUnpackRetirement? _unpackRetirement;
@@ -161,8 +163,26 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         _localization = localization;
         _exportPresentation = presentation;
         UnpackSearchToolbar.InitializeSearch(_localization);
+        ComposePage(localization);
         _localization.Language.Changed += OnLanguageChanged;
         RefreshLanguage();
+    }
+
+    /// <summary>Moves the parts into the shared tool page: the root at the top, the search and counts over the table.</summary>
+    /// <param name="localization">The window's display language.</param>
+    private void ComposePage(LocalizationController localization)
+    {
+        PartsHolder.Children.Clear();
+        var page = _page = new ToolWorkspace(localization, "Unpack", hasOptions: false);
+        page.AddField("Root", catalog => catalog.GetString("Unpack.Field.Root"), InputPathText, InputBrowseButton);
+        page.Bar.Add(UnpackSearchToolbar, stretches: true);
+        page.Body = ArchiveTableHost;
+        foreach (var command in RunCommands.Children.ToArray())
+        {
+            RunCommands.Children.Remove(command);
+            page.Actions.Children.Add(command);
+        }
+        Content = page;
     }
 
     /// <summary>Gets the borrowed services required by this live pane's picker and status callbacks.</summary>
@@ -429,9 +449,6 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
                     }
                     FlushArchiveProjection();
                     UpdateStats();
-                    EmptyStatePanel.Visibility = Visibility.Collapsed;
-                    FileListCard.Visibility = Visibility.Visible;
-                    StatsCard.Visibility = Visibility.Visible;
                 });
         }
         catch (Exception error)
@@ -485,9 +502,12 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
     /// <summary>Formats existing archive counts using the selected display culture without changing any row state.</summary>
     private void UpdateStats()
     {
-        TotalArchivesText.Text = _archives.Count.ToString(_catalog.Culture);
-        PendingArchivesText.Text = _archives.Count(a => a.Status == ExtractionStatus.Pending).ToString(_catalog.Culture);
-        SkippedArchivesText.Text = _archives.Count(a => a.Status == ExtractionStatus.Skipped).ToString(_catalog.Culture);
+        if (_page is null)
+        {
+            return;
+        }
+        _page.Bar.Count.Text = _archives.Count == 0 ? string.Empty : string.Format(_catalog.Culture, _catalog.GetString(_archives.Count == 1 ? "Unpack.Counts.One" : "Unpack.Counts"),
+            _archives.Count, _archives.Count(a => a.Status == ExtractionStatus.Pending), _archives.Count(a => a.Status == ExtractionStatus.Skipped));
     }
 
     private void UpdateUiState()

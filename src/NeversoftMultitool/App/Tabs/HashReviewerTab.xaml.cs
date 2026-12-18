@@ -14,6 +14,7 @@ using Slfx77.Multitool.Core.Inspection;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Workflows;
+using Slfx77.Multitool.WinUI.Workspaces;
 
 namespace NeversoftMultitool;
 
@@ -50,6 +51,10 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
     private Exception? _layoutDisposalFailure;
     private Task? _disposal;
     private ScopedWindowWorkflowServices? _window;
+    private ToolWorkspace? _page;
+
+    /// <summary>Whether the texture panel is folded or not yet made, so no preview is read.</summary>
+    private bool PreviewHidden => _page?.Panel is not { IsOpen: true };
 
     /// <summary>Creates retained review controls and connects shared search and preview-panel notifications.</summary>
     public HashReviewerTab()
@@ -57,7 +62,6 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         InitializeComponent();
         _inputActions = new ExclusiveWorkflowOperation(UpdateInputUiState, UpdateInputUiState, ReportInputFailure);
         CandidateSearchToolbar.SearchChanged += CandidateSearchChanged;
-        ReviewCard.BrowserPanel.CollapsedChanged += PreviewPanelCollapsedChanged;
     }
 
     /// <summary>Notifies the window status controller after an existing input or request authority changes.</summary>
@@ -83,7 +87,31 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         _window = window;
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(HashDetails, window.Localization);
         CandidateSearchToolbar.InitializeSearch(window.Localization);
-        ReviewCard.Initialize(window.Localization, "Explore.Textures", null, "HashReviewer");
+        ComposePage(window.Localization);
+    }
+
+    /// <summary>Moves the parts into the shared tool page: inputs at the top, the review in the middle, the texture at the right.</summary>
+    /// <param name="localization">The window's display language.</param>
+    private void ComposePage(Slfx77.Multitool.WinUI.Localization.LocalizationController localization)
+    {
+        PartsHolder.Children.Clear();
+        var page = _page = new ToolWorkspace(localization, "HashReviewer", hasOptions: true,
+            panelName: catalog => catalog.GetString("HashReviewer.Texture"));
+        page.AddField("Builds", catalog => catalog.GetString("HashReviewer.Field.Builds"), BuildsDirText, BuildsBrowseButton);
+        page.AddField("Candidates", catalog => catalog.GetString("HashReviewer.Field.Candidates"), CandidatesPathText, CandidatesBrowseButton);
+        page.Bar.Add(ExportButton);
+        page.Bar.Add(new Grid(), stretches: true);
+        page.Bar.Add(ReviewProgress);
+        page.Bar.Add(ProgressText);
+        page.Body = ReviewBody;
+        page.Options.Children.Add(TexturePane);
+        foreach (var command in HashCommands.Children.ToArray())
+        {
+            HashCommands.Children.Remove(command);
+            page.Actions.Children.Add(command);
+        }
+        page.Panel!.OpenChanged += PreviewPanelCollapsedChanged;
+        Content = page;
     }
 
     /// <summary>Cancels hidden texture work or reloads the current hash without changing candidates, paging or review inputs.</summary>
@@ -95,7 +123,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         {
             return;
         }
-        if (ReviewCard.BrowserPanel.IsCollapsed)
+        if (PreviewHidden)
         {
             InvalidatePreview();
             return;
@@ -520,7 +548,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
     /// <returns>Completion after lookup, publication and accepted image-channel conversion settle.</returns>
     private async Task LoadTexturePreviewAsync(HashReviewEntry entry)
     {
-        if (_disposed || _inputChanging || ReviewCard.BrowserPanel.IsCollapsed)
+        if (_disposed || _inputChanging || PreviewHidden)
         {
             return;
         }
@@ -669,7 +697,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
     /// <param name="revision">The request's source-and-selection revision.</param>
     /// <returns>Whether the request may still update the retained image view.</returns>
     private bool IsCurrentPreview(HashReviewEntry entry, long revision) => !_disposed && !_inputChanging
-        && !ReviewCard.BrowserPanel.IsCollapsed
+        && !PreviewHidden
         && revision == _previewRevision && _currentIndex >= 0 && _currentIndex < _reviewQueue.Count
         && ReferenceEquals(_reviewQueue[_currentIndex], entry);
 
@@ -734,7 +762,10 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         _disposal = completion.Task;
         _disposed = true;
         CandidateSearchToolbar.SearchChanged -= CandidateSearchChanged;
-        ReviewCard.BrowserPanel.CollapsedChanged -= PreviewPanelCollapsedChanged;
+        if (_page?.Panel is { } panel)
+        {
+            panel.OpenChanged -= PreviewPanelCollapsedChanged;
+        }
         _inputRevision++;
         _previewRevision++;
         StatusAuthorityChanged?.Invoke();
@@ -814,7 +845,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         if (!_layoutDisposalAttempted)
         {
             _layoutDisposalAttempted = true;
-            try { ReviewCard.Dispose(); }
+            try { _page?.Dispose(); }
             catch (Exception error) { _layoutDisposalFailure = error; }
         }
         if (_layoutDisposalFailure is { } layoutFailure)

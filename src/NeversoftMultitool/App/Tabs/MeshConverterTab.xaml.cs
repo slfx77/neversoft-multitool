@@ -45,6 +45,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private readonly MeshConverterTabBatchRunner _batchRunner;
     private readonly ObservableCollection<MeshFileEntry> _items = [];
     private readonly MeshBrowserPresentation _browser;
+    private readonly Button _noTree = new();
     private readonly J2meRiderPosePreview _j2meRiderPreview;
     private readonly HashSet<Task> _browserTasks = [];
     private readonly MeshConverterTabOperationCoordinator _operationCoordinator;
@@ -160,7 +161,16 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     internal Task InitializeBrowserAsync(LocalizationController localization)
     {
         localization.Bind(RenderAzimuthBox, NumberBox.PlaceholderTextProperty, "UI.Auto");
-        ModelsWorkspace.Initialize(localization, "UI.Files", "UI.Options", "Models");
+        // Models are grouped by container in the gallery, so the layout's tree pane stays hidden.
+        ModelsWorkspace.UseTreeToolbarButton(_noTree);
+        ModelsWorkspace.Initialize(localization, null, "Models");
+        ModelsWorkspace.TreePanel.SetCollapsed(true);
+        var selectVisible = FilesSearchToolbar.Results.SelectVisible;
+        selectVisible.Visibility = Visibility.Visible;
+        localization.Bind(selectVisible, ContentControl.ContentProperty, "Models.SelectVisible");
+        AutomationProperties.SetAutomationId(selectVisible, "Models.CheckVisible");
+        selectVisible.Click += SelectVisible_Click;
+        RefreshSelectVisible();
         Localization.SetContext(ConversionDiagnosticsDetails, localization);
         return _browser.InitializeAsync(localization);
     }
@@ -184,7 +194,23 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     }
 
     /// <summary>Updates export availability while retaining the selected preview.</summary>
-    private void Browser_ChecksChanged(object? sender, EventArgs args) => UpdateUiState();
+    private void Browser_ChecksChanged(object? sender, EventArgs args)
+    {
+        UpdateUiState();
+        RefreshSelectVisible();
+    }
+
+    /// <summary>Shows whether the visible models are all, some or none checked.</summary>
+    private void RefreshSelectVisible()
+    {
+        var selectVisible = FilesSearchToolbar.Results.SelectVisible;
+        selectVisible.IsChecked = _browser.VisibleCheckState;
+        selectVisible.IsEnabled = _browser.HasVisible;
+    }
+
+    /// <summary>Checks every visible model, or clears them when all were checked.</summary>
+    private void SelectVisible_Click(object sender, RoutedEventArgs args) =>
+        _browser.CheckVisible(_browser.VisibleCheckState != true);
 
     /// <summary>Reports browser failures through the existing status and diagnostic services.</summary>
     private void ReportBrowserFailure(Exception error)
@@ -286,7 +312,6 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         {
             return;
         }
-        ModelsWorkspace.BrowserPanel.SetCollapsed(false);
         _browser.Reveal(entry);
     }
 
@@ -504,7 +529,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             // for a later workflow retry and prevent this retirement attempt from faulting or being retried.
             _animationRetirementDeferred = true;
         }
-        try { ModelsWorkspace.Dispose(); }
+        FilesSearchToolbar.Results.SelectVisible.Click -= SelectVisible_Click;
+        try { await ModelsWorkspace.DisposeAsync(); }
         catch (Exception error) { failures.Add(error); }
         try { ModelViewer.Dispose(); }
         catch (Exception error) { failures.Add(error); }
@@ -815,7 +841,6 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         }
     }
 
-    private void FilesSelectAll_Click(object sender, RoutedEventArgs args) => _browser.CheckVisible(true);
 
     private void FilesSelectNone_Click(object sender, RoutedEventArgs args) => _browser.CheckVisible(false);
 

@@ -35,26 +35,12 @@
     </Grid>
 
     <!-- Shared retained file browser, native/compatibility preview and contextual inspector. -->
-    <layout:BrowserWorkspace x:Name="ModelsWorkspace" Grid.Row="1"
-        InitialBrowserWidth="360" BrowserMinimumWidth="360" PreviewMinimumWidth="300"
-        InitialInspectorWidth="320" InspectorMinimumWidth="280"
-        BrowserSplitterAutomationId="MeshConverterTab.PaneSplitter1"
-        InspectorSplitterAutomationId="MeshConverterTab.PaneSplitter2">
-      <layout:BrowserWorkspace.BrowserHeader>
-        <browsing:BrowserFilterToolbar x:Name="FilesSearchToolbar"
-                                         Visibility="{x:Bind FileListCard.Visibility, Mode=OneWay}"
-                                         AutomationProperties.AutomationId="Models.BrowserToolbar"
-                                         SelectionCommandsVisible="True" SelectAllRequested="FilesSelectAll_Click"
-                                         SelectNoneRequested="FilesSelectNone_Click">
-          <browsing:BrowserFilterToolbar.Actions>
-            <browsing:ThumbnailCacheControl x:Name="FilesCacheActions" />
-          </browsing:BrowserFilterToolbar.Actions>
-        </browsing:BrowserFilterToolbar>
-      </layout:BrowserWorkspace.BrowserHeader>
-      <layout:BrowserWorkspace.BrowserContent>
+    <layout:AssetBrowserLayout x:Name="ModelsWorkspace" Grid.Row="1" UseExploreLayout="True">
+      <layout:AssetBrowserLayout.GalleryContent>
         <Grid>
           <Grid x:Name="FileListCard" VerticalAlignment="Stretch" Visibility="Collapsed">
             <Grid x:Name="FilesTableHost" local:FileTableBehavior.IsEnabled="True">
+              <layout:AssetResultsPanel x:Name="FilesSearchToolbar" AutomationProperties.AutomationId="Models.BrowserToolbar">
               <browsing:ThumbnailGallery x:Name="FilesGallery" AutomationProperties.AutomationId="Models.Browser"
                                          RevealUncheckedCheckForSelection="False">
                 <browsing:ThumbnailGallery.ListHeader>
@@ -164,6 +150,7 @@
                 </DataTemplate>
                 </browsing:ThumbnailGallery.ListItemTemplate>
               </browsing:ThumbnailGallery>
+              </layout:AssetResultsPanel>
             </Grid>
           </Grid>
           <Grid
@@ -187,8 +174,30 @@
             </StackPanel>
           </Grid>
         </Grid>
-      </layout:BrowserWorkspace.BrowserContent>
-      <layout:BrowserWorkspace.PreviewContent>
+      </layout:AssetBrowserLayout.GalleryContent>
+      <layout:AssetBrowserLayout.PreviewHeader>
+        <layout:ResponsiveSelectorBar x:Name="PanelSelector"
+                     Margin="4,0,4,4"
+                     AutomationProperties.AutomationId="Models.Panels"
+                     loc:LiveText.Keys="AutomationProperties.Name=UI.Options"
+                     SelectionChanged="PanelSelector_SelectionChanged">
+          <SelectorBarItem x:Name="AnimationsPanelItem" AutomationProperties.AutomationId="AnimationsPanelItem"
+                           loc:LiveText.Keys="Text=UI.Animations;AutomationProperties.Name=UI.Animations" />
+          <SelectorBarItem x:Name="SettingsPanelItem" AutomationProperties.AutomationId="SettingsPanelItem"
+                           loc:LiveText.Keys="Text=UI.DisplaySettings;AutomationProperties.Name=UI.DisplaySettings" />
+          <SelectorBarItem x:Name="ExportPanelItem" AutomationProperties.AutomationId="ExportPanelItem"
+                           loc:LiveText.Keys="Text=UI.BatchExport;AutomationProperties.Name=UI.BatchExport" />
+          <SelectorBarItem x:Name="RenderPanelItem" AutomationProperties.AutomationId="RenderPanelItem"
+                           loc:LiveText.Keys="Text=UI.Render;AutomationProperties.Name=UI.Render" />
+        </layout:ResponsiveSelectorBar>
+      </layout:AssetBrowserLayout.PreviewHeader>
+      <layout:AssetBrowserLayout.PreviewContent>
+        <Grid>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="*" MinHeight="240" />
+          <RowDefinition Height="1.15*" />
+        </Grid.RowDefinitions>
+        <Border Grid.Row="0" Margin="12,12,12,0" Style="{StaticResource ExploreStageStyle}">
         <Grid>
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -236,24 +245,8 @@
           <images:ImagePreviewControl x:Name="SkaterSelectPortrait" Grid.Row="1" Visibility="Collapsed"
                                       AutomationProperties.AutomationId="Models.SkaterSelectPortrait" />
         </Grid>
-      </layout:BrowserWorkspace.PreviewContent>
-      <layout:BrowserWorkspace.InspectorHeader>
-        <layout:ResponsiveSelectorBar x:Name="PanelSelector"
-                     Margin="4,0,4,4"
-                     AutomationProperties.AutomationId="Models.Panels"
-                     loc:LiveText.Keys="AutomationProperties.Name=UI.Options"
-                     SelectionChanged="PanelSelector_SelectionChanged">
-          <SelectorBarItem x:Name="AnimationsPanelItem" AutomationProperties.AutomationId="AnimationsPanelItem"
-                           loc:LiveText.Keys="Text=UI.Animations;AutomationProperties.Name=UI.Animations" />
-          <SelectorBarItem x:Name="SettingsPanelItem" AutomationProperties.AutomationId="SettingsPanelItem"
-                           loc:LiveText.Keys="Text=UI.DisplaySettings;AutomationProperties.Name=UI.DisplaySettings" />
-          <SelectorBarItem x:Name="ExportPanelItem" AutomationProperties.AutomationId="ExportPanelItem"
-                           loc:LiveText.Keys="Text=UI.BatchExport;AutomationProperties.Name=UI.BatchExport" />
-          <SelectorBarItem x:Name="RenderPanelItem" AutomationProperties.AutomationId="RenderPanelItem"
-                           loc:LiveText.Keys="Text=UI.Render;AutomationProperties.Name=UI.Render" />
-        </layout:ResponsiveSelectorBar>
-      </layout:BrowserWorkspace.InspectorHeader>
-      <layout:BrowserWorkspace.InspectorContent>
+        </Border>
+        <Grid Grid.Row="1">
         <Grid>
 
           <!-- Animations pane -->
@@ -717,8 +710,20 @@
             </StackPanel>
           </ScrollViewer>
         </Grid>
-      </layout:BrowserWorkspace.InspectorContent>
-    </layout:BrowserWorkspace>
+        </Grid>
+        </Grid>
+      </layout:AssetBrowserLayout.PreviewContent>
+      <layout:AssetBrowserLayout.BottomCommands>
+        <Border Padding="12,6,12,6" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource ExploreDividerBrush}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Button x:Name="ClearChecksButton" Click="FilesSelectNone_Click"
+                    AutomationProperties.AutomationId="Models.ClearChecks"
+                    loc:LiveText.Keys="Content=Models.SelectNone" />
+            <browsing:ThumbnailCacheControl x:Name="FilesCacheActions" HorizontalAlignment="Left" />
+          </StackPanel>
+        </Border>
+      </layout:AssetBrowserLayout.BottomCommands>
+    </layout:AssetBrowserLayout>
 
     <!-- Progress Bar -->
     <StackPanel Grid.Row="2" Spacing="4">

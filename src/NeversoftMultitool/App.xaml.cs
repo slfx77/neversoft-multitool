@@ -36,6 +36,9 @@ public partial class App : Application
     /// <remarks>Set in code from the parsed verb only; when present, launch opens the self-closing timing window.</remarks>
     internal static ViewerTimingStartup? ViewerTiming { get; set; }
 
+    /// <summary>A developer request to draw one page into a file outside the desktop, or null for an ordinary start.</summary>
+    internal static PagePicture? Picture { get; set; }
+
     public new static App Current => (App)Application.Current;
 
     public Window? MainWindow { get; private set; }
@@ -76,7 +79,8 @@ public partial class App : Application
             Console.WriteLine("[NeversoftMultitool] Creating main window...");
             MainWindow = new MainWindow();
             Console.WriteLine("[NeversoftMultitool] Activating main window...");
-            MainWindow.Activate();
+            if (Picture is null) MainWindow.Activate();
+            else Slfx77.Multitool.WinUI.Shell.WindowPicture.ShowOutsideDesktop(MainWindow);
             Console.WriteLine("[NeversoftMultitool] Main window activated");
         }
         catch (Exception ex)

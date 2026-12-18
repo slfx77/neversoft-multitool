@@ -10,6 +10,7 @@ using Slfx77.Multitool.Core.Maps;
 using Slfx77.Multitool.Core.Lifetime;
 using System.Runtime.ExceptionServices;
 using Slfx77.Multitool.WinUI.Localization;
+using Slfx77.Multitool.WinUI.Workspaces;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using Microsoft.UI.Xaml;
@@ -66,6 +67,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     /// <summary>Set while the code is driving the pickers, so their handlers stand down.</summary>
     private bool _applyingViewMode;
+    private TextBlock? _levelTitle;
 
     private long _browserGeneration;
     private long _previewGeneration;
@@ -102,6 +104,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private Level2DLayer _level2DLayer = Level2DLayer.Art;
     private bool _disposed;
     private bool _preferredCompactInspector;
+    private MapWorkspace? _map;
     private Task? _disposeTask;
     private Exception? _scanDisposalFailure;
     private Exception? _previewDisposalFailure;
@@ -132,7 +135,12 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         Loaded += (_, _) => UpdateMapAnimationPlayButton();
         Unloaded += (_, _) => StopMapAnimation();
         _previewVisibilityToken = RegisterPropertyChangedCallback(VisibilityProperty,
-            static (owner, _) => ((LevelsTab)owner).UpdatePreviewActivity());
+            static (owner, _) =>
+            {
+                var levels = (LevelsTab)owner;
+                levels.UpdatePreviewActivity();
+                levels.OpenFirstLevelWhenShown();
+            });
         _browser = new MeshBrowserPresentation(LevelsGallery, LevelsSearchToolbar, LevelsCacheActions,
             FilesTableHost, "Levels", ReportBrowserFailure);
         _browser.PreviewRequested += Browser_PreviewRequested;
@@ -289,8 +297,25 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             ? null : new AssetReference(folder.Id, relative);
     }
 
-    private void UpdateAssetLink(MeshFileEntry? entry) =>
+    private void UpdateAssetLink(MeshFileEntry? entry)
+    {
         LevelOpenInAssets.Visibility = SourceAsset(entry) is null ? Visibility.Collapsed : Visibility.Visible;
+        _levelTitle?.Text = entry is null ? string.Empty : _browser.NameOf(entry) ?? entry.FileName;
+    }
+
+    /// <summary>Opens the first listed level once the page shows and nothing is open, as every Explore list opens its first entry.</summary>
+    /// <remarks>Waits for the page to show, so opening a source never loads a level nobody looks at.</remarks>
+    private void OpenFirstLevelWhenShown()
+    {
+        if (_disposed || Visibility != Visibility.Visible || _browser.SelectedEntry is not null)
+        {
+            return;
+        }
+        if (_items.FirstOrDefault(_browser.MatchesFilter) is { } first)
+        {
+            _browser.SelectForPreview(first);
+        }
+    }
 
     private async void LevelOpenInAssets_Click(object sender, RoutedEventArgs args)
     {
@@ -312,7 +337,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         {
             return;
         }
-        LevelsWorkspace.BrowserPanel.SetCollapsed(false);
+        if (_map is not null)
+        {
+            _map.IsListOpen = true;
+        }
         _browser.Reveal(entry);
     }
 
@@ -369,7 +397,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     /// <returns>Completion after the saved browser mode has been restored.</returns>
     internal Task InitializeBrowserAsync(LocalizationController localization)
     {
-        LevelsWorkspace.Initialize(localization, "UI.Levels", "UI.Options", "Levels");
+        _map ??= CreateMapWorkspace(localization);
         _localization = localization;
         foreach (var item in ProjectionCombo.Items)
         {
@@ -590,7 +618,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         catch (Exception error) { exportFailure = error; }
         try { await previewDrain; }
         catch (Exception error) { _previewDisposalFailure = error; }
-        try { LevelsWorkspace.Dispose(); }
+        try { _map?.Dispose(); }
         catch (Exception error) { failures.Add(error); }
         try { ModelViewer.Dispose(); }
         catch (Exception error) { failures.Add(error); }
@@ -787,6 +815,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         if (!_disposed && generation == _browserGeneration)
         {
             UpdateUiState();
+            OpenFirstLevelWhenShown();
         }
     }
 
@@ -972,7 +1001,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     private void UpdateDisplaySettingsVisibility(MeshFileEntry? entry)
     {
-        PreferInspectorAtCompactWidth(LevelsWorkspace.ActualWidth, entry);
+        PreferInspectorAtCompactWidth(LevelsHost.ActualWidth, entry);
         WorldzoneViewportSettingsSection.Visibility = entry?.IsPakWorldzone == true
             ? Visibility.Visible
             : Visibility.Collapsed;
@@ -998,9 +1027,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     {
         // The existing workspace retains both side panels and their user-operated collapse commands.
         // At a compact width, first give an opened map's preview and inspector room together.
-        const double splitterWidth = 16;
-        var expanded = LevelsWorkspace.BrowserMinimumWidth + LevelsWorkspace.PreviewMinimumWidth +
-                       LevelsWorkspace.InspectorMinimumWidth + splitterWidth;
+        const double expanded = ListMinimum + MapMinimum + PanelMinimum;
         if (width <= 0 || width >= expanded)
         {
             _preferredCompactInspector = false;
@@ -1013,8 +1040,52 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         }
 
         _preferredCompactInspector = true;
-        LevelsWorkspace.BrowserPanel.SetCollapsed(true);
-        LevelsWorkspace.InspectorPanel.SetCollapsed(false);
+        if (_map is not null)
+        {
+            _map.IsListOpen = false;
+            _map.IsPanelOpen = true;
+        }
+    }
+
+    private const double ListMinimum = 190;
+    private const double MapMinimum = 300;
+    private const double PanelMinimum = 255;
+
+    /// <summary>Composes the shared Maps page from this pane's list, map and option panes.</summary>
+    /// <param name="localization">The window's display language.</param>
+    /// <returns>The page, shown in place of its parts.</returns>
+    private MapWorkspace CreateMapWorkspace(LocalizationController localization)
+    {
+        LevelsHost.Children.Clear();
+        // The open level's name over the stage, and the jump to its file at the right.
+        _levelTitle = WorkspacePane.Title(string.Empty);
+        // Parent reads null once the host lets go of the map part, so the part itself gives the link up.
+        LevelsMapPart.Children.Remove(LevelOpenInAssets);
+        LevelOpenInAssets.Margin = new Thickness(0);
+        LevelOpenInAssets.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetRow(LevelOpenInAssets, 0);
+        Grid.SetColumn(LevelOpenInAssets, 1);
+        var header = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } },
+            Children = { _levelTitle, LevelOpenInAssets }
+        };
+        var settings = (UIElement)DisplayPane.Content;
+        DisplayPane.Content = null;
+        var export = (UIElement)ExportPane.Content;
+        ExportPane.Content = null;
+        var map = new MapWorkspace(localization, new MapWorkspaceParts
+        {
+            List = LevelsListPart,
+            ListTitle = localization.Language.GetString("UI.Levels"),
+            Map = LevelsMapPart,
+            Commands = header,
+            Pages = new Dictionary<MapPanelPage, UIElement> { [MapPanelPage.Settings] = settings, [MapPanelPage.Export] = export },
+            Sizes = new WorkspaceColumnSizes(List: 234, Main: 573, Panel: 255, ListMinimum: ListMinimum,
+                PanelMinimum: PanelMinimum, ListMaximum: 310, PanelMaximum: 310)
+        }, "Levels");
+        LevelsHost.Children.Add(map);
+        return map;
     }
 
     private WorldzoneTimeOfDay GetSelectedPreviewWorldzoneTimeOfDay()

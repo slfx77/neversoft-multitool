@@ -34,14 +34,13 @@
     </Grid>
 
     <!-- Main content: level list | view surface | tabbed panel -->
-    <layout:BrowserWorkspace x:Name="LevelsWorkspace" Grid.Row="1"
-                             SizeChanged="LevelsWorkspace_SizeChanged"
-                             InitialBrowserWidth="360" BrowserMinimumWidth="320"
-                             PreviewMinimumWidth="300"
-                             InitialInspectorWidth="320" InspectorMinimumWidth="280"
-                             BrowserSplitterAutomationId="LevelsTab.PaneSplitter1"
-                             InspectorSplitterAutomationId="LevelsTab.PaneSplitter2">
-      <layout:BrowserWorkspace.BrowserHeader>
+    <!-- The parts of the shared Maps page; the page is composed from them when the pane initializes. -->
+    <Grid x:Name="LevelsHost" Grid.Row="1" SizeChanged="LevelsWorkspace_SizeChanged">
+      <Grid x:Name="LevelsListPart">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
         <Grid Visibility="{x:Bind FileListCard.Visibility, Mode=OneWay}">
           <browsing:BrowserFilterToolbar x:Name="LevelsSearchToolbar"
                                          AutomationProperties.AutomationId="Levels.BrowserToolbar"
@@ -52,9 +51,7 @@
             </browsing:BrowserFilterToolbar.Actions>
           </browsing:BrowserFilterToolbar>
         </Grid>
-      </layout:BrowserWorkspace.BrowserHeader>
-      <layout:BrowserWorkspace.BrowserContent>
-        <Grid x:Name="LeftPanelContent">
+        <Grid x:Name="LeftPanelContent" Grid.Row="1">
 
           <Grid
             x:Name="FileListCard"
@@ -193,9 +190,8 @@
             </StackPanel>
           </Grid>
         </Grid>
-      </layout:BrowserWorkspace.BrowserContent>
-      <layout:BrowserWorkspace.PreviewContent>
-        <Grid>
+      </Grid>
+        <Grid x:Name="LevelsMapPart">
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -297,8 +293,7 @@
                                     loc:LiveText.Keys="AutomationProperties.Name=UI.LevelImageLayer" />
           </Grid>
         </Grid>
-      </layout:BrowserWorkspace.PreviewContent>
-      <layout:BrowserWorkspace.InspectorHeader>
+      <Grid Visibility="Collapsed">
         <SelectorBar x:Name="PanelSelector"
                      AutomationProperties.AutomationId="Levels.Panels"
                      loc:LiveText.Keys="AutomationProperties.Name=UI.Options"
@@ -308,9 +303,8 @@
           <SelectorBarItem x:Name="ExportPanelItem" AutomationProperties.AutomationId="ExportPanelItem"
                            loc:LiveText.Keys="Text=UI.Export;AutomationProperties.Name=UI.Export" />
         </SelectorBar>
-      </layout:BrowserWorkspace.InspectorHeader>
-      <layout:BrowserWorkspace.InspectorContent>
-        <Grid>
+      </Grid>
+        <Grid x:Name="LevelsPanelPart">
 
           <!-- Display pane -->
           <ScrollViewer x:Name="DisplayPane"
@@ -468,8 +462,7 @@
             </StackPanel>
           </ScrollViewer>
         </Grid>
-      </layout:BrowserWorkspace.InspectorContent>
-    </layout:BrowserWorkspace>
+    </Grid>
 
     <StackPanel Grid.Row="2" Spacing="4">
       <ProgressBar

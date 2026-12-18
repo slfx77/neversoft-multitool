@@ -21,6 +21,7 @@ using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Operations;
 using Slfx77.Multitool.WinUI.Workflows;
+using Slfx77.Multitool.WinUI.Workspaces;
 using SharedTable = Slfx77.Multitool.WinUI.Tables.FileTableBehavior;
 
 namespace NeversoftMultitool;
@@ -62,6 +63,8 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     private long _outputRevision;
     private long _jobRevision;
     private Task? _shutdown;
+    private ToolWorkspace? _page;
+    private PanelSection? _details;
 
     /// <summary>Connects the existing table to independent input actions and one complete extraction job.</summary>
     public ArchiveExtractorTab()
@@ -70,7 +73,11 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         SharedTable.SetHeader(FileTableHost, FileColumnHeader);
         SharedTable.SetItemsView(FileTableHost, FilesListView);
         SharedTable.SetSource(FileTableHost, _filter.VisibleItems);
-        SharedTable.SetProjectionChangedHandler(FileTableHost, RestoreFocusedRow);
+        SharedTable.SetProjectionChangedHandler(FileTableHost, () =>
+        {
+            RestoreFocusedRow();
+            ShowCount();
+        });
         ArchiveSearchToolbar.SearchChanged += ArchiveSearchChanged;
         ArchiveOutputFolder.PathChanged += OutputPathChanged;
         ArchiveOutputFolder.BrowseRequested += OutputBrowseRequested;
@@ -112,6 +119,71 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             return;
         }
         _focusedRow = row;
+        ShowDetails(row);
+    }
+
+    /// <summary>Moves the parts into the shared tool page: paths at the top, the search over the table, details at the right.</summary>
+    /// <param name="localization">The window's display language.</param>
+    private void ComposePage(LocalizationController localization)
+    {
+        PartsHolder.Children.Clear();
+        var page = _page = new ToolWorkspace(localization, "Archives", hasOptions: true,
+            panelName: catalog => catalog.GetString("Archives.Details"));
+        page.AddField("Archive", catalog => catalog.GetString("Archives.Field.Archive"), InputPathText, OpenArchiveButton);
+        var detected = page.AddField("Detected", catalog => catalog.GetString("Archives.Field.Detected"), DetectedLine);
+        detected.Visibility = Visibility.Collapsed;
+        DetectedRow = detected;
+        page.AddField("Output", catalog => catalog.GetString("Archives.Field.Output"), ArchiveOutputFolder);
+        page.Bar.Add(ArchiveSearchToolbar, stretches: true);
+        page.Body = FileTableHost;
+        foreach (var command in RunCommands.Children.ToArray())
+        {
+            RunCommands.Children.Remove(command);
+            page.Actions.Children.Add(command);
+        }
+        _details = new PanelSection(localization.Language.Catalog.GetString("Archives.FileDetails"));
+        _details.Visibility = Visibility.Collapsed;
+        page.Options.Children.Add(_details);
+        Content = page;
+    }
+
+    /// <summary>The Detected line, shown once an archive is open.</summary>
+    private FrameworkElement? DetectedRow { get; set; }
+
+    /// <summary>Writes the archive's facts, the shown count and the run command's count in the display language.</summary>
+    private void ShowCount()
+    {
+        if (_disposed || _page is null)
+        {
+            return;
+        }
+        var culture = _localization?.Language.Culture ?? CultureInfo.CurrentCulture;
+        _page.Status.Text = _files.Count == 0 ? string.Empty
+            : string.Format(culture, _catalog.GetString("Archives.Shown"), _filter.VisibleItems.Count, _files.Count);
+        ExtractButton.Content = string.Format(culture, _catalog.GetString("Archives.ExtractAll"), _files.Count);
+        ArchiveFactsText.Text = string.Format(culture, _catalog.GetString(_files.Count == 1 ? "Archives.FileCount.One" : "Archives.FileCount"),
+            _files.Count);
+    }
+
+    /// <summary>Shows the selected file's name and place in the archive.</summary>
+    private void ShowDetails(ArchiveFileEntry? row)
+    {
+        if (_details is null)
+        {
+            return;
+        }
+        _details.Items.Clear();
+        _details.Visibility = row is null ? Visibility.Collapsed : Visibility.Visible;
+        if (row is null)
+        {
+            return;
+        }
+        var name = PanelRow.Note(row.FileName);
+        name.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        _details.Items.Add(name);
+        _details.Items.Add(PanelRow.Facts(
+            (_catalog.GetString("Archives.Folder"), row.Folder.Length == 0 ? _catalog.GetString("Archives.Root") : row.Folder),
+            (_catalog.GetString("Archives.Size"), row.SizeDisplay)));
     }
 
     /// <summary>Restores a visible original occurrence after projection without admitting another action.</summary>
@@ -161,6 +233,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         _localization = localization;
         ArchiveSearchToolbar.InitializeSearch(localization);
         ArchiveOutputFolder.Initialize(localization, "Archives.Output");
+        ComposePage(localization);
         localization.Language.Changed += OnLanguageChanged;
         RefreshLanguage();
     }
@@ -190,6 +263,15 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         {
             row.RefreshLanguage(_catalog);
         }
+        if (_page is not null && _details is not null)
+        {
+            // A section keeps the title it was made with, so a new language makes a new one.
+            var at = _page.Options.Children.IndexOf(_details);
+            _details = new PanelSection(_catalog.GetString("Archives.FileDetails")) { Visibility = _details.Visibility };
+            _page.Options.Children[at] = _details;
+        }
+        ShowCount();
+        ShowDetails(_focusedRow);
     }
 
     /// <summary>Tracks the archive picker and its complete listing continuation.</summary>
@@ -323,12 +405,10 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                 {
                     DefaultOutputToInput(archiveDir);
                 }
-                ArchiveNameText.Text = Path.GetFileName(path);
                 ArchiveTypeText.Text = result.Type;
-                ArchiveFileCountText.Text = result.Entries.Count.ToString();
-                ArchiveInfoCard.Visibility = Visibility.Visible;
-                EmptyStatePanel.Visibility = Visibility.Collapsed;
-                FileListCard.Visibility = Visibility.Visible;
+                DetectedRow?.Visibility = Visibility.Visible;
+                ShowDetails(null);
+                ShowCount();
                 StatusAuthorityChanged?.Invoke();
             }, CancellationToken.None);
         }

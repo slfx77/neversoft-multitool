@@ -21,7 +21,7 @@ namespace NeversoftMultitool;
 internal sealed class MeshBrowserPresentation : IAsyncDisposable
 {
     private readonly ThumbnailGallery _gallery;
-    private readonly BrowserFilterToolbar _toolbar;
+    private readonly IGalleryFilterHeader _toolbar;
     private readonly ThumbnailCacheControl _cacheControl;
     private readonly Grid _tableHost;
     private readonly string _workflowId;
@@ -56,7 +56,7 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
     /// <param name="tableHost">The existing native table behavior host.</param>
     /// <param name="workflowId">The stable view-preference and automation namespace.</param>
     /// <param name="failure">Reports asynchronous presentation failures to the owning pane.</param>
-    internal MeshBrowserPresentation(ThumbnailGallery gallery, BrowserFilterToolbar toolbar,
+    internal MeshBrowserPresentation(ThumbnailGallery gallery, IGalleryFilterHeader toolbar,
         ThumbnailCacheControl cacheControl, Grid tableHost, string workflowId, Action<Exception> failure)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(workflowId);
@@ -350,6 +350,9 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
     /// <returns>Whether the same row belongs to the active visible projection.</returns>
     internal bool MatchesFilter(MeshFileEntry entry) => IsCurrent && _visible.Contains(entry);
 
+    /// <summary>The name the list shows for a row, or null for a row it does not hold.</summary>
+    internal string? NameOf(MeshFileEntry entry) => _tiles.TryGetValue(entry, out var tile) ? tile.DisplayName : null;
+
     internal bool SelectForPreview(MeshFileEntry entry)
     {
         if (!IsCurrent || !_tiles.TryGetValue(entry, out var tile) || _typeSelection.IsUpdating)
@@ -375,6 +378,23 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
 
         _gallery.ItemsView.SelectedItem = tile;
         return ReferenceEquals(SelectedEntry, entry);
+    }
+
+    /// <summary>Whether any row is visible.</summary>
+    internal bool HasVisible => IsCurrent && _visible.Count != 0;
+
+    /// <summary>True when every visible row is checked, false when none is, null for some.</summary>
+    internal bool? VisibleCheckState
+    {
+        get
+        {
+            if (!HasVisible)
+            {
+                return false;
+            }
+            var checkedCount = _visible.Count(static entry => entry.IsChecked);
+            return checkedCount == 0 ? false : checkedCount == _visible.Count ? true : null;
+        }
     }
 
     /// <summary>Changes only visible original checks, retaining filtered export selections and preview focus.</summary>

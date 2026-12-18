@@ -19,6 +19,7 @@ using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Controls;
 using Slfx77.Multitool.WinUI.Layout;
+using Slfx77.Multitool.WinUI.Workspaces;
 
 namespace NeversoftMultitool;
 
@@ -34,8 +35,8 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
     private readonly HashSet<string> _loaded = new(StringComparer.Ordinal);
     private readonly DisplayLanguage _strings;
     private readonly Grid _workspace = new();
-    private readonly ExplorePageHeader _sourceHeader = new();
-    private readonly SourceToolbar _sourceToolbar = new();
+    private readonly SourceBar _sourceBar;
+    private readonly List<Button> _sourceCommands = [];
     private readonly SettingsView _settings;
     private (string Game, string? Platform)? _sourceIdentity;
     private string? _path;
@@ -57,7 +58,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
         _views = views;
         _sourceActions = new ExclusiveWorkflowOperation(
             () => SetBusy(true), () => SetBusy(false), ReportSourceFailure);
-        Shell = new ExploreShell(_strings) { Margin = new Thickness(12, 8, 12, 8) };
+        Shell = new ExploreShell(_strings);
         Shell.SetHostActive(false);
         foreach (var (tag, view) in views)
         {
@@ -73,6 +74,12 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
             {
                 header.Visibility = Visibility.Collapsed;
             }
+            if (view.Host is not null)
+            {
+                // The hosting pane shows it as one of its tabs; the window's markup starts every page folded away.
+                content.Visibility = Visibility.Visible;
+                continue;
+            }
             content.Visibility = Visibility.Collapsed;
             _workspace.Children.Add(content);
             Shell.RegisterPane(new ExplorePaneRegistration(tag, () => content));
@@ -80,24 +87,23 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
 
         Shell.WorkspaceContent = _workspace;
         Shell.RegisterRoute(new ExploreRouteRegistration("GameData", "data", new("GameData"), IsDefault: true));
-        Shell.RegisterRoute(new ExploreRouteRegistration("ScriptDecompiler", "data", new("ScriptDecompiler"),
-            "GameData.Scripts", "Explore.DataTool.Scripts"), window.Localization);
         Shell.RegisterRoute(new ExploreRouteRegistration("Levels", "maps", new("Levels"), IsDefault: true));
         // Assets itself is Files on BMT's columns (BMT "assets.browse"); Meshes below leaves in N5 (plan A.5).
         // Textures left in N2, once Assets had checks and Extract selected; Bitmaps in N3b, Video in N4b and Audio in
         // N4a, each with its conversion.
-        Shell.RegisterRoute(new ExploreRouteRegistration("Files", "assets", new("Files"), IsDefault: true));
+        Shell.RegisterRoute(new ExploreRouteRegistration("Files", "assets", new("Files"), "Explore.Assets.Files",
+            "Explore.AssetKind.Files", true) { InView = true }, window.Localization);
         _assetNavigation = Shell.NavigationItems.Single(item => (string)item.Tag == "assets");
         _assetNavigation.IsExpanded = true;
         Shell.RegisterRoute(new ExploreRouteRegistration("MeshConverter", "assets", new("MeshConverter"),
-            "Explore.Meshes", "Explore.AssetKind.MeshConverter"), window.Localization);
+            "Explore.Assets.Models", "Explore.AssetKind.MeshConverter") { InView = true }, window.Localization);
 
         Shell.SelectRoute("Files");
         Shell.NavigationSelectionChanged += OnNavigationChanged;
-        ConfigureSourceHeader();
-        Shell.SourceHeader = _sourceHeader;
+        _sourceBar = CreateSourceBar();
+        Shell.SourceHeader = _sourceBar;
         _settings = new SettingsView(window.Localization, "NeversoftMultitool", (FrameworkElement)window.Content)
-            .AddAppearance().AddLanguage().AddThumbnailCache(thumbnailCache);
+            .UseExploreLayout().AddRestoreDefaults().AddAppearance().AddLanguage().AddThumbnailCache(thumbnailCache);
         PreferencesContent = _settings;
         _strings.Changed += OnLanguageChanged;
     }
@@ -259,7 +265,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
             }
             _path = Path.GetFullPath(path);
             _archive = archive;
-            _sourceToolbar.SourcePath = _path;
+            _sourceBar.SourcePath = _path;
             _sourceIdentity = null;
             RefreshSourceIdentity();
             _loaded.Clear();
@@ -388,11 +394,16 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
     /// <summary>Selects the shared view corresponding to an existing cross-tab navigation identifier.</summary>
     public bool Select(string tag)
     {
-        if (_disposed || _sourceActions.IsBusy || !_views.ContainsKey(tag))
+        if (_disposed || _sourceActions.IsBusy || !_views.TryGetValue(tag, out var view))
         {
             return false;
         }
 
+        if (view.Host is { } host)
+        {
+            Shell.SelectRoute(host.Route);
+            return host.Select();
+        }
         Shell.SelectRoute(tag);
         return true;
     }
@@ -451,14 +462,15 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
         }
     }
 
-    /// <summary>Registers existing source operations in the common native command bar.</summary>
-    private void ConfigureSourceHeader()
+    /// <summary>Creates the shared source line with the existing source operations as its commands.</summary>
+    /// <returns>The source bar shown above every Explore view.</returns>
+    private SourceBar CreateSourceBar()
     {
-        _sourceToolbar.SetLocalization(_window.Localization, "Explore.NoSource");
-        _sourceToolbar.AddCommand("Explore.OpenFolder", "Explore.OpenFolder", new FontIcon { Glyph = "\uE8B7" }, OnOpenFolder);
-        _sourceToolbar.AddCommand("Explore.OpenArchive", "Explore.OpenArchive", new FontIcon { Glyph = "\uE8E5" }, OnOpenArchive);
-        _sourceToolbar.AddCommand("Explore.Refresh", "Explore.Refresh", new FontIcon { Glyph = "\uE72C" }, OnRefresh);
-        _sourceHeader.Toolbar = _sourceToolbar;
+        var bar = new SourceBar(_window.Localization, "Explore.NoSource");
+        _sourceCommands.Add(bar.AddCommand("Source.OpenFile", "Explore.OpenArchive", OnOpenArchive));
+        _sourceCommands.Add(bar.AddCommand("Source.OpenFolder", "Explore.OpenFolder", OnOpenFolder));
+        _sourceCommands.Add(bar.AddCommand("Explore.Refresh", "Explore.Refresh", OnRefresh, "\uE72C"));
+        return bar;
     }
 
     private bool IsCurrentSource(BrowserSnapshot snapshot) => !_disposed && !_window.IsWindowClosing &&
@@ -506,8 +518,8 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
     private void RefreshSourceIdentity()
     {
         var catalog = _strings.Catalog;
-        _sourceHeader.SourceLabel = _sourceIdentity is { } identity ? catalog.GetString(identity.Game) : string.Empty;
-        _sourceHeader.PlatformLabel = _sourceIdentity?.Platform is { } platform ? catalog.GetString(platform) : null;
+        _sourceBar.SetDetection(_sourceIdentity is { } identity ? catalog.GetString(identity.Game) : null,
+            _sourceIdentity?.Platform is { } platform ? catalog.GetString(platform) : null);
     }
 
     /// <summary>Updates shared navigation labels while retaining source leases and all native view instances.</summary>
@@ -611,13 +623,38 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
     /// <summary>Runs the selected native scan once for the current source and retains its source lease until completion.</summary>
     private async Task LoadSelectedAsync()
     {
+        if (Shell.SelectedPresentation is { } selected)
+        {
+            await LoadViewAsync(selected.PaneId);
+        }
+    }
+
+    /// <summary>Loads a view shown as a tab of another pane, such as the Script Decompiler in Data, once per source.</summary>
+    /// <param name="tag">The view's identifier.</param>
+    /// <returns>Completion after the view's scan for the current source.</returns>
+    internal async Task LoadHostedViewAsync(string tag)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        await _loadGate.WaitAsync();
+        try
+        {
+            await LoadViewAsync(tag);
+        }
+        finally { _loadGate.Release(); }
+    }
+
+    /// <summary>Runs one view's native scan once for the current source and retains its source lease until completion.</summary>
+    /// <param name="tag">The view's identifier.</param>
+    private async Task LoadViewAsync(string tag)
+    {
         if (_disposed || _path is null)
         {
             return;
         }
 
-        if (Shell.SelectedPresentation is not { } selected) { return; }
-        var tag = selected.PaneId;
         var group = tag is "Levels" or "MeshConverter" ? "meshes" : tag;
         await using var lease = _session.AcquireCurrent();
         if (lease is null)
@@ -660,7 +697,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
     private void SetBusy(bool busy)
     {
         busy |= _disposed || _sourceActions.IsBusy;
-        foreach (var button in _sourceToolbar.PrimaryCommands.OfType<AppBarButton>())
+        foreach (var button in _sourceCommands)
         {
             button.IsEnabled = !busy;
         }

@@ -25,4 +25,7 @@ internal sealed record ExploreView(UserControl Content, Func<string, Task> LoadF
 
     /// <summary>Gets optional source-identified navigation through this workspace's existing window projection.</summary>
     public Action<Action<string, BrowserSnapshot>>? BindNavigation { get; init; }
+
+    /// <summary>Gets the route whose pane shows this view as one of its tabs and the tab's selection; null for a view with its own route.</summary>
+    public (string Route, Func<bool> Select)? Host { get; init; }
 }

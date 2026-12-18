@@ -11,273 +11,154 @@
   xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
   xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing">
 
-  <Grid Padding="16"
-        VerticalAlignment="Stretch">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
+  <!-- The parts below move into the shared tool page once the window's language is known. -->
+  <Grid x:Name="PartsHolder">
+    <TextBox x:Name="BuildsDirText" IsReadOnly="True" MinWidth="0" />
+    <Button x:Name="BuildsBrowseButton" AutomationProperties.AutomationId="HashReviewer.BuildsBrowse"
+            Click="BuildsBrowse_Click"  loc:LiveText.Keys="Content=HashReviewer.Browse" />
+    <TextBox x:Name="CandidatesPathText" IsReadOnly="True" MinWidth="0" />
+    <Button x:Name="CandidatesBrowseButton" AutomationProperties.AutomationId="HashReviewer.CandidatesBrowse"
+            Click="CandidatesBrowse_Click"  loc:LiveText.Keys="Content=HashReviewer.Browse" />
 
-    <!-- Header row -->
-    <Grid Grid.Row="0"
-          Margin="0,0,0,8">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="*" />
-        <ColumnDefinition Width="Auto" />
-      </Grid.ColumnDefinitions>
-      <StackPanel Style="{StaticResource TabHeaderStackPanelStyle}">
-        <TextBlock
-          Style="{StaticResource SubtitleTextBlockStyle}"  loc:LiveText.Keys="Text=UI.HashReviewer" />
-        <TextBlock
-          Style="{StaticResource TabSubtitleStyle}"  loc:LiveText.Keys="Text=UI.ReviewBruteForceCandidatesToBuildTheQBKeyNameDictionary" />
-      </StackPanel>
-      <StackPanel
-        Grid.Column="1"
-        Style="{StaticResource SelectButtonsPanelStyle}">
-        <Button
-          x:Name="ExportButton"
-          Click="ExportButton_Click"
-          IsEnabled="False"  loc:LiveText.Keys="Content=UI.ExportDictionary" />
-      </StackPanel>
-    </Grid>
-
-    <!-- Main content: texture preview + candidate panel -->
-    <layout:BrowserWorkspace
-      x:Name="ReviewCard"
-      Grid.Row="1"
-      VerticalAlignment="Stretch"
-      HasInspector="False"
-      HasCollapsiblePreview="False"
-      InitialBrowserWidth="300"
-      BrowserPanelAutomationId="HashReviewer.PreviewPanel"
-      BrowserSplitterAutomationId="HashReviewer.PreviewSplitter"
-      Visibility="Collapsed">
-      <layout:BrowserWorkspace.BrowserContent>
-        <!-- Left: Texture preview -->
-        <Grid Margin="8" RowSpacing="8">
-          <Grid.RowDefinitions>
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-          </Grid.RowDefinitions>
-          <images:ImagePreviewControl x:Name="TexturePreview" MinHeight="200"
-                                      ContinuousZoomEnabled="True"
-                                      AutomationProperties.AutomationId="HashReviewer.TexturePreview" />
-          <TextBlock x:Name="TextureDimensionsText" Grid.Row="1"
-                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                     Style="{StaticResource CaptionTextBlockStyle}"
-                     TextWrapping="Wrap" IsTextSelectionEnabled="True"
-                     AutomationProperties.AutomationId="HashReviewer.PreviewDetails" />
-        </Grid>
-      </layout:BrowserWorkspace.BrowserContent>
-      <layout:BrowserWorkspace.PreviewContent>
-        <!-- Right: Hash info + candidates -->
-        <Grid Margin="8"
-              VerticalAlignment="Stretch">
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-          </Grid.RowDefinitions>
-
-          <!-- Hash info card -->
-          <Border Grid.Row="0"
-                  Padding="12"
-                  Margin="0,0,0,8"
-                  Background="{ThemeResource SystemControlBackgroundListLowBrush}"
-                  CornerRadius="{ThemeResource ControlCornerRadius}">
-            <StackPanel Spacing="4">
-              <TextBlock x:Name="ProgressText"
-                         HorizontalAlignment="Right"
-                         TextWrapping="Wrap"
-                         Style="{StaticResource CaptionTextBlockStyle}"
-                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-              <documents:StructuredDetailsView x:Name="HashDetails" MaxHeight="200"
-                  AutomationProperties.AutomationId="HashReviewer.HashDetails" />
-            </StackPanel>
-          </Border>
-
-          <!-- Candidate filter -->
-          <browsing:BrowserFilterToolbar Grid.Row="1"
-                   x:Name="CandidateSearchToolbar" Margin="0,0,0,4"
-                   AutomationProperties.AutomationId="HashReviewer.CandidateSearchToolbar" />
-
-          <!-- Candidates header -->
-          <TextBlock Grid.Row="2"
-                     x:Name="CandidatesHeaderText"
-                     FontWeight="SemiBold"
-                     Margin="0,0,0,4"  loc:LiveText.Keys="Text=UI.Candidates" />
-
-          <!-- Candidates list -->
-          <ListView Grid.Row="3"
-                    x:Name="CandidatesListView" AutomationProperties.AutomationId="HashReviewer.Candidates"
-                    SelectionMode="None">
-            <ListView.ItemTemplate>
-              <DataTemplate x:DataType="local:HashCandidate">
-                <Grid Margin="0,2" Padding="4">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                  </Grid.ColumnDefinitions>
-                  <TextBlock Grid.Column="0"
-                             Text="{x:Bind Name}"
-                             VerticalAlignment="Center"
-                             FontFamily="Consolas"
-                             FontSize="14" />
-                  <TextBlock Grid.Column="1"
-                             Text="{x:Bind Display}"
-                             VerticalAlignment="Center"
-                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                             FontSize="12"
-                             Margin="8,0"
-                             Visibility="Collapsed" />
-                  <Button Grid.Column="2"
-                          MinWidth="70"
-                          Click="AcceptCandidate_Click"
-                          Tag="{x:Bind Name}"  loc:LiveText.Keys="Content=UI.Accept" />
-                </Grid>
-              </DataTemplate>
-            </ListView.ItemTemplate>
-          </ListView>
-
-          <!-- Pagination -->
-          <Grid Grid.Row="4" Margin="0,8,0,0">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="Auto" />
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <Button x:Name="PrevPageButton"
-                    Grid.Column="0"
-                    Click="PrevPage_Click"
-                    IsEnabled="False"  loc:LiveText.Keys="Content=UI.Prev10" />
-            <TextBlock x:Name="PageInfoText"
-                       Grid.Column="1"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            <Button x:Name="NextPageButton"
-                    Grid.Column="2"
-                    Click="NextPage_Click"
-                    IsEnabled="False"  loc:LiveText.Keys="Content=UI.Next10" />
-          </Grid>
-
-          <!-- Manual entry -->
-          <Grid Grid.Row="5" Margin="0,8,0,0">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="Auto" />
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock Grid.Column="0"
-                       VerticalAlignment="Center"
-                       Margin="0,0,8,0"  loc:LiveText.Keys="Text=UI.Manual" />
-            <TextBox x:Name="ManualEntryText"
-                     Grid.Column="1"
-                     Margin="0,0,8,0"
-                     FontFamily="Consolas"  loc:LiveText.Keys="PlaceholderText=UI.TypeAName" />
-            <Button Grid.Column="2"
-                    MinWidth="70"
-                    Click="ManualAccept_Click"  loc:LiveText.Keys="Content=UI.Accept" />
-          </Grid>
-        </Grid>
-      </layout:BrowserWorkspace.PreviewContent>
-    </layout:BrowserWorkspace>
-
-    <!-- Empty state -->
-    <Border
-      x:Name="EmptyStatePanel"
-      Grid.Row="1"
-      VerticalAlignment="Stretch"
-      Style="{StaticResource CardBorderStyle}">
-      <StackPanel HorizontalAlignment="Center"
-                  VerticalAlignment="Center"
-                  Spacing="16">
-        <FontIcon FontSize="64"
-                  Glyph="&#xE71C;"
-                  Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-        <TextBlock x:Name="EmptyStateHeading"
-          FontSize="18"
-          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-          TextAlignment="Center"  loc:LiveText.Keys="Text=UI.NoCandidatesLoaded" />
-        <TextBlock x:Name="EmptyStateDescription"
-          Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-          TextAlignment="Center"  loc:LiveText.Keys="Text=UI.LoadAReviewCandidatesJsonFileAndSetTheBuildsDirectoryToBegin" />
-      </StackPanel>
-    </Border>
-
-    <!-- Progress Bar -->
+    <Button
+      x:Name="ExportButton"
+      Click="ExportButton_Click"
+      IsEnabled="False"  loc:LiveText.Keys="Content=HashReviewer.ExportDictionary" />
     <ProgressBar
       x:Name="ReviewProgress"
-      Grid.Row="2"
+      Width="120"
       Maximum="100"
-      Style="{StaticResource TabProgressBarStyle}" />
+      Visibility="Collapsed" />
+    <TextBlock x:Name="ProgressText"
+               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 
-    <!-- I/O Section -->
-    <Grid Grid.Row="3"
-          Style="{StaticResource IoSectionGridStyle}">
+    <!-- The texture the hash may name, in the panel at the right. -->
+    <Grid x:Name="TexturePane" Padding="12" RowSpacing="6">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="Auto" />
-        <ColumnDefinition Width="*" />
-        <ColumnDefinition Width="Auto" />
-      </Grid.ColumnDefinitions>
-
-      <TextBlock Grid.Row="0" Grid.Column="0"
-                 Style="{StaticResource IoLabelStyle}"  loc:LiveText.Keys="Text=UI.Builds" />
-      <TextBox x:Name="BuildsDirText"
-               Grid.Row="0" Grid.Column="1"
-               IsReadOnly="True"
-               Style="{StaticResource IoTextBoxStyle}" />
-      <Button x:Name="BuildsBrowseButton" Grid.Row="0" Grid.Column="2"
-              AutomationProperties.AutomationId="HashReviewer.BuildsBrowse"
-              MinWidth="120"
-              Click="BuildsBrowse_Click"  loc:LiveText.Keys="Content=UI.Browse" />
-
-      <TextBlock Grid.Row="1" Grid.Column="0"
-                 Style="{StaticResource IoLabelStyle}"  loc:LiveText.Keys="Text=UI.Candidates" />
-      <TextBox x:Name="CandidatesPathText"
-               Grid.Row="1" Grid.Column="1"
-               IsReadOnly="True"
-               Style="{StaticResource IoTextBoxStyle}" />
-      <Button x:Name="CandidatesBrowseButton" Grid.Row="1" Grid.Column="2"
-              AutomationProperties.AutomationId="HashReviewer.CandidatesBrowse"
-              MinWidth="120"
-              Click="CandidatesBrowse_Click"  loc:LiveText.Keys="Content=UI.Browse" />
+      <images:ImagePreviewControl x:Name="TexturePreview" Height="240"
+                                  ContinuousZoomEnabled="True"
+                                  AutomationProperties.AutomationId="HashReviewer.TexturePreview" />
+      <TextBlock x:Name="TextureDimensionsText" Grid.Row="1"
+                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                 Style="{StaticResource CaptionTextBlockStyle}"
+                 TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                 AutomationProperties.AutomationId="HashReviewer.PreviewDetails" />
     </Grid>
 
-    <!-- Navigation Buttons -->
-    <Grid Grid.Row="4" Margin="0,8,0,0">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="Auto" />
-        <ColumnDefinition Width="*" />
-        <ColumnDefinition Width="Auto" />
-      </Grid.ColumnDefinitions>
+    <Grid x:Name="ReviewBody">
+      <!-- The hash under review, then its candidates. -->
+      <Grid x:Name="ReviewCard" Padding="12,6,12,12" Visibility="Collapsed">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <documents:StructuredDetailsView x:Name="HashDetails" MaxHeight="200" Margin="0,0,0,8"
+            AutomationProperties.AutomationId="HashReviewer.HashDetails" />
+
+        <TextBlock Grid.Row="1"
+                   x:Name="CandidatesHeaderText"
+                   FontWeight="SemiBold"
+                   Margin="0,6,0,6"  loc:LiveText.Keys="Text=HashReviewer.Candidates" />
+
+        <browsing:BrowserFilterToolbar Grid.Row="2"
+                 x:Name="CandidateSearchToolbar" Margin="0,0,0,6"
+                 AutomationProperties.AutomationId="HashReviewer.CandidateSearchToolbar" />
+
+        <ListView Grid.Row="3"
+                  x:Name="CandidatesListView" AutomationProperties.AutomationId="HashReviewer.Candidates"
+                  SelectionMode="None">
+          <ListView.ItemTemplate>
+            <DataTemplate x:DataType="local:HashCandidate">
+              <Grid Margin="0,2" Padding="4">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0"
+                           Text="{x:Bind Name}"
+                           VerticalAlignment="Center"
+                           FontFamily="Consolas"
+                           FontSize="14" />
+                <TextBlock Grid.Column="1"
+                           Text="{x:Bind Display}"
+                           VerticalAlignment="Center"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           FontSize="12"
+                           Margin="8,0"
+                           Visibility="Collapsed" />
+                <Button Grid.Column="2"
+                        MinWidth="70"
+                        Click="AcceptCandidate_Click"
+                        Tag="{x:Bind Name}"  loc:LiveText.Keys="Content=UI.Accept" />
+              </Grid>
+            </DataTemplate>
+          </ListView.ItemTemplate>
+        </ListView>
+
+        <Grid Grid.Row="4" Margin="0,6,0,0" ColumnSpacing="6">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <Button x:Name="PrevPageButton"
+                  Click="PrevPage_Click"
+                  IsEnabled="False"  loc:LiveText.Keys="Content=UI.Prev10" />
+          <Button x:Name="NextPageButton"
+                  Grid.Column="1"
+                  Click="NextPage_Click"
+                  IsEnabled="False"  loc:LiveText.Keys="Content=UI.Next10" />
+          <TextBlock x:Name="PageInfoText"
+                     Grid.Column="2"
+                     VerticalAlignment="Center"
+                     Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Grid>
+
+        <Grid Grid.Row="5" Margin="0,12,0,0" ColumnSpacing="6">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock VerticalAlignment="Center" MinWidth="60"  loc:LiveText.Keys="Text=HashReviewer.Name" />
+          <TextBox x:Name="ManualEntryText"
+                   Grid.Column="1"
+                   FontFamily="Consolas"  loc:LiveText.Keys="PlaceholderText=UI.TypeAName" />
+          <Button Grid.Column="2"
+                  Click="ManualAccept_Click"  loc:LiveText.Keys="Content=UI.Accept" />
+        </Grid>
+      </Grid>
+
+      <StackPanel x:Name="EmptyStatePanel" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+        <TextBlock x:Name="EmptyStateHeading"
+          Style="{StaticResource BodyStrongTextBlockStyle}"
+          TextAlignment="Center"  loc:LiveText.Keys="Text=UI.NoCandidatesLoaded" />
+        <TextBlock x:Name="EmptyStateDescription"
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+          TextAlignment="Center"  loc:LiveText.Keys="Text=UI.LoadAReviewCandidatesJsonFileAndSetTheBuildsDirectoryToBegin" />
+      </StackPanel>
+    </Grid>
+
+    <StackPanel x:Name="HashCommands" Orientation="Horizontal" Spacing="6">
       <Button x:Name="PrevHashButton"
-              Grid.Column="0"
-              MinWidth="120"
               Click="PrevHash_Click"
-              IsEnabled="False"  loc:LiveText.Keys="Content=UI.PreviousHash" />
+              IsEnabled="False"  loc:LiveText.Keys="Content=HashReviewer.PreviousHash" />
       <Button x:Name="SkipButton"
-              Grid.Column="1"
-              MinWidth="80"
-              HorizontalAlignment="Center"
               Click="SkipHash_Click"
               IsEnabled="False"  loc:LiveText.Keys="Content=UI.Skip" />
       <Button x:Name="NextHashButton"
-              Grid.Column="2"
-              MinWidth="120"
               Click="NextHash_Click"
-              IsEnabled="False"  loc:LiveText.Keys="Content=UI.NextHash" />
-    </Grid>
+              IsEnabled="False"
+              Style="{StaticResource AccentButtonStyle}"  loc:LiveText.Keys="Content=HashReviewer.NextHash" />
+    </StackPanel>
   </Grid>
 </UserControl>

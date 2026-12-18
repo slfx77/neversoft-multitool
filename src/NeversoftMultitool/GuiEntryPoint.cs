@@ -15,7 +15,10 @@ public static class GuiEntryPoint
     public static int Run(string[] args)
     {
         // A bare folder or archive path becomes the Explore source at startup.
-        App.StartupSource = Array.Find(args, static a => Directory.Exists(a) || File.Exists(a));
+        App.Picture = PagePicture.Parse(args);
+        string? picture = App.Picture?.Path;
+        App.StartupSource = Array.Find(args, a => (Directory.Exists(a) || File.Exists(a)) &&
+            !string.Equals(Path.GetFullPath(a), picture, StringComparison.OrdinalIgnoreCase));
         return Start();
     }
 

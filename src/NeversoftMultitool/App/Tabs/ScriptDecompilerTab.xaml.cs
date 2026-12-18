@@ -15,6 +15,7 @@ using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Operations;
 using Slfx77.Multitool.WinUI.Workflows;
+using Slfx77.Multitool.WinUI.Workspaces;
 using SharedTable = Slfx77.Multitool.WinUI.Tables.FileTableBehavior;
 
 namespace NeversoftMultitool;
@@ -74,6 +75,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     private ScopedWindowWorkflowServices? _exportStatus;
     private long _exportStatusRevision;
     private long _openFileStatusRevision;
+    private ScriptWorkspace? _page;
 
     /// <summary>Initializes retained native controls and borrows the shared export display after status configuration.</summary>
     public ScriptDecompilerTab()
@@ -89,8 +91,6 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         SharedTable.SetItemsView(NodeTableHost, NodesListView);
         SharedTable.SetSource(NodeTableHost, _nodeFilter.VisibleItems);
         SharedTable.SetProjectionChangedHandler(NodeTableHost, RestoreNodeFocus);
-        FilesSearchToolbar.SearchChanged += FilesSearchChanged;
-        NodesSearchToolbar.SearchChanged += NodesSearchChanged;
         ScriptOutputFolder.PathChanged += OutputPathChanged;
         ScriptOutputFolder.BrowseRequested += OutputBrowseRequested;
         DetailsPane.SetPresentationActive(false);
@@ -143,13 +143,10 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             }
             return;
         }
-        ScriptsWorkspace.Initialize(localization, "UI.Files", "UI.Properties", "Scripts");
-        FilesSearchToolbar.InitializeSearch(localization);
-        NodesSearchToolbar.InitializeSearch(localization);
         ScriptOutputFolder.Initialize(localization, "Scripts.Output");
         ContentsPane.Initialize(localization, "Scripts.Contents");
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(ContentsPane, localization);
-        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(ScriptPresentationSelector, localization);
+        ComposePage(localization);
         _contentsInitialized = true;
         _searchLocalization = localization;
         UpdateContentsAvailability();
@@ -169,28 +166,57 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         var available = file.ByteLength is >= 0;
         if (!available && IsContentsSelected)
         {
-            ScriptPresentationSelector.SelectedItem = ScriptDetailsItem;
+            _page?.Pages.Select(DetailsPage);
         }
-        ScriptContentsItem.IsEnabled = available;
-        if (available)
-        {
-            localization.SetRaw(ScriptContentsItem, ToolTipService.ToolTipProperty, null);
-            localization.SetRaw(ScriptContentsItem, AutomationProperties.HelpTextProperty, string.Empty);
-            localization.SetRaw(ScriptPresentationSelector, ToolTipService.ToolTipProperty, null);
-            localization.SetRaw(ScriptPresentationSelector, AutomationProperties.HelpTextProperty, string.Empty);
-        }
-        else
-        {
-            const string key = "Script.Presentation.LengthUnavailable";
-            localization.Bind(ScriptContentsItem, ToolTipService.ToolTipProperty, key);
-            localization.Bind(ScriptContentsItem, AutomationProperties.HelpTextProperty, key);
-            localization.Bind(ScriptPresentationSelector, ToolTipService.ToolTipProperty, key);
-            localization.Bind(ScriptPresentationSelector, AutomationProperties.HelpTextProperty, key);
-        }
+        // Contents needs the file's length; without it the page is left out for that file.
+        _page?.Pages.ShowOnly(available ? [DetailsPage, ContentsPage] : [DetailsPage]);
+        _ = localization;
     }
 
-    /// <summary>Uses stable native selection identity rather than translated presentation captions.</summary>
-    private bool IsContentsSelected => ReferenceEquals(ScriptPresentationSelector.SelectedItem, ScriptContentsItem);
+    /// <summary>Uses the stable page id rather than translated presentation captions.</summary>
+    private bool IsContentsSelected => _page?.Pages.SelectedId == ContentsPage;
+
+    private const string DetailsPage = "details";
+    private const string ContentsPage = "contents";
+
+    /// <summary>Moves the parts into Shared's script page: files, nodes, then Details and Contents, with the output line under them.</summary>
+    /// <param name="localization">The window's display language.</param>
+    private void ComposePage(LocalizationController localization)
+    {
+        PartsHolder.Children.Clear();
+        ContentsPane.Visibility = Visibility.Visible;
+        var page = _page = new ScriptWorkspace(localization, new ScriptWorkspaceParts
+        {
+            Files = FilesHost,
+            Nodes = NodeTableHost,
+            Pages =
+            [
+                new WorkspacePage(DetailsPage, "Script.Presentation.Details", ScriptDetailsHost),
+                new WorkspacePage(ContentsPage, "Script.Presentation.Contents", ContentsPane)
+            ]
+        });
+        page.Output.Show(localization, catalog => catalog.GetString("Scripts.Field.Output"), ScriptOutputFolder,
+            ExportStatusText, ExportProgress, CancelButton, ExportButton);
+        page.FileSearch.TextChanged += (_, _) => FilesSearchChanged();
+        page.NodeSearch.TextChanged += (_, _) => NodesSearchChanged();
+        page.Pages.SelectionChanged += (_, _) => PresentationPageChanged();
+        Content = page;
+    }
+
+    /// <summary>Writes the counts under the files and the nodes.</summary>
+    private void ShowCounts()
+    {
+        if (_page is null || _searchLocalization is null)
+        {
+            return;
+        }
+        var catalog = _searchLocalization.Language.Catalog;
+        var culture = _searchLocalization.Language.Culture;
+        _page.FileCount = _parentFiles.Count == 0 ? string.Empty
+            : string.Format(culture, catalog.GetString(_parentFiles.Count == 1 ? "Scripts.FileCount.One" : "Scripts.FileCount"), _parentFiles.Count);
+        _page.NodeCount = _nodeItems.Count == 0 ? string.Empty
+            : string.Format(culture, catalog.GetString(_nodeItems.Count == 1 ? "Scripts.NodeCount.One" : "Scripts.NodeCount"), _nodeItems.Count);
+    }
 
     /// <summary>Coordinates the retained native details and content controls when their tab enters or leaves presentation.</summary>
     private void UpdateScriptPresentationActivity()
@@ -211,14 +237,12 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     /// <summary>Switches native presentation without replacing same-file content state or parsed node rows.</summary>
     /// <param name="sender">The retained native presentation selector.</param>
     /// <param name="args">The native selected-mode notification.</param>
-    private void ScriptPresentationSelector_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    private void PresentationPageChanged()
     {
         if (!_contentsInitialized || _disposed)
         {
             return;
         }
-        ScriptDetailsHost.Visibility = IsContentsSelected ? Visibility.Collapsed : Visibility.Visible;
-        ContentsPane.Visibility = IsContentsSelected ? Visibility.Visible : Visibility.Collapsed;
         UpdateScriptPresentationActivity();
     }
 
@@ -468,24 +492,23 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     }
 
     /// <summary>Changes file visibility without clearing an independently retained detail or export input.</summary>
-    /// <param name="sender">The retained shared file-search toolbar.</param>
-    /// <param name="args">The query-change notification.</param>
-    private void FilesSearchChanged(object? sender, EventArgs args)
+    private void FilesSearchChanged()
     {
         if (!_disposed)
         {
-            _fileFilter.SetFilter(FilesSearchToolbar.Query);
+            _fileFilter.SetFilter(FileQuery);
         }
     }
 
+    /// <summary>The text in the file search, or nothing before the page is made.</summary>
+    private string FileQuery => _page?.FileSearch.Text.Trim() ?? string.Empty;
+
     /// <summary>Changes node visibility without changing original node indices or the displayed detail.</summary>
-    /// <param name="sender">The retained shared node-search toolbar.</param>
-    /// <param name="args">The query-change notification.</param>
-    private void NodesSearchChanged(object? sender, EventArgs args)
+    private void NodesSearchChanged()
     {
         if (!_disposed)
         {
-            _nodeFilter.SetFilter(NodesSearchToolbar.Query);
+            _nodeFilter.SetFilter(_page?.NodeSearch.Text.Trim() ?? string.Empty);
         }
     }
 
@@ -715,8 +738,6 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         catch (Exception error) { failures.Add(error); }
         try { _exportPresentation?.Dispose(); }
         catch (Exception error) { failures.Add(error); }
-        FilesSearchToolbar.SearchChanged -= FilesSearchChanged;
-        NodesSearchToolbar.SearchChanged -= NodesSearchChanged;
         ScriptOutputFolder.PathChanged -= OutputPathChanged;
         ScriptOutputFolder.BrowseRequested -= OutputBrowseRequested;
         ContentsPane.Failed -= ContentsPane_Failed;
@@ -739,15 +760,11 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         catch (Exception error) { failures.Add(error); }
         try { _presentationActivity.Dispose(); DetailsPane.Dispose(); }
         catch (Exception error) { failures.Add(error); }
-        try { await FilesSearchToolbar.DisposeAsync(); }
-        catch (Exception error) { failures.Add(error); }
-        try { await NodesSearchToolbar.DisposeAsync(); }
-        catch (Exception error) { failures.Add(error); }
         // Shared closes layout admission before fallible cleanup; retain its first failure on retries.
         if (!_workspaceDisposalAttempted)
         {
             _workspaceDisposalAttempted = true;
-            try { ScriptsWorkspace.Dispose(); }
+            try { _page?.Dispose(); }
             catch (Exception error) { _workspaceDisposalFailure = error; }
         }
         if (_workspaceDisposalFailure is { } workspaceFailure)
@@ -1005,6 +1022,11 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
 
         _fileFilter.ReplaceItems(_parentFiles);
         UpdateUiState();
+        // The first file opens, as every list in Explore opens its first entry.
+        if (_focusedFile is null && _parentFiles.OfType<ScriptFileEntry>().FirstOrDefault() is { } first)
+        {
+            _ = SelectScriptFileAsync(first);
+        }
     }
 
     /// <summary>Parses an original row while retaining ordinary per-item diagnostics and propagating cancellation.</summary>
@@ -1163,6 +1185,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
 
         EmptyStatePanel.Visibility = hasFiles ? Visibility.Collapsed : Visibility.Visible;
         FileListCard.Visibility = hasFiles ? Visibility.Visible : Visibility.Collapsed;
+        ShowCounts();
         ExportButton.IsEnabled = !_disposed && _sourceReady && !_exporter.IsBusy && hasFiles && hasOutput;
         ExportButton.Visibility = _exporter.IsBusy ? Visibility.Collapsed : Visibility.Visible;
         CancelButton.Visibility = _exporter.IsBusy ? Visibility.Visible : Visibility.Collapsed;
@@ -1211,6 +1234,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         var status = _status?.WithStatusAuthority(() => IsCurrent(source) && requestId == _nodeListRequestId, token: CancellationToken.None);
         _nodeItems.Clear();
         _nodeFilter.ReplaceItems([]);
+        ShowCounts();
         LiveText.Bind(NodesPlaceholderText, TextBlock.TextProperty, "Script.Detail.SelectFile");
         NodesPlaceholderText.Visibility = Visibility.Visible;
         if (selected is not (TrgFileEntry or QbFileEntry or GbcThps1ScriptFileEntry or GbcThps2ScriptFileEntry))
@@ -1237,12 +1261,13 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
                 {
                     RefreshQbDisplay(qb);
                 }
-                _fileFilter.SetFilter(FilesSearchToolbar.Query);
+                _fileFilter.SetFilter(FileQuery);
                 foreach (var child in result.Children)
                 {
                     _nodeItems.Add(child);
                 }
                 _nodeFilter.ReplaceItems(_nodeItems);
+                ShowCounts();
                 _documentAdapter = result.Adapter;
                 LiveText.Bind(NodesPlaceholderText, TextBlock.TextProperty,
                     result.Children.Count > 0 ? "Script.Detail.SelectFile" : "Script.Detail.EmptyNodes");
@@ -1400,7 +1425,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         if (!_nodeFilter.VisibleItems.Contains(row))
         {
             // Reference navigation reveals the original occurrence, never a projected row index.
-            NodesSearchToolbar.Query = string.Empty;
+            _page?.NodeSearch.Text = string.Empty;
             DispatcherQueue.TryEnqueue(() => CompleteScriptNavigation(row, source, adapter, revision));
             return;
         }
@@ -1509,6 +1534,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         {
             _nodeFilter.ReplaceItems([]);
         }
+        ShowCounts();
         LiveText.Bind(NodesPlaceholderText, TextBlock.TextProperty, "Script.Detail.SelectFile");
         NodesPlaceholderText.Visibility = Visibility.Visible;
         ShowDetailStatus("UI.ClickOnAnEntryToPreview");

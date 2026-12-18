@@ -8,205 +8,101 @@
   xmlns:local="using:NeversoftMultitool"
   xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing">
 
-  <Grid Padding="16"
-        VerticalAlignment="Stretch">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
+  <!-- The parts below move into the shared tool page once the window's language is known. -->
+  <Grid x:Name="PartsHolder">
+    <TextBox x:Name="InputPathText" IsReadOnly="True" MinWidth="0"
+             AutomationProperties.AutomationId="Unpack.Root" />
+    <Button x:Name="InputBrowseButton" Click="InputBrowse_Click" loc:LiveText.Keys="Content=Unpack.Browse" />
 
-    <!-- Header row -->
-    <Grid Grid.Row="0"
-          Margin="0,0,0,8">
-      <StackPanel Style="{StaticResource TabHeaderStackPanelStyle}">
-        <TextBlock
-          Style="{StaticResource SubtitleTextBlockStyle}"  loc:LiveText.Keys="Text=UI.GameUnpacker" />
-        <TextBlock
-          Style="{StaticResource TabSubtitleStyle}"  loc:LiveText.Keys="Text=UI.UnpackAllGameArchivesInADirectoryIncludingNestedArchives" />
-      </StackPanel>
+    <browsing:BrowserFilterToolbar x:Name="UnpackSearchToolbar"
+        AutomationProperties.AutomationId="Unpack.SearchToolbar" />
+
+    <Grid x:Name="ArchiveTableHost" VerticalAlignment="Stretch"
+          local:FileTableBehavior.IsEnabled="True">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+      </Grid.RowDefinitions>
+      <Grid x:Name="ArchiveColumnHeader" Grid.Row="0"
+            Style="{StaticResource ColumnHeaderGridStyle}">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="60" />
+          <ColumnDefinition Width="100" />
+        </Grid.ColumnDefinitions>
+        <Button Grid.Column="0"
+                Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                local:FileTableBehavior.SortProperty="RelativePath"  loc:LiveText.Keys="Content=UI.Archive.66f4804e" />
+        <Button Grid.Column="1"
+                Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                local:FileTableBehavior.SortProperty="ArchiveType"  loc:LiveText.Keys="Content=UI.Type.baaddf70" />
+        <Button Grid.Column="2"
+                Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                local:FileTableBehavior.SortProperty="Status"  loc:LiveText.Keys="Content=UI.Status" />
+      </Grid>
+
+      <!-- Archives ListView -->
+      <ListView
+        x:Name="ArchivesListView" AutomationProperties.AutomationId="Unpack.Archives"
+        Grid.Row="1" SelectionMode="None"
+        Style="{StaticResource FileListViewStyle}">
+        <ListView.ItemTemplate>
+          <DataTemplate x:DataType="local:UnpackArchiveEntry">
+            <Grid Style="{StaticResource ListItemRowGridStyle}"
+                  local:FileTableBehavior.IsRow="True">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="60" />
+                <ColumnDefinition Width="100" />
+              </Grid.ColumnDefinitions>
+              <TextBlock
+                Grid.Column="0"
+                VerticalAlignment="Center"
+                Text="{x:Bind RelativePath}"
+                TextTrimming="CharacterEllipsis"
+                ToolTipService.ToolTip="{x:Bind FilePath}" />
+              <TextBlock
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Text="{x:Bind ArchiveType}" />
+              <TextBlock
+                Grid.Column="2"
+                VerticalAlignment="Center"
+                Foreground="{x:Bind StatusColor, Mode=OneWay}"
+                Text="{x:Bind StatusDisplay, Mode=OneWay}" />
+            </Grid>
+          </DataTemplate>
+        </ListView.ItemTemplate>
+      </ListView>
     </Grid>
 
-    <!-- Stats card -->
-    <Border
-      x:Name="StatsCard"
-      Grid.Row="1"
-      Margin="0,0,0,8"
-      Style="{StaticResource CardBorderStyle}"
-      Visibility="Collapsed">
-      <Grid Padding="12">
-        <StackPanel Orientation="Horizontal" Spacing="24">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock FontWeight="SemiBold"  loc:LiveText.Keys="Text=UI.Archives" />
-            <TextBlock x:Name="TotalArchivesText" Text="0" />
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock FontWeight="SemiBold"  loc:LiveText.Keys="Text=UI.ToExtract" />
-            <TextBlock x:Name="PendingArchivesText" Text="0" />
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock FontWeight="SemiBold"  loc:LiveText.Keys="Text=UI.AlreadyDone" />
-            <TextBlock x:Name="SkippedArchivesText" Text="0" />
-          </StackPanel>
-        </StackPanel>
-      </Grid>
-    </Border>
-
-    <!-- Archive list card -->
-    <Border
-      x:Name="FileListCard"
-      Grid.Row="2"
-      VerticalAlignment="Stretch"
-      Style="{StaticResource CardBorderStyle}"
-      Visibility="Collapsed">
-      <Grid x:Name="ArchiveTableHost" VerticalAlignment="Stretch"
-            local:FileTableBehavior.IsEnabled="True">
-        <Grid.RowDefinitions>
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-        <browsing:BrowserFilterToolbar x:Name="UnpackSearchToolbar" Grid.Row="0" Margin="8,8,8,0"
-            AutomationProperties.AutomationId="Unpack.SearchToolbar" />
-
-        <!-- Column headers -->
-        <Grid x:Name="ArchiveColumnHeader" Grid.Row="1"
-              Style="{StaticResource ColumnHeaderGridStyle}">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="60" />
-            <ColumnDefinition Width="100" />
-          </Grid.ColumnDefinitions>
-          <Button Grid.Column="0"
-                  Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                  local:FileTableBehavior.SortProperty="RelativePath"  loc:LiveText.Keys="Content=UI.Archive.66f4804e" />
-          <Button Grid.Column="1"
-                  Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                  local:FileTableBehavior.SortProperty="ArchiveType"  loc:LiveText.Keys="Content=UI.Type.baaddf70" />
-          <Button Grid.Column="2"
-                  Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                  local:FileTableBehavior.SortProperty="Status"  loc:LiveText.Keys="Content=UI.Status" />
-        </Grid>
-
-        <!-- Archives ListView -->
-        <ListView
-          x:Name="ArchivesListView" AutomationProperties.AutomationId="Unpack.Archives"
-          Grid.Row="2" SelectionMode="None"
-          Style="{StaticResource FileListViewStyle}">
-          <ListView.ItemTemplate>
-            <DataTemplate x:DataType="local:UnpackArchiveEntry">
-              <Grid Style="{StaticResource ListItemRowGridStyle}"
-                    local:FileTableBehavior.IsRow="True">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="60" />
-                  <ColumnDefinition Width="100" />
-                </Grid.ColumnDefinitions>
-                <TextBlock
-                  Grid.Column="0"
-                  VerticalAlignment="Center"
-                  Text="{x:Bind RelativePath}"
-                  TextTrimming="CharacterEllipsis"
-                  ToolTipService.ToolTip="{x:Bind FilePath}" />
-                <TextBlock
-                  Grid.Column="1"
-                  VerticalAlignment="Center"
-                  Text="{x:Bind ArchiveType}" />
-                <TextBlock
-                  Grid.Column="2"
-                  VerticalAlignment="Center"
-                  Foreground="{x:Bind StatusColor, Mode=OneWay}"
-                  Text="{x:Bind StatusDisplay, Mode=OneWay}" />
-              </Grid>
-            </DataTemplate>
-          </ListView.ItemTemplate>
-        </ListView>
-      </Grid>
-    </Border>
-
-    <!-- Empty state -->
-    <Border
-      x:Name="EmptyStatePanel"
-      Grid.Row="2"
-      VerticalAlignment="Stretch"
-      Style="{StaticResource CardBorderStyle}">
-      <StackPanel HorizontalAlignment="Center"
-                  VerticalAlignment="Center"
-                  Spacing="16">
-        <FontIcon FontSize="64"
-                  Glyph="&#xE74C;"
-                  Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-        <TextBlock
-          FontSize="18"
-          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-          TextAlignment="Center"  loc:LiveText.Keys="Text=UI.NoDirectorySelected" />
-        <TextBlock
-          Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-          TextAlignment="Center"  loc:LiveText.Keys="Text=UI.SelectAGameRootDirectoryToScanForArchives" />
-        <Button
-          HorizontalAlignment="Center"
-          Click="InputBrowse_Click"
-          Style="{StaticResource AccentButtonStyle}"  loc:LiveText.Keys="Content=UI.Browse" />
-      </StackPanel>
-    </Border>
-
-    <!-- Borrowed Shared progress retains this route's recursive archive policy. -->
-    <StackPanel Grid.Row="3" Spacing="4">
-      <ProgressBar
-        x:Name="UnpackProgress"
-        Maximum="100"
-        AutomationProperties.AutomationId="Unpack.Progress"
-        Style="{StaticResource TabProgressBarStyle}" />
+    <!-- The run's line and progress stand before its commands; Cancel shows while it runs. -->
+    <StackPanel x:Name="RunCommands" Orientation="Horizontal" Spacing="6">
       <TextBlock
         x:Name="UnpackStatusText"
-        TextWrapping="Wrap"
+        VerticalAlignment="Center"
+        MaxWidth="420"
+        TextTrimming="CharacterEllipsis"
         Visibility="Collapsed"
         AutomationProperties.AutomationId="Unpack.Status"
         AutomationProperties.LiveSetting="Polite"
         Style="{StaticResource CaptionTextBlockStyle}" />
-    </StackPanel>
-
-    <!-- I/O Section (input only) -->
-    <Grid Grid.Row="4"
-          Style="{StaticResource IoSectionGridStyle}">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="Auto" />
-        <ColumnDefinition Width="*" />
-        <ColumnDefinition Width="Auto" />
-      </Grid.ColumnDefinitions>
-
-      <TextBlock Grid.Column="0"
-                 Style="{StaticResource IoLabelStyle}"  loc:LiveText.Keys="Text=UI.Root" />
-      <TextBox x:Name="InputPathText"
-               Grid.Column="1"
-               IsReadOnly="True"
-               Style="{StaticResource IoTextBoxStyle}" />
-      <Button Grid.Column="2"
-              MinWidth="120"
-              Click="InputBrowse_Click"  loc:LiveText.Keys="Content=UI.Browse" />
-    </Grid>
-
-    <!-- Action Buttons -->
-    <StackPanel
-      Grid.Row="5"
-      HorizontalAlignment="Right"
-      Orientation="Horizontal"
-      Spacing="8"
-      Margin="0,8,0,0">
+      <ProgressBar
+        x:Name="UnpackProgress"
+        Width="120"
+        VerticalAlignment="Center"
+        Maximum="100"
+        Visibility="Collapsed"
+        AutomationProperties.AutomationId="Unpack.Progress" />
       <Button
         x:Name="CancelButton"
-        MinWidth="80"
         Click="CancelButton_Click"
         Visibility="Collapsed"  loc:LiveText.Keys="Content=UI.Cancel" />
       <Button
         x:Name="UnpackButton"
-        MinWidth="120"
         Click="UnpackButton_Click"
         IsEnabled="False"
-        Style="{StaticResource AccentButtonStyle}"  loc:LiveText.Keys="Content=UI.UnpackAll" />
+        Style="{StaticResource AccentButtonStyle}"  loc:LiveText.Keys="Content=Unpack.UnpackAll" />
     </StackPanel>
   </Grid>
 </UserControl>

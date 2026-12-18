@@ -9,241 +9,136 @@
   xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
   xmlns:operations="using:Slfx77.Multitool.WinUI.Operations">
 
-  <Grid Padding="16"
-        VerticalAlignment="Stretch">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
+  <!-- The parts below move into the shared tool page once the window's language is known. -->
+  <Grid x:Name="PartsHolder">
+    <TextBox x:Name="InputPathText" IsReadOnly="True" MinWidth="0"
+             AutomationProperties.AutomationId="Archives.Input" />
+    <Button x:Name="OpenArchiveButton" AutomationProperties.AutomationId="Archives.Open"
+            Click="OpenArchiveButton_Click" loc:LiveText.Keys="Content=Archives.OpenArchive" />
 
-    <!-- Header row -->
-    <Grid Grid.Row="0"
-          Margin="0,0,0,8">
-      <StackPanel Style="{StaticResource TabHeaderStackPanelStyle}">
-        <TextBlock
-          Style="{StaticResource SubtitleTextBlockStyle}"  loc:LiveText.Keys="Text=UI.ArchiveExtraction" />
-        <TextBlock
-          Style="{StaticResource TabSubtitleStyle}"  loc:LiveText.Keys="Text=UI.ExtractFilesFromWADPKRPREDDXAndBONArchivesOrDiscImagesISOBINCUEIMGCCDGDI" />
-      </StackPanel>
-    </Grid>
-
-    <!-- Archive Info Card -->
-    <Border
-      x:Name="ArchiveInfoCard"
-      Grid.Row="1"
-      Margin="0,0,0,8"
-      Style="{StaticResource CardBorderStyle}"
-      Visibility="Collapsed">
-      <Grid Padding="12">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
-        <StackPanel Grid.Column="0"
-                    Orientation="Vertical"
-                    Spacing="4">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock FontWeight="SemiBold"  loc:LiveText.Keys="Text=UI.Archive" />
-            <TextBlock x:Name="ArchiveNameText" Text="-" />
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock FontWeight="SemiBold"  loc:LiveText.Keys="Text=UI.Type" />
-            <TextBlock x:Name="ArchiveTypeText" Text="-" />
-          </StackPanel>
-        </StackPanel>
-        <StackPanel Grid.Column="1"
-                    Orientation="Vertical"
-                    Spacing="4">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock FontWeight="SemiBold"  loc:LiveText.Keys="Text=UI.Files" />
-            <TextBlock x:Name="ArchiveFileCountText" Text="-" />
-          </StackPanel>
-        </StackPanel>
-      </Grid>
-    </Border>
-
-    <!-- File list card -->
-    <Border
-      x:Name="FileListCard"
-      Grid.Row="2"
-      VerticalAlignment="Stretch"
-      Style="{StaticResource CardBorderStyle}"
-      Visibility="Collapsed">
-      <Grid x:Name="FileTableHost" VerticalAlignment="Stretch"
-            local:FileTableBehavior.IsEnabled="True">
-        <Grid.RowDefinitions>
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-        <browsing:BrowserFilterToolbar x:Name="ArchiveSearchToolbar" Grid.Row="0" Margin="8,8,8,0"
-            AutomationProperties.AutomationId="Archives.SearchToolbar" />
-
-        <!-- Column headers -->
-        <Grid x:Name="FileColumnHeader" Grid.Row="1"
-              Style="{StaticResource ColumnHeaderGridStyle}">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="0.7*" />
-            <ColumnDefinition Width="90" />
-            <ColumnDefinition Width="90" />
-          </Grid.ColumnDefinitions>
-          <Button Grid.Column="0"
-                  Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                  local:FileTableBehavior.SortProperty="FileName"  loc:LiveText.Keys="Content=UI.FileName" />
-          <Button Grid.Column="1"
-                  Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                  local:FileTableBehavior.SortProperty="Folder"  loc:LiveText.Keys="Content=UI.Folder" />
-          <Button Grid.Column="2"
-                  Margin="0,0,16,0"
-                  HorizontalContentAlignment="Right"
-                  Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                  local:FileTableBehavior.SortProperty="Size"  loc:LiveText.Keys="Content=UI.Size" />
-          <Button Grid.Column="3"
-                  Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                  local:FileTableBehavior.SortProperty="Status"  loc:LiveText.Keys="Content=UI.Status" />
-        </Grid>
-
-        <!-- Files ListView -->
-        <ListView
-          x:Name="FilesListView" AutomationProperties.AutomationId="Archives.Files"
-          Grid.Row="2" SelectionMode="Single"
-          SelectionChanged="FilesListView_SelectionChanged"
-          Style="{StaticResource FileListViewStyle}">
-          <ListView.ItemTemplate>
-            <DataTemplate x:DataType="local:ArchiveFileEntry">
-              <Grid Style="{StaticResource ListItemRowGridStyle}"
-                    local:FileTableBehavior.IsRow="True">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="0.7*" />
-                  <ColumnDefinition Width="90" />
-                  <ColumnDefinition Width="90" />
-                </Grid.ColumnDefinitions>
-                <TextBlock
-                  Grid.Column="0"
-                  VerticalAlignment="Center"
-                  Text="{x:Bind FileName}"
-                  TextTrimming="CharacterEllipsis"
-                  ToolTipService.ToolTip="{x:Bind FileName}" />
-                <TextBlock
-                  Grid.Column="1"
-                  VerticalAlignment="Center"
-                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Text="{x:Bind Folder}"
-                  TextTrimming="CharacterEllipsis"
-                  ToolTipService.ToolTip="{x:Bind Folder}" />
-                <TextBlock
-                  Grid.Column="2"
-                  VerticalAlignment="Center"
-                  HorizontalAlignment="Right"
-                  Margin="0,0,16,0"
-                  Text="{x:Bind SizeDisplay}" />
-                <TextBlock
-                  Grid.Column="3"
-                  VerticalAlignment="Center"
-                  Foreground="{x:Bind StatusColor, Mode=OneWay}"
-                  Text="{x:Bind StatusDisplay, Mode=OneWay}" />
-              </Grid>
-            </DataTemplate>
-          </ListView.ItemTemplate>
-        </ListView>
-      </Grid>
-    </Border>
-
-    <!-- Empty state -->
-    <Border
-      x:Name="EmptyStatePanel"
-      Grid.Row="2"
-      VerticalAlignment="Stretch"
-      Style="{StaticResource CardBorderStyle}">
-      <StackPanel HorizontalAlignment="Center"
-                  VerticalAlignment="Center"
-                  Spacing="16">
-        <FontIcon FontSize="64"
-                  Glyph="&#xE7B8;"
-                  Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-        <TextBlock
-          FontSize="18"
-          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-          TextAlignment="Center"  loc:LiveText.Keys="Text=UI.NoArchiveLoaded" />
-        <TextBlock
-          Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-          TextAlignment="Center"  loc:LiveText.Keys="Text=UI.OpenAWADPKRPREDDXOrBONArchiveToViewItsContents" />
-        <Button
-          HorizontalAlignment="Center"
-          Click="OpenArchiveButton_Click"
-          Style="{StaticResource AccentButtonStyle}"  loc:LiveText.Keys="Content=UI.Browse" />
-      </StackPanel>
-    </Border>
-
-    <!-- I/O Section -->
-    <Grid Grid.Row="4"
-          Style="{StaticResource IoSectionGridStyle}">
-      <Grid.RowDefinitions>
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-      </Grid.RowDefinitions>
+    <Grid x:Name="DetectedLine" ColumnSpacing="8">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto" />
         <ColumnDefinition Width="*" />
-        <ColumnDefinition Width="Auto" />
       </Grid.ColumnDefinitions>
-
-      <TextBlock Grid.Row="0" Grid.Column="0"
-                 Style="{StaticResource IoLabelStyle}"  loc:LiveText.Keys="Text=UI.Input" />
-      <TextBox x:Name="InputPathText"
-               Grid.Row="0" Grid.Column="1"
-               IsReadOnly="True"
-               Style="{StaticResource IoTextBoxStyle}" />
-      <StackPanel Grid.Row="0" Grid.Column="2"
-                  Style="{StaticResource IoButtonsPanelStyle}">
-        <Button
-                MinWidth="120"
-                Click="OpenArchiveButton_Click"  loc:LiveText.Keys="Content=UI.SelectArchive" />
-      </StackPanel>
-
-      <operations:OutputFolderControl x:Name="ArchiveOutputFolder"
-          Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,0,8,0"
-          AutomationProperties.AutomationId="Archives.Output" />
-      <StackPanel Grid.Row="1" Grid.Column="2"
-                  VerticalAlignment="Bottom"
-                  Style="{StaticResource IoButtonsPanelStyle}">
-        <!-- Cancel occupies Extract's slot while an extraction runs. -->
-        <Button
-          x:Name="CancelButton"
-          AutomationProperties.AutomationId="Archives.CancelExtraction"
-          MinWidth="120"
-          Click="CancelButton_Click"
-          Visibility="Collapsed"  loc:LiveText.Keys="Content=UI.Cancel" />
-        <Button
-          x:Name="ExtractButton"
-          AutomationProperties.AutomationId="Archives.Extract"
-          MinWidth="120"
-          Click="ExtractButton_Click"
-          IsEnabled="False"
-          Style="{StaticResource AccentButtonStyle}"  loc:LiveText.Keys="Content=UI.Extract" />
-      </StackPanel>
+      <Border Style="{StaticResource WorkspaceBadgeStyle}">
+        <TextBlock x:Name="ArchiveTypeText" Style="{StaticResource ExploreMetadataStyle}" LineHeight="18" />
+      </Border>
+      <TextBlock x:Name="ArchiveFactsText" Grid.Column="1" VerticalAlignment="Center"
+                 TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
     </Grid>
 
-    <!-- Shared non-owning progress and neutral processed-occurrence status. -->
-    <StackPanel Grid.Row="3" Spacing="4">
-      <ProgressBar
-        x:Name="ExtractionProgress"
-        Maximum="100"
-        AutomationProperties.AutomationId="Archives.Export.Progress"
-        Style="{StaticResource TabProgressBarStyle}" />
+    <operations:OutputFolderControl x:Name="ArchiveOutputFolder" ShowsLabel="False"
+        AutomationProperties.AutomationId="Archives.Output" />
+
+    <browsing:BrowserFilterToolbar x:Name="ArchiveSearchToolbar"
+        AutomationProperties.AutomationId="Archives.SearchToolbar" />
+
+    <Grid x:Name="FileTableHost" VerticalAlignment="Stretch"
+          local:FileTableBehavior.IsEnabled="True">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+      </Grid.RowDefinitions>
+
+      <Grid x:Name="FileColumnHeader" Grid.Row="0"
+            Style="{StaticResource ColumnHeaderGridStyle}">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="0.7*" />
+          <ColumnDefinition Width="90" />
+          <ColumnDefinition Width="90" />
+        </Grid.ColumnDefinitions>
+        <Button Grid.Column="0"
+                Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                local:FileTableBehavior.SortProperty="FileName"  loc:LiveText.Keys="Content=UI.FileName" />
+        <Button Grid.Column="1"
+                Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                local:FileTableBehavior.SortProperty="Folder"  loc:LiveText.Keys="Content=UI.Folder" />
+        <Button Grid.Column="2"
+                Margin="0,0,16,0"
+                HorizontalContentAlignment="Right"
+                Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                local:FileTableBehavior.SortProperty="Size"  loc:LiveText.Keys="Content=UI.Size" />
+        <Button Grid.Column="3"
+                Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                local:FileTableBehavior.SortProperty="Status"  loc:LiveText.Keys="Content=UI.Status" />
+      </Grid>
+
+      <ListView
+        x:Name="FilesListView" AutomationProperties.AutomationId="Archives.Files"
+        Grid.Row="1" SelectionMode="Single"
+        SelectionChanged="FilesListView_SelectionChanged"
+        Style="{StaticResource FileListViewStyle}">
+        <ListView.ItemTemplate>
+          <DataTemplate x:DataType="local:ArchiveFileEntry">
+            <Grid Style="{StaticResource ListItemRowGridStyle}"
+                  local:FileTableBehavior.IsRow="True">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="0.7*" />
+                <ColumnDefinition Width="90" />
+                <ColumnDefinition Width="90" />
+              </Grid.ColumnDefinitions>
+              <TextBlock
+                Grid.Column="0"
+                VerticalAlignment="Center"
+                Text="{x:Bind FileName}"
+                TextTrimming="CharacterEllipsis"
+                ToolTipService.ToolTip="{x:Bind FileName}" />
+              <TextBlock
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="{x:Bind Folder}"
+                TextTrimming="CharacterEllipsis"
+                ToolTipService.ToolTip="{x:Bind Folder}" />
+              <TextBlock
+                Grid.Column="2"
+                VerticalAlignment="Center"
+                HorizontalAlignment="Right"
+                Margin="0,0,16,0"
+                Text="{x:Bind SizeDisplay}" />
+              <TextBlock
+                Grid.Column="3"
+                VerticalAlignment="Center"
+                Foreground="{x:Bind StatusColor, Mode=OneWay}"
+                Text="{x:Bind StatusDisplay, Mode=OneWay}" />
+            </Grid>
+          </DataTemplate>
+        </ListView.ItemTemplate>
+      </ListView>
+    </Grid>
+
+    <!-- The run's line and progress stand before its commands; Cancel takes Extract's place while it runs. -->
+    <StackPanel x:Name="RunCommands" Orientation="Horizontal" Spacing="6">
       <TextBlock
         x:Name="ExtractionStatusText"
-        TextWrapping="Wrap"
+        VerticalAlignment="Center"
+        MaxWidth="420"
+        TextTrimming="CharacterEllipsis"
         Visibility="Collapsed"
         AutomationProperties.AutomationId="Archives.Export.Status"
         AutomationProperties.LiveSetting="Polite"
         Style="{StaticResource CaptionTextBlockStyle}" />
+      <ProgressBar
+        x:Name="ExtractionProgress"
+        Width="120"
+        VerticalAlignment="Center"
+        Maximum="100"
+        Visibility="Collapsed"
+        AutomationProperties.AutomationId="Archives.Export.Progress" />
+      <Button
+        x:Name="CancelButton"
+        AutomationProperties.AutomationId="Archives.CancelExtraction"
+        Click="CancelButton_Click"
+        Visibility="Collapsed"  loc:LiveText.Keys="Content=UI.Cancel" />
+      <Button
+        x:Name="ExtractButton"
+        AutomationProperties.AutomationId="Archives.Extract"
+        Click="ExtractButton_Click"
+        IsEnabled="False"
+        Style="{StaticResource AccentButtonStyle}" />
     </StackPanel>
   </Grid>
 </UserControl>

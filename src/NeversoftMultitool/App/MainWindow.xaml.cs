@@ -180,16 +180,16 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             ["ScriptDecompiler"] = new(ScriptDecompilerTabContent, ScriptDecompilerTabContent.LoadExploreFolderAsync,
                 ScriptDecompilerTabContent.LoadExploreArchiveAsync, ScriptDecompilerTabContent.ResetExploreAsync,
                 ScriptDecompilerTabContent.LoadExploreFolderAsync, ScriptDecompilerTabContent.LoadExploreArchiveAsync)
-                { BindStatus = ScriptDecompilerTabContent.ConfigureStatus, BindSourceActions = ScriptDecompilerTabContent.ConfigureSourceActions }
+                { BindStatus = ScriptDecompilerTabContent.ConfigureStatus, BindSourceActions = ScriptDecompilerTabContent.ConfigureSourceActions,
+                  Host = ("GameData", _gameDataTab.SelectScripts) }
         });
         _gameDataTab.ConfigureAssetNavigation(_exploreWorkspace.OpenAssetAsync);
+        _gameDataTab.HostScriptDecompiler(ScriptDecompilerTabContent, () =>
+            _exploreWorkspace?.LoadHostedViewAsync("ScriptDecompiler") ?? Task.CompletedTask);
         LevelsTabContent.ConfigureAssetNavigation(_exploreWorkspace.OpenAssetAsync);
         FilesTabContent.ConfigureLevelNavigation(_exploreWorkspace.OpenLevelAssetAsync);
         ExploreWorkspaceHost.Content = _exploreWorkspace.Shell;
-        foreach (var item in _exploreWorkspace.Shell.NavigationItems)
-        {
-            ExploreNavigationItem.MenuItems.Add(item);
-        }
+        ApplicationFrame.MountExploreNavigation(_exploreWorkspace.Shell);
         _exploreWorkspace.Shell.EffectivePresentationChanged += OnExplorePresentationChanged;
         _exploreWorkspace.Shell.NavigationSelectionChanged += OnExploreNavigationChanged;
         GlobalPreferencesHost.Content = _exploreWorkspace.PreferencesContent;
@@ -202,6 +202,11 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     {
         NativeContentGrid.Loaded -= OnExploreLoaded;
         await _shellActions.RunAsync(InitializeExploreAsync);
+        // After the start-up action: closing the window waits for every running shell action.
+        if (App.Picture is { } picture)
+        {
+            await TakePictureAsync(picture);
+        }
     }
 
     /// <summary>Loads persistent browser preferences while retaining the window until every admitted initializer settles.</summary>
@@ -227,6 +232,36 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             {
                 await OpenExploreSourceAsync(source, !Directory.Exists(source));
             }
+        }
+    }
+
+    /// <summary>Opens the requested page, lets it fill, writes its picture and closes the window.</summary>
+    /// <param name="request">The page, the window size and the file.</param>
+    /// <returns>Completion after the picture is written and the window starts closing.</returns>
+    private async Task TakePictureAsync(PagePicture request)
+    {
+        Slfx77.Multitool.WinUI.Shell.WindowPicture.Resize(this, request.Width, request.Height);
+        if (string.Equals(request.Page, "settings", StringComparison.OrdinalIgnoreCase))
+        {
+            NavView.SelectedItem = ApplicationFrame.SettingsNavigationItem;
+        }
+        else
+        {
+            // "GameData/Records" opens a Data tab once the source has filled it.
+            var parts = request.Page.Split('/', 2);
+            SelectTab(parts[0]);
+            if (parts.Length == 2)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2));
+                _gameDataTab.SelectTab(parts[1]);
+            }
+        }
+        await Task.Delay(request.Wait);
+        await Slfx77.Multitool.WinUI.Shell.WindowPicture.SaveAsync(ApplicationFrame, request.Path, request.Width);
+        Console.WriteLine($"[NeversoftMultitool] Picture of {request.Page}: {request.Path}");
+        if (_windowLifetime is { } lifetime)
+        {
+            await lifetime.CloseAsync();
         }
     }
 
