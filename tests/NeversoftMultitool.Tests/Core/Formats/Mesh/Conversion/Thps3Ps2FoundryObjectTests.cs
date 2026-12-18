@@ -37,16 +37,16 @@ public sealed class Thps3Ps2FoundryObjectTests(TestPaths paths)
 
         var terrain = Assert.Single(park.Meshes, mesh => mesh.Name == "level");
         var retained = Assert.IsType<RenderWareBspNativeSource>(park.NativeSource).StartupProps;
-        Assert.Equal(39_778, terrain.Primitives.Sum(p => p.TriangleCount));
+        Assert.Equal(38_282, terrain.Primitives.Sum(p => p.TriangleCount));
         if (!includeObjects)
         {
             Assert.Empty(retained);
             Assert.Single(park.Meshes);
-            Assert.Equal(39_778, park.TriangleCount);
+            Assert.Equal(38_282, park.TriangleCount);
             return;
         }
 
-        Assert.Equal(39_970, park.TriangleCount);
+        Assert.Equal(38_474, park.TriangleCount);
         Assert.Equal(7, park.Meshes.Count);
         Assert.Equal(["CoolingVat_Crate_01", "Barrel_01", "Barrel_02", "Barrel_03", "Barrel_04", "Barrel_06"],
             retained.Select(prop => prop.Name));

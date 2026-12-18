@@ -17,7 +17,7 @@ internal static class Thps3Ps2LevelPackages
     /// </summary>
     internal static Thps3Ps2LevelManifest.Entry? Read(ArchiveAssetSource source, Action<ArchiveAssetSource> readSky,
         CancellationToken token, Action<Thps3Ps2ParkRestart>? readRestart = null, Action<QbFile>? readNodes = null,
-        Action<Thps3Ps2ParkLighting>? readLighting = null)
+        Action<Thps3Ps2ParkLighting>? readLighting = null, Action<IReadOnlyList<QbFile>>? readScripts = null)
     {
         token.ThrowIfCancellationRequested();
         var memberPath = Normalize(source.Entry.FullName);
@@ -98,6 +98,7 @@ internal static class Thps3Ps2LevelPackages
             }
             token.ThrowIfCancellationRequested();
             readNodes?.Invoke(nodes);
+            readScripts?.Invoke(ReadRuntimeScripts(install, token));
         }
         if (readLighting is not null && RenderWareBspNativeSource.IsFoundryLoad(level.LevelAssetPath, level.SkyAssetPath))
         {
@@ -216,6 +217,25 @@ internal static class Thps3Ps2LevelPackages
         var file = FileSystemAssetSource.FindRelativeFile(data, path)
             ?? FileSystemAssetSource.FindRelativeFile(data, $"pre/qb/{path}");
         return file is null ? null : new FileSystemAssetSource(file);
+    }
+
+    // The global scripts, from where the level list came.
+    private static IReadOnlyList<QbFile> ReadRuntimeScripts(Install install, CancellationToken token)
+    {
+        try
+        {
+            if (install.FindScript(ManifestPath) is { } list)
+            {
+                return Thps3Ps2LevelScripts.ReadBeside(list, token);
+            }
+
+            var candidates = install.Packages.Where(package => Same(package.Name, "qb.pre")).Take(2).ToArray();
+            return candidates.Length == 1 ? Thps3Ps2LevelScripts.ReadPackage(candidates[0].OpenArchive(), token) : [];
+        }
+        catch (Exception failure) when (Thps3Ps2ParkCatalog.OptionalFailure(failure))
+        {
+            return [];
+        }
     }
 
     private static QbFile? ReadRuntimeScript(Install install, string path, CancellationToken token)

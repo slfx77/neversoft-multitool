@@ -20,7 +20,8 @@ internal static class RwBspGeometryWriter
         NativeRenderMetadata? primitiveMetadata = null,
         string? textureNamePrefix = null,
         bool includeUntexturedMaterials = false,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IReadOnlySet<int>? absentSections = null)
     {
         if (materialStartIndex < 0 || materialStartIndex > document.Materials.Count)
         {
@@ -58,7 +59,7 @@ internal static class RwBspGeometryWriter
         else
         {
             AddLegacyGroups(document, mesh, world, textureProvider, materialStartIndex, primitiveMetadata,
-                textureNamePrefix, includeUntexturedMaterials, cancellationToken);
+                textureNamePrefix, includeUntexturedMaterials, absentSections, cancellationToken);
         }
         ModelDocumentGeometryAdapter.AddMeshNode(document, prefix + "world", mesh);
         ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
@@ -66,10 +67,11 @@ internal static class RwBspGeometryWriter
 
     private static void AddLegacyGroups(ModelDocument document, ModelMesh mesh, RwBspWorld world,
         MeshNamedTextureResolver? textureProvider, int materialStartIndex, NativeRenderMetadata? primitiveMetadata,
-        string? textureNamePrefix, bool includeUntexturedMaterials, CancellationToken cancellationToken)
+        string? textureNamePrefix, bool includeUntexturedMaterials, IReadOnlySet<int>? absentSections,
+        CancellationToken cancellationToken)
     {
         var submittedSectors = new Dictionary<RwBspSection, bool>();
-        foreach (var group in EnumerateTriangles(world, cancellationToken)
+        foreach (var group in EnumerateTriangles(world, absentSections, cancellationToken)
                      .GroupBy(item => item.section.MatListWindowBase + item.tri.MaterialIndex))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -123,10 +125,16 @@ internal static class RwBspGeometryWriter
     }
 
     private static IEnumerable<(RwBspSection section, RwTriangle tri)> EnumerateTriangles(RwBspWorld world,
-        CancellationToken token)
+        IReadOnlySet<int>? absentSections, CancellationToken token)
     {
-        foreach (var section in world.Sections)
+        for (var index = 0; index < world.Sections.Length; index++)
         {
+            if (absentSections?.Contains(index) == true)
+            {
+                continue;
+            }
+
+            var section = world.Sections[index];
             foreach (var triangle in section.Triangles)
             {
                 token.ThrowIfCancellationRequested();

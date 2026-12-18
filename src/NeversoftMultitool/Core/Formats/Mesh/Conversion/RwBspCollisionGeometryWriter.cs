@@ -68,7 +68,10 @@ internal static class RwBspCollisionGeometryWriter
     ///     Returns zero without mutating <paramref name="document" /> when the
     ///     world's per-triangle ownership proof is incomplete.
     /// </summary>
-    internal static int PopulateOverlay(ModelDocument document, RwBspWorld world)
+    /// <param name="document">The document.</param>
+    /// <param name="world">The world.</param>
+    /// <param name="absentSections">The sectors that are not there, by their index. The game neither draws nor collides with them.</param>
+    internal static int PopulateOverlay(ModelDocument document, RwBspWorld world, IReadOnlySet<int>? absentSections = null)
     {
         if (!CanPopulate(world))
         {
@@ -76,8 +79,14 @@ internal static class RwBspCollisionGeometryWriter
         }
 
         var groups = new SortedDictionary<ushort, GeometryGroup>();
-        foreach (var section in world.Sections)
+        for (var index = 0; index < world.Sections.Length; index++)
         {
+            if (absentSections?.Contains(index) == true)
+            {
+                continue;
+            }
+
+            var section = world.Sections[index];
             for (var triangleIndex = 0; triangleIndex < section.Triangles.Length; triangleIndex++)
             {
                 var triangle = section.Triangles[triangleIndex];

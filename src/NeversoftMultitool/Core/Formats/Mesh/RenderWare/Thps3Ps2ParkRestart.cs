@@ -9,6 +9,9 @@ namespace NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 /// <summary>A single-player startup restart, in the level node's original coordinates and Euler angles.</summary>
 public sealed record Thps3Ps2ParkRestart(string Name, uint NameChecksum, Vector3 Position, Vector3 AnglesRadians)
 {
+    /// <summary>The checksum of the script that runs when the skater starts here, or null when the node names none.</summary>
+    internal uint? TriggerScript { get; init; }
+
     private static readonly uint Restart = Key.HashLower("Restart");
     private static readonly uint PlayerOne = Key.HashLower("Player1");
 
@@ -46,7 +49,10 @@ public sealed record Thps3Ps2ParkRestart(string Name, uint NameChecksum, Vector3
                 {
                     return null;
                 }
-                found = new Thps3Ps2ParkRestart(name.Name, name.Key, position, angles);
+                found = new Thps3Ps2ParkRestart(name.Name, name.Key, position, angles)
+                {
+                    TriggerScript = node.Field("TriggerScript") is { Kind: QbTokenType.Name } trigger ? trigger.Key : null
+                };
             }
             return found;
         }

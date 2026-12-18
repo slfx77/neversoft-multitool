@@ -95,7 +95,11 @@ internal static class LevelParts
         return new ColScene { Version = collision.Version, Objects = [.. objects] };
     }
 
-    private static void AddSwitches(LevelNodes nodes, IEnumerable<uint> parts, ModelDocument document) =>
+    /// <summary>Adds a switch to a document for every kind of part of a scene that is not there from the start.</summary>
+    /// <param name="nodes">The level's nodes.</param>
+    /// <param name="parts">The checksums of the names of the scene's parts.</param>
+    /// <param name="document">The document.</param>
+    internal static void AddSwitches(LevelNodes nodes, IEnumerable<uint> parts, ModelDocument document) =>
         nodes.AddSwitches(document, parts.Distinct().Where(nodes.Parts.ContainsKey).Select(name => nodes.Parts[name])
             .Where(static part => !part.IsOccluder).Select(static part => part.Gates));
 

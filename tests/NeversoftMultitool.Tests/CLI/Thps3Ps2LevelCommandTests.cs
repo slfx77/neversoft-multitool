@@ -44,14 +44,14 @@ public sealed class Thps3Ps2LevelCommandTests(TestPaths paths)
             {
                 var mesh = Assert.Single(overlays);
                 var groups = mesh.Extras!["neversoftCollisionGroups"]!.AsArray();
-                Assert.Equal(27, groups.Count);
+                Assert.Equal(3, groups.Count);
                 var offset = 0;
                 foreach (var group in groups)
                 {
                     Assert.Equal(offset, group!["triangleStart"]!.GetValue<int>());
                     offset += group["triangleCount"]!.GetValue<int>();
                 }
-                Assert.Equal(17_440, offset);
+                Assert.Equal(12_547, offset);
                 Assert.Equal(offset, mesh.Primitives.Sum(primitive => primitive.GetTriangleIndices().Count()));
             }
             else

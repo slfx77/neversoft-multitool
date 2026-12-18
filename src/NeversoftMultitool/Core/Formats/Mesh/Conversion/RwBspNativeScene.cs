@@ -85,7 +85,7 @@ internal sealed class RwBspNativeScene
         try
         {
             var buckets = source.LoadedDraws ?? source.PrepareDrawGeometry(token)
-                .OrderVisibleSectors(Enumerable.Range(0, visibility.SectorCount), token);
+                .OrderVisibleSectors(source.PresentSectors(visibility.SectorCount), token);
             var programs = RwBspMaterialProgram.Prepare(source, token);
             foreach (var program in programs)
             {

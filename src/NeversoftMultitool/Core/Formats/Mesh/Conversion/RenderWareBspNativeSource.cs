@@ -39,7 +39,7 @@ public sealed record RenderWareBspNativeSource(
         {
             return this with
             {
-                LoadedDraws = PrepareDrawGeometry(token).OrderVisibleSectors(Enumerable.Range(0, visibility.SectorCount), token)
+                LoadedDraws = PrepareDrawGeometry(token).OrderVisibleSectors(PresentSectors(visibility.SectorCount), token)
             };
         }
         catch (InvalidDataException)
@@ -48,6 +48,13 @@ public sealed record RenderWareBspNativeSource(
             return this;
         }
     }
+
+    /// <summary>The sectors that the level's nodes keep out when it starts, by their index in the world.</summary>
+    internal IReadOnlySet<int> AbsentSectors { get; init; } = new HashSet<int>();
+
+    /// <summary>Of the sectors below a count, the indices of those that are there when the level starts, in their order.</summary>
+    /// <param name="count">The count.</param>
+    internal IEnumerable<int> PresentSectors(int count) => Enumerable.Range(0, count).Where(sector => !AbsentSectors.Contains(sector));
 
     /// <summary>The original dictionary for this world, decoded for native sampling only on request.</summary>
     internal RwPs2TextureDictionary? TextureDictionary { get; init; }

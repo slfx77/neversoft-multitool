@@ -8,11 +8,17 @@ internal static class RwBspModelParser
 {
     internal static ModelDocument Parse(MeshImportRequest request)
     {
-        var (entry, skyWorld, nodes, lighting) = ReadComposition(request.Source, request.IncludeLevelObjects,
+        var (entry, skyWorld, nodes, lighting, scripts) = ReadComposition(request.Source, request.IncludeLevelObjects,
             request.CancellationToken);
         var source = entry is not null && request.Source is ArchiveAssetSource archived
             ? new MeshCompanionResolver.SameDirectoryArchiveAssetSource(archived) : request.Source;
         var main = ReadWorld(source, request.FileName, request.TexturePath, request.CancellationToken) with { Sky = skyWorld };
+        var pieces = ReadPieces(nodes, scripts, request);
+        if (pieces is not null)
+        {
+            main = main with { AbsentSectors = Absent(main.World, pieces) };
+        }
+
         main = main.PrepareStaticLoad(entry, request.CancellationToken);
         var startupProps = ReadStartupProps(request, main.World, entry, nodes);
         if (startupProps is not null)
@@ -21,6 +27,11 @@ internal static class RwBspModelParser
         }
 
         var document = ModelDocument.CreateNative(request.OutputStem, ModelSourceKind.RenderWareBsp, main);
+        if (pieces is not null)
+        {
+            LevelParts.AddSwitches(pieces, main.World.Sections.Select(static sector => sector.RenderInfo?.SectorKey).OfType<uint>(), document);
+        }
+
         if (main.Sky is { } sky)
         {
             AppendRwBspMaterials(document, sky.World);
@@ -32,7 +43,8 @@ internal static class RwBspModelParser
         var materialStart = document.Materials.Count;
         AppendRwBspMaterials(document, main.World);
         RwBspGeometryWriter.PopulateRwBsp(document, main.World, main.TextureProvider, materialStart,
-            textureNamePrefix: main.Sky is null ? null : "level__", cancellationToken: request.CancellationToken);
+            textureNamePrefix: main.Sky is null ? null : "level__", cancellationToken: request.CancellationToken,
+            absentSections: main.AbsentSectors);
 
         if (entry is not null)
         {
@@ -60,6 +72,49 @@ internal static class RwBspModelParser
         return document;
     }
 
+    // The level's nodes say which pieces of the scene are there when it starts, and its start script creates more.
+    private static LevelNodes? ReadPieces(QbFile? nodes, IReadOnlyList<QbFile> scripts, MeshImportRequest request)
+    {
+        var token = request.CancellationToken;
+        try
+        {
+            if (nodes is null)
+            {
+                return null;
+            }
+
+            var level = new Thps3ProQb(nodes, token);
+            var pieces = LevelNodes.ReadThps3(level, request.VisibilityOverrides);
+            if (pieces is not null && Thps3Ps2ParkRestart.Read(nodes, token)?.TriggerScript is { } start)
+            {
+                var globals = scripts.Select(script => new Thps3ProQb(script, token)).ToArray();
+                pieces.Start(Thps3Ps2LevelStart.Read(level, globals, start, token));
+            }
+
+            return pieces;
+        }
+        catch (Exception failure) when (Thps3Ps2ParkCatalog.OptionalFailure(failure))
+        {
+            return null;
+        }
+    }
+
+    // The game neither draws nor collides with a piece whose node it hides, nor with an occluder.
+    private static HashSet<int> Absent(RwBspWorld world, LevelNodes nodes)
+    {
+        var absent = new HashSet<int>();
+        for (var index = 0; index < world.Sections.Length; index++)
+        {
+            if (world.Sections[index].RenderInfo?.SectorKey is { } name && nodes.Parts.TryGetValue(name, out var piece) &&
+                (piece.IsOccluder || !nodes.IsThere(piece.Gates)))
+            {
+                absent.Add(index);
+            }
+        }
+
+        return absent;
+    }
+
     private static IReadOnlyList<Thps3Ps2ParkProp>? ReadStartupProps(MeshImportRequest request, RwBspWorld world,
         Thps3Ps2LevelManifest.Entry? entry, QbFile? nodes)
     {
@@ -84,7 +139,8 @@ internal static class RwBspModelParser
     }
 
     private static (Thps3Ps2LevelManifest.Entry? Entry, RenderWareBspNativeSource? Sky, QbFile? Nodes,
-        Thps3Ps2ParkLighting? Lighting) ReadComposition(AssetSource source, bool includeLevelObjects, CancellationToken token)
+        Thps3Ps2ParkLighting? Lighting, IReadOnlyList<QbFile> Scripts) ReadComposition(AssetSource source, bool includeLevelObjects,
+            CancellationToken token)
     {
         try
         {
@@ -94,26 +150,40 @@ internal static class RwBspModelParser
                 RenderWareBspNativeSource? sky = null;
                 QbFile? nodes = null;
                 Thps3Ps2ParkLighting? lighting = null;
+                IReadOnlyList<QbFile> scripts = [];
                 var entry = Thps3Ps2LevelPackages.Read(archive, skySource =>
                     sky = ReadWorld(new MeshCompanionResolver.SameDirectoryArchiveAssetSource(skySource),
                         skySource.EntryName, null, token), token, readNodes: file => nodes = file,
-                    readLighting: includeLevelObjects ? value => lighting = value : null);
-                return (entry, sky, nodes, lighting);
+                    readLighting: includeLevelObjects ? value => lighting = value : null, readScripts: files => scripts = files);
+                return (entry, sky, nodes, lighting, scripts);
             }
             if (source.FileSystemPath is { } path && Thps3Ps2LevelManifest.TryResolve(path, out var loose)
                 && loose is not null)
             {
                 var sky = loose.SkyBspPath is { } skyPath ? new FileSystemAssetSource(skyPath) : null;
-                return (loose.ManifestEntry, sky is null ? null : ReadWorld(sky, sky.EntryName, null, token),
-                    Thps3Ps2ParkRestart.ReadExpandedScript(loose, token),
-                    includeLevelObjects ? Thps3Ps2LevelPackages.ReadExpandedLighting(loose, token) : null);
+                var nodes = Thps3Ps2ParkRestart.ReadExpandedScript(loose, token);
+                return (loose.ManifestEntry, sky is null ? null : ReadWorld(sky, sky.EntryName, null, token), nodes,
+                    includeLevelObjects ? Thps3Ps2LevelPackages.ReadExpandedLighting(loose, token) : null,
+                    nodes is null ? [] : ReadLooseScripts(loose, token));
             }
         }
         catch (Exception ex) when (Thps3Ps2ParkCatalog.OptionalFailure(ex))
         {
             // Optional composition failures leave the selected BSP available on its own.
         }
-        return (null, null, null, null);
+        return (null, null, null, null, []);
+    }
+
+    private static IReadOnlyList<QbFile> ReadLooseScripts(Thps3Ps2LevelManifest.Resolved level, CancellationToken token)
+    {
+        try
+        {
+            return Thps3Ps2LevelScripts.ReadBeside(new FileSystemAssetSource(level.ManifestPath), token);
+        }
+        catch (Exception failure) when (Thps3Ps2ParkCatalog.OptionalFailure(failure))
+        {
+            return [];
+        }
     }
 
     private static RenderWareBspNativeSource ReadWorld(AssetSource source, string fileName, string? texturePath,

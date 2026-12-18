@@ -10,7 +10,7 @@ using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>
-///     The nodes of a THPS4, Underground or Underground 2 level, from the script beside its scene: which parts of the scene are
+///     The nodes of a THPS3, THPS4, Underground or Underground 2 level, from the script beside its scene: which parts of the scene are
 ///     there from the start, where the movable ones stand, and which models and people stand in the level. A switch in the
 ///     document shows what is not there from the start.
 /// </summary>
@@ -42,19 +42,25 @@ internal sealed class LevelNodes
     private static readonly uint LevelGeometry = QbChecksum.HashLower("LevelGeometry");
     private static readonly uint LevelObject = QbChecksum.HashLower("LevelObject");
 
+    // THPS3 names a piece of its scene so. Its loader hides such a piece when it lacks CreatedAtStart (SLUS-20013 0x16AF58).
+    private static readonly uint EnvironmentObject = QbChecksum.HashLower("EnvironmentObject");
+
     private static readonly uint Pedestrian = QbChecksum.HashLower("Pedestrian");
 
     private readonly Dictionary<uint, Part> _parts = [];
+    private readonly Dictionary<uint, string> _partNames = [];
     private readonly List<Model> _models = [];
     private readonly List<LevelPerson> _people = [];
     private readonly HashSet<uint> _present = [];
     private readonly IReadOnlyDictionary<string, bool>? _choices;
     private readonly bool _isNetworkLevel;
+    private readonly uint[] _pieces;
 
-    private LevelNodes(IReadOnlyDictionary<string, bool>? choices, bool isNetworkLevel)
+    private LevelNodes(IReadOnlyDictionary<string, bool>? choices, bool isNetworkLevel, uint[] pieces)
     {
         _choices = choices;
         _isNetworkLevel = isNetworkLevel;
+        _pieces = pieces;
     }
 
     /// <summary>The nodes for parts of the scene, by the checksum of the part's name. A part without a node is always there.</summary>
@@ -99,7 +105,35 @@ internal sealed class LevelNodes
     /// <param name="choices">What the viewer chose, by the switch.</param>
     /// <returns>The nodes, or null when the script has none for what the level shows.</returns>
     internal static LevelNodes? Read(
-        Thps3ProQb script, string level, bool isNetworkLevel, IReadOnlyDictionary<string, bool>? choices)
+        Thps3ProQb script, string level, bool isNetworkLevel, IReadOnlyDictionary<string, bool>? choices) =>
+        Read(script, level, isNetworkLevel, choices, [LevelGeometry, LevelObject]);
+
+    /// <summary>Reads the nodes of a THPS3 level, which name the pieces of its scene EnvironmentObject.</summary>
+    /// <param name="script">The level's script.</param>
+    /// <param name="choices">What the viewer chose, by the switch.</param>
+    /// <returns>The nodes, or null when the script has none for what the level shows.</returns>
+    internal static LevelNodes? ReadThps3(Thps3ProQb script, IReadOnlyDictionary<string, bool>? choices) =>
+        Read(script, string.Empty, false, choices, [EnvironmentObject]);
+
+    /// <summary>Applies what the level's start script creates and removes to the parts of its scene.</summary>
+    /// <param name="changes">The creations and removals, in the order they happen.</param>
+    internal void Start(IReadOnlyList<Thps3Ps2LevelStart.Change> changes)
+    {
+        foreach (var change in changes)
+        {
+            foreach (var (key, text) in _partNames)
+            {
+                if (change.Applies(key, text))
+                {
+                    var part = _parts[key];
+                    _parts[key] = part with { Gates = part.Gates with { IsCreatedAtStart = change.Creates } };
+                }
+            }
+        }
+    }
+
+    private static LevelNodes? Read(
+        Thps3ProQb script, string level, bool isNetworkLevel, IReadOnlyDictionary<string, bool>? choices, uint[] pieces)
     {
         // Underground 2 puts the level's name in front.
         var list = script.Global(QbChecksum.HashLower("NodeArray")) ?? script.Global(QbChecksum.HashLower(level + "_NodeArray"));
@@ -108,7 +142,7 @@ internal sealed class LevelNodes
             return null;
         }
 
-        var nodes = new LevelNodes(choices, isNetworkLevel);
+        var nodes = new LevelNodes(choices, isNetworkLevel, pieces);
         foreach (var node in stored.Elements())
         {
             nodes.Add(WithSharedFields(script, node));
@@ -157,9 +191,10 @@ internal sealed class LevelNodes
         }
 
         var kind = Field(fields, "Class")?.Key;
-        if (kind == LevelGeometry || kind == LevelObject)
+        if (kind is { } piece && _pieces.Contains(piece))
         {
             var (id, label) = SwitchForPart(name.Name);
+            _partNames[name.Key] = name.Name;
             _parts[name.Key] = new Part(
                 kind == LevelObject ? ReadPlace(fields) : null, Flag(fields, "Occluder"), ReadGates(fields, id, label));
         }

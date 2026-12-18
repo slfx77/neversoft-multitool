@@ -106,8 +106,8 @@ public sealed class RwBspNativeSceneTests(TestPaths paths)
         Assert.Equal(new Thps3Ps2ClipDistances(12, 20_000), result.Depth.Clips);
         var inspection = result.BuildInspectionScene(token);
         var draws = Assert.Single(inspection.Meshes).Primitives;
-        Assert.Equal(1143, draws.Count);
-        Assert.Equal(39778, draws.Sum(p => p.Indices.Count / 3));
+        Assert.Equal(1107, draws.Count);
+        Assert.Equal(38_282, draws.Sum(p => p.Indices.Count / 3));
         Assert.Equal(264, result.Materials.Count);
         Assert.Equal(draws.Count, result.Batches.Count);
         Assert.Equal([12, 36, 36, 36, 36, 36], result.StartupDraws.Select(draw => draw.TriangleIndices.Length / 3));
@@ -121,7 +121,8 @@ public sealed class RwBspNativeSceneTests(TestPaths paths)
             Assert.Equal(((byte)142, (byte)116, (byte)98), (directional.R, directional.G, directional.B));
         });
         var last = result.Batches.Select(batch => batch.Source.MaterialIndex).Distinct().TakeLast(2).ToArray();
-        Assert.Equal([261, 260], last);
+        // Materials 260 and 261 are the cooling vat's splash, whose pieces a script creates.
+        Assert.Equal([176, 206], last);
         foreach (var group in result.Batches.GroupBy(batch => batch.Source.MaterialIndex))
         {
             var actual = group.Select(batch => (batch.SectorIndex, batch.BatchIndex)).ToArray();
@@ -182,15 +183,16 @@ public sealed class RwBspNativeSceneTests(TestPaths paths)
             Assert.Equal(0, state.DrawOrder.Priority);
             Assert.Equal(SceneDrawSort.Authored, state.DrawOrder.Sort);
         });
-        Assert.Equal(187, result.Batches.Count(batch =>
+        Assert.Equal(182, result.Batches.Count(batch =>
             result.Materials[batch.Source.MaterialIndex].Rgb is not RwBspColorEquation.SourceColor &&
             inspection.Materials[batch.Source.MaterialIndex].RenderState!.Depth!.Write));
         Assert.All(result.Materials.Where(p => p.Rgb == RwBspColorEquation.SourceColor),
             p => Assert.Equal(SceneAlphaMode.Mask, inspection.Materials[p.MaterialIndex].AlphaMode));
 
-        var geometry = Assert.IsType<RenderWareBspNativeSource>(doc.NativeSource).PrepareDrawGeometry(token);
-        AssertVisiblePrimitives(result, geometry, Vector3.UnitZ, 62, token);
-        AssertVisiblePrimitives(result, geometry, -Vector3.UnitZ, 100, token);
+        var native = Assert.IsType<RenderWareBspNativeSource>(doc.NativeSource);
+        var geometry = native.PrepareDrawGeometry(token);
+        AssertVisiblePrimitives(result, geometry, native.AbsentSectors, Vector3.UnitZ, 62, token);
+        AssertVisiblePrimitives(result, geometry, native.AbsentSectors, -Vector3.UnitZ, 94, token);
     }
 
     [CorpusFact]
@@ -250,13 +252,15 @@ public sealed class RwBspNativeSceneTests(TestPaths paths)
         }
     }
 
-    private static void AssertVisiblePrimitives(RwBspNativeScene scene, RwBspDrawGeometry geometry, Vector3 direction,
-        int expectedDrawableSectors, CancellationToken token)
+    // The pieces that are not there when the level starts are never submitted, even when the camera sees their sectors.
+    private static void AssertVisiblePrimitives(RwBspNativeScene scene, RwBspDrawGeometry geometry, IReadOnlySet<int> absent,
+        Vector3 direction, int expectedDrawableSectors, CancellationToken token)
     {
         var eye = new Vector3(-4040, 0, 1500);
         var camera = new CameraFrame(CameraPose.LookAt(eye, eye + direction, Vector3.UnitY),
             CameraLens.Orthographic(1000, 10, 2600), 1);
-        var expected = geometry.OrderVisibleSectors(camera, token).SelectMany(bucket => bucket.Batches).ToArray();
+        var expected = geometry.OrderVisibleSectors(camera, token).SelectMany(bucket => bucket.Batches)
+            .Where(batch => !absent.Contains(batch.SectorIndex)).ToArray();
         var indices = scene.VisiblePrimitiveIndices(camera, token);
         var submitted = indices.Select(index => scene.Batches[index]).ToArray();
         Assert.Equal(expectedDrawableSectors, submitted.Select(batch => batch.SectorIndex).Distinct().Count());

@@ -2372,7 +2372,7 @@ internal static partial class CollisionOverlayResolver
         {
             mutation = DocumentMutationSnapshot.Capture(document);
             var added = RwBspCollisionGeometryWriter.PopulateOverlay(
-                document, native.World);
+                document, native.World, native.AbsentSectors);
             if (added <= 0)
             {
                 mutation.Value.Restore(document);

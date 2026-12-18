@@ -211,9 +211,9 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
             var submittedTriangles = Path.GetFileNameWithoutExtension(source.EntryName).ToLowerInvariant() switch
             {
                 "burn" => 4_575,
-                "foun" => 39_778,
-                "shp" => 39_225,
-                "tut" => 16_940,
+                "foun" => 38_282,
+                "shp" => 35_704,
+                "tut" => 12_539,
                 "ware" => 2_644,
                 _ => 0
             };
@@ -272,7 +272,7 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
             var untextured = primitives.Where(p => document.Materials[p.MaterialIndex].Name == "rw_material")
                 .GroupBy(p => p.MaterialIndex).OrderBy(g => g.Key);
             Assert.Equal(FoundryUntexturedFaces, untextured.Select(g => g.Sum(p => p.TriangleCount)));
-            Assert.Equal(37_242, primitives.Where(p => p.SecondaryTexCoords is not null).Sum(p => p.TriangleCount));
+            Assert.Equal(35_767, primitives.Where(p => p.SecondaryTexCoords is not null).Sum(p => p.TriangleCount));
         }
         Assert.NotNull(source.LoadedDraws);
         using var actual = primitives.SelectMany(p => p.Indices.Select(i => (Primitive: p, Index: i))).GetEnumerator();

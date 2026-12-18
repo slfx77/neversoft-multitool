@@ -205,7 +205,17 @@ internal static class Thps3Ps2ParkCatalog
     }
 
     internal static QbFile? ReadOwnedScript(ArchiveAssetBackend? package, string memberPath,
-        Func<AssetSource, CancellationToken, QbFile> parse, CancellationToken token)
+        Func<AssetSource, CancellationToken, QbFile> parse, CancellationToken token) =>
+        ReadOwned(package, archive => Thps3Ps2LevelPackages.FindUnique(archive.Entries, memberPath) is { } entry
+            ? parse(new ArchiveAssetSource(archive, entry), token) : null, token);
+
+    /// <summary>Reads from an opened PRE package, then closes it.</summary>
+    /// <param name="package">The package, or null.</param>
+    /// <param name="read">Reads what is wanted from it.</param>
+    /// <param name="token">Cancels the reading.</param>
+    /// <returns>What was read, or null when there is no package or it is not a PRE.</returns>
+    internal static T? ReadOwned<T>(ArchiveAssetBackend? package, Func<ArchiveAssetBackend, T?> read, CancellationToken token)
+        where T : class
     {
         if (package is null)
         {
@@ -214,13 +224,11 @@ internal static class Thps3Ps2ParkCatalog
 #pragma warning disable CA2000 // Retirement completes before publication or transfers the owner to the original failure.
         var owner = new MediaInputOwner(new ExploreArchiveOwner(package.FileSystem));
 #pragma warning restore CA2000
-        QbFile? qb;
+        T? qb;
         try
         {
             token.ThrowIfCancellationRequested();
-            qb = package.Type is ArchiveAssetType.Pre or ArchiveAssetType.CompressedPre &&
-                 Thps3Ps2LevelPackages.FindUnique(package.Entries, memberPath) is { } entry
-                ? parse(new ArchiveAssetSource(package, entry), token) : null;
+            qb = package.Type is ArchiveAssetType.Pre or ArchiveAssetType.CompressedPre ? read(package) : null;
         }
         catch (Exception failure)
         {
