@@ -5,7 +5,7 @@ using Slfx77.Multitool.Core.Browsing;
 namespace NeversoftMultitool.Core.Browse;
 
 /// <summary>
-///     What Files lists at a level, through Shared's folder listing: the level's own files, then with Include
+///     What Files lists at a level, through Shared's folder listing: the level's immediate children, then with Include
 ///     subfolders the files of its subfolders. Archives stay one row. Also gives each row's folder relative to the
 ///     level for the Folder column, and the type filter census.
 /// </summary>
@@ -33,7 +33,7 @@ internal static class FilesListing
         return new FilesLevelListing(level, includeSubfolders, nodes, folders, options, HasSubfolder(level));
     }
 
-    /// <summary>The file rows of a level in display order. Folders are shown in the tree and location shortcuts.</summary>
+    /// <summary>The rows in display order, including immediate folders for navigation within the gallery.</summary>
     /// <param name="level">The level shown.</param>
     /// <param name="includeSubfolders">Whether files of subfolders are listed.</param>
     /// <param name="cancellationToken">Stops a long listing.</param>
@@ -41,8 +41,7 @@ internal static class FilesListing
     /// <exception cref="ArgumentNullException">The level is null.</exception>
     public static BrowseNode[] Build(BrowseNode level, bool includeSubfolders,
         CancellationToken cancellationToken = default) =>
-        Array.FindAll(BrowserFolderListing.Build(level, ChildrenOf, IsFolder, includeSubfolders, cancellationToken),
-            static node => !node.IsFolder);
+        BrowserFolderListing.Build(level, ChildrenOf, IsFolder, includeSubfolders, cancellationToken);
 
     /// <summary>Whether Include subfolders changes what a level lists: it has a folder child.</summary>
     /// <param name="level">The level shown.</param>
@@ -58,7 +57,7 @@ internal static class FilesListing
     /// <returns>True when the node is one of the level's rows.</returns>
     /// <exception cref="ArgumentNullException">The level or node is null.</exception>
     public static bool IsListed(BrowseNode level, BrowseNode node, bool includeSubfolders) =>
-        BrowserFolderListing.IsListed(level, node, ParentOf, IsFolder, includeSubfolders) && !node.IsFolder;
+        BrowserFolderListing.IsListed(level, node, ParentOf, IsFolder, includeSubfolders);
 
     /// <summary>Each row's folder relative to the level: empty for the level's own children, else "sub/folder".</summary>
     /// <param name="level">The level shown.</param>

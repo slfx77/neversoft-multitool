@@ -8,16 +8,16 @@ namespace NeversoftMultitool.Tests.Core.Browse;
 public sealed class FilesListingTests
 {
     [Fact]
-    public async Task WithoutSubfoldersListsOnlyDirectFiles()
+    public async Task WithoutSubfoldersListsOnlyDirectChildren()
     {
         var token = TestContext.Current.CancellationToken;
         await using var folder = BrowseTestFolder.Create(BrowseTestFolder.Standard);
         await using var tree = await folder.LoadFolderTreeAsync(token);
-        Assert.Equal(["readme.txt"],
+        Assert.Equal(["Archives", "Psx", "Rle", "readme.txt"],
             FilesListing.Build(tree.Root, false, token).Select(static node => node.Name));
     }
 
-    /// <summary>Own files first, then each subfolder's files depth first. Archives keep a file row.</summary>
+    /// <summary>Immediate children first, then each subfolder's files depth first. Archives keep a file row.</summary>
     [Fact]
     public async Task WithSubfoldersListsFilesInOriginalStructureOrder()
     {
@@ -25,7 +25,7 @@ public sealed class FilesListingTests
         await using var folder = BrowseTestFolder.Create(BrowseTestFolder.Standard);
         await using var tree = await folder.LoadFolderTreeAsync(token);
         Assert.Equal(
-            ["readme.txt", "CD.WAD", "bits.psx", "items2.psx", "items10.psx", "legal.rle"],
+            ["Archives", "Psx", "Rle", "readme.txt", "CD.WAD", "bits.psx", "items2.psx", "items10.psx", "legal.rle"],
             FilesListing.Build(tree.Root, true, token).Select(static node => node.Name));
     }
 
@@ -37,11 +37,11 @@ public sealed class FilesListingTests
         await using var folder = BrowseTestFolder.Create(BrowseTestFolder.Standard);
         await using var tree = await folder.LoadFolderTreeAsync(token);
         var atRoot = FilesListing.Create(tree.Root, true, token);
-        Assert.Equal(["", "Archives", "Psx/Ps1", "Psx/Ps1", "Psx/Ps1", "Rle"], atRoot.Folders);
+        Assert.Equal(["", "", "", "", "Archives", "Psx/Ps1", "Psx/Ps1", "Psx/Ps1", "Rle"], atRoot.Folders);
         var psx = tree.Find("Psx")!;
         var atPsx = FilesListing.Create(psx, true, token);
-        Assert.Equal(["bits.psx", "items2.psx", "items10.psx"], atPsx.Nodes.Select(static node => node.Name));
-        Assert.Equal(["Ps1", "Ps1", "Ps1"], atPsx.Folders);
+        Assert.Equal(["Ps1", "bits.psx", "items2.psx", "items10.psx"], atPsx.Nodes.Select(static node => node.Name));
+        Assert.Equal(["", "Ps1", "Ps1", "Ps1"], atPsx.Folders);
     }
 
     [Fact]
@@ -66,8 +66,8 @@ public sealed class FilesListingTests
         Assert.False(FilesListing.IsListed(tree.Root, bits, false));
         Assert.True(FilesListing.IsListed(tree.Root, bits, true));
         Assert.False(FilesListing.IsListed(tree.Root, tree.Find("Psx/Ps1")!, true));
-        Assert.False(FilesListing.IsListed(tree.Root, tree.Find("Psx")!, false));
-        Assert.False(FilesListing.IsListed(tree.Root, tree.Find("Psx")!, true));
+        Assert.True(FilesListing.IsListed(tree.Root, tree.Find("Psx")!, false));
+        Assert.True(FilesListing.IsListed(tree.Root, tree.Find("Psx")!, true));
         Assert.True(FilesListing.IsListed(tree.Root, tree.Find("readme.txt")!, false));
         Assert.True(FilesListing.IsListed(tree.Root, tree.Find("Archives/CD.WAD")!, true));
     }
@@ -81,10 +81,10 @@ public sealed class FilesListingTests
         await using var tree = await folder.LoadFolderTreeAsync(BrowseClassifierTests.WithTextureRule, token);
         var all = FilesListing.Create(tree.Root, true, token);
         Assert.Equal(
-            [("archive", 1L), ("model", 3L), ("texture", 3L), ("image", 1L), ("other", 1L)],
+            [("folder", 3L), ("archive", 1L), ("model", 3L), ("texture", 3L), ("image", 1L), ("other", 1L)],
             all.Options.Select(static option => (option.Id, option.Count)));
         var own = FilesListing.Create(tree.Root, false, token);
-        Assert.Equal([("other", 1L)], own.Options.Select(static option => (option.Id, option.Count)));
+        Assert.Equal([("folder", 3L), ("other", 1L)], own.Options.Select(static option => (option.Id, option.Count)));
         Assert.False(own.IncludeSubfolders);
         Assert.Same(tree.Root, own.Level);
     }

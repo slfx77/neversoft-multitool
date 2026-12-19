@@ -63,7 +63,6 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         var viewSelector = new BrowserViewSelector(thumbnailsFirst: true);
         FilesGalleryHost.Children.Remove(FilesTableHost);
         _results = new AssetResultsView(viewSelector, FilesTableHost);
-        _results.Folders.Visibility = Visibility.Collapsed;
         _results.SelectFolder.IsEnabled = false;
         _results.Filter.Flyout = new Flyout
         {
@@ -107,7 +106,6 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
             new FilesPreviewMode(FilesPreviewModeBar, FilesPreviewModePreview, FilesPreviewModeContents));
         _activation = new FilesActivation(_navigation, _browser, _preview, _reports, () => _tree,
             node => ReferenceEquals(_focused, node));
-        _activation.Declined += OnLocationOpenDeclined;
         _results.SelectFolder.Click += OnSelectFolderContents;
         _treeColumn = new FilesTreeColumn(FilesTree, _navigation, _browser, _activation, ShowLevelPreviewAsync,
             FilesTreeExpandAll, FilesTreeCollapseAll, new FilesMemberListing(_textureRows));
@@ -137,6 +135,24 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         _navigation.IncludeSubfoldersChanged += OnIncludeSubfoldersChanged;
         _preview.Failed += _reports.PreviewFailed;
         _visibilityCallback = RegisterPropertyChangedCallback(VisibilityProperty, OnVisibilityChanged);
+    }
+
+    /// <summary>Changes the retained gallery's scope without scanning the source again.</summary>
+    /// <param name="variant">Models for the 3D files view, null for the ordinary Files view.</param>
+    internal void SelectVariant(string? variant)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var modelsOnly = variant == "Models";
+        if (modelsOnly && !BrowseTypeChoices.IsModelContainer(_browser.Level) && _focused is { IsFolder: false } node &&
+            (node.Media & FilesThumbnailLanes.Models) == 0 && _navigation.Current is { } level)
+        {
+            _ = ShowLevelPreviewAsync(level);
+        }
+        _browser.SelectModels(modelsOnly);
     }
 
     /// <summary>Keeps the window's status for this pane: the first for settings, the newest for the source.</summary>
@@ -242,7 +258,6 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         localization.Bind(_results.Recursive, AutomationProperties.NameProperty, "Browser.IncludeSubfolders");
         localization.Bind(_results.Recursive, ToolTipService.ToolTipProperty, "Browser.IncludeSubfoldersHelp");
         localization.Bind(_results.SelectVisible, ContentControl.ContentProperty, "Files.SelectVisible");
-        localization.Bind(_results.FoldersHeading, TextBlock.TextProperty, "Files.FoldersAndContainers");
         _preview.Initialize(localization);
         FilesImage.Initialize(localization);
         _viewer.Initialize(localization);
@@ -388,11 +403,10 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
 
         // The old row's preview is stale; selecting the row (or missing it) replaces it.
         SetFocused(null);
-        ShowLocationCommands(level);
+        _results.SelectFolder.IsEnabled = true;
         _treeColumn.Show(level, select);
-        var asset = select is { IsFolder: false } ? select : null;
-        var placeholder = asset is null ? _preview.ShowLevelAsync(level, tree) : Task.CompletedTask;
-        await Task.WhenAll(_browser.ShowLevelAsync(tree, level, asset, true), placeholder);
+        var placeholder = select is null ? _preview.ShowLevelAsync(level, tree) : Task.CompletedTask;
+        await Task.WhenAll(_browser.ShowLevelAsync(tree, level, select, true), placeholder);
     }
 
     /// <summary>Cancels the listing, forgets the tree and retires the preview's reader and the tile pictures' readers.</summary>
@@ -404,7 +418,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         var tree = _tree;
         _tree = null;
         SetFocused(null);
-        ShowLocationCommands(null);
+        _results.SelectFolder.IsEnabled = false;
         _navigation.Detach();
         _treeColumn.Unbind();
         _checks.Detach();
@@ -442,7 +456,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         {
             SetFocused(node);
             _treeColumn.Mirror(node);
-            _ = _preview.ShowAsync(node, tree);
+            _ = node.IsFolder ? _preview.ShowLevelAsync(node, tree) : _preview.ShowAsync(node, tree);
         }
     }
 
@@ -504,31 +518,6 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         }
     }
 
-    private void ShowLocationCommands(BrowseNode? level)
-    {
-        var locations = level?.Children.Where(static node => node.IsEnterable && BrowseNavigation.CanEnter(node)).ToArray() ?? [];
-        _results.Shortcuts.Show(locations, static node => node.DisplayName, OpenLocation,
-            automationIdPrefix: "Browser.LocationChip");
-        _results.Folders.Visibility = locations.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        _results.SelectFolder.IsEnabled = level is not null;
-    }
-
-    private void OpenLocation(BrowseNode node)
-    {
-        if (!_disposed && _navigation.Current is { } level && ReferenceEquals(node.Parent, level))
-        {
-            _ = _activation.ActivateAsync(node, null);
-        }
-    }
-
-    private void OnLocationOpenDeclined(object? sender, BrowseNode node)
-    {
-        if (_navigation.Current is { } level && ReferenceEquals(node.Parent, level))
-        {
-            ShowLocationCommands(level);
-        }
-    }
-
     private void OnSelectFolderContents(object sender, RoutedEventArgs args)
     {
         if (_checks.Current is { } current && _navigation.Current is { } level)
@@ -580,7 +569,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         if (ReferenceEquals(node, _treeColumn.PickedFile))
         {
             SetFocused(node);
-            _ = _preview.ShowAsync(node, tree);
+            _ = node.IsFolder ? _preview.ShowLevelAsync(node, tree) : _preview.ShowAsync(node, tree);
         }
         else if (_focused is null && _navigation.Current is { } level)
         {
@@ -639,7 +628,6 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         _navigation.LevelChanged -= OnLevelChanged;
         _navigation.IncludeSubfoldersChanged -= OnIncludeSubfoldersChanged;
         _results.SelectFolder.Click -= OnSelectFolderContents;
-        _activation.Declined -= OnLocationOpenDeclined;
         _activation.Stop();
         _preview.Failed -= _reports.PreviewFailed;
         UnregisterPropertyChangedCallback(VisibilityProperty, _visibilityCallback);

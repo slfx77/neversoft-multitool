@@ -12,8 +12,14 @@ namespace NeversoftMultitool.Core.Browse;
 /// <remarks>Use on the presentation's thread, like the selection it owns.</remarks>
 internal sealed class BrowseTypeChoices
 {
-    private readonly HashSet<string> _hidden = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _hiddenFiles = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _hiddenModels = new(StringComparer.Ordinal);
+    private IReadOnlyList<BrowserTypeFilterOption> _available = [];
+    private bool _modelsOnly;
+    private bool _showMembers;
     private bool _replacing;
+
+    private HashSet<string> HiddenTypes => _modelsOnly ? _hiddenModels : _hiddenFiles;
 
     /// <summary>Starts with no options and no choices.</summary>
     public BrowseTypeChoices()
@@ -25,7 +31,48 @@ internal sealed class BrowseTypeChoices
     public BrowserTypeFilterSelection Selection { get; } = new();
 
     /// <summary>The types the person turned off, including those the shown level does not list.</summary>
-    public IReadOnlySet<string> Hidden => _hidden;
+    public IReadOnlySet<string> Hidden => HiddenTypes;
+
+    /// <summary>Only the members of a model or level can bypass the Models filter, not standalone texture banks.</summary>
+    public static bool IsModelContainer(BrowseNode? level) =>
+        level is { Kind: BrowseNodeKind.Container } && (level.Media & FilesThumbnailLanes.Models) != 0;
+
+    /// <summary>Switches the results scope without overwriting the other view's filter choices.</summary>
+    /// <param name="modelsOnly">True for the Models view, false for ordinary Files.</param>
+    /// <param name="level">The location being listed, which may be a model opened to its textures.</param>
+    public void SelectModels(bool modelsOnly, BrowseNode? level = null)
+    {
+        var showMembers = modelsOnly && IsModelContainer(level);
+        if (_modelsOnly != modelsOnly || _showMembers != showMembers)
+        {
+            _modelsOnly = modelsOnly;
+            _showMembers = showMembers;
+            ReplaceOptions(_available);
+        }
+    }
+
+    /// <summary>Captures an order's file types and independent choice to show navigable folders.</summary>
+    /// <param name="includeFolders">Whether the user wants folder rows.</param>
+    /// <returns>Null when unrestricted, otherwise the type IDs to match against each row.</returns>
+    public IReadOnlySet<string>? ShownTypes(bool includeFolders)
+    {
+        if (!_modelsOnly && Selection.AllSelected == true && includeFolders)
+        {
+            return null;
+        }
+
+        var shown = new HashSet<string>(Selection.SelectedIds, StringComparer.Ordinal);
+        if (includeFolders)
+        {
+            shown.Add(BrowseTypeIds.Folder);
+        }
+        else
+        {
+            shown.Remove(BrowseTypeIds.Folder);
+        }
+
+        return shown;
+    }
 
     /// <summary>Whether rows of a type are shown.</summary>
     /// <param name="id">A type id from <see cref="BrowseTypeIds" />.</param>
@@ -40,16 +87,18 @@ internal sealed class BrowseTypeChoices
     public void ReplaceOptions(IReadOnlyList<BrowserTypeFilterOption> options)
     {
         ArgumentNullException.ThrowIfNull(options);
+        _available = options;
+        if (_modelsOnly && !_showMembers)
+        {
+            options = [.. options.Where(static option => option.Id is BrowseTypeIds.Model or BrowseTypeIds.Level)];
+        }
         _replacing = true;
         try
         {
             Selection.ReplaceOptions(options);
             foreach (var option in options)
             {
-                if (_hidden.Contains(option.Id))
-                {
-                    Selection.SetSelected(option.Id, false);
-                }
+                Selection.SetSelected(option.Id, !HiddenTypes.Contains(option.Id));
             }
         }
         finally
@@ -61,7 +110,8 @@ internal sealed class BrowseTypeChoices
     /// <summary>Forgets the options and the person's choices, for a new source.</summary>
     public void Clear()
     {
-        _hidden.Clear();
+        _hiddenFiles.Clear();
+        _hiddenModels.Clear();
         ReplaceOptions([]);
     }
 
@@ -79,11 +129,11 @@ internal sealed class BrowseTypeChoices
         {
             if (Selection.IsSelected(option.Id))
             {
-                _hidden.Remove(option.Id);
+                HiddenTypes.Remove(option.Id);
             }
             else
             {
-                _hidden.Add(option.Id);
+                HiddenTypes.Add(option.Id);
             }
         }
     }

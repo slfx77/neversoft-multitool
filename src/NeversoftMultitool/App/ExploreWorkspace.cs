@@ -82,21 +82,23 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
             }
             content.Visibility = Visibility.Collapsed;
             _workspace.Children.Add(content);
-            Shell.RegisterPane(new ExplorePaneRegistration(tag, () => content));
+            Shell.RegisterPane(new ExplorePaneRegistration(tag, () => content,
+                SelectVariant: content is FilesTab files ? files.SelectVariant : null));
         }
 
         Shell.WorkspaceContent = _workspace;
         Shell.RegisterRoute(new ExploreRouteRegistration("GameData", "data", new("GameData"), IsDefault: true));
         Shell.RegisterRoute(new ExploreRouteRegistration("Levels", "maps", new("Levels"), IsDefault: true));
-        // Assets itself is Files on BMT's columns (BMT "assets.browse"); Meshes below leaves in N5 (plan A.5).
-        // Textures left in N2, once Assets had checks and Extract selected; Bitmaps in N3b, Video in N4b and Audio in
-        // N4a, each with its conversion.
+        // Files and Models share the same tree, previews, selection and extraction session.
+        // The converter still owns the animation bank, skeleton and batch conversion workflows.
         Shell.RegisterRoute(new ExploreRouteRegistration("Files", "assets", new("Files"), "Explore.Assets.Files",
             "Explore.AssetKind.Files", true) { InView = true }, window.Localization);
         _assetNavigation = Shell.NavigationItems.Single(item => (string)item.Tag == "assets");
         _assetNavigation.IsExpanded = true;
+        Shell.RegisterRoute(new ExploreRouteRegistration("Models", "assets", new("Files", "Models"),
+            "Explore.Assets.Models", "Explore.AssetKind.Models") { InView = true }, window.Localization);
         Shell.RegisterRoute(new ExploreRouteRegistration("MeshConverter", "assets", new("MeshConverter"),
-            "Explore.Assets.Models", "Explore.AssetKind.MeshConverter") { InView = true }, window.Localization);
+            "Explore.Assets.ModelConverter", "Explore.AssetKind.MeshConverter") { InView = true }, window.Localization);
 
         Shell.SelectRoute("Files");
         Shell.NavigationSelectionChanged += OnNavigationChanged;
@@ -394,7 +396,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
     /// <summary>Selects the shared view corresponding to an existing cross-tab navigation identifier.</summary>
     public bool Select(string tag)
     {
-        if (_disposed || _sourceActions.IsBusy || !_views.TryGetValue(tag, out var view))
+        if (_disposed || _sourceActions.IsBusy || !_views.TryGetValue(tag == "Models" ? "Files" : tag, out var view))
         {
             return false;
         }

@@ -68,7 +68,11 @@ internal sealed class FilesRows
     {
         for (var row = 0; row < _items.Count; row++)
         {
-            yield return _items.NodeAt(row);
+            var node = _items.NodeAt(row);
+            if (!node.IsFolder)
+            {
+                yield return node;
+            }
         }
     }
 

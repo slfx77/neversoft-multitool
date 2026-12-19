@@ -17,6 +17,32 @@ public sealed class BrowseTypeChoicesTests
 
     private static readonly BrowserTypeFilterOption[] Child = [new(BrowseTypeIds.Model, "Files.TypeFilter.Models", 3)];
 
+    /// <summary>Entering a model exposes its members without leaking the Files filter or admitting unrelated textures.</summary>
+    [Fact]
+    public void ModelsCanBrowseTheirOwnTexturesButNotAnUnrelatedBank()
+    {
+        static BrowseNode Container(BrowseMedia media) => new("scene", "scene",
+            new BrowseClassification(BrowseNodeKind.Container, media, false), 1, null, new SourceRootOrigin("source"));
+
+        var choices = new BrowseTypeChoices();
+        choices.ReplaceOptions([new(BrowseTypeIds.Texture, "Files.TypeFilter.Textures", 3)]);
+        choices.Selection.SelectAll(false);
+
+        choices.SelectModels(true, Container(BrowseMedia.Texture));
+        Assert.Empty(choices.Selection.Options);
+        Assert.Empty(choices.ShownTypes(false)!);
+
+        choices.SelectModels(true, Container(BrowseMedia.Model | BrowseMedia.Texture));
+        Assert.True(choices.IsSelected(BrowseTypeIds.Texture));
+        choices.SelectModels(true);
+        Assert.Empty(choices.Selection.Options);
+        choices.SelectModels(true, Container(BrowseMedia.Level | BrowseMedia.Texture));
+        Assert.True(choices.IsSelected(BrowseTypeIds.Texture));
+
+        choices.SelectModels(false);
+        Assert.False(choices.IsSelected(BrowseTypeIds.Texture));
+    }
+
     /// <summary>The review's case: uncheck Archives at the root, enter a level without archives, press Up.</summary>
     [Fact]
     public void TypeTurnedOffStaysOffAfterALevelWithoutIt()

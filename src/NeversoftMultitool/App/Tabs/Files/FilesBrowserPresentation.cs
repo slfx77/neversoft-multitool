@@ -40,6 +40,7 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
     private IStringCatalog? _fallbackCatalog;
     private CancellationTokenSource? _listing;
     private LocalizationController? _localization;
+    private bool _modelsOnly;
     private long _order;
     private bool _publishing;
     private string _query = string.Empty;
@@ -90,6 +91,8 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         viewSelector.SettingsFailed += OnSettingsFailed;
         checks.Changed += OnChecksChanged;
         _types.Selection.Changed += OnSearchChanged;
+        _typeFilters.ShowFolderOption = true;
+        _typeFilters.FoldersChanged += OnSearchChanged;
         sort.Changed += OnSortChanged;
     }
 
@@ -143,6 +146,23 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         UpdateStatus();
         OnChecksChanged(null, EventArgs.Empty);
         return IncludeSubfolders;
+    }
+
+    /// <summary>Reuses the current listing and checks when the Assets selector changes.</summary>
+    /// <param name="modelsOnly">Whether to show only files with a 3D preview.</param>
+    internal void SelectModels(bool modelsOnly)
+    {
+        _publishing = true;
+        try
+        {
+            _modelsOnly = modelsOnly;
+            _types.SelectModels(_modelsOnly, Level);
+        }
+        finally
+        {
+            _publishing = false;
+        }
+        Reorder();
     }
 
     /// <summary>Shows a note in place of the count ("Listing x...", "Opening x...", a failed open) until the rows change.</summary>
@@ -284,7 +304,9 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
                 _query = string.Empty;
             }
 
-            _types.ReplaceOptions(listing.Options);
+            // When a model opens to its individual textures, show those members until the user goes Up.
+            _types.SelectModels(_modelsOnly, Level);
+            _types.ReplaceOptions([.. listing.Options.Where(static option => option.Id != BrowseTypeIds.Folder)]);
             _rows.Show(rows, newLevel);
         }
         finally
@@ -311,7 +333,7 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         // A replaced order hands its pending steps to the newest one.
         _resetScroll |= resetScroll;
         _select = select ?? _select;
-        var shownTypes = _types.Selection.AllSelected == true ? null : _types.Selection.SelectedIds;
+        var shownTypes = _types.ShownTypes(_typeFilters.IncludeFolders);
         await _rows.OrderAsync(_query, shownTypes, _sort.Sort, tree.Snapshot.CancellationToken);
         if (_disposed || order != _order || !ReferenceEquals(_tree, tree))
         {
@@ -455,7 +477,6 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
     private void OnLanguageChanged(object? sender, EventArgs args)
     {
         _results.FilterLabel = Catalog.GetString("Browser.Filters");
-        _results.Shortcuts.SetCaptions(Catalog);
         _rows.UpdateLanguage();
         if (sender is not null && _tree is not null && _sort.Sort.Column == FilesSortColumn.Type)
         {
@@ -487,6 +508,7 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         _viewSelector.SettingsFailed -= OnSettingsFailed;
         _checks.Changed -= OnChecksChanged;
         _types.Selection.Changed -= OnSearchChanged;
+        _typeFilters.FoldersChanged -= OnSearchChanged;
         _sort.Changed -= OnSortChanged;
         if (_localization is { } localization)
         {

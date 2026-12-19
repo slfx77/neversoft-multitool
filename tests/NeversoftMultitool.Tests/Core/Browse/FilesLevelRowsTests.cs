@@ -55,6 +55,33 @@ public sealed class FilesLevelRowsTests
             token));
     }
 
+    /// <summary>Models reuses the same source rows, including mixed model/texture files, with independent filters.</summary>
+    [Fact]
+    public async Task ModelsScopeKeepsFilesChoicesAndFolderVisibility()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var folder = BrowseTestFolder.Create(BrowseTestFolder.Standard);
+        await using var tree = await folder.LoadFolderTreeAsync(BrowseClassifierTests.WithTextureRule, token);
+        var rows = FilesLevelRows.Create(tree.Root, includeSubfolders: true, token);
+        var choices = new BrowseTypeChoices();
+        choices.ReplaceOptions([.. rows.Listing.Options.Where(static option => option.Id != BrowseTypeIds.Folder)]);
+        string[] Names(bool folders) => rows.Order(string.Empty, choices.ShownTypes(folders), default, Types(rows), token)
+            .Select(static node => node.Name).ToArray();
+
+        choices.Selection.SetSelected(BrowseTypeIds.Model, false);
+        choices.Selection.SetSelected(BrowseTypeIds.Texture, false);
+        Assert.Equal(["readme.txt", "CD.WAD", "legal.rle"], Names(false));
+        choices.SelectModels(true);
+        Assert.Equal(["bits.psx", "items2.psx", "items10.psx"], Names(false));
+        Assert.Equal(["Archives", "Psx", "Rle", "bits.psx", "items2.psx", "items10.psx"], Names(true));
+        choices.Selection.SelectAll(false);
+        Assert.Equal(["Archives", "Psx", "Rle"], Names(true));
+        choices.SelectModels(false);
+        Assert.Equal(["readme.txt", "CD.WAD", "legal.rle"], Names(false));
+        choices.SelectModels(true);
+        Assert.Empty(Names(false));
+    }
+
     /// <summary>Every column sorts both ways; rows that compare equal keep their listing order in both directions.</summary>
     /// <param name="sortedColumn">The sorted column, as its FilesSortColumn value (the enum is internal to the app).</param>
     /// <param name="descending">Whether the order is reversed.</param>
