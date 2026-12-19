@@ -69,12 +69,13 @@ internal static class MeshNativeScenePresentation
     /// <param name="result">The prepared result, also the presentation's identity.</param>
     /// <param name="timeline">The clock from <see cref="CreateTimeline" />, or null.</param>
     /// <param name="camera">The camera kept from the previous request, or null.</param>
+    /// <param name="ps1Settings">Live packet settings for this viewer, or null for the established render policy.</param>
     /// <returns>The presentation the presenter adopts.</returns>
     internal static NativeScenePresentation Create(SharedModelDocument scene, MeshPreviewResult result,
-        SceneAnimationTimeline? timeline, NativeSceneCameraState? camera) =>
+        SceneAnimationTimeline? timeline, NativeSceneCameraState? camera, ScenePs1GpuViewerSettings? ps1Settings = null) =>
         new(scene, result, (bounds, aspect) => Frame(bounds, aspect, result))
         {
-            DrawRouteFactory = result.InspectionDrawRoute(),
+            DrawRouteFactory = result.InspectionDrawRoute(ps1Settings),
             ApplicationTextures = result.ApplicationTextures,
             ColorDomain = result.ColorDomain,
             DisplayBlends = result.DisplayBlends,

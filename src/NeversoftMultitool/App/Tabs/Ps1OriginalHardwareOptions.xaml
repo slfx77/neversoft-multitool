@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<UserControl
+  x:Class="NeversoftMultitool.Ps1OriginalHardwareOptions"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+  xmlns:loc="using:NeversoftMultitool"
+  Visibility="Collapsed">
+  <controls:WrapPanel HorizontalSpacing="12" VerticalSpacing="2"
+                      loc:LiveText.Keys="AutomationProperties.Name=Psx.OriginalHardware.Title">
+    <TextBlock VerticalAlignment="Center"
+               loc:LiveText.Keys="Text=Psx.OriginalHardware.Title" />
+    <CheckBox x:Name="WarpedTextures" MinWidth="0" Click="OnEffectChanged"
+              AutomationProperties.AutomationId="Psx.OriginalHardware.WarpedTextures"
+              loc:LiveText.Keys="Content=Psx.OriginalHardware.WarpedTextures" />
+    <CheckBox x:Name="ReducedColors" MinWidth="0" Click="OnEffectChanged"
+              AutomationProperties.AutomationId="Psx.OriginalHardware.ReducedColors"
+              loc:LiveText.Keys="Content=Psx.OriginalHardware.ReducedColors" />
+  </controls:WrapPanel>
+</UserControl>

@@ -41,6 +41,8 @@ public sealed partial class FilesModelSurface : UserControl, IFilesPreviewSurfac
     /// <summary>The native scene view.</summary>
     internal NativeScenePreview Scene => ModelScene;
 
+    internal Ps1OriginalHardwareOptions OriginalHardware => ModelOriginalHardware;
+
     /// <summary>The host of the world view and the PS2 worldzone renderer.</summary>
     internal ContentControl LevelHost => ModelLevel;
 

@@ -73,7 +73,7 @@ internal sealed class FilesViewer : IAsyncDisposable
         _inspector = inspector;
         _rows = rows;
         _reroute = reroute;
-        _model = new FilesModelPreview(surface.Web, surface.Scene, surface.LevelHost, rows);
+        _model = new FilesModelPreview(surface.Web, surface.Scene, surface.LevelHost, surface.OriginalHardware, rows);
         surface.Attach(_model);
         // Step 6 opt-in: Save image and the camera go to the Render page, the wireframe toggle and Overlays onto the picture.
         var scene = surface.Scene;

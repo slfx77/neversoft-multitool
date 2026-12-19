@@ -10,6 +10,10 @@
   <!-- Nothing lies above the picture. The native view puts its own wireframe toggle and Overlays button on its
        picture; the level viewers and the web viewer get the Files wireframe toggle at the same corner. -->
   <Grid Margin="4">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
     <local:ModelViewerControl x:Name="ModelWeb" AutomationProperties.AutomationId="Files.Preview.Model.Web" />
     <native:NativeScenePreview x:Name="ModelScene" Visibility="Collapsed"
                                AutomationProperties.AutomationId="Files.Preview.Scene" />
@@ -20,5 +24,6 @@
                   HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0"
                   AutomationProperties.AutomationId="Files.Preview.Model.Wireframe"
                   loc:LiveText.Keys="Content=UI.Wireframe;AutomationProperties.Name=UI.Wireframe" />
+    <local:Ps1OriginalHardwareOptions x:Name="ModelOriginalHardware" Grid.Row="1" />
   </Grid>
 </UserControl>

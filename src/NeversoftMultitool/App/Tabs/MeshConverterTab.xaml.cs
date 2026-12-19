@@ -294,7 +294,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             throw new InvalidOperationException("Model preview is already configured.");
         }
         _preview = new MeshConverterTabPreview(ModelViewer, NativeModelHost, graphics, window,
-            () => _previewSnapshot, RevealPreviewSource);
+            () => _previewSnapshot, OriginalHardwareOptions, RevealPreviewSource);
         _preview.ConfigurePlacedModels(NativePlacedModelHost, NativePlacedModelSettings, graphics, window);
         _preview.ConfigureStatus(Status);
         _preview.PreviewChanged += ModelViewer_ModelLoaded;

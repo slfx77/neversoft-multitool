@@ -32,6 +32,7 @@ namespace NeversoftMultitool;
 internal sealed class FilesModelPreview : IAsyncDisposable
 {
     private readonly ContentControl _level;
+    private readonly Ps1OriginalHardwareOptions _ps1Options;
     private readonly FilesModelRows _rows;
     private readonly NativeScenePreview _scene;
     private readonly ModelViewerControl _web;
@@ -49,18 +50,21 @@ internal sealed class FilesModelPreview : IAsyncDisposable
     /// <param name="web">The web viewer.</param>
     /// <param name="scene">The native scene view.</param>
     /// <param name="level">The level viewers' host.</param>
+    /// <param name="ps1Options">The hardware choices of the native packet viewer.</param>
     /// <param name="rows">The Models rows shared with the model tiles.</param>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     internal FilesModelPreview(ModelViewerControl web, NativeScenePreview scene, ContentControl level,
-        FilesModelRows rows)
+        Ps1OriginalHardwareOptions ps1Options, FilesModelRows rows)
     {
         ArgumentNullException.ThrowIfNull(web);
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(level);
+        ArgumentNullException.ThrowIfNull(ps1Options);
         ArgumentNullException.ThrowIfNull(rows);
         _web = web;
         _scene = scene;
         _level = level;
+        _ps1Options = ps1Options;
         _rows = rows;
     }
 
@@ -120,7 +124,7 @@ internal sealed class FilesModelPreview : IAsyncDisposable
         _settings = settings;
         _reveal = reveal;
         var preview = new MeshConverterTabPreview(_web, _scene, _level, settings, graphics, window,
-            () => _tree?.Snapshot, Reveal);
+            () => _tree?.Snapshot, _ps1Options, Reveal);
         _preview = preview;
         if (_status is { } status)
         {

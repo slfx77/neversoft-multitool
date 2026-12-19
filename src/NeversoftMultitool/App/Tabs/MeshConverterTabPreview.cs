@@ -27,6 +27,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     private readonly LatestOnlyJob _preparation = new(maximumConcurrency: 1);
     private readonly NativeScenePreview? _nativeHost;
     private readonly NativeScenePresenter? _native;
+    private readonly Ps1OriginalHardwareOptions? _ps1Options;
     private readonly ThawWorldzoneLevelPreview? _thaw;
     private NativeLevelPreview? _world;
     private readonly HashSet<DdmWorldDocumentSource> _worldSources = [];
@@ -61,14 +62,16 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     /// <param name="graphics">The window graphics owner, borrowed until native retirement finishes.</param>
     /// <param name="window">The owning window's presentation services.</param>
     /// <param name="snapshot">Returns the pane's current borrowed source generation.</param>
+    /// <param name="ps1Options">The controls and settings owned by this preview.</param>
     /// <param name="navigateSource">Optional callback revealing the exact source row after native selection revalidation.</param>
     public MeshConverterTabPreview(ModelViewerControl viewer, NativeScenePreview host,
         Direct3D12Graphics graphics, IWindowWorkflowServices window, Func<BrowserSnapshot?> snapshot,
-        Action<MeshFileEntry>? navigateSource = null)
+        Ps1OriginalHardwareOptions ps1Options, Action<MeshFileEntry>? navigateSource = null)
         : this(viewer)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         _nativeHost = host;
+        _ps1Options = ps1Options;
         _snapshot = snapshot;
         _navigateSource = navigateSource;
         try
@@ -88,7 +91,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     /// <summary>Composes Shared world rendering in Levels while borrowing the same worker, source and fallback owner.</summary>
     internal MeshConverterTabPreview(ModelViewerControl viewer, NativeScenePreview meshHost, ContentControl host, ContentControl settings,
         Direct3D12Graphics graphics, IWindowWorkflowServices window, Func<BrowserSnapshot?> snapshot,
-        Action<MeshFileEntry> navigateSource) : this(viewer, meshHost, graphics, window, snapshot, navigateSource)
+        Ps1OriginalHardwareOptions ps1Options, Action<MeshFileEntry> navigateSource)
+        : this(viewer, meshHost, graphics, window, snapshot, ps1Options, navigateSource)
     {
         _thaw = new ThawWorldzoneLevelPreview(host, settings, graphics, window.Localization);
         _thaw.PresentationFailed += OnThawPresentationFailed;
@@ -130,6 +134,12 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     /// <summary>Whether the current published preview uses the shared world renderer.</summary>
     internal bool IsWorldPreview => _current is { Published: true, NativeShown: true, IsNativeWorld: true } request && IsCurrent(request);
     internal bool IsNativeMeshPreview => _current is { Published: true, NativeShown: true, IsNativeWorld: false } request && IsCurrent(request);
+
+    private void NotifyPreviewChanged()
+    {
+        _ps1Options?.SetView(IsNativeMeshPreview && _current?.Result?.UsesSharedPsxPackets == true ? _nativeHost?.View : null);
+        PreviewChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>Whether the native model host shows why the current row has no picture, in place of a blank viewer.</summary>
     internal bool ShowsNativeMessage => _current is { MessageShown: true } request && IsCurrent(request);
@@ -312,6 +322,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _shutdown = completion.Task;
             _disposed = true;
+            _ps1Options?.SetView(null);
             _requestGeneration++;
             _viewer.ViewPoseCopied -= OnViewPoseCopied;
             if (_native is not null && !_nativeRetired)
@@ -610,6 +621,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                             GlbBytes = compatibility.GlbBytes,
                             SharedScene = null,
                             DrawRouteFactory = null,
+                            PsxPacketDrawRouteFactory = null,
                             ApplicationTextures = null,
                             UnsupportedReason = refusal.Message
                         };
@@ -766,7 +778,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         {
             var invalidate = InvalidateAsync(previous, clearViewer: false);
             publicationChanged?.Invoke(false);
-            PreviewChanged?.Invoke(this, EventArgs.Empty);
+            NotifyPreviewChanged();
             if (!IsCurrent(request))
             {
                 return null;
@@ -841,7 +853,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                             _nativeHost!.Visibility = Visibility.Visible;
                             _viewer.Visibility = Visibility.Collapsed;
                             var timeline = MeshNativeScenePresentation.CreateTimeline(scene, token);
-                            var presentation = MeshNativeScenePresentation.Create(scene, result, timeline, camera);
+                            var presentation = MeshNativeScenePresentation.Create(scene, result, timeline, camera,
+                                _ps1Options?.Settings);
                             var shown = await _native.TryShowAsync(_ => Task.FromResult<NativeScenePresentation?>(presentation),
                                 snapshot,
                                 preserveCamera, MeshNativeScenePresentation.WalkEyeHeight(result, request.WalkEyeHeight),
@@ -897,7 +910,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                     {
                         _viewer.SetInfo(result.Description);
                     }
-                    PreviewChanged?.Invoke(this, EventArgs.Empty);
+                    NotifyPreviewChanged();
                     return result.VisibilityGroups;
                 }
                 catch (Exception error) when (error is not OperationCanceledException && IsCurrent(request))
@@ -910,7 +923,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                     ShowMessage(request, MeshPreviewRefusal.Describe(Strings(request), MeshPreviewRefusal.Outcome.Failed,
                         null, error.Message, null, null));
                     request.Status.ReportFailure(nameof(MeshConverterTabPreview), error);
-                    PreviewChanged?.Invoke(this, EventArgs.Empty);
+                    NotifyPreviewChanged();
                     return null;
                 }
                 finally
@@ -1260,7 +1273,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                 await ShowCompatibilityAsync(request, token);
                 RequireCurrent(request, token);
                 request.Published = MeshPreviewRefusal.IsPublished(request.NativeShown, request.Compatibility);
-                PreviewChanged?.Invoke(this, EventArgs.Empty);
+                NotifyPreviewChanged();
                 return true;
             }, static _ => { }, request.Lifetime.Token);
         }
@@ -1278,7 +1291,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                     {
                         ShowMessage(request, MeshPreviewRefusal.Describe(Strings(request),
                             MeshPreviewRefusal.Outcome.Failed, null, failure.Message, error.Message, null));
-                        PreviewChanged?.Invoke(this, EventArgs.Empty);
+                        NotifyPreviewChanged();
                         if (IsCurrent(request))
                         {
                             request.Status.ReportFailure(nameof(MeshConverterTabPreview), combined);
@@ -1353,7 +1366,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         _current = null;
         _previewSourcePath = null;
         var clear = InvalidateAsync(previous, clearViewer: true);
-        PreviewChanged?.Invoke(this, EventArgs.Empty);
+        NotifyPreviewChanged();
         await Task.WhenAll(clear, _animationPreparationTail);
     }
 

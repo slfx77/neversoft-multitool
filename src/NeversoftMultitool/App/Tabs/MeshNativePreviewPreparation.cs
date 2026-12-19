@@ -347,8 +347,7 @@ internal static class MeshNativePreviewPreparation
                     notDrawn.Add("Ordering: depth decides what covers what, as " + orderingReason);
                 }
                 Func<INativeSceneDrawRoute> drawRoute;
-                Func<INativeSceneDrawRoute>? inspectionDrawRoute = null;
-                var usesSharedPsxPackets = false;
+                Func<ScenePs1GpuViewerSettings?, bool, Func<INativeSceneDrawRoute>>? packetDrawRoute = null;
                 if (revision == 6)
                 {
                     psxScene = PsxGpuProgramWriter.AttachDisplay(psxScene);
@@ -358,14 +357,11 @@ internal static class MeshNativePreviewPreparation
                 else if (PsxGpuProgramWriter.AttachPackets(psxScene, drawn, revision, ordering) is { } sharedPackets)
                 {
                     psxScene = sharedPackets;
-                    usesSharedPsxPackets = true;
-                    var cornerFactory = Rendering.PsxPacketCornerSource.CreateFactory(psxScene);
-                    drawRoute = ScenePs1GpuRouteFactory.ForDocument(psxScene, cornerFactory);
-                    if (revision == 4)
-                    {
-                        inspectionDrawRoute = ScenePs1GpuRouteFactory.ForDocument(psxScene, cornerFactory,
-                            new ScenePs1GpuRouteOptions { InspectionFill = true });
-                    }
+                    var packetScene = psxScene;
+                    var cornerFactory = Rendering.PsxPacketCornerSource.CreateFactory(packetScene);
+                    packetDrawRoute = (settings, inspectionFill) => ScenePs1GpuRouteFactory.ForDocument(packetScene,
+                        cornerFactory, new ScenePs1GpuRouteOptions { ViewerSettings = settings, InspectionFill = inspectionFill });
+                    drawRoute = packetDrawRoute(null, false);
                 }
                 else
                 {
@@ -382,9 +378,8 @@ internal static class MeshNativePreviewPreparation
                     SharedScene = psxScene,
                     SourceDocument = document,
                     DrawRouteFactory = drawRoute,
-                    PsxPacketInspectionDrawRoute = inspectionDrawRoute,
+                    PsxPacketDrawRouteFactory = packetDrawRoute,
                     PsxOrdering = ordering,
-                    UsesSharedPsxPackets = usesSharedPsxPackets,
                     // PS1 blend equations work on frame-buffer values, so a blending packet scene draws in display space.
                     ColorDomain = revision != 6 && PsxPacketBlend.HasBlend(psxScene)
                         ? NativeSceneColorDomain.DisplaySrgbOpaque : NativeSceneColorDomain.LinearLightSrgb,

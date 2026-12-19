@@ -204,11 +204,15 @@
             <RowDefinition Height="*" />
           </Grid.RowDefinitions>
           <local:ModelViewerControl x:Name="ModelViewer" Grid.RowSpan="2" />
-          <native:NativeScenePreview x:Name="NativeModelHost"
-                                    Grid.RowSpan="2"
-                                    Margin="8"
-                                    Visibility="Collapsed"
-                                    AutomationProperties.AutomationId="Models.NativePreview" />
+          <Grid Grid.RowSpan="2" Margin="8">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="*" />
+              <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <native:NativeScenePreview x:Name="NativeModelHost" Visibility="Collapsed"
+                                      AutomationProperties.AutomationId="Models.NativePreview" />
+            <local:Ps1OriginalHardwareOptions x:Name="OriginalHardwareOptions" Grid.Row="1" />
+          </Grid>
           <ContentControl x:Name="NativePlacedModelHost"
                           Grid.RowSpan="2"
                           Margin="8"

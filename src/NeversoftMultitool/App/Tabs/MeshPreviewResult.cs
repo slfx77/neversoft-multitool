@@ -80,7 +80,7 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     internal PsxSceneOrdering? PsxOrdering { get; init; }
 
     /// <summary>Whether the prepared level uses Shared's PS1 packet route.</summary>
-    internal bool UsesSharedPsxPackets { get; init; }
+    internal bool UsesSharedPsxPackets => PsxPacketDrawRouteFactory is not null;
 
     /// <summary>Optional derived collision lines for an explicitly requested native capture.</summary>
     internal NativeSceneCollisionOverlay? CollisionOverlay { get; init; }
@@ -137,14 +137,14 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
         SharedScene is { } scene && DffPs2SkinSceneAdapter.UsesNativeRoute(scene);
 
     /// <summary>Adds a display-only fill to prelit v4 artwork in the browser.</summary>
-    public Func<INativeSceneDrawRoute>? InspectionDrawRoute() =>
-        PsxPacketInspectionDrawRoute ??
+    public Func<INativeSceneDrawRoute>? InspectionDrawRoute(ScenePs1GpuViewerSettings? viewerSettings = null) =>
+        PsxPacketDrawRouteFactory?.Invoke(viewerSettings, SourceDocument?.NativeSource is PsxNativeSource { File.Version: 4 }) ??
         (!IsNgageLevel && !HasPsxCharacterSelectPose && !HasPsxRestCharacter && !HasPsxAnimatedCharacter &&
         SourceDocument?.NativeSource is PsxNativeSource { File.Version: 4 } && SharedScene is { } scene
             ? () => new Rendering.PsxV6StaticSceneRoute(scene, 4, inspectionFill: true, ordering: PsxOrdering)
             : DrawRouteFactory);
 
-    internal Func<INativeSceneDrawRoute>? PsxPacketInspectionDrawRoute { get; init; }
+    internal Func<ScenePs1GpuViewerSettings?, bool, Func<INativeSceneDrawRoute>>? PsxPacketDrawRouteFactory { get; init; }
 
     /// <summary>Requests placed-DDM capability admission before lazily encoding a compatibility preview.</summary>
     public bool NativeWorldCandidate { get; init; }

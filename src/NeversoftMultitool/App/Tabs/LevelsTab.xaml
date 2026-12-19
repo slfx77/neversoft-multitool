@@ -280,12 +280,17 @@
             <ContentControl x:Name="ThreeDimensionalSurface" IsTabStop="False"
                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
               <Grid>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="*" />
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
                 <local:ModelViewerControl x:Name="ModelViewer" />
                 <native:NativeScenePreview x:Name="NativeMapMeshHost" Visibility="Collapsed"
                                 AutomationProperties.AutomationId="Levels.Native.MeshView" />
                 <ContentControl x:Name="NativeLevelHost" Visibility="Collapsed"
                                 HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                                 AutomationProperties.AutomationId="Levels.Native.View" IsTabStop="False" />
+                <local:Ps1OriginalHardwareOptions x:Name="OriginalHardwareOptions" Grid.Row="1" />
               </Grid>
             </ContentControl>
             <maps:MapPreviewControl x:Name="MapViewer" Visibility="Collapsed"
