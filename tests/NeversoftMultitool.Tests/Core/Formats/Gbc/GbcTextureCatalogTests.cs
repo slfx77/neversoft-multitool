@@ -242,7 +242,8 @@ public sealed class GbcTextureCatalogTests(TestPaths paths)
 
     private void WithOutput([JetBrains.Annotations.InstantHandle] Action<string, string, byte[]> action)
     {
-        var parent = Path.GetFullPath(Path.Combine(paths.SampleBuildsDir!, "..", "..", "TestOutput"));
+        // The cartridge is synthetic, so the output needs no sample tree (absent on CI runners).
+        var parent = paths.TestOutputDir ?? Path.GetTempPath();
         var root = Path.Combine(parent, "gbc-texture-output-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try

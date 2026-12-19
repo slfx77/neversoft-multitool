@@ -35,7 +35,8 @@ public sealed class SavedGoalTitlesTests(TestPaths paths)
         using var stream = typeof(QbChecksum).Assembly.GetManifestResourceStream("QbKeyNames.SavedNames.txt");
         Assert.NotNull(stream);
         using var reader = new StreamReader(stream);
-        var lines = reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        // A Windows checkout may store the list with CRLF; the loader reads it line by line, as here.
+        var lines = reader.ReadToEnd().Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
 
         Assert.Equal(305, lines.Length);
         Assert.All(lines, line =>

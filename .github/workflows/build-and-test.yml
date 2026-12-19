@@ -28,7 +28,11 @@ jobs:
       run: dotnet build --configuration Release --no-restore
 
     - name: Run Tests
-      run: tests/NeversoftMultitool.Tests/bin/Release/net10.0/NeversoftMultitool.Tests.exe
+      # Spectre.Console switches colour codes on whenever GITHUB_ACTIONS is set, even for the plain-text
+      # consoles the command tests capture, so the tests run without it.
+      run: |
+        Remove-Item Env:GITHUB_ACTIONS -ErrorAction SilentlyContinue
+        tests/NeversoftMultitool.Tests/bin/Release/net10.0/NeversoftMultitool.Tests.exe
 
   build-cli-cross-platform:
     runs-on: ubuntu-latest
