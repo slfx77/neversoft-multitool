@@ -71,6 +71,14 @@ internal sealed class FilesTile : ThumbnailItem<BrowseNode>, IDisposable
     /// <inheritdoc />
     public override string Caption => TypeDisplay;
 
+    /// <summary>The file's size at the end of the card's caption line; empty for a level or an unknown length.</summary>
+    public override string Detail => SizeDisplay;
+
+    /// <summary>The file's type in a box while the card has no picture, such as PSH or VAB; folders keep their glyph.</summary>
+    public override string TypeLabel => Reference.IsEnterable
+        ? string.Empty
+        : System.IO.Path.GetExtension(Reference.Name).TrimStart('.').ToUpperInvariant();
+
     /// <summary>How many members a listed container holds (a PSX's textures); empty for everything else.</summary>
     public override string Badge =>
         Reference.Kind == BrowseNodeKind.Container && Reference.ChildState == BrowseChildState.Loaded

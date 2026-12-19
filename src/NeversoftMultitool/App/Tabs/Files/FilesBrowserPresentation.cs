@@ -77,6 +77,7 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         checks.Connect(_rows);
         Slfx77.Multitool.WinUI.Tables.FileTableBehavior.SetHeader(tableHost, gallery.ListHeader as Grid);
         Slfx77.Multitool.WinUI.Tables.FileTableBehavior.SetItemsView(tableHost, gallery.ItemsView);
+        gallery.UseExploreTiles();
         gallery.ViewMode = BrowserViewMode.List;
         // A row is measured when it is realized; measuring every row would make every tile.
         gallery.MeasuresUnrealizedRows = false;
