@@ -19,10 +19,10 @@ public sealed class ViewerSkinnedFramingTests
                                      assert.ok(start >= 0 && end > start);
                                      return source.slice(start, end + 6);
                                    }
-                                   const framing = ['frameModel','updateCameraFrustum','orbitDistance','placeCamera'].map(productionFunction).join('\n');
+                                   const framing = ['frameModel','updateCameraFrustum','orbitDistance','fitPerspectiveDistance','placeCamera'].map(productionFunction).join('\n');
                                    // Stub only interaction/tuning side effects. Bounds, camera placement
                                    // and projection matrices execute the actual viewer functions.
-                                   const create = new Function('THREE', 'pspNativePose', 'viewport', 'mode', `
+                                   const create = new Function('THREE', 'pspNativePose', 'viewport', 'mode', 'levelType', `
                                      const window = {innerWidth:viewport?.[0] ?? 640,innerHeight:viewport?.[1] ?? 480};
                                      let framingRadius = 1, framingCenter = new THREE.Vector3();
                                      const perspCamera = new THREE.PerspectiveCamera(45,1,.01,100);
@@ -30,7 +30,9 @@ public sealed class ViewerSkinnedFramingTests
                                      const projectionMode = mode ?? 'perspective';
                                      const camera = projectionMode === 'perspective' ? perspCamera : orthoCamera;
                                      const controls = {target:new THREE.Vector3(), update() {}};
-                                     let controlMode = 'orbit', walkEyeHeightHint = null, isLevelModel = false;
+                                     const isLevelModel = Boolean(levelType);
+                                     const psxGpuMaterials = levelType === 'psx' ? [{}] : [];
+                                     let controlMode = 'orbit', walkEyeHeightHint = null;
                                      let flySpeed, eyeHeight, walkSpeed, lastGroundY, walkYSettled, walkAirborne, walkVerticalVelocity;
                                      const FLY_SPEED_FACTOR = 1, EYE_HEIGHT_FACTOR = .05, WALK_SPEED_EYE_FACTOR = 1, WALK_SPEED_FACTOR = 1;
                                      const projectionElevation = () => 0;
@@ -134,6 +136,36 @@ public sealed class ViewerSkinnedFramingTests
                                        viewer.resize(777,333);
                                        assert.ok(camera.position.equals(position));assert.ok(camera.quaternion.equals(rotation));checks+=2;
                                      }
+                                   } else if(group==='psx-level-opening') {
+                                     const root = new THREE.Group();
+                                     const bounds = [box([-40,-2,-8],[34,1,7]), box([34,-2,-6],[42,6,7])];
+                                     for (const b of bounds) {
+                                       const g = new THREE.BufferGeometry();
+                                       g.setAttribute('position', new THREE.Float32BufferAttribute([...b.min.toArray(), ...b.max.toArray()], 3));
+                                       root.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial()));
+                                     }
+                                     for (const viewport of [[655,597],[386,675]]) {
+                                       const {camera, center} = create(THREE,null,viewport,'perspective','psx').frame(root);
+                                       const origin = new THREE.Vector3(...center);
+                                       const offset = camera.position.clone().sub(origin);
+                                       const azimuth = THREE.MathUtils.radToDeg(Math.atan2(offset.x,offset.z));
+                                       const elevation = THREE.MathUtils.radToDeg(Math.asin(offset.y / offset.length()));
+                                       near([azimuth,elevation],[35,35]);
+                                       camera.updateMatrixWorld(true);
+                                       for (const b of bounds) {
+                                         for (const x of [b.min.x,b.max.x]) for (const y of [b.min.y,b.max.y]) for (const z of [b.min.z,b.max.z]) {
+                                           const projected = new THREE.Vector3(x,y,z).project(camera);
+                                           assert.ok(Math.abs(projected.x) <= 1/1.15+1e-6 && Math.abs(projected.y) <= 1/1.15+1e-6);
+                                           assert.ok(Math.abs(projected.z) < 1);
+                                           checks++;
+                                         }
+                                       }
+                                       const previous = create(THREE,null,viewport,'perspective','other').frame(root).camera;
+                                       near([previous.position.x,previous.position.y],[origin.x,origin.y]);
+                                       assert.ok(offset.length() < previous.position.distanceTo(origin));
+                                       const orthographic = create(THREE,null,viewport,'orthographic','psx').frame(root).camera;
+                                       near([orthographic.position.x,orthographic.position.y],[origin.x,origin.y]);
+                                     }
                                    } else if(group==='viewport-invalid') {
                                      for(const viewport of [[0,0],[0,500],[500,0],[NaN,500],[500,NaN],[Infinity,500],[-1,500]]) {
                                        for(const mode of ['perspective','orthographic']) {
@@ -155,6 +187,7 @@ public sealed class ViewerSkinnedFramingTests
     [InlineData("inclusion")]
     [InlineData("viewport-perspective")]
     [InlineData("viewport-orthographic")]
+    [InlineData("psx-level-opening")]
     [InlineData("viewport-invalid")]
     public Task Framing_UsesCurrentPosedBoundsAndPreservesExistingInclusion(string group) =>
         ViewerNodeHarness.RunAsync(Harness, "mesh-viewer.html", group);

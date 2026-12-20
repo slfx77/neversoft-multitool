@@ -378,6 +378,7 @@
       // manually and fall back to the full object when nothing else exists.
       const box = new THREE.Box3();
       const meshBox = new THREE.Box3();
+      const levelBounds = isLevelModel && projectionMode === 'perspective' && psxGpuMaterials.length > 0 ? [] : null;
       // Refresh ancestors first, then use the recursive updateMatrixWorld path:
       // SkinnedMesh overrides it to refresh attached bindMatrixInverse values.
       root.updateWorldMatrix(true, false);
@@ -396,6 +397,7 @@
           meshBox.copy(obj.geometry.boundingBox).applyMatrix4(obj.matrixWorld);
         }
         box.union(meshBox);
+        if (levelBounds && !meshBox.isEmpty()) levelBounds.push(meshBox.clone());
       });
       if (box.isEmpty()) box.setFromObject(root);
       if (box.isEmpty()) {
@@ -433,7 +435,16 @@
       walkVerticalVelocity = 0;
 
       controls.target.copy(framingCenter);
-      placeCamera(0, projectionElevation());
+      if (levelBounds?.length) {
+        // A straight-on sphere fit hides the playing surface of long, low PS1 parks.
+        // Start above the park and fit its mesh bounds in this view before entering Fly.
+        const openingAzimuth = 35;
+        const openingElevation = 35;
+        placeCamera(openingAzimuth, openingElevation,
+          fitPerspectiveDistance(levelBounds, openingAzimuth, openingElevation));
+      } else {
+        placeCamera(0, projectionElevation());
+      }
       if (controlMode === 'orbit') controls.update();
     }
 
@@ -449,18 +460,44 @@
       return framingRadius / Math.sin(limitingHalfFov) * 1.15;
     }
 
-    function placeCamera(azimuthDeg, elevationDeg) {
+    function fitPerspectiveDistance(bounds, azimuthDeg, elevationDeg) {
       const az = THREE.MathUtils.degToRad(azimuthDeg);
       const el = THREE.MathUtils.degToRad(elevationDeg);
-      const r = orbitDistance();
+      const towardEye = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az));
+      const right = new THREE.Vector3(Math.cos(az), 0, -Math.sin(az));
+      const up = towardEye.clone().cross(right);
+      const verticalSlope = Math.tan(THREE.MathUtils.degToRad(perspCamera.getEffectiveFOV() / 2)) / 1.15;
+      const horizontalSlope = verticalSlope * perspCamera.aspect;
+      const offset = new THREE.Vector3();
+      const nearClearance = perspCamera.near * 2;
+      let distance = nearClearance;
+      for (const box of bounds) {
+        // Each corner needs enough depth for both apertures and the near plane.
+        for (const x of [box.min.x, box.max.x]) {
+          for (const y of [box.min.y, box.max.y]) {
+            for (const z of [box.min.z, box.max.z]) {
+              offset.set(x, y, z).sub(framingCenter);
+              const depth = Math.max(nearClearance, Math.abs(offset.dot(right)) / horizontalSlope,
+                Math.abs(offset.dot(up)) / verticalSlope);
+              distance = Math.max(distance, offset.dot(towardEye) + depth);
+            }
+          }
+        }
+      }
+      return distance;
+    }
+
+    function placeCamera(azimuthDeg, elevationDeg, distance = orbitDistance()) {
+      const az = THREE.MathUtils.degToRad(azimuthDeg);
+      const el = THREE.MathUtils.degToRad(elevationDeg);
       // A very narrow viewport can put the fitted sphere beyond the ordinary
       // far plane. Extend it only for framing/presets, never during manual motion.
-      camera.far = Math.max(camera.far, r + framingRadius * 1.15);
+      camera.far = Math.max(camera.far, distance + framingRadius * 1.15);
       camera.updateProjectionMatrix();
       camera.position.set(
-        framingCenter.x + r * Math.cos(el) * Math.sin(az),
-        framingCenter.y + r * Math.sin(el),
-        framingCenter.z + r * Math.cos(el) * Math.cos(az));
+        framingCenter.x + distance * Math.cos(el) * Math.sin(az),
+        framingCenter.y + distance * Math.sin(el),
+        framingCenter.z + distance * Math.cos(el) * Math.cos(az));
       camera.lookAt(framingCenter);
       if (controlMode === 'orbit') controls.update();
     }
