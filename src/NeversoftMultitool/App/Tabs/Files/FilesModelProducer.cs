@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 
 using NeversoftMultitool.Core.Browse;
+using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.WinUI.Images;
 
@@ -14,26 +15,28 @@ namespace NeversoftMultitool;
 ///     captures never hold up the picture lane.
 /// </summary>
 /// <remarks>
-///     <see cref="Prepare" /> runs on the UI thread, <see cref="Produce" /> on the lane's worker. The producer has no
-///     disk cache: pictures are kept by the loader, in memory. It is disposed by the lane's loader before Files
-///     releases the leases of the nodes it read.
+///     <see cref="Prepare" /> runs on the UI thread, <see cref="Produce" /> on the lane's worker. The loader keeps
+///     current pictures in memory, and the producer can reuse model renders from the application cache. The lane's
+///     loader disposes the producer before Files releases the leases of the nodes it read.
 /// </remarks>
 internal sealed class FilesModelProducer : IFilesThumbnailProducer
 {
-    private readonly MeshBrowserThumbnailProducer _producer = new(null);
+    private readonly MeshBrowserThumbnailProducer _producer;
     private readonly FilesModelRows _rows;
     private readonly BrowseTree _tree;
 
     /// <summary>Draws the model tiles of one tree.</summary>
     /// <param name="tree">The tree shown.</param>
     /// <param name="rows">The Models rows shared with the 3D preview.</param>
+    /// <param name="cache">The window's bounded model thumbnail cache, when configured.</param>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    internal FilesModelProducer(BrowseTree tree, FilesModelRows rows)
+    internal FilesModelProducer(BrowseTree tree, FilesModelRows rows, ApplicationThumbnailCache? cache)
     {
         ArgumentNullException.ThrowIfNull(tree);
         ArgumentNullException.ThrowIfNull(rows);
         _tree = tree;
         _rows = rows;
+        _producer = new MeshBrowserThumbnailProducer(cache);
     }
 
     /// <summary>Makes the node's row from the tree, so the worker reads no tree state.</summary>

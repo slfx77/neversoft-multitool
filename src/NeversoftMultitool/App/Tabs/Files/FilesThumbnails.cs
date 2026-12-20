@@ -14,7 +14,8 @@ namespace NeversoftMultitool;
 ///     needs, and queues the tile. A lane whose producer declines the node, at once or after reading it (a PSX that
 ///     holds only textures), passes the tile to the next lane with one of its media, so that PSX shows its first
 ///     texture as its preview does. The loaders live as long as the tree: a new level, search, filter or sort reuses
-///     them and the tiles, so a picture made once is not made again while its tile exists. Nothing is written to disk.
+///     them and the tiles, so a picture made once is not made again while its tile exists. The loaders themselves
+///     keep only in-memory results.
 /// </summary>
 /// <remarks>
 ///     Use on the UI thread. <see cref="DetachAsync" /> runs before the tree is disposed: it drains every lane's

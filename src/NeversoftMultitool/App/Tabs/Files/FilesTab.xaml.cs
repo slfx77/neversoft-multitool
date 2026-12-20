@@ -90,7 +90,8 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         // Lanes in the order a node asks them: a PSX gets its model's isometric picture, its members their textures.
         _thumbnails = new FilesThumbnails(FilesGallery,
         [
-            new FilesThumbnailLane(FilesThumbnailLanes.Models, tree => new FilesModelProducer(tree, _modelRows)),
+            new FilesThumbnailLane(FilesThumbnailLanes.Models,
+                tree => new FilesModelProducer(tree, _modelRows, _thumbnailCache)),
             new FilesThumbnailLane(FilesThumbnailLanes.Pictures,
                 tree => new FilesPictureProducer(tree, _textureRows, _bitmapRows)),
             new FilesThumbnailLane(BrowseMedia.Video, tree => new FilesVideoPosterProducer(tree))
@@ -164,7 +165,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         FilesExtraction.ConfigureStatus(status);
     }
 
-    /// <summary>Shares the window's thumbnail cache with Clear thumbnail cache in the Filters flyout, as BMT's has it.</summary>
+    /// <summary>Shares the window's thumbnail cache with the model lane and the Filters flyout.</summary>
     /// <param name="cache">The window's cache.</param>
     internal void ConfigureThumbnailCache(ApplicationThumbnailCache cache) => _thumbnailCache = cache;
 
