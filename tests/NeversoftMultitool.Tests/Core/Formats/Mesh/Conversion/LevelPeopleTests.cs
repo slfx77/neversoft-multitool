@@ -105,7 +105,7 @@ public sealed class LevelPeopleTests(TestPaths paths)
 
     /// <summary>The consoles have files of their own for the same people. All are in the same pose at the same place.</summary>
     [Theory]
-    [InlineData(Pro4, "Alc.geom.ps2", Pro4Windows, "Alcscn.dat")]
+    [InlineData(Pro4, "alc.geom.ps2", Pro4Windows, "alcscn.dat")]
     [InlineData(Underground2, "bo.geom.ps2", Underground2Windows, "BO.scn.xbx")]
     [InlineData(Underground2, "bo.geom.ps2", Underground2Xbox, "BO.scn.xbx")]
     public void TheSamePeopleAreInTheOtherConsolesLevel(string build, string name, string otherBuild, string otherName)

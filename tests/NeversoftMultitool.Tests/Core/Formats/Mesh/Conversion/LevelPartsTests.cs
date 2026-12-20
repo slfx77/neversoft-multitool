@@ -73,7 +73,7 @@ public sealed class LevelPartsTests(TestPaths paths)
     [Theory]
     [InlineData("Tony Hawk's Underground (2003-10-2, PS2 - Final)", "NJ.geom.ps2")]
     [InlineData("Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)", "au.geom.ps2")]
-    [InlineData("Tony Hawk's Pro Skater 4 (2002-9-30, PS2 - Final)", "Alc.geom.ps2")]
+    [InlineData("Tony Hawk's Pro Skater 4 (2002-9-30, PS2 - Final)", "alc.geom.ps2")]
     public void EveryGamesLevelsHaveNodes(string build, string name)
     {
         var path = paths.FindSampleFiles(build, name).FirstOrDefault(static file =>
@@ -109,7 +109,7 @@ public sealed class LevelPartsTests(TestPaths paths)
     }
 
     [Theory]
-    [InlineData("Tony Hawk's Pro Skater 4 (2003-7-18, PC - Final)", "Alcscn.dat")]
+    [InlineData("Tony Hawk's Pro Skater 4 (2003-7-18, PC - Final)", "alcscn.dat")]
     [InlineData("Tony Hawk's Underground 2 (2004-10-5, PC - Final)", "BO.scn.xbx")]
     [InlineData("Tony Hawk's Underground 2 (2004-8-25, Xbox - Final)", "BO.scn.xbx")]
     public void TheLevelsOfTheOtherConsolesHaveNodesToo(string build, string name)

@@ -39,8 +39,8 @@ public sealed class LevelModelsTests(TestPaths paths)
 
     /// <summary>The name of the second model is too long for the Windows game, which has it without its last letter.</summary>
     [Theory]
-    [InlineData("Tony Hawk's Pro Skater 4 (2003-7-18, PC - Final)", "Cnvscn.dat", "Levels/Cnv/Veh_CnvBigCoaster_Body/Veh_CnvBigCoaster_Body")]
-    [InlineData("Tony Hawk's Pro Skater 4 (2003-7-18, PC - Final)", "Cnvscn.dat", "Levels/Cnv/Veh_CnvBigCoaster_Body2/Veh_CnvBigCoaster_Body2")]
+    [InlineData("Tony Hawk's Pro Skater 4 (2003-7-18, PC - Final)", "cnvscn.dat", "Levels/Cnv/Veh_CnvBigCoaster_Body/Veh_CnvBigCoaster_Body")]
+    [InlineData("Tony Hawk's Pro Skater 4 (2003-7-18, PC - Final)", "cnvscn.dat", "Levels/Cnv/Veh_CnvBigCoaster_Body2/Veh_CnvBigCoaster_Body2")]
     [InlineData("Tony Hawk's Underground 2 (2004-10-5, PC - Final)", "BO.scn.xbx", "veh/BA/Veh_BA_Tram/Veh_BA_Tram")]
     [InlineData("Tony Hawk's Underground 2 (2004-8-25, Xbox - Final)", "BO.scn.xbx", "veh/BA/Veh_BA_Tram/Veh_BA_Tram")]
     public void TheOtherConsolesHaveTheirOwnFilesOfAModel(string build, string name, string model)
