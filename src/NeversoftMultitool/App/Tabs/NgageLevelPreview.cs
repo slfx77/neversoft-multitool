@@ -8,12 +8,12 @@ using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 namespace NeversoftMultitool;
 
 /// <summary>
-///     Prepares one picture of a registered N-Gage level region through its own route, which draws the opaque faces as
+///     Prepares a registered N-Gage level region through its own route, which draws the opaque faces as
 ///     the port's software GPU draws them (<see cref="Rendering.NgageLevelSceneRoute" />).
 /// </summary>
 /// <remarks>
-///     The scene is the one the PS1 v4 adapter admits; only the route differs. When the route cannot take a level, the
-///     PS1 route draws it and its Not drawn list says so.
+///     The viewport and stills share the scene admitted by the PS1 v4 adapter. A declined interactive level uses
+///     the compatibility view. Stills can fall back to the PS1 route and report that choice in Not drawn.
 /// </remarks>
 internal static class NgageLevelPreview
 {

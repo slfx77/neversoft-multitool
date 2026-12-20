@@ -387,7 +387,6 @@ internal sealed class NgageLevelFaces
         }
 
         lines.Add("Not drawn: the far-face fade (TRG 0xC8), the 0x4085C0 corner path, item CLUT tints and white flash, and the mesh LOD chain");
-        lines.Add("The interactive Levels and Models viewer keeps its PS1 presentation in this batch; it moves to this route in a later batch");
         return lines;
     }
 
