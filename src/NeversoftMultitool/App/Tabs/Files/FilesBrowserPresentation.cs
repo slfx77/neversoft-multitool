@@ -16,7 +16,7 @@ namespace NeversoftMultitool;
 
 /// <summary>
 ///     The Files browser column, used on the UI thread: Shared's toolbar (search, list and thumbnail modes, type
-///     filter), Shared's gallery as a table with Files' sort headers (<see cref="FilesSortHeader" />) and the count
+///     filter), Shared's gallery and Details table (<see cref="FilesDetailsTable" />) and the count
 ///     (<see cref="FilesCountLine" />). A level is listed on a worker (<see cref="FilesLevelRows" />), ordered by
 ///     search, type filter (<see cref="BrowseTypeChoices" />) and sort, and read through a lazy items source
 ///     (<see cref="FilesRows" />) that makes tiles only for rows scrolled past, as BMT's does (the newest order only).
@@ -26,11 +26,9 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
 {
     private readonly FilesCountLine _count;
     private readonly FilesGalleryChecks _checks;
-    private readonly FilesFolderColumn _folderColumn;
     private readonly ThumbnailGallery _gallery;
     private readonly FilesRows _rows;
-    private readonly FilesSortHeader _sort;
-    private readonly Grid _tableHost;
+    private readonly FilesDetailsTable _table;
     private readonly AssetResultsView _results;
     private readonly BrowserViewSelector _viewSelector;
     private readonly BrowserTypeFilterControl _typeFilters;
@@ -55,31 +53,22 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
     /// <param name="results">The shared Files results view and its toolbar.</param>
     /// <param name="viewSelector">The retained view selector hosted in the results toolbar.</param>
     /// <param name="typeFilters">The type filter, first in the toolbar's Filters flyout (BMT's flyout).</param>
-    /// <param name="tableHost">The table host around the gallery.</param>
-    /// <param name="folderColumn">The Folder column, shown only while subfolder files are listed.</param>
-    /// <param name="sort">The column headers as sort buttons; disposed with this column.</param>
+    /// <param name="table">The shared Details table and its sort commands.</param>
     /// <param name="thumbnails">The tile pictures, connected to this column's rows; their owner retires them.</param>
     /// <param name="checks">The rows' checks, connected to this column's rows; their owner retires them.</param>
     internal FilesBrowserPresentation(ThumbnailGallery gallery, AssetResultsView results, BrowserViewSelector viewSelector,
-        BrowserTypeFilterControl typeFilters, Grid tableHost, FilesFolderColumn folderColumn,
-        FilesSortHeader sort, FilesThumbnails thumbnails, FilesGalleryChecks checks)
+        BrowserTypeFilterControl typeFilters, FilesDetailsTable table, FilesThumbnails thumbnails, FilesGalleryChecks checks)
     {
         _gallery = gallery;
         _results = results;
         _viewSelector = viewSelector;
         _checks = checks;
         _typeFilters = typeFilters;
-        _tableHost = tableHost;
+        _table = table;
         _count = new FilesCountLine(results.Status);
-        _folderColumn = folderColumn;
-        _sort = sort;
         _rows = new FilesRows(() => Catalog, thumbnails.HasArtwork, checks.Bind);
         thumbnails.Connect(_rows.Owns, () => _rows.Tiles);
         checks.Connect(_rows);
-        Slfx77.Multitool.WinUI.Tables.FileTableBehavior.SetHeader(tableHost, gallery.ListHeader as Grid);
-        Slfx77.Multitool.WinUI.Tables.FileTableBehavior.SetItemsView(tableHost, gallery.ItemsView);
-        gallery.UseExploreTiles();
-        gallery.ViewMode = BrowserViewMode.List;
         // A row is measured when it is realized; measuring every row would make every tile.
         gallery.MeasuresUnrealizedRows = false;
         gallery.ItemsView.IsSynchronizedWithCurrentItem = false;
@@ -93,7 +82,7 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         _types.Selection.Changed += OnSearchChanged;
         _typeFilters.ShowFolderOption = true;
         _typeFilters.FoldersChanged += OnSearchChanged;
-        sort.Changed += OnSortChanged;
+        _table.Changed += OnSortChanged;
     }
 
     /// <summary>Raised when the person selects a row: the node to preview.</summary>
@@ -133,7 +122,7 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         _localization = localization;
         _typeFilters.Initialize(_types.Selection, localization, "Files.TypeFilter");
         _count.Initialize(localization);
-        _sort.Initialize(localization);
+        _table.Initialize(localization, _results.Sort);
         localization.Bind(_results.Search, TextBox.PlaceholderTextProperty, "Files.SearchLocation");
         localization.Bind(_results.Search, AutomationProperties.NameProperty, "Files.SearchLocation");
         localization.Language.Changed += OnLanguageChanged;
@@ -267,7 +256,7 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
             _gallery.ClearPreviewFocus();
             _rows.Clear();
             _types.Clear();
-            _folderColumn.Show(false);
+            _table.ShowFolderSort(false);
         }
         finally
         {
@@ -286,7 +275,7 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
     /// <returns>The same task on every call.</returns>
     public ValueTask DisposeAsync() => new(_disposal ??= DisposeCoreAsync());
 
-    /// <summary>Adopts a listing: Folder column, type options and rows; a new level also clears search and selection.</summary>
+    /// <summary>Adopts the type options and rows for a listing; a new level also clears search and selection.</summary>
     /// <param name="rows">The listing built on the worker.</param>
     /// <param name="newLevel">Whether the level changed.</param>
     private void Adopt(FilesLevelRows rows, bool newLevel)
@@ -296,7 +285,7 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         try
         {
             Level = listing.Level;
-            _folderColumn.Show(listing.IncludeSubfolders && listing.HasSubfolder);
+            _table.ShowFolderSort(listing.IncludeSubfolders && listing.HasSubfolder);
             if (newLevel)
             {
                 _gallery.ClearPreviewFocus();
@@ -334,7 +323,7 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         _resetScroll |= resetScroll;
         _select = select ?? _select;
         var shownTypes = _types.ShownTypes(_typeFilters.IncludeFolders);
-        await _rows.OrderAsync(_query, shownTypes, _sort.Sort, tree.Snapshot.CancellationToken);
+        await _rows.OrderAsync(_query, shownTypes, _table.Sort, tree.Snapshot.CancellationToken);
         if (_disposed || order != _order || !ReferenceEquals(_tree, tree))
         {
             return;
@@ -479,8 +468,9 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         _results.FilterLabel = Catalog.GetString("Browser.Filters");
         _results.FoldersHeading.Text = Catalog.GetString("Browser.AssetType.Folder");
         _results.Shortcuts.SetCaptions(Catalog);
+        _table.RefreshHeaders();
         _rows.UpdateLanguage();
-        if (sender is not null && _tree is not null && _sort.Sort.Column == FilesSortColumn.Type)
+        if (sender is not null && _tree is not null && _table.Sort.Column == FilesSortColumn.Type)
         {
             Reorder();
         }
@@ -511,7 +501,7 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         _checks.Changed -= OnChecksChanged;
         _types.Selection.Changed -= OnSearchChanged;
         _typeFilters.FoldersChanged -= OnSearchChanged;
-        _sort.Changed -= OnSortChanged;
+        _table.Changed -= OnSortChanged;
         if (_localization is { } localization)
         {
             localization.Language.Changed -= OnLanguageChanged;
@@ -521,11 +511,8 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
         try
         {
             Clear();
-            _sort.Dispose();
+            _table.Dispose();
             _typeFilters.Dispose();
-            FileTableBehavior.SetIsEnabled(_tableHost, false);
-            Slfx77.Multitool.WinUI.Tables.FileTableBehavior.SetHeader(_tableHost, null);
-            Slfx77.Multitool.WinUI.Tables.FileTableBehavior.SetItemsView(_tableHost, null);
         }
         catch (Exception error)
         {

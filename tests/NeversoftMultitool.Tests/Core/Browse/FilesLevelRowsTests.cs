@@ -2,6 +2,7 @@
 
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Browse;
+using Slfx77.Multitool.Core.Tables;
 
 namespace NeversoftMultitool.Tests.Core.Browse;
 
@@ -11,6 +12,22 @@ namespace NeversoftMultitool.Tests.Core.Browse;
 /// </summary>
 public sealed class FilesLevelRowsTests
 {
+    /// <summary>Headers and toolbar commands both sort the lazy listing, including the separate folder sort.</summary>
+    /// <param name="key">The shared table or menu column.</param>
+    /// <param name="column">The corresponding Files listing column.</param>
+    [Theory]
+    [InlineData("name", (int)FilesSortColumn.Name)]
+    [InlineData("details", (int)FilesSortColumn.Type)]
+    [InlineData("size", (int)FilesSortColumn.Size)]
+    [InlineData("folder", (int)FilesSortColumn.Folder)]
+    public void SharedSortKeepsTheListingColumnAndDirection(string key, int column)
+    {
+        Assert.Equal(default, FilesSort.FromTable(TableSort.None));
+        var first = TableSort.None.Toggle(key);
+        Assert.Equal(new FilesSort((FilesSortColumn)column, false), FilesSort.FromTable(first));
+        Assert.Equal(new FilesSort((FilesSortColumn)column, true), FilesSort.FromTable(first.Toggle(key)));
+    }
+
     /// <summary>Without search, filter or sort the rows keep the file listing's order.</summary>
     [Fact]
     public async Task NoSortKeepsTheListingOrder()

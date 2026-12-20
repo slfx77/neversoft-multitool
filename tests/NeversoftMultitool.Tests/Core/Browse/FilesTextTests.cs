@@ -18,7 +18,7 @@ public sealed class FilesTextTests
         "Files.Status.ListFailed", "Files.Status.PreviewFailed", "Files.Status.SettingsFailed",
         "Files.Status.Opening", "Files.Status.OpenFailed", "Files.Reason.NotArchive", "Files.Reason.DiscImage",
         "Files.Placeholder.Level", "Files.Placeholder.Item", "Files.Placeholder.None", "Files.Panel.Details",
-        "Files.Column.Type", "UI.FileName", "UI.Size", "UI.Folder", "UI.Properties",
+        "Files.Column.Type", "Files.Details.Name", "Browser.Sort", "UI.FileName", "UI.Size", "UI.Folder", "UI.Properties",
         "Files.Status.OrderFailed", "Files.Status.ThumbnailsFailed", "Files.Reason.NotContainer",
         "Files.Sort.Help.None", "Files.Sort.Help.Ascending", "Files.Sort.Help.Descending", "Files.Preview.Mode",
         "Files.Preview.Mode.Preview", "Files.Preview.Mode.Contents", "TextureBrowser.Sequence",

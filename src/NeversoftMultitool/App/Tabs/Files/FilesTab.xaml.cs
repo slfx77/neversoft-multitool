@@ -32,6 +32,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     private readonly FilesBitmapRows _bitmapRows = new();
     private readonly FilesBrowserPresentation _browser;
     private readonly FilesGalleryChecks _checks;
+    private readonly ThumbnailGallery _gallery = new() { RevealUncheckedCheckForSelection = false };
     private readonly BrowseClassifier _classifier;
     private readonly FilesModelRows _modelRows = new();
     private readonly FilesNavigation _navigation;
@@ -61,8 +62,9 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
     {
         InitializeComponent();
         var viewSelector = new BrowserViewSelector(thumbnailsFirst: true);
-        FilesGalleryHost.Children.Remove(FilesTableHost);
-        _results = new AssetResultsView(viewSelector, FilesTableHost);
+        AutomationProperties.SetAutomationId(_gallery, "Files.Browser");
+        var table = new FilesDetailsTable(_gallery);
+        _results = new AssetResultsView(viewSelector, table.Host);
         _results.SelectFolder.IsEnabled = false;
         _results.Filter.Flyout = new Flyout
         {
@@ -89,7 +91,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
             ]);
         FilesImage.Configure(_textureRows, _bitmapRows, () => _reports.Current);
         // Lanes in the order a node asks them: a PSX gets its model's isometric picture, its members their textures.
-        _thumbnails = new FilesThumbnails(FilesGallery,
+        _thumbnails = new FilesThumbnails(_gallery,
         [
             new FilesThumbnailLane(FilesThumbnailLanes.Models,
                 tree => new FilesModelProducer(tree, _modelRows, _thumbnailCache)),
@@ -97,12 +99,10 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
                 tree => new FilesPictureProducer(tree, _textureRows, _bitmapRows)),
             new FilesThumbnailLane(BrowseMedia.Video, tree => new FilesVideoPosterProducer(tree))
         ]);
-        _checks = new(FilesGallery, FilesLayout, FilesExtractionPage,
+        _checks = new(FilesLayout, FilesExtractionPage,
             _results.SelectVisible, FilesSelectNone, FilesExtractSelected);
-        _browser = new FilesBrowserPresentation(FilesGallery, _results, viewSelector, _typeFilter, FilesTableHost,
-            new FilesFolderColumn(FilesFolderColumnDefinition, FilesFolderHeader),
-            new FilesSortHeader(FilesNameHeader, FilesTypeHeader, FilesSizeHeader, FilesFolderHeader), _thumbnails,
-            _checks);
+        _browser = new FilesBrowserPresentation(_gallery, _results, viewSelector, _typeFilter, table,
+            _thumbnails, _checks);
         _navigation = new FilesNavigation(FilesLocation, _results.Recursive);
         _preview = new FilesPreviewHost(FilesPlaceholder, FilesContents, FilesDetails,
             new FilesPreviewMode(FilesPreviewModeBar, FilesPreviewModePreview, FilesPreviewModeContents));
@@ -474,7 +474,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
             return Task.CompletedTask;
         }
 
-        FilesGallery.ClearPreviewFocus();
+        _gallery.ClearPreviewFocus();
         SetFocused(null);
         return _preview.ShowLevelAsync(level, tree);
     }
@@ -601,16 +601,6 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
             _ = _preview.ShowLevelAsync(level, tree);
         }
     }
-
-    /// <summary>Shows a realized list row's check (<see cref="FilesGalleryChecks.InitializeCheck" />).</summary>
-    /// <param name="sender">The row's check box.</param>
-    /// <param name="args">Unused.</param>
-    private void FilesCheck_Loaded(object sender, RoutedEventArgs args) => _checks.InitializeCheck(sender);
-
-    /// <summary>Commits a click on a list row's check (<see cref="FilesGalleryChecks.ApplyCheck" />).</summary>
-    /// <param name="sender">The row's check box.</param>
-    /// <param name="args">Unused.</param>
-    private void FilesCheck_Click(object sender, RoutedEventArgs args) => _checks.ApplyCheck(sender);
 
     /// <summary>Draws a bitmap's tile again at its new width; failures reach the thumbnails' Failed event.</summary>
     /// <param name="sender">The picture surface.</param>

@@ -5,10 +5,11 @@
       <BitmapIconSource UriSource="ms-appx:///Assets/AppIcon.png" ShowAsMonochrome="False" />
     </shell:ApplicationShell.IconSource>
     <shell:ApplicationShell.ToolItems>
+      <NavigationViewItemSeparator/>
       <NavigationViewItemHeader loc:LiveText.Keys="Content=Navigation.Tools"/>
       <NavigationViewItem Tag="Archives" loc:LiveText.Keys="AutomationProperties.Name=UI.ArchiveExtractor;ToolTip=UI.ArchiveExtractor">
         <NavigationViewItem.Content>
-          <TextBlock loc:LiveText.Keys="Text=UI.ArchiveExtractor" TextWrapping="Wrap" />
+          <TextBlock loc:LiveText.Keys="Text=UI.ArchiveExtractor" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
         </NavigationViewItem.Content>
         <NavigationViewItem.Icon>
           <FontIcon Glyph=""/>

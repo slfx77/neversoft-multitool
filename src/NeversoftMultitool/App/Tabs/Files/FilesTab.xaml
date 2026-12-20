@@ -10,8 +10,7 @@
   xmlns:ctk="using:CommunityToolkit.WinUI.Controls"
   xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
   xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
-  xmlns:rendering="using:Slfx77.Multitool.WinUI.Rendering"
-  xmlns:sharedControls="using:Slfx77.Multitool.WinUI.Controls">
+  xmlns:rendering="using:Slfx77.Multitool.WinUI.Rendering">
   <!--
     Explore > Assets on BMT's columns (Shared AssetBrowserLayout): the source's own tree | the gallery | the preview,
     with the page rail on the preview's outer edge: Preview, Extraction settings, and Render while a 3D view is up, and
@@ -40,78 +39,6 @@
           </browsing:AssetTreePane.ContextFlyout>
         </browsing:AssetTreePane>
       </layout:AssetBrowserLayout.TreeContent>
-      <layout:AssetBrowserLayout.GalleryContent>
-        <Grid x:Name="FilesGalleryHost">
-          <Grid x:Name="FilesTableHost" local:FileTableBehavior.IsEnabled="True">
-            <browsing:ThumbnailGallery x:Name="FilesGallery" AutomationProperties.AutomationId="Files.Browser"
-                                       RevealUncheckedCheckForSelection="False">
-              <browsing:ThumbnailGallery.ListHeader>
-                <Grid Style="{StaticResource ColumnHeaderGridStyle}">
-                  <Grid.ColumnDefinitions>
-                    <!-- The check and the icon, as BMT's name cell starts (AssetBrowserTab.xaml:332-351). -->
-                    <ColumnDefinition Width="60" />
-                    <ColumnDefinition Width="*" MinWidth="140" />
-                    <ColumnDefinition Width="0.6*" MinWidth="90" />
-                    <ColumnDefinition Width="90" />
-                    <!-- Collapsed (MaxWidth 0) by FilesFolderColumn unless subfolder files are listed. -->
-                    <ColumnDefinition x:Name="FilesFolderColumnDefinition" Width="0.7*" MinWidth="90" />
-                  </Grid.ColumnDefinitions>
-                  <!-- Files sorts its own rows (FilesSortHeader): a SortProperty would make the table read every row. -->
-                  <Button x:Name="FilesNameHeader" Grid.Column="1" Margin="0,0,8,0"
-                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                          AutomationProperties.AutomationId="Files.Sort.Name" />
-                  <Button x:Name="FilesTypeHeader" Grid.Column="2" Margin="0,0,8,0"
-                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                          AutomationProperties.AutomationId="Files.Sort.Type" />
-                  <Button x:Name="FilesSizeHeader" Grid.Column="3" Margin="0,0,8,0"
-                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                          AutomationProperties.AutomationId="Files.Sort.Size" />
-                  <Button x:Name="FilesFolderHeader" Grid.Column="4" Margin="0,0,8,0"
-                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                          AutomationProperties.AutomationId="Files.Sort.Folder" />
-                </Grid>
-              </browsing:ThumbnailGallery.ListHeader>
-              <browsing:ThumbnailGallery.ListItemTemplate>
-                <DataTemplate x:DataType="local:FilesTile">
-                  <Grid Style="{StaticResource ListItemRowGridStyle}" local:FileTableBehavior.IsRow="True"
-                        AutomationProperties.AutomationId="{x:Bind AutomationKey}">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="60" />
-                      <ColumnDefinition Width="*" MinWidth="140" />
-                      <ColumnDefinition Width="0.6*" MinWidth="90" />
-                      <ColumnDefinition Width="90" />
-                      <!-- No minimum: the table copies the header's width, zero while Folder is collapsed. -->
-                      <ColumnDefinition Width="0.7*" />
-                    </Grid.ColumnDefinitions>
-                    <!-- The source's check (FilesGalleryChecks), independent of the selection, as in the tree. -->
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
-                      <CheckBox Width="32" MinWidth="0" Padding="0" VerticalAlignment="Center"
-                                sharedControls:CheckBoxState.Value="{x:Bind ExportCheckState, Mode=OneWay}"
-                                Visibility="{x:Bind CheckVisibility, Mode=OneWay}"
-                                Loaded="FilesCheck_Loaded" Click="FilesCheck_Click"
-                                AutomationProperties.AutomationId="Files.Details.Check"
-                                AutomationProperties.Name="{x:Bind DisplayName, Mode=OneWay}"
-                                AutomationProperties.HelpText="{x:Bind PresentationMetadata, Mode=OneWay}" />
-                      <FontIcon FontSize="14" Glyph="{x:Bind NoArtworkGlyph, Mode=OneWay}" VerticalAlignment="Center" />
-                    </StackPanel>
-                    <TextBlock Grid.Column="1" Padding="0,0,8,0" Text="{x:Bind DisplayName, Mode=OneWay}"
-                               Style="{StaticResource MultitoolTableCellTextStyle}"
-                               ToolTipService.ToolTip="{x:Bind Metadata, Mode=OneWay}" />
-                    <TextBlock Grid.Column="2" Margin="0,0,8,0" Text="{x:Bind TypeDisplay, Mode=OneWay}"
-                               Style="{StaticResource MultitoolTableCellTextStyle}"
-                               ToolTipService.ToolTip="{x:Bind TypeDisplay, Mode=OneWay}" />
-                    <TextBlock Grid.Column="3" Margin="0,0,8,0" Text="{x:Bind SizeDisplay, Mode=OneWay}"
-                               Style="{StaticResource MultitoolTableCellTextStyle}" />
-                    <TextBlock Grid.Column="4" Margin="0,0,8,0" Text="{x:Bind FolderDisplay, Mode=OneWay}"
-                               Style="{StaticResource MultitoolTableCellTextStyle}"
-                               ToolTipService.ToolTip="{x:Bind FolderDisplay, Mode=OneWay}" />
-                  </Grid>
-                </DataTemplate>
-              </browsing:ThumbnailGallery.ListItemTemplate>
-            </browsing:ThumbnailGallery>
-          </Grid>
-        </Grid>
-      </layout:AssetBrowserLayout.GalleryContent>
       <layout:AssetBrowserLayout.PreviewContent>
         <!--
           The Preview page: one surface at a time, the Preview | Contents choice under it (FilesPreviewMode shows it only

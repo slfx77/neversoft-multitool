@@ -40,19 +40,13 @@ internal sealed class FilesTile : ThumbnailItem<BrowseNode>, IDisposable
     /// <summary>The node this tile shows.</summary>
     public BrowseNode Node => Reference;
 
-    /// <summary>The Name column: the file name, after a level's in-game name when its disc names it.</summary>
-    public string FileName => DisplayName;
-
-    /// <summary>The Type column: the media the name claims, or the kind's name.</summary>
+    /// <summary>The type in Details and on thumbnail cards: the media the name claims, or the kind's name.</summary>
     public string TypeDisplay => _type ??= FilesDisplayText.Type(Reference).Resolve(_catalog);
-
-    /// <summary>The Size column's sort key; -1 for a level or an unknown length, so they sort first.</summary>
-    public long SizeBytes => Reference.Size ?? -1;
 
     /// <summary>The Size column: bytes, KB, MB or GB; empty for a level or an unknown length.</summary>
     public string SizeDisplay => _size ??= FilesDisplayText.Size(Reference.Size)?.Resolve(_catalog) ?? string.Empty;
 
-    /// <summary>The Folder column: the row's folder below the shown level, empty for the level's own children.</summary>
+    /// <summary>The row's relative folder, empty for immediate children.</summary>
     public string FolderDisplay
     {
         get => _folder;
@@ -63,13 +57,16 @@ internal sealed class FilesTile : ThumbnailItem<BrowseNode>, IDisposable
             {
                 _folder = folder;
                 OnPropertyChanged();
-                OnPropertyChanged(nameof(Metadata));
+                OnPropertyChanged(nameof(ListDetails));
             }
         }
     }
 
     /// <inheritdoc />
     public override string Caption => TypeDisplay;
+
+    /// <summary>Keep subfolder context in Details without widening the table or the thumbnail captions.</summary>
+    public override string ListDetails => _folder.Length == 0 ? TypeDisplay : $"{TypeDisplay} · {_folder}";
 
     /// <summary>The file's size at the end of the card's caption line; empty for a level or an unknown length.</summary>
     public override string Detail => SizeDisplay;

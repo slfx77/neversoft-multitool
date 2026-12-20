@@ -26,6 +26,12 @@ Explore > Data opens the new views. The existing TRG and QB decompiler is availa
 
 Records > Text reads the English `GameText` arrays from the retail US PlayStation releases of THPS1 through THPS4. It shows the original table index and executable for each entry, including repeated and blank entries. The four tables contain 157, 478, 511 and 517 slots respectively.
 
+## Files layout
+
+In Explore → Assets → Files, Details uses the shared resizable Name, Details and Size columns. Details shows the file type and, for recursive results, the relative folder. Select the Details header to sort by type. The Sort menu also offers Folder when the listing contains nested paths. Switching between Details and Thumbnails keeps preview focus separate from the export checks.
+
+The compact navigation rail keeps Archive Extractor on one line. The hamburger opens the app navigation, while the pane button next to Filters toggles the asset tree.
+
 ## Explore Assets location
 
 The Assets gallery uses the Shared location bar for the current folder or container, Up navigation, and Include subfolders. The Windows candidate built successfully. Native interaction verification is pending.

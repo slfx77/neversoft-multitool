@@ -4,7 +4,6 @@ using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Browse;
-using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Layout;
 
 namespace NeversoftMultitool;
@@ -19,7 +18,6 @@ internal sealed class FilesGalleryChecks : IDisposable
 {
     private readonly Button _extractSelected;
     private readonly PanelRailPage _extractionPage;
-    private readonly ThumbnailGallery _gallery;
     private readonly AssetBrowserLayout _layout;
     private readonly CheckBox _selectVisible;
     private readonly Button _selectNone;
@@ -30,16 +28,14 @@ internal sealed class FilesGalleryChecks : IDisposable
     private BrowseTree? _tree;
 
     /// <summary>Follows the strip's buttons; nothing is checked until a source is attached.</summary>
-    /// <param name="gallery">The Files gallery, whose list rows' checks come here.</param>
     /// <param name="layout">The asset layout, which opens the Extraction settings page.</param>
     /// <param name="extractionPage">The Extraction settings rail page.</param>
     /// <param name="selectVisible">The check for the currently published file results.</param>
     /// <param name="selectNone">Select none.</param>
     /// <param name="extractSelected">Extract selected; the Extraction settings page enables it.</param>
-    internal FilesGalleryChecks(ThumbnailGallery gallery, AssetBrowserLayout layout, PanelRailPage extractionPage,
+    internal FilesGalleryChecks(AssetBrowserLayout layout, PanelRailPage extractionPage,
         CheckBox selectVisible, Button selectNone, Button extractSelected)
     {
-        _gallery = gallery;
         _layout = layout;
         _extractionPage = extractionPage;
         _selectVisible = selectVisible;
@@ -109,26 +105,6 @@ internal sealed class FilesGalleryChecks : IDisposable
         var node = tile.Node;
         tile.BindExportGroupCheck(() => _checks is { } checks ? checks.StateOf(node) : false,
             value => _checks?.Set(node, value));
-    }
-
-    /// <summary>Shows a realized list row's check, a mixed one included.</summary>
-    /// <param name="sender">The row's check box.</param>
-    internal void InitializeCheck(object sender)
-    {
-        if (!_disposed && sender is CheckBox check)
-        {
-            _gallery.InitializeExportCheck(check);
-        }
-    }
-
-    /// <summary>Commits a click on a list row's check; the gallery refuses a recycled row's stale box.</summary>
-    /// <param name="sender">The row's check box.</param>
-    internal void ApplyCheck(object sender)
-    {
-        if (!_disposed && sender is CheckBox check)
-        {
-            _gallery.ApplyExportCheck(check);
-        }
     }
 
     /// <summary>Stops following the buttons and retires the source's checks.</summary>

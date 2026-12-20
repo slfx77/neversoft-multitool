@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 
+using Slfx77.Multitool.Core.Tables;
+
 namespace NeversoftMultitool.Core.Browse;
 
 /// <summary>A column the Files table sorts by.</summary>
@@ -11,13 +13,13 @@ internal enum FilesSortColumn
     /// <summary>The Name column, in natural order without case.</summary>
     Name,
 
-    /// <summary>The Type column, by its text in the window's language.</summary>
+    /// <summary>The type shown in Details, in the window's language.</summary>
     Type,
 
     /// <summary>The Size column, by bytes; a level or an unknown length sorts first.</summary>
     Size,
 
-    /// <summary>The Folder column, by the row's folder below the level.</summary>
+    /// <summary>The Folder command, by the row's folder below the level.</summary>
     Folder
 }
 
@@ -26,8 +28,15 @@ internal enum FilesSortColumn
 /// <param name="Descending">Whether the column's order is reversed; rows that compare equal keep listing order.</param>
 internal readonly record struct FilesSort(FilesSortColumn Column, bool Descending)
 {
-    /// <summary>The sort after a click on a column header: ascending first, then the other direction on each click.</summary>
-    /// <param name="column">The clicked column.</param>
-    /// <returns>The clicked column ascending, or its other direction when it is already the sorted column.</returns>
-    public FilesSort Clicked(FilesSortColumn column) => new(column, column == Column && !Descending);
+    /// <summary>Maps the shared table and toolbar to the existing node sort, keeping folder order available separately.</summary>
+    /// <param name="sort">The active header or menu selection.</param>
+    /// <returns>The sort to apply to the listing on the worker.</returns>
+    internal static FilesSort FromTable(TableSort sort) => sort.ColumnId switch
+    {
+        "name" => new(FilesSortColumn.Name, !sort.Ascending),
+        "details" => new(FilesSortColumn.Type, !sort.Ascending),
+        "size" => new(FilesSortColumn.Size, !sort.Ascending),
+        "folder" => new(FilesSortColumn.Folder, !sort.Ascending),
+        _ => default
+    };
 }
