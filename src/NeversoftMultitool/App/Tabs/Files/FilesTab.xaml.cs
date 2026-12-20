@@ -75,6 +75,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         AutomationProperties.SetAutomationId(_results.Recursive, "Browser.IncludeSubfolders");
         AutomationProperties.SetAutomationId(_results.SelectVisible, "Files.SelectVisible");
         AutomationProperties.SetAutomationId(_results.SelectFolder, "Browser.SelectFolderContents");
+        AutomationProperties.SetAutomationId(_results.FoldersHeading, "Files.LocationShortcuts.Heading");
         AutomationProperties.SetAutomationId(_results.Status, "Files.Status");
         AutomationProperties.SetAutomationId(_results.CheckedStatus, "Files.CheckedCount");
         AutomationProperties.SetLiveSetting(_results.Status, AutomationLiveSetting.Polite);
@@ -134,6 +135,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         FilesImage.BitmapWidthChanged += OnBitmapWidthChanged;
         _navigation.LevelChanged += OnLevelChanged;
         _navigation.IncludeSubfoldersChanged += OnIncludeSubfoldersChanged;
+        _activation.Declined += OnLocationOpenDeclined;
         _preview.Failed += _reports.PreviewFailed;
         _visibilityCallback = RegisterPropertyChangedCallback(VisibilityProperty, OnVisibilityChanged);
     }
@@ -406,6 +408,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         SetFocused(null);
         _results.SelectFolder.IsEnabled = true;
         _treeColumn.Show(level, select);
+        ShowLocationShortcuts(level);
         var placeholder = select is null ? _preview.ShowLevelAsync(level, tree) : Task.CompletedTask;
         await Task.WhenAll(_browser.ShowLevelAsync(tree, level, select, true), placeholder);
     }
@@ -421,6 +424,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         SetFocused(null);
         _results.SelectFolder.IsEnabled = false;
         _navigation.Detach();
+        ShowLocationShortcuts(null);
         _treeColumn.Unbind();
         _checks.Detach();
         var cleanup = new FilesCleanup();
@@ -516,6 +520,30 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         catch (Exception error)
         {
             _reports.Report("Files.Status.PreviewFailed", error.Message);
+        }
+    }
+
+    private void ShowLocationShortcuts(BrowseNode? level)
+    {
+        var locations = level?.Children.Where(static node => node.IsEnterable && BrowseNavigation.CanEnter(node)).ToArray() ?? [];
+        _results.Shortcuts.Show(locations, static node => node.DisplayName, OpenLocationShortcut,
+            automationIdPrefix: "Browser.LocationChip",
+            isContainer: static node => node.Kind != BrowseNodeKind.Folder);
+    }
+
+    private void OpenLocationShortcut(BrowseNode node)
+    {
+        if (!_disposed && _navigation.Current is { } level && ReferenceEquals(node.Parent, level))
+        {
+            _ = _activation.ActivateAsync(node, null);
+        }
+    }
+
+    private void OnLocationOpenDeclined(object? sender, BrowseNode node)
+    {
+        if (_navigation.Current is { } level && ReferenceEquals(node.Parent, level))
+        {
+            ShowLocationShortcuts(level);
         }
     }
 
@@ -628,6 +656,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         FilesAudio.VabRateChanged -= OnVabRateChanged;
         _navigation.LevelChanged -= OnLevelChanged;
         _navigation.IncludeSubfoldersChanged -= OnIncludeSubfoldersChanged;
+        _activation.Declined -= OnLocationOpenDeclined;
         _results.SelectFolder.Click -= OnSelectFolderContents;
         _activation.Stop();
         _preview.Failed -= _reports.PreviewFailed;
