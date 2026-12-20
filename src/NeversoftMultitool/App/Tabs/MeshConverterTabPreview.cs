@@ -26,6 +26,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     private readonly ModelViewerControl _viewer;
     private readonly LatestOnlyJob _preparation = new(maximumConcurrency: 1);
     private readonly NativeScenePreview? _nativeHost;
+    private readonly ContentControl? _psxAnimationHost;
     private readonly NativeScenePresenter? _native;
     private readonly Ps1OriginalHardwareOptions? _ps1Options;
     private readonly ThawWorldzoneLevelPreview? _thaw;
@@ -91,9 +92,10 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     /// <summary>Composes Shared world rendering in Levels while borrowing the same worker, source and fallback owner.</summary>
     internal MeshConverterTabPreview(ModelViewerControl viewer, NativeScenePreview meshHost, ContentControl host, ContentControl settings,
         Direct3D12Graphics graphics, IWindowWorkflowServices window, Func<BrowserSnapshot?> snapshot,
-        Ps1OriginalHardwareOptions ps1Options, Action<MeshFileEntry> navigateSource)
+        Ps1OriginalHardwareOptions ps1Options, Action<MeshFileEntry> navigateSource, ContentControl? psxAnimationHost = null)
         : this(viewer, meshHost, graphics, window, snapshot, ps1Options, navigateSource)
     {
+        _psxAnimationHost = psxAnimationHost;
         _thaw = new ThawWorldzoneLevelPreview(host, settings, graphics, window.Localization);
         _thaw.PresentationFailed += OnThawPresentationFailed;
         _thaw.ViewCopied += OnThawViewCopied;
@@ -381,6 +383,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                 {
                     await _native.DisposeAsync();
                     _nativeRetired = true;
+                    _nativeHost!.SetAnimationHost(null);
                 }
                 catch (Exception error) { failures.Add(error); }
             }
@@ -610,7 +613,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                     catch (NotSupportedException refusal) when (result.SourceDocument is { } document)
                     {
                         var compatibility = await Task.Run(() => ModelExportService.BuildGlbBytes(
-                            result.ReadAnimatedCompatibilityDocument?.Invoke(token) ?? document), token);
+                            result.ReadCompatibilityDocument?.Invoke(token) ?? document), token);
                         if (compatibility.GlbBytes is not { Length: > 0 })
                         {
                             throw new InvalidDataException("The selected animation produced no geometry.");
@@ -851,6 +854,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                             await _viewer.ClearAsync();
                             RequireCurrent(request, token);
                             _nativeHost!.Visibility = Visibility.Visible;
+                            _nativeHost.SetAnimationHost(result.IsLivePsxLevel ? _psxAnimationHost : null);
                             _viewer.Visibility = Visibility.Collapsed;
                             var timeline = MeshNativeScenePresentation.CreateTimeline(scene, token);
                             var presentation = MeshNativeScenePresentation.Create(scene, result, timeline, camera,
@@ -866,6 +870,10 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                                     new InvalidOperationException("Native scene adoption was rejected.");
                             }
                             MeshNativeScenePresentation.SeekShopIdle(_nativeHost.View, result, token);
+                            if (result.IsLivePsxLevel && result.CollisionOverlay is not null)
+                            {
+                                _nativeHost.View.SetCollisionOverlayVisible(true);
+                            }
                             request.NativeShown = true;
                             if (result.NotDrawn is { Count: > 0 } notDrawn)
                             {
@@ -1016,6 +1024,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         _thaw?.HideLevelHost();
         if (_nativeHost is not null)
         {
+            _nativeHost.SetAnimationHost(null);
             _nativeHost.Visibility = Visibility.Collapsed;
         }
         _viewer.Visibility = Visibility.Visible;
@@ -1100,7 +1109,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                 ModelDocument document;
                 try
                 {
-                    document = result.ReadAnimatedCompatibilityDocument?.Invoke(token) ?? result.SourceDocument ??
+                    document = result.ReadCompatibilityDocument?.Invoke(token) ?? result.SourceDocument ??
                                result.Ps2Level!.ReadCompatibilityDocument(token);
                 }
                 catch (Exception error)
@@ -1384,6 +1393,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         var cancellation = Start(() => previous?.Lifetime.CancelAsync() ?? Task.CompletedTask);
         var drain = Start(_preparation.CancelAndDrainAsync);
         var nativeClear = Start(() => _native?.ClearAsync() ?? Task.CompletedTask);
+        _nativeHost?.SetAnimationHost(null);
         var worldClear = Start(() => _world?.ClearAsync() ?? Task.CompletedTask);
         var thawClear = Start(() => _thaw?.ClearAsync() ?? Task.CompletedTask);
         var viewerClear = Start(clearViewer ? _viewer.ClearAsync : _viewer.CancelPendingLoadAsync);

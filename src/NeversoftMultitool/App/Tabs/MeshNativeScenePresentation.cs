@@ -21,12 +21,6 @@ namespace NeversoftMultitool;
 /// </remarks>
 internal static class MeshNativeScenePresentation
 {
-    private const float PsxLevelOpeningAngle = 35 * MathF.PI / 180;
-    private static readonly Vector3 PsxLevelOpeningEye = new(
-        MathF.Cos(PsxLevelOpeningAngle) * MathF.Sin(PsxLevelOpeningAngle),
-        MathF.Sin(PsxLevelOpeningAngle),
-        MathF.Cos(PsxLevelOpeningAngle) * MathF.Cos(PsxLevelOpeningAngle));
-
     /// <summary>Adds the posed full-body opening camera of a skater preview, measured once on the preparation worker.</summary>
     /// <param name="entry">The selected row the result was prepared from.</param>
     /// <param name="result">The prepared result, returned unchanged when it already has a camera or is no skater.</param>
@@ -35,6 +29,20 @@ internal static class MeshNativeScenePresentation
     internal static MeshPreviewResult WithOpeningCamera(MeshFileEntry entry, MeshPreviewResult result,
         CancellationToken token)
     {
+        if (result is { IsLivePsxLevel: true, SharedScene: { } level, SourceDocument: { } original })
+        {
+            try
+            {
+                var layers = level.LayerSets.Count > 0 ? ModelVisibilityMembership.ResolveStates(original, null) : null;
+                return result with { PsxLevelFraming = PsxLevelOpeningFraming.Measure(level, layers, token) };
+            }
+            catch (NotSupportedException)
+            {
+                // The presenter still has its independently measured scene bounds.
+                return result;
+            }
+        }
+
         var gbaPortrait = result.GbaPortrait;
         if (result.OpeningSkaterCamera is null && result.SharedScene is { } scene &&
             (result.HasRosterPose || entry.IsThps3Skater || gbaPortrait is not null ||
@@ -82,6 +90,9 @@ internal static class MeshNativeScenePresentation
         new(scene, result, (bounds, aspect) => Frame(bounds, aspect, result))
         {
             DrawRouteFactory = result.InspectionDrawRoute(ps1Settings),
+            Background = result.IsLivePsxLevel && result.Backdrop is { } clear ? clear : new Vector3(0.04f),
+            InitialCameraMode = result.IsLivePsxLevel ? CameraMotionMode.Fly : CameraMotionMode.Orbit,
+            CollisionOverlay = result.IsLivePsxLevel ? result.CollisionOverlay : null,
             ApplicationTextures = result.ApplicationTextures,
             ColorDomain = result.ColorDomain,
             DisplayBlends = result.DisplayBlends,
@@ -208,20 +219,22 @@ internal static class MeshNativeScenePresentation
     internal static CameraNavigationState Frame(Bounds3 bounds, float aspect, MeshPreviewResult result)
     {
         var source = result.SourceDocument?.NativeSource;
-        var focus = result.OpeningSkaterBounds ?? result.ParkFocus ?? (source as NdsLevelNativeSource)?.ParkBounds ?? bounds;
+        var level = result.PsxLevelFraming;
+        var focus = level?.Bounds ?? result.OpeningSkaterBounds ?? result.ParkFocus ??
+            (source as NdsLevelNativeSource)?.ParkBounds ?? bounds;
         var eye = result.OpeningSkaterCamera is { } opening ? -opening.Forward :
-            result.IsLivePsxLevel ? PsxLevelOpeningEye :
-            source is GbaLevelNativeSource or GbaDhjCourseNativeSource or NdsLevelNativeSource ||
+            result.IsLivePsxLevel || source is GbaLevelNativeSource or GbaDhjCourseNativeSource or NdsLevelNativeSource ||
             result.SharedScene?.SourceFormat is Thug2XbxParkSceneAdapter.SourceFormat or Thps4PcParkSceneAdapter.SourceFormat or
                 ThawXenParkSceneAdapter.SourceFormat or P8Ps3ParkSceneAdapter.SourceFormat or
                 P8XenParkSceneAdapter.SourceFormat or ProvingGroundXenParkSceneAdapter.SourceFormat ? Vector3.One :
             result.FacesPositiveZ ? new Vector3(-0.45f, 0.28f, 0.85f) : new Vector3(0.45f, 0.28f, -0.85f);
-        var frame = CameraFraming.Perspective(focus, eye, Vector3.UnitY,
-            MathF.PI / 3, aspect, minimumRadius: 0.01);
+        const float fov = MathF.PI / 3;
+        var pose = level?.Fit(aspect, fov) ??
+            CameraFraming.Perspective(focus, eye, Vector3.UnitY, fov, aspect, minimumRadius: 0.01).Pose;
         var radius = Math.Max(focus.Radius, 0.01);
-        var distance = Vector3.Distance(frame.Pose.Position, focus.Center);
+        var distance = Vector3.Distance(pose.Position, focus.Center);
         var maximumDistance = Math.Max(distance * 20d, Math.Max(bounds.Radius, radius) * 40d);
-        var lens = CameraLens.Perspective(frame.Lens.VerticalExtent, (float)(radius * 0.001),
+        var lens = CameraLens.Perspective(fov, (float)(radius * 0.001),
             (float)(maximumDistance + radius * 2));
         var openingPark = result.OpeningParkCamera;
         var inside = openingPark ?? result.Project8Park?.OpeningCamera(aspect, 10);
@@ -234,7 +247,7 @@ internal static class MeshNativeScenePresentation
             return new CameraNavigationState(inside.Pose.Position, pivot, Vector3.UnitY, navigationLens,
                 new CameraNavigationLimits(radius * 0.01, maximumDistance, (float)(radius * 0.01), (float)(radius * 40)));
         }
-        return new CameraNavigationState(frame.Pose.Position, focus.Center, Vector3.UnitY, lens,
+        return new CameraNavigationState(pose.Position, focus.Center, Vector3.UnitY, lens,
             new CameraNavigationLimits(radius * 0.01, maximumDistance,
                 (float)(radius * 0.01), (float)(radius * 40)));
     }

@@ -254,7 +254,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             throw new InvalidOperationException("Level preview is already configured.");
         }
         _preview = new MeshConverterTabPreview(ModelViewer, NativeMapMeshHost, NativeLevelHost, NativeLevelSettings,
-            graphics, window, () => _previewSnapshot, OriginalHardwareOptions, RevealPreviewSource);
+            graphics, window, () => _previewSnapshot, OriginalHardwareOptions, RevealPreviewSource, NativePsxAnimationHost);
         _preview.ConfigureStatus(Status);
         _preview.PreviewChanged += OnPreviewChanged;
         UpdatePreviewActivity();

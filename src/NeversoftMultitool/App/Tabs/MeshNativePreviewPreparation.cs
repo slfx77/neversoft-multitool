@@ -13,6 +13,21 @@ namespace NeversoftMultitool;
 /// <summary>Builds the native preview and capture from the selected gallery row's parsed document.</summary>
 internal static class MeshNativePreviewPreparation
 {
+    /// <summary>Builds the source level's collision classes as ordered, independently colored line runs.</summary>
+    internal static NativeSceneCollisionOverlay? CreatePsxCollisionOverlay(ModelDocument document, AssetSource source,
+        string fileName, CancellationToken token)
+    {
+        var batches = PsxCollisionWireframe.Build(document, source, fileName, token);
+        if (batches.Count == 0)
+        {
+            return null;
+        }
+
+        var vertices = batches.SelectMany(static batch => batch.Vertices).ToArray();
+        var colors = batches.Select(static batch => new NativeSceneCollisionColorRun(batch.Vertices.Length, batch.Color)).ToArray();
+        return NativeSceneCollisionOverlay.FromColorRuns(vertices, colors);
+    }
+
     internal static MeshPreviewResult PrepareZodiacThumbnail(MeshFileEntry entry, CancellationToken token)
     {
         var document = ZodiacRiderNativeSource.ReadOpeningPose(entry.Source, entry.ZodiacOutfitIndex, token);
@@ -65,12 +80,11 @@ internal static class MeshNativePreviewPreparation
     /// <param name="cancellationToken">Cancels preparation before publication.</param>
     /// <param name="animateWibble">Prepares live playback for qualified Proving Ground Xbox 360 Bedroom materials.</param>
     /// <param name="stillFrame">Admits PS1 colour pulses and texture wibbles at their stored state, for one picture.</param>
-    /// <param name="includeCollisionOverlay">Whether the live preview needs the source's collision overlay.</param>
     /// <returns>The prepared native preview, or null for the existing compatibility path.</returns>
     internal static MeshPreviewResult? Prepare(MeshFileEntry entry, ModelDocument document,
         IReadOnlyList<ModelVisibilityGroup> groups, bool skaterPngOnly, Vector3? gbaInspectionLight,
         out string? unsupportedReason, CancellationToken cancellationToken, bool animateWibble = false,
-        bool stillFrame = false, bool includeCollisionOverlay = false)
+        bool stillFrame = false)
     {
         unsupportedReason = null;
         if (!skaterPngOnly && entry.DhjHandsetRider is { } handsetRider &&
@@ -293,7 +307,7 @@ internal static class MeshNativePreviewPreparation
         {
             var ngageCandidate = interactiveLevel && NgageLevelPreview.IsCandidate(entry, revision, cancellationToken);
             var livePsxLevel = interactiveLevel && !ngageCandidate;
-            if (livePsxLevel && (revision is not (3 or 4) || includeCollisionOverlay))
+            if (livePsxLevel && revision is not (3 or 4))
             {
                 return null;
             }

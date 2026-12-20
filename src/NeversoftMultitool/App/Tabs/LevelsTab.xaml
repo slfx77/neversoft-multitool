@@ -331,6 +331,8 @@
                 IsChecked="False"
                 Visibility="Collapsed"
                 Click="DisplayIncludeCollisionOverlayCheckbox_Click"  loc:LiveText.Keys="Content=UI.ShowCollisionOverlay;ToolTipService.ToolTip=UI.OverlayAProvenInlineOrExactOwnerCollisionSurface" />
+              <ContentControl x:Name="NativePsxAnimationHost" HorizontalContentAlignment="Stretch"
+                              IsTabStop="False" />
               <Grid x:Name="WorldzoneViewportSettingsSection"
                     ColumnSpacing="8"
                     RowSpacing="8"

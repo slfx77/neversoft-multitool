@@ -33,7 +33,7 @@ internal static class MeshAnimatedPreviewPreparation
                 return preview with
                 {
                     Description = $"{character.FormatDisplay} | {animation.DisplayName} | {posed.TriangleCount:N0} triangles",
-                    ReadAnimatedCompatibilityDocument = readToken => NdsSkaterModel.Build(skater, readToken, clip.ClipIndex)
+                    ReadCompatibilityDocument = readToken => NdsSkaterModel.Build(skater, readToken, clip.ClipIndex)
                 };
             }
         }

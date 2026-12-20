@@ -1,5 +1,6 @@
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Nds;
+using NeversoftMultitool.Core.Rendering;
 using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 
@@ -85,6 +86,9 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     /// <summary>Whether this is an interactive level using the original packet colors and ordering.</summary>
     internal bool IsLivePsxLevel { get; init; }
 
+    /// <summary>Visible scenery bounds for the interactive level's first view.</summary>
+    internal PsxLevelOpeningFraming? PsxLevelFraming { get; init; }
+
     /// <summary>Optional derived collision lines for an explicitly requested native capture.</summary>
     internal NativeSceneCollisionOverlay? CollisionOverlay { get; init; }
 
@@ -124,8 +128,8 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     /// <summary>Owned original parser output retained only when compatibility or capture may need a lazy GLB.</summary>
     public ModelDocument? SourceDocument { get; init; }
 
-    /// <summary>Rebuilds an animated compatibility document under the current preview's existing source lease.</summary>
-    internal Func<CancellationToken, ModelDocument>? ReadAnimatedCompatibilityDocument { get; init; }
+    /// <summary>Rebuilds preview-only additions for compatibility under the current source lease.</summary>
+    internal Func<CancellationToken, ModelDocument>? ReadCompatibilityDocument { get; init; }
 
     internal GbaSkaterPortrait? GbaPortrait => GbaSkaterPortrait.FromSource(SourceDocument?.NativeSource);
     internal NdsSkaterPortrait? NdsPortrait => (SourceDocument?.NativeSource as NdsSkaterNativeSource)?.Portrait;

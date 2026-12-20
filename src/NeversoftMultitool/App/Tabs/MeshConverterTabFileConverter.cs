@@ -120,9 +120,11 @@ internal static class MeshConverterTabFileConverter
             return thaw;
         }
 
+        var nativePsxOverlay = preferNative && includeCollisionOverlay && !stillFrame && !skaterPngOnly &&
+            entry.IsPsx && entry.IsLevelContent && !NgageLevelPreview.IsCandidate(entry, 4, cancellationToken);
         var document = entry.DhjHandsetRider is { } rider ? rider.Build(cancellationToken)
             : entry.NdsSkater is { } skater ? NdsSkaterModel.BuildSelectionPose(skater, cancellationToken, animateNdsSelection)
-            : ReadDocument(cancellationToken);
+            : ParseDocument(cancellationToken, includeCollisionOverlay && !nativePsxOverlay);
         cancellationToken.ThrowIfCancellationRequested();
         if (preferNativePs2Level && entry.IsRwBsp && (preparationSource is null || ReferenceEquals(preparationSource, entry.Source)))
         {
@@ -160,10 +162,19 @@ internal static class MeshConverterTabFileConverter
             };
         }
         if (preferNative && MeshNativePreviewPreparation.Prepare(entry, document, groups, skaterPngOnly,
-                gbaInspectionLight, out unsupportedReason, cancellationToken, animateWibble, stillFrame,
-                includeCollisionOverlay) is { } native)
+                gbaInspectionLight, out unsupportedReason, cancellationToken, animateWibble, stillFrame) is { } native)
         {
-            return native;
+            if (!nativePsxOverlay)
+            {
+                return native;
+            }
+
+            if (native.IsLivePsxLevel &&
+                MeshNativePreviewPreparation.CreatePsxCollisionOverlay(document, preparationSource ?? entry.Source,
+                    entry.FileName, cancellationToken) is { } overlay)
+            {
+                return native with { CollisionOverlay = overlay, ReadCompatibilityDocument = ReadDocument };
+            }
         }
         if (!encodeCompatibility)
         {
@@ -173,6 +184,10 @@ internal static class MeshConverterTabFileConverter
                 NativeDecline = levelDecline,
                 NativeDeclineDetail = levelDetail
             };
+        }
+        if (nativePsxOverlay)
+        {
+            document = ReadDocument(cancellationToken);
         }
         var (glbBytes, count) = ModelExportService.BuildGlbBytes(document);
         cancellationToken.ThrowIfCancellationRequested();
@@ -184,8 +199,10 @@ internal static class MeshConverterTabFileConverter
             NativeDeclineDetail = levelDetail
         };
 
-        ModelDocument ReadDocument(CancellationToken token) => Parser.Parse(CreateImportRequest(entry, worldzoneTimeOfDay,
-            effectiveWorldzoneScale, visibilityOverrides, includeLevelObjects, xbxSkeletonSelection, includeCollisionOverlay,
+        ModelDocument ReadDocument(CancellationToken token) => ParseDocument(token, includeCollisionOverlay);
+
+        ModelDocument ParseDocument(CancellationToken token, bool withCollision) => Parser.Parse(CreateImportRequest(entry,
+            worldzoneTimeOfDay, effectiveWorldzoneScale, visibilityOverrides, includeLevelObjects, xbxSkeletonSelection, withCollision,
             preparationSource, texturePath, ddxPath, ddmTexturePath, skaAnimations, token, thps3SourceRead,
             // Only the still-character route of MeshNativePreviewPreparation.Prepare shows the clip a figure stands in; a
             // skater takes it only when its own character-select clip is not there.

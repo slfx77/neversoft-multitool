@@ -360,15 +360,9 @@ internal static class MeshNativeRenderService
             throw new NotSupportedException(result.UnsupportedReason ?? MeshRenderCommand.CollisionOverlayRequiresSupportedLevel);
         }
 
-        var batches = PsxCollisionWireframe.Build(document, entry.Source, entry.FileName, token);
-        if (batches.Count == 0)
-        {
-            throw new NotSupportedException(MeshRenderCommand.CollisionOverlayRequiresSupportedLevel);
-        }
-
-        var vertices = batches.SelectMany(static batch => batch.Vertices).ToArray();
-        var colors = batches.Select(static batch => new NativeSceneCollisionColorRun(batch.Vertices.Length, batch.Color)).ToArray();
-        return result with { CollisionOverlay = NativeSceneCollisionOverlay.FromColorRuns(vertices, colors) };
+        var overlay = MeshNativePreviewPreparation.CreatePsxCollisionOverlay(document, entry.Source, entry.FileName, token)
+            ?? throw new NotSupportedException(MeshRenderCommand.CollisionOverlayRequiresSupportedLevel);
+        return result with { CollisionOverlay = overlay };
     }
 
     private static async Task<MeshNativePngCaptureSource> CreateCaptureAsync(MeshFileEntry entry, MeshPreviewResult result,
