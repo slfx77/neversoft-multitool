@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.UI.Xaml.Media;
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Localization;
@@ -45,8 +47,12 @@ internal sealed class MeshBrowserTile : ThumbnailItem<MeshFileEntry>, IListEntry
     public string RelativePath => Entry.IsZodiacRider ? DisplayName :
         PsxLevelTitle(Entry) ?? Entry.Thps3Ps2Park?.Name ?? Entry.Thps4PcPark?.Name ?? Entry.ThugPs2Park?.Name ??
         Entry.Thug2XbxPark?.Name ?? Entry.PspRemixPark?.Name ?? Entry.PsxSkater?.Name ?? Entry.RelativePath;
-    /// <summary>The named GBC level or the existing source-qualified level label.</summary>
-    public string LevelLabel => Entry.IsGbcLevel ? DisplayName : RelativePath;
+    /// <summary>The level name for GBC and N-Gage, or the source-qualified label for other levels.</summary>
+    public string LevelLabel => Entry.IsGbcLevel || IsNgageArchiveLevel ? DisplayName : RelativePath;
+
+    private bool IsNgageArchiveLevel =>
+        Entry is { IsPsx: true, Source: ArchiveAssetSource { Backend.Type: ArchiveAssetType.Dtrz } archive } &&
+        NgageLevelCatalog.IsArchiveName(Path.GetFileName(archive.Backend.ArchivePath));
     /// <summary>The original invariant format classifier used for sorting.</summary>
     public string Format => Entry.Format;
     /// <summary>The existing format display value.</summary>
