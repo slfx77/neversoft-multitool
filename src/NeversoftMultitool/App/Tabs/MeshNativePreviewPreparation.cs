@@ -65,11 +65,12 @@ internal static class MeshNativePreviewPreparation
     /// <param name="cancellationToken">Cancels preparation before publication.</param>
     /// <param name="animateWibble">Prepares live playback for qualified Proving Ground Xbox 360 Bedroom materials.</param>
     /// <param name="stillFrame">Admits PS1 colour pulses and texture wibbles at their stored state, for one picture.</param>
+    /// <param name="includeCollisionOverlay">Whether the live preview needs the source's collision overlay.</param>
     /// <returns>The prepared native preview, or null for the existing compatibility path.</returns>
     internal static MeshPreviewResult? Prepare(MeshFileEntry entry, ModelDocument document,
         IReadOnlyList<ModelVisibilityGroup> groups, bool skaterPngOnly, Vector3? gbaInspectionLight,
         out string? unsupportedReason, CancellationToken cancellationToken, bool animateWibble = false,
-        bool stillFrame = false)
+        bool stillFrame = false, bool includeCollisionOverlay = false)
     {
         unsupportedReason = null;
         if (!skaterPngOnly && entry.DhjHandsetRider is { } handsetRider &&
@@ -287,13 +288,22 @@ internal static class MeshNativePreviewPreparation
                 return character;
             }
         }
-        // Interactive level admission is limited to registered N-Gage regions. PS1 levels can use this path for stills.
         else if (!skaterPngOnly && document.SourceKind == ModelSourceKind.Psx &&
-            MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } psxIdentity &&
-            (!interactiveLevel || NgageLevelPreview.IsCandidate(entry, revision, cancellationToken)))
+            MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is { } psxIdentity)
         {
+            var ngageCandidate = interactiveLevel && NgageLevelPreview.IsCandidate(entry, revision, cancellationToken);
+            var livePsxLevel = interactiveLevel && !ngageCandidate;
+            if (livePsxLevel && (revision is not (3 or 4) || includeCollisionOverlay))
+            {
+                return null;
+            }
             var subset = entry.IsLevelContent ? PsxNativeSceneSubset.Create(document, cancellationToken) : null;
             var drawn = subset?.Document ?? document;
+            if (livePsxLevel && !ReferenceEquals(drawn, document))
+            {
+                unsupportedReason = "The native route does not draw every part of this level.";
+                return null;
+            }
             SharedDocument? psxScene;
             // The N-Gage route shows colour pulses and texture wibbles at their stored state.
             var admitted = revision switch
@@ -301,14 +311,14 @@ internal static class MeshNativePreviewPreparation
                 3 => PsxV6StaticSceneAdapter.TryAdaptV3ForNativePreview(drawn, psxIdentity,
                     out psxScene, out unsupportedReason, cancellationToken, stillFrame),
                 4 => PsxV6StaticSceneAdapter.TryAdaptV4ForNativePreview(drawn, psxIdentity,
-                    out psxScene, out unsupportedReason, cancellationToken, stillFrame || interactiveLevel),
+                    out psxScene, out unsupportedReason, cancellationToken, stillFrame || (interactiveLevel && ngageCandidate)),
                 _ => PsxV6StaticSceneAdapter.TryAdaptForNativePreview(drawn, psxIdentity,
                     out psxScene, out unsupportedReason, cancellationToken)
             };
             // A registered N-Gage level region draws through its own route, as the port's software GPU draws it.
             string? ngageDeclined = null;
             if (admitted && psxScene is not null &&
-                (interactiveLevel || NgageLevelPreview.IsCandidate(entry, revision, cancellationToken)))
+                (ngageCandidate || !interactiveLevel && NgageLevelPreview.IsCandidate(entry, revision, cancellationToken)))
             {
                 var ngage = NgageLevelPreview.TryPrepare(entry, document, groups, drawn, psxScene,
                     subset?.NotDrawn ?? [], out ngageDeclined, cancellationToken);
@@ -317,7 +327,7 @@ internal static class MeshNativePreviewPreparation
                     return ngage;
                 }
             }
-            if (interactiveLevel)
+            if (interactiveLevel && ngageCandidate)
             {
                 unsupportedReason ??= ngageDeclined;
                 return null;
@@ -332,6 +342,11 @@ internal static class MeshNativePreviewPreparation
                 if (revision != 6 && (entry.IsLevelContent || PsxSceneOrdering.HasParkFaces(drawn)))
                 {
                     ordering = PsxSceneOrdering.TryCreate(drawn, out orderingReason, cancellationToken);
+                }
+                if (livePsxLevel && ordering is null)
+                {
+                    unsupportedReason = orderingReason;
+                    return null;
                 }
                 var notDrawn = new List<string>(subset?.NotDrawn ?? []);
                 if (ngageDeclined is not null)
@@ -365,6 +380,11 @@ internal static class MeshNativePreviewPreparation
                 }
                 else
                 {
+                    if (livePsxLevel)
+                    {
+                        unsupportedReason = "The level could not be mapped to the shared PS1 packet renderer.";
+                        return null;
+                    }
                     var packetScene = psxScene;
                     drawRoute = () => new Rendering.PsxV6StaticSceneRoute(packetScene, revision, ordering: ordering);
                 }
@@ -379,6 +399,7 @@ internal static class MeshNativePreviewPreparation
                     SourceDocument = document,
                     DrawRouteFactory = drawRoute,
                     PsxPacketDrawRouteFactory = packetDrawRoute,
+                    IsLivePsxLevel = livePsxLevel,
                     PsxOrdering = ordering,
                     // PS1 blend equations work on frame-buffer values, so a blending packet scene draws in display space.
                     ColorDomain = revision != 6 && PsxPacketBlend.HasBlend(psxScene)

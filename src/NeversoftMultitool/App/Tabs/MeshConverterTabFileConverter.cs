@@ -160,7 +160,8 @@ internal static class MeshConverterTabFileConverter
             };
         }
         if (preferNative && MeshNativePreviewPreparation.Prepare(entry, document, groups, skaterPngOnly,
-                gbaInspectionLight, out unsupportedReason, cancellationToken, animateWibble, stillFrame) is { } native)
+                gbaInspectionLight, out unsupportedReason, cancellationToken, animateWibble, stillFrame,
+                includeCollisionOverlay) is { } native)
         {
             return native;
         }

@@ -82,6 +82,9 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     /// <summary>Whether the prepared level uses Shared's PS1 packet route.</summary>
     internal bool UsesSharedPsxPackets => PsxPacketDrawRouteFactory is not null;
 
+    /// <summary>Whether this is an interactive level using the original packet colors and ordering.</summary>
+    internal bool IsLivePsxLevel { get; init; }
+
     /// <summary>Optional derived collision lines for an explicitly requested native capture.</summary>
     internal NativeSceneCollisionOverlay? CollisionOverlay { get; init; }
 
@@ -138,7 +141,8 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
 
     /// <summary>Adds a display-only fill to prelit v4 artwork in the browser.</summary>
     public Func<INativeSceneDrawRoute>? InspectionDrawRoute(ScenePs1GpuViewerSettings? viewerSettings = null) =>
-        PsxPacketDrawRouteFactory?.Invoke(viewerSettings, SourceDocument?.NativeSource is PsxNativeSource { File.Version: 4 }) ??
+        PsxPacketDrawRouteFactory?.Invoke(viewerSettings,
+            !IsLivePsxLevel && SourceDocument?.NativeSource is PsxNativeSource { File.Version: 4 }) ??
         (!IsNgageLevel && !HasPsxCharacterSelectPose && !HasPsxRestCharacter && !HasPsxAnimatedCharacter &&
         SourceDocument?.NativeSource is PsxNativeSource { File.Version: 4 } && SharedScene is { } scene
             ? () => new Rendering.PsxV6StaticSceneRoute(scene, 4, inspectionFill: true, ordering: PsxOrdering)

@@ -21,6 +21,12 @@ namespace NeversoftMultitool;
 /// </remarks>
 internal static class MeshNativeScenePresentation
 {
+    private const float PsxLevelOpeningAngle = 35 * MathF.PI / 180;
+    private static readonly Vector3 PsxLevelOpeningEye = new(
+        MathF.Cos(PsxLevelOpeningAngle) * MathF.Sin(PsxLevelOpeningAngle),
+        MathF.Sin(PsxLevelOpeningAngle),
+        MathF.Cos(PsxLevelOpeningAngle) * MathF.Cos(PsxLevelOpeningAngle));
+
     /// <summary>Adds the posed full-body opening camera of a skater preview, measured once on the preparation worker.</summary>
     /// <param name="entry">The selected row the result was prepared from.</param>
     /// <param name="result">The prepared result, returned unchanged when it already has a camera or is no skater.</param>
@@ -204,6 +210,7 @@ internal static class MeshNativeScenePresentation
         var source = result.SourceDocument?.NativeSource;
         var focus = result.OpeningSkaterBounds ?? result.ParkFocus ?? (source as NdsLevelNativeSource)?.ParkBounds ?? bounds;
         var eye = result.OpeningSkaterCamera is { } opening ? -opening.Forward :
+            result.IsLivePsxLevel ? PsxLevelOpeningEye :
             source is GbaLevelNativeSource or GbaDhjCourseNativeSource or NdsLevelNativeSource ||
             result.SharedScene?.SourceFormat is Thug2XbxParkSceneAdapter.SourceFormat or Thps4PcParkSceneAdapter.SourceFormat or
                 ThawXenParkSceneAdapter.SourceFormat or P8Ps3ParkSceneAdapter.SourceFormat or
