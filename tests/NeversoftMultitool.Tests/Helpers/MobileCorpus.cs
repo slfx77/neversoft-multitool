@@ -203,9 +203,13 @@ internal static class MobileCorpus
             }
         }
 
-        // <repo>/Sample/Builds/<build> -> <repo>/../Media/<build>
+        // Source-only rehearsals link Sample to the original corpus, where its sibling Media lives.
+        var sample = new DirectoryInfo(Path.GetFullPath(Path.Combine(buildDirectory, "..", "..")));
+        var corpus = sample.Name.Equals("Sample", StringComparison.OrdinalIgnoreCase) && sample.Exists
+            ? sample.ResolveLinkTarget(returnFinalTarget: true) ?? sample
+            : sample;
         var build = Path.GetFileName(Path.TrimEndingDirectorySeparator(buildDirectory));
-        var media = Path.GetFullPath(Path.Combine(buildDirectory, "..", "..", "..", "..", "Media", build));
+        var media = Path.GetFullPath(Path.Combine(corpus.FullName, "..", "..", "Media", build));
         if (Directory.Exists(media))
         {
             var packages = Directory.GetFiles(media)

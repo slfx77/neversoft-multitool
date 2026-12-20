@@ -106,6 +106,43 @@ public sealed class MobileCorpusTests : IDisposable
         Assert.Equal(packageCount == 1, File.Exists(expected));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LinkedSampleUsesCorpusMediaAndKeepsLegacyPackagePriority(bool legacyPackageExists)
+    {
+        const string mapped = "Mapped build";
+        var original = WriteOriginalPackage("folder/tone.ott", ToneBytes);
+        WriteCatalog(original.Hash, mapped);
+        var media = Directory.CreateDirectory(Path.Combine(_root, "workspace", "Media", mapped)).FullName;
+        var mediaPackage = Path.Combine(media, "catalog-package.jar");
+        File.Copy(original.Path, mediaPackage);
+        var legacy = Path.Combine(mapped, "original.jar");
+        if (legacyPackageExists)
+        {
+            Directory.CreateDirectory(Path.Combine(_buildsRoot, mapped));
+            File.Copy(original.Path, Path.Combine(_buildsRoot, legacy));
+        }
+
+        var rehearsal = Directory.CreateDirectory(Path.Combine(_root, "isolated", "App")).FullName;
+        var sampleLink = Path.Combine(rehearsal, "Sample");
+        try
+        {
+            Directory.CreateSymbolicLink(sampleLink, Path.GetDirectoryName(_buildsRoot)!);
+        }
+        catch (Exception ex) when (OperatingSystem.IsWindows() &&
+                                  ex is (UnauthorizedAccessException or IOException or PlatformNotSupportedException))
+        {
+            Assert.Skip("Symbolic-link creation is unavailable: " + ex.Message);
+        }
+
+        var linkedBuilds = Path.Combine(sampleLink, "Builds");
+        Assert.False(Directory.Exists(Path.Combine(_root, "isolated", "Media")));
+        var resolved = MobileCorpus.Package(linkedBuilds, original.Hash);
+        Assert.Equal(legacyPackageExists ? Path.Combine(linkedBuilds, legacy) : mediaPackage, resolved);
+        Assert.Equal(File.ReadAllBytes(original.Path), File.ReadAllBytes(resolved));
+    }
+
     /// <summary>A malformed catalog stays observable instead of silently selecting a different historical package.</summary>
     [Fact]
     public void MalformedCatalogDoesNotEnableLegacyFallback()
