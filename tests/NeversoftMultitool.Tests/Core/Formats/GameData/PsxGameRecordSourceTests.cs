@@ -73,6 +73,23 @@ public sealed class PsxGameRecordSourceTests(TestPaths paths)
     }
 
     [Fact]
+    public void AuthoredLinkCaseDoesNotChangeTheOwningSourceDirectory()
+    {
+        var fixture = new AssetReference("source", "disc/CD/hawk2_l.psx");
+        var otherDisc = new AssetReference("source", "Disc/CD/hawk2_l.psx");
+        var index = new PsxRecordAssetLinks([fixture, otherDisc], StringComparer.Ordinal);
+
+        Assert.Equal(fixture, index.Resolve("disc/SLUS_010.66", "HAWK2_L.PSX"));
+        Assert.Equal(fixture, index.Resolve("disc/SLUS_010.66", "cd\\HAWK2_L.PSX"));
+        Assert.Equal(otherDisc, index.Resolve("Disc/SLUS_010.66", "HAWK2_L.PSX"));
+        Assert.Null(index.Resolve("DISC/SLUS_010.66", "HAWK2_L.PSX"));
+
+        var caseVariant = new AssetReference("source", "disc/CD/HAWK2_L.PSX");
+        var ambiguous = new PsxRecordAssetLinks([fixture, caseVariant], StringComparer.Ordinal);
+        Assert.Null(ambiguous.Resolve("disc/SLUS_010.66", "CD/HAWK2_L.PSX"));
+    }
+
+    [Fact]
     public async Task RetailThps3DistinguishesMovieDeclarationsFromFilesPresentInTheSource()
     {
         const string build = "Tony Hawk's Pro Skater 3 (2001-10-3, PSX - Final)";
