@@ -17,6 +17,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using NeversoftMultitool.Core.BinaryIO;
+using NeversoftMultitool.Core.Browse;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -286,15 +287,12 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private AssetReference? SourceAsset(MeshFileEntry? entry)
     {
         if (entry is not { IsPsx: true, IsLevelContent: true, Source.FileSystemPath: { } path } ||
-            _previewSnapshot is not { Source: FolderAssetSource folder } snapshot ||
-            snapshot.CancellationToken.IsCancellationRequested || !ReferenceEquals(entry.SourceLifetime?.Snapshot, snapshot))
+            _previewSnapshot is not { } snapshot)
         {
             return null;
         }
 
-        var relative = Path.GetRelativePath(new Uri(folder.Id).LocalPath, path);
-        return Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
-            ? null : new AssetReference(folder.Id, relative);
+        return BrowseSourceFiles.ReferenceForPath(snapshot, entry.SourceLifetime?.Snapshot, path);
     }
 
     private void UpdateAssetLink(MeshFileEntry? entry)

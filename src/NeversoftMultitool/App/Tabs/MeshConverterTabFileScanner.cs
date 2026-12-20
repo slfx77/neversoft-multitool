@@ -585,6 +585,13 @@ internal static class MeshConverterTabFileScanner
         var backend = sourceOwner.BorrowArchive(includeCut: isPhysicalPspCut, includeZip: true);
         if (backend == null)
         {
+            if (EndsWith(archivePath, ".psx"))
+            {
+                var row = ScanFile(new FileSystemAssetSource(archivePath), ct);
+                progress?.Report(1);
+                return row is { IsPsx: true } ? [row] : [];
+            }
+
             return [];
         }
 
