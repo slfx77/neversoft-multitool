@@ -3,6 +3,7 @@
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.DiscImage;
 using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Browsing;
 
 namespace NeversoftMultitool.Core.Browse;
 
@@ -29,6 +30,31 @@ internal static class BrowseSourceFiles
             ExploreArchiveSource => new Uri(source.Id).LocalPath,
             _ => null
         };
+    }
+
+    /// <summary>Finds the physical file's asset reference only while its owning source is current.</summary>
+    internal static AssetReference? ReferenceForPath(BrowserSnapshot current, BrowserSnapshot? owner, string path)
+    {
+        if (!ReferenceEquals(current, owner) || current.CancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+
+        var source = current.Source;
+        if (source is ExploreArchiveSource file && file.BorrowFileSystem() is null &&
+            file.PathComparer.Equals(new Uri(file.Id).LocalPath, Path.GetFullPath(path)))
+        {
+            return new AssetReference(file.Id, file.DisplayName);
+        }
+
+        if (source is not FolderAssetSource folder)
+        {
+            return null;
+        }
+
+        var relative = Path.GetRelativePath(new Uri(folder.Id).LocalPath, path);
+        return Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+            ? null : new AssetReference(folder.Id, relative);
     }
 
     /// <summary>

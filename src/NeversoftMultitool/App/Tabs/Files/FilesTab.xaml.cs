@@ -206,11 +206,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         FilesOpenInMaps.Visibility = CurrentLevelAsset() is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private AssetReference? CurrentLevelAsset() =>
-        !_disposed && _tree is { Snapshot.Source: FolderAssetSource } tree &&
-        !tree.Snapshot.CancellationToken.IsCancellationRequested &&
-        _focused is { LevelName: not null, Origin: SourceEntryOrigin source }
-            ? source.Reference : null;
+    private AssetReference? CurrentLevelAsset() => _disposed ? null : _tree?.LevelReference(_focused);
 
     private async void FilesOpenInMaps_Click(object sender, RoutedEventArgs args)
     {

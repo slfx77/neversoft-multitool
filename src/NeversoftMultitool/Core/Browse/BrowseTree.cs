@@ -149,6 +149,12 @@ internal sealed class BrowseTree : IAsyncDisposable
         return found ?? Members.Find(normalized);
     }
 
+    /// <summary>Gets the exact loose level selected in this still-current tree.</summary>
+    internal AssetReference? LevelReference(BrowseNode? node) =>
+        !Snapshot.CancellationToken.IsCancellationRequested &&
+        node is { LevelName: not null, Origin: SourceEntryOrigin entry } && ReferenceEquals(Find(node.Path), node)
+            ? entry.Reference : null;
+
     /// <summary>
     ///     Opens an archive node and adopts its entries as its children, or records why it did not open. A root archive
     ///     under the folder opens in a new scope with every archive nested in it; an archive nested in an entered one
