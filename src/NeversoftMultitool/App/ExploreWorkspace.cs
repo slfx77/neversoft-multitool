@@ -500,8 +500,17 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
                     return (title, "GameData.Platform.Psx");
                 }
 
-                return !records.Any(static record => record.GameTitleKey is not null) &&
-                    await NgageLevelCatalog.MatchesRetailSourceAsync(snapshot, token)
+                if (records.Any(static record => record.GameTitleKey is not null))
+                {
+                    return null;
+                }
+
+                if (await ReadLoosePlayStationGameTitleAsync(snapshot.Source, token) is { } looseTitle)
+                {
+                    return (looseTitle, "GameData.Platform.Psx");
+                }
+
+                return await NgageLevelCatalog.MatchesRetailSourceAsync(snapshot, token)
                     ? ("GameData.Title.Thps1", "GameData.Platform.Ngage") : null;
             }, token);
             if (IsCurrentSource(snapshot))
@@ -515,6 +524,21 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
         {
             System.Diagnostics.Trace.TraceError("Explore source identification failed: {0}", error);
         }
+    }
+
+    private static Task<string?> ReadLoosePlayStationGameTitleAsync(IAssetSource source, CancellationToken token)
+    {
+        if (source is not ExploreArchiveSource file ||
+            !file.DisplayName.EndsWith(".psx", StringComparison.OrdinalIgnoreCase) || file.BorrowFileSystem() is not null)
+        {
+            return Task.FromResult<string?>(null);
+        }
+
+        var path = new Uri(file.Id).LocalPath;
+        return MeshConverterTabFileScanner.ScanFile(new FileSystemAssetSource(path), token) is
+            { IsPsx: true, IsLevelContent: true }
+            ? PsxGameRecordSource.TryReadGameTitleForLooseLevelAsync(path, token)
+            : Task.FromResult<string?>(null);
     }
 
     private void RefreshSourceIdentity()

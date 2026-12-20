@@ -72,6 +72,53 @@ public sealed class PsxGameRecordSourceTests(TestPaths paths)
             .Resolve("disc/SLUS_010.66", "CD/skhan.psx"));
     }
 
+    [Theory]
+    [InlineData("Tony Hawk's Pro Skater (1999-8-22, PSX - Final)", "SLUS_008.60", "skware.psx", "GameData.Title.Thps1")]
+    [InlineData("Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)", "SLUS_010.66", "skhan.psx", "GameData.Title.Thps2")]
+    [InlineData("Tony Hawk's Pro Skater 3 (2001-10-3, PSX - Final)", "SLUS_014.19", "aafoun.psx", "GameData.Title.Thps3")]
+    [InlineData("Tony Hawk's Pro Skater 4 (2002-9-28, PSX - Final)", "SLUS_014.85", "a1col_g.psx", "GameData.Title.Thps4")]
+    [InlineData("Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)", "SLUS_010.66", "items.psx", null)]
+    [InlineData("Apocalypse (1998-10-13, PSX - Final)", "SLUS_003.73", "wh_1.psx", null)]
+    public async Task LooseLevelTitleRequiresAnAuthoredGeometryMatch(string build, string executableName,
+        string geometry, string? expectedTitle)
+    {
+        var executable = paths.FindSampleFile(build, executableName);
+        Assert.SkipWhen(executable is null, $"{build} is unavailable.");
+        var levelPath = Path.Combine(Path.GetDirectoryName(executable!)!, "CD", geometry);
+        Assert.SkipWhen(!File.Exists(levelPath), $"The original {geometry} is unavailable.");
+
+        var title = await PsxGameRecordSource.TryReadGameTitleForLooseLevelAsync(levelPath, TestContext.Current.CancellationToken);
+
+        Assert.Equal(expectedTitle, title);
+    }
+
+    [Fact]
+    public async Task LooseLevelWithCompetingBootFilesHasNoGameTitle()
+    {
+        const string build = "Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)";
+        var executable = paths.FindSampleFile(build, "SLUS_010.66");
+        Assert.SkipWhen(executable is null, $"{build} is unavailable.");
+        var originalLevel = Path.Combine(Path.GetDirectoryName(executable!)!, "CD", "skhan.psx");
+        Assert.SkipWhen(!File.Exists(originalLevel), "The original Hangar geometry is unavailable.");
+        var folder = Directory.CreateTempSubdirectory("nmt-loose-psx-");
+        try
+        {
+            var cd = folder.CreateSubdirectory("CD").FullName;
+            var level = Path.Combine(cd, "skhan.psx");
+            File.Copy(originalLevel, level);
+            File.Copy(executable!, Path.Combine(cd, "SLUS_010.66"));
+            File.Copy(executable!, Path.Combine(cd, "PSX.EXE"));
+            File.Copy(executable!, Path.Combine(folder.FullName, "SLUS_010.66"));
+
+            Assert.Null(await PsxGameRecordSource.TryReadGameTitleForLooseLevelAsync(level,
+                TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public void AuthoredLinkCaseDoesNotChangeTheOwningSourceDirectory()
     {

@@ -30,6 +30,40 @@ internal sealed record PsxGameRecordSource(string Path)
         files.Select(static file => file.GameTitleKey).OfType<string>().Distinct().Take(2).ToArray()
             is [var title] ? title : null;
 
+    /// <summary>Identifies a loose level from the boot executable that lists its geometry file.</summary>
+    internal static async Task<string?> TryReadGameTitleForLooseLevelAsync(string levelPath, CancellationToken token)
+    {
+        var levelFile = System.IO.Path.GetFileName(levelPath);
+        foreach (var folder in PsxLevelNameInstall.Folders(levelPath))
+        {
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                if (PsxLevelNameInstall.FindExecutable(folder, out var hasBootCandidates) is not { } executable)
+                {
+                    if (hasBootCandidates)
+                    {
+                        return null;
+                    }
+
+                    continue;
+                }
+
+                await using var source = new ExploreArchiveSource(executable);
+                var records = await ReadAsync(source, token).ConfigureAwait(false);
+                return SingleGameTitleKey(records.Where(record =>
+                    ThpsPsxLevelCatalog.TryMatchName(record.Levels, levelFile, out _)));
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                token.ThrowIfCancellationRequested();
+                return null;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Reads the supported executable and bio tables from a borrowed Explore source.</summary>
     internal static async Task<IReadOnlyList<PsxGameRecordSource>> ReadAsync(IAssetSource source, CancellationToken token,
         List<AssetReference>? linkAssets = null)

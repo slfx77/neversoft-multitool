@@ -92,10 +92,14 @@ internal static class PsxLevelNameInstall
     ///     The file SYSTEM.CNF names after BOOT; without SYSTEM.CNF, the single PSX.EXE or product-code file
     ///     (such as SLUS_900.86) the folder holds; otherwise null.
     /// </returns>
-    internal static string? FindExecutable(string install)
+    internal static string? FindExecutable(string install) => FindExecutable(install, out _);
+
+    /// <summary>Finds the boot file and reports whether the folder supplied a boot declaration or executable candidates.</summary>
+    internal static string? FindExecutable(string install, out bool hasBootCandidates)
     {
         if (FileSystemAssetSource.FindRelativeFile(install, ConfigName) is { } config)
         {
+            hasBootCandidates = true;
             if (new FileInfo(config).Length > MaximumConfigBytes || BootPath(File.ReadLines(config)) is not { } boot)
             {
                 return null;
@@ -105,6 +109,7 @@ internal static class PsxLevelNameInstall
         // Prototype discs and bare executable dumps carry no SYSTEM.CNF.
         var candidates = Directory.EnumerateFiles(install)
             .Where(path => IsExecutableName(Path.GetFileName(path))).Take(2).ToArray();
+        hasBootCandidates = candidates.Length != 0;
         return candidates.Length == 1 ? candidates[0] : null;
     }
 
