@@ -27,6 +27,9 @@ public sealed record PsxNativeSource(
     /// <summary>Whether the recorded ordering inputs belong to the verified N-Gage engine rather than a PS1 executable.</summary>
     internal bool IsNgageOrdering { get; init; }
 
+    /// <summary>Verified N-Gage model-only spool regions; their raw bank entries are resources.</summary>
+    internal IReadOnlySet<string> NgageResourceOnlyRegions { get; init; } = new HashSet<string>();
+
     /// <summary>
     ///     The main-menu and character-viewer tables of the Spider-Man shell.bin beside the file, read once for the
     ///     import, or null when there is no such file, it holds neither table, or no table can apply to the file

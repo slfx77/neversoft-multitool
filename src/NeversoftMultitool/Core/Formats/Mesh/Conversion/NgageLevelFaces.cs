@@ -121,7 +121,8 @@ internal sealed class NgageLevelFaces
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(scene);
-        reason = Refusal(source, scene, token);
+        var drawnMeshes = scene.Nodes.Select(static node => node.MeshIndex).OfType<int>().ToHashSet();
+        reason = Refusal(source, scene, drawnMeshes, token);
         if (reason is not null)
         {
             return null;
@@ -137,6 +138,10 @@ internal sealed class NgageLevelFaces
         var tally = new Tally();
         for (var mesh = 0; mesh < scene.Meshes.Count; mesh++)
         {
+            if (!drawnMeshes.Contains(mesh))
+            {
+                continue;
+            }
             for (var index = 0; index < scene.Meshes[mesh].Primitives.Count; index++)
             {
                 token.ThrowIfCancellationRequested();
@@ -221,7 +226,8 @@ internal sealed class NgageLevelFaces
     }
 
     /// <summary>The scene-wide reasons the route cannot draw a scene the PS1 admission took.</summary>
-    private static string? Refusal(ModelDocument source, SharedModelDocument scene, CancellationToken token)
+    private static string? Refusal(ModelDocument source, SharedModelDocument scene, IReadOnlySet<int> drawnMeshes,
+        CancellationToken token)
     {
         if (source.NativeSource is not PsxNativeSource { File.Version: 4 })
         {
@@ -238,7 +244,7 @@ internal sealed class NgageLevelFaces
             return "Running pulses and wibbles need the port's tick rate, which was not identified (thunk 0x80000212).";
         }
 
-        return scene.Meshes.SelectMany(static mesh => mesh.Primitives).Any(PsxSpriteCornerStreams.IsDeclared)
+        return drawnMeshes.SelectMany(index => scene.Meshes[index].Primitives).Any(PsxSpriteCornerStreams.IsDeclared)
             ? "The N-Gage route does not implement sprite-corner projection yet."
             : null;
     }

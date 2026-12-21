@@ -120,6 +120,19 @@ internal static class NgageStartupScene
         return ReadSpooledRegions(TrgBootNodeSelection.Select(trigger, twoPlayer));
     }
 
+    /// <summary>Model regions which the verified trigger spools but never attaches as environments.</summary>
+    /// <remarks>
+    ///     Retail ARM 0x4A6D50 branches on the spool type: type one (0x80) calls the environment-list
+    ///     attachment at 0x4A6D78; type zero (0x7E) only initializes the resource at 0x4A6DB0.
+    ///     Selecting a bank (0x8E) does not submit its stored object instances.
+    /// </remarks>
+    internal static IReadOnlySet<string> ResourceOnlyRegions(TrgFile trigger) =>
+        trigger.Nodes.SelectMany(node => node.Commands ?? [])
+            .Where(command => command is { Opcode: 0x7E, Args: [string name, ..] } &&
+                              !PsxEnvironmentSpool.Registers(trigger, name))
+            .Select(command => (string)command.Args![0] + ".psx")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
     private static string LevelStem(string stem) =>
         stem.EndsWith("_2", StringComparison.OrdinalIgnoreCase) || stem.EndsWith("_h", StringComparison.OrdinalIgnoreCase)
             ? stem[..^2] : stem;

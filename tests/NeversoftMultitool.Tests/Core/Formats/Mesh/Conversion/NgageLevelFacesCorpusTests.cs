@@ -15,6 +15,61 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 public sealed class NgageLevelFacesCorpusTests(TestPaths paths)
 {
     [CorpusFact]
+    public void BurnsideNativeSceneDoesNotSubmitTheResourceBanksStoredDome()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var archive = NgageStartupFixture.Open(paths);
+        using var fs = archive.FileSystem;
+        var source = NgageStartupFixture.Source(archive, "SkBurn.psx");
+        var document = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = source,
+            FileName = source.EntryName,
+            OutputStem = "SkBurn",
+            SourceKind = ModelSourceKind.Psx,
+            IncludeLevelObjects = true,
+            PrepareNgageOrdering = true,
+            CancellationToken = token
+        });
+        var native = Assert.IsType<PsxNativeSource>(document.NativeSource);
+        Assert.True(native.IsNgageOrdering);
+        Assert.Contains("SkBurn_O.psx", native.NgageResourceOnlyRegions);
+        Assert.DoesNotContain("SkBurn.psx", native.NgageResourceOnlyRegions);
+        var bank = Assert.Single(native.NodeMembership.Ranges.Where(range => range.Pass == PsxNodePass.ObjectBank));
+        Assert.Null(bank.TriggerNodeIndex);
+        var domeNodes = Enumerable.Range(bank.FirstNode, bank.EndNode - bank.FirstNode).ToArray();
+        var domeMeshes = domeNodes.Select(index => document.Nodes[index].MeshIndex).OfType<int>().ToArray();
+        Assert.Equal(112, domeMeshes.Sum(mesh => document.Meshes[mesh].Primitives.Sum(p => p.TriangleCount)));
+
+        var subset = PsxNativeSceneSubset.Create(document, token);
+        Assert.Contains(subset.NotDrawn, line => line.Contains("model bank resource", StringComparison.Ordinal));
+        Assert.Equal(document.Nodes.Count, subset.Document.Nodes.Count);
+        Assert.Equal(document.Meshes.Count, subset.Document.Meshes.Count);
+        foreach (var index in domeNodes)
+        {
+            Assert.NotNull(document.Nodes[index].MeshIndex);
+            Assert.Null(subset.Document.Nodes[index].MeshIndex);
+        }
+        foreach (var index in Enumerable.Range(0, document.Nodes.Count).Except(domeNodes))
+        {
+            Assert.Same(document.Nodes[index], subset.Document.Nodes[index]);
+        }
+        Assert.True(PsxV6StaticSceneAdapter.TryAdaptV4ForNativePreview(subset.Document, source.EntryName,
+            out var scene, out var reason, token, stillFrame: true), reason);
+        Assert.NotNull(scene);
+        var faces = NgageLevelFaces.TryCreate(subset.Document, scene, out reason, token);
+        Assert.NotNull(faces);
+        foreach (var mesh in domeMeshes)
+        {
+            Assert.DoesNotContain(scene.Nodes, node => node.MeshIndex == mesh);
+            for (var primitive = 0; primitive < scene.Meshes[mesh].Primitives.Count; primitive++)
+            {
+                Assert.Null(faces.FirstRecord(mesh, primitive));
+            }
+        }
+    }
+
+    [CorpusFact]
     public void EveryRegisteredRegionGivesRecordsOrANamedRefusal()
     {
         var token = TestContext.Current.CancellationToken;

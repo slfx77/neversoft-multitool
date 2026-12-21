@@ -8,7 +8,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     view leaves out turned into a mesh-less placeholder that keeps its index, and the names of what it leaves out.
 /// </summary>
 /// <remarks>
-///     Left out today: a co-located distant backdrop no background registration names
+///     Left out today: uninstantiated N-Gage model bank entries and a co-located distant backdrop no background registration names
 ///     (<see cref="PsxSkyRenderMetadata.Unregistered" />). Named but drawn: a layer set whose start node is not proven
 ///     (<see cref="PsxSkyRenderMetadata.StartNodeNotProven" />). The exports keep both. The placeholder's mesh stays in
 ///     the document, unreferenced, so mesh and primitive indices keep their meaning.
@@ -24,7 +24,8 @@ internal sealed record PsxNativeSceneSubset(ModelDocument Document, IReadOnlyLis
     internal static PsxNativeSceneSubset Create(ModelDocument level, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(level);
-        var membership = (level.NativeSource as PsxNativeSource)?.NodeMembership;
+        var native = level.NativeSource as PsxNativeSource;
+        var membership = native?.NodeMembership;
         var omitted = new HashSet<int>();
         var notDrawn = new List<string>();
         var startNodeDoubt = false;
@@ -35,6 +36,17 @@ internal sealed record PsxNativeSceneSubset(ModelDocument Document, IReadOnlyLis
             {
                 continue;
             }
+            var range = membership?.Find(index);
+            if (native is { IsNgageOrdering: true } &&
+                range is { Pass: PsxNodePass.ObjectBank, Kind: PsxNodeRangeKind.Object, TriggerNodeIndex: null,
+                    FileName: { } resource, ObjectIndex: { } bankObject } &&
+                native.NgageResourceOnlyRegions.Contains(resource))
+            {
+                omitted.Add(index);
+                notDrawn.Add(string.Create(CultureInfo.InvariantCulture,
+                    $"{resource} object {bankObject} (model bank resource; no authored placement)"));
+                continue;
+            }
             var sky = level.Meshes[mesh].Primitives.SelectMany(static primitive => primitive.NativeMetadata)
                 .OfType<PsxSkyRenderMetadata>().ToArray();
             startNodeDoubt |= sky.Any(static layer => layer.StartNodeNotProven);
@@ -43,7 +55,7 @@ internal sealed record PsxNativeSceneSubset(ModelDocument Document, IReadOnlyLis
                 continue;
             }
             omitted.Add(index);
-            var name = membership?.Find(index) is { FileName: { } file, ObjectIndex: { } objectIndex }
+            var name = range is { FileName: { } file, ObjectIndex: { } objectIndex }
                 ? string.Create(CultureInfo.InvariantCulture, $"{file} object {objectIndex}")
                 : level.Nodes[index].Name;
             notDrawn.Add(name + " (a distant backdrop no background registration names; how the game draws it was not read)");

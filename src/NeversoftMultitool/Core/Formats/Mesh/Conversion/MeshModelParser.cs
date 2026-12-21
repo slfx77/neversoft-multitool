@@ -736,6 +736,9 @@ public sealed class MeshModelParser : IModelParser
                     parkTrigger),
                 EngineProfile = engineProfile,
                 IsNgageOrdering = ngageOrderingTrigger is not null,
+                NgageResourceOnlyRegions = ngageOrderingTrigger is not null
+                    ? NgageStartupScene.ResourceOnlyRegions(ngageOrderingTrigger)
+                    : new HashSet<string>(),
                 SpiderManShell = spiderManShell,
                 // The writer below leaves these parts out; a still picture then asks for nothing of theirs.
                 UndrawnObjectIndices = PsxGeometryHelpers.UsesCombinedPsxCharacterAssembly(psxFile)
