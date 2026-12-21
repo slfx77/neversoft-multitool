@@ -162,6 +162,18 @@ public sealed partial class FilesAudioSurface : UserControl, IFilesPreviewSurfac
 
         try
         {
+            if (_preview is { } preview)
+            {
+                await preview.RetryMemberInputsAsync();
+            }
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
+
+        try
+        {
             await _playback.RetireAsync(deleteFolder: true);
         }
         catch (Exception error)

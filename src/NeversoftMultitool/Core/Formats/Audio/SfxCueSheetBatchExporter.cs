@@ -103,6 +103,11 @@ internal static class SfxCueSheetBatchExporter
         for (var index = 0; index < resolved.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (resolved[index].Plan.Mappings.Count == 0)
+            {
+                continue;
+            }
+
             var sheetResult = SfxExtractor.ExtractToWavCore(resolved[index].Plan, sheetStems[index],
                 bankOutputDir, preparedBank, cancellationToken);
             samplesWritten = checked(samplesWritten + sheetResult.SamplesWritten);

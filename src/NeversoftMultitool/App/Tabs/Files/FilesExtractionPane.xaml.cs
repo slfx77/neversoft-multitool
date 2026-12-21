@@ -23,6 +23,7 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
 {
     private readonly FilesExtractionRun _run;
     private readonly FilesExtractionSettings _settings;
+    private readonly FilesVabMemberChecks _vabMembers;
     private FilesAudioRows? _audioRows;
     private FilesBitmapRows? _bitmapRows;
     private FilesGalleryChecks? _checks;
@@ -58,6 +59,11 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
         };
         _settings.Start();
         _run = new FilesExtractionRun(ExtractionProgress, ExtractionStatus, ExtractionResults, UpdateCommands);
+        _vabMembers = new FilesVabMemberChecks(VabSelection, VabBanks, UpdateCommands);
+        ConvertAudio.Checked += OnAudioOptionsChanged;
+        ConvertAudio.Unchecked += OnAudioOptionsChanged;
+        RecursiveArchives.Checked += OnAudioOptionsChanged;
+        RecursiveArchives.Unchecked += OnAudioOptionsChanged;
         OutputFolder.BrowseRequested += OnOutputBrowseRequested;
         ExtractButton.Click += OnExtractClick;
         CancelButton.Click += OnCancelClick;
@@ -120,7 +126,7 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
         }
 
         _hasSource = true;
-        UpdateCommands();
+        FollowChecks();
     }
 
     /// <summary>
@@ -139,7 +145,7 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
         // An Extract pressed for the old source no longer writes on the page, as the Bitmaps view revoked it.
         _sourceEpoch++;
         UpdateCommands();
-        await _run.ResetAsync();
+        await Task.WhenAll(_run.ResetAsync(), _vabMembers.ResetAsync());
     }
 
     /// <summary>Stops following the controls, then cancels and drains a running Extract.</summary>
@@ -160,8 +166,12 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
         OutputFolder.BrowseRequested -= OnOutputBrowseRequested;
         ExtractButton.Click -= OnExtractClick;
         CancelButton.Click -= OnCancelClick;
+        ConvertAudio.Checked -= OnAudioOptionsChanged;
+        ConvertAudio.Unchecked -= OnAudioOptionsChanged;
+        RecursiveArchives.Checked -= OnAudioOptionsChanged;
+        RecursiveArchives.Unchecked -= OnAudioOptionsChanged;
         _settings.Dispose();
-        await _run.DisposeAsync();
+        await Task.WhenAll(_run.DisposeAsync().AsTask(), _vabMembers.DisposeAsync().AsTask());
     }
 
     /// <summary>
@@ -171,7 +181,7 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
     private void UpdateCommands()
     {
         var busy = _run.IsBusy;
-        var ready = !_disposed && _hasSource && !busy && _checks?.CheckedCount > 0;
+        var ready = !_disposed && _hasSource && !busy && _checks?.CheckedCount > 0 && _vabMembers.CanExtract;
         ExtractButton.IsEnabled = ready;
         CancelButton.IsEnabled = !_disposed && busy;
         if (_extractSelected is { } extractSelected)
@@ -183,9 +193,20 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
     /// <summary>Follows the checks: the commands, and the sections shown for the kinds checked.</summary>
     private void FollowChecks()
     {
-        UpdateCommands();
         _settings.Show(_checks?.Current is { } current ? current.Checks.CheckedKinds : FilesExtractionKinds.None);
+        if (_hasSource && ConvertAudio.IsChecked == true && _checks?.Current is { } source && _audioRows is { } rows)
+        {
+            _vabMembers.Show(source.Tree, rows, source.Checks.CaptureFiles(RecursiveArchives.IsChecked == true), true);
+        }
+        else
+        {
+            _vabMembers.Show(_checks?.Current?.Tree, _audioRows, [], false);
+        }
+
+        UpdateCommands();
     }
+
+    private void OnAudioOptionsChanged(object sender, RoutedEventArgs args) => FollowChecks();
 
     /// <summary>Follows a change of the checks, or a source attached or detached.</summary>
     /// <param name="sender">The gallery's checks.</param>
@@ -230,7 +251,7 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
     /// <param name="args">Unused.</param>
     private async void OnExtractClick(object sender, RoutedEventArgs args)
     {
-        if (_disposed || _run.IsBusy || _paneStatus is not { } status || _rows is not { } rows ||
+        if (_disposed || _run.IsBusy || !_vabMembers.CanExtract || _paneStatus is not { } status || _rows is not { } rows ||
             _bitmapRows is not { } bitmapRows || _audioRows is not { } audioRows || _checks?.Current is not { } target)
         {
             return;
@@ -238,6 +259,7 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
 
         var epoch = _sourceEpoch;
         var choices = _settings.Capture();
+        var vabMembers = _vabMembers.Capture();
         var options = _settings.CaptureTextureOptions();
         try
         {
@@ -250,7 +272,10 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
             }
 
             await _run.RunAsync(new FilesExtractionRequest(now.Tree, now.Checks, rows, bitmapRows, audioRows, output,
-                choices, options, status, _refreshTree ?? (static () => { }), () => epoch == _sourceEpoch));
+                choices, options, status, _refreshTree ?? (static () => { }), () => epoch == _sourceEpoch)
+            {
+                VabMembers = vabMembers
+            });
         }
         catch (Exception error)
         {

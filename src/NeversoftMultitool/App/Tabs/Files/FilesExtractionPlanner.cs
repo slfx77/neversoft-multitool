@@ -52,8 +52,9 @@ internal sealed class FilesExtractionPlanner
         // capture covers them even while no tree is bound. An entry an archive lists twice with the same bytes (THPS1's
         // CD.HED) is written once, by every route.
         checks.Sync();
-        var files = await FilesIdenticalFiles.KeepOneAsync(tree, checks.CaptureFiles(choices.ArchiveContents),
-            request.Output, token);
+        var checkedFiles = checks.CaptureFiles(choices.ArchiveContents);
+        var files = await FilesIdenticalFiles.KeepOneAsync(tree, checkedFiles, request.Output, token,
+            choices.ConvertAudio && request.VabMembers.Count > 0 ? SameVabSelection : null);
         var facts = await FilesFileProbe.ReadAllAsync(tree, files, choices, token);
         if (Stopped())
         {
@@ -61,12 +62,26 @@ internal sealed class FilesExtractionPlanner
         }
 
         var split = FilesExtractionRules.Split(files, choices, facts);
+        if (choices.ConvertAudio && request.VabMembers.Keys.FirstOrDefault(file => files.Contains(file) &&
+                !split.Audio.Contains(file)) is { } changedBank)
+        {
+            report("Files.Audio.MemberSelectionChanged", [changedBank.Path]);
+            return null;
+        }
+
         var output = request.Output;
+        bool SameVabSelection(BrowseNode left, BrowseNode right)
+        {
+            var first = request.VabMembers.GetValueOrDefault(left);
+            var second = request.VabMembers.GetValueOrDefault(right);
+            return first is null ? second is null : second is not null && first.SetEquals(second);
+        }
+
         // The Audio and Video views' gates are asked now, before anything is written, so the copies take a file they
         // refuse.
         var audio = split.Audio.Count == 0 ? null
             : await FilesAudioExport.AdmitAsync(request.AudioRows, tree, split.Audio, output, choices.VabSampleRate,
-                _admissionReleases, token);
+                _admissionReleases, token, request.VabMembers);
         if (Stopped())
         {
             return null;

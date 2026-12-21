@@ -25,6 +25,7 @@ internal sealed class FilesAudioExport
     private readonly IReadOnlyList<string> _paths;
     private readonly IReadOnlyList<string> _stems;
     private readonly int _vabSampleRate;
+    private readonly IReadOnlyDictionary<int, IReadOnlySet<VabMemberIdentity>> _vabMembers;
 
     /// <summary>Keeps an admitted plan and names its outputs.</summary>
     /// <param name="tree">The tree the files belong to.</param>
@@ -43,6 +44,9 @@ internal sealed class FilesAudioExport
         _outputDirectory = outputDirectory;
         _midi = midi;
         _vabSampleRate = vabSampleRate;
+        _vabMembers = rows.Select((row, index) => (row.VabMembers, index))
+            .Where(static row => row.VabMembers is not null)
+            .ToDictionary(static row => row.index, static row => row.VabMembers!);
         _stems = AudioOutputStemPlanner.Plan(
             [.. _entries.Select(static entry => new AudioOutputStemInput(entry.FileName, entry.RelativePath))]);
     }
@@ -75,6 +79,7 @@ internal sealed class FilesAudioExport
     /// <param name="vabSampleRate">The captured VAB output rate.</param>
     /// <param name="retained">Keeps a release that failed.</param>
     /// <param name="token">Stops the reads.</param>
+    /// <param name="vabMembers">Explicit frozen member subsets for the checked VAB banks.</param>
     /// <returns>The plan of the admitted files, or null when none is admitted or a file's scope is gone.</returns>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     /// <exception cref="OperationCanceledException">The token was canceled.</exception>
@@ -83,7 +88,7 @@ internal sealed class FilesAudioExport
         Justification = "The leases, behind a retiring cursor's owner, are released through the retained owner.")]
     internal static async Task<FilesAudioExport?> AdmitAsync(FilesAudioRows rows, BrowseTree tree,
         IReadOnlyList<BrowseNode> files, string outputDirectory, int vabSampleRate, RetainedAsyncDisposal retained,
-        CancellationToken token)
+        CancellationToken token, IReadOnlyDictionary<BrowseNode, IReadOnlySet<VabMemberIdentity>>? vabMembers = null)
     {
         ArgumentNullException.ThrowIfNull(rows);
         ArgumentNullException.ThrowIfNull(tree);
@@ -107,7 +112,7 @@ internal sealed class FilesAudioExport
                 return null;
             }
 
-            var kept = await Task.Run(() => Admit(rows, tree, candidates, token), token).ConfigureAwait(false);
+            var kept = await Task.Run(() => Admit(rows, tree, candidates, token, vabMembers), token).ConfigureAwait(false);
             return kept.Count == 0 ? null : new FilesAudioExport(tree, kept, outputDirectory, midi, vabSampleRate);
         }
         catch (Exception error) when (AudioSourceInput.GetRetirement(error) is { } cursor)
@@ -163,7 +168,7 @@ internal sealed class FilesAudioExport
     {
         ArgumentNullException.ThrowIfNull(captureInputFailure);
         return new AudioConverterTabConversionBatch([.. _entries], _outputDirectory, _vabSampleRate, _midi, _stems,
-            captureInputFailure);
+            captureInputFailure) { VabMembers = _vabMembers };
     }
 
     /// <summary>Reads each file once and keeps those the Audio view's scans listed.</summary>
@@ -174,12 +179,14 @@ internal sealed class FilesAudioExport
     /// <returns>The admitted files' rows, in order; a Wii bank's sounds follow one another.</returns>
     /// <exception cref="OperationCanceledException">The token was canceled.</exception>
     /// <remarks>A read cursor that did not close is thrown with its owner.</remarks>
-    private static List<Row> Admit(FilesAudioRows rows, BrowseTree tree, BrowseNode[] files, CancellationToken token)
+    private static List<Row> Admit(FilesAudioRows rows, BrowseTree tree, BrowseNode[] files, CancellationToken token,
+        IReadOnlyDictionary<BrowseNode, IReadOnlySet<VabMemberIdentity>>? vabMembers)
     {
         List<Row> kept = [];
         foreach (var file in files)
         {
             token.ThrowIfCancellationRequested();
+            var selection = vabMembers?.GetValueOrDefault(file);
             FilesAudioRows.Admission? admission;
             try
             {
@@ -188,14 +195,24 @@ internal sealed class FilesAudioExport
             catch (Exception error) when (error is not OperationCanceledException &&
                                           AudioSourceInput.GetRetirement(error) is null)
             {
+                if (selection is not null)
+                {
+                    throw new InvalidDataException($"The selected VAB bank could not be read: {file.Path}", error);
+                }
+
                 // Unreadable bytes: the Audio view's scans left such a file out, so the Extract copies it.
                 Trace.TraceInformation("Not audio the Audio view listed ({0}): {1}", error.Message, file.Path);
                 continue;
             }
 
+            if (selection is not null && (admission?.Entry?.AudioFormat != "VAB" || selection.Count == 0))
+            {
+                throw new InvalidDataException($"The selected VAB members do not match {file.Path}");
+            }
+
             if (admission?.Entry is { } entry)
             {
-                kept.Add(new Row(file, entry, file.Path));
+                kept.Add(new Row(file, entry, file.Path, selection));
             }
             else if (admission?.Sounds is { Count: > 0 } sounds)
             {
@@ -214,5 +231,6 @@ internal sealed class FilesAudioExport
     /// <param name="File">The checked file.</param>
     /// <param name="Entry">The row the conversion converts.</param>
     /// <param name="Path">The file's path, or its bank's path followed by the sound's name.</param>
-    private sealed record Row(BrowseNode File, AudioFileEntry Entry, string Path);
+    private sealed record Row(BrowseNode File, AudioFileEntry Entry, string Path,
+        IReadOnlySet<VabMemberIdentity>? VabMembers = null);
 }

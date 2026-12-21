@@ -268,19 +268,27 @@ public static class VabExtractor
         ReadCapturedSource(source,
             stream => ExtractPreparedToWav(stream, stem, outputDir, sampleRate, cancellationToken), cancellationToken);
 
+    /// <summary>Writes the chosen original waveforms with the whole-bank output names and source-retirement policy.</summary>
+    internal static AudioConvertResult ExtractSelectedSourceToWav(AssetSource source, string stem, string outputDir,
+        int sampleRate, IReadOnlySet<VabMemberIdentity> members, CancellationToken cancellationToken) =>
+        ReadCapturedSource(source,
+            stream => ExtractPreparedToWav(stream, stem, outputDir, sampleRate, cancellationToken, members),
+            cancellationToken);
+
     /// <summary>Uses the existing raw-bank result policy over a borrowed capture without reopening its original source.</summary>
     /// <param name="stream">One complete stable seekable bank, positioned at its header and retained by the caller.</param>
     /// <param name="stem">The unchanged bank output-directory stem.</param>
     /// <param name="outputDir">The caller-owned output root, including completed earlier files.</param>
     /// <param name="sampleRate">A positive override, or zero for the existing tone-table rate.</param>
     /// <param name="cancellationToken">The original operation token, never normalized into an ordinary failure.</param>
+    /// <param name="members">An explicit raw waveform subset, or null for the entire bank.</param>
     /// <returns>The existing metadata, decoder or output result, including ordinary failure text.</returns>
     internal static AudioConvertResult ExtractPreparedToWav(Stream stream, string stem, string outputDir,
-        int sampleRate, CancellationToken cancellationToken)
+        int sampleRate, CancellationToken cancellationToken, IReadOnlySet<VabMemberIdentity>? members = null)
     {
         try
         {
-            return ExtractToWavFromStream(stream, stem, outputDir, sampleRate, cancellationToken);
+            return ExtractToWavFromStream(stream, stem, outputDir, sampleRate, cancellationToken, members);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception error)
@@ -339,7 +347,8 @@ public static class VabExtractor
     /// <exception cref="IOException">Existing metadata reads or WAV writing fail.</exception>
     /// <exception cref="OperationCanceledException">The request is canceled; successful prior outputs remain.</exception>
     internal static AudioConvertResult ExtractToWavFromStream(
-        Stream stream, string stem, string outputDir, int sampleRate, CancellationToken cancellationToken = default)
+        Stream stream, string stem, string outputDir, int sampleRate, CancellationToken cancellationToken = default,
+        IReadOnlySet<VabMemberIdentity>? members = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var reader = new BinaryReader(stream, Encoding.ASCII, true);
@@ -348,6 +357,13 @@ public static class VabExtractor
         if (layout == null)
         {
             return new AudioConvertResult { ErrorMessage = "Invalid VAB header (missing pBAV magic)" };
+        }
+
+        if (members is not null && (members.Count == 0 || members.Any(member => !member.IsRaw ||
+                member.SampleIndex <= 0 || member.SampleIndex >= VagSizeTableEntries ||
+                member.SampleIndex > layout.Header.VagCount || layout.VagSizes[member.SampleIndex] <= 0)))
+        {
+            return new AudioConvertResult { ErrorMessage = "The selected VAB members do not match this bank" };
         }
 
         var preflightOffset = layout.VagDataOffset;
@@ -386,7 +402,8 @@ public static class VabExtractor
                 continue;
             }
 
-            if (v > 0 && v <= layout.Header.VagCount)
+            if (v > 0 && v <= layout.Header.VagCount &&
+                (members is null || members.Contains(new VabMemberIdentity(v))))
             {
                 var frames = CountSelectedWaveform(stream, currentOffset, size, cancellationToken);
                 if (frames > 0)
@@ -399,6 +416,15 @@ public static class VabExtractor
             }
 
             currentOffset += size;
+        }
+
+        if (members is not null && filesWritten != members.Count)
+        {
+            return new AudioConvertResult
+            {
+                SamplesWritten = filesWritten,
+                ErrorMessage = $"{filesWritten} of {members.Count} selected VAB waveforms were written."
+            };
         }
 
         return new AudioConvertResult { Success = true, SamplesWritten = filesWritten };

@@ -15,6 +15,7 @@ internal static class SfxSourceExtractor
     /// <param name="outputDir">The caller-owned destination, including any existing files or scratch directories.</param>
     /// <param name="sampleRate">The raw VAB fallback rate; true cues retain their authored effective rates.</param>
     /// <param name="cancellationToken">Cancels capture, sheet reads, resolution and the existing writer boundaries.</param>
+    /// <param name="members">An explicit VAB waveform or cue subset, or null for the entire bank.</param>
     /// <returns>The existing cue or once-only raw-bank result after the capture retires.</returns>
     /// <exception cref="IOException">Bank capture, metadata access or marked original-input retirement fails.</exception>
     /// <exception cref="OperationCanceledException">The request or an original source operation is canceled.</exception>
@@ -24,10 +25,16 @@ internal static class SfxSourceExtractor
     /// retain their existing OpenRead fallback allocation. No borrowed source or source lease is disposed here.</remarks>
     internal static AudioConvertResult ExtractBankToWav(AssetSource bankSource, string bankFormat,
         IEnumerable<(string FileName, string RelativePath, AssetSource Source)> sheets, string stem,
-        string outputDir, int sampleRate, CancellationToken cancellationToken)
+        string outputDir, int sampleRate, CancellationToken cancellationToken,
+        IReadOnlySet<VabMemberIdentity>? members = null)
     {
         ArgumentNullException.ThrowIfNull(bankSource);
         ArgumentNullException.ThrowIfNull(sheets);
+        if (members is not null && bankFormat != "VAB")
+        {
+            throw new ArgumentException("VAB member selection requires a VAB bank.", nameof(bankFormat));
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
         if (bankSource is ArchiveAssetSource { Entry.Size: > int.MaxValue } archived)
         {
@@ -41,7 +48,7 @@ internal static class SfxSourceExtractor
         try
         {
             result = ExtractCapturedBank(snapshot.Stream, bankFormat, sheets, stem, outputDir, sampleRate,
-                cancellationToken);
+                cancellationToken, members);
             cancellationToken.ThrowIfCancellationRequested();
             return result;
         }
@@ -64,10 +71,12 @@ internal static class SfxSourceExtractor
     /// <param name="outputDir">Caller-owned publication root.</param>
     /// <param name="sampleRate">Only the raw VAB fallback's effective rate.</param>
     /// <param name="cancellationToken">The original request token, including sheet and writer boundaries.</param>
+    /// <param name="members">The captured selection, which must match the resolved bank identities.</param>
     /// <returns>The true-sheet batch result or the original raw-bank result once.</returns>
     private static AudioConvertResult ExtractCapturedBank(Stream bank, string bankFormat,
         IEnumerable<(string FileName, string RelativePath, AssetSource Source)> sheets, string stem,
-        string outputDir, int sampleRate, CancellationToken cancellationToken)
+        string outputDir, int sampleRate, CancellationToken cancellationToken,
+        IReadOnlySet<VabMemberIdentity>? members)
     {
         var parsed = new List<(string FileName, string RelativePath, List<SfxCue> Cues)>();
         foreach (var sheet in sheets)
@@ -114,15 +123,51 @@ internal static class SfxSourceExtractor
             }
         }
         cancellationToken.ThrowIfCancellationRequested();
+        if (members is not null && resolved.Count > 0)
+        {
+            var matched = new HashSet<VabMemberIdentity>();
+            for (var index = 0; index < resolved.Count; index++)
+            {
+                var sheet = resolved[index];
+                var mappings = sheet.Plan.Mappings.Where(mapping =>
+                {
+                    var member = new VabMemberIdentity(mapping.BankSample.ExternalIndex, sheet.RelativePath,
+                        mapping.CueIndex);
+                    if (!members.Contains(member))
+                    {
+                        return false;
+                    }
+
+                    matched.Add(member);
+                    return true;
+                }).ToArray();
+                resolved[index] = (sheet.FileName, sheet.RelativePath, sheet.Plan with { Mappings = mappings });
+            }
+
+            if (members.Count == 0 || !members.SetEquals(matched))
+            {
+                return new AudioConvertResult { ErrorMessage = "The selected VAB cues do not match this bank" };
+            }
+        }
+
         if (SfxCueSheetBatchExporter.TryExtractResolvedToWav(resolved, stem, bank, outputDir,
                 out var cueResult, cancellationToken))
         {
+            if (members is not null && cueResult.SamplesWritten != members.Count)
+            {
+                return new AudioConvertResult
+                {
+                    SamplesWritten = cueResult.SamplesWritten,
+                    ErrorMessage = $"{cueResult.SamplesWritten} of {members.Count} selected VAB cues were written."
+                };
+            }
+
             return cueResult;
         }
 
         bank.Position = 0;
         return bankFormat == "VAB"
-            ? VabExtractor.ExtractPreparedToWav(bank, stem, outputDir, sampleRate, cancellationToken)
+            ? VabExtractor.ExtractPreparedToWav(bank, stem, outputDir, sampleRate, cancellationToken, members)
             : KatExtractor.ExtractPreparedToWav(bank, stem, outputDir, cancellationToken);
     }
 

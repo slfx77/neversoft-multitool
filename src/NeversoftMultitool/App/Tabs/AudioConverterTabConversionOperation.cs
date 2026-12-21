@@ -31,7 +31,8 @@ internal sealed class AudioConverterTabConversionOperation :
                 {
                     return AudioConverterTabOperations.ConvertFile(request.Entry, request.Batch.OutputDir,
                         request.Batch.VabSampleRate, request.Batch.OutputStems[request.Index],
-                        request.Batch.MidiOptions, cancellationToken);
+                        request.Batch.MidiOptions, vabMembers: request.Batch.VabMembers.GetValueOrDefault(request.Index),
+                        cancellationToken: cancellationToken);
                 }
                 catch (Exception error)
                 {

@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Browse;
 using NeversoftMultitool.Core.Formats.Audio;
+using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Playback;
@@ -28,6 +29,7 @@ internal sealed class FilesAudioPreview
     private readonly NativeMediaPreview _player;
     private readonly FilesAudioRows _rows;
     private readonly FilesAudioView _view;
+    private readonly RetainedAsyncDisposal _memberInputs = new();
     private Action<BrowseNode>? _reroute;
     private BrowseNode? _bankNode;
     private int _bankSelection;
@@ -95,6 +97,8 @@ internal sealed class FilesAudioPreview
         ShowLoading();
         try
         {
+            await RetryMemberInputsAsync();
+            token.ThrowIfCancellationRequested();
             await ShowCoreAsync(node, tree, autoplay, token);
         }
         catch (Exception error) when (!_disposed && !token.IsCancellationRequested)
@@ -173,7 +177,9 @@ internal sealed class FilesAudioPreview
         }
 
         IListEntry item = sample is null ? admittedParent : sample;
-        var vabRate = isVab ? _view.VabRate.SampleRate : 0;
+        var canOverrideVabRate = isVab && sample is not { CueSheet: not null, CueIndex: not null };
+        _view.VabRate.IsEnabled = canOverrideVabRate;
+        var vabRate = canOverrideVabRate ? _view.VabRate.SampleRate : 0;
         var midi = MidiRenderOptions.FromSettings();
         var key = sample is null
             ? new AudioPreviewCacheKey(admittedParent, null, vabRate, admittedParent.AudioFormat switch
@@ -234,6 +240,7 @@ internal sealed class FilesAudioPreview
         _view.MidiOptions.Visibility = Visibility.Collapsed;
         ResetBankPicker();
         await _stopping;
+        await RetryMemberInputsAsync();
     }
 
     /// <summary>Stops showing; the surface then retires the session and the inputs.</summary>
@@ -243,6 +250,9 @@ internal sealed class FilesAudioPreview
         _view.BankMember.SelectionChanged -= OnBankMemberChanged;
         ResetBankPicker();
     }
+
+    /// <summary>Retries an original member-list cursor and its input lease before source retirement.</summary>
+    internal Task RetryMemberInputsAsync() => _memberInputs.RetryFailedAsync();
 
     /// <summary>The lease that keeps a node's bytes readable, or null when its source is closing.</summary>
     private static MediaInputLease? AcquireLease(BrowseNode node, BrowseTree tree)
@@ -300,7 +310,7 @@ internal sealed class FilesAudioPreview
     }
 
     /// <summary>Uses the same member enumeration and source lease as opening a bank in Files.</summary>
-    private static async Task<IReadOnlyList<AudioSampleEntry>> ReadBankMembersAsync(BrowseNode node, BrowseTree tree,
+    private async Task<IReadOnlyList<AudioSampleEntry>> ReadBankMembersAsync(BrowseNode node, BrowseTree tree,
         AudioFileEntry bank, CancellationToken token)
     {
         if (bank.CachedChildren is { } cached)
@@ -313,11 +323,21 @@ internal sealed class FilesAudioPreview
             return [];
         }
 
-        await using (lease)
+        IAsyncDisposable release = lease;
+        try
         {
             var members = await Task.Run(() => AudioConverterTabOperations.EnumerateChildren(bank, token), token);
             token.ThrowIfCancellationRequested();
             return bank.CachedChildren ??= members;
+        }
+        catch (Exception error) when (AudioSourceInput.GetRetirement(error) is { } cursor)
+        {
+            release = new MediaInputOwner(cursor, lease);
+            throw;
+        }
+        finally
+        {
+            await _memberInputs.Own(release)!.DisposeAsync();
         }
     }
 
