@@ -4,8 +4,12 @@ using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>Writes consecutive faces of one material, splitting wherever the usable UV layout changes.</summary>
+/// <param name="vertexColorAsCoverage">
+///     The material adds or subtracts: each vertex colour's strength moves into its alpha
+///     (<see cref="RwGeometryWriter.AsBlendCoverage" />).
+/// </param>
 internal sealed class RwBspPrimitiveWriter(ModelMesh mesh, int sourceMaterial, int materialIndex,
-    NativeRenderMetadata? metadata = null)
+    NativeRenderMetadata? metadata = null, bool vertexColorAsCoverage = false)
 {
     private readonly List<ModelVertex> _vertices = [];
     private readonly List<int> _indices = [];
@@ -86,7 +90,9 @@ internal sealed class RwBspPrimitiveWriter(ModelMesh mesh, int sourceMaterial, i
     private int AddVertex(RwBspSection sector, int point, ModelVertex vertex)
     {
         var index = _vertices.Count;
-        _vertices.Add(vertex);
+        _vertices.Add(vertexColorAsCoverage
+            ? vertex with { Color = RwGeometryWriter.AsBlendCoverage(vertex.Color) }
+            : vertex);
         if (_hasSecondary) _secondary.Add(sector.SecondaryUVs![point]);
         return index;
     }

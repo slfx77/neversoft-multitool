@@ -109,6 +109,44 @@ public sealed class Thps3Ps2LevelModelTests(TestPaths paths)
             primitive => hidden.Contains(primitive.MaterialIndex));
     }
 
+    [Fact]
+    public void Parse_PutsTheStrengthOfTheAirportWavesInTheirAlpha()
+    {
+        // The waves add Cs*As (GS ALPHA 0x48): the dark vertex colours fading them out and the 91,90,85 material colour weaken
+        // the glow and never darken the sea. Kept in the colour, an alpha-blended layer painted them as black ripples.
+        var document = Parse(new FileSystemAssetSource(Retail("SKATE3/pre/ApBSP/Levels/Ap/Ap.bsp")));
+        var waves = Enumerable.Range(0, document.Materials.Count)
+            .Where(index => document.Materials[index].Name == "ap_dt_wave01.png").ToArray();
+        var corners = document.Meshes.SelectMany(static mesh => mesh.Primitives)
+            .Where(primitive => waves.Contains(primitive.MaterialIndex)).SelectMany(static primitive => primitive.Vertices)
+            .Select(static vertex => vertex.Color).ToArray();
+
+        Assert.Equal(2, waves.Length);
+        Assert.All(waves, index => Near4(new Vector4(1f, 90f / 91f, 85f / 91f, 91f / 255f), document.Materials[index].BaseColor));
+        Assert.NotEmpty(corners);
+        Assert.All(corners, color => Assert.True(color.W == 0f || Math.Max(color.X, Math.Max(color.Y, color.Z)) == 1f, $"{color}"));
+        Assert.Contains(corners, static color => color.W is > 0f and < 1f);
+    }
+
+    [Fact]
+    public void Parse_GivesAFixedAddingSurfaceItsFixedStrength()
+    {
+        // GS ALPHA 0x68 adds Cs*FIX/128 in place of the source alpha: Canada's wild water is authored at FIX 92.
+        var document = Parse(new FileSystemAssetSource(Retail("SKATE3/pre/CanBSP/Levels/Can/Can.bsp")));
+        var source = Assert.IsType<RenderWareBspNativeSource>(document.NativeSource);
+        var start = source.Sky?.World.Materials.Length ?? 0;
+        var index = Array.FindIndex(source.World.Materials,
+            static material => material.TextureName == "Can_Sil_Wild_Water03_32.png");
+        var original = source.World.Materials[index];
+
+        Assert.Equal((0x68, 92, 112), ((int)original.GsAlpha, (int)original.GsAlphaFix, (int)original.R));
+        Assert.Equal(112f / 255f * 92f / 128f, document.Materials[start + index].BaseColor.W, 5);
+        Assert.Equal(ModelAlphaMode.Blend, document.Materials[start + index].AlphaMode);
+    }
+
+    private static void Near4(Vector4 expected, Vector4 actual) =>
+        Assert.True(Vector4.Distance(expected, actual) < 1e-5f, $"Expected {expected}, got {actual}.");
+
     private static Matrix4x4 Place(ModelDocument document, string name) =>
         Assert.Single(document.Nodes, node => node.Name == name).Transform;
 

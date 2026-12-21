@@ -95,7 +95,7 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
 
             var painted = PaintedGround.Count(document);
             paintedCount += painted;
-            emittedTextureCount += document.Textures.Count - painted;
+            emittedTextureCount += document.Textures.Count - painted - Ps2TintedPictures.Extra(document);
             var documentSkyBoundMaterialCount = 0;
             var documentLevelBoundMaterialCount = 0;
             foreach (var material in document.Materials.Where(static material =>
@@ -225,7 +225,7 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
                 triangleCount += document.TriangleCount;
                 var painted = PaintedGround.Count(document);
                 paintedCount += painted;
-                emittedTextureCount += document.Textures.Count - painted;
+                emittedTextureCount += document.Textures.Count - painted - Ps2TintedPictures.Extra(document);
             }
 
             Assert.Equal(15, networkCount);

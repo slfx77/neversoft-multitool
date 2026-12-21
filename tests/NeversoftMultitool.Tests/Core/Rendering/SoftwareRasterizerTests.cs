@@ -196,6 +196,115 @@ public sealed class SoftwareRasterizerTests
         Assert.Equal(1f, depth[0]);
     }
 
+    [Fact]
+    public void ASheetThatTakesOnePointOfAPictureIsOneColor()
+    {
+        // V 2.0 on every corner is the seam between the picture's last row and its first: any rounding in between speckles.
+        const int size = 64;
+        var pixels = new byte[size * size * 4];
+        var depth = new float[size * size];
+        Array.Fill(depth, float.NegativeInfinity);
+        var triangle = new RenderTriangle
+        {
+            Sx0 = -3.3f,
+            Sy0 = -2.7f,
+            Z0 = 0.013f,
+            Sx1 = 130.1f,
+            Sy1 = 11.9f,
+            Z1 = 0.0071f,
+            Sx2 = 17.3f,
+            Sy2 = 141.7f,
+            Z2 = 0.0032f,
+            V0 = 2f,
+            V1 = 2f,
+            V2 = 2f,
+            IsPerspective = true,
+            IsDoubleSided = true,
+            FlatShade = 1f
+        };
+        var submesh = new RenderSubmesh
+        {
+            Positions = [],
+            Triangles = [],
+            TextureData = [255, 255, 255, 255, 0, 0, 0, 255],
+            TextureWidth = 1,
+            TextureHeight = 2,
+            IsNearestFiltered = true
+        };
+
+        SoftwareRasterizer.RasterizeTriangle(pixels, depth, size, size, triangle, [submesh]);
+
+        var drawn = Enumerable.Range(0, size * size).Where(pixel => pixels[pixel * 4 + 3] != 0).ToArray();
+        Assert.True(drawn.Length > 1000);
+        Assert.All(drawn, pixel => Assert.InRange(pixels[pixel * 4], (byte)254, (byte)255));
+    }
+
+    [Fact]
+    public void AGroundSheetThatPassesUnderTheEyeHasNoHoles()
+    {
+        // The Airport runway's triangle that single precision ruled holes into, from the camera that showed them.
+        const int width = 550;
+        const int height = 310;
+        var pose = new ViewPose(new Vector3(-14000f, 900f, -9000f), 180f, -25f, 65f, width, height);
+        var ground = new RenderTriangle
+        {
+            Sx0 = -17904f,
+            Sy0 = -1238f,
+            Z0 = -1701f,
+            Sx1 = -15822f,
+            Sy1 = -1237f,
+            Z1 = -3394f,
+            Sx2 = -25643f,
+            Sy2 = -1237f,
+            Z2 = -12770f,
+            IsDoubleSided = true,
+            FlatShade = 1f
+        };
+        var pixels = new byte[width * height * 4];
+        var depth = new float[width * height];
+        Array.Fill(depth, float.NegativeInfinity);
+
+        foreach (var part in PerspectiveProjector.Project([ground], pose, width, height, 4.7f))
+        {
+            SoftwareRasterizer.RasterizeTriangle(pixels, depth, width, height, part);
+        }
+
+        var drawn = 0;
+        for (var row = 0; row < height; row++)
+        {
+            var filled = Enumerable.Range(0, width).Where(x => !float.IsNegativeInfinity(depth[row * width + x])).ToArray();
+            drawn += filled.Length;
+            Assert.True(filled.Length == 0 || filled[^1] - filled[0] + 1 == filled.Length, $"Row {row} has holes.");
+        }
+
+        Assert.True(drawn > 5000, $"Only {drawn} pixels were drawn.");
+    }
+
+    [Theory]
+    [InlineData(false, 128)]
+    [InlineData(true, 0)]
+    public void ACameraViewMixesTexelsUnlessTheMaterialAsksNotTo(bool isNearest, byte expected)
+    {
+        var pixels = new byte[4];
+        float[] depth = [float.NegativeInfinity];
+        var triangle = Triangle(0, 0.5f, false);
+        triangle.IsPerspective = true;
+        var submesh = new RenderSubmesh
+        {
+            Positions = [],
+            Triangles = [],
+            IsUnlit = true,
+            TextureData = [255, 255, 255, 255, 0, 0, 0, 255],
+            TextureWidth = 2,
+            TextureHeight = 1,
+            IsNearestFiltered = isNearest
+        };
+
+        SoftwareRasterizer.RasterizeTriangle(pixels, depth, 1, 1, triangle, [submesh]);
+
+        Assert.InRange(pixels[0], Math.Max(0, expected - 1), expected + 1);
+    }
+
     private static RenderTriangle Triangle(int submesh, float u, bool hasVertexColors) => new()
     {
         Sy1 = 2f,

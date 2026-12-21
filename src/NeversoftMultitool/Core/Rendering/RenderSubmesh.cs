@@ -57,6 +57,9 @@ internal sealed class RenderSubmesh
 
     public float AlphaCutoff { get; init; } = 0.5f;
 
+    /// <summary>Whether the material asks for its texels unmixed, as on a console that has no texture filter.</summary>
+    public bool IsNearestFiltered { get; init; }
+
     /// <summary>How the texture goes on to the left and right of its edges.</summary>
     public TextureWrapMode WrapU { get; init; } = TextureWrapMode.REPEAT;
 

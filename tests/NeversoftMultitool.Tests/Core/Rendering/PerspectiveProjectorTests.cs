@@ -166,7 +166,8 @@ public sealed class PerspectiveProjectorTests
             IsUnlit = true,
             TextureData = [10, 0, 0, 255, 110, 0, 0, 255],
             TextureWidth = 2,
-            TextureHeight = 1
+            TextureHeight = 1,
+            IsNearestFiltered = true
         };
 
         var drawn = Assert.Single(PerspectiveProjector.Project([floor], pose, 90, 90, 0.1f));

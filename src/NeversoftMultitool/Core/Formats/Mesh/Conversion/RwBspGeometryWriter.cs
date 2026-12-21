@@ -51,7 +51,9 @@ internal static class RwBspGeometryWriter
             foreach (var bucket in draws)
             {
                 var material = bucket.Material.MaterialIndex;
-                var writer = new RwBspPrimitiveWriter(mesh, material, materialStartIndex + material, primitiveMetadata);
+                var writer = new RwBspPrimitiveWriter(mesh, material, materialStartIndex + material, primitiveMetadata,
+                    (uint)material < (uint)world.Materials.Length &&
+                    RwGeometryWriter.AddsOrSubtracts(world.Materials[material]));
                 foreach (var batch in bucket.Batches) writer.AddBatch(batch, cancellationToken);
                 writer.Flush();
             }
@@ -106,7 +108,8 @@ internal static class RwBspGeometryWriter
                     document, rwMaterial, textureProvider, true, textureNamePrefix);
             }
 
-            var writer = new RwBspPrimitiveWriter(mesh, localMaterialIndex, materialIndex, primitiveMetadata);
+            var writer = new RwBspPrimitiveWriter(mesh, localMaterialIndex, materialIndex, primitiveMetadata,
+                RwGeometryWriter.AddsOrSubtracts(rwMaterial));
             foreach (var (section, tri) in group)
             {
                 cancellationToken.ThrowIfCancellationRequested();

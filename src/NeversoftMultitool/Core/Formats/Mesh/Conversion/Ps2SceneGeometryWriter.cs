@@ -203,10 +203,17 @@ internal static class Ps2SceneGeometryWriter
                     new RenderMaterial { Name = $"{prefix}leaf_{leafIndex:D5}" });
             var masked = layers.Find(leaf);
             leaf = masked?.Surface ?? leaf;
+            var tint = masked is null ? Ps2GeomAdditiveTint.Find(leaf) : null;
+            var leafPictures = masked is { Picture: var picture } ? _ => picture : textureProvider;
+            if (tint is { } leafTint && leafPictures is { } plain)
+            {
+                leafPictures = checksum => plain(checksum) is { } png ? Ps2GeomAdditiveTint.Apply(png, leafTint) : null;
+            }
+
             Ps2MaterialWriter.ApplyPs2GeomMaterial(document, document.Materials[materialIndex], leaf,
-                masked is { Picture: var picture } ? _ => picture : textureProvider, tex0Resolver,
+                leafPictures, tex0Resolver,
                 textureChecksumOverride: masked?.Checksum, alphaModeOverride: masked is null ? null : "BLEND",
-                textureNamePrefix: textureNamePrefix);
+                textureNamePrefix: tint is { } named ? Ps2GeomAdditiveTint.NamePrefix(textureNamePrefix, named) : textureNamePrefix);
 
             var mesh = new ModelMesh { Name = $"{prefix}leaf_{leafIndex:D5}" };
             var alphaMode = Ps2GeomRenderSemantics.ClassifyWorldzoneAlphaMode(leaf);
@@ -220,6 +227,11 @@ internal static class Ps2SceneGeometryWriter
                 null,
                 preserveVertexAlpha,
                 false);
+            if (primitive != null && tint is not null && document.Materials[materialIndex].TextureIndex is not null)
+            {
+                Ps2GeomAdditiveTint.Whiten(primitive);
+            }
+
             if (primitive != null && primitiveMetadata != null)
             {
                 primitive.NativeMetadata.Add(primitiveMetadata);

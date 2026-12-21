@@ -111,7 +111,7 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
 
             var painted = PaintedGround.Count(document);
             paintedCount += painted;
-            emittedTextureCount += document.Textures.Count - painted;
+            emittedTextureCount += document.Textures.Count - painted - Ps2TintedPictures.Extra(document);
             var documentSkyBoundMaterialCount = 0;
             var documentLevelBoundMaterialCount = 0;
             foreach (var material in document.Materials.Where(static material =>
@@ -247,7 +247,7 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
                 triangles += document.TriangleCount;
                 var painted = PaintedGround.Count(document);
                 paintedTextures += painted;
-                textures += document.Textures.Count - painted;
+                textures += document.Textures.Count - painted - Ps2TintedPictures.Extra(document);
                 if (!ownership.IsNetworkVariant
                     && main.Composition.ManifestEntry.LevelName.Equals(
                         "NJ", StringComparison.OrdinalIgnoreCase))
@@ -496,7 +496,7 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
         var extracted = Parse(parser, CopyInto(extractedRoot, sourceComposition.LevelScenePath));
         var painted = PaintedGround.Count(rawOnly);
         Assert.Equal(65, painted);
-        Assert.Equal(847, rawOnly.Textures.Count - painted);
+        Assert.Equal(847, rawOnly.Textures.Count - painted - Ps2TintedPictures.Extra(rawOnly));
         Assert.Equal(5_594, rawOnly.Materials.Count(static material =>
             material.TextureIndex != null));
         var (rawGlb, rawTriangles) = ModelExportService.BuildGlbBytes(rawOnly);

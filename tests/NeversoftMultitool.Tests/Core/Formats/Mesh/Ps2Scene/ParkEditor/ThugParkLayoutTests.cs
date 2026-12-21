@@ -4,6 +4,8 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.ParkEditor;
 using NeversoftMultitool.Core.Formats.Saves;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Ps2Scene.ParkEditor;
 
@@ -79,6 +81,41 @@ public sealed class ThugParkLayoutTests(TestPaths paths)
         int Triangles(string prefix) => model.Document.Meshes
             .Where(mesh => mesh.Name.StartsWith(prefix, StringComparison.Ordinal))
             .Sum(mesh => mesh.Primitives.Sum(primitive => primitive.Indices.Length / 3));
+    }
+
+    /// <summary>
+    ///     A ramp's arrows add a blue chevron picture under a one-colour yellow tint. The tint goes into the picture, so the
+    ///     blue fill, which adds nothing in the game, is black there and the vertices are white.
+    /// </summary>
+    [Fact]
+    public void AnAddingTintIsInItsPicture()
+    {
+        var (kit, _) = Load(Underground2, "DATAP");
+        var model = kit.Compose(kit.Read(kit.Parks.First(entry => entry.Number == 5).Path), "park",
+            TestContext.Current.CancellationToken);
+        var document = model.Document;
+
+        var tinted = Enumerable.Range(0, document.Materials.Count).Where(index =>
+            document.Materials[index].TextureIndex is { } texture &&
+            document.Textures[texture].Name.Contains("tex_A054956C", StringComparison.Ordinal) &&
+            document.Textures[texture].Name.Contains("tint", StringComparison.Ordinal)).ToArray();
+
+        Assert.NotEmpty(tinted);
+        var corners = document.Meshes.SelectMany(static mesh => mesh.Primitives)
+            .Where(primitive => tinted.Contains(primitive.MaterialIndex)).SelectMany(static primitive => primitive.Vertices).ToArray();
+        Assert.NotEmpty(corners);
+        Assert.All(corners, static vertex => Assert.Equal((1f, 1f, 1f), (vertex.Color.X, vertex.Color.Y, vertex.Color.Z)));
+        var pixels = Rgba(document.Textures[document.Materials[tinted[0]].TextureIndex!.Value].PngBytes!);
+        Assert.Contains(pixels, static pixel => pixel is { R: 0, G: 0, B: 0, A: > 0 });
+        Assert.DoesNotContain(pixels, static pixel => pixel is { B: > 0, A: > 0 });
+    }
+
+    private static Rgba32[] Rgba(byte[] png)
+    {
+        using var image = Image.Load<Rgba32>(png);
+        var pixels = new Rgba32[image.Width * image.Height];
+        image.CopyPixelDataTo(pixels);
+        return pixels;
     }
 
     private (ThugParkKit Kit, string Data) Load(string build, string folder)

@@ -367,6 +367,7 @@ internal static class GlbModelLoader
             TextureHeight = textureHeight,
             WrapU = sampler?.WrapS ?? TextureWrapMode.REPEAT,
             WrapV = sampler?.WrapT ?? TextureWrapMode.REPEAT,
+            IsNearestFiltered = sampler?.MagFilter == TextureInterpolationFilter.NEAREST,
             BaseColorR = baseColorR,
             BaseColorG = baseColorG,
             BaseColorB = baseColorB,

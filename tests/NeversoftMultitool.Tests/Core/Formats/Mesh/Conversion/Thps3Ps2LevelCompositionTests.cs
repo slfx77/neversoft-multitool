@@ -278,6 +278,9 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
         using var actual = primitives.SelectMany(p => p.Indices.Select(i => (Primitive: p, Index: i))).GetEnumerator();
         foreach (var bucket in source.LoadedDraws)
         {
+            // What adds or subtracts carries the strength of its color in alpha.
+            var coverage = (uint)bucket.Material.MaterialIndex < (uint)source.World.Materials.Length &&
+                           RwGeometryWriter.AddsOrSubtracts(source.World.Materials[bucket.Material.MaterialIndex]);
             foreach (var batch in bucket.Batches)
             {
                 for (var corner = 0; corner < batch.TriangleCorners.Length; corner++)
@@ -288,7 +291,8 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
                     Assert.Equal(firstMaterial + bucket.Material.MaterialIndex, primitive.MaterialIndex);
                     Assert.Equal(batch.Sector.Vertices[point], primitive.Vertices[index].Position);
                     Assert.Equal(batch.Sector.UVs![point], primitive.Vertices[index].TexCoord);
-                    Assert.Equal(RwGeometryWriter.ToColor(batch.Sector.Colors![point]), primitive.Vertices[index].Color);
+                    var color = RwGeometryWriter.ToColor(batch.Sector.Colors![point]);
+                    Assert.Equal(coverage ? RwGeometryWriter.AsBlendCoverage(color) : color, primitive.Vertices[index].Color);
                     if (primitive.SecondaryTexCoords is { } uv)
                     {
                         Assert.Equal(batch.Sector.SecondaryUVs![point], uv[index]);

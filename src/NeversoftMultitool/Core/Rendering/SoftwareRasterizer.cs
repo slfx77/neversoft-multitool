@@ -1,11 +1,10 @@
 using System.Numerics;
-using SharpGLTF.Schema2;
 
 namespace NeversoftMultitool.Core.Rendering;
 
 /// <summary>
 ///     Scanline triangle rasterizer with per-pixel Z-buffer, normal-based lighting,
-///     vertex colors, one nearest-sampled texture, and alpha testing or blending.
+///     vertex colors, one texture, and alpha testing or blending.
 ///     Ported from Xbox360MemoryCarver's NifScanlineRasterizer.
 /// </summary>
 internal static class SoftwareRasterizer
@@ -38,9 +37,9 @@ internal static class SoftwareRasterizer
         }
 
         // Edge function denominator — sign indicates winding
-        var denom = (tri.Sy1 - tri.Sy2) * (tri.Sx0 - tri.Sx2) +
-                    (tri.Sx2 - tri.Sx1) * (tri.Sy0 - tri.Sy2);
-        if (MathF.Abs(denom) < 0.0001f)
+        var weights = new ScreenWeights(tri);
+        var denom = weights.Denominator;
+        if (Math.Abs(denom) < 0.0001)
         {
             return; // Degenerate
         }
@@ -58,7 +57,7 @@ internal static class SoftwareRasterizer
             return;
         }
 
-        var invDenom = 1f / denom;
+        var invDenom = (float)(1 / denom);
         Vector3 stepX = default, stepY = default;
         if (fourLayer is not null || indirect is not null)
         {
@@ -75,23 +74,23 @@ internal static class SoftwareRasterizer
         {
             for (var px = minPx; px <= maxPx; px++)
             {
-                var cx = px + 0.5f;
-                var cy = py + 0.5f;
-
                 // Barycentric coordinates
-                var w0 = ((tri.Sy1 - tri.Sy2) * (cx - tri.Sx2) +
-                          (tri.Sx2 - tri.Sx1) * (cy - tri.Sy2)) * invDenom;
-                var w1 = ((tri.Sy2 - tri.Sy0) * (cx - tri.Sx2) +
-                          (tri.Sx0 - tri.Sx2) * (cy - tri.Sy2)) * invDenom;
-                var w2 = 1f - w0 - w1;
-
-                if (w0 < 0 || w1 < 0 || w2 < 0)
+                var (screen0, screen1, screen2) = weights.At(px + 0.5, py + 0.5);
+                if (screen0 < 0 || screen1 < 0 || screen2 < 0)
                 {
                     continue;
                 }
 
                 // Depth test
-                var z = tri.Z0 * w0 + tri.Z1 * w1 + tri.Z2 * w2;
+                var depth = tri.Z0 * screen0 + tri.Z1 * screen1 + tri.Z2 * screen2;
+                var z = (float)depth;
+                var (w0, w1, w2) = ((float)screen0, (float)screen1, (float)screen2);
+                if (tri.IsPerspective)
+                {
+                    // The corners' own distances say nothing here: one can lie beside the eye.
+                    layerTolerance = isBlended ? 3e-5f * z : 0f;
+                }
+
                 var idx = py * width + px;
                 // GX ZMODE 0x17 accepts equal depth on the qualified Wii material.
                 if (mirrored.HasValue || isBlended ? z + layerTolerance < depthBuffer[idx] : z <= depthBuffer[idx])
@@ -122,8 +121,8 @@ internal static class SoftwareRasterizer
                 if (tri.IsPerspective)
                 {
                     // Equal steps on the screen are not equal steps on a surface that leads away from the eye.
-                    (w0, w1) = (w0 * tri.Z0 / z, w1 * tri.Z1 / z);
-                    w2 = 1f - w0 - w1;
+                    (w0, w1, w2) = ((float)(screen0 * tri.Z0 / depth), (float)(screen1 * tri.Z1 / depth),
+                        (float)(screen2 * tri.Z2 / depth));
                 }
 
                 // Compute shade
@@ -164,20 +163,16 @@ internal static class SoftwareRasterizer
                 float texR = 255f, texG = 255f, texB = 255f, texA = 255f;
                 if (submesh is { TextureData: { } texture })
                 {
-                    var u = tri.U0 * w0 + tri.U1 * w1 + tri.U2 * w2;
-                    var v = tri.V0 * w0 + tri.V1 * w1 + tri.V2 * w2;
+                    // From the first corner, so three equal corners give exactly their own coordinate. A sheet that takes one
+                    // point on the edge of a picture (THPS3 Airport's sea) otherwise speckled between its two borders.
+                    var u = tri.U0 + (tri.U1 - tri.U0) * w1 + (tri.U2 - tri.U0) * w2;
+                    var v = tri.V0 + (tri.V1 - tri.V0) * w1 + (tri.V2 - tri.V0) * w2;
 
-                    u = Wrap(u, submesh.WrapU);
-                    v = Wrap(v, submesh.WrapV);
-
-                    // Nearest-neighbor sample
-                    var tx = Math.Clamp((int)(u * submesh.TextureWidth), 0, submesh.TextureWidth - 1);
-                    var ty = Math.Clamp((int)(v * submesh.TextureHeight), 0, submesh.TextureHeight - 1);
-                    var tIdx = (ty * submesh.TextureWidth + tx) * 4;
-                    texR = texture[tIdx];
-                    texG = texture[tIdx + 1];
-                    texB = texture[tIdx + 2];
-                    texA = texture[tIdx + 3];
+                    // A view through a camera is seen close up, where single texels would show as squares.
+                    var texel = tri.IsPerspective && !submesh.IsNearestFiltered
+                        ? RenderTextureSampler.Smooth(submesh, texture, u, v)
+                        : RenderTextureSampler.Nearest(submesh, texture, u, v);
+                    (texR, texG, texB, texA) = (texel.X, texel.Y, texel.Z, texel.W);
                 }
 
                 // MASK alpha test. glTF base-color alpha is the product of the
@@ -265,17 +260,6 @@ internal static class SoftwareRasterizer
                 pixels[pIdx + 3] = 255;
             }
         }
-    }
-
-    /// <summary>Takes a texture coordinate into the texture, the way its material says.</summary>
-    private static float Wrap(float coordinate, TextureWrapMode mode)
-    {
-        return mode switch
-        {
-            TextureWrapMode.CLAMP_TO_EDGE => Math.Clamp(coordinate, 0f, 1f),
-            TextureWrapMode.MIRRORED_REPEAT => 1f - MathF.Abs(1f - (coordinate - 2f * MathF.Floor(coordinate / 2f))),
-            _ => coordinate - MathF.Floor(coordinate)
-        };
     }
 
     /// <summary>Lays a color over a pixel whose background may still be empty.</summary>

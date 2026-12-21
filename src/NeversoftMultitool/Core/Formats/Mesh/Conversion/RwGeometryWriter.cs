@@ -143,6 +143,40 @@ internal static class RwGeometryWriter
         return new Vector4(color.R / 255f, color.G / 255f, color.B / 255f, color.A / 255f);
     }
 
+    /// <summary>
+    ///     True when a WORLD material adds to or subtracts from the picture behind it
+    ///     (GS ALPHA 0x48, 0x68, 0x42 or 0x62).
+    /// </summary>
+    internal static bool AddsOrSubtracts(RwMaterial material) => material.IsAdditive || material.IsSubtractive;
+
+    /// <summary>
+    ///     Restates one factor of an additive or subtractive source as an alpha-blend layer.
+    ///     The GS adds or subtracts Cs*As, where Cs is texture x vertex colour x material colour:
+    ///     a dark factor weakens the effect but never darkens what is behind it. Alpha blending
+    ///     mixes with (1 - alpha) instead, so a dark factor kept in the colour paints a dark film
+    ///     (THPS3 Airport's waves came out black). The factor's strength therefore goes into
+    ///     alpha and only its hue stays in the colour.
+    /// </summary>
+    internal static Vector4 AsBlendCoverage(Vector4 color, float strength = 1f)
+    {
+        var peak = MathF.Max(color.X, MathF.Max(color.Y, color.Z));
+        if (!(peak > 0f))
+        {
+            return new Vector4(1f, 1f, 1f, 0f);
+        }
+
+        return new Vector4(color.X / peak, color.Y / peak, color.Z / peak,
+            Math.Clamp(color.W * peak * strength, 0f, 1f));
+    }
+
+    /// <summary>
+    ///     0x68 and 0x62 take FIX/128 as the factor in place of the source alpha
+    ///     (THPS3 authors FIX values from 8 to 255 per material); 0x48 and 0x42 use As.
+    /// </summary>
+    internal static float BlendStrength(RwMaterial material) => material.GsAlpha is 0x68 or 0x62
+        ? material.GsAlphaFix / 128f
+        : 1f;
+
     internal static bool IsRwDevTexture(string name)
     {
         return string.Equals(name, "wire", StringComparison.OrdinalIgnoreCase) ||
@@ -197,7 +231,7 @@ internal static class RwGeometryWriter
             {
                 if (forBsp && material.IsAdditive)
                 {
-                    pngBytes = MeshTextureHelper.ConvertBlendTexture(pngBytes, 255, 255, 255);
+                    pngBytes = MeshTextureHelper.ConvertAdditiveBlendTexture(pngBytes);
                     textureHasAlpha = true;
                 }
                 else if (forBsp && material.IsSubtractive)
@@ -222,6 +256,11 @@ internal static class RwGeometryWriter
                         (textureNamePrefix ?? string.Empty) + material.TextureName,
                         pngBytes);
             }
+        }
+
+        if (forBsp && (material.IsAdditive || material.IsSubtractive))
+        {
+            renderMaterial.BaseColor = AsBlendCoverage(renderMaterial.BaseColor, BlendStrength(material));
         }
 
         // DFF retains the GS fields as metadata, but its complete blend/depth state
