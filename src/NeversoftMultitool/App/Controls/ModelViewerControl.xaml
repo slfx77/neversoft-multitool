@@ -7,7 +7,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:controls="using:CommunityToolkit.WinUI.Controls">
 
-  <Grid>
+  <Grid x:Name="ViewerRoot">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
@@ -21,6 +21,7 @@
          The projection ComboBox gets its initial selection in the constructor
          (a XAML SelectedIndex would fire SelectionChanged mid-InitializeComponent). -->
     <controls:WrapPanel
+      x:Name="CameraToolbar"
       Grid.Row="0"
       Padding="12,8,12,4"
       HorizontalSpacing="8"

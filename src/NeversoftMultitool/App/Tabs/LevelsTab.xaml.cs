@@ -9,11 +9,16 @@ using Slfx77.Multitool.Core.Inspection;
 using Slfx77.Multitool.Core.Maps;
 using Slfx77.Multitool.Core.Lifetime;
 using System.Runtime.ExceptionServices;
+using Slfx77.Multitool.Core.Settings;
+using Slfx77.Multitool.WinUI.Browsing;
+using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Workspaces;
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using NeversoftMultitool.Core.BinaryIO;
@@ -69,6 +74,24 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     /// <summary>Set while the code is driving the pickers, so their handlers stand down.</summary>
     private bool _applyingViewMode;
     private TextBlock? _levelTitle;
+
+    // The Maps page's own parts, as the Control Gallery's Levels page draws them.
+    private readonly LevelListHeader _listHeader = new();
+    private readonly TextBlock _listCount = PanelRow.Note(string.Empty);
+    private readonly Button _selectVisible = new();
+    private readonly Button _clearChecks = new();
+    private readonly TextBlock _levelStatus = new();
+    private readonly Border _sceneCamera = new() { Visibility = Visibility.Collapsed };
+    private FrameworkElement? _webCamera;
+    private long? _webCameraToken;
+    private readonly Button _sceneBack = new() { IsEnabled = false, Visibility = Visibility.Collapsed };
+    private readonly Button _sceneForward = new() { IsEnabled = false, Visibility = Visibility.Collapsed };
+    private readonly StackPanel _sourceFiles = new();
+    private Grid? _worldzoneLightingField;
+    private PanelSection? _worldSettingsSection;
+    private PanelSection? _texturesSection;
+    private PanelSection? _sourceSection;
+    private MeshFileEntry? _statusEntry;
 
     private long _browserGeneration;
     private long _previewGeneration;
@@ -142,10 +165,16 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                 levels.UpdatePreviewActivity();
                 levels.OpenFirstLevelWhenShown();
             });
-        _browser = new MeshBrowserPresentation(LevelsGallery, LevelsSearchToolbar, LevelsCacheActions,
+        _browser = new MeshBrowserPresentation(LevelsGallery, _listHeader, LevelsCacheActions,
             FilesTableHost, "Levels", ReportBrowserFailure);
         _browser.PreviewRequested += Browser_PreviewRequested;
         _browser.ChecksChanged += Browser_ChecksChanged;
+        // The gallery's list: the search and the view tabs over the shared table, its pictures inset like its rows.
+        Grid.SetRow(_listHeader.View, 0);
+        LevelsListPart.Children.Add(_listHeader.View);
+        LevelsGallery.UseExploreTiles(inset: WorkspaceMetrics.Inset);
+        LevelsGallery.RevealUncheckedCheckForSelection = false;
+        LevelsGallery.ViewModeChanged += LevelsGallery_ViewModeChanged;
 
         _operationCoordinator = new MeshConverterTabOperationCoordinator(
             ConversionProgress, ConversionStatusText, ConvertButton, CancelButton, () => ExportStatus);
@@ -159,7 +188,6 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
         // Selected here rather than in XAML so SelectionChanged can't fire
         // mid-InitializeComponent against not-yet-created elements.
-        PanelSelector.SelectedItem = ExportPanelItem;
         _applyingViewMode = true;
         ViewModeSelector.SelectedItem = View3DItem;
         _applyingViewMode = false;
@@ -297,8 +325,53 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     private void UpdateAssetLink(MeshFileEntry? entry)
     {
-        LevelOpenInAssets.Visibility = SourceAsset(entry) is null ? Visibility.Collapsed : Visibility.Visible;
+        // As in the gallery the link stays on the header; it opens only a level that Assets lists.
+        LevelOpenInAssets.IsEnabled = SourceAsset(entry) is not null;
         _levelTitle?.Text = entry is null ? string.Empty : _browser.NameOf(entry) ?? entry.FileName;
+        UpdateLevelStatus(entry);
+    }
+
+    /// <summary>Shows the open level's format and, once its picture is drawn, its triangle count under the stage.</summary>
+    /// <param name="entry">The open level, or null.</param>
+    private void UpdateLevelStatus(MeshFileEntry? entry)
+    {
+        if (!ReferenceEquals(_statusEntry, entry))
+        {
+            if (_statusEntry is not null)
+            {
+                _statusEntry.PropertyChanged -= StatusEntry_PropertyChanged;
+            }
+            _statusEntry = entry;
+            if (entry is not null)
+            {
+                entry.PropertyChanged += StatusEntry_PropertyChanged;
+            }
+        }
+
+        if (entry is { TriangleCount: > 0 })
+        {
+            Localization.Bind(_levelStatus, TextBlock.TextProperty, "Levels.Status", entry.FormatDisplay, entry.TriangleCount);
+        }
+        else
+        {
+            Localization.SetRaw(_levelStatus, TextBlock.TextProperty, entry?.FormatDisplay ?? string.Empty);
+        }
+    }
+
+    private void StatusEntry_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName != nameof(MeshFileEntry.TriangleCount) || _disposed)
+        {
+            return;
+        }
+        if (DispatcherQueue.HasThreadAccess)
+        {
+            UpdateLevelStatus(_statusEntry);
+        }
+        else
+        {
+            DispatcherQueue.TryEnqueue(() => UpdateLevelStatus(_statusEntry));
+        }
     }
 
     /// <summary>Opens the first listed level once the page shows and nothing is open, as every Explore list opens its first entry.</summary>
@@ -379,7 +452,39 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             NativeLevelHost.Visibility = world ? Visibility.Visible : Visibility.Collapsed;
         }
         NativeLevelSettings.Visibility = threeD && world ? Visibility.Visible : Visibility.Collapsed;
+        var meshShown = threeD && NativeMapMeshHost.Visibility == Visibility.Visible;
+        _worldSettingsSection?.Visibility = NativeLevelSettings.Visibility;
+        _texturesSection?.Visibility = meshShown && !world ? Visibility.Visible : Visibility.Collapsed;
+        UpdateCameraCommands();
         UpdatePreviewActivity();
+    }
+
+    /// <summary>
+    ///     Shows the camera commands of the 3D view that draws the level on the stage: the native mesh view's with the
+    ///     gallery's Back and Forward, or the WebView viewer's toolbar; the world viewer keeps its own in Settings.
+    /// </summary>
+    private void UpdateCameraCommands()
+    {
+        var threeD = !ShowingTwoDimensional;
+        var mesh = threeD && NativeMapMeshHost.Visibility == Visibility.Visible;
+        var web = threeD && ModelViewer.Visibility == Visibility.Visible;
+        var native = mesh ? Visibility.Visible : Visibility.Collapsed;
+        _sceneCamera.Visibility = native;
+        _sceneBack.Visibility = native;
+        _sceneForward.Visibility = native;
+        _webCamera?.Visibility = web ? Visibility.Visible : Visibility.Collapsed;
+        UpdateStageCommands();
+    }
+
+    /// <summary>Takes room for the stage's command row only while one of its commands shows.</summary>
+    private void UpdateStageCommands()
+    {
+        if (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(MapStateSelector) is Panel row)
+        {
+            row.Visibility = row.Children.Any(static command => command.Visibility == Visibility.Visible)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
     }
 
 
@@ -481,6 +586,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             _items.Clear();
             _visibilityEntry = null;
             _visibilityOverrides.Clear();
+            UpdateAssetLink(null);
             PopulateVisibilityGroups(null);
             ConfigureTwoDimensionalMode(null);
             UpdateDisplaySettingsVisibility(null);
@@ -512,6 +618,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             _disposeTask = completion.Task;
             _disposed = true;
             UnregisterPropertyChangedCallback(VisibilityProperty, _previewVisibilityToken);
+            if (_webCameraToken is { } webCameraToken)
+            {
+                ModelViewer.UnregisterPropertyChangedCallback(VisibilityProperty, webCameraToken);
+            }
             if (_preview is not null)
             {
                 _preview.PreviewChanged -= OnPreviewChanged;
@@ -587,6 +697,12 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         catch (Exception error) { failures.Add(error); }
         _browser.PreviewRequested -= Browser_PreviewRequested;
         _browser.ChecksChanged -= Browser_ChecksChanged;
+        LevelsGallery.ViewModeChanged -= LevelsGallery_ViewModeChanged;
+        if (_statusEntry is not null)
+        {
+            _statusEntry.PropertyChanged -= StatusEntry_PropertyChanged;
+            _statusEntry = null;
+        }
         if (_scan is not null)
         {
             _scan.Changed -= OnScanSessionChanged;
@@ -603,6 +719,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         catch (Exception error) { _previewDisposalFailure = error; }
         try { await _browser.DisposeAsync(); }
         catch (Exception error) { _browserDisposalFailure = error; }
+        // The browser retires its toolbar; the page still owns the header it built, and a second retirement is a no-op.
+        try { await _listHeader.DisposeAsync(); }
+        catch (Exception error) { failures.Add(error); }
         await DrainBrowserTasksAsync();
         try
         {
@@ -889,6 +1008,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
         FileListCard.Visibility = hasFiles ? Visibility.Visible : Visibility.Collapsed;
         EmptyStatePanel.Visibility = hasFiles ? Visibility.Collapsed : Visibility.Visible;
+        _listHeader.View.Visibility = FileListCard.Visibility;
+        UpdateListCount();
 
         var models = (_scan?.CountIn(MeshScanSlice.Models) ?? 0);
         if (!hasFiles && models > 0)
@@ -911,10 +1032,20 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         ExportGlbCheckbox.IsEnabled = _items.Any(i => !i.IsImageOnlyLevel);
         ExportBlendCheckbox.IsEnabled = ExportGlbCheckbox.IsEnabled;
         UpdateWorldzoneExportSettingsVisibility();
-        UpdateLevelObjectExportSettingsVisibility();
-        UpdateCollisionOverlayExportSettingsVisibility();
+        UpdateLevelObjectExportAvailability();
+        UpdateCollisionOverlayExportAvailability();
         UpdateOutputSizeText();
         UpdateRenderButtons();
+    }
+
+    /// <summary>Counts the listed and checked levels under the list and enables the list's commands.</summary>
+    private void UpdateListCount()
+    {
+        var visible = _items.Count(_browser.MatchesFilter);
+        var checkedLevels = _items.Count(static entry => entry.IsChecked);
+        Localization.Bind(_listCount, TextBlock.TextProperty, "Levels.List.Count", visible, checkedLevels);
+        _selectVisible.IsEnabled = !_disposed && visible > 0;
+        _clearChecks.IsEnabled = !_disposed && _browser.VisibleCheckState != false;
     }
 
     /// <summary>The chosen output format, or null when neither box is ticked.</summary>
@@ -971,46 +1102,77 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             : Visibility.Collapsed;
     }
 
-    private void UpdateLevelObjectExportSettingsVisibility()
-    {
-        if (ExportIncludeLevelObjectsCheckbox == null)
-        {
-            return;
-        }
+    // The include checks stay in Convert as the gallery shows them; they apply once a checked level has the file.
+    private void UpdateLevelObjectExportAvailability() =>
+        ExportIncludeLevelObjectsCheckbox.IsEnabled = _items.Any(static entry =>
+            entry is { IsChecked: true, HasSupportedLevelObjectCompanion: true });
 
-        ExportIncludeLevelObjectsCheckbox.Visibility = _items.Any(static entry =>
-            entry is { IsChecked: true, HasSupportedLevelObjectCompanion: true })
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-    }
-
-    private void UpdateCollisionOverlayExportSettingsVisibility()
-    {
-        if (ExportIncludeCollisionOverlayCheckbox == null)
-        {
-            return;
-        }
-
-        ExportIncludeCollisionOverlayCheckbox.Visibility = _items.Any(static entry =>
-            entry is { IsChecked: true, HasSupportedCollisionOverlayCompanion: true })
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-    }
+    private void UpdateCollisionOverlayExportAvailability() =>
+        ExportIncludeCollisionOverlayCheckbox.IsEnabled = _items.Any(static entry =>
+            entry is { IsChecked: true, HasSupportedCollisionOverlayCompanion: true });
 
     private void UpdateDisplaySettingsVisibility(MeshFileEntry? entry)
     {
         PreferInspectorAtCompactWidth(LevelsHost.ActualWidth, entry);
-        WorldzoneViewportSettingsSection.Visibility = entry?.IsPakWorldzone == true
+        _worldzoneLightingField?.Visibility = entry?.IsPakWorldzone == true
             ? Visibility.Visible
             : Visibility.Collapsed;
-        DisplayIncludeLevelObjectsCheckbox.Visibility =
-            entry?.HasSupportedLevelObjectCompanion == true
-                ? Visibility.Visible
-                : Visibility.Collapsed;
-        DisplayIncludeCollisionOverlayCheckbox.Visibility =
-            entry?.HasSupportedCollisionOverlayCompanion == true
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+        // The Scene checks stay as the gallery shows them; they apply only to a level that has the companion file.
+        DisplayIncludeLevelObjectsCheckbox.IsEnabled = entry?.HasSupportedLevelObjectCompanion == true;
+        DisplayIncludeCollisionOverlayCheckbox.IsEnabled = entry?.HasSupportedCollisionOverlayCompanion == true;
+        UpdateSourceFiles(entry);
+    }
+
+    /// <summary>Names the open level's files in the Source section.</summary>
+    /// <param name="entry">The open level, or null.</param>
+    private void UpdateSourceFiles(MeshFileEntry? entry)
+    {
+        _sourceFiles.Children.Clear();
+        _sourceSection?.Visibility = entry is null ? Visibility.Collapsed : Visibility.Visible;
+        if (entry is null || _localization is not { } localization)
+        {
+            return;
+        }
+
+        var language = localization.Language;
+        AddSourceFile(language.GetString("UI.Level"), entry.FileName);
+        if (PsxCompanionFiles(entry) is { } companions)
+        {
+            AddSourceFile(language.GetString("Levels.Files.Objects"), companions.Objects);
+            if (companions.Triggers is { } triggers)
+            {
+                AddSourceFile(language.GetString("Levels.Files.Triggers"), triggers);
+            }
+        }
+
+        void AddSourceFile(string label, string name) => _sourceFiles.Children.Add(new ExplorePropertyRow(label,
+            new TextBlock { Text = name, Style = (Style)Application.Current.Resources["ExplorePropertyValueStyle"] }));
+    }
+
+    /// <summary>The object bank and trigger file a PlayStation level is read with, when the scan found the bank.</summary>
+    /// <param name="entry">The open level.</param>
+    /// <returns>The bank and the trigger file, which is null when no such file lies beside the level, or null.</returns>
+    private static (string Objects, string? Triggers)? PsxCompanionFiles(MeshFileEntry entry)
+    {
+        if (entry is not { IsPsx: true, HasSupportedLevelObjectCompanion: true })
+        {
+            return null;
+        }
+
+        try
+        {
+            if (!MeshCompanionResolver.TryResolvePsxLevelCompanions(entry.Source, entry.FileName, out var companions))
+            {
+                return null;
+            }
+
+            var triggers = companions.LevelStem + "_t.trg";
+            return (companions.BankCompanionName, entry.Source.CompanionExists(triggers) ? triggers : null);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private void LevelsWorkspace_SizeChanged(object sender, SizeChangedEventArgs args)
@@ -1049,42 +1211,208 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private const double MapMinimum = 300;
     private const double PanelMinimum = 255;
 
-    /// <summary>Composes the shared Maps page from this pane's list, map and option panes.</summary>
+    /// <summary>Composes the shared Maps page as the Control Gallery's Levels page lays it out.</summary>
     /// <param name="localization">The window's display language.</param>
     /// <returns>The page, shown in place of its parts.</returns>
+    /// <remarks>
+    ///     The list with its commands and count, the open level's name with the link to Assets, the stage with the
+    ///     2D and 3D tabs and its commands, the format and triangle count under it, and the Settings and Export pages
+    ///     in the gallery's sections. Section titles are read once, as the list's title is.
+    /// </remarks>
     private MapWorkspace CreateMapWorkspace(LocalizationController localization)
     {
         LevelsHost.Children.Clear();
-        // The open level's name over the stage, and the jump to its file at the right.
-        _levelTitle = WorkspacePane.Title(string.Empty);
-        // Parent reads null once the host lets go of the map part, so the part itself gives the link up.
-        LevelsMapPart.Children.Remove(LevelOpenInAssets);
-        LevelOpenInAssets.Margin = new Thickness(0);
-        LevelOpenInAssets.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetRow(LevelOpenInAssets, 0);
-        Grid.SetColumn(LevelOpenInAssets, 1);
-        var header = new Grid
-        {
-            ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } },
-            Children = { _levelTitle, LevelOpenInAssets }
-        };
-        var settings = (UIElement)DisplayPane.Content;
-        DisplayPane.Content = null;
-        var export = (UIElement)ExportPane.Content;
-        ExportPane.Content = null;
+        _selectVisible.Click += FilesSelectAll_Click;
+        _clearChecks.Click += FilesSelectNone_Click;
+        localization.Bind(_selectVisible, ContentControl.ContentProperty, "Levels.List.SelectVisible");
+        localization.Bind(_clearChecks, ContentControl.ContentProperty, "Levels.List.ClearChecks");
+        AutomationProperties.SetAutomationId(_selectVisible, "Levels.SelectVisible");
+        AutomationProperties.SetAutomationId(_clearChecks, "Levels.ClearChecks");
+        AutomationProperties.SetAutomationId(_listCount, "Levels.Count");
+        _levelStatus.Style = (Style)Application.Current.Resources["ExploreMetadataStyle"];
+        AutomationProperties.SetAutomationId(_levelStatus, "Levels.Status");
         var map = new MapWorkspace(localization, new MapWorkspaceParts
         {
             List = LevelsListPart,
             ListTitle = localization.Language.GetString("UI.Levels"),
-            Map = LevelsMapPart,
-            Commands = header,
-            Pages = new Dictionary<MapPanelPage, UIElement> { [MapPanelPage.Settings] = settings, [MapPanelPage.Export] = export },
+            ListCommands = new ResponsiveCommandPanel { Gap = WorkspaceMetrics.Gap, Children = { _selectVisible, _clearChecks } },
+            ListFooter = _listCount,
+            Commands = CreateHeader(),
+            Map = CreateStage(localization),
+            Status = _levelStatus,
+            Pages = new Dictionary<MapPanelPage, UIElement>
+            {
+                [MapPanelPage.Settings] = CreateSettingsPage(localization),
+                [MapPanelPage.Export] = CreateExportPage(localization)
+            },
             Sizes = new WorkspaceColumnSizes(List: 234, Main: 573, Panel: 255, ListMinimum: ListMinimum,
                 PanelMinimum: PanelMinimum, ListMaximum: 310, PanelMaximum: 310)
         }, "Levels");
         LevelsHost.Children.Add(map);
+        UpdateListCount();
+        UpdatePreviewSurfaces();
         return map;
     }
+
+    /// <summary>Takes one part of the page out of the panel that holds it until the page is composed.</summary>
+    /// <typeparam name="T">The part's type.</typeparam>
+    /// <param name="part">A part declared in LevelsPageParts.</param>
+    /// <returns>The part, without a parent.</returns>
+    private T Take<T>(T part) where T : FrameworkElement
+    {
+        LevelsPageParts.Children.Remove(part);
+        return part;
+    }
+
+    /// <summary>The open level's name over the stage, and the link to its file at the right.</summary>
+    private Grid CreateHeader()
+    {
+        _levelTitle = WorkspacePane.Title(string.Empty);
+        _levelTitle.Margin = new Thickness(0);
+        var link = Take(LevelOpenInAssets);
+        Grid.SetColumn(link, 1);
+        return new Grid
+        {
+            ColumnSpacing = 5,
+            Padding = new Thickness(WorkspaceMetrics.Inset, 0, WorkspaceMetrics.Inset, 0),
+            ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } },
+            Children = { _levelTitle, link }
+        };
+    }
+
+    /// <summary>The picture in the stage's frame under the 2D and 3D tabs, with the view's commands over it.</summary>
+    /// <param name="localization">The window's display language.</param>
+    private MapStage CreateStage(LocalizationController localization)
+    {
+        // The native view's View, Projection, Navigation and Frame commands join the stage's row; its wireframe toggle
+        // and Overlays menu go onto the picture, as Files places them.
+        _sceneCamera.Child = NativeMapMeshHost.DetachCameraControls();
+        NativeMapMeshHost.MoveCommandsOntoPicture();
+        // The WebView viewer, which draws a level the native view declines, gives its camera toolbar to the same row.
+        _webCamera = ModelViewer.DetachCameraToolbar();
+        _webCamera.Visibility = Visibility.Collapsed;
+        _webCameraToken = ModelViewer.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => UpdateCameraCommands());
+        // The gallery's Back and Forward: the view keeps no history of camera moves, so they stay unavailable.
+        localization.Bind(_sceneBack, ContentControl.ContentProperty, "Levels.Scene.Back");
+        localization.Bind(_sceneForward, ContentControl.ContentProperty, "Levels.Scene.Forward");
+        UIElement[] commands =
+        [
+            Take(MapStateSelector), Take(MapCameraButton), Take(MapAnimationPlayButton), Take(MapAnimationTimeButton),
+            _sceneCamera, _webCamera, _sceneBack, _sceneForward
+        ];
+        return new MapStage(LevelsMapPart, commands, Take(ViewModeSelector));
+    }
+
+    /// <summary>Settings: Scene, the world viewer's settings, Textures, Original hardware, Surface animations, Source.</summary>
+    /// <param name="localization">The window's display language.</param>
+    private StackPanel CreateSettingsPage(LocalizationController localization)
+    {
+        var language = localization.Language;
+        _worldzoneLightingField = PanelRow.Field(language.GetString("UI.Lighting"), Take(WorldzoneTimeCombo));
+        _worldzoneLightingField.Visibility = Visibility.Collapsed;
+        var scene = new PanelSection(language.GetString("Levels.Settings.Scene"), Take(DisplayIncludeLevelObjectsCheckbox),
+            Take(DisplayIncludeCollisionOverlayCheckbox), _worldzoneLightingField, Take(VisibilityGroupsList));
+        _worldSettingsSection = PanelSection.Untitled(Take(NativeLevelSettings));
+        // The native mesh view draws textures as the original did and offers no other filtering.
+        _texturesSection = new PanelSection(language.GetString("Levels.Settings.Textures"),
+            FixedCheck(localization, "WorldScene.PointSampling", true, shared: true),
+            FixedCheck(localization, "WorldScene.DistantFiltering", false, shared: true));
+
+        var hardware = Take(OriginalHardwareOptions);
+        // The section's heading names the choices, so the control's own caption stands down and the two stack.
+        if (hardware.Content is CommunityToolkit.WinUI.Controls.WrapPanel options && options.Children.Count > 0 &&
+            options.Children[0] is TextBlock caption)
+        {
+            caption.Visibility = Visibility.Collapsed;
+            options.Orientation = Orientation.Vertical;
+            options.VerticalSpacing = WorkspaceMetrics.Gap;
+        }
+        var originalHardware = new PanelSection(language.GetString("Psx.OriginalHardware.Title"), hardware)
+        {
+            Visibility = hardware.Visibility
+        };
+        hardware.RegisterPropertyChangedCallback(VisibilityProperty,
+            (_, _) => originalHardware.Visibility = hardware.Visibility);
+
+        // A live PlayStation level runs its colour pulses and texture wibbles all the time; its clock is under them.
+        var animations = Take(NativePsxAnimationHost);
+        var surfaceAnimations = new PanelSection(language.GetString("Levels.Settings.SurfaceAnimations"),
+            FixedCheck(localization, "Levels.Settings.ColorPulses", true, shared: false),
+            FixedCheck(localization, "Levels.Settings.TextureWibbles", true, shared: false), animations)
+        {
+            Visibility = animations.Content is null ? Visibility.Collapsed : Visibility.Visible
+        };
+        animations.RegisterPropertyChangedCallback(ContentControl.ContentProperty,
+            (_, _) => surfaceAnimations.Visibility = animations.Content is null ? Visibility.Collapsed : Visibility.Visible);
+
+        // The level's files, then the jumps the gallery offers; no page opens a level record or a trigger file yet.
+        var jumps = new StackPanel { Spacing = 2, Margin = new Thickness(0, 5, 0, 0) };
+        foreach (var key in new[] { "Levels.Files.OpenRecord", "Levels.Files.OpenTriggers" })
+        {
+            var jump = PanelRow.Jump(language.GetString(key), static () => { });
+            jump.IsEnabled = false;
+            jumps.Children.Add(jump);
+        }
+        _sourceSection = new PanelSection(language.GetString("Levels.Settings.Source"),
+            new StackPanel { Children = { _sourceFiles, jumps } })
+        {
+            Visibility = Visibility.Collapsed
+        };
+        return new StackPanel
+        {
+            Children = { scene, _worldSettingsSection, _texturesSection, originalHardware, surfaceAnimations, _sourceSection }
+        };
+    }
+
+    /// <summary>A check the user cannot change, for a setting the view always applies.</summary>
+    /// <param name="localization">The window's display language.</param>
+    /// <param name="key">The caption's key.</param>
+    /// <param name="isOn">Whether the view applies it.</param>
+    /// <param name="shared">Whether the key is in Shared's catalog rather than this tool's.</param>
+    private static CheckBox FixedCheck(LocalizationController localization, string key, bool isOn, bool shared)
+    {
+        var check = new CheckBox { IsChecked = isOn, IsEnabled = false, MinWidth = 0 };
+        if (shared)
+        {
+            Localization.SetContext(check, localization);
+            Localization.BindShared(check, ContentControl.ContentProperty, key);
+        }
+        else
+        {
+            localization.Bind(check, ContentControl.ContentProperty, key);
+        }
+        return check;
+    }
+
+    /// <summary>Export: Convert, then Render.</summary>
+    /// <param name="localization">The window's display language.</param>
+    private StackPanel CreateExportPage(LocalizationController localization)
+    {
+        var language = localization.Language;
+        var worldzone = Take(WorldzoneExportSettingsSection);
+        worldzone.Children.Add(PanelRow.Field(language.GetString("UI.Lighting"), Take(ExportWorldzoneNightToggle)));
+        var scale = Take(WorldzoneScaleText);
+        scale.Width = 144;
+        worldzone.Children.Add(PanelRow.Field(language.GetString("UI.Scale"), scale));
+        var commands = new StackPanel { Orientation = Orientation.Horizontal, Spacing = WorkspaceMetrics.Gap };
+        commands.Children.Add(Take(ConvertButton));
+        commands.Children.Add(Take(CancelButton));
+        var convert = new PanelSection(language.GetString("UI.Convert"), Take(ExportIncludeLevelObjectsCheckbox),
+            Take(ExportIncludeCollisionOverlayCheckbox), worldzone, Take(ExportGlbCheckbox), Take(ExportBlendCheckbox),
+            Take(WorkflowDependenciesHost), commands);
+
+        var settings = Take(RenderSettingsPanel);
+        settings.Children.Add(PanelRow.Field(language.GetString("UI.Projection"), Take(ProjectionCombo)));
+        settings.Children.Add(PanelRow.Field(language.GetString("UI.Direction"), Take(DirectionCombo)));
+        settings.Children.Add(PanelRow.Field(language.GetString("Levels.Render.LongEdge"), Take(RenderSizeBox)));
+        settings.Children.Add(Take(OutputSizeText));
+        var render = new PanelSection(language.GetString("UI.Render"), settings, Take(RenderPngButton));
+        return new StackPanel { Children = { convert, render } };
+    }
+
+    /// <summary>Puts the pictures 4 px under the view tabs and the table's header right under them, as the gallery does.</summary>
+    private void LevelsGallery_ViewModeChanged(object? sender, EventArgs args) =>
+        FilesTableHost.Margin = new Thickness(0, LevelsGallery.ViewMode == BrowserViewMode.List ? 0 : 4, 0, 0);
 
     private WorldzoneTimeOfDay GetSelectedPreviewWorldzoneTimeOfDay()
     {
@@ -1882,10 +2210,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         UpdateOutputSizeText();
     }
 
-    /// <summary>
-    ///     Say what the render will actually be, recomputed on every change, so the
-    ///     settings are not a guess. Degrades to a sentence rather than blanking.
-    /// </summary>
+    /// <summary>Names the chosen direction's camera angles under the render settings, as the gallery's note does.</summary>
     private void UpdateOutputSizeText()
     {
         if (OutputSizeText == null)
@@ -1893,16 +2218,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             return;
         }
 
-        if (_browser?.SelectedEntry is not MeshFileEntry)
-        {
-            Localization.Bind(OutputSizeText, TextBlock.TextProperty, "Levels.Render.SelectLevel");
-            return;
-        }
-
         var view = SelectedDirection;
-        var edge = (int)Math.Clamp(RenderSizeBox.Value, 64, LevelExportProjections.MaxLongEdge);
-        Localization.Bind(OutputSizeText, TextBlock.TextProperty, "Levels.Render.OutputSize",
-            edge, view.Azimuth, view.Elevation);
+        Localization.Bind(OutputSizeText, TextBlock.TextProperty, "Levels.Render.Angles", view.Azimuth, view.Elevation);
     }
 
     private void ExportFormatCheckbox_Changed(object sender, RoutedEventArgs e)
@@ -1940,19 +2257,6 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private void FilesSelectAll_Click(object sender, RoutedEventArgs e) => _browser.CheckVisible(true);
 
     private void FilesSelectNone_Click(object sender, RoutedEventArgs e) => _browser.CheckVisible(false);
-
-    private void PanelSelector_SelectionChanged(
-        SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
-    {
-        if (DisplayPane == null || ExportPane == null)
-        {
-            return;
-        }
-
-        var display = ReferenceEquals(PanelSelector.SelectedItem, DisplayPanelItem);
-        DisplayPane.Visibility = display ? Visibility.Visible : Visibility.Collapsed;
-        ExportPane.Visibility = display ? Visibility.Collapsed : Visibility.Visible;
-    }
 
     // ---- Preview ----
 
@@ -2076,21 +2380,18 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private void PopulateVisibilityGroups(IReadOnlyList<ModelVisibilityGroup>? groups)
     {
         VisibilityGroupsList.ItemsSource = null;
-        var hasGroups = groups is { Count: > 0 };
-        Localization.Bind(DisplayEmptyText, TextBlock.TextProperty, _visibilityEntry is null
-            ? "UI.SelectALevelToSeeItsDisplayOptions"
-            : "Models.VisibilityGroups.Empty");
-        DisplayEmptyText.Visibility = hasGroups ? Visibility.Collapsed : Visibility.Visible;
-        if (!hasGroups)
+        // A level's own groups join the Scene section; a level without groups adds nothing to it.
+        if (groups is not { Count: > 0 })
         {
             return;
         }
 
         var checkboxes = new List<CheckBox>();
-        foreach (var group in groups!)
+        foreach (var group in groups)
         {
             var box = new CheckBox
             {
+                MinWidth = 0,
                 Content = group.Label,
                 IsChecked = _visibilityOverrides.TryGetValue(group.Id, out var on)
                     ? on
@@ -2376,6 +2677,206 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         finally
         {
             imageOperation.Complete();
+        }
+    }
+}
+
+/// <summary>
+///     The search box and the Details and Thumbnails tabs over the level table, as the Maps page of the Control
+///     Gallery draws them.
+/// </summary>
+/// <remarks>
+///     Shared's <see cref="BrowserFilterToolbar" /> draws icon buttons, a size slider and a Filters menu over a table;
+///     the Maps page shows only the search and the two named tabs. The browser's type filter is kept but not shown: the
+///     search also matches a level's format. The chosen view is saved as the toolbar saves it.
+/// </remarks>
+internal sealed class LevelListHeader : IGalleryFilterHeader
+{
+    private readonly TextBox _search = new();
+    private readonly SelectorBarItem _details;
+    private readonly SelectorBarItem _thumbnails;
+    private readonly SelectorBar _views;
+    private ThumbnailGallery? _gallery;
+    private BrowserViewSettings? _settings;
+    private Task _saving = Task.CompletedTask;
+    private int _choices;
+    private bool _syncing;
+    private bool _disposed;
+
+    /// <summary>Creates the search box and the tabs; they show the gallery's view once connected.</summary>
+    internal LevelListHeader()
+    {
+        var resources = Application.Current.Resources;
+        _details = new SelectorBarItem { Style = (Style)resources["ExploreChoiceStyle"] };
+        _thumbnails = new SelectorBarItem { Style = (Style)resources["ExploreChoiceStyle"] };
+        _views = new SelectorBar { Style = (Style)resources["WorkspacePanelTabsStyle"], Padding = new Thickness(0) };
+        _views.Items.Add(_details);
+        _views.Items.Add(_thumbnails);
+        _views.SelectedItem = _details;
+        AutomationProperties.SetAutomationId(_search, "Levels.Search");
+        AutomationProperties.SetAutomationId(_views, "Levels.ViewMode");
+        AutomationProperties.SetAutomationId(_details, "Levels.ViewMode.Details");
+        AutomationProperties.SetAutomationId(_thumbnails, "Levels.ViewMode.Thumbnails");
+        View = new StackPanel { Spacing = 8, Padding = new Thickness(12, 8, 12, 8), Children = { _search, _views } };
+        _search.TextChanged += OnSearchTextChanged;
+        _views.SelectionChanged += OnViewChosen;
+    }
+
+    /// <summary>The search box over the tabs, for the list's first row.</summary>
+    internal FrameworkElement View { get; }
+
+    /// <inheritdoc />
+    public string Query
+    {
+        get => _search.Text;
+        set
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            ArgumentNullException.ThrowIfNull(value);
+            _search.Text = value;
+        }
+    }
+
+    /// <inheritdoc />
+    /// <remarks>Retained for its owner; the Maps page shows no Filters menu.</remarks>
+    public UIElement? Filters { get; set; }
+
+    /// <inheritdoc />
+    public event EventHandler? SearchChanged;
+
+    /// <inheritdoc />
+    public event EventHandler<Exception>? SettingsFailed;
+
+    /// <inheritdoc />
+    public async Task InitializeAsync(ThumbnailGallery gallery, LocalizationController localization,
+        BrowserViewSettings? settings = null)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(gallery);
+        ArgumentNullException.ThrowIfNull(localization);
+        if (_gallery is not null)
+        {
+            throw new InvalidOperationException("The level list header is already connected.");
+        }
+
+        _gallery = gallery;
+        _settings = settings;
+        localization.Bind(_search, TextBox.PlaceholderTextProperty, "Levels.Search");
+        localization.Bind(_search, AutomationProperties.NameProperty, "Levels.Search");
+        Localization.SetContext(_details, localization);
+        Localization.SetContext(_thumbnails, localization);
+        Localization.BindShared(_details, SelectorBarItem.TextProperty, "Browser.View.Details");
+        Localization.BindShared(_thumbnails, SelectorBarItem.TextProperty, "Browser.View.ThumbnailsLabel");
+        gallery.ViewModeChanged += OnGalleryViewModeChanged;
+        ShowMode(gallery.ViewMode);
+        if (settings is null)
+        {
+            return;
+        }
+
+        var choices = _choices;
+        try
+        {
+            var saved = await settings.LoadAsync(gallery.ViewMode);
+            if (!_disposed && choices == _choices)
+            {
+                gallery.ViewMode = saved;
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            if (!_disposed)
+            {
+                SettingsFailed?.Invoke(this, error);
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _search.TextChanged -= OnSearchTextChanged;
+        _views.SelectionChanged -= OnViewChosen;
+        if (_gallery is { } gallery)
+        {
+            gallery.ViewModeChanged -= OnGalleryViewModeChanged;
+        }
+
+        SearchChanged = null;
+        await _saving;
+        SettingsFailed = null;
+    }
+
+    private void OnSearchTextChanged(object sender, TextChangedEventArgs args)
+    {
+        if (!_disposed)
+        {
+            SearchChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Applies a tab the user chose and saves it after earlier choices.</summary>
+    private void OnViewChosen(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (_syncing || _disposed || _gallery is not { } gallery)
+        {
+            return;
+        }
+
+        var mode = ReferenceEquals(_views.SelectedItem, _thumbnails) ? BrowserViewMode.Thumbnails : BrowserViewMode.List;
+        if (gallery.ViewMode == mode)
+        {
+            return;
+        }
+
+        _choices++;
+        gallery.ViewMode = mode;
+        if (_settings is { } settings)
+        {
+            _saving = SaveAfterAsync(_saving, settings, mode);
+        }
+    }
+
+    private async Task SaveAfterAsync(Task earlier, BrowserViewSettings settings, BrowserViewMode mode)
+    {
+        await earlier;
+        try
+        {
+            await settings.SaveAsync(mode);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            if (!_disposed)
+            {
+                SettingsFailed?.Invoke(this, error);
+            }
+        }
+    }
+
+    private void OnGalleryViewModeChanged(object? sender, EventArgs args)
+    {
+        if (_gallery is { } gallery)
+        {
+            ShowMode(gallery.ViewMode);
+        }
+    }
+
+    private void ShowMode(BrowserViewMode mode)
+    {
+        _syncing = true;
+        try
+        {
+            _views.SelectedItem = mode == BrowserViewMode.Thumbnails ? _thumbnails : _details;
+        }
+        finally
+        {
+            _syncing = false;
         }
     }
 }

@@ -10,8 +10,7 @@
   xmlns:tables="using:Slfx77.Multitool.WinUI.Tables"
   xmlns:maps="using:Slfx77.Multitool.WinUI.Maps"
   xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes"
-  xmlns:local="using:NeversoftMultitool"
-  xmlns:layout="using:Slfx77.Multitool.WinUI.Layout">
+  xmlns:local="using:NeversoftMultitool">
 
   <Grid Padding="16"
         VerticalAlignment="Stretch">
@@ -33,130 +32,85 @@
       </StackPanel>
     </Grid>
 
-    <!-- Main content: level list | view surface | tabbed panel -->
-    <!-- The parts of the shared Maps page; the page is composed from them when the pane initializes. -->
+    <!-- The parts of the shared Maps page, laid out as the Control Gallery's Levels page; the page is composed from
+         them when the pane initializes. -->
     <Grid x:Name="LevelsHost" Grid.Row="1" SizeChanged="LevelsWorkspace_SizeChanged">
+      <!-- The list: the search box and the view tabs take row 0, the table or its empty state row 1. -->
       <Grid x:Name="LevelsListPart">
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto" />
           <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <Grid Visibility="{x:Bind FileListCard.Visibility, Mode=OneWay}">
-          <browsing:BrowserFilterToolbar x:Name="LevelsSearchToolbar"
-                                         AutomationProperties.AutomationId="Levels.BrowserToolbar"
-                                         SelectionCommandsVisible="True" SelectAllRequested="FilesSelectAll_Click"
-                                         SelectNoneRequested="FilesSelectNone_Click">
-            <browsing:BrowserFilterToolbar.Actions>
-              <browsing:ThumbnailCacheControl x:Name="LevelsCacheActions" />
-            </browsing:BrowserFilterToolbar.Actions>
-          </browsing:BrowserFilterToolbar>
-        </Grid>
         <Grid x:Name="LeftPanelContent" Grid.Row="1">
 
           <Grid
             x:Name="FileListCard"
             VerticalAlignment="Stretch"
             Visibility="Collapsed">
-            <Grid VerticalAlignment="Stretch" RowSpacing="8">
-              <Grid x:Name="FilesTableHost" local:FileTableBehavior.IsEnabled="True"
-                    tables:FileTableBehavior.Header="{x:Bind LevelsTableHeader, Mode=OneTime}"
-                    tables:FileTableBehavior.ItemsView="{x:Bind LevelsGallery.ItemsView, Mode=OneTime}">
-                <browsing:ThumbnailGallery x:Name="LevelsGallery" AutomationProperties.AutomationId="Levels.Browser">
-                  <browsing:ThumbnailGallery.ListHeader>
-                    <Grid x:Name="LevelsTableHeader" Style="{StaticResource ColumnHeaderGridStyle}">
+            <Grid x:Name="FilesTableHost" local:FileTableBehavior.IsEnabled="True"
+                  tables:FileTableBehavior.Header="{x:Bind LevelsTableHeader, Mode=OneTime}"
+                  tables:FileTableBehavior.ItemsView="{x:Bind LevelsGallery.ItemsView, Mode=OneTime}">
+              <browsing:ThumbnailGallery x:Name="LevelsGallery" AutomationProperties.AutomationId="Levels.Browser">
+                <browsing:ThumbnailGallery.ListHeader>
+                  <!-- The shared table's header: a 28 px check column, the level and its format. -->
+                  <Grid x:Name="LevelsTableHeader" Style="{StaticResource MultitoolColumnHeaderGridStyle}"
+                        Padding="12,0" Background="{ThemeResource ExploreBarBrush}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="28" />
+                      <ColumnDefinition Width="*" MinWidth="80" />
+                      <ColumnDefinition Width="62" />
+                    </Grid.ColumnDefinitions>
+                    <Button Grid.Column="1"
+                            Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}"
+                            Foreground="{ThemeResource ExploreMutedBrush}"
+                            AutomationProperties.AutomationId="Levels.SortRelativePath"
+                            local:FileTableBehavior.SortProperty="LevelLabel"  loc:LiveText.Keys="Content=UI.Level" />
+                    <Button Grid.Column="2"
+                            Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}"
+                            Foreground="{ThemeResource ExploreMutedBrush}"
+                            AutomationProperties.AutomationId="Levels.SortFormat"
+                            local:FileTableBehavior.SortProperty="Format"  loc:LiveText.Keys="Content=UI.Format" />
+                  </Grid>
+                </browsing:ThumbnailGallery.ListHeader>
+                <browsing:ThumbnailGallery.ListItemTemplate>
+                  <DataTemplate x:DataType="local:MeshBrowserTile">
+                    <Grid Style="{StaticResource MultitoolListItemRowGridStyle}"
+                          Padding="12,0"
+                          local:FileTableBehavior.IsRow="True"
+                          ToolTipService.ToolTip="{x:Bind PresentationMetadata, Mode=OneWay}"
+                          AutomationProperties.Name="{x:Bind PresentationMetadata, Mode=OneWay}">
                       <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="32" />
-                        <ColumnDefinition Width="*" MinWidth="200" />
-                        <ColumnDefinition Width="80" />
-                        <ColumnDefinition Width="70" />
-                        <ColumnDefinition Width="80" />
-                        <ColumnDefinition Width="100" />
+                        <ColumnDefinition Width="28" />
+                        <ColumnDefinition Width="*" MinWidth="80" />
+                        <ColumnDefinition Width="62" />
                       </Grid.ColumnDefinitions>
-                      <TextBlock Grid.Column="0" Text="" />
-                      <Button Grid.Column="1"
-                              Margin="8,0,0,0"
-                              Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                              AutomationProperties.AutomationId="Levels.SortRelativePath"
-                              local:FileTableBehavior.SortProperty="LevelLabel"  loc:LiveText.Keys="Content=UI.Level" />
-                      <Button Grid.Column="2"
-                              HorizontalContentAlignment="Center"
-                              Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                              AutomationProperties.AutomationId="Levels.SortFormat"
-                              local:FileTableBehavior.SortProperty="Format"  loc:LiveText.Keys="Content=UI.Format" />
-                      <Button Grid.Column="3"
-                              HorizontalContentAlignment="Center"
-                              Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                              AutomationProperties.AutomationId="Levels.SortMeshCount"
-                              local:FileTableBehavior.SortProperty="MeshCount"  loc:LiveText.Keys="Content=Explore.Meshes" />
-                      <Button Grid.Column="4"
-                              HorizontalContentAlignment="Center"
-                              Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                              AutomationProperties.AutomationId="Levels.SortTriangleCount"
-                              local:FileTableBehavior.SortProperty="TriangleCount"  loc:LiveText.Keys="Content=UI.Triangles" />
-                      <Button Grid.Column="5"
-                              Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                              AutomationProperties.AutomationId="Levels.SortStatus"
-                              local:FileTableBehavior.SortProperty="Status"  loc:LiveText.Keys="Content=UI.Status" />
+                      <CheckBox
+                        Grid.Column="0"
+                        Width="20"
+                        MinWidth="0"
+                        Padding="0"
+                        CornerRadius="4"
+                        VerticalAlignment="Center"
+                        sharedControls:CheckBoxState.Value="{x:Bind ExportCheckState, Mode=OneWay}"
+                        Loaded="FileCheckbox_Loaded" Click="FileCheckbox_Click"
+                        AutomationProperties.AutomationId="Levels.ExportCheck"
+                        AutomationProperties.Name="{x:Bind FileName, Mode=OneWay}" />
+                      <TextBlock
+                        Grid.Column="1"
+                        Margin="0,6,8,6"
+                        Style="{StaticResource MultitoolTableCellTextStyle}"
+                        TextWrapping="Wrap"
+                        Text="{x:Bind LevelLabel, Mode=OneWay}"
+                        ToolTipService.ToolTip="{x:Bind FilePath, Mode=OneWay}" />
+                      <TextBlock
+                        Grid.Column="2"
+                        Margin="0,0,8,0"
+                        Style="{StaticResource MultitoolTableCellTextStyle}"
+                        Text="{x:Bind FormatDisplay, Mode=OneWay}" />
                     </Grid>
-                  </browsing:ThumbnailGallery.ListHeader>
-                  <browsing:ThumbnailGallery.ListItemTemplate>
-                    <DataTemplate x:DataType="local:MeshBrowserTile">
-                      <Grid Style="{StaticResource ListItemRowGridStyle}"
-                            local:FileTableBehavior.IsRow="True"
-                            ToolTipService.ToolTip="{x:Bind PresentationMetadata, Mode=OneWay}"
-                            AutomationProperties.Name="{x:Bind PresentationMetadata, Mode=OneWay}">
-                        <Grid.ColumnDefinitions>
-                          <ColumnDefinition Width="32" />
-                          <ColumnDefinition Width="*" MinWidth="200" />
-                          <ColumnDefinition Width="80" />
-                          <ColumnDefinition Width="70" />
-                          <ColumnDefinition Width="80" />
-                          <ColumnDefinition Width="100" />
-                        </Grid.ColumnDefinitions>
-                        <CheckBox
-                          Grid.Column="0"
-                          VerticalAlignment="Center"
-                          Margin="6,0,0,0"
-                          MinWidth="24"
-                          sharedControls:CheckBoxState.Value="{x:Bind ExportCheckState, Mode=OneWay}"
-                          Loaded="FileCheckbox_Loaded" Click="FileCheckbox_Click"
-                          AutomationProperties.AutomationId="Levels.ExportCheck"
-                          AutomationProperties.Name="{x:Bind FileName, Mode=OneWay}" />
-                        <TextBlock
-                          Grid.Column="1"
-                          VerticalAlignment="Center"
-                          Margin="8,0,0,0"
-                          Text="{x:Bind LevelLabel, Mode=OneWay}"
-                          TextTrimming="CharacterEllipsis"
-                          ToolTipService.ToolTip="{x:Bind FilePath, Mode=OneWay}" />
-                        <TextBlock
-                          Grid.Column="2"
-                          VerticalAlignment="Center"
-                          HorizontalAlignment="Center"
-                          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                          TextTrimming="CharacterEllipsis"
-                          Text="{x:Bind FormatDisplay, Mode=OneWay}" />
-                        <TextBlock
-                          Grid.Column="3"
-                          VerticalAlignment="Center"
-                          HorizontalAlignment="Center"
-                          Text="{x:Bind MeshesDisplay, Mode=OneWay}" />
-                        <TextBlock
-                          Grid.Column="4"
-                          VerticalAlignment="Center"
-                          HorizontalAlignment="Center"
-                          Text="{x:Bind TrianglesDisplay, Mode=OneWay}" />
-                        <TextBlock
-                          Grid.Column="5"
-                          VerticalAlignment="Center"
-                          Foreground="{x:Bind StatusColor, Mode=OneWay}"
-                          TextTrimming="CharacterEllipsis"
-                          Text="{x:Bind StatusDisplay, Mode=OneWay}" />
-                      </Grid>
-                    </DataTemplate>
-                  </browsing:ThumbnailGallery.ListItemTemplate>
-                </browsing:ThumbnailGallery>
-              </Grid>
+                  </DataTemplate>
+                </browsing:ThumbnailGallery.ListItemTemplate>
+              </browsing:ThumbnailGallery>
             </Grid>
           </Grid>
 
@@ -191,284 +145,198 @@
           </Grid>
         </Grid>
       </Grid>
-        <Grid x:Name="LevelsMapPart">
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-          </Grid.RowDefinitions>
-          <HyperlinkButton x:Name="LevelOpenInAssets" Grid.Row="0" Margin="0,0,0,6" Visibility="Collapsed"
-                           Click="LevelOpenInAssets_Click" AutomationProperties.AutomationId="Levels.OpenInAssets"
-                           loc:LiveText.Keys="Content=Levels.OpenInAssets" />
-          <Grid Grid.Row="1" Margin="0,0,0,8">
-            <StackPanel Orientation="Horizontal"
-                        Spacing="8"
-                        VerticalAlignment="Center">
-              <SelectorBar x:Name="ViewModeSelector"
-                           SelectionChanged="ViewModeSelector_SelectionChanged">
-                <SelectorBarItem x:Name="View2DItem" AutomationProperties.AutomationId="View2DItem"
-                                 loc:LiveText.Keys="Text=UI.View2D;AutomationProperties.Name=UI.View2D" />
-                <SelectorBarItem x:Name="View3DItem" AutomationProperties.AutomationId="View3DItem"
-                                 loc:LiveText.Keys="Text=UI.View3D;AutomationProperties.Name=UI.View3D" />
-              </SelectorBar>
-              <ComboBox x:Name="MapStateSelector"
-                        Visibility="Collapsed"
-                        SelectionChanged="MapStateSelector_SelectionChanged"
-                        AutomationProperties.AutomationId="Levels.Map.State"
-                        loc:LiveText.Keys="AutomationProperties.Name=Levels.MapState.Label" />
-              <Button x:Name="MapCameraButton"
-                      Visibility="Collapsed"
-                      AutomationProperties.AutomationId="Levels.Map.Camera"
-                      loc:LiveText.Keys="Content=Levels.Map.Camera;AutomationProperties.Name=Levels.Map.Camera">
-                <Button.Flyout>
-                  <Flyout x:Name="MapCameraFlyout" Placement="Bottom" Opening="MapCameraFlyout_Opening">
-                    <StackPanel Width="260" Spacing="8">
-                      <TextBox x:Name="MapCameraX"
-                               AutomationProperties.AutomationId="Levels.Map.Camera.X"
-                               loc:LiveText.Keys="Header=Levels.Map.Camera.X;AutomationProperties.Name=Levels.Map.Camera.X" />
-                      <TextBox x:Name="MapCameraY"
-                               AutomationProperties.AutomationId="Levels.Map.Camera.Y"
-                               loc:LiveText.Keys="Header=Levels.Map.Camera.Y;AutomationProperties.Name=Levels.Map.Camera.Y" />
-                      <TextBlock x:Name="MapCameraError" TextWrapping="Wrap" Visibility="Collapsed"
-                                 AutomationProperties.LiveSetting="Polite"
-                                 loc:LiveText.Keys="Text=Levels.Map.Camera.Invalid" />
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Click="ApplyMapCamera_Click"
-                                AutomationProperties.AutomationId="Levels.Map.Camera.Apply"
-                                loc:LiveText.Keys="Content=Levels.Map.Camera.Apply;AutomationProperties.Name=Levels.Map.Camera.Apply" />
-                        <Button Click="ResetMapCamera_Click"
-                                AutomationProperties.AutomationId="Levels.Map.Camera.Reset"
-                                loc:LiveText.Keys="Content=Levels.Map.Camera.Reset;AutomationProperties.Name=Levels.Map.Camera.Reset" />
-                      </StackPanel>
-                    </StackPanel>
-                  </Flyout>
-                </Button.Flyout>
-              </Button>
-              <Button x:Name="MapAnimationPlayButton" Visibility="Collapsed" IsEnabled="False"
-                      Click="MapAnimationPlay_Click"
-                      AutomationProperties.AutomationId="Levels.Map.Animation.Play"
-                      loc:LiveText.Keys="Content=Playback.Play;AutomationProperties.Name=Playback.Play" />
-              <Button x:Name="MapAnimationTimeButton" Visibility="Collapsed"
-                      AutomationProperties.AutomationId="Levels.Map.Animation.Time"
-                      loc:LiveText.Keys="Content=Levels.Map.Animation.Time;AutomationProperties.Name=Levels.Map.Animation.Time">
-                <Button.Flyout>
-                  <Flyout x:Name="MapAnimationTimeFlyout" Placement="Bottom" Opening="MapAnimationTime_Opening">
-                    <StackPanel Width="260" Spacing="8">
-                      <TextBox x:Name="MapAnimationMilliseconds"
-                               AutomationProperties.AutomationId="Levels.Map.Animation.Milliseconds"
-                               loc:LiveText.Keys="Header=Levels.Map.Animation.Time;AutomationProperties.Name=Levels.Map.Animation.Time" />
-                      <TextBlock x:Name="MapAnimationTimeError" TextWrapping="Wrap" Visibility="Collapsed"
-                                 AutomationProperties.LiveSetting="Polite"
-                                 loc:LiveText.Keys="Text=Levels.Map.Animation.InvalidTime" />
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Click="ApplyMapAnimationTime_Click"
-                                AutomationProperties.AutomationId="Levels.Map.Animation.Apply"
-                                loc:LiveText.Keys="Content=Levels.Map.Animation.Apply;AutomationProperties.Name=Levels.Map.Animation.Apply" />
-                        <Button Click="ResetMapAnimationTime_Click"
-                                AutomationProperties.AutomationId="Levels.Map.Animation.Reset"
-                                loc:LiveText.Keys="Content=Levels.Map.Animation.Reset;AutomationProperties.Name=Levels.Map.Animation.Reset" />
-                      </StackPanel>
-                    </StackPanel>
-                  </Flyout>
-                </Button.Flyout>
-              </Button>
-            </StackPanel>
 
+      <!-- The picture in the stage's frame: the 3D views and the 2D map. -->
+      <Grid x:Name="LevelsMapPart">
+        <ContentControl x:Name="ThreeDimensionalSurface" IsTabStop="False"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+          <Grid>
+            <local:ModelViewerControl x:Name="ModelViewer" />
+            <native:NativeScenePreview x:Name="NativeMapMeshHost" Visibility="Collapsed"
+                            AutomationProperties.AutomationId="Levels.Native.MeshView" />
+            <ContentControl x:Name="NativeLevelHost" Visibility="Collapsed"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                            AutomationProperties.AutomationId="Levels.Native.View" IsTabStop="False" />
           </Grid>
-
-          <Grid Grid.Row="2">
-            <ContentControl x:Name="ThreeDimensionalSurface" IsTabStop="False"
-                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-              <Grid>
-                <Grid.RowDefinitions>
-                  <RowDefinition Height="*" />
-                  <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <local:ModelViewerControl x:Name="ModelViewer" />
-                <native:NativeScenePreview x:Name="NativeMapMeshHost" Visibility="Collapsed"
-                                AutomationProperties.AutomationId="Levels.Native.MeshView" />
-                <ContentControl x:Name="NativeLevelHost" Visibility="Collapsed"
-                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-                                AutomationProperties.AutomationId="Levels.Native.View" IsTabStop="False" />
-                <local:Ps1OriginalHardwareOptions x:Name="OriginalHardwareOptions" Grid.Row="1" />
-              </Grid>
-            </ContentControl>
-            <maps:MapPreviewControl x:Name="MapViewer" Visibility="Collapsed"
-                                    AutomationProperties.AutomationId="Levels.Map.View"
-                                    loc:LiveText.Keys="AutomationProperties.Name=UI.LevelImageLayer" />
-          </Grid>
-        </Grid>
-      <Grid Visibility="Collapsed">
-        <SelectorBar x:Name="PanelSelector"
-                     AutomationProperties.AutomationId="Levels.Panels"
-                     loc:LiveText.Keys="AutomationProperties.Name=UI.Options"
-                     SelectionChanged="PanelSelector_SelectionChanged">
-          <SelectorBarItem x:Name="DisplayPanelItem" AutomationProperties.AutomationId="DisplayPanelItem"
-                           loc:LiveText.Keys="Text=UI.Display;AutomationProperties.Name=UI.Display" />
-          <SelectorBarItem x:Name="ExportPanelItem" AutomationProperties.AutomationId="ExportPanelItem"
-                           loc:LiveText.Keys="Text=UI.Export;AutomationProperties.Name=UI.Export" />
-        </SelectorBar>
+        </ContentControl>
+        <maps:MapPreviewControl x:Name="MapViewer" Visibility="Collapsed"
+                                AutomationProperties.AutomationId="Levels.Map.View"
+                                loc:LiveText.Keys="AutomationProperties.Name=UI.LevelImageLayer" />
       </Grid>
-        <Grid x:Name="LevelsPanelPart">
 
-          <!-- Display pane -->
-          <ScrollViewer x:Name="DisplayPane"
-                        VerticalScrollBarVisibility="Auto"
-                        Visibility="Collapsed">
-            <StackPanel Spacing="12" Padding="0,0,8,8">
-              <ContentControl x:Name="NativeLevelSettings" Visibility="Collapsed"
-                              HorizontalContentAlignment="Stretch"
-                              AutomationProperties.AutomationId="Levels.Native.Settings" IsTabStop="False" />
-              <CheckBox
-                x:Name="DisplayIncludeLevelObjectsCheckbox"
-                MinWidth="0"
-                IsChecked="True"
+      <!-- The page's other parts. CreateMapWorkspace places each one: the link in the header, the tabs and commands
+           on the stage, the rest in the sections of Settings and Export. -->
+      <StackPanel x:Name="LevelsPageParts" Visibility="Collapsed">
+        <browsing:ThumbnailCacheControl x:Name="LevelsCacheActions" />
+        <HyperlinkButton x:Name="LevelOpenInAssets" IsEnabled="False"
+                         Style="{StaticResource WorkspaceLinkStyle}" VerticalAlignment="Center"
+                         Click="LevelOpenInAssets_Click" AutomationProperties.AutomationId="Levels.OpenInAssets"
+                         loc:LiveText.Keys="Content=Levels.OpenInAssets;AutomationProperties.Name=Levels.OpenInAssets" />
+        <SelectorBar x:Name="ViewModeSelector"
+                     Style="{StaticResource WorkspacePanelTabsStyle}"
+                     Padding="0"
+                     SelectionChanged="ViewModeSelector_SelectionChanged">
+          <SelectorBarItem x:Name="View2DItem" AutomationProperties.AutomationId="View2DItem"
+                           Style="{StaticResource WorkspacePanelTabStyle}"
+                           loc:LiveText.Keys="Text=UI.View2D;AutomationProperties.Name=UI.View2D" />
+          <SelectorBarItem x:Name="View3DItem" AutomationProperties.AutomationId="View3DItem"
+                           Style="{StaticResource WorkspacePanelTabStyle}"
+                           loc:LiveText.Keys="Text=UI.View3D;AutomationProperties.Name=UI.View3D" />
+        </SelectorBar>
+        <ComboBox x:Name="MapStateSelector"
+                  Visibility="Collapsed"
+                  SelectionChanged="MapStateSelector_SelectionChanged"
+                  AutomationProperties.AutomationId="Levels.Map.State"
+                  loc:LiveText.Keys="AutomationProperties.Name=Levels.MapState.Label" />
+        <Button x:Name="MapCameraButton"
                 Visibility="Collapsed"
-                Click="DisplayIncludeLevelObjectsCheckbox_Click"  loc:LiveText.Keys="Content=UI.IncludeLevelObjects;ToolTipService.ToolTip=UI.IncludeAuthoredObjectsFromTheLevelSCompanionObjectFile" />
-              <CheckBox
-                x:Name="DisplayIncludeCollisionOverlayCheckbox"
-                MinWidth="0"
-                IsChecked="False"
+                AutomationProperties.AutomationId="Levels.Map.Camera"
+                loc:LiveText.Keys="Content=Levels.Map.Camera;AutomationProperties.Name=Levels.Map.Camera">
+          <Button.Flyout>
+            <Flyout x:Name="MapCameraFlyout" Placement="Bottom" Opening="MapCameraFlyout_Opening">
+              <StackPanel Width="260" Spacing="8">
+                <TextBox x:Name="MapCameraX"
+                         AutomationProperties.AutomationId="Levels.Map.Camera.X"
+                         loc:LiveText.Keys="Header=Levels.Map.Camera.X;AutomationProperties.Name=Levels.Map.Camera.X" />
+                <TextBox x:Name="MapCameraY"
+                         AutomationProperties.AutomationId="Levels.Map.Camera.Y"
+                         loc:LiveText.Keys="Header=Levels.Map.Camera.Y;AutomationProperties.Name=Levels.Map.Camera.Y" />
+                <TextBlock x:Name="MapCameraError" TextWrapping="Wrap" Visibility="Collapsed"
+                           AutomationProperties.LiveSetting="Polite"
+                           loc:LiveText.Keys="Text=Levels.Map.Camera.Invalid" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Click="ApplyMapCamera_Click"
+                          AutomationProperties.AutomationId="Levels.Map.Camera.Apply"
+                          loc:LiveText.Keys="Content=Levels.Map.Camera.Apply;AutomationProperties.Name=Levels.Map.Camera.Apply" />
+                  <Button Click="ResetMapCamera_Click"
+                          AutomationProperties.AutomationId="Levels.Map.Camera.Reset"
+                          loc:LiveText.Keys="Content=Levels.Map.Camera.Reset;AutomationProperties.Name=Levels.Map.Camera.Reset" />
+                </StackPanel>
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+        <Button x:Name="MapAnimationPlayButton" Visibility="Collapsed" IsEnabled="False"
+                Click="MapAnimationPlay_Click"
+                AutomationProperties.AutomationId="Levels.Map.Animation.Play"
+                loc:LiveText.Keys="Content=Playback.Play;AutomationProperties.Name=Playback.Play" />
+        <Button x:Name="MapAnimationTimeButton" Visibility="Collapsed"
+                AutomationProperties.AutomationId="Levels.Map.Animation.Time"
+                loc:LiveText.Keys="Content=Levels.Map.Animation.Time;AutomationProperties.Name=Levels.Map.Animation.Time">
+          <Button.Flyout>
+            <Flyout x:Name="MapAnimationTimeFlyout" Placement="Bottom" Opening="MapAnimationTime_Opening">
+              <StackPanel Width="260" Spacing="8">
+                <TextBox x:Name="MapAnimationMilliseconds"
+                         AutomationProperties.AutomationId="Levels.Map.Animation.Milliseconds"
+                         loc:LiveText.Keys="Header=Levels.Map.Animation.Time;AutomationProperties.Name=Levels.Map.Animation.Time" />
+                <TextBlock x:Name="MapAnimationTimeError" TextWrapping="Wrap" Visibility="Collapsed"
+                           AutomationProperties.LiveSetting="Polite"
+                           loc:LiveText.Keys="Text=Levels.Map.Animation.InvalidTime" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Click="ApplyMapAnimationTime_Click"
+                          AutomationProperties.AutomationId="Levels.Map.Animation.Apply"
+                          loc:LiveText.Keys="Content=Levels.Map.Animation.Apply;AutomationProperties.Name=Levels.Map.Animation.Apply" />
+                  <Button Click="ResetMapAnimationTime_Click"
+                          AutomationProperties.AutomationId="Levels.Map.Animation.Reset"
+                          loc:LiveText.Keys="Content=Levels.Map.Animation.Reset;AutomationProperties.Name=Levels.Map.Animation.Reset" />
+                </StackPanel>
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+
+        <!-- Settings: Scene -->
+        <CheckBox
+          x:Name="DisplayIncludeLevelObjectsCheckbox"
+          MinWidth="0"
+          IsChecked="True"
+          IsEnabled="False"
+          Click="DisplayIncludeLevelObjectsCheckbox_Click"  loc:LiveText.Keys="Content=UI.IncludeLevelObjects;ToolTipService.ToolTip=UI.IncludeAuthoredObjectsFromTheLevelSCompanionObjectFile" />
+        <CheckBox
+          x:Name="DisplayIncludeCollisionOverlayCheckbox"
+          MinWidth="0"
+          IsChecked="False"
+          IsEnabled="False"
+          Click="DisplayIncludeCollisionOverlayCheckbox_Click"  loc:LiveText.Keys="Content=UI.ShowCollisionOverlay;ToolTipService.ToolTip=UI.OverlayAProvenInlineOrExactOwnerCollisionSurface" />
+        <ComboBox x:Name="WorldzoneTimeCombo"
+                  SelectedIndex="0"
+                  SelectionChanged="WorldzoneTimeCombo_SelectionChanged">
+          <ComboBoxItem Tag="day"  loc:LiveText.Keys="Content=UI.Day" />
+          <ComboBoxItem Tag="night"  loc:LiveText.Keys="Content=UI.Night" />
+        </ComboBox>
+        <ItemsControl x:Name="VisibilityGroupsList" />
+        <!-- Settings: the world viewer's own camera, display and layer settings -->
+        <ContentControl x:Name="NativeLevelSettings" Visibility="Collapsed"
+                        HorizontalContentAlignment="Stretch"
+                        AutomationProperties.AutomationId="Levels.Native.Settings" IsTabStop="False" />
+        <!-- Settings: Original hardware and Surface animations -->
+        <local:Ps1OriginalHardwareOptions x:Name="OriginalHardwareOptions" />
+        <ContentControl x:Name="NativePsxAnimationHost" HorizontalContentAlignment="Stretch"
+                        IsTabStop="False" />
+
+        <!-- Export: Convert -->
+        <CheckBox
+          x:Name="ExportIncludeLevelObjectsCheckbox"
+          MinWidth="0"
+          IsChecked="True"
+          IsEnabled="False"  loc:LiveText.Keys="Content=UI.IncludeLevelObjects;ToolTipService.ToolTip=UI.IncludeAuthoredObjectsFromCompanionObjectFilesInExportedOutput" />
+        <CheckBox
+          x:Name="ExportIncludeCollisionOverlayCheckbox"
+          MinWidth="0"
+          IsChecked="False"
+          IsEnabled="False"  loc:LiveText.Keys="Content=UI.IncludeCollisionOverlay;ToolTipService.ToolTip=UI.IncludeATranslucentProvenInlineOrExactOwnerCollisionSurfaceInConvertedAn" />
+        <StackPanel x:Name="WorldzoneExportSettingsSection"
+                    Spacing="6"
+                    Visibility="Collapsed" />
+        <ToggleSwitch x:Name="ExportWorldzoneNightToggle"
+                      AutomationProperties.AutomationId="ExportWorldzoneNightToggle"
+                      IsOn="False"
+                      loc:LiveText.Keys="OffContent=UI.Day;OnContent=UI.Night;AutomationProperties.Name=UI.Lighting" />
+        <TextBox x:Name="WorldzoneScaleText"
+                 Text="1" />
+        <CheckBox x:Name="ExportGlbCheckbox"
+                  MinWidth="0"
+                  IsChecked="True"
+                  Click="ExportFormatCheckbox_Changed"  loc:LiveText.Keys="Content=UI.GlTFGlb" />
+        <CheckBox x:Name="ExportBlendCheckbox"
+                  MinWidth="0"
+                  Click="ExportFormatCheckbox_Changed"  loc:LiveText.Keys="Content=UI.BlenderBlend" />
+        <ContentPresenter x:Name="WorkflowDependenciesHost"
+                          MinWidth="0"
+                          HorizontalAlignment="Stretch"
+                          HorizontalContentAlignment="Stretch"
+                          AutomationProperties.AutomationId="Levels.Export.Dependencies" />
+        <Button x:Name="ConvertButton"
+                IsEnabled="False"
+                Click="Convert_Click"  loc:LiveText.Keys="Content=Levels.ConvertSelected" />
+        <Button x:Name="CancelButton"
+                IsEnabled="False"
                 Visibility="Collapsed"
-                Click="DisplayIncludeCollisionOverlayCheckbox_Click"  loc:LiveText.Keys="Content=UI.ShowCollisionOverlay;ToolTipService.ToolTip=UI.OverlayAProvenInlineOrExactOwnerCollisionSurface" />
-              <ContentControl x:Name="NativePsxAnimationHost" HorizontalContentAlignment="Stretch"
-                              IsTabStop="False" />
-              <Grid x:Name="WorldzoneViewportSettingsSection"
-                    ColumnSpacing="8"
-                    RowSpacing="8"
-                    Visibility="Collapsed">
-                <Grid.RowDefinitions>
-                  <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="70" />
-                  <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Row="0" Grid.Column="0"
-                           VerticalAlignment="Center"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.Lighting" />
-                <ComboBox x:Name="WorldzoneTimeCombo"
-                          Grid.Row="0" Grid.Column="1"
-                          HorizontalAlignment="Stretch"
-                          SelectedIndex="0"
-                          SelectionChanged="WorldzoneTimeCombo_SelectionChanged">
-                  <ComboBoxItem Tag="day"  loc:LiveText.Keys="Content=UI.Day" />
-                  <ComboBoxItem Tag="night"  loc:LiveText.Keys="Content=UI.Night" />
-                </ComboBox>
-              </Grid>
+                Click="Cancel_Click"  loc:LiveText.Keys="Content=UI.Cancel" />
 
-              <TextBlock
-                         Margin="0,8,0,0"
-                         Style="{StaticResource BodyStrongTextBlockStyle}"  loc:LiveText.Keys="Text=UI.Visibility" />
-              <TextBlock x:Name="DisplayEmptyText"
-                         TextWrapping="Wrap"
-                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.SelectALevelToSeeItsDisplayOptions" />
-              <ItemsControl x:Name="VisibilityGroupsList" />
-            </StackPanel>
-          </ScrollViewer>
-
-          <!-- Export pane -->
-          <ScrollViewer x:Name="ExportPane"
-                        VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="12" Padding="0,0,8,8">
-              <TextBlock
-                         Style="{StaticResource BodyStrongTextBlockStyle}"  loc:LiveText.Keys="Text=UI.Convert" />
-              <CheckBox
-                x:Name="ExportIncludeLevelObjectsCheckbox"
-                MinWidth="0"
-                IsChecked="True"
-                Visibility="Collapsed"  loc:LiveText.Keys="Content=UI.IncludeLevelObjects;ToolTipService.ToolTip=UI.IncludeAuthoredObjectsFromCompanionObjectFilesInExportedOutput" />
-              <CheckBox
-                x:Name="ExportIncludeCollisionOverlayCheckbox"
-                MinWidth="0"
-                IsChecked="False"
-                Visibility="Collapsed"  loc:LiveText.Keys="Content=UI.IncludeCollisionOverlay;ToolTipService.ToolTip=UI.IncludeATranslucentProvenInlineOrExactOwnerCollisionSurfaceInConvertedAn" />
-              <StackPanel x:Name="WorldzoneExportSettingsSection"
-                          Spacing="8"
-                          Visibility="Collapsed">
-                <TextBlock
-                           FontWeight="SemiBold"
-                           Margin="0,4,0,0"  loc:LiveText.Keys="Text=UI.Worldzone" />
-                <Grid ColumnSpacing="8" RowSpacing="8">
-                  <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                  </Grid.RowDefinitions>
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="70" />
-                    <ColumnDefinition Width="*" />
-                  </Grid.ColumnDefinitions>
-                  <TextBlock Grid.Row="0" Grid.Column="0"
-                             VerticalAlignment="Center"
-                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.Lighting" />
-                  <ToggleSwitch x:Name="ExportWorldzoneNightToggle"
-                                Grid.Row="0" Grid.Column="1"
-                                AutomationProperties.AutomationId="ExportWorldzoneNightToggle"
-                                IsOn="False"
-                                loc:LiveText.Keys="OffContent=UI.Day;OnContent=UI.Night;AutomationProperties.Name=UI.Lighting" />
-                  <TextBlock Grid.Row="1" Grid.Column="0"
-                             VerticalAlignment="Center"
-                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.Scale" />
-                  <TextBox x:Name="WorldzoneScaleText"
-                           Grid.Row="1" Grid.Column="1"
-                           Text="1" />
-                </Grid>
-              </StackPanel>
-              <CheckBox x:Name="ExportGlbCheckbox"
-                        IsChecked="True"
-                        Click="ExportFormatCheckbox_Changed"  loc:LiveText.Keys="Content=UI.GlTFGlb" />
-              <Grid>
-                <CheckBox x:Name="ExportBlendCheckbox"
-                          Click="ExportFormatCheckbox_Changed"  loc:LiveText.Keys="Content=UI.BlenderBlend" />
-              </Grid>
-              <ContentPresenter x:Name="WorkflowDependenciesHost"
-                                MinWidth="0"
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Stretch"
-                                AutomationProperties.AutomationId="Levels.Export.Dependencies" />
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button x:Name="ConvertButton"
-                        IsEnabled="False"
-                        Click="Convert_Click"
-                        Style="{StaticResource AccentButtonStyle}"  loc:LiveText.Keys="Content=UI.Convert" />
-                <Button x:Name="CancelButton"
-                        IsEnabled="False"
-                        Click="Cancel_Click"  loc:LiveText.Keys="Content=UI.Cancel" />
-              </StackPanel>
-
-              <StackPanel x:Name="RenderSettingsPanel" Spacing="12">
-                <TextBlock
-                           Margin="0,8,0,0"
-                           Style="{StaticResource BodyStrongTextBlockStyle}"  loc:LiveText.Keys="Text=UI.Render" />
-                <TextBlock
-                  FontSize="11"
-                  TextWrapping="Wrap"
-                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.ALevelHasNoNaturalFrontSoTheShotIsNamedByCompassDirectionStraightDownFla" />
-                <ComboBox x:Name="ProjectionCombo"
-                          HorizontalAlignment="Stretch"
-                          SelectionChanged="ProjectionCombo_SelectionChanged"  loc:LiveText.Keys="Header=UI.Projection;AutomationProperties.Name=UI.Projection" />
-                <ComboBox x:Name="DirectionCombo"
-                          HorizontalAlignment="Stretch"
-                          SelectionChanged="DirectionCombo_SelectionChanged"  loc:LiveText.Keys="Header=UI.Direction;AutomationProperties.Name=UI.Direction" />
-                <NumberBox x:Name="RenderSizeBox"
-                           Minimum="64"
-                           Maximum="4096"
-                           Value="1536"
-                           SmallChange="64"
-                           LargeChange="512"
-                           SpinButtonPlacementMode="Inline"
-                           ValueChanged="RenderSizeBox_ValueChanged"  loc:LiveText.Keys="Header=UI.LongEdgePx" />
-                <TextBlock x:Name="OutputSizeText"
-                           FontSize="11"
-                           TextWrapping="Wrap"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-              </StackPanel>
-              <Button x:Name="RenderPngButton"
-                      IsEnabled="False"
-                      Click="RenderPng_Click"  loc:LiveText.Keys="Content=UI.ExportRenderAsPNG" />
-            </StackPanel>
-          </ScrollViewer>
-        </Grid>
+        <!-- Export: Render -->
+        <StackPanel x:Name="RenderSettingsPanel" Spacing="6" />
+        <ComboBox x:Name="ProjectionCombo"
+                  SelectionChanged="ProjectionCombo_SelectionChanged"  loc:LiveText.Keys="AutomationProperties.Name=UI.Projection" />
+        <ComboBox x:Name="DirectionCombo"
+                  SelectionChanged="DirectionCombo_SelectionChanged"  loc:LiveText.Keys="AutomationProperties.Name=UI.Direction" />
+        <NumberBox x:Name="RenderSizeBox"
+                   Width="144"
+                   Minimum="64"
+                   Maximum="4096"
+                   Value="1536"
+                   SmallChange="64"
+                   LargeChange="512"
+                   SpinButtonPlacementMode="Hidden"
+                   ValueChanged="RenderSizeBox_ValueChanged"
+                   loc:LiveText.Keys="ToolTipService.ToolTip=Levels.Render.InPixels" />
+        <TextBlock x:Name="OutputSizeText"
+                   Style="{StaticResource ExploreMetadataStyle}"
+                   LineHeight="18" />
+        <Button x:Name="RenderPngButton"
+                IsEnabled="False"
+                Click="RenderPng_Click"  loc:LiveText.Keys="Content=UI.ExportRenderAsPNG" />
+      </StackPanel>
     </Grid>
 
     <StackPanel Grid.Row="2" Spacing="4">

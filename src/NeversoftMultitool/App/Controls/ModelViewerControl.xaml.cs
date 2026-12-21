@@ -53,6 +53,24 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         RefreshTransportLabel();
     }
 
+    /// <summary>
+    ///     Moves the camera toolbar (projection, named views, Orbit, Fly and Walk, and the 90° turns) out of the row above
+    ///     the picture, for a host that shows it in its own command row, as the Levels page's stage does.
+    /// </summary>
+    /// <returns>The toolbar, without the padding it has above the picture; repeated calls return the same element.</returns>
+    /// <remarks>
+    ///     The viewer keeps the toolbar's handlers and labels. The host places it once and decides when it shows. A host
+    ///     that does not call this keeps the toolbar above the picture, unchanged.
+    /// </remarks>
+    internal FrameworkElement DetachCameraToolbar()
+    {
+        if (ViewerRoot.Children.Remove(CameraToolbar))
+        {
+            CameraToolbar.Padding = new Thickness(0);
+        }
+        return CameraToolbar;
+    }
+
     /// <summary>The most recently loaded GLB, for render/export reuse.</summary>
     public byte[]? LastGlbBytes { get; private set; }
 
