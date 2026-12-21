@@ -109,11 +109,15 @@ internal sealed class PsxSceneOrdering
     /// <param name="document">The parsed level, or its subset.</param>
     /// <param name="token">Cancels the traversal.</param>
     /// <returns>The reason, or null.</returns>
-    internal static string? SourceReason(ModelDocument document, CancellationToken token = default)
+    internal static string? SourceReason(ModelDocument document, CancellationToken token = default, bool forNgage = false)
     {
         if (document.NativeSource is not PsxNativeSource { OrderingFaces.Table: not null } native)
         {
             return "the build's ordering-table rule was not read";
+        }
+        if (native.IsNgageOrdering != forNgage)
+        {
+            return "the ordering-table inputs belong to a different raster route";
         }
         for (var node = 0; node < document.Nodes.Count; node++)
         {
@@ -139,9 +143,10 @@ internal sealed class PsxSceneOrdering
     /// <param name="reason">Why the level cannot be ordered, or null on success.</param>
     /// <param name="token">Cancels the traversal.</param>
     /// <returns>The ordering, or null with <paramref name="reason" />.</returns>
-    internal static PsxSceneOrdering? TryCreate(ModelDocument document, out string? reason, CancellationToken token = default)
+    internal static PsxSceneOrdering? TryCreate(ModelDocument document, out string? reason,
+        CancellationToken token = default, bool forNgage = false)
     {
-        reason = SourceReason(document, token);
+        reason = SourceReason(document, token, forNgage);
         if (reason is not null)
         {
             return null;

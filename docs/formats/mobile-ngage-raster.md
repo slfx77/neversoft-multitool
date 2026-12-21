@@ -179,11 +179,33 @@ faces with the arithmetic above:
 - 4-bit channels shown as `c4 << 4`, the port's BMP writer's rule (`0x490010`), without dither;
 - an opaque textured quad interpolated along its ring `v1, v0, v2, v3` as one polygon, and an untextured quad as
   the generic path's triangle pair;
-- the fast path's colour key, where the port's palette loader cannot change it (below);
+- the retail fast path's colour key (below);
 - the whole-face NCLIP test for every face.
 
 The pixel stage reads one record per triangle (`NgageLevelFaces`) by primitive id and projects the face's corners
 itself. `NgageRasterArithmetic` is the same arithmetic on the CPU, and the Core tests check it.
+
+### Opaque face ordering
+
+The retail region initializer at `0x45AD38` links the 36-byte object records in ascending disc order, and the region
+attachment at `0x4A5F4C` places the new chain before earlier chains. The draw loop at `0x456254` advances through the
+next-item pointer. The face routine selects the first bias for `0x2000` or `0x6000` and the second for `0x4000`.
+The item bytes `0x18` and `0x1A` replace the corresponding global when nonzero, signed and shifted left by five.
+The renderer restores the globals after drawing the item. Trigger dispatch maps `0xA6` and `0xA9` to those globals.
+
+For a native preview whose trigger identifies the verified N-Gage region, the parser records the corresponding
+two-slot ordering facts using the existing face recorder. Native opaque colour and inspection use the face's
+ordering-table bucket and submission rank as their depth key, with the same strict depth comparison as the PS1
+route. The direct environment ranks follow the source object and face ordinals. Entity submission order is
+estimated from the authored placements, and unknown global or item bias incurs the existing zero-bias diagnostic.
+The viewer extends the ordering table beyond the console's range for distant overview cameras, as the PS1 viewer
+does. If complete ordering inputs cannot be prepared, the existing ordinary-depth route remains available.
+This profile belongs to the N-Gage route and is excluded from the PS1 fallback and ordinary export requests.
+
+The bounded original ARM replays cover all 11,367 raw region objects, 190 distinct original item-bias combinations,
+and 30 signed controls. They establish the direct region sequence and scratch arithmetic. Live region selection,
+entity creation and visibility still need a complete gameplay comparison. Semi-transparent packets need a separate
+ordering and blend implementation.
 
 ### Colour key
 
@@ -232,7 +254,8 @@ route gets that count, the PS1 packet route included. The N-Gage route uses the 
 Edge pixels are resolve averages, so they can fall outside the 12-bit palette. They change only if the host's choice
 changes for both routes.
 
-The interactive Levels and Models viewer keeps its PS1 presentation in this batch, and the Not drawn list says so.
+The interactive Levels and Models viewer, browser tiles and still captures use this native route for admitted
+N-Gage regions. Regions declined for unsupported geometry retain the existing compatibility presentation.
 
 Whether a row is a registered region is read from its trigger script once, the first time a picture of the row is
 prepared. The answer stays in memory for as long as the row's source does.
@@ -243,11 +266,12 @@ The route leaves out, by name in the picture's Not drawn list:
 
 - semi-transparent faces (their 12-bit blends);
 - fog;
-- the ordering table (depth decides);
+- exact runtime entity ordering and blend stacking, and the retail ordering table where source records are missing;
+- original N-Gage sprite projection in the regions that currently decline admission;
 - subdivision and the near clip: a face reaching past the view's near plane is left out whole;
 - double-sided faces' own rule (they are culled like every face);
 - faces using a later palette key or an unreadable CLUT record (above);
 - the far-face fade, the `0x4085C0` corner path, item tints and the white flash, and the mesh LOD chain;
 - running pulses and wibbles, which wait for the timer.
 
-When the route cannot take a level, the PS1 route draws it and says so.
+When the route cannot take a level, the existing compatibility route or the still-frame refusal supplies the outcome.

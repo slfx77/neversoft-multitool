@@ -93,6 +93,103 @@ public sealed class NgageLevelFacesCorpusTests(TestPaths paths)
         Assert.NotEqual(0, drawnRegions);
     }
 
+    [CorpusFact]
+    public void NativeRegionOrderingUsesDiscObjectsAndRetailTwoSlotBias()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var archive = NgageStartupFixture.Open(paths);
+        using var fs = archive.FileSystem;
+        var regions = 0;
+        var ordered = 0;
+        foreach (var source in NgageLevelCatalog.ReadArchive(archive, token))
+        {
+            regions++;
+            var document = new MeshModelParser().Parse(new MeshImportRequest
+            {
+                Source = source,
+                FileName = source.EntryName,
+                OutputStem = Path.GetFileNameWithoutExtension(source.EntryName),
+                SourceKind = ModelSourceKind.Psx,
+                IncludeLevelObjects = false,
+                PrepareNgageOrdering = true,
+                CancellationToken = token
+            });
+            var native = Assert.IsType<PsxNativeSource>(document.NativeSource);
+            Assert.True(native.IsNgageOrdering, source.EntryName);
+            Assert.Equal(new PsxOrderingTable(ThirdSlot: false, ClampsNegativeDepth: true, ItemBiasBytes: true),
+                native.OrderingFaces.Table);
+            var subset = PsxNativeSceneSubset.Create(document, token).Document;
+            Assert.Null(PsxSceneOrdering.TryCreate(subset, out _, token));
+            if (!PsxV6StaticSceneAdapter.TryAdaptV4ForNativePreview(subset, source.EntryName, out var scene,
+                    out _, token, stillFrame: true) ||
+                NgageLevelFaces.TryCreate(subset, scene, out _, token) is null)
+            {
+                continue;
+            }
+
+            var ordering = PsxSceneOrdering.TryCreate(subset, out var reason, token, forNgage: true);
+            Assert.True(ordering is not null, reason);
+            CheckEnvironmentRanks(subset, native, ordering!);
+            ordered++;
+        }
+
+        Assert.Equal(22, regions);
+        Assert.Equal(9, ordered);
+    }
+
+    private static void CheckEnvironmentRanks(ModelDocument document, PsxNativeSource native, PsxSceneOrdering ordering)
+    {
+        var objectBases = new SortedDictionary<int, uint>();
+        for (var node = 0; node < document.Nodes.Count; node++)
+        {
+            if (document.Nodes[node].MeshIndex is not { } mesh)
+            {
+                continue;
+            }
+
+            var range = native.NodeMembership.Find(node);
+            Assert.NotNull(range);
+            Assert.Equal(PsxNodePass.Geometry, range.Pass);
+            Assert.NotNull(range.ObjectIndex);
+            var objectIndex = range.ObjectIndex.Value;
+            var primitives = document.Meshes[mesh].Primitives;
+            for (var primitive = 0; primitive < primitives.Count; primitive++)
+            {
+                var inputs = native.OrderingFaces.Find(primitives[primitive]);
+                Assert.NotNull(inputs);
+                var first = ordering.FirstRecord(node, mesh, primitive);
+                Assert.NotNull(first);
+                for (var triangle = 0; triangle < inputs.TriangleFaces.Length; triangle++)
+                {
+                    var face = inputs.TriangleFaces[triangle];
+                    var offset = (first.Value + triangle) * PsxSceneOrdering.RecordWords;
+                    var record = ordering.Records.AsSpan(offset, PsxSceneOrdering.RecordWords);
+                    var rawRank = checked((uint)inputs.RawFaces[face]);
+                    Assert.True(record[7] >= rawRank);
+                    var objectBase = record[7] - rawRank;
+                    if (objectBases.TryGetValue(objectIndex, out var previous))
+                    {
+                        Assert.Equal(previous, objectBase);
+                    }
+                    else
+                    {
+                        objectBases.Add(objectIndex, objectBase);
+                    }
+
+                    var bias = native.OrderingFaces.Resolve(inputs, face);
+                    Assert.Equal(bias.IsKnown ? bias.Units : 0, unchecked((int)record[3]));
+                }
+            }
+        }
+
+        Assert.NotEmpty(objectBases);
+        var values = objectBases.Values.ToArray();
+        for (var index = 1; index < values.Length; index++)
+        {
+            Assert.True(values[index] > values[index - 1], "Environment object ranks follow ascending disc order.");
+        }
+    }
+
     private static int Flagged(PsxFace[] faces, int flag) => faces.Count(face => (face.Flags & flag) != 0);
 
     private static string Number(int? value) => value?.ToString(CultureInfo.InvariantCulture) ?? "";

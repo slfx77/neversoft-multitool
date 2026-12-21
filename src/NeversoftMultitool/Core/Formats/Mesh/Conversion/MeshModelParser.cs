@@ -690,6 +690,16 @@ public sealed class MeshModelParser : IModelParser
         // from the executable of the disc the file comes from, once for every file this import draws.
         var engineProfile = request.PsxEngineProfile
                             ?? PsxEngineProfileResolver.Resolve(request.Source, request.CancellationToken);
+        var ngageOrderingTrigger = request.PrepareNgageOrdering && psxFile.Version == 4
+            ? NgageStartupScene.TryReadRegisteredTrigger(request.Source, request.CancellationToken)
+            : null;
+        if (ngageOrderingTrigger is not null)
+        {
+            // Retail ARM dispatch 0x409504 and item overrides 0x456150/0x4561D0:
+            // two slots, signed item bytes shifted by five, negative depths clamped to zero.
+            engineProfile = new PsxEngineProfile(null, false,
+                OrderingTable: new PsxOrderingTable(ThirdSlot: false, ClampsNegativeDepth: true, ItemBiasBytes: true));
+        }
         // The Spider-Man front end's menu and viewer tables (which model a menu shows, how the viewer opens and lights
         // a figure) come from the shell.bin beside the file, read once for this import and only for a file they can
         // apply to.
@@ -725,6 +735,7 @@ public sealed class MeshModelParser : IModelParser
                 SpooledAsEnvironment = PsxEnvironmentSpool.IsSpooledAsEnvironment(request.Source, request.FileName,
                     parkTrigger),
                 EngineProfile = engineProfile,
+                IsNgageOrdering = ngageOrderingTrigger is not null,
                 SpiderManShell = spiderManShell,
                 // The writer below leaves these parts out; a still picture then asks for nothing of theirs.
                 UndrawnObjectIndices = PsxGeometryHelpers.UsesCombinedPsxCharacterAssembly(psxFile)
@@ -732,6 +743,10 @@ public sealed class MeshModelParser : IModelParser
                     : new HashSet<int>(),
                 NodeMembership = nodeMembership
             });
+        if (ngageOrderingTrigger is not null)
+        {
+            ((PsxNativeSource)document.NativeSource!).OrderingFaces.ReadLevelGlobals(ngageOrderingTrigger, forNgage: true);
+        }
 
         // v1 DirectMatrix clips render flat-absolute per part with NO
         // hierarchy composition (decomp RenderSuperItem 0x800968D8):
@@ -872,7 +887,10 @@ public sealed class MeshModelParser : IModelParser
             var trg = request.ThpsPsxLevel is null
                 ? PsxLevelObjectPlacementResolver.TryLoadTriggerCompanion(request.Source, companions.LevelStem)
                 : parkTrigger;
-            (document.NativeSource as PsxNativeSource)?.OrderingFaces.ReadLevelGlobals(trg);
+            if (document.NativeSource is PsxNativeSource { IsNgageOrdering: false } native)
+            {
+                native.OrderingFaces.ReadLevelGlobals(trg);
+            }
             var items = PsxItemsBankSubstitution.TryLoadItems(request.Source);
 
             // The engine clears the framebuffer to the TRG's SetSkyColor every

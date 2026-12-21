@@ -239,7 +239,7 @@ internal sealed class NgageLevelFaces
         }
 
         return scene.Meshes.SelectMany(static mesh => mesh.Primitives).Any(PsxSpriteCornerStreams.IsDeclared)
-            ? "The port's sprite-corner expansion was not read."
+            ? "The N-Gage route does not implement sprite-corner projection yet."
             : null;
     }
 
@@ -348,7 +348,6 @@ internal sealed class NgageLevelFaces
         }
 
         lines.Add("Fog: the port's depth cue moves far colours toward a far colour whose source was not read");
-        lines.Add("Ordering: depth decides what covers what; the port paints by its ordering table");
         lines.Add("Subdivision of large faces and the near clip were not read: a face reaching past the view's near plane is left out whole");
         if (counts.DoubleSided != 0)
         {

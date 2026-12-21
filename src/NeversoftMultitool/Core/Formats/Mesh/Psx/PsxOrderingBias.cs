@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: 0BSD
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Trg;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
@@ -93,7 +94,7 @@ internal sealed class PsxOrderingBias
     /// <summary>Reads the two globals from a level's trigger script.</summary>
     /// <param name="trigger">The level's trigger script, or null when it was not read.</param>
     /// <returns>The level's globals, each proven, named as never set, or named as not proven.</returns>
-    internal static PsxOrderingBias Read(TrgFile? trigger)
+    internal static PsxOrderingBias Read(TrgFile? trigger, bool forNgage = false)
     {
         if (trigger is null)
         {
@@ -101,9 +102,20 @@ internal sealed class PsxOrderingBias
         }
 
         var (first, second) = ReadStartGlobals(trigger);
-        var (firstState, firstValue) = Classify(trigger, SetFirst, first, PsxOrderingBiasState.FirstGlobalZeroOrOne);
+        if (forNgage)
+        {
+            // The port can execute either AUTOEXEC or AUTOEXEC2. The preview does not carry the running game mode
+            // or the preceding level. Only use values proved by both boot paths.
+            var (alternateFirst, alternateSecond) = ReadStartGlobals(trigger,
+                PsxTrgBootScript.SelectBootNodes(trigger, twoPlayer: true));
+            first = first == alternateFirst ? first : null;
+            second = second == alternateSecond ? second : null;
+        }
+        var (firstState, firstValue) = Classify(trigger, SetFirst, first,
+            forNgage ? PsxOrderingBiasState.GlobalNotProven : PsxOrderingBiasState.FirstGlobalZeroOrOne);
         var (secondState, secondValue) =
-            Classify(trigger, SetSecond, second, PsxOrderingBiasState.SecondGlobalCarried);
+            Classify(trigger, SetSecond, second,
+                forNgage ? PsxOrderingBiasState.GlobalNotProven : PsxOrderingBiasState.SecondGlobalCarried);
         return new PsxOrderingBias(firstState, firstValue, secondState, secondValue);
     }
 
@@ -174,7 +186,13 @@ internal sealed class PsxOrderingBias
     /// <returns>The two values, or null for one not proven.</returns>
     internal static (short? First, short? Second) ReadStartGlobals(TrgFile trigger)
     {
-        return StartNodeNames(trigger) is { } startNames
+        ArgumentNullException.ThrowIfNull(trigger);
+        return ReadStartGlobals(trigger, PsxTrgBootScript.SelectBootNodes(trigger, twoPlayer: false));
+    }
+
+    private static (short? First, short? Second) ReadStartGlobals(TrgFile trigger, IEnumerable<TrgNode> startups)
+    {
+        return StartNodeNames(trigger, startups) is { } startNames
             ? (ReadGlobal(trigger, startNames, SetFirst), ReadGlobal(trigger, startNames, SetSecond))
             : (null, null);
     }
@@ -189,7 +207,11 @@ internal sealed class PsxOrderingBias
     internal static IReadOnlySet<string>? StartNodeNames(TrgFile trigger)
     {
         ArgumentNullException.ThrowIfNull(trigger);
-        var startups = trigger.Nodes.Where(node => node.TypeId == TrgNodeMetadata.TypeAutoexec).ToArray();
+        return StartNodeNames(trigger, PsxTrgBootScript.SelectBootNodes(trigger, twoPlayer: false));
+    }
+
+    private static IReadOnlySet<string>? StartNodeNames(TrgFile trigger, IEnumerable<TrgNode> startups)
+    {
         var startNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var startup in startups)
         {

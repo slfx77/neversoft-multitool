@@ -9,7 +9,10 @@ internal static class NgageStartupScene
 {
     internal const int MaxResourceBytes = 4 * 1024 * 1024;
 
-    internal static bool IsRegisteredRegion(AssetSource source, CancellationToken token)
+    internal static bool IsRegisteredRegion(AssetSource source, CancellationToken token) =>
+        TryReadRegisteredTrigger(source, token) is not null;
+
+    internal static TrgFile? TryReadRegisteredTrigger(AssetSource source, CancellationToken token)
     {
         var stem = Path.GetFileNameWithoutExtension(source.EntryName);
         var triggerName = LevelStem(stem) + "_t.trg";
@@ -17,19 +20,20 @@ internal static class NgageStartupScene
         {
             using var stream = source.TryOpenCompanion(triggerName, MaxResourceBytes, token);
             if (stream is null || stream.Length is <= 0 or > MaxResourceBytes)
-                return false;
+                return null;
             var bytes = new byte[checked((int)stream.Length)];
             stream.ReadExactly(bytes);
             token.ThrowIfCancellationRequested();
             if (!NgageSceneProfile.IsKnownTriggerRevision(bytes))
-                return false;
+                return null;
             using var reader = new BinaryReader(new MemoryStream(bytes, false));
-            return RegistersRegion(TrgFile.Parse(reader, triggerName), stem);
+            var trigger = TrgFile.Parse(reader, triggerName);
+            return RegistersRegion(trigger, stem) ? trigger : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
         {
             token.ThrowIfCancellationRequested();
-            return false;
+            return null;
         }
     }
 

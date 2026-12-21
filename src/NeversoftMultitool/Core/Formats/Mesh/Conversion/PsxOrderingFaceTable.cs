@@ -53,7 +53,8 @@ internal sealed class PsxOrderingFaceTable
 
     /// <summary>Reads the level's globals from its trigger script; the parser calls this once it has the script.</summary>
     /// <param name="trigger">The level's trigger script, or null when it has none.</param>
-    internal void ReadLevelGlobals(TrgFile? trigger) => LevelBias = PsxOrderingBias.Read(trigger);
+    internal void ReadLevelGlobals(TrgFile? trigger, bool forNgage = false) =>
+        LevelBias = PsxOrderingBias.Read(trigger, forNgage);
 
     /// <summary>A face's bias with the level's global put in where the face takes one.</summary>
     /// <param name="faces">The faces of a primitive.</param>

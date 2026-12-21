@@ -66,6 +66,9 @@ public sealed class MeshImportRequest
     /// </summary>
     internal PsxEngineProfile? PsxEngineProfile { get; init; }
 
+    /// <summary>Records the retail N-Gage ordering inputs for a native region preview, without changing ordinary exports.</summary>
+    internal bool PrepareNgageOrdering { get; init; }
+
     /// <summary>
     ///     Gives a Spider-Man figure the clip it stands in when the game shows
     ///     it (<see cref="PsxSpiderManIdlePose" />), for one still picture.

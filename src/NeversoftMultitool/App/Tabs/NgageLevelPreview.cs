@@ -65,19 +65,37 @@ internal static class NgageLevelPreview
         }
 
         var backdrop = NgageLevelFaces.Backdrop(scene);
+        var ordering = PsxSceneOrdering.TryCreate(drawn, out var orderingReason, token, forNgage: true);
+        var notDrawn = new List<string>(subsetNotDrawn);
+        notDrawn.AddRange(faces.NotDrawn);
+        if (ordering is null)
+        {
+            notDrawn.Add("Ordering: depth decides what covers what because " + orderingReason);
+        }
+        else
+        {
+            notDrawn.AddRange(ordering.Notes);
+            notDrawn.Add("Ordering: opaque faces beyond the retail table's reach use extra overview depth buckets.");
+            if (drawn.NativeSource is PsxNativeSource native &&
+                native.NodeMembership.Ranges.Any(static range => range.Pass != PsxNodePass.Geometry))
+            {
+                notDrawn.Add("Ordering: entity submission order is estimated from authored placements.");
+            }
+        }
         return new MeshPreviewResult(null, document.TriangleCount, groups, null,
             $"{entry.FormatDisplay} | {document.TriangleCount:N0} triangles")
         {
             SharedScene = scene,
             SourceDocument = document,
-            DrawRouteFactory = () => new Rendering.NgageLevelSceneRoute(scene, faces),
+            DrawRouteFactory = () => new Rendering.NgageLevelSceneRoute(scene, faces, ordering),
             IsNgageLevel = true,
+            HasNgageOrdering = ordering is not null,
             // The port's frame buffer holds 4-bit channels, shown as c4 << 4; the route writes those bytes.
             ColorDomain = NativeSceneColorDomain.DisplaySrgbOpaque,
             // One picture stands on the level's clear, as the port's frame does, or gets a transparent background.
             MatteStillPictures = backdrop is null,
             Backdrop = backdrop,
-            NotDrawn = [.. subsetNotDrawn, .. faces.NotDrawn]
+            NotDrawn = notDrawn
         };
     }
 }

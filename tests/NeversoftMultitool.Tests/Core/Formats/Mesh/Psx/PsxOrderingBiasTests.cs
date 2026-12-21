@@ -74,6 +74,24 @@ public sealed class PsxOrderingBiasTests
         Assert.Equal(Known(PsxOrderingSlot.Third, 0), silent.Resolve(Known(PsxOrderingSlot.Third, 0)));
     }
 
+    [Fact]
+    public void NgageGlobalsMustBeEstablishedInBothBootPaths()
+    {
+        var first = PsxOrderingBias.ForFace(TwoSlot, new PsxMeshObject(), 0x2000);
+        var second = PsxOrderingBias.ForFace(TwoSlot, new PsxMeshObject(), 0x4000);
+        var trigger = Trigger(Command(0xA6, (ushort)24));
+        Assert.Equal(Known(PsxOrderingSlot.First, 24), PsxOrderingBias.Read(trigger, forNgage: true).Resolve(first));
+        Assert.Equal(PsxOrderingBiasState.GlobalNotProven, PsxOrderingBias.Read(trigger, forNgage: true).Resolve(second).State);
+
+        trigger.Nodes.Add(new TrgNode { TypeId = 15, Commands = [Command(0x8C, "Alternate")] });
+        var alternate = new TrgNode { TypeId = 8, Name = "Alternate", Commands = [] };
+        trigger.Nodes.Add(alternate);
+        Assert.Equal(PsxOrderingBiasState.GlobalNotProven, PsxOrderingBias.Read(trigger, forNgage: true).Resolve(first).State);
+        alternate.Commands = [Command(0xA6, (ushort)24)];
+        Assert.Equal(Known(PsxOrderingSlot.First, 24), PsxOrderingBias.Read(trigger, forNgage: true).Resolve(first));
+        Assert.Equal(Known(PsxOrderingSlot.First, 24), PsxOrderingBias.Read(trigger).Resolve(first));
+    }
+
     private static PsxFaceBias Known(PsxOrderingSlot slot, short units) =>
         new(slot, PsxOrderingBiasState.Known, units);
 

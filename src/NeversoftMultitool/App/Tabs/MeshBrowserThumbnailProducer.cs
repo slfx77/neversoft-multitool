@@ -43,6 +43,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     private const string PacketPsxRecipe = "nmt-psx-v3-native-static-source-unlit-packet-5bit-dither-nearest-opaque-mask-abr-v2;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private const string PacketPsxV4Recipe = "nmt-psx-v4-native-static-packet-abr-v4;front:+Z;isometric;inspection-fill;transparent";
     private const string NgageLevelRecipe = "nmt-ngage-level-raster-v2;r-intensity;shade-gamma3;c4x16;retail-clut-key;polygon-quads;nclip;opaque-only;front:+Z;isometric;clear-or-transparent";
+    private const string NgageOrderedLevelRecipe = "nmt-ngage-level-raster-v3;r-intensity;shade-gamma3;c4x16;retail-clut-key;polygon-quads;nclip;opaque-ordering;front:+Z;isometric;clear-or-transparent";
     private const string PsxSkaterRecipe = "nmt-psx-v4-skater-select-v1;frame0;portrait;studio;opaque";
     private const string Thps2RosterRecipe = "nmt-gba-thps2-roster-v1;frame0;outfit0;portrait";
     private const string GbaMapRecipe = "nmt-gba-map-v2;surface;default-overlays;isometric";
@@ -335,7 +336,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                         if (prepared.IsNgageLevel)
                         {
                             // A registered N-Gage level region draws through its own route (NgageLevelPreview).
-                            recipe = NgageLevelRecipe;
+                            recipe = prepared.HasNgageOrdering ? NgageOrderedLevelRecipe : NgageLevelRecipe;
                         }
                     }
                     if (prepared.NativeWorldCandidate)

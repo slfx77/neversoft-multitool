@@ -207,7 +207,8 @@ internal static class MeshConverterTabFileConverter
             // Only the still-character route of MeshNativePreviewPreparation.Prepare shows the clip a figure stands in; a
             // skater takes it only when its own character-select clip is not there.
             stillFrame && !skaterPngOnly && (PsxCharacterPreview.IsCandidate(entry) || PsxSkaterPreview.IsCandidate(entry)),
-            retainPsxMenuModels: preferNative && !stillFrame && !entry.IsLevelContent));
+            retainPsxMenuModels: preferNative && !stillFrame && !entry.IsLevelContent,
+            prepareNgageOrdering: preferNative && entry.IsPsx && entry.IsLevelContent));
     }
 
     /// <summary>Labels the retained input without replacing the exact row used for source navigation.</summary>
@@ -334,7 +335,7 @@ internal static class MeshConverterTabFileConverter
         string? texturePath = null, string? ddxPath = null, string? ddmTexturePath = null,
         IReadOnlyList<(string Name, SkaAnimation Animation)>? skaAnimations = null,
         CancellationToken cancellationToken = default, Action<string, byte[]>? thps3SourceRead = null, bool stillPose = false,
-        bool retainPsxMenuModels = false)
+        bool retainPsxMenuModels = false, bool prepareNgageOrdering = false)
     {
         var preparedSkeleton = XbxPreparedSkeletonRequest.Create(
             entry.SupportsExplicitXbxSkeleton,
@@ -360,6 +361,7 @@ internal static class MeshConverterTabFileConverter
             PspRemixSkater = entry.PspRemixPortrait is { ModelOwner: not null } pspSkater ? pspSkater : null,
             PsxSkater = entry.PsxSkater,
             PsxStillPose = stillPose,
+            PrepareNgageOrdering = prepareNgageOrdering,
             RetainPsxMenuModels = retainPsxMenuModels,
             ZodiacOutfitIndex = entry.ZodiacOutfitIndex,
             ThpsPsxLevel = entry.ThpsPsxLevel,

@@ -18,7 +18,7 @@ internal static class NgageLevelShader
     internal const int ConstantWordCount = 40;
 
     /// <summary>Gets the colour and picking programs, which share the face evaluation.</summary>
-    internal const string Source = """
+    internal const string Source = $$"""
         cbuffer NgageConstants : register(b0)
         {
             row_major float4x4 ViewProjection;
@@ -31,6 +31,11 @@ internal static class NgageLevelShader
             row_major float4x4 FaceToClip;
             // The viewport's origin and size in target pixels.
             float4 Viewport;
+        #ifdef PSX_ORDERING
+            float4 OrderEye;
+            float4 OrderForward;
+            uint4 OrderWords;
+        #endif
         };
         Texture2D<float4> SourceTexture : register(t0);
         SamplerState SourceSampler : register(s0);
@@ -38,6 +43,14 @@ internal static class NgageLevelShader
         // signed texels and R | G << 8 | B << 16; then the flags, the corner count and the triangle's role.
         struct NgageFace { float4 P0; float4 P1; float4 P2; float4 P3; uint4 Uv; uint4 Rgb; uint4 Info; };
         StructuredBuffer<NgageFace> Faces : register(t1);
+        #ifdef PSX_ORDERING
+        {{PsxOrderingShader.Source}}
+        #define NGAGE_ORDER_ARGS , out float orderDepth : SV_Depth
+        #define NGAGE_ORDER_WRITE orderDepth = OrderKey(primitiveId);
+        #else
+        #define NGAGE_ORDER_ARGS
+        #define NGAGE_ORDER_WRITE
+        #endif
         // Row 3 of the gamma table at 0x4DC3CC, which the start routine selects (0x44F064).
         static const uint GammaRow3[32] =
         {
@@ -191,15 +204,17 @@ internal static class NgageLevelShader
             }
             return clamp(floor((at + UntexturedBias) / 16.0), 0.0, 15.0);
         }
-        float4 PSColor(PixelInput input, uint primitiveId : SV_PrimitiveID) : SV_Target
+        float4 PSColor(PixelInput input, uint primitiveId : SV_PrimitiveID NGAGE_ORDER_ARGS) : SV_Target
         {
+            NGAGE_ORDER_WRITE
             // The display rule of the port's BMP writer (0x490010): c4 << 4.
             return float4(Evaluate(input.Position.xy, primitiveId) * 16.0 / 255.0, 1.0);
         }
-        uint4 PSInspection(PixelInput input, uint primitiveId : SV_PrimitiveID, bool frontFace : SV_IsFrontFace) : SV_Target
+        uint4 PSInspection(PixelInput input, uint primitiveId : SV_PrimitiveID, bool frontFace : SV_IsFrontFace NGAGE_ORDER_ARGS) : SV_Target
         {
             Evaluate(input.Position.xy, primitiveId);
             if ((InspectionFaces == 1 && !frontFace) || (InspectionFaces == 2 && frontFace)) discard;
+            NGAGE_ORDER_WRITE
             uint depth = asuint(input.Position.z);
             return uint4(InstanceWord, primitiveId + 1u, depth, depth);
         }

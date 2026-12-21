@@ -97,6 +97,7 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     ///     draws it with that route too, without the PS1 inspection fill.
     /// </summary>
     internal bool IsNgageLevel { get; init; }
+    internal bool HasNgageOrdering { get; init; }
 
     /// <summary>A still PlayStation character posed by the one clip it stands in, sampled at its start.</summary>
     internal bool HasPsxRestPose => HasPsxRestCharacter && SharedScene is { Animations.Count: 1 };

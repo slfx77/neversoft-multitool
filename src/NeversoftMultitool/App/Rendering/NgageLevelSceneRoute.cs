@@ -19,9 +19,10 @@ namespace NeversoftMultitool.Rendering;
 ///     A separate route for the same admitted PSX v4 packet scene the PS1 route draws: Shared owns geometry, poses,
 ///     targets, inspection and submission; this route owns its pipelines and the face records
 ///     (<see cref="NgageLevelFaces" />) its pixel stage reads (<see cref="NgageLevelShader" />). Every face is tested
-///     front or back on the whole face, as the engine does, so the rasterizer culls nothing; the depth test decides what
-///     covers what. A semi-transparent primitive, and one whose colour key depends on the port's unread palette loader
-///     (<see cref="NgageClutKeys" />), has no records and is left out; the preparation names it. The colour pipelines
+///     front or back on the whole face, as the engine does, so the rasterizer culls nothing. When the ordering table
+///     inputs are available, the depth test compares the face keys to reproduce opaque packet ordering. A semi-transparent
+///     primitive and one whose texture uses a later key or cannot be read (<see cref="NgageClutKeys" />) have no face
+///     records and are left out; the preparation names them. The colour pipelines
 ///     take the host's sample count, as the PS1 route's do; inspection takes one sample.
 /// </remarks>
 internal sealed class NgageLevelSceneRoute : IDirect3D12NativeSceneDrawRoute
@@ -34,6 +35,7 @@ internal sealed class NgageLevelSceneRoute : IDirect3D12NativeSceneDrawRoute
         new("POSITION", 0, Format.R32G32B32_Float, NativeSceneVertexLayout.PositionOffset, 0)
     ];
     private readonly NgageLevelFaces _faces;
+    private readonly PsxOrderingDraw? _ordering;
     private readonly RetiredResourceDisposal _resources = new();
     private NativeBufferBlock? _records;
     private ShaderPipelineResources? _pipelines;
@@ -46,8 +48,9 @@ internal sealed class NgageLevelSceneRoute : IDirect3D12NativeSceneDrawRoute
     /// <summary>Validates the admitted scene and its records without acquiring graphics ownership.</summary>
     /// <param name="document">The scene the PS1 v4 adapter admitted.</param>
     /// <param name="faces">The scene's face records.</param>
+    /// <param name="ordering">Verified N-Gage ordering inputs, or null when ordinary depth must decide.</param>
     /// <exception cref="InvalidDataException">The scene or a drawn primitive's records do not fit.</exception>
-    internal NgageLevelSceneRoute(ModelDocument document, NgageLevelFaces faces)
+    internal NgageLevelSceneRoute(ModelDocument document, NgageLevelFaces faces, PsxSceneOrdering? ordering)
     {
         ArgumentNullException.ThrowIfNull(faces);
         PsxV6StaticSceneAdapter.ValidateV4Scene(document);
@@ -66,6 +69,7 @@ internal sealed class NgageLevelSceneRoute : IDirect3D12NativeSceneDrawRoute
             }
         }
         _faces = faces;
+        _ordering = ordering is null ? null : new PsxOrderingDraw(document, ordering);
         Document = document;
         Primitives = declarations.AsReadOnly();
     }
@@ -101,16 +105,24 @@ internal sealed class NgageLevelSceneRoute : IDirect3D12NativeSceneDrawRoute
         _records = blocks.EnsureBlock(0, bytes);
         var words = MemoryMarshal.AsBytes(_faces.Records.AsSpan()).ToArray();
         Marshal.Copy(words, 0, _records.MappedPointer, words.Length);
-        var roots = new RootParameter1[]
+        var orderConstants = _ordering is null ? 0 : PsxOrderingDraw.ConstantWordCount;
+        var roots = new List<RootParameter1>
         {
-            new(new RootConstants(0, 0, NgageLevelShader.ConstantWordCount), ShaderVisibility.All),
+            new(new RootConstants(0, 0, checked((uint)(NgageLevelShader.ConstantWordCount + orderConstants))),
+                ShaderVisibility.All),
             new(new RootDescriptorTable1(new DescriptorRange1(DescriptorRangeType.ShaderResourceView, 1, 0)), ShaderVisibility.Pixel),
             new(new RootDescriptorTable1(new DescriptorRange1(DescriptorRangeType.Sampler, 1, 0)), ShaderVisibility.Pixel),
             new(RootParameterType.ShaderResourceView, new RootDescriptor1(1, 0, RootDescriptorFlags.DataStatic), ShaderVisibility.Pixel)
         };
+        if (_ordering is not null)
+        {
+            roots.Add(PsxOrderingDraw.RootParameter);
+            _ordering.Initialize(context.Device, _resources);
+        }
         _pipelines.Initialize(new VersionedRootSignatureDescription(new RootSignatureDescription1(
-            RootSignatureFlags.AllowInputAssemblerInputLayout, roots, [])));
-        var source = new ShaderSource("nmt-ngage-level.hlsl", NgageLevelShader.Source);
+            RootSignatureFlags.AllowInputAssemblerInputLayout, roots.ToArray(), [])));
+        var source = new ShaderSource("nmt-ngage-level.hlsl",
+            (_ordering is null ? string.Empty : PsxOrderingDraw.ShaderDefine) + NgageLevelShader.Source);
         var vertex = ShaderCompiler.CompileSource(source, "VSMain", "vs_5_1");
         var color = ShaderCompiler.CompileSource(source, "PSColor", "ps_5_1");
         var inspection = ShaderCompiler.CompileSource(source, "PSInspection", "ps_5_1");
@@ -181,7 +193,8 @@ internal sealed class NgageLevelSceneRoute : IDirect3D12NativeSceneDrawRoute
             },
             DepthStencilState = new DepthStencilDescription
             {
-                DepthEnable = true, DepthWriteMask = DepthWriteMask.All, DepthFunc = ComparisonFunction.LessEqual,
+                DepthEnable = true, DepthWriteMask = DepthWriteMask.All,
+                DepthFunc = _ordering is null ? ComparisonFunction.LessEqual : ComparisonFunction.Less,
                 StencilEnable = false
             },
             InputLayout = new InputLayoutDescription(InputElements),
@@ -213,8 +226,7 @@ internal sealed class NgageLevelSceneRoute : IDirect3D12NativeSceneDrawRoute
             throw new ArgumentException("The target differs from the prepared N-Gage pipelines.", nameof(context));
         }
         var instance = context.Instance;
-        // A semi-transparent face waits for its 12-bit blend (batch 2), and a face whose key the port's unread palette
-        // loader decides is left out by name; nothing stands in for either.
+        // A semi-transparent face waits for its 12-bit blend. A texture with a later key or unread data is also omitted.
         if (_faces.FirstRecord(instance.MeshIndex, instance.PrimitiveIndex) is not { } first)
         {
             return;
@@ -257,6 +269,7 @@ internal sealed class NgageLevelSceneRoute : IDirect3D12NativeSceneDrawRoute
                 checked((uint)(20 + index)));
         }
         commands.SetGraphicsRootShaderResourceView(3, _records!.Resource.GPUVirtualAddress);
+        _ordering?.Bind(in context, 4, NgageLevelShader.ConstantWordCount);
         context.BindBaseColorLevelZeroAndSampler(1, 2);
         commands.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
         context.BindGeometry();
