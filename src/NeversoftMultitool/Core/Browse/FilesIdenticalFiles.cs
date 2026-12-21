@@ -35,13 +35,15 @@ internal static class FilesIdenticalFiles
     /// <param name="files">The captured files, in tree order (<see cref="FilesChecks.CaptureFiles" />).</param>
     /// <param name="outputRoot">The output folder.</param>
     /// <param name="token">Stops the reads.</param>
+    /// <param name="sameSelection">Optional equality of explicit conversion selections for otherwise identical files.</param>
     /// <returns>The files in tree order; the list given when no two files share an output path.</returns>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     /// <exception cref="OperationCanceledException">The token was canceled.</exception>
     /// <exception cref="AggregateException">A lease taken for the reads did not release.</exception>
     /// <remarks>Use on the thread that reads the tree; the files that are compared are read on a worker.</remarks>
     internal static async Task<IReadOnlyList<BrowseNode>> KeepOneAsync(BrowseTree tree,
-        IReadOnlyList<BrowseNode> files, string outputRoot, CancellationToken token)
+        IReadOnlyList<BrowseNode> files, string outputRoot, CancellationToken token,
+        Func<BrowseNode, BrowseNode, bool>? sameSelection = null)
     {
         ArgumentNullException.ThrowIfNull(tree);
         ArgumentNullException.ThrowIfNull(files);
@@ -64,7 +66,7 @@ internal static class FilesIdenticalFiles
             }
         }
 
-        var copies = await Task.Run(() => Duplicates(tree, readable, token), token).ConfigureAwait(false);
+        var copies = await Task.Run(() => Duplicates(tree, readable, token, sameSelection), token).ConfigureAwait(false);
         return copies.Count == 0 ? files : [.. files.Where(file => !copies.Contains(file))];
     }
 
@@ -104,10 +106,11 @@ internal static class FilesIdenticalFiles
     /// <param name="tree">The tree the files belong to.</param>
     /// <param name="groups">The groups whose members are held, each in tree order.</param>
     /// <param name="token">Stops the reads.</param>
+    /// <param name="sameSelection">Whether two otherwise identical files have the same conversion selection.</param>
     /// <returns>The members to leave out.</returns>
     /// <remarks>Run on a worker while the members' leases are held.</remarks>
     private static HashSet<BrowseNode> Duplicates(BrowseTree tree, List<BrowseNode[]> groups,
-        CancellationToken token)
+        CancellationToken token, Func<BrowseNode, BrowseNode, bool>? sameSelection)
     {
         HashSet<BrowseNode> copies = new(ReferenceEqualityComparer.Instance);
         foreach (var group in groups)
@@ -116,6 +119,11 @@ internal static class FilesIdenticalFiles
             foreach (var other in group.Skip(1))
             {
                 token.ThrowIfCancellationRequested();
+                if (sameSelection is not null && !sameSelection(first, other))
+                {
+                    continue;
+                }
+
                 if (first.Size is { } size && other.Size is { } otherSize && size != otherSize)
                 {
                     continue;

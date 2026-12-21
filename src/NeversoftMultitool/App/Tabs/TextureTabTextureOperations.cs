@@ -259,12 +259,13 @@ internal static class TextureTabTextureOperations
     /// <param name="paletteLocation">The retained bank occurrence and texture ordinal for DS source palettes; other formats may pass null.</param>
     /// <param name="token">Cancellation checked before decoding and before returning its images.</param>
     /// <returns>
-    ///     Borrowed straight-RGBA images in authored level order with an independent immutable source palette,
+    ///     Borrowed straight-RGBA images in authored level order with an independent immutable source palette and
+    ///     any resolved loose texel companion needed by the selected record,
     ///     or null when no preview is available. No additional pixel buffers or mip levels are generated.
     /// </returns>
     /// <exception cref="OperationCanceledException">The preview was canceled before publication.</exception>
     /// <exception cref="InvalidDataException">Decoded N64 levels do not have their canonical zero-based identities.</exception>
-    public static (IReadOnlyList<DecodedImage> Images, ScenePalette? Palette)? GetPreviewImages(
+    public static (IReadOnlyList<DecodedImage> Images, ScenePalette? Palette, string? CompanionPath)? GetPreviewImages(
         AssetSource source, int textureIndex, TextureFileFormat format, SceneSourceLocation? paletteLocation,
         CancellationToken token)
     {
@@ -279,7 +280,8 @@ internal static class TextureTabTextureOperations
             }
             var palette = NdsTextureDecoder.DescribePalette(nds.Entry, paletteLocation);
             token.ThrowIfCancellationRequested();
-            return ([new DecodedImage(nds.Entry.Width, nds.Entry.Height, nds.Rgba)], palette);
+            return ([new DecodedImage(nds.Entry.Width, nds.Entry.Height, nds.Rgba)], palette,
+                source.TryResolveCompanionPath(NdsTextureCompanions.TexelName(nds.Entry.PixelId)));
         }
         if (format == TextureFileFormat.Psx)
         {
@@ -288,24 +290,24 @@ internal static class TextureTabTextureOperations
                 source.ReadBytes(), textureIndex, source.EntryName, paletteLocation);
             token.ThrowIfCancellationRequested();
             return preview is { } psx
-                ? ([new DecodedImage(psx.Width, psx.Height, psx.Rgba)], psx.Palette)
+                ? ([new DecodedImage(psx.Width, psx.Height, psx.Rgba)], psx.Palette, null)
                 : null;
         }
         if (format == TextureFileFormat.StandardImage)
         {
             var standard = GetPreviewTexture(TextureSourceDecoding.ParseStandardImage(source, token), textureIndex);
-            return standard is { } image ? ([new DecodedImage(image.width, image.height, image.rgba)], null) : null;
+            return standard is { } image ? ([new DecodedImage(image.width, image.height, image.rgba)], null, null) : null;
         }
         if (format == TextureFileFormat.Pvr)
         {
             var pvrImages = textureIndex == 0 ? PvrFileDecoder.DecodePreviewImages(source, token) : null;
-            return pvrImages is null ? null : (pvrImages, null);
+            return pvrImages is null ? null : (pvrImages, null, null);
         }
         if (format != TextureFileFormat.N64Tex)
         {
             var preview = GetPreviewRgba(source, textureIndex, format, token);
             token.ThrowIfCancellationRequested();
-            return preview is { } image ? ([new DecodedImage(image.width, image.height, image.rgba)], null) : null;
+            return preview is { } image ? ([new DecodedImage(image.width, image.height, image.rgba)], null, null) : null;
         }
 
         if (textureIndex != 0)
@@ -333,7 +335,7 @@ internal static class TextureTabTextureOperations
         }
 
         token.ThrowIfCancellationRequested();
-        return (images, null);
+        return (images, null, null);
     }
 
     public static (byte[] rgba, int width, int height)? GetPreviewRgba(

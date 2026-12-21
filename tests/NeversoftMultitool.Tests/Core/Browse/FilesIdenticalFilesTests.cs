@@ -12,6 +12,27 @@ namespace NeversoftMultitool.Tests.Core.Browse;
 /// </summary>
 public sealed class FilesIdenticalFilesTests
 {
+    [Fact]
+    public async Task IdenticalBankEntriesWithDifferentConversionSelectionsAreRetained()
+    {
+        var token = TestContext.Current.CancellationToken;
+        byte[] bank = [0x70, 0x42, 0x41, 0x56, 1, 2];
+        var (wad, hed) = BrowseTestArchives.Wad(("bank.vab", bank), ("bank.vab", bank));
+        await using var folder = BrowseTestFolder.CreateFiles(("CD.WAD", wad), ("CD.HED", hed));
+        await using var output = BrowseTestFolder.Create();
+        await using var tree = await folder.LoadFolderTreeAsync(token);
+        var archive = tree.Find("CD.WAD")!;
+        await tree.EnterArchiveAsync(archive, null, token);
+        Assert.Equal(2, archive.Children.Count);
+
+        var whole = await FilesIdenticalFiles.KeepOneAsync(tree, archive.Children, output.Root, token);
+        var different = await FilesIdenticalFiles.KeepOneAsync(tree, archive.Children, output.Root, token,
+            static (_, _) => false);
+
+        Assert.Single(whole);
+        Assert.Equal(archive.Children, different);
+    }
+
     /// <summary>
     ///     Entries a WAD lists twice with the same bytes are one file each: the first in tree order is kept, nothing
     ///     overlaps, and each is written once.

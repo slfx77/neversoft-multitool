@@ -33,6 +33,7 @@ internal sealed class FilesBitmapPreview : IDisposable
     private readonly FilesBitmapRows _rows;
     private readonly NumberBox _width;
     private bool _disposed;
+    private FilesPngImage? _displayedPng;
     private int _displayedFrame;
     private string? _frameDiagnostic;
     private ImageFrameOption[] _frameOptions = [];
@@ -73,6 +74,9 @@ internal sealed class FilesBitmapPreview : IDisposable
     /// <summary>Raised after a picture was decoded at a width the person changed: the node whose tile is out of date.</summary>
     internal event EventHandler<BrowseNode>? WidthChanged;
 
+    /// <summary>Changes the available complete decoded image; null while decoding or changing files.</summary>
+    internal event Action<FilesPngImage?>? PngChanged;
+
     /// <summary>Uses the window's language for the text below the picture.</summary>
     /// <param name="localization">The window's language owner.</param>
     internal void Initialize(LocalizationController localization) => _localization = localization;
@@ -103,6 +107,8 @@ internal sealed class FilesBitmapPreview : IDisposable
     internal async Task StopAsync()
     {
         _revision++;
+        _displayedPng = null;
+        PngChanged?.Invoke(null);
         _node = null;
         _row = null;
         _shown = CancellationToken.None;
@@ -124,6 +130,7 @@ internal sealed class FilesBitmapPreview : IDisposable
         }
 
         _disposed = true;
+        _displayedPng = null;
         _image.FrameChanged -= OnFrameChanged;
         _width.ValueChanged -= OnWidthValueChanged;
         _auto.Checked -= OnAutoChanged;
@@ -165,6 +172,8 @@ internal sealed class FilesBitmapPreview : IDisposable
         var token = work.Token;
         var revision = ++_revision;
         var node = _node;
+        _displayedPng = null;
+        PngChanged?.Invoke(null);
         ClearFrameChoices();
         _image.SetLoading(true);
         SetInfo(string.Empty);
@@ -203,6 +212,8 @@ internal sealed class FilesBitmapPreview : IDisposable
                 {
                     BindInfo(DimensionsKey(row), preview.Result.Width, preview.Result.Height);
                 }
+                _displayedPng = new FilesPngImage(image, Path.GetFileNameWithoutExtension(row.FileName) +
+                    (_hasFrames ? "_frame_001" : string.Empty));
             }
             else
             {
@@ -223,6 +234,7 @@ internal sealed class FilesBitmapPreview : IDisposable
         {
             if (!token.IsCancellationRequested && revision == _revision)
             {
+                _displayedPng = null;
                 _image.Clear();
                 BindInfo("Status.BitmapPreviewFailed", error.Message);
             }
@@ -232,6 +244,7 @@ internal sealed class FilesBitmapPreview : IDisposable
             if (!token.IsCancellationRequested && revision == _revision)
             {
                 _image.SetLoading(false);
+                PngChanged?.Invoke(_displayedPng);
             }
 
             Release(work);
@@ -247,6 +260,7 @@ internal sealed class FilesBitmapPreview : IDisposable
     {
         var token = work.Token;
         var revision = ++_revision;
+        PngChanged?.Invoke(null);
         _image.SetLoading(true);
         try
         {
@@ -260,6 +274,8 @@ internal sealed class FilesBitmapPreview : IDisposable
 
             _image.SetSource(image, preserveViewport: true);
             _displayedFrame = frameIndex;
+            _displayedPng = new FilesPngImage(image, string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"{Path.GetFileNameWithoutExtension(row.FileName)}_frame_{frameIndex + 1:D3}"));
             ShowFrameDetails(image);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -280,6 +296,7 @@ internal sealed class FilesBitmapPreview : IDisposable
                 // SetFrames changes the selector without raising FrameChanged; a failed decode shows the last frame again.
                 _image.SetFrames(_frameOptions, _displayedFrame);
                 _image.SetLoading(false);
+                PngChanged?.Invoke(_displayedPng);
             }
 
             Release(work);

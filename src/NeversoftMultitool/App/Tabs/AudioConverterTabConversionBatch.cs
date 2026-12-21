@@ -14,4 +14,8 @@ internal sealed record AudioConverterTabConversionBatch(AudioFileEntry[] Entries
 {
     /// <summary>Gets the frozen complete parent catalog for input protection, including unchecked rows.</summary>
     public IReadOnlyList<AudioFileEntry> SourceCatalog { get; init; } = Entries;
+
+    /// <summary>Optional selected VAB members by the frozen batch row ordinal.</summary>
+    internal IReadOnlyDictionary<int, IReadOnlySet<VabMemberIdentity>> VabMembers { get; init; } =
+        new Dictionary<int, IReadOnlySet<VabMemberIdentity>>();
 }

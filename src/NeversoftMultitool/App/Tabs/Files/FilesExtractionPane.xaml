@@ -106,9 +106,15 @@
                       loc:LiveText.Keys="Header=Files.Extraction.OutputFormat;AutomationProperties.Name=Files.Extraction.OutputFormat">
               <ComboBoxItem loc:LiveText.Keys="Content=Files.Extraction.Format.Wav" />
             </ComboBox>
-            <loc:FilesVabRatePicker x:Name="VabRate"
+            <loc:FilesVabRatePicker x:Name="VabRate" CaptionKey="Files.Audio.OutputRate"
                                     IsEnabled="{Binding IsChecked, ElementName=ConvertAudio}"
                                     AutomationProperties.AutomationId="Files.Extraction.Audio.VabRate" />
+            <StackPanel x:Name="VabSelection" Visibility="Collapsed" Spacing="6"
+                        AutomationProperties.AutomationId="Files.Extraction.Audio.MemberSelection">
+              <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"
+                         loc:LiveText.Keys="Text=Files.Audio.ChooseMembers" />
+              <StackPanel x:Name="VabBanks" Spacing="4" />
+            </StackPanel>
             <TextBlock Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
                        AutomationProperties.AutomationId="Files.Extraction.Audio.Help"
                        loc:LiveText.Keys="Text=Files.Extraction.Audio.Help" />

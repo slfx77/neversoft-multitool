@@ -3,6 +3,8 @@
 using NeversoftMultitool.Core.Browse;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Rle;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Tests.Core.Browse;
@@ -76,6 +78,55 @@ public sealed class FilesBitmapRowsTests(TestPaths paths)
         var again = BitmapPreviewLoader.Normalize(preview.Result, token);
         Assert.Equal(image.Width, again.Width);
         Assert.Equal(image.Height, again.Height);
+    }
+
+    [Fact]
+    public async Task SavePngPublishesTheCurrentManualWidthPixels()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var bytes = ReadTestFile("legal.rle");
+        await using var folder = BrowseTestFolder.CreateFiles(("legal.rle", bytes));
+        await using var tree = await folder.LoadFolderTreeAsync(token);
+        var node = tree.Find("legal.rle")!;
+        var row = new FilesBitmapRows().Get(node, tree)!;
+        var detected = row.DetectedWidth(token);
+        Assert.True(detected > 1);
+        row.WidthOverride = detected / 2;
+        var preview = BitmapPreviewLoader.Decode(row.Source, row.FileName, row.EffectiveWidth(token), token);
+        var image = Assert.IsType<DecodedImage>(preview.Image);
+        Assert.Equal(detected / 2, image.Width);
+        var sourcePath = BrowseAssetSources.PhysicalInputPath(node, tree);
+        Assert.Equal(folder.PathOf("legal.rle"), sourcePath);
+        var result = folder.PathOf("current.png");
+        new FilesPngImage(image, "legal").Save(result, sourcePath, token);
+        using var png = await Image.LoadAsync<Rgba32>(result, token);
+        Assert.Equal((image.Width, image.Height), (png.Width, png.Height));
+        var pixels = new byte[image.Pixels.Length];
+        png.CopyPixelDataTo(pixels);
+        Assert.Equal(image.Pixels.ToArray(), pixels);
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(sourcePath!, token));
+    }
+
+    [Fact]
+    public async Task SavePngProtectsTheInputAndResolvedCompanion()
+    {
+        var token = TestContext.Current.CancellationToken;
+        byte[] original = [13, 19, 23];
+        byte[] texels = [31, 37, 41];
+        await using var folder = BrowseTestFolder.CreateFiles(("texture.bin", original), ("texels.bin", texels));
+        var source = folder.PathOf("texture.bin");
+        var companion = folder.PathOf("texels.bin");
+        var selection = new FilesPngImage(new DecodedImage(1, 1, new byte[] { 17, 45, 91, 255 }),
+            "texture_000", companion);
+        Assert.Throws<InvalidDataException>(() => selection.Save(source, source, token));
+        Assert.Throws<InvalidDataException>(() => selection.Save(companion, source, token));
+        Assert.Equal(original, await File.ReadAllBytesAsync(source, token));
+        Assert.Equal(texels, await File.ReadAllBytesAsync(companion, token));
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+        var target = folder.PathOf("canceled.png");
+        Assert.ThrowsAny<OperationCanceledException>(() => selection.Save(target, source, canceled.Token));
+        Assert.False(File.Exists(target));
     }
 
     /// <summary>Reads a TestData bitmap, or skips when the data is not present.</summary>

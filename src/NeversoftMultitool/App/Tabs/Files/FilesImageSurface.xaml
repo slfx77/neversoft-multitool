@@ -75,14 +75,25 @@
                 MinWidth="0"
                 loc:LiveText.Keys="Content=UI.Auto" />
     </StackPanel>
-    <TextBlock x:Name="PictureInfo" Grid.Row="2"
-               IsHitTestVisible="False"
-               HorizontalAlignment="Center"
-               Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-               FontSize="11"
-               TextWrapping="Wrap"
-               TextAlignment="Center"
-               AutomationProperties.AutomationId="Files.Preview.Image.Info"
-               AutomationProperties.LiveSetting="Polite" />
+    <Grid Grid.Row="2" ColumnSpacing="8">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <TextBlock x:Name="PictureInfo"
+                 IsHitTestVisible="False"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center"
+                 Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                 FontSize="11"
+                 TextWrapping="Wrap"
+                 TextAlignment="Center"
+                 AutomationProperties.AutomationId="Files.Preview.Image.Info"
+                 AutomationProperties.LiveSetting="Polite" />
+      <Button x:Name="SavePng" Grid.Column="1" Visibility="Collapsed" IsEnabled="False"
+              VerticalAlignment="Center"
+              AutomationProperties.AutomationId="Files.Preview.Image.SavePng"
+              loc:LiveText.Keys="Content=Files.Image.SavePng;AutomationProperties.Name=Files.Image.SavePng" />
+    </Grid>
   </Grid>
 </UserControl>

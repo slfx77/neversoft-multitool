@@ -25,7 +25,7 @@ internal sealed class FilesPictureProducer : IFilesThumbnailProducer
     private const int MaximumDetail = 4096;
 
     private readonly FilesBitmapRows _bitmaps;
-    private readonly TextureBrowserThumbnailProducer _producer = new(null);
+    private readonly TextureBrowserThumbnailProducer _producer = TextureBrowserThumbnailProducer.ForFiles();
     private readonly FilesTextureRows _textures;
     private readonly BrowseTree _tree;
 
