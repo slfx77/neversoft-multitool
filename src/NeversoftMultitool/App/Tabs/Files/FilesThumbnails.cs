@@ -141,6 +141,14 @@ internal sealed class FilesThumbnails : IAsyncDisposable
 
                 if (lane.Producer.Prepare(tile.Node))
                 {
+                    // A PSX can decline a model and supply a texture instead. Follow the accepted
+                    // producer, even on an in-memory hit or a second request for the same node.
+                    tile.SetArtworkMode(_laneMedia[index] switch
+                    {
+                        FilesThumbnailLanes.Pictures => ThumbnailArtworkMode.PixelArt,
+                        FilesThumbnailLanes.Models => ThumbnailArtworkMode.Model,
+                        _ => ThumbnailArtworkMode.Default
+                    });
                     lane.Loader.Request(tile);
                     return;
                 }
@@ -267,7 +275,9 @@ internal sealed class FilesThumbnails : IAsyncDisposable
         {
             try
             {
-                _active[index] = StartLane(index, tree, pixels, _scale);
+                var edge = _laneMedia[index] == FilesThumbnailLanes.Pictures
+                    ? ThumbnailGallery.FileArtworkPixels(_scale) : pixels;
+                _active[index] = StartLane(index, tree, edge, _scale);
             }
             catch (Exception error)
             {
