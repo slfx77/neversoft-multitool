@@ -63,12 +63,14 @@ public sealed class NgageLevelFacesCorpusTests(TestPaths paths)
 
             var counts = records?.Counts;
             var keys = records?.Keys;
+            // Preserve the two resolved palette columns for historical TSV comparisons.
+            var resolvedPaletteColumn = Number(keys.HasValue ? 0 : null);
             string[] columns =
             [
                 source.EntryName, Number(faces.Length), ps1, route, Number(counts?.Drawn), Number(counts?.PolygonQuads),
                 Number(counts?.Untextured), Number(counts?.SemiTransparent), Number(counts?.DoubleSided),
                 Number(counts?.LoneQuadHalves), Number(keys?.RepeatedKeyPalettes), Number(keys?.BlackPalettes),
-                Number(keys?.LaterKeyFaces), Number(keys?.BlackAheadFaces), Number(keys?.MarkedKeyFaces),
+                Number(keys?.LaterKeyFaces), resolvedPaletteColumn, resolvedPaletteColumn,
                 Number(keys?.UnreadFaces), Number(faces.Count(static face => !face.IsTextured)),
                 Number(faces.Count(static face =>
                     face.IsTextured && !face.IsGouraud && (face.R != face.G || face.R != face.B))),

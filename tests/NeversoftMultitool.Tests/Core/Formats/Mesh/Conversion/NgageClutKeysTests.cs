@@ -19,7 +19,7 @@ public sealed class NgageClutKeysTests
     [Fact]
     public void TheFirstKeyWithBlackAfterItIsDrawn()
     {
-        // The fast path keys entry 1; entry 5 and the unused second key at 7 draw black on the port either way.
+        // The fast path keys entry 1. Entry 5 loads as marked black, and the second key is unused.
         var clut = Clut((1, Key), (5, 0), (7, Key));
         Assert.Equal(new NgageClutKeyFacts(NgageKeyDoubt.None, 2, 1),
             NgageClutKeys.Classify(clut, Used(clut.Length, 1, 2, 5)));
@@ -36,22 +36,25 @@ public sealed class NgageClutKeysTests
     }
 
     [Fact]
-    public void BlackBeforeTheFirstKeyOrWithoutAKeyIsLeftOut()
+    public void BlackBeforeTheFirstKeyOrWithoutAKeyIsDrawn()
     {
-        var blackFirst = Clut((0, 0x8000), (3, Key));
-        Assert.Equal(NgageKeyDoubt.BlackAhead, NgageClutKeys.Classify(blackFirst, Used(blackFirst.Length, 3)).Doubt);
-        Assert.Equal(NgageKeyDoubt.BlackAhead, NgageClutKeys.Classify(blackFirst, Used(blackFirst.Length, 0)).Doubt);
+        var blackFirst = Clut((0, 0), (1, 0x8000), (3, Key));
+        Assert.Equal(new NgageClutKeyFacts(NgageKeyDoubt.None, 1, 2),
+            NgageClutKeys.Classify(blackFirst, Used(blackFirst.Length, 0, 1, 3)));
         Assert.Equal(NgageKeyDoubt.None, NgageClutKeys.Classify(blackFirst, Used(blackFirst.Length, 2)).Doubt);
         var noKey = Clut((4, 0));
-        Assert.Equal(NgageKeyDoubt.BlackAhead, NgageClutKeys.Classify(noKey, Used(noKey.Length, 4)).Doubt);
+        Assert.Equal(new NgageClutKeyFacts(NgageKeyDoubt.None, 0, 1),
+            NgageClutKeys.Classify(noKey, Used(noKey.Length, 4)));
     }
 
     [Fact]
-    public void AFirstKeyWithBitFifteenIsLeftOutWhenTexelsNeedIt()
+    public void AFirstKeyWithBitFifteenIsDrawn()
     {
-        var clut = Clut((2, Key | 0x8000));
-        Assert.Equal(NgageKeyDoubt.MarkedKey, NgageClutKeys.Classify(clut, Used(clut.Length, 2)).Doubt);
+        var clut = Clut((2, Key | 0x8000), (6, Key));
+        Assert.Equal(new NgageClutKeyFacts(NgageKeyDoubt.None, 2, 0),
+            NgageClutKeys.Classify(clut, Used(clut.Length, 2)));
         Assert.Equal(NgageKeyDoubt.None, NgageClutKeys.Classify(clut, Used(clut.Length, 3)).Doubt);
+        Assert.Equal(NgageKeyDoubt.LaterKey, NgageClutKeys.Classify(clut, Used(clut.Length, 6)).Doubt);
     }
 
     [Fact]

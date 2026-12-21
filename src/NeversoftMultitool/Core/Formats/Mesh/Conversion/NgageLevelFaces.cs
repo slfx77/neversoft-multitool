@@ -357,17 +357,7 @@ internal sealed class NgageLevelFaces
 
         if (keys.LaterKeyFaces != 0)
         {
-            lines.Add(Invariant($"Faces whose texture uses a second key entry of its CLUT ({keys.LaterKeyFaces}): the port's fast path keys only the first 0x0000 entry (0x471CC4, 0x471D90), and whether its unread palette loader writes later keys as 0x0000 is not known"));
-        }
-
-        if (keys.BlackAheadFaces != 0)
-        {
-            lines.Add(Invariant($"Faces whose texture uses a key or black entry with a black entry before the CLUT's first key, or no key ({keys.BlackAheadFaces}): which entry the port's fast path keys depends on whether its unread palette loader sets bit 15 on raw black"));
-        }
-
-        if (keys.MarkedKeyFaces != 0)
-        {
-            lines.Add(Invariant($"Faces whose CLUT's first key entry carries bit 15 ({keys.MarkedKeyFaces}): whether the port's unread palette loader keys 0xFC1F is not known"));
+            lines.Add(Invariant($"Faces whose texture uses a later palette key ({keys.LaterKeyFaces}): the port draws that entry as black and the decoded texture makes it transparent"));
         }
 
         if (keys.UnreadFaces != 0)

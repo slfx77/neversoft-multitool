@@ -196,27 +196,23 @@ Every opaque textured level face takes the fast path:
 - `0x490F90`–`0x490FCC` sends modes 1 and 2 (4-bit and 8-bit, opaque, with or without the 4) to `0x497688` and
   `0x4974E0`.
 
-The route checks that each texture is a 4-bit or 8-bit CLUT record in its library. The texture loader was not read,
-but a page's depth must match its texels for the port to read them, so a 16-entry CLUT record is a 4-bit page and a
-256-entry one an 8-bit page.
+The route checks that each texture is a 4-bit or 8-bit CLUT record in its library. A 16-entry CLUT record is a
+4-bit page and a 256-entry record is an 8-bit page.
 
 The fast path keys only the first CLUT index whose colour is `0x0000` (`0x471CC4`, `0x471D90`). A later `0x0000` entry
-draws black, and the shade tables strip bit 15. The PSX library marks its key as `0x7C1F`; the port's palette loader,
-which turns that into the GPU's `0x0000`, was not read. Its key can only work if it writes the first `0x7C1F` entry
-as `0x0000`. The route relies on that and on nothing else the loader does.
+draws black, and the shade tables strip bit 15. The retail palette loader (`0x4717C0`–`0x47185C`) maps every entry with
+RGB `0x7C1F` to zero, including `0xFC1F`. It sets bit 15 on raw black, on non-key entries after the first key, and
+on every entry if the palette has no key. An isolated execution of the retail instructions verified these rules
+and the first-key selection for 16- and 256-entry palettes. It also rendered the original Philadelphia texture
+`8CE1050A` in the blended path with its loaded palette.
 
 `NgageClutKeys` reads each bound texture's CLUT and texel indices again, from the library the decoder used
 (`PsxTextureOriginTable`). It judges the whole texture, not each face's texels.
 
-- **Drawn:** the texels use no key or black entry. Or they use only the CLUT's first key entry, stored as exactly
-  `0x7C1F`, and black entries after it. A later black entry is black on the port whichever way the loader writes it:
-  as `0x0000` it is a second key, which draws black, and with bit 15 it shades to 0. NMT's decoder makes that key
-  transparent and draws black opaque, so both draw the same texels.
+- **Drawn:** texels use ordinary colours, opaque black, or the CLUT's first key entry. NMT's decoder and the
+  retail fast path agree on those pixels.
 - **Left out, with their count in the Not drawn list:**
-  - texels that use a later key entry, which the loader may write as `0x0000` (black) or leave as a colour;
-  - a key or black texel with a black entry before the first key, or with no key at all, which depends on whether
-    the loader sets bit 15 on raw black;
-  - a first key stored with bit 15 (`0xFC1F`);
+  - texels that use a later key entry, which the retail fast path draws as black and the ordinary decoder keys;
   - a texture whose CLUT and texels could not be read again.
 
 The decoder's rule, every `0x7C1F` transparent, is never used for those faces. No level face reaches the generic
@@ -250,7 +246,7 @@ The route leaves out, by name in the picture's Not drawn list:
 - the ordering table (depth decides);
 - subdivision and the near clip: a face reaching past the view's near plane is left out whole;
 - double-sided faces' own rule (they are culled like every face);
-- the textured faces whose colour key depends on the unread palette loader (above);
+- faces using a later palette key or an unreadable CLUT record (above);
 - the far-face fade, the `0x4085C0` corner path, item tints and the white flash, and the mesh LOD chain;
 - running pulses and wibbles, which wait for the timer.
 

@@ -10,14 +10,8 @@ internal enum NgageKeyDoubt
     /// <summary>The port's fast path keys exactly the texels the decoder makes transparent.</summary>
     None,
 
-    /// <summary>Texels use a key entry after the CLUT's first one.</summary>
+    /// <summary>The decoder keys a later entry that the port's opaque fast path draws as black.</summary>
     LaterKey,
-
-    /// <summary>Texels use a key or black entry, and a black entry comes before the first key, or there is no key.</summary>
-    BlackAhead,
-
-    /// <summary>Texels use a key or black entry, and the first key entry carries bit 15 (0xFC1F).</summary>
-    MarkedKey,
 
     /// <summary>The texture's CLUT and texels could not be read again: no origin, or not a 4-bit or 8-bit CLUT page.</summary>
     Unread
@@ -42,13 +36,10 @@ internal readonly record struct NgageClutKeyFacts(NgageKeyDoubt Doubt, int KeyEn
 ///         entry draws black, and the shade tables strip bit 15.
 ///     </para>
 ///     <para>
-///         The port's palette loader was not read. Its key test can only work if it writes the first 0x7C1F entry as
-///         0x0000, and the route relies on that and on nothing else the loader does. A texture is drawn when its texels
-///         use no key or black entry, or when they use only the first key entry and black entries after it (black
-///         either way: a later 0x0000 draws black, and a black entry with bit 15 shades to 0). The decoder makes every
-///         0x7C1F entry transparent and draws black opaque, so the two agree there. Otherwise the result depends on the
-///         unread loader (whether it writes later keys as 0x0000, whether it sets bit 15 on raw black, whether it keys
-///         0xFC1F), and the route leaves the texture's faces out by name.
+///         The retail palette loader (0x4717C0-0x47185C) maps every masked 0x7C1F entry to 0x0000. It marks each raw
+///         black entry with bit 15, which keeps black opaque. The decoder and the fast path agree on opaque black and
+///         the first key, including a key stored as 0xFC1F. A used later key still differs because the ordinary
+///         decoder makes every key transparent and the retail fast path draws a later zero entry as black.
 ///     </para>
 ///     <para>
 ///         A texture is judged by every texel of its record, not by the texels each face covers. The record and the
@@ -71,41 +62,23 @@ internal static class NgageClutKeys
             throw new ArgumentException("One flag per CLUT entry is needed.", nameof(used));
         }
 
-        int firstKey = -1, firstBlack = -1, keys = 0, blacks = 0;
+        int keys = 0, blacks = 0;
+        var usesLaterKey = false;
         for (var index = 0; index < clut.Length; index++)
         {
             switch (clut[index] & 0x7FFF)
             {
                 case Key:
+                    usesLaterKey |= keys != 0 && used[index];
                     keys++;
-                    firstKey = firstKey < 0 ? index : firstKey;
                     break;
                 case 0:
                     blacks++;
-                    firstBlack = firstBlack < 0 ? index : firstBlack;
                     break;
             }
         }
 
-        bool usesKey = false, usesLaterKey = false, usesBlack = false;
-        for (var index = 0; index < clut.Length; index++)
-        {
-            if (!used[index])
-            {
-                continue;
-            }
-
-            var color = clut[index] & 0x7FFF;
-            usesKey |= color == Key && index == firstKey;
-            usesLaterKey |= color == Key && index != firstKey;
-            usesBlack |= color == 0;
-        }
-
-        var doubt = !usesKey && !usesLaterKey && !usesBlack ? NgageKeyDoubt.None
-            : usesLaterKey ? NgageKeyDoubt.LaterKey
-            : firstKey < 0 || (firstBlack >= 0 && firstBlack < firstKey) ? NgageKeyDoubt.BlackAhead
-            : clut[firstKey] != Key ? NgageKeyDoubt.MarkedKey
-            : NgageKeyDoubt.None;
+        var doubt = usesLaterKey ? NgageKeyDoubt.LaterKey : NgageKeyDoubt.None;
         return new NgageClutKeyFacts(doubt, keys, blacks);
     }
 
@@ -298,11 +271,9 @@ internal sealed class PsxLibraryIndex
 /// <param name="RepeatedKeyPalettes">Bound CLUTs with more than one key entry.</param>
 /// <param name="BlackPalettes">Bound CLUTs with a black entry.</param>
 /// <param name="LaterKeyFaces">Faces left out because their texture uses a key entry after the first.</param>
-/// <param name="BlackAheadFaces">Faces left out because a black entry comes before the key their texture relies on.</param>
-/// <param name="MarkedKeyFaces">Faces left out because their CLUT's first key entry carries bit 15.</param>
 /// <param name="UnreadFaces">Faces left out because their texture's CLUT and texels could not be read again.</param>
 internal readonly record struct NgageKeyCounts(int RepeatedKeyPalettes, int BlackPalettes, int LaterKeyFaces,
-    int BlackAheadFaces, int MarkedKeyFaces, int UnreadFaces);
+    int UnreadFaces);
 
 /// <summary>Counts the colour-key census while a level's records are built.</summary>
 internal sealed class NgageKeyCensus
@@ -310,13 +281,10 @@ internal sealed class NgageKeyCensus
     private int _repeatedKeyPalettes;
     private int _blackPalettes;
     private int _laterKeyFaces;
-    private int _blackAheadFaces;
-    private int _markedKeyFaces;
     private int _unreadFaces;
 
     /// <summary>The census so far.</summary>
-    internal NgageKeyCounts Counts => new(_repeatedKeyPalettes, _blackPalettes, _laterKeyFaces, _blackAheadFaces,
-        _markedKeyFaces, _unreadFaces);
+    internal NgageKeyCounts Counts => new(_repeatedKeyPalettes, _blackPalettes, _laterKeyFaces, _unreadFaces);
 
     /// <summary>Counts a bound texture's CLUT, once per texture.</summary>
     /// <param name="facts">The texture's verdict and entry counts.</param>
@@ -335,12 +303,6 @@ internal sealed class NgageKeyCensus
         {
             case NgageKeyDoubt.LaterKey:
                 _laterKeyFaces += faces;
-                break;
-            case NgageKeyDoubt.BlackAhead:
-                _blackAheadFaces += faces;
-                break;
-            case NgageKeyDoubt.MarkedKey:
-                _markedKeyFaces += faces;
                 break;
             case NgageKeyDoubt.Unread:
                 _unreadFaces += faces;
