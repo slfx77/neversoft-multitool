@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: 0BSD
-using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Trg;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
@@ -107,7 +106,7 @@ internal sealed class PsxOrderingBias
             // The port can execute either AUTOEXEC or AUTOEXEC2. The preview does not carry the running game mode
             // or the preceding level. Only use values proved by both boot paths.
             var (alternateFirst, alternateSecond) = ReadStartGlobals(trigger,
-                PsxTrgBootScript.SelectBootNodes(trigger, twoPlayer: true));
+                TrgBootNodeSelection.Select(trigger, twoPlayer: true));
             first = first == alternateFirst ? first : null;
             second = second == alternateSecond ? second : null;
         }
@@ -187,7 +186,7 @@ internal sealed class PsxOrderingBias
     internal static (short? First, short? Second) ReadStartGlobals(TrgFile trigger)
     {
         ArgumentNullException.ThrowIfNull(trigger);
-        return ReadStartGlobals(trigger, PsxTrgBootScript.SelectBootNodes(trigger, twoPlayer: false));
+        return ReadStartGlobals(trigger, TrgBootNodeSelection.Select(trigger, twoPlayer: false));
     }
 
     private static (short? First, short? Second) ReadStartGlobals(TrgFile trigger, IEnumerable<TrgNode> startups)
@@ -207,7 +206,7 @@ internal sealed class PsxOrderingBias
     internal static IReadOnlySet<string>? StartNodeNames(TrgFile trigger)
     {
         ArgumentNullException.ThrowIfNull(trigger);
-        return StartNodeNames(trigger, PsxTrgBootScript.SelectBootNodes(trigger, twoPlayer: false));
+        return StartNodeNames(trigger, TrgBootNodeSelection.Select(trigger, twoPlayer: false));
     }
 
     private static IReadOnlySet<string>? StartNodeNames(TrgFile trigger, IEnumerable<TrgNode> startups)

@@ -56,7 +56,7 @@ internal static class PsxTrgBootScript
             return false;
         }
 
-        var bootNodes = SelectBootNodes(trg, twoPlayer);
+        var bootNodes = TrgBootNodeSelection.Select(trg, twoPlayer);
         if (bootNodes.Count == 0)
         {
             return false;
@@ -88,28 +88,6 @@ internal static class PsxTrgBootScript
 
         selection = new BankSelection(bankName);
         return true;
-    }
-
-    /// <summary>
-    ///     <c>Trig_InitialParseTRGFile</c>'s selection, verbatim: AUTOEXEC2 wins
-    ///     outright in two-player when present, otherwise AUTOEXEC runs.
-    /// </summary>
-    internal static List<TrgNode> SelectBootNodes(TrgFile trg, bool twoPlayer)
-    {
-        if (twoPlayer)
-        {
-            var autoexec2 = trg.Nodes
-                .Where(static node => node.TypeId == TrgNodeMetadata.TypeAutoexec2)
-                .ToList();
-            if (autoexec2.Count > 0)
-            {
-                return autoexec2;
-            }
-        }
-
-        return trg.Nodes
-            .Where(static node => node.TypeId == TrgNodeMetadata.TypeAutoexec)
-            .ToList();
     }
 
     /// <summary>

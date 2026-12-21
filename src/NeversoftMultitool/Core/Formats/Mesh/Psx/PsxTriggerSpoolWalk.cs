@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: 0BSD
-using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Trg;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
@@ -26,8 +25,8 @@ internal static class PsxTriggerSpoolWalk
     /// <returns>The trigger's boot-script ownership: region name to the files loaded before it.</returns>
     internal static IReadOnlyDictionary<string, IReadOnlyList<string>> ReadSpools(TrgFile trigger)
     {
-        var onePlayer = PsxTrgBootScript.SelectBootNodes(trigger, false);
-        var twoPlayer = PsxTrgBootScript.SelectBootNodes(trigger, true);
+        var onePlayer = TrgBootNodeSelection.Select(trigger, false);
+        var twoPlayer = TrgBootNodeSelection.Select(trigger, true);
         var scripts = twoPlayer.SequenceEqual(onePlayer)
             ? new[] { onePlayer }
             : new[] { onePlayer, twoPlayer };

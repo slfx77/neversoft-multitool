@@ -83,7 +83,7 @@ internal static class NgageStartupScene
             throw new InvalidDataException("N-Gage trigger has no selected startup script");
         }
 
-        var bootNodes = PsxTrgBootScript.SelectBootNodes(trigger, useAutoexec2);
+        var bootNodes = TrgBootNodeSelection.Select(trigger, useAutoexec2);
         var spooledRegions = ReadSpooledRegions(bootNodes);
         var bankName = selected.NamesBank ? selected.BankName + ".psx" : "";
         PsxMeshFile? bank = null;
@@ -117,7 +117,7 @@ internal static class NgageStartupScene
             !PsxTrgBootScript.TryResolveBank(trigger, twoPlayer, out var selected) || !selected.NamesBank ||
             !bankName.Equals(selected.BankName + ".psx", StringComparison.OrdinalIgnoreCase))
             return null;
-        return ReadSpooledRegions(PsxTrgBootScript.SelectBootNodes(trigger, twoPlayer));
+        return ReadSpooledRegions(TrgBootNodeSelection.Select(trigger, twoPlayer));
     }
 
     private static string LevelStem(string stem) =>
