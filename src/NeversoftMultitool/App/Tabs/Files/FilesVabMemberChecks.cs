@@ -137,7 +137,7 @@ internal sealed class FilesVabMemberChecks(FrameworkElement section, StackPanel 
         };
         AutomationProperties.SetAutomationId(expander, "Files.Extraction.Audio.Bank." + node.Path);
         var bank = new Bank(node, expander, status, selectAll, members);
-        expander.Expanded += (_, _) => StartLoad(bank);
+        expander.Expanding += (_, _) => StartLoad(bank);
         selectAll.Click += (_, _) =>
         {
             bank.Excluded.Clear();
