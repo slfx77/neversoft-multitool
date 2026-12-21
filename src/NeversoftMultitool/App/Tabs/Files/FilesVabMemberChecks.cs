@@ -119,6 +119,7 @@ internal sealed class FilesVabMemberChecks(FrameworkElement section, StackPanel 
 
     private Bank CreateBank(BrowseNode node)
     {
+        var header = new TextBlock { Text = node.Path, TextWrapping = TextWrapping.Wrap };
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
         LiveText.Bind(status, TextBlock.TextProperty, "Files.Audio.AllMembers");
         var selectAll = new Button { Visibility = Visibility.Collapsed };
@@ -130,13 +131,13 @@ internal sealed class FilesVabMemberChecks(FrameworkElement section, StackPanel 
         content.Children.Add(members);
         var expander = new Expander
         {
-            Header = node.Name,
+            Header = header,
             Content = content,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch
         };
         AutomationProperties.SetAutomationId(expander, "Files.Extraction.Audio.Bank." + node.Path);
-        var bank = new Bank(node, expander, status, selectAll, members);
+        var bank = new Bank(node, expander, header, status, selectAll, members);
         expander.Expanding += (_, _) => StartLoad(bank);
         selectAll.Click += (_, _) =>
         {
@@ -241,7 +242,9 @@ internal sealed class FilesVabMemberChecks(FrameworkElement section, StackPanel 
     private async Task<IReadOnlyList<AudioSampleEntry>> ReadAsync(BrowseNode node, BrowseTree tree, FilesAudioRows rows,
         CancellationToken token)
     {
-        var lease = BrowseAssetSources.AcquireLease(node, tree) ?? throw new OperationCanceledException(token);
+        token.ThrowIfCancellationRequested();
+        var lease = BrowseAssetSources.AcquireLease(node, tree) ??
+            throw new InvalidOperationException("The bank's original source is no longer available");
         IAsyncDisposable release = lease;
         try
         {
@@ -253,7 +256,7 @@ internal sealed class FilesVabMemberChecks(FrameworkElement section, StackPanel 
                     throw new InvalidDataException(admission?.Refusal ?? "The file is not an admitted VAB bank");
                 }
 
-                return bank.CachedChildren ??= AudioConverterTabOperations.EnumerateChildren(bank, token);
+                return bank.CachedChildren ?? bank.CacheChildren(AudioConverterTabOperations.EnumerateChildren(bank, token));
             }, token);
         }
         catch (Exception error) when (AudioSourceInput.GetRetirement(error) is { } cursor)
@@ -271,7 +274,7 @@ internal sealed class FilesVabMemberChecks(FrameworkElement section, StackPanel 
     {
         var total = bank.Members?.Count ?? 0;
         var selected = total - bank.Excluded.Count;
-        LiveText.Bind(bank.Expander, Expander.HeaderProperty, "Files.Audio.BankName", bank.Node.Name, total);
+        LiveText.Bind(bank.Header, TextBlock.TextProperty, "Files.Audio.BankName", bank.Node.Path, total);
         if (selected == 0)
         {
             LiveText.Bind(bank.Status, TextBlock.TextProperty, "Files.Audio.NoMembersSelected");
@@ -286,7 +289,8 @@ internal sealed class FilesVabMemberChecks(FrameworkElement section, StackPanel 
 
     private sealed record Member(string Name, VabMemberIdentity Key);
 
-    private sealed record Bank(BrowseNode Node, Expander Expander, TextBlock Status, Button SelectAll, StackPanel MemberPanel)
+    private sealed record Bank(BrowseNode Node, Expander Expander, TextBlock Header, TextBlock Status, Button SelectAll,
+        StackPanel MemberPanel)
     {
         internal IReadOnlyList<Member>? Members { get; set; }
         internal HashSet<VabMemberIdentity> Excluded { get; } = [];

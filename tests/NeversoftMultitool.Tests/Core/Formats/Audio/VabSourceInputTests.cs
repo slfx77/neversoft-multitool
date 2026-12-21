@@ -121,6 +121,30 @@ public sealed class VabSourceInputTests
         Assert.Equal(1, source.Opens);
     }
 
+    [Fact]
+    public void SelectedBankSkipsAValidPartialAdpcmBlockLikeWholeBankExport()
+    {
+        using var output = new AudioConversionTestDirectory();
+        var bank = SfxTestBuilder.CreateVab([8, 16]);
+        var expectedDirectory = Path.Combine(output.Path, "whole");
+        var actualDirectory = Path.Combine(output.Path, "selected");
+        var expected = VabExtractor.ExtractToWav(bank, "planned", expectedDirectory, 22050);
+        Assert.True(expected.Success, expected.ErrorMessage);
+        Assert.Equal(1, expected.SamplesWritten);
+        using var cursor = new LatePlatformAudioTestStream(bank, seekable: false);
+        using var source = new WavePassThroughTestSource("original.vab", () => cursor);
+        var selection = new HashSet<VabMemberIdentity> { new(1), new(2) };
+
+        var actual = VabExtractor.ExtractSelectedSourceToWav(source, "planned", actualDirectory, 22050,
+            selection, TestContext.Current.CancellationToken);
+
+        Assert.True(actual.Success, actual.ErrorMessage);
+        Assert.Equal(expected.SamplesWritten, actual.SamplesWritten);
+        var path = Assert.Single(Directory.GetFiles(actualDirectory, "*.wav", SearchOption.AllDirectories));
+        Assert.Equal(Path.Combine(actualDirectory, "planned", "002.wav"), path);
+        Assert.Equal(File.ReadAllBytes(Path.Combine(expectedDirectory, "planned", "002.wav")), File.ReadAllBytes(path));
+    }
+
     /// <summary>Selected sparse samples keep the existing flat filename and Auto or explicit sample rate.</summary>
     [Fact]
     public void SingleCapturePreservesSelectedSampleBytesAndFilename()

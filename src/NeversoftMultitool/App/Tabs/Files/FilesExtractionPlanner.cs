@@ -53,6 +53,12 @@ internal sealed class FilesExtractionPlanner
         // CD.HED) is written once, by every route.
         checks.Sync();
         var checkedFiles = checks.CaptureFiles(choices.ArchiveContents);
+        if (choices.ConvertAudio && request.VabMembers.Keys.FirstOrDefault(file =>
+                !checkedFiles.Contains(file, ReferenceEqualityComparer.Instance)) is { } missingBank)
+        {
+            report("Files.Audio.MemberSelectionChanged", [missingBank.Path]);
+            return null;
+        }
         var files = await FilesIdenticalFiles.KeepOneAsync(tree, checkedFiles, request.Output, token,
             choices.ConvertAudio && request.VabMembers.Count > 0 ? SameVabSelection : null);
         var facts = await FilesFileProbe.ReadAllAsync(tree, files, choices, token);
@@ -84,6 +90,13 @@ internal sealed class FilesExtractionPlanner
                 _admissionReleases, token, request.VabMembers);
         if (Stopped())
         {
+            return null;
+        }
+
+        if (choices.ConvertAudio && request.VabMembers.Keys.FirstOrDefault(file => files.Contains(file) &&
+                (audio is null || !audio.Files.Contains(file))) is { } refusedBank)
+        {
+            report("Files.Audio.MemberSelectionChanged", [refusedBank.Path]);
             return null;
         }
 

@@ -35,6 +35,14 @@ internal sealed class FilesAudioPlayback
         _rendered.TryGetValue(key, out var path) && File.Exists(path) &&
         Path.GetExtension(path).Equals(".wav", StringComparison.OrdinalIgnoreCase) ? path : null;
 
+    /// <summary>Tests a destination against the folder that playback retires when Files closes.</summary>
+    internal bool IsTemporaryDestination(string path)
+    {
+        var relative = Path.GetRelativePath(_temporary, Path.GetFullPath(path));
+        return !Path.IsPathRooted(relative) && relative != ".." &&
+               !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+    }
+
     /// <summary>Plays with the window's codecs after Windows, as the Audio view did.</summary>
     /// <param name="decoders">The window's codec chain.</param>
     /// <exception cref="ArgumentNullException">The chain is null.</exception>

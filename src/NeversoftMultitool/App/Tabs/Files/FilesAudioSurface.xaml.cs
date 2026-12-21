@@ -108,11 +108,14 @@ public sealed partial class FilesAudioSurface : UserControl, IFilesPreviewSurfac
                 return;
             }
 
-            if (!string.Equals(Path.GetFullPath(target), Path.GetFullPath(wave.Path), StringComparison.OrdinalIgnoreCase))
+            if (_playback.IsTemporaryDestination(target))
             {
-                await Task.Run(() => TransactionalOutputFile.WriteTransactionally(target,
-                    wave.ProtectedSources, stage => File.Copy(wave.Path, stage, overwrite: true), token), token);
+                status.SetStatusResource("Files.Audio.WaveTemporaryDestination");
+                return;
             }
+
+            await Task.Run(() => TransactionalOutputFile.WriteTransactionally(target,
+                wave.ProtectedSources, stage => File.Copy(wave.Path, stage, overwrite: true), token), token);
             if (!token.IsCancellationRequested)
             {
                 status.SetStatusResource("Files.Audio.WaveSaved", target);

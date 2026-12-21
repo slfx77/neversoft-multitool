@@ -51,6 +51,40 @@ public sealed class SfxSourceBatchTests
         }
     }
 
+    [Fact]
+    public void SelectedCuesKeepTheCompletedOutputWhenAnotherCueHasNoCompleteAdpcmBlock()
+    {
+        using var output = new AudioConversionTestDirectory();
+        var bank = SfxTestBuilder.CreateVab([8, 16]);
+        var sheets = CreateSheets("VAB", "multi");
+        var expectedDirectory = Path.Combine(output.Path, "whole");
+        var actualDirectory = Path.Combine(output.Path, "selected");
+        Assert.True(ExportBytes(bank, "VAB", sheets, "planned", expectedDirectory, 22050).Success);
+
+        var bankPath = Path.Combine(output.Path, "original.vab");
+        File.WriteAllBytes(bankPath, bank);
+        var inputs = new List<(string FileName, string RelativePath, AssetSource Source)>();
+        foreach (var sheet in sheets)
+        {
+            var path = Path.Combine(output.Path, sheet.FileName);
+            File.WriteAllBytes(path, sheet.Data);
+            inputs.Add((sheet.FileName, sheet.RelativePath, new FileSystemAssetSource(path)));
+        }
+
+        var selection = new HashSet<VabMemberIdentity>
+        {
+            new(1, "sounds/effects.sfx", 0), new(2, "sounds/effects.sfx", 1)
+        };
+        var result = SfxSourceExtractor.ExtractBankToWav(new FileSystemAssetSource(bankPath), "VAB", inputs,
+            "planned", actualDirectory, 22050, TestContext.Current.CancellationToken, selection);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal(1, result.SamplesWritten);
+        var written = Assert.Single(Directory.GetFiles(actualDirectory, "*.wav", SearchOption.AllDirectories));
+        Assert.Equal(Path.Combine(actualDirectory, "planned", "effects", "001.wav"), written);
+        Assert.Equal(File.ReadAllBytes(Path.Combine(expectedDirectory, "planned", "effects", "001.wav")), File.ReadAllBytes(written));
+    }
+
     /// <summary>Both formats retain byte-exact cue layouts, collision planning, tuned rates and one raw-bank fallback.</summary>
     /// <param name="format">The existing VAB or KAT interpretation.</param>
     /// <param name="mode">The original single, multiple, colliding, mixed or fallback sheet selection.</param>

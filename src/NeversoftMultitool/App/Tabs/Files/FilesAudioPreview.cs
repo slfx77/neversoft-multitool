@@ -5,7 +5,6 @@ using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Browse;
-using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Audio;
 using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Media;
@@ -196,7 +195,7 @@ internal sealed class FilesAudioPreview
         ShowNames(item, vabRate);
         if (bankMemberCount is { } count)
         {
-            LiveText.Bind(_view.Name, TextBlock.TextProperty, "Files.Audio.BankName", admittedParent.FileName, count);
+            LiveText.Bind(_view.Name, TextBlock.TextProperty, "Files.Audio.BankName", node.Path, count);
         }
         // A member reads its bank's bytes, so the bank's file stays readable while it plays.
         var leased = node.Origin is MemberOrigin member ? member.Container : node;
@@ -213,15 +212,13 @@ internal sealed class FilesAudioPreview
             if (isVab && sample is not null && _playback.RenderedWavePath(key) is { } path)
             {
                 var sources = admittedParent.CueSheets.Select(static sheet => sheet.Source).Prepend(admittedParent.Source);
-                SelectedVabWave = new FilesVabWave(path, [.. sources.Select(ProtectedPath)]);
+                var originalPath = BrowseAssetSources.PhysicalInputPath(node, tree);
+                SelectedVabWave = new FilesVabWave(path, [.. sources.Select(source => source.FileSystemPath ?? originalPath)]);
                 _view.SaveWave.Visibility = Visibility.Visible;
                 _view.SaveWave.IsEnabled = true;
             }
         }
     }
-
-    private static string? ProtectedPath(AssetSource source) => source.FileSystemPath ??
-        (source is ArchiveAssetSource archived ? archived.Backend.ArchivePath : null);
 
     /// <summary>Shows the player's failure under the sound, as the Audio view did.</summary>
     /// <param name="message">The decoder's or Windows' message.</param>
@@ -319,7 +316,7 @@ internal sealed class FilesAudioPreview
     {
         if (file.AudioFormat == "XA" && file.CachedChildren is null)
         {
-            file.CachedChildren = await Task.Run(() => AudioConverterTabOperations.EnumerateChildren(file, token), token);
+            file.CacheChildren(await Task.Run(() => AudioConverterTabOperations.EnumerateChildren(file, token), token));
         }
 
         return file.IsExpandable;
@@ -336,7 +333,8 @@ internal sealed class FilesAudioPreview
 
         if (AcquireLease(node, tree) is not { } lease)
         {
-            return [];
+            token.ThrowIfCancellationRequested();
+            throw new InvalidOperationException("The bank's original source is no longer available");
         }
 
         IAsyncDisposable release = lease;
@@ -344,7 +342,7 @@ internal sealed class FilesAudioPreview
         {
             var members = await Task.Run(() => AudioConverterTabOperations.EnumerateChildren(bank, token), token);
             token.ThrowIfCancellationRequested();
-            return bank.CachedChildren ??= members;
+            return bank.CacheChildren(members);
         }
         catch (Exception error) when (AudioSourceInput.GetRetirement(error) is { } cursor)
         {
@@ -360,11 +358,14 @@ internal sealed class FilesAudioPreview
     /// <summary>Shows the bank's members without changing the focused file or batch checks.</summary>
     private AudioSampleEntry ShowBankPicker(BrowseNode node, IReadOnlyList<AudioSampleEntry> members)
     {
-        _bankNode = null;
         _bankSelection = Math.Clamp(_bankSelection, 0, members.Count - 1);
-        _view.BankMember.ItemsSource = members.Select(AudioMemberProvider.NameOf).ToArray();
-        _view.BankMember.SelectedIndex = _bankSelection;
-        _bankNode = node;
+        if (!ReferenceEquals(_bankNode, node))
+        {
+            _bankNode = null;
+            _view.BankMember.ItemsSource = members.Select(AudioMemberProvider.NameOf).ToArray();
+            _view.BankMember.SelectedIndex = _bankSelection;
+            _bankNode = node;
+        }
         _view.BankMember.Visibility = Visibility.Visible;
         return members[_bankSelection];
     }
@@ -410,8 +411,12 @@ internal sealed class FilesAudioPreview
         _view.Placeholder.Visibility = Visibility.Collapsed;
         _view.Loading.IsActive = true;
         _view.Icon.Visibility = Visibility.Collapsed;
-        _view.BankMember.Visibility = Visibility.Collapsed;
+        if (_bankNode is null)
+        {
+            _view.BankMember.Visibility = Visibility.Collapsed;
+        }
         _view.VabRate.Visibility = Visibility.Collapsed;
+        _view.VabRate.IsEnabled = false;
         _view.MidiOptions.Visibility = Visibility.Collapsed;
         LiveText.SetValue(_view.Error, TextBlock.TextProperty, string.Empty);
         _view.Error.Visibility = Visibility.Collapsed;

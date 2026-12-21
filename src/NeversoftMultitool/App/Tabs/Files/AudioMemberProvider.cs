@@ -79,8 +79,8 @@ internal sealed class AudioMemberProvider : IBrowseMemberProvider
             return [];
         }
 
-        var sounds = AudioConverterTabOperations.EnumerateChildren(bank, cancellationToken);
-        bank.CachedChildren = sounds;
+        var sounds = bank.CachedChildren ??
+            bank.CacheChildren(AudioConverterTabOperations.EnumerateChildren(bank, cancellationToken));
         return [.. sounds.Select(static sound => new BrowseMemberRow(NameOf(sound), BrowseMedia.Audio, sound,
             sound.DataSize))];
     }

@@ -153,15 +153,8 @@ internal static class SfxSourceExtractor
         if (SfxCueSheetBatchExporter.TryExtractResolvedToWav(resolved, stem, bank, outputDir,
                 out var cueResult, cancellationToken))
         {
-            if (members is not null && cueResult.SamplesWritten != members.Count)
-            {
-                return new AudioConvertResult
-                {
-                    SamplesWritten = cueResult.SamplesWritten,
-                    ErrorMessage = $"{cueResult.SamplesWritten} of {members.Count} selected VAB cues were written."
-                };
-            }
-
+            // The selected identities were already matched against resolved mappings. Keep the cue writer's
+            // existing partial-output result for a mapping without a decodable complete waveform.
             return cueResult;
         }
 

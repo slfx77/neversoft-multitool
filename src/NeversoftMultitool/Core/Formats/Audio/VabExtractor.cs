@@ -418,15 +418,8 @@ public static class VabExtractor
             currentOffset += size;
         }
 
-        if (members is not null && filesWritten != members.Count)
-        {
-            return new AudioConvertResult
-            {
-                SamplesWritten = filesWritten,
-                ErrorMessage = $"{filesWritten} of {members.Count} selected VAB waveforms were written."
-            };
-        }
-
+        // Selection identities were validated against the size table before writing. A valid short waveform
+        // containing no complete frames is skipped just as it is in an unfiltered bank export.
         return new AudioConvertResult { Success = true, SamplesWritten = filesWritten };
     }
 

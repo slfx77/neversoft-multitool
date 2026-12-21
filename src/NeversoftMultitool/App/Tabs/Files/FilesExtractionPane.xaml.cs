@@ -24,6 +24,7 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
     private readonly FilesExtractionRun _run;
     private readonly FilesExtractionSettings _settings;
     private readonly FilesVabMemberChecks _vabMembers;
+    private bool _starting;
     private FilesAudioRows? _audioRows;
     private FilesBitmapRows? _bitmapRows;
     private FilesGalleryChecks? _checks;
@@ -181,7 +182,7 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
     private void UpdateCommands()
     {
         var busy = _run.IsBusy;
-        var ready = !_disposed && _hasSource && !busy && _checks?.CheckedCount > 0 && _vabMembers.CanExtract;
+        var ready = !_disposed && _hasSource && !busy && !_starting && _checks?.CheckedCount > 0 && _vabMembers.CanExtract;
         ExtractButton.IsEnabled = ready;
         CancelButton.IsEnabled = !_disposed && busy;
         if (_extractSelected is { } extractSelected)
@@ -243,36 +244,50 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
     }
 
     /// <summary>
-    ///     Writes the checked files, as BMT's Start does: the choices are read now, the output folder is the one typed
-    ///     or picked, or the folder picker asks for one while the field is empty, then the Extract runs. It is dropped
-    ///     when another source opened while the picker was open.
+    ///     Writes the checked files after the output folder is known. The current options and member choices are
+    ///     captured together; a refresh cannot turn a previously selected subset into a whole-bank conversion.
     /// </summary>
     /// <param name="sender">Extract.</param>
     /// <param name="args">Unused.</param>
     private async void OnExtractClick(object sender, RoutedEventArgs args)
     {
-        if (_disposed || _run.IsBusy || !_vabMembers.CanExtract || _paneStatus is not { } status || _rows is not { } rows ||
+        if (_disposed || _starting || _run.IsBusy || !_vabMembers.CanExtract || _paneStatus is not { } status || _rows is not { } rows ||
             _bitmapRows is not { } bitmapRows || _audioRows is not { } audioRows || _checks?.Current is not { } target)
         {
             return;
         }
 
         var epoch = _sourceEpoch;
-        var choices = _settings.Capture();
-        var vabMembers = _vabMembers.Capture();
-        var options = _settings.CaptureTextureOptions();
+        var beforePicker = _vabMembers.Capture();
+        _starting = true;
+        UpdateCommands();
         try
         {
             var output = await OutputFolder.CaptureAsync(() => status.PickFolderAsync(),
                 () => !_disposed && epoch == _sourceEpoch);
             if (output is null || _disposed || epoch != _sourceEpoch || _checks?.Current is not { } now ||
-                !ReferenceEquals(now.Checks, target.Checks))
+                !ReferenceEquals(now.Checks, target.Checks) || !ReferenceEquals(now.Tree, target.Tree))
             {
                 return;
             }
 
+            FollowChecks();
+            var choices = _settings.Capture();
+            var vabMembers = _vabMembers.Capture();
+            if (choices.ConvertAudio && beforePicker.Keys.FirstOrDefault(file =>
+                    !vabMembers.TryGetValue(file, out var selected) || !beforePicker[file].SetEquals(selected)) is { } changedBank)
+            {
+                status.SetStatusResource("Files.Audio.MemberSelectionChanged", changedBank.Path);
+                return;
+            }
+            if (!_vabMembers.CanExtract)
+            {
+                status.SetStatusResource("Files.Audio.MembersNotReady");
+                return;
+            }
+
             await _run.RunAsync(new FilesExtractionRequest(now.Tree, now.Checks, rows, bitmapRows, audioRows, output,
-                choices, options, status, _refreshTree ?? (static () => { }), () => epoch == _sourceEpoch)
+                choices, _settings.CaptureTextureOptions(), status, _refreshTree ?? (static () => { }), () => epoch == _sourceEpoch)
             {
                 VabMembers = vabMembers
             });
@@ -283,6 +298,14 @@ public sealed partial class FilesExtractionPane : UserControl, IAsyncDisposable
             if (!_disposed)
             {
                 status.SetStatusResource("Files.Extract.Failed", error.Message);
+            }
+        }
+        finally
+        {
+            _starting = false;
+            if (!_disposed)
+            {
+                UpdateCommands();
             }
         }
     }
