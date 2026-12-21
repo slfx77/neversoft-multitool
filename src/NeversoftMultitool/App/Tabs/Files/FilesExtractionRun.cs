@@ -3,6 +3,7 @@
 using System.Diagnostics;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Browse;
+using NeversoftMultitool.Core.Formats.Audio;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Workflows;
 
@@ -23,7 +24,12 @@ namespace NeversoftMultitool;
 internal sealed record FilesExtractionRequest(BrowseTree Tree, FilesChecks Checks, FilesTextureRows TextureRows,
     FilesBitmapRows BitmapRows, FilesAudioRows AudioRows, string Output, FilesExtractionChoices Choices,
     TexturesExtractionOptions TextureOptions, ScopedWindowWorkflowServices Status, Action RefreshTree,
-    Func<bool> Shown);
+    Func<bool> Shown)
+{
+    /// <summary>Explicit VAB subsets captured with the extraction settings, keyed by the original checked bank.</summary>
+    internal IReadOnlyDictionary<BrowseNode, IReadOnlySet<VabMemberIdentity>> VabMembers { get; init; } =
+        new Dictionary<BrowseNode, IReadOnlySet<VabMemberIdentity>>(ReferenceEqualityComparer.Instance);
+}
 
 /// <summary>
 ///     One Extract of the Files Extraction page, BMT's Start (AssetBrowserTab.xaml:847): with Recursively extract

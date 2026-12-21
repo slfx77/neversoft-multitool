@@ -7,40 +7,45 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:loc="using:NeversoftMultitool"
   xmlns:playback="using:Slfx77.Multitool.WinUI.Playback">
-  <!--
-    The Audio view's preview as a Files surface: the sound icon in its dark card (a ring while the sound is prepared),
-    the file or sound name, the format line, the player over the sound's waveform, then a preview error in the theme's
-    critical colour.
-  -->
-  <StackPanel Margin="4" Spacing="12">
-    <Border Style="{StaticResource DarkCardBorderStyle}" MinHeight="80" HorizontalAlignment="Stretch">
-      <Grid>
-        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
-          <FontIcon x:Name="Icon" FontSize="36" Glyph="&#xE8D6;" HorizontalAlignment="Center"
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="4" Spacing="8">
+      <Grid ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid Width="28" Height="28" VerticalAlignment="Top">
+          <FontIcon x:Name="Icon" FontSize="20" Glyph="&#xE8D6;"
                     Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-          <TextBlock x:Name="Placeholder" FontSize="11" TextAlignment="Center"
+          <ProgressRing x:Name="LoadingRing" IsActive="False" Width="22" Height="22" />
+        </Grid>
+        <StackPanel Grid.Column="1" Spacing="2">
+          <TextBlock x:Name="FileNameText" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"
+                     AutomationProperties.AutomationId="Files.Preview.Audio.Name" />
+          <TextBlock x:Name="InfoText" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                     AutomationProperties.AutomationId="Files.Preview.Audio.Info"
+                     AutomationProperties.LiveSetting="Polite" />
+          <TextBlock x:Name="Placeholder" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
                      Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                      loc:LiveText.Keys="Text=UI.ClickOnAnEntryToPreview" />
         </StackPanel>
-        <ProgressRing x:Name="LoadingRing" IsActive="False" Width="32" Height="32"
-                      HorizontalAlignment="Center" VerticalAlignment="Center" />
       </Grid>
-    </Border>
-    <TextBlock x:Name="FileNameText" HorizontalAlignment="Center" FontSize="12" FontWeight="SemiBold"
-               TextTrimming="CharacterEllipsis" AutomationProperties.AutomationId="Files.Preview.Audio.Name" />
-    <TextBlock x:Name="InfoText" HorizontalAlignment="Center" FontSize="11" TextWrapping="Wrap"
-               TextAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-               AutomationProperties.AutomationId="Files.Preview.Audio.Info"
-               AutomationProperties.LiveSetting="Polite" />
-    <loc:FilesVabRatePicker x:Name="VabRate" Visibility="Collapsed"
-                            AutomationProperties.AutomationId="Files.Preview.Audio.VabRate" />
-    <ContentPresenter x:Name="MidiOptions" Visibility="Collapsed" HorizontalAlignment="Stretch" />
-    <playback:NativeMediaPreview x:Name="Player" ShowAudioWaveform="True" IsAudioOnly="True"
-                                 AutomationProperties.AutomationId="Files.Preview.Audio.Playback" />
-    <TextBlock x:Name="ErrorText" HorizontalAlignment="Center" FontSize="11" TextWrapping="Wrap"
-               TextAlignment="Center" Visibility="Collapsed"
-               Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-               AutomationProperties.AutomationId="Files.Preview.Audio.Error"
-               AutomationProperties.LiveSetting="Assertive" />
-  </StackPanel>
+      <ComboBox x:Name="BankMember" Visibility="Collapsed" HorizontalAlignment="Stretch"
+                AutomationProperties.AutomationId="Files.Preview.Audio.BankMember"
+                loc:LiveText.Keys="Header=Files.Audio.BankMember;AutomationProperties.Name=Files.Audio.BankMember" />
+      <loc:FilesVabRatePicker x:Name="VabRate" Visibility="Collapsed" CaptionKey="Files.Audio.PreviewRate"
+                              AutomationProperties.AutomationId="Files.Preview.Audio.VabRate" />
+      <ContentPresenter x:Name="MidiOptions" Visibility="Collapsed" HorizontalAlignment="Stretch" />
+      <playback:NativeMediaPreview x:Name="Player" ShowAudioWaveform="True" IsAudioOnly="True"
+                                   AutomationProperties.AutomationId="Files.Preview.Audio.Playback" />
+      <Button x:Name="SaveWave" Visibility="Collapsed" IsEnabled="False" HorizontalAlignment="Left"
+              AutomationProperties.AutomationId="Files.Preview.Audio.SaveWave"
+              loc:LiveText.Keys="Content=Files.Audio.SaveWave;AutomationProperties.Name=Files.Audio.SaveWave" />
+      <TextBlock x:Name="ErrorText" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                 Visibility="Collapsed" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                 AutomationProperties.AutomationId="Files.Preview.Audio.Error"
+                 AutomationProperties.LiveSetting="Assertive" />
+    </StackPanel>
+  </ScrollViewer>
 </UserControl>

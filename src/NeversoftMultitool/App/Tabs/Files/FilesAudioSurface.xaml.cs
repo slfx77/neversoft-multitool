@@ -2,10 +2,12 @@
 
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Browse;
 using NeversoftMultitool.Core.Settings;
 using Slfx77.Multitool.Media.Playback;
 using Slfx77.Multitool.WinUI.Playback;
+using Slfx77.Multitool.WinUI.Workflows;
 
 namespace NeversoftMultitool;
 
@@ -21,6 +23,9 @@ public sealed partial class FilesAudioSurface : UserControl, IFilesPreviewSurfac
     private readonly NativeMediaSession _media;
     private readonly DebouncedAction _persistVolume;
     private readonly FilesAudioPlayback _playback = new();
+    private readonly CancellationTokenSource _saveLifetime = new();
+    private ScopedWindowWorkflowServices? _status;
+    private Task _saving = Task.CompletedTask;
     private FilesAudioPreview? _preview;
     private Task? _disposal;
     private bool _disposed;
@@ -37,6 +42,7 @@ public sealed partial class FilesAudioSurface : UserControl, IFilesPreviewSurfac
         _media = new NativeMediaSession(Player);
         _media.Failed += OnFailed;
         Player.VolumeChanged += OnVolumeChanged;
+        SaveWave.Click += OnSaveWaveClick;
     }
 
     /// <inheritdoc />
@@ -71,12 +77,66 @@ public sealed partial class FilesAudioSurface : UserControl, IFilesPreviewSurfac
         }
 
         _preview = new FilesAudioPreview(rows, _media, Player, _playback,
-            new FilesAudioView(Icon, Placeholder, LoadingRing, FileNameText, InfoText, ErrorText, VabRate, MidiOptions));
+            new FilesAudioView(Icon, Placeholder, LoadingRing, FileNameText, InfoText, ErrorText, BankMember, SaveWave,
+                VabRate, MidiOptions));
         _preview.Configure(decline);
     }
 
     /// <summary>Hosts the window's MIDI settings beside the selected MIDI's preview.</summary>
     internal void ConfigureMidiOptions(FrameworkElement options) => MidiOptions.Content = options;
+
+    internal void ConfigureStatus(ScopedWindowWorkflowServices status) => _status ??= status;
+
+    private void OnSaveWaveClick(object sender, RoutedEventArgs args)
+    {
+        if (!_disposed && _saving.IsCompleted && _status is { } status && _preview?.SelectedVabWave is { } wave)
+        {
+            _saving = SaveWaveAsync(wave, status, _saveLifetime.Token);
+        }
+    }
+
+    private async Task SaveWaveAsync(FilesVabWave wave, ScopedWindowWorkflowServices status, CancellationToken token)
+    {
+        SaveWave.IsEnabled = false;
+        try
+        {
+            var description = status.Localization.Language.Catalog.GetString("Files.Extraction.Format.Wav");
+            var target = await status.PickSaveFileAsync(Path.GetFileNameWithoutExtension(wave.Path), description,
+                [".wav"], token);
+            if (target is null || token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (_playback.IsTemporaryDestination(target))
+            {
+                status.SetStatusResource("Files.Audio.WaveTemporaryDestination");
+                return;
+            }
+
+            await Task.Run(() => TransactionalOutputFile.WriteTransactionally(target,
+                wave.ProtectedSources, stage => File.Copy(wave.Path, stage, overwrite: true), token), token);
+            if (!token.IsCancellationRequested)
+            {
+                status.SetStatusResource("Files.Audio.WaveSaved", target);
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            if (!token.IsCancellationRequested)
+            {
+                status.SetStatusResource("Files.Audio.WaveSaveFailed", error.Message);
+            }
+        }
+        finally
+        {
+            if (!_disposed && _preview?.SelectedVabWave is not null)
+            {
+                SaveWave.IsEnabled = true;
+            }
+        }
+    }
 
     /// <summary>Plays with the window's codecs after Windows, as the Audio view did.</summary>
     /// <param name="decoders">The window's codec chain.</param>
@@ -141,12 +201,26 @@ public sealed partial class FilesAudioSurface : UserControl, IFilesPreviewSurfac
         if (!_disposed)
         {
             _disposed = true;
+            SaveWave.Click -= OnSaveWaveClick;
+            _saveLifetime.Cancel();
             _preview?.Dispose();
             Player.VolumeChanged -= OnVolumeChanged;
             _media.Failed -= OnFailed;
         }
 
         List<Exception> failures = [];
+        try
+        {
+            await _saving;
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
+        finally
+        {
+            _saveLifetime.Dispose();
+        }
         if (!_mediaDisposed)
         {
             try
@@ -158,6 +232,18 @@ public sealed partial class FilesAudioSurface : UserControl, IFilesPreviewSurfac
             {
                 failures.Add(error);
             }
+        }
+
+        try
+        {
+            if (_preview is { } preview)
+            {
+                await preview.RetryMemberInputsAsync();
+            }
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
         }
 
         try

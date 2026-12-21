@@ -15,6 +15,20 @@ namespace NeversoftMultitool.Tests.Core.Browse;
 /// </summary>
 public sealed class BrowseTreeArchiveTests(TestPaths paths)
 {
+    [Fact]
+    public async Task PreviewSaveProtectsThePhysicalRootOfANestedArchive()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var (wad, hed) = BrowseTestArchives.Wad(("game.jar", BrowseTestArchives.Jar(("res/picture.png", [1, 2, 3]))));
+        await using var folder = BrowseTestFolder.CreateFiles(("TEST.WAD", wad), ("TEST.HED", hed));
+        await using var tree = await folder.LoadFolderTreeAsync(token);
+        await tree.EnterArchiveAsync(tree.Find("TEST.WAD")!, null, token);
+        await tree.EnterArchiveAsync(tree.Find("TEST.WAD/game.jar")!, null, token);
+        var picture = tree.Find("TEST.WAD/game.jar/res/picture.png");
+        Assert.NotNull(picture);
+        Assert.Equal(folder.PathOf("TEST.WAD"), BrowseAssetSources.PhysicalInputPath(picture, tree));
+    }
+
     private static readonly byte[] Text = [9, 8];
 
     [Fact]

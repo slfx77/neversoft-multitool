@@ -81,6 +81,70 @@ public sealed class VabSourceInputTests
         Assert.False(source.Disposed);
     }
 
+    [Theory]
+    [InlineData(3, true)]
+    [InlineData(2, false)]
+    [InlineData(0, false)]
+    public void SelectedBankOutputKeepsOriginalMemberNamesAndRejectsInvalidSelection(int index, bool valid)
+    {
+        using var output = new AudioConversionTestDirectory();
+        var bank = CreateBank();
+        var expectedDirectory = Path.Combine(output.Path, "expected");
+        var actualDirectory = Path.Combine(output.Path, "selected");
+        Assert.True(VabExtractor.ExtractToWav(bank, "planned", expectedDirectory, 22050).Success);
+        using var cursor = new LatePlatformAudioTestStream(bank, seekable: false)
+        {
+            BeforeClose = () => Assert.False(Directory.Exists(actualDirectory))
+        };
+        using var source = new WavePassThroughTestSource("original.vab", () => cursor);
+        var selection = new HashSet<VabMemberIdentity>();
+        if (index > 0) selection.Add(new VabMemberIdentity(index));
+
+        var result = VabExtractor.ExtractSelectedSourceToWav(source, "planned", actualDirectory, 22050,
+            selection, TestContext.Current.CancellationToken);
+
+        Assert.Equal(valid, result.Success);
+        Assert.Equal(valid ? 1 : 0, result.SamplesWritten);
+        if (valid)
+        {
+            var path = Assert.Single(Directory.GetFiles(actualDirectory, "*.wav", SearchOption.AllDirectories));
+            Assert.Equal(Path.Combine(actualDirectory, "planned", "003.wav"), path);
+            Assert.Equal(File.ReadAllBytes(Path.Combine(expectedDirectory, "planned", "003.wav")), File.ReadAllBytes(path));
+            Assert.Equal(22050, ReadWaveRate(path));
+        }
+        else
+        {
+            Assert.False(Directory.Exists(actualDirectory));
+        }
+
+        Assert.True(cursor.Closed);
+        Assert.Equal(1, source.Opens);
+    }
+
+    [Fact]
+    public void SelectedBankSkipsAValidPartialAdpcmBlockLikeWholeBankExport()
+    {
+        using var output = new AudioConversionTestDirectory();
+        var bank = SfxTestBuilder.CreateVab([8, 16]);
+        var expectedDirectory = Path.Combine(output.Path, "whole");
+        var actualDirectory = Path.Combine(output.Path, "selected");
+        var expected = VabExtractor.ExtractToWav(bank, "planned", expectedDirectory, 22050);
+        Assert.True(expected.Success, expected.ErrorMessage);
+        Assert.Equal(1, expected.SamplesWritten);
+        using var cursor = new LatePlatformAudioTestStream(bank, seekable: false);
+        using var source = new WavePassThroughTestSource("original.vab", () => cursor);
+        var selection = new HashSet<VabMemberIdentity> { new(1), new(2) };
+
+        var actual = VabExtractor.ExtractSelectedSourceToWav(source, "planned", actualDirectory, 22050,
+            selection, TestContext.Current.CancellationToken);
+
+        Assert.True(actual.Success, actual.ErrorMessage);
+        Assert.Equal(expected.SamplesWritten, actual.SamplesWritten);
+        var path = Assert.Single(Directory.GetFiles(actualDirectory, "*.wav", SearchOption.AllDirectories));
+        Assert.Equal(Path.Combine(actualDirectory, "planned", "002.wav"), path);
+        Assert.Equal(File.ReadAllBytes(Path.Combine(expectedDirectory, "planned", "002.wav")), File.ReadAllBytes(path));
+    }
+
     /// <summary>Selected sparse samples keep the existing flat filename and Auto or explicit sample rate.</summary>
     [Fact]
     public void SingleCapturePreservesSelectedSampleBytesAndFilename()

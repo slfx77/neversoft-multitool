@@ -200,7 +200,8 @@ public sealed class N64AudioGuiSourceContractTests
         ContainsCode(execute,
             "return AudioConverterTabOperations.ConvertFile(request.Entry, request.Batch.OutputDir, " +
             "request.Batch.VabSampleRate, request.Batch.OutputStems[request.Index], " +
-            "request.Batch.MidiOptions, cancellationToken);");
+            "request.Batch.MidiOptions, vabMembers: request.Batch.VabMembers.GetValueOrDefault(request.Index), " +
+            "cancellationToken: cancellationToken);");
         AssertBefore(execute, "request.Batch.CaptureInputFailure(error)",
             "if (error is OperationCanceledException && cancellationToken.IsCancellationRequested)");
         AssertBefore(execute, "request.Batch.CaptureInputFailure(error)", "return new AudioConvertResult { ErrorMessage = error.Message }");

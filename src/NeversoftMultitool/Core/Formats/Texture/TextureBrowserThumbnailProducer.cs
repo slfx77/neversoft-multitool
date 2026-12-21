@@ -35,6 +35,10 @@ internal sealed class TextureBrowserThumbnailProducer : IAsyncDisposable
         "Texture artwork inputs failed.", "Texture artwork preparation and input cleanup failed.",
         "Texture artwork input cleanup reporting failed.", "Texture artwork input retirement retry failed.",
         "Texture artwork input retirement failed.");
+    /// <summary>The Files gallery chooses zoom at layout time and has no persistent picture cache.</summary>
+    internal static TextureBrowserThumbnailProducer ForFiles() => new(null) { PreserveNativePixels = true };
+
+    private bool PreserveNativePixels { get; init; }
     private readonly ApplicationThumbnailCache? _cache;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly RetainedWorkflowOperation _inputs;
@@ -310,7 +314,7 @@ internal sealed class TextureBrowserThumbnailProducer : IAsyncDisposable
         finally { _gate.Release(); }
     }
 
-    private static DecodedImage? DecodeAndFit(AssetSource source, int textureIndex, int cellPixels,
+    private DecodedImage? DecodeAndFit(AssetSource source, int textureIndex, int cellPixels,
         Func<AssetSource, int, CancellationToken, DecodedImage?> decode, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
@@ -327,7 +331,9 @@ internal sealed class TextureBrowserThumbnailProducer : IAsyncDisposable
             throw new NotSupportedException("The decoded texture exceeds the gallery pixel budget.");
         }
 
-        return ImageThumbnailFitter.Fit(decoded, cellPixels, token);
+        return PreserveNativePixels
+            ? ImageThumbnailFitter.FitForGallery(decoded, cellPixels, token)
+            : ImageThumbnailFitter.Fit(decoded, cellPixels, token);
     }
 
     private static void CheckKnownSourceSize(AssetSource source)

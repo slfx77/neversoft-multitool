@@ -688,6 +688,7 @@ internal static partial class AudioConverterTabOperations
     /// <param name="outputStem">The stem planned from the full original parent set.</param>
     /// <param name="midiOptions">Captured MIDI rendering settings.</param>
     /// <param name="cancellationToken">The existing GUI conversion token.</param>
+    /// <param name="vabMembers">The selected original VAB members, or null for the complete bank.</param>
     /// <returns>The original decoder or catalog result without changing batch status policy.</returns>
     public static AudioConvertResult ConvertFile(
         AudioFileEntry entry,
@@ -695,9 +696,24 @@ internal static partial class AudioConverterTabOperations
         int vabSampleRate,
         string outputStem,
         MidiRenderOptions? midiOptions = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IReadOnlySet<VabMemberIdentity>? vabMembers = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (vabMembers is not null)
+        {
+            if (entry.AudioFormat != "VAB")
+            {
+                throw new InvalidOperationException("VAB member selection requires a VAB bank.");
+            }
+
+            if (entry.CueSheets.Count == 0)
+            {
+                return VabExtractor.ExtractSelectedSourceToWav(entry.Source, outputStem, outputDir, vabSampleRate,
+                    vabMembers, cancellationToken);
+            }
+        }
+
         if (entry.GbcWaveCatalog is not null)
         {
             return GbcWaveAudioRows.Export(entry, null, Path.Combine(outputDir, outputStem), outputStem, cancellationToken);
@@ -729,7 +745,7 @@ internal static partial class AudioConverterTabOperations
         {
             return SfxSourceExtractor.ExtractBankToWav(source, entry.AudioFormat,
                 entry.CueSheets.Select(static binding => (binding.FileName, binding.RelativePath, binding.Source)),
-                outputStem, outputDir, vabSampleRate, cancellationToken);
+                outputStem, outputDir, vabSampleRate, members: vabMembers, cancellationToken: cancellationToken);
         }
 
         if (entry.AudioFormat == "OTA")

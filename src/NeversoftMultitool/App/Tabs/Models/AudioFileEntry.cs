@@ -11,6 +11,7 @@ public class AudioFileEntry : BaseFileEntry, IListEntry
     private double? _durationSeconds;
     private bool _isExpanded;
     private int _sampleCount;
+    private List<AudioSampleEntry>? _cachedChildren;
 
     public required string FileName { get; init; }
     public required string AudioFormat { get; init; }
@@ -123,7 +124,11 @@ public class AudioFileEntry : BaseFileEntry, IListEntry
     /// <summary>
     ///     Cached child sample entries, populated on first expand.
     /// </summary>
-    internal List<AudioSampleEntry>? CachedChildren { get; set; }
+    internal List<AudioSampleEntry>? CachedChildren => Volatile.Read(ref _cachedChildren);
+
+    /// <summary>Publishes one stable child list even when the preview and expanded bank finish concurrently.</summary>
+    internal List<AudioSampleEntry> CacheChildren(List<AudioSampleEntry> children) =>
+        Interlocked.CompareExchange(ref _cachedChildren, children, null) ?? children;
 
     internal int ExpandRequestVersion { get; set; }
 

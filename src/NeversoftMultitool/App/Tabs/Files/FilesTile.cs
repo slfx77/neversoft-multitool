@@ -14,6 +14,7 @@ namespace NeversoftMultitool;
 internal sealed class FilesTile : ThumbnailItem<BrowseNode>, IDisposable
 {
     private readonly Func<BrowseNode, bool> _hasArtwork;
+    private ThumbnailArtworkMode _artworkMode;
     private IStringCatalog _catalog;
     private string _folder = string.Empty;
     private string? _size;
@@ -90,6 +91,20 @@ internal sealed class FilesTile : ThumbnailItem<BrowseNode>, IDisposable
     ///     in steps 7 to 9. Everything else keeps its glyph.
     /// </summary>
     public override bool CanRequestThumbnail => _hasArtwork(Reference);
+
+    /// <inheritdoc />
+    public override ThumbnailArtworkMode ArtworkMode => _artworkMode;
+
+    /// <summary>Applies the treatment of the producer that accepted this particular occurrence.</summary>
+    internal void SetArtworkMode(ThumbnailArtworkMode mode)
+    {
+        if (_artworkMode == mode)
+        {
+            return;
+        }
+        _artworkMode = mode;
+        OnPropertyChanged(nameof(ArtworkMode));
+    }
 
     /// <inheritdoc />
     public override string NoArtworkGlyph => GlyphOf(Reference);
