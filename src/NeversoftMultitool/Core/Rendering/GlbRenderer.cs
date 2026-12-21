@@ -142,6 +142,9 @@ public static class GlbRenderer
             return RenderThroughPose(scene, triangles, camera);
         }
 
+        // The sky follows the camera, so it takes no part in the framing.
+        var sky = GlbSky.Take(scene, triangles);
+
         // Apply view rotation (azimuth/elevation camera)
         var (projMinX, projMinY, projWidth, projHeight) =
             ApplyViewRotation(triangles, azimuthDeg, elevationDeg);
@@ -204,6 +207,11 @@ public static class GlbRenderer
         var ssPixels = new byte[ssWidth * ssHeight * 4];
         var depthBuffer = new float[ssWidth * ssHeight];
         Array.Fill(depthBuffer, float.MinValue);
+        if (GlbSky.Paints(scene, sky))
+        {
+            GlbSky.PaintOrthographic(ssPixels, scene, sky, OrthographicForward(azimuthDeg, elevationDeg),
+                NearPlaneFor(scene));
+        }
 
         // Rasterize all triangles
         var submeshes = scene.Submeshes;
@@ -229,13 +237,16 @@ public static class GlbRenderer
     {
         var ssWidth = pose.Width * SsaaFactor;
         var ssHeight = pose.Height * SsaaFactor;
+        var nearPlane = NearPlaneFor(scene);
+        var sky = GlbSky.Take(scene, triangles);
 
         var projected = PerspectiveProjector.Project(
-            triangles, pose, ssWidth, ssHeight, NearPlaneFor(scene));
+            triangles, pose, ssWidth, ssHeight, nearPlane);
 
         // Everything can legitimately fall behind the eye — the pose may look away
-        // from the model. That is a black frame, not an error.
-        if (projected.Count == 0)
+        // from the model. That is a black frame, not an error, unless there is sky to see.
+        var paintsSky = GlbSky.Paints(scene, sky);
+        if (projected.Count == 0 && !paintsSky)
         {
             return CreateBackground(pose.Width, pose.Height);
         }
@@ -243,6 +254,10 @@ public static class GlbRenderer
         var ssPixels = new byte[ssWidth * ssHeight * 4];
         var depthBuffer = new float[ssWidth * ssHeight];
         Array.Fill(depthBuffer, float.MinValue);
+        if (paintsSky)
+        {
+            GlbSky.PaintThroughPose(ssPixels, ssWidth, ssHeight, scene, sky, pose, nearPlane, SsaaFactor);
+        }
 
         var submeshes = scene.Submeshes;
         var indirect = WiiGxIndirectFrame.Create(scene, pose.GetBasis().Forward);
@@ -286,6 +301,7 @@ public static class GlbRenderer
 
         SmoothNormals(scene);
         var triangles = CollectTriangles(scene);
+        GlbSky.Take(scene, triangles);
         return ApplyViewRotation(triangles, azimuthDeg, elevationDeg);
     }
 

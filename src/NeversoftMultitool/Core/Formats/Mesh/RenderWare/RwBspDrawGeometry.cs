@@ -19,9 +19,13 @@ internal sealed record RwBspDrawBatch(int SectorIndex, int BatchIndex, RwBspSect
 internal sealed record RwBspDrawMaterial(int MaterialIndex, ushort Priority, byte Flags)
 {
     /// <summary>The retail level loader clears the runtime BinMesh index count for this material.</summary>
-    internal bool HiddenAtLoad => (Flags & 0x02) != 0;
+    internal bool HiddenAtLoad => IsHiddenAtLoad(Flags);
     internal bool LatePhase => (Flags & 0x08) != 0;
     internal bool MasksDepthWrites => (Flags & 0x10) != 0;
+
+    /// <summary>Whether a material's AF01 pass flags make the loader (SLUS-20013 0x126A1C) clear its draw count, so the
+    /// game never draws it. Its triangles still collide.</summary>
+    internal static bool IsHiddenAtLoad(byte passFlags) => (passFlags & 0x02) != 0;
 }
 
 internal sealed record RwBspMaterialBucket(RwBspDrawMaterial Material, IReadOnlyList<RwBspDrawBatch> Batches);

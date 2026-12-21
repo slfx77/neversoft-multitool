@@ -19,6 +19,12 @@ internal sealed class RenderScene
     public float Depth => MaxZ - MinZ;
     public bool HasGeometry => Submeshes.Count > 0;
 
+    /// <summary>The flat colour drawn behind the sky, as sRGB 0xRRGGBB, when the file names one.</summary>
+    internal uint? SkyBackdrop { get; set; }
+
+    /// <summary>Whether anything other than sky is present. A file of sky alone is drawn as ordinary geometry.</summary>
+    internal bool HasWorld => Submeshes.Exists(static submesh => submesh.SkyLayer is null);
+
     public void ExpandBounds(float[] positions)
     {
         for (var i = 0; i < positions.Length; i += 3)

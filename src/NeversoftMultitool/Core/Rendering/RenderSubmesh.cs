@@ -1,3 +1,4 @@
+using System.Numerics;
 using SharpGLTF.Schema2;
 
 namespace NeversoftMultitool.Core.Rendering;
@@ -74,6 +75,12 @@ internal sealed class RenderSubmesh
 
     /// <summary>Name of the glTF mesh this primitive belongs to, when it has one.</summary>
     public string? MeshName { get; init; }
+
+    /// <summary>Paint rank of a sky layer that follows the camera (0 is furthest back), or null for anything else.</summary>
+    internal int? SkyLayer { get; init; }
+
+    /// <summary>Where the sky node's origin sits in the file. The sky pass moves this point onto the eye.</summary>
+    internal Vector3 SkyOrigin { get; init; }
 
     public int VertexCount => Positions.Length / 3;
     public int TriangleCount => Triangles.Length / 3;

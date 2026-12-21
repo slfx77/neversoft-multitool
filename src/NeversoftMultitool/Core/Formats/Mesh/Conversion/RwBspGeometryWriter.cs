@@ -89,6 +89,10 @@ internal static class RwBspGeometryWriter
             {
                 continue;
             }
+            if (rwMaterial.NeversoftMaterial is { } pass && RwBspDrawMaterial.IsHiddenAtLoad(pass.PassHeader2))
+            {
+                continue;
+            }
             if (rwMaterial.TextureName is { Length: > 0 } textureName &&
                 RwGeometryWriter.IsRwDevTexture(Path.GetFileNameWithoutExtension(textureName)))
             {

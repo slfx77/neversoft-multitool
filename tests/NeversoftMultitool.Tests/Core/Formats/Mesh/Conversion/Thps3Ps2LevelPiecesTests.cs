@@ -35,8 +35,8 @@ public sealed class Thps3Ps2LevelPiecesTests(TestPaths paths)
         Assert.Empty(Absent(all));
         Assert.True(Assert.Single(all.VisibilityGroups, static group => group.Id == LevelNodes.ScriptedPartsId).IsEnabled);
         // The start script creates the twelve traffic cones. Six cars and three pedestrians are there from the start, 3,697
-        // triangles of models.
-        Assert.Equal((44_637, 53_578), (start.TriangleCount, all.TriangleCount));
+        // triangles of models. The walls the loader hides are left out of both.
+        Assert.Equal((42_738, 51_202), (start.TriangleCount, all.TriangleCount));
     }
 
     [Fact]

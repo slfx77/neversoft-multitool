@@ -88,6 +88,27 @@ public sealed class Thps3Ps2LevelModelTests(TestPaths paths)
         Assert.Equal(isGone, Thps3Ps2NodeScript.Read(set, QbChecksum.HashLower(function)).IsGone);
     }
 
+    [Theory]
+    [InlineData("La", 24)]
+    [InlineData("Ap", 9)]
+    public void Parse_LeavesOutTheMaterialsTheLoaderHides(string name, int count)
+    {
+        // The loader clears the draw count of a material whose pass flags carry 0x02. They are the plain grey walls that only
+        // stop the skater, which otherwise stood in the sky as untextured panes.
+        var document = Parse(new FileSystemAssetSource(Retail($"SKATE3/pre/{name}BSP/Levels/{name}/{name}.bsp")));
+        var source = Assert.IsType<RenderWareBspNativeSource>(document.NativeSource);
+        var world = source.World;
+        // The sky's materials come first in the document.
+        var start = Assert.IsType<RenderWareBspNativeSource>(source.Sky).World.Materials.Length;
+        var hidden = Enumerable.Range(0, world.Materials.Length).Where(index =>
+                world.Materials[index].NeversoftMaterial is { } pass && RwBspDrawMaterial.IsHiddenAtLoad(pass.PassHeader2))
+            .Select(index => start + index).ToHashSet();
+
+        Assert.Equal(count, hidden.Count);
+        Assert.DoesNotContain(document.Meshes.Where(static mesh => mesh.Name == "level").SelectMany(static mesh => mesh.Primitives),
+            primitive => hidden.Contains(primitive.MaterialIndex));
+    }
+
     private static Matrix4x4 Place(ModelDocument document, string name) =>
         Assert.Single(document.Nodes, node => node.Name == name).Transform;
 

@@ -24,7 +24,8 @@ internal static class GlbModelLoader
     {
         var scene = new RenderScene
         {
-            WiiIndirectLighting = WiiGxIndirectLighting.Read(model.DefaultScene?.Extras)
+            WiiIndirectLighting = WiiGxIndirectLighting.Read(model.DefaultScene?.Extras),
+            SkyBackdrop = GlbSky.ReadColor(model.DefaultScene?.Extras, GlbSky.BackdropKey)
         };
         var nativeLocals = GlbAnimationPose.EvaluateNativePose(model, animation, time);
         var overlayImages = new Dictionary<int, DecodedImage>();
@@ -40,6 +41,11 @@ internal static class GlbModelLoader
 
             // Compute world transform for this node
             var worldMatrix = GlbAnimationPose.GetWorldTransform(node, animation, time, nativeLocals);
+            var skyLayer = GlbSky.LayerOf(node);
+            if (skyLayer is not null)
+            {
+                scene.SkyBackdrop ??= GlbSky.ReadColor(node.Mesh.Extras, GlbSky.LayerColorKey);
+            }
 
             // Check if this node uses skinning
             var skin = node.Skin;
@@ -71,12 +77,25 @@ internal static class GlbModelLoader
             {
                 var submesh = LoadPrimitive(prim, worldMatrix, skin,
                     jointWorldTransforms, inverseBindMatrices, jointNormalTransforms,
-                    morphWeights, node.Name, overlayImages, fourLayers, scene.WiiIndirectLighting, indirectMaterials);
+                    morphWeights, node.Name, overlayImages, fourLayers, scene.WiiIndirectLighting, indirectMaterials,
+                    skyLayer);
                 if (submesh != null)
                 {
                     scene.Submeshes.Add(submesh);
-                    scene.ExpandBounds(submesh.Positions);
+                    if (skyLayer is null)
+                    {
+                        scene.ExpandBounds(submesh.Positions);
+                    }
                 }
+            }
+        }
+
+        // The sky follows the camera, so it has no place in the bounds unless it is all there is.
+        if (!scene.HasWorld)
+        {
+            foreach (var submesh in scene.Submeshes)
+            {
+                scene.ExpandBounds(submesh.Positions);
             }
         }
 
@@ -91,7 +110,7 @@ internal static class GlbModelLoader
         Skin? skin, Matrix4x4[]? jointWorldTransforms, Matrix4x4[]? inverseBindMatrices,
         Matrix4x4[]? jointNormalTransforms, IReadOnlyList<float>? morphWeights,
         string? nodeName, Dictionary<int, DecodedImage> overlayImages, WiiGxFourLayerLoader fourLayers,
-        WiiGxIndirectLighting? indirectLighting, WiiGxIndirectMaterialLoader indirectMaterials)
+        WiiGxIndirectLighting? indirectLighting, WiiGxIndirectMaterialLoader indirectMaterials, int? skyLayer)
     {
         var posAccessor = prim.GetVertexAccessor("POSITION");
         if (posAccessor == null)
@@ -338,7 +357,7 @@ internal static class GlbModelLoader
             Normals = normals,
             VertexColors = vertexColors,
             IsDoubleSided = isDoubleSided,
-            IsUnlit = material?.Unlit == true,
+            IsUnlit = skyLayer is not null || material?.Unlit == true,
             TexCoords = texCoords,
             WiiOverlay = overlay,
             WiiFourLayer = fourLayer,
@@ -355,7 +374,9 @@ internal static class GlbModelLoader
             AlphaMode = alphaMode,
             AlphaCutoff = alphaCutoff,
             NodeName = nodeName,
-            MeshName = prim.LogicalParent?.Name
+            MeshName = prim.LogicalParent?.Name,
+            SkyLayer = skyLayer,
+            SkyOrigin = worldMatrix.Translation
         };
     }
 
