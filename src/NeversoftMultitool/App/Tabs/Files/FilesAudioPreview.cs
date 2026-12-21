@@ -17,7 +17,8 @@ namespace NeversoftMultitool;
 ///     time a file is shown its bytes are read (<see cref="FilesAudioRows" />): a file the Audio view would not have
 ///     listed goes back to the Files preview and shows its Contents. A file of one sound plays; a bank (VAB, KAT, FSB,
 ///     THAW XMA, Zodiac, GAX, the GBC waves, an XA of several channels) shows how to reach its sounds, and each of its
-///     members plays on a single click. Playback starts by itself when the previous sound was playing.
+///     members plays on a single click. A VAB bank also offers its actual members directly in Preview. Playback starts
+///     by itself when the previous sound was playing.
 /// </summary>
 /// <remarks>Use on the UI thread. Reads run on a worker under the shown node's lease.</remarks>
 internal sealed class FilesAudioPreview
@@ -27,7 +28,9 @@ internal sealed class FilesAudioPreview
     private readonly NativeMediaPreview _player;
     private readonly FilesAudioRows _rows;
     private readonly FilesAudioView _view;
-    private Action<BrowseNode>? _decline;
+    private Action<BrowseNode>? _reroute;
+    private BrowseNode? _bankNode;
+    private int _bankSelection;
     private bool _disposed;
     private Task _stopping = Task.CompletedTask;
 
@@ -45,28 +48,29 @@ internal sealed class FilesAudioPreview
         _player = player;
         _playback = playback;
         _view = view;
+        _view.BankMember.SelectionChanged += OnBankMemberChanged;
     }
 
-    /// <summary>Connects the Files preview's way back for a file the Audio view would not have listed.</summary>
-    /// <param name="decline">Shows a refused file on its next surface (FilesPreviewHost.Reroute).</param>
+    /// <summary>Connects the Files preview's existing reroute operation.</summary>
+    /// <param name="reroute">Refreshes a selected sound or shows a refused file on its next surface.</param>
     /// <exception cref="ArgumentNullException">The callback is null.</exception>
     /// <exception cref="InvalidOperationException">The preview is already connected.</exception>
-    internal void Configure(Action<BrowseNode> decline)
+    internal void Configure(Action<BrowseNode> reroute)
     {
-        ArgumentNullException.ThrowIfNull(decline);
-        if (_decline is not null)
+        ArgumentNullException.ThrowIfNull(reroute);
+        if (_reroute is not null)
         {
             throw new InvalidOperationException("The Files audio preview is already connected.");
         }
 
-        _decline = decline;
+        _reroute = reroute;
     }
 
     /// <summary>Whether a node is an audio file not yet refused, or a sound of a bank.</summary>
     /// <param name="node">The selected node.</param>
     /// <returns>False for another node, a refused file, and before the codecs are connected.</returns>
     internal bool CanShow(BrowseNode node) =>
-        !_disposed && _decline is not null && _playback.HasDecoders && FilesAudioFiles.IsAudio(node) &&
+        !_disposed && _reroute is not null && _playback.HasDecoders && FilesAudioFiles.IsAudio(node) &&
         !_rows.IsRefused(node);
 
     /// <summary>Shows a node: the current sound stops, the file is read once, then it plays or explains its bank.</summary>
@@ -82,6 +86,11 @@ internal sealed class FilesAudioPreview
         }
 
         long? autoplay = _player.IsPresentationActive ? _player.PresentationVersion : null;
+        if (!ReferenceEquals(_bankNode, node))
+        {
+            ResetBankPicker();
+        }
+
         Stop();
         ShowLoading();
         try
@@ -133,6 +142,23 @@ internal sealed class FilesAudioPreview
         var isVab = admittedParent.AudioFormat == "VAB";
         _view.VabRate.Visibility = isVab ? Visibility.Visible : Visibility.Collapsed;
         _view.MidiOptions.Visibility = admittedParent.AudioFormat == "MIDI" ? Visibility.Visible : Visibility.Collapsed;
+        int? bankMemberCount = null;
+        if (isBank && isVab)
+        {
+            var members = await ReadBankMembersAsync(node, tree, admittedParent, token);
+            if (_disposed || token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (members.Count > 0)
+            {
+                sample = ShowBankPicker(node, members);
+                bankMemberCount = members.Count;
+                isBank = false;
+            }
+        }
+
         if (isBank)
         {
             ShowBank(admittedParent.FileName, admittedParent.AudioFormat);
@@ -157,7 +183,11 @@ internal sealed class FilesAudioPreview
                 _ => null
             })
             : new AudioPreviewCacheKey(sample, null, vabRate);
-        ShowNames(item);
+        ShowNames(item, vabRate);
+        if (bankMemberCount is { } count)
+        {
+            LiveText.Bind(_view.Name, TextBlock.TextProperty, "Files.Audio.BankName", admittedParent.FileName, count);
+        }
         // A member reads its bank's bytes, so the bank's file stays readable while it plays.
         var leased = node.Origin is MemberOrigin member ? member.Container : node;
         await _stopping;
@@ -202,11 +232,17 @@ internal sealed class FilesAudioPreview
         _view.Error.Visibility = Visibility.Collapsed;
         _view.VabRate.Visibility = Visibility.Collapsed;
         _view.MidiOptions.Visibility = Visibility.Collapsed;
+        ResetBankPicker();
         await _stopping;
     }
 
     /// <summary>Stops showing; the surface then retires the session and the inputs.</summary>
-    internal void Dispose() => _disposed = true;
+    internal void Dispose()
+    {
+        _disposed = true;
+        _view.BankMember.SelectionChanged -= OnBankMemberChanged;
+        ResetBankPicker();
+    }
 
     /// <summary>The lease that keeps a node's bytes readable, or null when its source is closing.</summary>
     private static MediaInputLease? AcquireLease(BrowseNode node, BrowseTree tree)
@@ -246,7 +282,7 @@ internal sealed class FilesAudioPreview
         if (admission is { Entry: null, Sounds: null } && !_disposed)
         {
             Trace.TraceInformation("Not audio the Audio view listed ({0}): {1}", admission.Refusal, node.Path);
-            _decline?.Invoke(node);
+            _reroute?.Invoke(node);
         }
 
         return _disposed || token.IsCancellationRequested ? null : admission;
@@ -261,6 +297,58 @@ internal sealed class FilesAudioPreview
         }
 
         return file.IsExpandable;
+    }
+
+    /// <summary>Uses the same member enumeration and source lease as opening a bank in Files.</summary>
+    private static async Task<IReadOnlyList<AudioSampleEntry>> ReadBankMembersAsync(BrowseNode node, BrowseTree tree,
+        AudioFileEntry bank, CancellationToken token)
+    {
+        if (bank.CachedChildren is { } cached)
+        {
+            return cached;
+        }
+
+        if (AcquireLease(node, tree) is not { } lease)
+        {
+            return [];
+        }
+
+        await using (lease)
+        {
+            var members = await Task.Run(() => AudioConverterTabOperations.EnumerateChildren(bank, token), token);
+            token.ThrowIfCancellationRequested();
+            return bank.CachedChildren ??= members;
+        }
+    }
+
+    /// <summary>Shows the bank's members without changing the focused file or batch checks.</summary>
+    private AudioSampleEntry ShowBankPicker(BrowseNode node, IReadOnlyList<AudioSampleEntry> members)
+    {
+        _bankNode = null;
+        _bankSelection = Math.Clamp(_bankSelection, 0, members.Count - 1);
+        _view.BankMember.ItemsSource = members.Select(AudioMemberProvider.NameOf).ToArray();
+        _view.BankMember.SelectedIndex = _bankSelection;
+        _bankNode = node;
+        _view.BankMember.Visibility = Visibility.Visible;
+        return members[_bankSelection];
+    }
+
+    private void ResetBankPicker()
+    {
+        _bankNode = null;
+        _bankSelection = 0;
+        _view.BankMember.ItemsSource = null;
+        _view.BankMember.Visibility = Visibility.Collapsed;
+    }
+
+    private void OnBankMemberChanged(object sender, SelectionChangedEventArgs args)
+    {
+        var selected = _view.BankMember.SelectedIndex;
+        if (!_disposed && _bankNode is { } bank && selected >= 0 && selected != _bankSelection)
+        {
+            _bankSelection = selected;
+            _reroute?.Invoke(bank);
+        }
     }
 
     /// <summary>Stops the sound now; the next input waits for it.</summary>
@@ -285,6 +373,7 @@ internal sealed class FilesAudioPreview
         _view.Placeholder.Visibility = Visibility.Collapsed;
         _view.Loading.IsActive = true;
         _view.Icon.Visibility = Visibility.Collapsed;
+        _view.BankMember.Visibility = Visibility.Collapsed;
         _view.VabRate.Visibility = Visibility.Collapsed;
         _view.MidiOptions.Visibility = Visibility.Collapsed;
         LiveText.SetValue(_view.Error, TextBlock.TextProperty, string.Empty);
@@ -310,7 +399,7 @@ internal sealed class FilesAudioPreview
     }
 
     /// <summary>The name and format line of a file or sound, as the Audio view wrote them.</summary>
-    private void ShowNames(IListEntry item)
+    private void ShowNames(IListEntry item, int previewRate = 0)
     {
         if (item is AudioFileEntry file)
         {
@@ -376,7 +465,7 @@ internal sealed class FilesAudioPreview
             _ => "AudioPreview.ChannelsUnknown"
         };
         var encoding = sample.Encoding;
-        var rate = sample.SampleRate;
+        var rate = previewRate > 0 ? previewRate : sample.SampleRate;
         var n64 = sample.N64Entry is not null;
         // An N64 sound is a reference render, and says so under its format, as the Audio view wrote it.
         LiveText.Bind(_view.Info, TextBlock.TextProperty, catalog =>
@@ -417,6 +506,7 @@ internal sealed class FilesAudioPreview
 /// <param name="Name">The file or sound name.</param>
 /// <param name="Info">The format line.</param>
 /// <param name="Error">The error line.</param>
+/// <param name="BankMember">The VAB preview member choice.</param>
 /// <param name="VabRate">The sample-rate control for a VAB bank or sample.</param>
 /// <param name="MidiOptions">The window's dependency controls for MIDI.</param>
 internal sealed record FilesAudioView(
@@ -426,5 +516,6 @@ internal sealed record FilesAudioView(
     TextBlock Name,
     TextBlock Info,
     TextBlock Error,
+    ComboBox BankMember,
     FilesVabRatePicker VabRate,
     FrameworkElement MidiOptions);

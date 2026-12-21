@@ -106,7 +106,7 @@
                       loc:LiveText.Keys="Header=Files.Extraction.OutputFormat;AutomationProperties.Name=Files.Extraction.OutputFormat">
               <ComboBoxItem loc:LiveText.Keys="Content=Files.Extraction.Format.Wav" />
             </ComboBox>
-            <loc:FilesVabRatePicker x:Name="VabRate"
+            <loc:FilesVabRatePicker x:Name="VabRate" CaptionKey="Files.Audio.OutputRate"
                                     IsEnabled="{Binding IsChecked, ElementName=ConvertAudio}"
                                     AutomationProperties.AutomationId="Files.Extraction.Audio.VabRate" />
             <TextBlock Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"

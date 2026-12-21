@@ -71,7 +71,7 @@ public sealed partial class FilesAudioSurface : UserControl, IFilesPreviewSurfac
         }
 
         _preview = new FilesAudioPreview(rows, _media, Player, _playback,
-            new FilesAudioView(Icon, Placeholder, LoadingRing, FileNameText, InfoText, ErrorText, VabRate, MidiOptions));
+            new FilesAudioView(Icon, Placeholder, LoadingRing, FileNameText, InfoText, ErrorText, BankMember, VabRate, MidiOptions));
         _preview.Configure(decline);
     }
 
