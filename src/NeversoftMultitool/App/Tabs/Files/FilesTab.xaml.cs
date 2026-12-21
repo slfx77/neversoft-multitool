@@ -165,6 +165,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         _reports.Configure(status);
         _viewer.ConfigureStatus(status);
         FilesExtraction.ConfigureStatus(status);
+        FilesAudio.ConfigureStatus(status);
     }
 
     /// <summary>Shares the window's thumbnail cache with the model lane and the Filters flyout.</summary>

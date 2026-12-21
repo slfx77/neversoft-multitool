@@ -39,6 +39,9 @@
       <ContentPresenter x:Name="MidiOptions" Visibility="Collapsed" HorizontalAlignment="Stretch" />
       <playback:NativeMediaPreview x:Name="Player" ShowAudioWaveform="True" IsAudioOnly="True"
                                    AutomationProperties.AutomationId="Files.Preview.Audio.Playback" />
+      <Button x:Name="SaveWave" Visibility="Collapsed" IsEnabled="False" HorizontalAlignment="Left"
+              AutomationProperties.AutomationId="Files.Preview.Audio.SaveWave"
+              loc:LiveText.Keys="Content=Files.Audio.SaveWave;AutomationProperties.Name=Files.Audio.SaveWave" />
       <TextBlock x:Name="ErrorText" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
                  Visibility="Collapsed" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                  AutomationProperties.AutomationId="Files.Preview.Audio.Error"

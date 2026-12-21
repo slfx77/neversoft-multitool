@@ -5,6 +5,7 @@ using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Browse;
+using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Audio;
 using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Media;
@@ -35,6 +36,9 @@ internal sealed class FilesAudioPreview
     private int _bankSelection;
     private bool _disposed;
     private Task _stopping = Task.CompletedTask;
+
+    /// <summary>The current VAB member's prepared WAV and its original protected bank inputs.</summary>
+    internal FilesVabWave? SelectedVabWave { get; private set; }
 
     /// <summary>Works with the surface's player session, its preparation and its text.</summary>
     /// <param name="rows">The audio rows Files keeps, shared with the bank listing and Extract.</param>
@@ -206,8 +210,18 @@ internal sealed class FilesAudioPreview
         {
             _view.Loading.IsActive = false;
             _view.Icon.Visibility = Visibility.Visible;
+            if (isVab && sample is not null && _playback.RenderedWavePath(key) is { } path)
+            {
+                var sources = admittedParent.CueSheets.Select(static sheet => sheet.Source).Prepend(admittedParent.Source);
+                SelectedVabWave = new FilesVabWave(path, [.. sources.Select(ProtectedPath)]);
+                _view.SaveWave.Visibility = Visibility.Visible;
+                _view.SaveWave.IsEnabled = true;
+            }
         }
     }
+
+    private static string? ProtectedPath(AssetSource source) => source.FileSystemPath ??
+        (source is ArchiveAssetSource archived ? archived.Backend.ArchivePath : null);
 
     /// <summary>Shows the player's failure under the sound, as the Audio view did.</summary>
     /// <param name="message">The decoder's or Windows' message.</param>
@@ -238,6 +252,7 @@ internal sealed class FilesAudioPreview
         _view.Error.Visibility = Visibility.Collapsed;
         _view.VabRate.Visibility = Visibility.Collapsed;
         _view.MidiOptions.Visibility = Visibility.Collapsed;
+        ClearSaveWave();
         ResetBankPicker();
         await _stopping;
         await RetryMemberInputsAsync();
@@ -248,6 +263,7 @@ internal sealed class FilesAudioPreview
     {
         _disposed = true;
         _view.BankMember.SelectionChanged -= OnBankMemberChanged;
+        ClearSaveWave();
         ResetBankPicker();
     }
 
@@ -390,6 +406,7 @@ internal sealed class FilesAudioPreview
     /// <summary>The ring in place of the icon, with no placeholder and no error.</summary>
     private void ShowLoading()
     {
+        ClearSaveWave();
         _view.Placeholder.Visibility = Visibility.Collapsed;
         _view.Loading.IsActive = true;
         _view.Icon.Visibility = Visibility.Collapsed;
@@ -398,6 +415,13 @@ internal sealed class FilesAudioPreview
         _view.MidiOptions.Visibility = Visibility.Collapsed;
         LiveText.SetValue(_view.Error, TextBlock.TextProperty, string.Empty);
         _view.Error.Visibility = Visibility.Collapsed;
+    }
+
+    private void ClearSaveWave()
+    {
+        SelectedVabWave = null;
+        _view.SaveWave.Visibility = Visibility.Collapsed;
+        _view.SaveWave.IsEnabled = false;
     }
 
     /// <summary>A bank's name and how to reach its sounds.</summary>
@@ -527,6 +551,7 @@ internal sealed class FilesAudioPreview
 /// <param name="Info">The format line.</param>
 /// <param name="Error">The error line.</param>
 /// <param name="BankMember">The VAB preview member choice.</param>
+/// <param name="SaveWave">The current decoded VAB member's save command.</param>
 /// <param name="VabRate">The sample-rate control for a VAB bank or sample.</param>
 /// <param name="MidiOptions">The window's dependency controls for MIDI.</param>
 internal sealed record FilesAudioView(
@@ -537,5 +562,9 @@ internal sealed record FilesAudioView(
     TextBlock Info,
     TextBlock Error,
     ComboBox BankMember,
+    Button SaveWave,
     FilesVabRatePicker VabRate,
     FrameworkElement MidiOptions);
+
+/// <summary>The immutable rendered member retained by the playback cache while a save is in progress.</summary>
+internal sealed record FilesVabWave(string Path, IReadOnlyList<string?> ProtectedSources);

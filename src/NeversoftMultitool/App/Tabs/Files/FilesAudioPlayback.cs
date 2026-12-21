@@ -30,6 +30,11 @@ internal sealed class FilesAudioPlayback
     /// <summary>Whether the window's codec chain was connected.</summary>
     internal bool HasDecoders => _decoders is not null;
 
+    /// <summary>The owned WAV for an exact already-prepared preview key, if it has a WAV output.</summary>
+    internal string? RenderedWavePath(AudioPreviewCacheKey key) =>
+        _rendered.TryGetValue(key, out var path) && File.Exists(path) &&
+        Path.GetExtension(path).Equals(".wav", StringComparison.OrdinalIgnoreCase) ? path : null;
+
     /// <summary>Plays with the window's codecs after Windows, as the Audio view did.</summary>
     /// <param name="decoders">The window's codec chain.</param>
     /// <exception cref="ArgumentNullException">The chain is null.</exception>
