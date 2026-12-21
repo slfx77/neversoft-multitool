@@ -20,18 +20,26 @@ namespace NeversoftMultitool;
 ///     Use on the UI thread. While a picture is shown the surface holds the lease of its file; the host's
 ///     <see cref="IFilesPreviewSurface.ClearAsync" /> releases it after every read of the file has finished.
 /// </remarks>
-public sealed partial class FilesImageSurface : UserControl, IFilesPreviewSurface, IDisposable
+public sealed partial class FilesImageSurface : UserControl, IFilesPreviewSurface, IAsyncDisposable
 {
+    private readonly CancellationTokenSource _saveLifetime = new();
     private FilesBitmapPreview? _bitmaps;
     private bool _disposed;
+    private Task? _disposal;
     private IAsyncDisposable? _input;
     private LocalizationController? _localization;
+    private string? _originalPath;
+    private FilesPngImage? _png;
+    private Task _saving = Task.CompletedTask;
+    private bool _savingPng;
+    private Func<ScopedWindowWorkflowServices?>? _status;
     private TexturePreviewLoader? _textures;
 
     /// <summary>Creates the surface; <see cref="Configure" /> connects it before the first picture.</summary>
     public FilesImageSurface()
     {
         InitializeComponent();
+        SavePng.Click += OnSavePngClick;
     }
 
     /// <summary>Raised after a bitmap was decoded at a width the person changed: the node whose tile is out of date.</summary>
@@ -68,6 +76,9 @@ public sealed partial class FilesImageSurface : UserControl, IFilesPreviewSurfac
         _bitmaps = new FilesBitmapPreview(Picture, PictureInfo, BitmapWidthPanel, BitmapWidth, BitmapAutoWidth,
             bitmaps);
         _bitmaps.WidthChanged += OnBitmapWidthChanged;
+        _bitmaps.PngChanged += OnPngChanged;
+        _textures.PngChanged += OnPngChanged;
+        _status = status;
     }
 
     /// <summary>Uses the window's language for the picture control and the text below it.</summary>
@@ -123,6 +134,7 @@ public sealed partial class FilesImageSurface : UserControl, IFilesPreviewSurfac
             return;
         }
 
+        var originalPath = BrowseAssetSources.PhysicalInputPath(node, tree);
         var lease = AcquireLease(node, tree);
         if (lease is null)
         {
@@ -130,6 +142,8 @@ public sealed partial class FilesImageSurface : UserControl, IFilesPreviewSurfac
             _localization?.Bind(PictureInfo, TextBlock.TextProperty, "Status.TexturePreviewUnavailable");
             return;
         }
+
+        _originalPath = originalPath;
 
         if (FilesThumbnailLanes.IsTexture(node.Media))
         {
@@ -166,22 +180,89 @@ public sealed partial class FilesImageSurface : UserControl, IFilesPreviewSurfac
         }
     }
 
-    /// <summary>Stops following the controls; the host has retired the shown picture before.</summary>
-    public void Dispose()
+    /// <summary>Stops following the controls and drains an admitted PNG save.</summary>
+    public ValueTask DisposeAsync() => new(_disposal ??= DisposeCoreAsync());
+
+    private async Task DisposeCoreAsync()
+    {
+        _disposed = true;
+        var cleanup = new FilesCleanup();
+        cleanup.Run(_saveLifetime.Cancel);
+        SavePng.Click -= OnSavePngClick;
+        _png = null;
+        if (_bitmaps is { } bitmaps)
+        {
+            bitmaps.WidthChanged -= OnBitmapWidthChanged;
+            bitmaps.PngChanged -= OnPngChanged;
+            cleanup.Run(bitmaps.Dispose);
+        }
+        if (_textures is { } textures)
+        {
+            textures.PngChanged -= OnPngChanged;
+            cleanup.Run(textures.Dispose);
+        }
+        await cleanup.RunAsync(() => _saving);
+        cleanup.Run(_saveLifetime.Dispose);
+        cleanup.ThrowIfFailed("The Files image preview could not be retired.");
+    }
+
+    private void OnPngChanged(FilesPngImage? png)
     {
         if (_disposed)
         {
             return;
         }
+        _png = png;
+        SavePng.Visibility = png is not null ? Visibility.Visible : Visibility.Collapsed;
+        SavePng.IsEnabled = png is not null && !_savingPng;
+    }
 
-        _disposed = true;
-        if (_bitmaps is { } bitmaps)
+    private void OnSavePngClick(object sender, RoutedEventArgs args)
+    {
+        if (!_disposed && !_savingPng && _status?.Invoke() is { } status && _png is { } png)
         {
-            bitmaps.WidthChanged -= OnBitmapWidthChanged;
-            bitmaps.Dispose();
+            _saving = SavePngAsync(png, _originalPath, status, _saveLifetime.Token);
         }
+    }
 
-        _textures?.Dispose();
+    private async Task SavePngAsync(FilesPngImage png, string? originalPath, ScopedWindowWorkflowServices status,
+        CancellationToken token)
+    {
+        _savingPng = true;
+        SavePng.IsEnabled = false;
+        try
+        {
+            var invalid = Path.GetInvalidFileNameChars();
+            var name = new string(png.SuggestedName.Select(c => invalid.Contains(c) ? '_' : c).ToArray()).Trim(' ', '.');
+            var description = status.Localization.Language.Catalog.GetString("Files.Extraction.Format.Png");
+            var target = await status.PickSaveFileAsync(name.Length > 0 ? name : "image", description, [".png"], token);
+            if (target is null || token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            await Task.Run(() => png.Save(target, originalPath, token), token);
+            if (!token.IsCancellationRequested)
+            {
+                status.SetStatusResource("Files.Image.PngSaved", target);
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            if (!token.IsCancellationRequested)
+            {
+                status.SetStatusResource("Files.Image.PngSaveFailed", error.Message);
+            }
+        }
+        finally
+        {
+            _savingPng = false;
+            if (!_disposed)
+            {
+                SavePng.IsEnabled = _png is not null;
+            }
+        }
     }
 
     /// <summary>The lease that keeps a node's bytes readable while it is shown, or null when its source is closing.</summary>
@@ -209,6 +290,8 @@ public sealed partial class FilesImageSurface : UserControl, IFilesPreviewSurfac
     /// <returns>Completion after the lease was released.</returns>
     private async Task ReleaseAsync()
     {
+        _originalPath = null;
+        OnPngChanged(null);
         if (_bitmaps is { } bitmaps)
         {
             await bitmaps.StopAsync();

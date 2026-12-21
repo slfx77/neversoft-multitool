@@ -33,6 +33,11 @@ internal sealed class TexturePreviewLoader : IDisposable
     private IReadOnlyList<DecodedImage> _images = [];
     private LocalizationController? _localization;
     private ScenePalette? _palette;
+    private string? _pngName;
+    private string? _pngCompanionPath;
+
+    /// <summary>The texture and authored mip available to Save PNG, or null on sequence views and failures.</summary>
+    internal event Action<FilesPngImage?>? PngChanged;
 
     /// <summary>Connects the picture, the text below it and the two sequence panels.</summary>
     /// <param name="image">The picture control, shared with the bitmap preview.</param>
@@ -144,6 +149,12 @@ internal sealed class TexturePreviewLoader : IDisposable
             {
                 _images = preview.Images;
                 _palette = preview.Palette;
+                _pngName = Path.GetFileNameWithoutExtension(parent.FileName);
+                if (parent.Format != TextureFileFormat.StandardImage)
+                {
+                    _pngName += string.Create(CultureInfo.InvariantCulture, $"_texture_{shown.Index:D3}");
+                }
+                _pngCompanionPath = preview.CompanionPath;
                 _image.SetSource(preview.Images[0]);
                 _image.SetPalette(preview.Palette);
                 _image.SetMipLevels(preview.Images.Select(static (image, level) =>
@@ -183,6 +194,7 @@ internal sealed class TexturePreviewLoader : IDisposable
                 if (!token.IsCancellationRequested)
                 {
                     _image.SetLoading(false);
+                    PublishPng(_image.SelectedMipLevel);
                 }
             }
         }
@@ -220,6 +232,9 @@ internal sealed class TexturePreviewLoader : IDisposable
     {
         _images = [];
         _palette = null;
+        _pngName = null;
+        _pngCompanionPath = null;
+        PngChanged?.Invoke(null);
         _handset.Clear();
         _gbc.Clear();
     }
@@ -255,7 +270,13 @@ internal sealed class TexturePreviewLoader : IDisposable
 
         _image.SetSource(_images[level], preserveViewport: true);
         _image.SetPalette(_palette);
+        PublishPng(level);
     }
+
+    private void PublishPng(int level) => PngChanged?.Invoke(_pngName is { } name && (uint)level < (uint)_images.Count
+        ? new FilesPngImage(_images[level], name + (_images.Count > 1
+            ? string.Create(CultureInfo.InvariantCulture, $"_mip_{level:D2}") : string.Empty), _pngCompanionPath)
+        : null);
 
     /// <summary>Shows a text that is data, not a catalogue expression: the texture's palette type and name.</summary>
     /// <param name="text">The text.</param>

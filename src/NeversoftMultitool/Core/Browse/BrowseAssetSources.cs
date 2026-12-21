@@ -46,6 +46,18 @@ internal static class BrowseAssetSources
         }
     }
 
+    /// <summary>The physical input protected by an individual preview export, including a nested archive's root.</summary>
+    internal static string? PhysicalInputPath(BrowseNode node, BrowseTree tree)
+    {
+        var file = node.Origin is MemberOrigin member ? member.Container : node;
+        return file.Origin switch
+        {
+            SourceEntryOrigin loose => BrowseSourceFiles.PhysicalPath(tree.Snapshot.Source, loose),
+            ArchiveEntryOrigin entry when tree.Holds(entry.Scope) => entry.Scope.Root.ContainerPath,
+            _ => null
+        };
+    }
+
     /// <summary>
     ///     A lease that keeps a node's bytes readable until the holder disposes it: the source generation for a
     ///     loose file, the entered archive's scope for an archive entry, the member scope for a member.

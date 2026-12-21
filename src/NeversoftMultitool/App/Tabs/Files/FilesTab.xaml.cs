@@ -649,7 +649,7 @@ public sealed partial class FilesTab : UserControl, IAsyncDisposable
         _preview.Failed -= _reports.PreviewFailed;
         UnregisterPropertyChangedCallback(VisibilityProperty, _visibilityCallback);
         await cleanup.RunAsync(() => _preview.DisposeAsync().AsTask());
-        cleanup.Run(FilesImage.Dispose);
+        await cleanup.RunAsync(() => FilesImage.DisposeAsync().AsTask());
         await cleanup.RunAsync(() => FilesVideo.DisposeAsync().AsTask());
         await cleanup.RunAsync(() => FilesAudio.DisposeAsync().AsTask());
         await cleanup.RunAsync(() => _cacheControl.DisposeAsync().AsTask());
