@@ -466,8 +466,6 @@ internal sealed class FilesBrowserPresentation : IAsyncDisposable
     private void OnLanguageChanged(object? sender, EventArgs args)
     {
         _results.FilterLabel = Catalog.GetString("Browser.Filters");
-        _results.FoldersHeading.Text = Catalog.GetString("Browser.AssetType.Folder");
-        _results.Shortcuts.SetCaptions(Catalog);
         _table.RefreshHeaders();
         _rows.UpdateLanguage();
         if (sender is not null && _tree is not null && _table.Sort.Column == FilesSortColumn.Type)
