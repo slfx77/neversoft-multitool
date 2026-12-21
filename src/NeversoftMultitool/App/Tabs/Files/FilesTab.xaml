@@ -41,33 +41,34 @@
       </layout:AssetBrowserLayout.TreeContent>
       <layout:AssetBrowserLayout.PreviewContent>
         <!--
-          The Preview page: one surface at a time, the Preview | Contents choice under it (FilesPreviewMode shows it only
-          for a file that has a picture, 3D view or player and Contents), then the Details and Display tabs in a closed
+          The Preview page: the Preview | Contents choice above the surface it switches (FilesPreviewMode shows it only
+          for a file that has a picture, 3D view or player and Contents), one surface at a time, then the Details and
+          Display tabs in a closed
           Properties expander (plan A.3.1, as AWE Files; FilesInspector sizes its row). Where Details sits waits for the
           owner's mock-ups.
         -->
         <Grid x:Name="FilesPreview" Padding="8" AutomationProperties.AutomationId="Files.Preview">
           <Grid.RowDefinitions>
-            <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition x:Name="FilesPropertiesRow" Height="Auto" />
           </Grid.RowDefinitions>
-          <TextBlock x:Name="FilesPlaceholder" Grid.Row="0" Visibility="Collapsed"
+          <TextBlock x:Name="FilesPlaceholder" Grid.Row="1" Visibility="Collapsed"
                      HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
                      TextAlignment="Center" Margin="16"
                      Style="{StaticResource BodyTextBlockStyle}"
                      AutomationProperties.AutomationId="Files.Preview.Placeholder" />
-          <documents:AssetContentView x:Name="FilesContents" Grid.Row="0" Visibility="Collapsed"
+          <documents:AssetContentView x:Name="FilesContents" Grid.Row="1" Visibility="Collapsed"
                                       AutomationProperties.AutomationId="Files.Preview.Contents" />
-          <local:FilesImageSurface x:Name="FilesImage" Grid.Row="0" Visibility="Collapsed" />
-          <local:FilesModelSurface x:Name="FilesModel" Grid.Row="0" Visibility="Collapsed"
+          <local:FilesImageSurface x:Name="FilesImage" Grid.Row="1" Visibility="Collapsed" />
+          <local:FilesModelSurface x:Name="FilesModel" Grid.Row="1" Visibility="Collapsed"
                                    AutomationProperties.AutomationId="Files.Preview.Model" />
-          <local:FilesVideoSurface x:Name="FilesVideo" Grid.Row="0" Visibility="Collapsed"
+          <local:FilesVideoSurface x:Name="FilesVideo" Grid.Row="1" Visibility="Collapsed"
                                    AutomationProperties.AutomationId="Files.Preview.Video" />
-          <local:FilesAudioSurface x:Name="FilesAudio" Grid.Row="0" Visibility="Collapsed"
+          <local:FilesAudioSurface x:Name="FilesAudio" Grid.Row="1" Visibility="Collapsed"
                                    AutomationProperties.AutomationId="Files.Preview.Audio" />
-          <layout:ResponsiveSelectorBar x:Name="FilesPreviewModeBar" Grid.Row="1" Margin="4,4,4,0"
+          <layout:ResponsiveSelectorBar x:Name="FilesPreviewModeBar" Grid.Row="0" Margin="4,0,4,4"
                                         Visibility="Collapsed"
                                         AutomationProperties.AutomationId="Files.Preview.Mode"
                                         loc:LiveText.Keys="AutomationProperties.Name=Files.Preview.Mode">
