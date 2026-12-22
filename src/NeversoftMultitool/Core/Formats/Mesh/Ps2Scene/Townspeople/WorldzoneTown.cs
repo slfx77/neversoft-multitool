@@ -65,7 +65,10 @@ internal sealed class WorldzoneTown : IDisposable
     }
 
     /// <summary>Opens the people's files for a zone.</summary>
-    /// <param name="zone">The zone's package, at <c>worlds/worldzones/x/x.pak.ps2</c> below DATAP or in DATAP.WAD.</param>
+    /// <param name="zone">
+    ///     The zone's package, at <c>worlds/worldzones/x/x.pak.ps2</c> below DATAP or in DATAP.WAD, or <c>x.pak.wpc</c> in the
+    ///     Windows version.
+    /// </param>
     /// <param name="package">The zone's package.</param>
     /// <param name="token">Cancels the reading.</param>
     /// <returns>The town, or null when the zone is not in such a game or the game has no lists for people.</returns>
@@ -99,7 +102,7 @@ internal sealed class WorldzoneTown : IDisposable
                 Read(global, "scripts/game/" + script) ?? Read(global, "scripts/game/misc/" + script)))
             .OfType<QbFile>().Select(script => new Thps3ProQb(script, token));
         var game = install.OpenFiles();
-        return new WorldzoneTown(game, new WorldzonePedFiles(game, packages),
+        return new WorldzoneTown(game, new WorldzonePedFiles(game, packages, IsWindows(zone.EntryName)),
             new ThugSkaterScripts(files, ["ped_editable_list", name + "_editable_list"])) 
         {
             Starts = new QbScriptSet(starts)
@@ -154,17 +157,18 @@ internal sealed class WorldzoneTown : IDisposable
     // z_ho.pak.ps2 and z_ho_net.pak.ps2 are both Hollywood.
     private static string? ZoneName(string file)
     {
-        const string Package = ".pak.ps2";
         const string Network = "_net";
         var name = Path.GetFileName(file);
-        if (!name.EndsWith(Package, StringComparison.OrdinalIgnoreCase))
+        if (!name.EndsWith(".pak.ps2", StringComparison.OrdinalIgnoreCase) && !IsWindows(file))
         {
             return null;
         }
 
-        name = name[..^Package.Length];
+        name = name[..^".pak.xxx".Length];
         return name.EndsWith(Network, StringComparison.OrdinalIgnoreCase) ? name[..^Network.Length] : name;
     }
+
+    private static bool IsWindows(string file) => file.EndsWith(".pak.wpc", StringComparison.OrdinalIgnoreCase);
 
     private static Lazy<Ps2Texture> NoGraphic => new(() => throw new InvalidDataException("A zone's person has no graphic of their own."));
 

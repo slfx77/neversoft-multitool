@@ -9,7 +9,10 @@ using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Reads named original scripts from the selected WorldZone's split THAW PS2 game package.</summary>
+/// <summary>
+///     Reads named original scripts from the split script package of the selected WorldZone's game. A script is asked for by its
+///     name in the PS2 version; in the Windows version the name ends with <c>.wpc</c>.
+/// </summary>
 internal static class Ps2WorldzoneGameScripts
 {
     private const string Package = "pak/qb.pak.ps2";
@@ -54,6 +57,11 @@ internal static class Ps2WorldzoneGameScripts
             {
                 return null;
             }
+            if (IsInWindows(worldzone))
+            {
+                (path, other) = (InWindows(path), other is null ? null : InWindows(other));
+            }
+
             var entries = PakArchive.GetTypedEntries(prepared, hasPab: true);
             var pab = prepared.GetCompanion(secondary, token);
             var first = ReadMember(prepared.Data, pab, entries, path, token);
@@ -76,13 +84,25 @@ internal static class Ps2WorldzoneGameScripts
         AssetSource.NormalizeRelativeCompanionPath(path) is { } relative &&
         relative.EndsWith(".qb.ps2", StringComparison.OrdinalIgnoreCase) ? relative : null;
 
+    private static bool IsInWindows(AssetSource worldzone) => worldzone.EntryName.EndsWith(".wpc", StringComparison.OrdinalIgnoreCase);
+
+    private static string InWindows(string path) => path[..^".ps2".Length] + ".wpc";
+
     private static bool IsWorldzone(AssetSource source, CancellationToken token)
     {
         using var input = source.OpenRead(token);
         using var cursor = new BorrowedReadOnlyRangeStream(input, 0, input.Length, token);
         using var prepared = new PakArchivePreparation(cursor, source.EntryName);
         prepared.Initialize(token);
-        return prepared.IsArchive && Ps2WorldzoneDetection.HasWorldzoneEntries(PakArchive.GetTypedEntries(prepared));
+        if (!prepared.IsArchive)
+        {
+            return false;
+        }
+
+        // The shops and other single rooms of the Windows version have no placement entry.
+        var entries = PakArchive.GetTypedEntries(prepared);
+        return Ps2WorldzoneDetection.HasWorldzoneEntries(entries) || (IsInWindows(source) &&
+            entries.Exists(static entry => entry.TypeHash == Ps2WorldzoneDetection.WorldzoneLevelMdlTypeHash));
     }
 
     private static QbFile? ReadMember(PakArchiveData pak, PakArchiveData? pab,

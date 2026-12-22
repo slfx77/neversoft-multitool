@@ -12,27 +12,44 @@ internal abstract class ThugXboxFiles : ThugConsole
     internal sealed override (IReadOnlyList<ParsedPs2Scene> Parts, int Hidden) ReadParts(
         IReadOnlyList<string> parts, Func<string, byte[]?> read, CancellationToken token)
     {
-        var sidecars = new List<CasPolyRemovalDocument?>(parts.Count);
+        var skins = new List<(byte[] File, uint Removed, CasXboxPolyRemovalEntry[] Faces)>(parts.Count);
         foreach (var part in parts)
         {
             token.ThrowIfCancellationRequested();
-            sidecars.Add(read(NameOf(part + ".cas")) is { } file ? ReadHidden(file) : null);
+            var name = NameOf(part + ".skin");
+            var file = read(name) ?? throw Missing(name);
+            var (removed, faces) = FindHidden(part, file, read);
+            skins.Add((file, removed, faces));
         }
 
-        var worn = sidecars.Aggregate(0u, static (mask, sidecar) => mask | (sidecar?.RemovalMask ?? 0));
+        var worn = skins.Aggregate(0u, static (mask, skin) => mask | skin.Removed);
         var scenes = new List<ParsedPs2Scene>(parts.Count);
         var hidden = 0;
-        foreach (var (part, sidecar) in parts.Zip(sidecars))
+        foreach (var (file, _, faces) in skins)
         {
             token.ThrowIfCancellationRequested();
-            var name = NameOf(part + ".skin");
-            var faces = sidecar?.Entries.OfType<CasXboxPolyRemovalEntry>().Where(face => (face.Mask & worn) != 0).ToArray() ?? [];
-            var (scene, count) = ReadSkin(read(name) ?? throw Missing(name), faces, token);
+            var (scene, count) = ReadSkin(file, [.. faces.Where(face => (face.Mask & worn) != 0)], token);
             scenes.Add(scene);
             hidden += count;
         }
 
         return (scenes, hidden);
+    }
+
+    /// <summary>Finds what a part takes away from the whole outfit, and which of its own faces others can take away.</summary>
+    /// <param name="part">The part's place without its extension.</param>
+    /// <param name="skin">The part's skin.</param>
+    /// <param name="read">Reads a file, or returns null when the game has none of that name.</param>
+    private protected virtual (uint Removed, CasXboxPolyRemovalEntry[] Faces) FindHidden(
+        string part, byte[] skin, Func<string, byte[]?> read)
+    {
+        if (read(NameOf(part + ".cas")) is not { } file)
+        {
+            return (0, []);
+        }
+
+        var list = ReadHidden(file);
+        return (list.RemovalMask, [.. list.Entries.OfType<CasXboxPolyRemovalEntry>()]);
     }
 
     /// <summary>Reads the list of the faces that parts hide.</summary>

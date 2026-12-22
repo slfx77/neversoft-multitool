@@ -38,7 +38,9 @@ internal static class XbxSkinLayers
                     throw new InvalidDataException($"The skin draws with a material 0x{mesh.MaterialChecksum:X8} that it does not have.");
                 }
 
-                var corners = FindCorners(mesh.FaceIndices, hidden.Where(face => face.MeshLoadOrder == order));
+                var faces = hidden.Where(face => face.MeshLoadOrder == order);
+                var strip = mesh.IsPreTriangulated ? Join(mesh.FaceIndices) : mesh.FaceIndices;
+                var corners = mesh.IsPreTriangulated ? FindTriangles(strip, faces) : FindCorners(strip, faces);
                 count += corners.Count;
                 for (var number = 0; number < material.Passes.Length; number++)
                 {
@@ -59,7 +61,7 @@ internal static class XbxSkinLayers
                         MaterialName = material.NameChecksum,
                         MeshFlags = (material.Passes[number].Flags & XbxMaterialFlags.PassColorLocked) != 0 ? Ps2MeshFlags.ColorLocked : 0,
                         Pass = number,
-                        Vertices = ReadStrip(mesh, number, material.Passes[number], corners)
+                        Vertices = ReadStrip(mesh, strip, number, material.Passes[number], corners)
                     });
                 }
             }
@@ -131,21 +133,49 @@ internal static class XbxSkinLayers
         return corners;
     }
 
-    private static Ps2Vertex[] ReadStrip(XbxMesh mesh, int number, XbxPass pass, HashSet<int> hidden)
+    // American Wasteland's reader gives single triangles. Behind each other they are a strip in which only every third corner
+    // ends one, and in which every second triangle has its first two corners the other way round.
+    private static ushort[] Join(ushort[] triangles)
+    {
+        var strip = (ushort[])triangles.Clone();
+        for (var i = 3; i + 2 < strip.Length; i += 6)
+        {
+            (strip[i], strip[i + 1]) = (strip[i + 1], strip[i]);
+        }
+
+        return strip;
+    }
+
+    private static HashSet<int> FindTriangles(ushort[] strip, IEnumerable<CasXboxPolyRemovalEntry> hidden)
+    {
+        var faces = hidden.Select(static face => Sorted(face.VertexIndices)).ToHashSet();
+        return faces.Count == 0
+            ? []
+            : [.. Enumerable.Range(0, strip.Length / 3).Where(i => faces.Contains(Sorted(strip[(i * 3)..((i * 3) + 3)])))
+                .Select(static i => (i * 3) + 2)];
+    }
+
+    private static (ushort, ushort, ushort) Sorted(ushort[] corners)
+    {
+        Array.Sort(corners);
+        return (corners[0], corners[1], corners[2]);
+    }
+
+    private static Ps2Vertex[] ReadStrip(XbxMesh mesh, ushort[] corners, int number, XbxPass pass, HashSet<int> hidden)
     {
         var further = number > 0 && number <= mesh.ExtraTexCoords.Length ? mesh.ExtraTexCoords[number - 1] : null;
-        var strip = new Ps2Vertex[mesh.FaceIndices.Length];
+        var strip = new Ps2Vertex[corners.Length];
         var tint = pass.Tint;
         for (var i = 0; i < strip.Length; i++)
         {
-            var index = mesh.FaceIndices[i];
+            var index = corners[i];
             var vertex = mesh.Vertices[index];
             var colour = vertex.HasColor ? vertex.Color : Vector4.One;
             var place = further?[index] ?? vertex.TexCoord;
             // On the PS2 the first row of a picture is the lowest one.
             strip[i] = new Ps2Vertex(vertex.Position, vertex.Normal, Byte(colour.X * tint.X), Byte(colour.Y * tint.Y), Byte(colour.Z * tint.Z),
                 (pass.Flags & XbxMaterialFlags.PassIgnoreVertexAlpha) != 0 ? Solid : Byte(colour.W), place.X, 1 - place.Y, vertex.HasNormal, vertex.HasColor,
-                hasUV: true, isStripRestart: hidden.Contains(i), vertex.BoneIndex0, vertex.BoneIndex1, vertex.BoneIndex2,
+                hasUV: true, isStripRestart: hidden.Contains(i) || (mesh.IsPreTriangulated && i % 3 != 2), vertex.BoneIndex0, vertex.BoneIndex1, vertex.BoneIndex2,
                 vertex.BoneWeight0, vertex.BoneWeight1, vertex.BoneWeight2, vertex.HasSkinData);
         }
 

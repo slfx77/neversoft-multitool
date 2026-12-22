@@ -21,6 +21,9 @@ internal abstract class ThugConsole
     /// <summary>Disney's Extreme Skate Adventure on the GameCube.</summary>
     internal static ThugConsole GameCube { get; } = new DisneyNgcFiles();
 
+    /// <summary>American Wasteland on Windows.</summary>
+    internal static ThugConsole ThawWindows { get; } = new ThawWpcFiles();
+
     /// <summary>The name that the console gives a file.</summary>
     /// <param name="file">The file, as the scripts spell it: <c>x.skin</c>, <c>x.ska</c>.</param>
     internal abstract string NameOf(string file);

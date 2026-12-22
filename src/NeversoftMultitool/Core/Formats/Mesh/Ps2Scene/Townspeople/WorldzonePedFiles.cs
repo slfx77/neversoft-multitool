@@ -23,10 +23,12 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Townspeople;
 /// </remarks>
 /// <param name="files">The game's files.</param>
 /// <param name="packages">The packages, in the order they are searched.</param>
-internal sealed class WorldzonePedFiles(GameFiles files, IReadOnlyList<WorldzonePedFiles.Package> packages)
-    : ThugSkaterSource(files, ThugConsole.Ps2)
+/// <param name="isWindows">Whether this is American Wasteland on Windows.</param>
+internal sealed class WorldzonePedFiles(GameFiles files, IReadOnlyList<WorldzonePedFiles.Package> packages, bool isWindows = false)
+    : ThugSkaterSource(files, isWindows ? ThugConsole.ThawWindows : ThugConsole.Ps2)
 {
     private const string ConsoleSuffix = ".ps2";
+    private const string WindowsSuffix = ".wpc";
     private static readonly uint SkeletonType = QbChecksum.HashLower(".ske");
     private static readonly uint AnimationType = QbChecksum.HashLower(".ska");
 
@@ -45,7 +47,7 @@ internal sealed class WorldzonePedFiles(GameFiles files, IReadOnlyList<Worldzone
         internal byte[]? Read(string place)
         {
             var path = place.Replace('/', '\\');
-            uint[] keys = [QbChecksum.HashLower(path), QbChecksum.HashLower(path + ConsoleSuffix)];
+            uint[] keys = [QbChecksum.HashLower(path), QbChecksum.HashLower(path + ConsoleSuffix), QbChecksum.HashLower(path + WindowsSuffix)];
             foreach (var (_, entry) in Entries)
             {
                 if (keys.Contains(entry.PakAssetChecksum) && Ps2WorldzoneQbObjectResolver.TryReadEntry(Bytes, entry, out var data))
@@ -72,13 +74,16 @@ internal sealed class WorldzonePedFiles(GameFiles files, IReadOnlyList<Worldzone
     /// <inheritdoc />
     internal override byte[]? Read(string place)
     {
-        var path = place.EndsWith(ConsoleSuffix, StringComparison.OrdinalIgnoreCase) ? place[..^ConsoleSuffix.Length] : place;
+        var suffix = isWindows ? WindowsSuffix : ConsoleSuffix;
+        var path = place.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) ? place[..^suffix.Length] : place;
         return packages.Select(package => package.Read(path)).FirstOrDefault(static file => file is not null) ?? base.Read(place);
     }
 
     /// <inheritdoc />
     internal override (IReadOnlyList<ParsedPs2Scene> Parts, int Hidden) ReadParts(IReadOnlyList<string> meshes, CancellationToken token) =>
-        ThawCompiledParts.Read(meshes, Read, token);
+        isWindows
+            ? ThugConsole.ThawWindows.ReadParts([.. meshes.Select(Stem)], Read, token)
+            : ThawCompiledParts.Read(meshes, Read, token);
 
     /// <inheritdoc />
     internal override uint? FindTexture(string name, Func<uint, bool> contains)

@@ -47,8 +47,9 @@ internal static class ThawPcWorldzoneComposer
         var gates = Ps2WorldzoneQbObjectResolver.ResolveLevelGeometryGates(package, entries, token);
         var nodes = Ps2WorldzonePlacedModels.Read(package, entries, token);
         var models = FindModels(request.Source, package, entries, nodes.Models, token);
+        var people = Ps2WorldzonePeds.Read(package, entries, token);
         var visibility = new Ps2WorldzoneVisibility(document, gates.Values, [.. models.Select(static model => model.Nodes)],
-            request.VisibilityOverrides, isNetwork, token, storySource: request.Source);
+            request.VisibilityOverrides, isNetwork, token, people.Select(static person => person.Gates), request.Source);
 
         AppendSky(document, request.Source, request.WorldzoneScale, token);
         foreach (var level in scenes)
@@ -78,6 +79,8 @@ internal static class ThawPcWorldzoneComposer
             }
         }
 
+        Ps2WorldzonePeople.Append(document, request.Source, package, entries, people, visibility, request.VisibilityOverrides,
+            request.WorldzoneScale, token);
         ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
         return document;
     }
