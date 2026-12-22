@@ -17,74 +17,74 @@ No game files are included: it works with your own discs and dumps.
 
 <!-- game-compatibility:begin -->
 
-**✓** works · **◐** partly works · **✗** not available · **CLI** command line only · **?** not rated yet · **n/a** the game has no such content.
+**✅** works · **⭕** partly works · **❌** not available · **CLI** command line only · **?** not rated yet · **n/a** the game has no such content.
 
 | Game | Platform | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| [Apocalypse](docs/game-compatibility.md) | PS1 | ◐ | ◐ | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ◐ |
+| [Apocalypse](docs/game-compatibility.md) | PS1 | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ⭕ |
 | [Disney's Extreme Skate Adventure](docs/game-compatibility.md) | GBA | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? |
 |  | GameCube | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? |
 |  | PS2 | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? |
 |  | Xbox | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? |
-| [Spider-Man](docs/game-compatibility.md) | Dreamcast | ◐ | ◐ | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ◐ |
-|  | N64 | ◐ | ◐ | ◐ | ? | ◐ | ? | ◐ | ◐ | ◐ | ? |
-|  | Windows | ◐ | ◐ | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ◐ |
-|  | PS1 | ◐ | ◐ | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ◐ |
-| [Spider-Man 2 - Enter Electro](docs/game-compatibility.md) | PS1 | ◐ | ◐ | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ◐ |
-| [Tony Hawk's American Sk8land](docs/game-compatibility.md) | DS | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ? |
-|  | GBA | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ◐ | ◐ | ? |
-| [Tony Hawk's American Wasteland](docs/game-compatibility.md) | GameCube | ◐ | ◐ | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ? |
-|  | J2ME | ◐ | ◐ | ◐ | n/a | ? | CLI | CLI | CLI | ? | ? |
-|  | Windows | ◐ | ◐ | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ? |
-|  | PS2 | ◐ | ◐ | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ? |
-|  | Xbox 360 | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ? |
-| [Tony Hawk's Downhill Jam](docs/game-compatibility.md) | DS | ◐ | ◐ | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ? |
-|  | GBA | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ◐ | ◐ | ? |
-|  | J2ME | ◐ | ◐ | ◐ | n/a | CLI | CLI | CLI | ◐ | ? | ? |
-|  | Wii | ◐ | ◐ | ◐ | ◐ | ◐ | ? | ? | ◐ | ◐ | ? |
+| [Spider-Man](docs/game-compatibility.md) | Dreamcast | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ⭕ |
+|  | N64 | ⭕ | ⭕ | ⭕ | ? | ⭕ | ? | ⭕ | ⭕ | ⭕ | ? |
+|  | Windows | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ⭕ |
+|  | PS1 | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ⭕ |
+| [Spider-Man 2 - Enter Electro](docs/game-compatibility.md) | PS1 | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ⭕ |
+| [Tony Hawk's American Sk8land](docs/game-compatibility.md) | DS | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? |
+|  | GBA | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? |
+| [Tony Hawk's American Wasteland](docs/game-compatibility.md) | GameCube | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ? |
+|  | J2ME | ⭕ | ⭕ | ⭕ | n/a | ? | CLI | CLI | CLI | ? | ? |
+|  | Windows | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ? |
+|  | PS2 | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ? |
+|  | Xbox 360 | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? |
+| [Tony Hawk's Downhill Jam](docs/game-compatibility.md) | DS | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ? |
+|  | GBA | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? |
+|  | J2ME | ⭕ | ⭕ | ⭕ | n/a | CLI | CLI | CLI | ⭕ | ? | ? |
+|  | Wii | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? | ? | ⭕ | ⭕ | ? |
 | [Tony Hawk's Pro Skater](docs/game-compatibility.md) | Dreamcast | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? |
-|  | GBC | ◐ | ◐ | ◐ | ? | ? | CLI | ◐ | ◐ | ◐ | CLI |
-|  | N-Gage | ◐ | ◐ | ◐ | n/a | CLI | CLI | CLI | CLI | CLI | ? |
-|  | N64 | ◐ | ◐ | ◐ | ? | ◐ | ? | ◐ | ◐ | ◐ | ? |
-|  | PS1 | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ |
-| [Tony Hawk's Pro Skater 2](docs/game-compatibility.md) | Dreamcast | ◐ | ◐ | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ◐ |
-|  | GBA | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ◐ | ◐ | ? |
-|  | GBC | ◐ | ◐ | ◐ | ? | ? | CLI | ◐ | ◐ | ◐ | ? |
-|  | N64 | ◐ | ◐ | ◐ | ? | ◐ | ? | ◐ | ◐ | ◐ | ? |
-|  | PS1 | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ |
-| [Tony Hawk's Pro Skater 2X](docs/game-compatibility.md) | Xbox | ◐ | ◐ | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ? |
-| [Tony Hawk's Pro Skater 3](docs/game-compatibility.md) | GBA | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ◐ | ◐ | ? |
-|  | GBC | ◐ | ◐ | ◐ | ? | ? | CLI | ◐ | ◐ | ◐ | ? |
-|  | N64 | ◐ | ◐ | ◐ | ? | ◐ | ? | ◐ | ◐ | ◐ | ? |
-|  | PS2 | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ |
-|  | PS1 | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ |
-| [Tony Hawk's Pro Skater 4](docs/game-compatibility.md) | GBA | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ◐ | ◐ | ? |
-|  | J2ME | ◐ | ◐ | n/a | n/a | n/a | ◐ | ◐ | ✓ | ? | ? |
-|  | Windows | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ |
-|  | PS2 | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ✓ | ◐ |
-|  | PS1 | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ |
-|  | Zodiac | ◐ | ◐ | ◐ | n/a | CLI | CLI | CLI | ◐ | CLI | ? |
-| [Tony Hawk's Project 8](docs/game-compatibility.md) | J2ME | ◐ | ◐ | ◐ | n/a | n/a | CLI | CLI | CLI | ? | ? |
-|  | PS2 | ◐ | ◐ | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ? |
-|  | PS3 | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ? | ? |
-|  | PSP | ◐ | ◐ | ◐ | ◐ | ◐ | CLI | ◐ | ◐ | ◐ | ? |
-|  | Xbox 360 | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ? | ? | ? |
-| [Tony Hawk's Proving Ground](docs/game-compatibility.md) | DS | ◐ | ◐ | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ? |
-|  | J2ME | ◐ | ◐ | ◐ | n/a | n/a | CLI | CLI | CLI | ? | ? |
-|  | PS2 | ◐ | ◐ | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ? |
-|  | PS3 | ? | ◐ | ◐ | ◐ | ◐ | ? | ? | ◐ | ? | ? |
-|  | Wii | ◐ | ◐ | ◐ | ◐ | ◐ | ? | ? | ◐ | ◐ | ? |
-|  | Xbox 360 | ? | ◐ | ◐ | ◐ | ? | ? | ? | ? | ? | ? |
-| [Tony Hawk's Underground](docs/game-compatibility.md) | GBA | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ◐ | ◐ | ? |
-|  | J2ME | ◐ | ◐ | ◐ | n/a | ? | CLI | CLI | CLI | ? | ? |
-|  | PS2 | ◐ | ◐ | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ◐ |
-| [Tony Hawk's Underground 2](docs/game-compatibility.md) | GBA | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ◐ | ◐ | ? |
-|  | J2ME | ◐ | ? | ? | ? | ? | ? | ? | ? | ? | ? |
-|  | Windows | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ |
-|  | PS2 | ◐ | ◐ | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ◐ |
-|  | Xbox | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ |
-| [Tony Hawk's Underground 2 Remix](docs/game-compatibility.md) | PSP | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ? |
-| [Tony Hawk's Underground Level Pack](docs/game-compatibility.md) | J2ME | ◐ | ◐ | ◐ | n/a | ? | CLI | CLI | CLI | ? | ? |
+|  | GBC | ⭕ | ⭕ | ⭕ | ? | ? | CLI | ⭕ | ⭕ | ⭕ | CLI |
+|  | N-Gage | ⭕ | ⭕ | ⭕ | n/a | CLI | CLI | CLI | CLI | CLI | ? |
+|  | N64 | ⭕ | ⭕ | ⭕ | ? | ⭕ | ? | ⭕ | ⭕ | ⭕ | ? |
+|  | PS1 | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ |
+| [Tony Hawk's Pro Skater 2](docs/game-compatibility.md) | Dreamcast | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ⭕ |
+|  | GBA | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? |
+|  | GBC | ⭕ | ⭕ | ⭕ | ? | ? | CLI | ⭕ | ⭕ | ⭕ | ? |
+|  | N64 | ⭕ | ⭕ | ⭕ | ? | ⭕ | ? | ⭕ | ⭕ | ⭕ | ? |
+|  | PS1 | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ |
+| [Tony Hawk's Pro Skater 2X](docs/game-compatibility.md) | Xbox | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ? |
+| [Tony Hawk's Pro Skater 3](docs/game-compatibility.md) | GBA | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? |
+|  | GBC | ⭕ | ⭕ | ⭕ | ? | ? | CLI | ⭕ | ⭕ | ⭕ | ? |
+|  | N64 | ⭕ | ⭕ | ⭕ | ? | ⭕ | ? | ⭕ | ⭕ | ⭕ | ? |
+|  | PS2 | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ |
+|  | PS1 | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ |
+| [Tony Hawk's Pro Skater 4](docs/game-compatibility.md) | GBA | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? |
+|  | J2ME | ⭕ | ⭕ | n/a | n/a | n/a | ⭕ | ⭕ | ✅ | ? | ? |
+|  | Windows | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ |
+|  | PS2 | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ✅ | ⭕ |
+|  | PS1 | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ |
+|  | Zodiac | ⭕ | ⭕ | ⭕ | n/a | CLI | CLI | CLI | ⭕ | CLI | ? |
+| [Tony Hawk's Project 8](docs/game-compatibility.md) | J2ME | ⭕ | ⭕ | ⭕ | n/a | n/a | CLI | CLI | CLI | ? | ? |
+|  | PS2 | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ? |
+|  | PS3 | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? | ? |
+|  | PSP | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | CLI | ⭕ | ⭕ | ⭕ | ? |
+|  | Xbox 360 | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? | ? | ? |
+| [Tony Hawk's Proving Ground](docs/game-compatibility.md) | DS | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ? |
+|  | J2ME | ⭕ | ⭕ | ⭕ | n/a | n/a | CLI | CLI | CLI | ? | ? |
+|  | PS2 | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ? |
+|  | PS3 | ? | ⭕ | ⭕ | ⭕ | ⭕ | ? | ? | ⭕ | ? | ? |
+|  | Wii | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? | ? | ⭕ | ⭕ | ? |
+|  | Xbox 360 | ? | ⭕ | ⭕ | ⭕ | ? | ? | ? | ? | ? | ? |
+| [Tony Hawk's Underground](docs/game-compatibility.md) | GBA | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? |
+|  | J2ME | ⭕ | ⭕ | ⭕ | n/a | ? | CLI | CLI | CLI | ? | ? |
+|  | PS2 | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ⭕ |
+| [Tony Hawk's Underground 2](docs/game-compatibility.md) | GBA | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? |
+|  | J2ME | ⭕ | ? | ? | ? | ? | ? | ? | ? | ? | ? |
+|  | Windows | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ |
+|  | PS2 | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ⭕ |
+|  | Xbox | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ |
+| [Tony Hawk's Underground 2 Remix](docs/game-compatibility.md) | PSP | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ? |
+| [Tony Hawk's Underground Level Pack](docs/game-compatibility.md) | J2ME | ⭕ | ⭕ | ⭕ | n/a | ? | CLI | CLI | CLI | ? | ? |
 
 A row covers every build of the game on that platform (demos, prototypes, regional releases and handset packages) and shows the best rating among them. [Game compatibility](docs/game-compatibility.md) rates each build, explains every rating and lists the current work.
 
