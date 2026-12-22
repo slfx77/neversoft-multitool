@@ -21,7 +21,7 @@ public static class XbxSceneFile
         [".skin.xbx", ".mdl.xbx", ".scn.xbx", ".skin.wpc", ".mdl.wpc", ".scn.wpc"];
 
     /// <summary>
-    ///     Quick probe: version triple must be (1,1,1).
+    ///     Quick probe: version triple must be (1,1,1), or (1,2,1) for Disney's Extreme Skate Adventure.
     /// </summary>
     public static bool IsXbxScene(byte[] data)
     {
@@ -33,7 +33,7 @@ public static class XbxSceneFile
         var v0 = BitConverter.ToUInt32(data, 0);
         var v1 = BitConverter.ToUInt32(data, 4);
         var v2 = BitConverter.ToUInt32(data, 8);
-        return v0 == 1 && v1 == 1 && v2 == 1;
+        return v0 == 1 && v1 is (1 or 2) && v2 == 1;
     }
 
     public static XbxScene Parse(string filePath)
@@ -43,6 +43,11 @@ public static class XbxSceneFile
 
     public static XbxScene Parse(byte[] data)
     {
+        if (Thps4PcDatSceneFile.IsDisneyXbox(data))
+        {
+            return Thps4PcDatSceneFile.Parse(data);
+        }
+
         using var ms = new MemoryStream(data);
         using var r = new BinaryReader(ms);
 

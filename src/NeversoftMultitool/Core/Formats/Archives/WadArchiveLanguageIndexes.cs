@@ -57,6 +57,11 @@ internal static class WadArchiveLanguageIndexes
             return [sameStem[0]];
         }
 
+        if (WadCountedIndex.Find(fullPath) is { } counted)
+        {
+            return [counted];
+        }
+
         var result = new List<string>();
         if (localized)
         {

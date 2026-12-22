@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Numerics;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
@@ -21,6 +22,9 @@ public static class Thps4PcDatSceneFile
     public const string SceneSuffix = "scn.dat";
 
     private const uint Version = 1;
+
+    // The Xbox game of Disney's Extreme Skate Adventure also stores which bones each sector uses.
+    private const uint BoneRangeMeshVersion = 2;
     internal const int MaxPasses = 4;
     private const uint SectorHasTexCoords = 1u << 0;
     private const uint SectorHasColors = 1u << 1;
@@ -57,6 +61,12 @@ public static class Thps4PcDatSceneFile
 
     public static XbxScene Parse(byte[] data) => Parse(data, null, default);
 
+    /// <summary>Whether a file begins as a scene of Disney's Extreme Skate Adventure for the Xbox does.</summary>
+    internal static bool IsDisneyXbox(ReadOnlySpan<byte> data) =>
+        data.Length >= 12 && BinaryPrimitives.ReadUInt32LittleEndian(data) == Version &&
+        BinaryPrimitives.ReadUInt32LittleEndian(data[4..]) == BoneRangeMeshVersion &&
+        BinaryPrimitives.ReadUInt32LittleEndian(data[8..]) == Version;
+
     /// <summary>Reads a skin without the triangles that other parts of an outfit hide.</summary>
     internal static XbxScene Parse(byte[] data, Thps4PcCasBinding? removals, CancellationToken token)
     {
@@ -66,11 +76,11 @@ public static class Thps4PcDatSceneFile
         var materialVersion = reader.ReadUInt32("material version");
         var meshVersion = reader.ReadUInt32("mesh version");
         var vertexVersion = reader.ReadUInt32("vertex version");
-        if (materialVersion != Version || meshVersion != Version || vertexVersion != Version)
+        if (materialVersion != Version || meshVersion is not (Version or BoneRangeMeshVersion) || vertexVersion != Version)
         {
             throw new InvalidDataException(
                 $"Unexpected THPS4 PC scene version ({materialVersion},{meshVersion},{vertexVersion}); " +
-                "expected (1,1,1)");
+                "expected (1,1,1) or (1,2,1)");
         }
 
         var materialCount = reader.ReadNonZeroCount(
@@ -95,7 +105,7 @@ public static class Thps4PcDatSceneFile
         for (var i = 0; i < sectors.Length; i++)
         {
             token.ThrowIfCancellationRequested();
-            var sector = ReadSector(reader, i, materialChecksums, removals, token);
+            var sector = ReadSector(reader, i, meshVersion == BoneRangeMeshVersion, materialChecksums, removals, token);
             sectors[i] = sector;
             if (!sectorChecksums.Add(sector.Checksum))
             {
@@ -142,6 +152,7 @@ public static class Thps4PcDatSceneFile
     private static XbxSector ReadSector(
         Thps4PcSceneReader reader,
         int sectorIndex,
+        bool hasBoneRange,
         HashSet<uint> materialChecksums,
         Thps4PcCasBinding? removals,
         CancellationToken token)
@@ -180,6 +191,12 @@ public static class Thps4PcDatSceneFile
             reader.ReadVector3($"{label} billboard origin");
             reader.ReadVector3($"{label} billboard pivot");
             reader.ReadVector3($"{label} billboard axis");
+        }
+
+        if (hasBoneRange)
+        {
+            // The lowest and the highest bone. Those of a level hold what was in memory.
+            reader.Skip(8, $"{label} bone range");
         }
 
         var vertexCount = reader.ReadNonZeroCount(

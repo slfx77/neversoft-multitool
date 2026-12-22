@@ -103,6 +103,14 @@ public static class WadArchive
     {
         stream.Position = 0;
         using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
+        if (WadCountedIndex.Matches(stream))
+        {
+            var counted = WadCountedIndex.Read(reader);
+            cancellationToken.ThrowIfCancellationRequested();
+            return counted;
+        }
+
+        stream.Position = 0;
         var format = DetectHedFormat(stream);
         stream.Position = 0;
 
