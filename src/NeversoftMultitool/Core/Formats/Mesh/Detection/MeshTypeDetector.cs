@@ -26,6 +26,9 @@ public static class MeshTypeDetector
     /// <summary>THAW PS2 worldzone PAK. Deliberately not a generic mesh candidate.</summary>
     public const string WorldzoneSuffix = ".pak.ps2";
 
+    /// <summary>The same package in the Windows version. No generic mesh candidate either.</summary>
+    public const string PcWorldzoneSuffix = ".pak.wpc";
+
     /// <summary>
     ///     Carved GBA level records (<c>levels/&lt;N&gt;_&lt;name&gt;.lvl.gba</c>) —
     ///     see <see cref="Gba.GbaLevelCarver" />. Trusted by name, like N64 bundles;
@@ -109,6 +112,7 @@ public static class MeshTypeDetector
         .. PspSceneSuffixes,
         ".geom.ps2",
         WorldzoneSuffix,
+        PcWorldzoneSuffix,
         .. CollisionSuffixes,
         .. QbNavigationMesh.Suffixes,
         N64ModelSuffix,
@@ -184,7 +188,7 @@ public static class MeshTypeDetector
     public static bool IsMeshCandidate(string fileName)
     {
         var suffix = MatchSuffix(fileName);
-        return suffix != null && !string.Equals(suffix, WorldzoneSuffix, StringComparison.Ordinal);
+        return suffix != null && suffix is not (WorldzoneSuffix or PcWorldzoneSuffix);
     }
 
     /// <summary>THAW PS2 worldzone PAK by name. Content is gated by the caller.</summary>
@@ -260,6 +264,8 @@ public static class MeshTypeDetector
         {
             ".geom.ps2" => new MeshFileRoute(
                 MeshFileKind.Ps2Geom, suffix, Ps2SceneSubFormat.Geom, DisplayFormat: "PS2 GEOM"),
+            PcWorldzoneSuffix => new MeshFileRoute(
+                MeshFileKind.PcWorldzone, suffix, RequiresContentProbe: true, DisplayFormat: "THAW PC Worldzone"),
             WorldzoneSuffix => new MeshFileRoute(
                 MeshFileKind.Ps2Worldzone, suffix, Ps2SceneSubFormat.PakWorldzone,
                 true, "THAW PS2 Worldzone"),
@@ -390,6 +396,13 @@ public static class MeshTypeDetector
 
         // A worldzone verdict needs the whole PAK entry table, not a header
         // prefix, so it takes the path-based check rather than a bounded read.
+        if (route.Kind == MeshFileKind.PcWorldzone)
+        {
+            return Ps2WorldzoneDetection.IsPcWorldzonePak(File.ReadAllBytes(filePath))
+                ? route with { RequiresContentProbe = false }
+                : MeshFileRoute.Rejected(route.Suffix, "THAW PC Worldzone", "Not a recognized THAW PC worldzone PAK");
+        }
+
         if (route.Kind == MeshFileKind.Ps2Worldzone)
         {
             return Ps2WorldzoneDetection.IsWorldzonePak(filePath)
@@ -468,7 +481,7 @@ public static class MeshTypeDetector
             MeshFileKind.Ps2Scene => ModelSourceKind.Ps2Scene,
             MeshFileKind.Ps2Geom => ModelSourceKind.Ps2Geom,
             MeshFileKind.Ps2Worldzone => ModelSourceKind.Ps2Worldzone,
-            MeshFileKind.XbxScene => ModelSourceKind.XbxScene,
+            MeshFileKind.XbxScene or MeshFileKind.PcWorldzone => ModelSourceKind.XbxScene,
             MeshFileKind.Ddm => ModelSourceKind.Ddm,
             MeshFileKind.NdsGeometry => ModelSourceKind.NdsModel,
             MeshFileKind.NdsLevel => ModelSourceKind.NdsLevel,

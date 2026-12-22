@@ -1050,7 +1050,7 @@ internal static class MeshCompanionResolver
     /// <param name="texBytes">The complete selected original bank.</param>
     /// <param name="isThps4PcDat">Whether the caller selected the distinct THPS4 Windows format.</param>
     /// <returns>A resolver owning decoded pixels, or null when decoding fails.</returns>
-    private static MeshChecksumTextureResolver? DecodeXbxSceneTextureProvider(byte[] texBytes, bool isThps4PcDat)
+    internal static MeshChecksumTextureResolver? DecodeXbxSceneTextureProvider(byte[] texBytes, bool isThps4PcDat)
     {
         var texResult = isThps4PcDat
             ? Thps4PcDatTextureFile.Parse(texBytes)

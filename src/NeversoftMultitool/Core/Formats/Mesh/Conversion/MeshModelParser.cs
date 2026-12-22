@@ -63,6 +63,8 @@ public sealed class MeshModelParser : IModelParser
                 PspRemixSkaterModel.Build(remix, request.CancellationToken),
             ModelSourceKind.XbxScene when request.Thug2Skater is { } underground =>
                 Thug2XbxSkaterModel.Build(underground.Catalog, underground.Profile, request.CancellationToken),
+            ModelSourceKind.XbxScene when ThawPcWorldzoneComposer.IsCandidate(request.FileName) =>
+                ThawPcWorldzoneComposer.Compose(request),
             ModelSourceKind.XbxScene => ParseXbxScene(request, expandedSceneBytes, p8XenOriginal),
             ModelSourceKind.RenderWareDff => RwDffModelParser.Parse(request),
             ModelSourceKind.RenderWareBsp => RwBspModelParser.Parse(request),

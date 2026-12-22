@@ -25,6 +25,8 @@ internal static class Ps2WorldzonePlacedModels
     private static readonly uint SkeletonKey = QbKeyHash.HashLower("SkeletonName");
     private static readonly uint ClassKey = QbKeyHash.HashLower("Class");
     private static readonly uint LevelObject = QbKeyHash.HashLower("levelobject");
+    private static readonly uint Vehicle = QbKeyHash.HashLower("vehicle");
+    private static readonly uint LinksKey = QbKeyHash.HashLower("links");
     private static readonly uint NameKey = QbKeyHash.HashLower("name");
     private static readonly uint MasterKey = QbKeyHash.HashLower("mastername");
     private static readonly uint ScaleKey = QbKeyHash.HashLower("scale");
@@ -134,7 +136,8 @@ internal static class Ps2WorldzonePlacedModels
         }
 
         var structures = new Ps2WorldzoneQbStructResolver(globals);
-        foreach (var item in globals.Values.OfType<ArrayValue>().SelectMany(static array => array.Items).OfType<StructValue>())
+        foreach (var (item, array) in globals.Values.OfType<ArrayValue>()
+                     .SelectMany(static array => array.Items.OfType<StructValue>().Select(item => (item, array))))
         {
             if (!structures.TryResolveInline(item, out var node))
             {
@@ -176,7 +179,10 @@ internal static class Ps2WorldzonePlacedModels
 
             TryGetName(node, VariableKey, out var variable);
             TryGetName(node, TimeOfDayKey, out var timeOfDay);
-            var place = new PlacedNode(name, position, CreateNodeArrayRotation(angles), TryGetName(node, SkeletonKey, out _),
+            var rotation = kind == Vehicle && ReadNext(node, array, structures) is { } next && Facing(next - position) is { } facing
+                ? facing
+                : CreateNodeArrayRotation(angles);
+            var place = new PlacedNode(name, position, rotation, TryGetName(node, SkeletonKey, out _),
                 new Ps2WorldzoneNodeGates(node.Flags.Contains(CreatedAtStart), variable, timeOfDay,
                     node.Flags.Contains(AbsentInNetGames)));
             if (model is null)
@@ -193,6 +199,20 @@ internal static class Ps2WorldzonePlacedModels
             }
         }
     }
+
+    // Every car's node has the angles 0. Its script starts with Car_Generic01, which calls Obj_FollowPathLinked, and that turns
+    // the car toward the node it is linked to first. The front of a car is at +Z.
+    private static Quaternion? Facing(Vector3 way) => way.X * way.X + way.Z * way.Z < 1f
+        ? null
+        : Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(way.X, way.Z));
+
+    // Links are places in the array of nodes that the node is in.
+    private static Vector3? ReadNext(ResolvedStruct node, ArrayValue nodes, Ps2WorldzoneQbStructResolver structures) =>
+        node.Fields.TryGetValue(LinksKey, out var links) && links is ArrayValue { Items: [IntegerValue { Integer: >= 0 and var first }, ..] } &&
+        first < nodes.Items.Count && nodes.Items[first] is StructValue target && structures.TryResolveInline(target, out var next) &&
+        TryGetVector(next, PositionKey, out var position) && IsFinite(position)
+            ? position
+            : null;
 
     // The model's own script lists its parts between its rails and triggers. Most are of the class ModelExport, the van's of levelgeometry.
     private static Dictionary<uint, Matrix4x4>? ReadParts(byte[] package, ArchiveEntry? script)

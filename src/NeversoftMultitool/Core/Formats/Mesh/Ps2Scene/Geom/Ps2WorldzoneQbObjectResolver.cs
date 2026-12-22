@@ -434,7 +434,7 @@ internal static class Ps2WorldzoneQbObjectResolver
         }
 
         var fileName = entryName.Replace('\\', '/').Split('/')[^1];
-        foreach (var suffix in new[] { ".mqb.ps2", ".qb.ps2", ".mqb", ".qb" })
+        foreach (var suffix in new[] { ".mqb.ps2", ".qb.ps2", ".mqb.wpc", ".qb.wpc", ".mqb", ".qb" })
         {
             if (!fileName.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
             {

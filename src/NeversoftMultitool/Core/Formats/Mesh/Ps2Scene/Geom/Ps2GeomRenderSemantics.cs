@@ -158,9 +158,11 @@ internal static class Ps2GeomRenderSemantics
     ///     is a storefront and z_dn's nightSkybox is the permanently-night
     ///     district's only skybox.
     /// </summary>
-    internal static Ps2GeomRenderLayer ClassifyWorldzoneRenderLayer(Ps2GeomLeaf leaf)
+    internal static Ps2GeomRenderLayer ClassifyWorldzoneRenderLayer(Ps2GeomLeaf leaf) => ClassifyWorldzoneRenderLayer(leaf.Checksum);
+
+    private static Ps2GeomRenderLayer ClassifyWorldzoneRenderLayer(uint checksum)
     {
-        var name = QbKeyTable.TryResolve(leaf.Checksum);
+        var name = QbKeyTable.TryResolve(checksum);
         if (name == null)
         {
             return Ps2GeomRenderLayer.Base;
@@ -187,6 +189,11 @@ internal static class Ps2GeomRenderSemantics
     /// </summary>
     internal static Ps2GeomRenderLayer ClassifyWorldzoneRenderLayer(
         Ps2GeomLeaf leaf,
+        Ps2WorldzoneNodeGates? gates) => ClassifyWorldzoneRenderLayer(leaf.Checksum, gates);
+
+    /// <summary>The same, for a part that is known only by the checksum of its name.</summary>
+    internal static Ps2GeomRenderLayer ClassifyWorldzoneRenderLayer(
+        uint checksum,
         Ps2WorldzoneNodeGates? gates)
     {
         if (gates is { CreatedFromTod: not 0 })
@@ -208,7 +215,7 @@ internal static class Ps2GeomRenderSemantics
             }
         }
 
-        return ClassifyWorldzoneRenderLayer(leaf);
+        return ClassifyWorldzoneRenderLayer(checksum);
     }
 
     /// <summary>

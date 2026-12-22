@@ -32,7 +32,8 @@ internal static class MeshContentProbe
             MeshFileKind.Psx => ResolvePsx(route, data),
             MeshFileKind.RenderWareDff => ResolveChunk(route, data, fileSize, 0x0010, "RW DFF Mesh", "DFF"),
             MeshFileKind.RenderWareBsp => ResolveChunk(route, data, fileSize, 0x000B, "RW BSP Level", "BSP"),
-            MeshFileKind.Ps2Worldzone => ResolveWorldzone(route, data),
+            MeshFileKind.Ps2Worldzone => ResolveWorldzone(route, Ps2WorldzoneDetection.IsWorldzonePak(data), "THAW PS2 Worldzone"),
+            MeshFileKind.PcWorldzone => ResolveWorldzone(route, Ps2WorldzoneDetection.IsPcWorldzonePak(data), "THAW PC Worldzone"),
             // Bare .skin/.mdl carry no kind from the name — the ladder decides.
             _ => ResolveAmbiguousScene(route, data, fileSize)
         };
@@ -457,14 +458,14 @@ internal static class MeshContentProbe
         return route with { RequiresContentProbe = false, DisplayFormat = label };
     }
 
-    private static MeshFileRoute ResolveWorldzone(MeshFileRoute route, byte[] data)
+    private static MeshFileRoute ResolveWorldzone(MeshFileRoute route, bool isZone, string format)
     {
-        return Ps2WorldzoneDetection.IsWorldzonePak(data)
+        return isZone
             ? route with { RequiresContentProbe = false }
             : MeshFileRoute.Rejected(
                 route.Suffix,
-                "THAW PS2 Worldzone",
-                "Not a recognized THAW PS2 worldzone PAK");
+                format,
+                $"Not a recognized {format} PAK");
     }
 
     private static MeshFileRoute Resolved(MeshFileRoute route, Ps2SceneSubFormat subFormat, string label)

@@ -57,6 +57,24 @@ public static class Ps2WorldzoneDetection
         }
     }
 
+    /// <summary>
+    ///     Whether a package is a zone of the Windows version. It has a level scene; the shops and other single rooms have no
+    ///     placement entry.
+    /// </summary>
+    internal static bool IsPcWorldzonePak(byte[] data)
+    {
+        try
+        {
+            return PakArchive.IsPakArchive(data) &&
+                PakArchive.GetTypedEntries(data).Exists(static entry => entry.TypeHash == WorldzoneLevelMdlTypeHash);
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or ArgumentException or OverflowException
+                                          or IndexOutOfRangeException)
+        {
+            return false;
+        }
+    }
+
     internal static bool HasWorldzoneEntries(List<(uint TypeHash, ArchiveEntry Entry)> typed)
     {
         var hasMdl = typed.Any(e =>

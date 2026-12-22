@@ -10,7 +10,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>Finds the models that a zone places but does not hold: the letters, tapes and flags that every level shares.</summary>
 internal static class Ps2WorldzoneSharedModels
 {
-    private static readonly string[] Places = ["pak/multiplayer/multiplayer.pak.ps2", "pak/singleplayer/singleplayer.pak.ps2"];
+    /// <summary>The packages, by the names of the PS2 version.</summary>
+    internal static readonly string[] Places = ["pak/multiplayer/multiplayer.pak.ps2", "pak/singleplayer/singleplayer.pak.ps2"];
 
     /// <summary>Reads the models from the game's shared packages.</summary>
     /// <param name="zone">The zone's own package, in the game's folder or archive.</param>

@@ -27,6 +27,9 @@ public enum MeshFileKind
     /// </summary>
     Ps2Worldzone,
 
+    /// <summary>A zone package of the Windows version of American Wasteland, by the same rules as <see cref="Ps2Worldzone" />.</summary>
+    PcWorldzone,
+
     /// <summary>Xbox/PC/GameCube scene (<c>.skin</c>/<c>.mdl</c>/<c>.scn</c> x <c>.xbx</c>/<c>.wpc</c>/<c>.ngc</c>).</summary>
     XbxScene,
 

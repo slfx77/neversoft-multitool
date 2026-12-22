@@ -550,7 +550,7 @@ public static class MeshCommand
     {
         var name = Path.GetFileName(path);
         return MeshTypeDetector.IsMeshCandidate(name) || MeshTypeDetector.IsWorldzoneCandidate(name)
-            || IsWorldzoneArchive(name);
+            || name.EndsWith(MeshTypeDetector.PcWorldzoneSuffix, StringComparison.OrdinalIgnoreCase) || IsWorldzoneArchive(name);
     }
 
     private static bool IsWorldzoneArchive(string name) =>

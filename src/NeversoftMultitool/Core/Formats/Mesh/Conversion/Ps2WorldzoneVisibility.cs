@@ -30,16 +30,17 @@ internal sealed class Ps2WorldzoneVisibility
     /// <param name="isNetworkArchive">Whether this is the zone as network games load it.</param>
     /// <param name="token">Cancels the reading of the story's first state.</param>
     /// <param name="people">When the zone's people are there.</param>
+    /// <param name="storySource">The zone's package, when the document does not name it.</param>
     internal Ps2WorldzoneVisibility(ModelDocument document, IEnumerable<Ps2WorldzoneNodeGates> sectors,
         IReadOnlyCollection<PlacedModel> models, IReadOnlyDictionary<string, bool>? choices, bool isNetworkArchive, CancellationToken token,
-        IEnumerable<Ps2WorldzoneNodeGates>? people = null)
+        IEnumerable<Ps2WorldzoneNodeGates>? people = null, AssetSource? storySource = null)
     {
         _isNetworkArchive = isNetworkArchive;
         var nodes = models.SelectMany(static model => model.Nodes.Select(node => (model.Model, node.Gates)))
             .Where(node => !isNetworkArchive || !node.Gates.AbsentInNetGames).ToList();
         AddStoryStates(document,
             [.. sectors, .. nodes.Select(static node => node.Gates), .. (people ?? []).Where(gates => !isNetworkArchive || !gates.AbsentInNetGames)],
-            choices, token);
+            choices, storySource ?? (document.NativeSource as Ps2WorldzoneNativeSource)?.Source, token);
         foreach (var group in nodes.Where(static node => IsScripted(node.Gates)).GroupBy(static node => ScriptedId(node.Model))
                      .OrderBy(static group => group.Key, StringComparer.Ordinal))
         {
@@ -100,12 +101,12 @@ internal sealed class Ps2WorldzoneVisibility
         LevelItems.Find(model) is { Folder: var folder } ? ItemsIdPrefix + folder : ScriptedModelsId;
 
     private void AddStoryStates(ModelDocument document, List<Ps2WorldzoneNodeGates> gates,
-        IReadOnlyDictionary<string, bool>? choices, CancellationToken token)
+        IReadOnlyDictionary<string, bool>? choices, AssetSource? storySource, CancellationToken token)
     {
         var states = gates.Where(static gate => gate.CreatedFromVariable != 0).GroupBy(static gate => gate.CreatedFromVariable)
             .OrderBy(static group => group.Key).ToList();
-        var defaults = states.Count > 0 && !_isNetworkArchive && document.NativeSource is Ps2WorldzoneNativeSource native
-            ? Ps2WorldzoneStoryDefaults.TryRead(native.Source, token)
+        var defaults = states.Count > 0 && !_isNetworkArchive && storySource is not null
+            ? Ps2WorldzoneStoryDefaults.TryRead(storySource, token)
             : null;
         foreach (var state in states)
         {
