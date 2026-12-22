@@ -15,6 +15,8 @@ public sealed class LevelNodeScriptTests(TestPaths paths)
 
     [Theory]
     [InlineData(Pro4, "sf2", "TRG_SF2_Ped_Random13", "TRG_Seal01")]
+    [InlineData(Pro4, "Sch", "TRG_Parade_Float_Sea", null)]
+    [InlineData(Pro4, "Lon", "TRG_Lon_Elephant01a", "TRG_Lon_Elephant01")] // the one that stays lies in a truck, toward its gate
     [InlineData(Underground, "NY", "TRG_NY_WalkPed04_JKU", "TRG_Lon_Pigeon03")]
     [InlineData(Underground, "NY", "TRG_NY_Car_Day_Ground_11", "TRG_Lon_Pigeon13")]
     [InlineData(Underground, "NJ", "TRG_Ped_Walking04", "TRG_G_COLLECT_Dealer03")]

@@ -22,7 +22,10 @@ internal sealed class LevelNodeScript : IQbScriptHost
 {
     /// <summary>The files, below the game's scripts, with what the scripts of the nodes call.</summary>
     internal static readonly string[] SharedScripts =
-        ["sk4_pedscripts.qb", "sk4_pedtalking.qb", "sk4_pedanim.qb", "sk4_pedcollision.qb", "sk3_pedscripts.qb", "sk4_scripts.qb"];
+    [
+        "sk4_pedscripts.qb", "sk4_pedtalking.qb", "sk4_pedanim.qb", "sk4_pedcollision.qb", "sk3_pedscripts.qb", "sk4_scripts.qb",
+        "sk4_pedskaterai.qb", "cpf_scripts.qb"
+    ];
 
     private static readonly uint Off = QbChecksum.HashLower("off");
 
