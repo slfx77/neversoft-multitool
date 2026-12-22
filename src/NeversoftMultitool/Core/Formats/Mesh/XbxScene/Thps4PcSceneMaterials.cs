@@ -53,6 +53,7 @@ internal static class Thps4PcSceneMaterials
             NameChecksum = checksum,
             NumPasses = passCount,
             AlphaCutoff = (int)alphaCutoffRaw,
+            HasNoAlphaTest = alphaCutoffRaw == 0,
             Sorted = sorted,
             DrawOrder = drawOrder,
             SingleSided = singleSided,

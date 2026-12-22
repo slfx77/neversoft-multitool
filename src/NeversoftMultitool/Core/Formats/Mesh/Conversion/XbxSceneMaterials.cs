@@ -116,8 +116,9 @@ internal static class XbxSceneMaterials
         {
             renderMaterial.AlphaMode = ModelAlphaMode.Blend;
         }
-        else if (textureAlphaMode == "MASK" ||
-                 (material.AlphaCutoff >= 1 && textureAlphaMode != OpaqueAlphaMode))
+        else if (!(material.HasNoAlphaTest && firstBlendMode == 0) &&
+                 (textureAlphaMode == "MASK" ||
+                  (material.AlphaCutoff >= 1 && textureAlphaMode != OpaqueAlphaMode)))
         {
             // Opaque framebuffer write + D3D alpha test (ALPHAREF 0-255, GEQUAL).
             renderMaterial.AlphaMode = ModelAlphaMode.Mask;

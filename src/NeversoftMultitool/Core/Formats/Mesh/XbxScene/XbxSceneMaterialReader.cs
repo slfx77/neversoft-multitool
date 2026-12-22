@@ -52,6 +52,7 @@ internal static class XbxSceneMaterialReader
             NameChecksum = nameChecksum,
             NumPasses = numPasses,
             AlphaCutoff = alphaCutoff,
+            HasNoAlphaTest = alphaCutoff == 0,
             Sorted = sorted,
             DrawOrder = drawOrder,
             SingleSided = singleSided,

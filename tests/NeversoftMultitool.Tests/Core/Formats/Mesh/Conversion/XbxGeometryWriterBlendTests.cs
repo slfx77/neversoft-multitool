@@ -55,6 +55,33 @@ public sealed class XbxGeometryWriterBlendTests
         Assert.Equal(1f, vertex.BoneWeight0, 2);
     }
 
+    /// <summary>A stored cutoff of 0 turns the alpha test off, so the ground of Disney's canyon has no holes.</summary>
+    [Theory]
+    [InlineData(true, 0u, ModelAlphaMode.Opaque)]
+    [InlineData(true, 5u, ModelAlphaMode.Blend)]
+    [InlineData(false, 0u, ModelAlphaMode.Mask)]
+    public void PictureWithHoles_IsCutOutOnlyWhenTheFileAsksForIt(bool hasNoAlphaTest, uint blendMode, ModelAlphaMode expected)
+    {
+        using var image = new Image<Rgba32>(2, 1);
+        image[0, 0] = new Rgba32(90, 90, 90, 0);
+        image[1, 0] = new Rgba32(90, 90, 90, 255);
+        using var stream = new MemoryStream();
+        image.SaveAsPng(stream);
+        var document = new ModelDocument { Name = "canyon" };
+        var material = new RenderMaterial { Name = "ground" };
+        document.Materials.Add(material);
+
+        XbxSceneMaterials.Apply(document, material,
+            new XbxMaterial
+            {
+                Checksum = MaterialChecksum, NumPasses = 1, HasNoAlphaTest = hasNoAlphaTest,
+                Passes = [new XbxPass { TextureChecksum = BaseTextureChecksum, BlendMode = blendMode }]
+            },
+            _ => stream.ToArray(), null);
+
+        Assert.Equal(expected, material.AlphaMode);
+    }
+
     [Fact]
     public void Mode1_AdditiveBake()
     {

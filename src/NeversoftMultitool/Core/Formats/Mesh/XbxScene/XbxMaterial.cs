@@ -11,6 +11,13 @@ public sealed class XbxMaterial
     public uint NameChecksum { get; init; }
     public int NumPasses { get; init; }
     public int AlphaCutoff { get; init; }
+
+    /// <summary>
+    ///     Whether the file says that nothing is cut out: a stored cutoff of 0 turns the console's alpha test off.
+    ///     Readers that do not know the cutoff leave this unset.
+    /// </summary>
+    internal bool HasNoAlphaTest { get; init; }
+
     public bool Sorted { get; init; }
     public float DrawOrder { get; init; }
     public bool SingleSided { get; init; }
