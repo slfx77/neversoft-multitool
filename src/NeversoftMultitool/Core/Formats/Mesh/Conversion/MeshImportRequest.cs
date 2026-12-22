@@ -5,6 +5,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
+using Slfx77.Multitool.Core.Workflows;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -16,6 +17,15 @@ public sealed class MeshImportRequest
     ///     it while cataloguing textures, grouping pieces, and writing the scene.
     /// </summary>
     public CancellationToken CancellationToken { get; init; }
+
+    /// <summary>
+    ///     Counts the meshes of the load for the window's status line, or null when nobody shows them. A reader adds
+    ///     a mesh to the total when it finds one and counts it once it is built; one add per mesh, from any thread.
+    /// </summary>
+    public LoadTally? Meshes { get; init; }
+
+    /// <summary>Counts the textures of the load for the window's status line, as <see cref="Meshes" /> does.</summary>
+    public LoadTally? Textures { get; init; }
 
     public required AssetSource Source { get; init; }
     public required string FileName { get; init; }
