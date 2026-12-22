@@ -7,6 +7,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
+using Slfx77.Multitool.Core.Workflows;
 
 namespace NeversoftMultitool;
 
@@ -86,6 +87,8 @@ internal static class MeshConverterTabFileConverter
     /// <param name="preferNativePs2Level">Allows a source-rendered PS2 level in the Levels viewport.</param>
     /// <param name="animateWibble">Enables qualified Proving Ground Xbox 360 material playback in the Levels viewport.</param>
     /// <param name="stillFrame">Admits PS1 colour pulses and texture wibbles at their stored state, for one picture.</param>
+    /// <param name="meshes">Counts the meshes the reader finds and builds, for the status line, or null.</param>
+    /// <param name="textures">Counts the textures the reader finds and decodes, for the status line, or null.</param>
     /// <returns>Owned scene arrays and their original document, an encoded preview, or a native-only decline diagnostic.</returns>
     internal static MeshPreviewResult PreparePreview(MeshFileEntry entry,
         WorldzoneTimeOfDay worldzoneTimeOfDay = WorldzoneTimeOfDay.All,
@@ -98,7 +101,7 @@ internal static class MeshConverterTabFileConverter
         System.Numerics.Vector3? gbaInspectionLight = null,
         CancellationToken cancellationToken = default, Action<string, byte[]>? thps3SourceRead = null,
         bool skaterPngOnly = false, bool animateNdsSelection = false, bool preferNativePs2Level = false,
-        bool animateWibble = false, bool stillFrame = false)
+        bool animateWibble = false, bool stillFrame = false, LoadTally? meshes = null, LoadTally? textures = null)
     {
         if (entry.DhjLevel is { } handsetTrack)
         {
@@ -208,7 +211,8 @@ internal static class MeshConverterTabFileConverter
             // skater takes it only when its own character-select clip is not there.
             stillFrame && !skaterPngOnly && (PsxCharacterPreview.IsCandidate(entry) || PsxSkaterPreview.IsCandidate(entry)),
             retainPsxMenuModels: preferNative && !stillFrame && !entry.IsLevelContent,
-            prepareNgageOrdering: preferNative && entry.IsPsx && entry.IsLevelContent));
+            prepareNgageOrdering: preferNative && entry.IsPsx && entry.IsLevelContent, meshes: meshes,
+            textures: textures));
     }
 
     /// <summary>Labels the retained input without replacing the exact row used for source navigation.</summary>
@@ -335,7 +339,8 @@ internal static class MeshConverterTabFileConverter
         string? texturePath = null, string? ddxPath = null, string? ddmTexturePath = null,
         IReadOnlyList<(string Name, SkaAnimation Animation)>? skaAnimations = null,
         CancellationToken cancellationToken = default, Action<string, byte[]>? thps3SourceRead = null, bool stillPose = false,
-        bool retainPsxMenuModels = false, bool prepareNgageOrdering = false)
+        bool retainPsxMenuModels = false, bool prepareNgageOrdering = false, LoadTally? meshes = null,
+        LoadTally? textures = null)
     {
         var preparedSkeleton = XbxPreparedSkeletonRequest.Create(
             entry.SupportsExplicitXbxSkeleton,
@@ -346,6 +351,8 @@ internal static class MeshConverterTabFileConverter
         var sourceKind = GetSourceKind(entry);
         return new MeshImportRequest
         {
+            Meshes = meshes,
+            Textures = textures,
             // Read from the row's own source: a thumbnail observer has no folder, and its picture must match the view.
             PsxEngineProfile = sourceKind == ModelSourceKind.Psx
                 ? PsxEngineProfileResolver.Resolve(source, cancellationToken)

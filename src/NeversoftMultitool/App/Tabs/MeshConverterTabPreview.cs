@@ -12,6 +12,7 @@ using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Presentation;
+using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Direct3D12;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using Slfx77.Multitool.WinUI.Workflows;
@@ -527,6 +528,9 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             ReferenceEquals(entry.SourceLifetime?.Snapshot, snapshot);
         var preferNativePs2Level = preferNative && _thaw is not null && !_wireframe;
         var isLevel = !_modelPresentation && IsLevelModel(entry);
+        // The readers count what they find and build; the status line shows the counts while the load runs.
+        var meshes = new LoadTally();
+        var textures = new LoadTally();
         return RunPreviewAsync(entry, snapshot, $"Converting {entry.FileName}...", token =>
             MeshConverterTabFileConverter.PreparePreview(entry, worldzoneTimeOfDay,
                 gbaInspectionLight: MeshPreviewLighting.SkaterKey,
@@ -534,8 +538,9 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                 xbxSkeletonSelection: xbxSkeletonSelection, includeCollisionOverlay: includeCollisionOverlay,
                 cancellationToken: token, preferNative: preferNative && _native is not null,
                 preferNativeWorld: preferNative && _world is not null, animateNdsSelection: preferNative && entry.NdsSkater is not null,
-                preferNativePs2Level: preferNativePs2Level, animateWibble: isLevel),
-            isLevel, MeshLevelPolicy.ResolveWalkEyeHeight(entry.LevelFacts, isLevel), preserveCamera);
+                preferNativePs2Level: preferNativePs2Level, animateWibble: isLevel, meshes: meshes, textures: textures),
+            isLevel, MeshLevelPolicy.ResolveWalkEyeHeight(entry.LevelFacts, isLevel), preserveCamera,
+            tallies: [meshes, textures]);
     }
 
     /// <summary>Prepares one original animation document, admitting complete GBA morphs before compatibility encoding.</summary>
@@ -772,7 +777,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     /// <summary>Serializes parser work and adoption while retaining cancellation after the worker completes.</summary>
     private async Task<IReadOnlyList<ModelVisibilityGroup>?> RunPreviewAsync(MeshFileEntry entry,
         BrowserSnapshot? snapshot, string loadingMessage, Func<CancellationToken, MeshPreviewResult> prepare,
-        bool isLevel, double? walkEyeHeight, bool preserveCamera, Action<bool>? publicationChanged = null)
+        bool isLevel, double? walkEyeHeight, bool preserveCamera, Action<bool>? publicationChanged = null,
+        LoadTally[]? tallies = null)
     {
         if (_disposed || entry.SourceLifetime?.Snapshot.CancellationToken.IsCancellationRequested == true ||
             (snapshot is not null && entry.SourceLifetime is { } owner && !ReferenceEquals(owner.Snapshot, snapshot)))
@@ -820,6 +826,10 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                     _viewer.SetError(null);
                     _viewer.SetInfo(loadingMessage);
                     _viewer.SetLoading(true);
+                    // Meshes, then textures; a format whose reader does not count yet shows the plain loading text.
+                    using var load = tallies is null ? null : LoadStatus.Begin(request.Status,
+                        isLevel ? "MeshPreview.Status.LevelLoading" : "MeshPreview.Status.ModelLoading",
+                        isLevel ? "MeshPreview.Status.LevelReading" : "MeshPreview.Status.ModelReading", null, tallies);
                     MeshPreviewResult result;
                     try
                     {
@@ -943,6 +953,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                     {
                         _viewer.SetInfo(result.Description);
                     }
+                    load?.Finish(isLevel ? "MeshPreview.Status.LevelLoaded" : "MeshPreview.Status.ModelLoaded",
+                        isLevel ? "MeshPreview.Status.LevelLoadedUncounted" : "MeshPreview.Status.ModelLoadedUncounted");
                     NotifyPreviewChanged();
                     return result.VisibilityGroups;
                 }
