@@ -37,10 +37,24 @@ public sealed class ThawSceneMeshVertexStrideTests
         Assert.Single(mesh.Vertices);
     }
 
+    [Fact]
+    public void ReadSMesh_ChromeWithoutCoordinates_IsLaidOutByItsNormals()
+    {
+        using var reader = CreateMeshReader(24);
+        reader.BaseStream.Position = 0;
+        const int hasNormals = 4;
+        var chrome = new XbxMaterial { Passes = [new XbxPass { Flags = XbxMaterialFlags.Environment }], NumPasses = 1 };
+
+        var mesh = ThawSceneMeshSupport.ReadSMesh(reader, 0, 0, hasNormals, [chrome]);
+
+        // A normal of zero length looks at the middle of the picture.
+        Assert.Equal(new System.Numerics.Vector2(.5f), Assert.Single(mesh.Vertices).TexCoord);
+    }
+
     private static BinaryReader CreateMeshReader(byte vertexStride)
     {
         const int headerSize = 224;
-        const int decodedVertexSize = 20;
+        const int decodedVertexSize = 24;
         var data = new byte[headerSize + decodedVertexSize];
         data[24] = vertexStride;
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(38), 1);

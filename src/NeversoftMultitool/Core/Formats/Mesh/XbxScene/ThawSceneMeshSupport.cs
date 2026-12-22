@@ -165,11 +165,23 @@ internal static class ThawSceneMeshSupport
         {
             var vertexOffset = offScene + vertexOffsetRaw;
             var vertexBytes = (long)vertexCount * vertexStride;
-            var minimumVertexStride = GetMinimumVertexStride(sectorFlags, passCount);
-            if (vertexStride >= minimumVertexStride && CanRead(r, vertexOffset, vertexBytes))
+            var bareStride = GetMinimumVertexStride(sectorFlags, 0);
+
+            // Coordinates are stored up to the last layer that is not a reflection, so chrome has none.
+            var hasCoordinates = passCount > 0 && vertexStride != bareStride;
+            if (vertexStride >= GetMinimumVertexStride(sectorFlags, hasCoordinates ? passCount : 0) && CanRead(r, vertexOffset, vertexBytes))
             {
                 r.BaseStream.Position = vertexOffset;
-                (vertices, extraTexCoords) = ReadVertexBuffer(r, sectorFlags, vertexCount, vertexStride, passCount);
+                (vertices, extraTexCoords) = ReadVertexBuffer(r, sectorFlags, vertexCount, vertexStride, hasCoordinates ? passCount : 0);
+                if (!hasCoordinates && Array.Find(materials, material => material.Checksum == materialChecksum) is { Passes: [var first, ..] } &&
+                    (first.Flags & XbxMaterialFlags.Environment) != 0)
+                {
+                    for (var i = 0; i < vertices.Length; i++)
+                    {
+                        var place = StillReflection.At(vertices[i].Normal, new Vector2(.5f));
+                        vertices[i].TexCoord = place with { Y = 1f - place.Y };
+                    }
+                }
             }
         }
 

@@ -2715,6 +2715,7 @@ public sealed class MeshModelParser : IModelParser
                 textureCatalog);
         }
 
+        WorldzoneRooms.Append(document, request);
         return document;
     }
 

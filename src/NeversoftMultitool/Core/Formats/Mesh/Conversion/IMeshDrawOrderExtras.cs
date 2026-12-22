@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>
@@ -21,4 +23,7 @@ public interface IMeshDrawOrderExtras
     float BlendOffsetX { get; }
     float BlendOffsetY { get; }
     float BlendOffsetZ { get; }
+
+    /// <summary>How far a GLB moves the mesh, whose viewers draw the same polygons again without moving them.</summary>
+    Vector3 GltfSeparation => new(BlendOffsetX, BlendOffsetY, BlendOffsetZ);
 }

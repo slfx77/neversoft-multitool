@@ -21,9 +21,9 @@ internal sealed class Ps2GeomMaskedLayers
     private const int LargestPicture = 1024;
 
     private readonly ILookup<Ps2DestinationAlphaLeafGeometryKey, Ps2GeomLeaf>? _shapes;
-    private readonly MeshChecksumTextureResolver? _textures;
+    private readonly Ps2TexaTextureResolver? _textures;
     private readonly Ps2Tex0ChecksumResolver? _tex0;
-    private readonly Dictionary<uint, DecodedImage?> _decoded = [];
+    private readonly Dictionary<(uint Checksum, ulong Texa), DecodedImage?> _decoded = [];
     private readonly Dictionary<uint, byte[]> _made = [];
 
     /// <summary>Gets the surfaces of a scene ready to be looked up by their shape.</summary>
@@ -31,6 +31,15 @@ internal sealed class Ps2GeomMaskedLayers
     /// <param name="textures">Finds a texture by checksum.</param>
     /// <param name="tex0">Finds the checksum for surfaces that do not name their texture.</param>
     public Ps2GeomMaskedLayers(IReadOnlyList<Ps2GeomLeaf> surfaces, MeshChecksumTextureResolver? textures, Ps2Tex0ChecksumResolver? tex0)
+        : this(surfaces, textures is null ? (Ps2TexaTextureResolver?)null : (checksum, _) => textures(checksum), tex0)
+    {
+    }
+
+    /// <summary>Gets the surfaces of a level ready, whose textures depend on how the console expands their alpha.</summary>
+    /// <param name="surfaces">All surfaces that are drawn.</param>
+    /// <param name="textures">Finds a texture by checksum and TEXA register.</param>
+    /// <param name="tex0">Finds the checksum for surfaces that do not name their texture.</param>
+    public Ps2GeomMaskedLayers(IReadOnlyList<Ps2GeomLeaf> surfaces, Ps2TexaTextureResolver? textures, Ps2Tex0ChecksumResolver? tex0)
     {
         (_textures, _tex0) = (textures, tex0);
         if (textures is not null && surfaces.Any(static surface => (byte)surface.DmaAlpha1 == ThroughMask))
@@ -51,20 +60,24 @@ internal sealed class Ps2GeomMaskedLayers
         }
 
         // The lowest is drawn first, and those that are equally low in the order of the scene.
-        Ps2SurfaceTexels[] below =
+        Ps2GeomLeaf[] lower =
         [
             .. _shapes[Ps2GeomDestinationAlphaSynthesis.CreateLeafGeometryKey(surface)].OrderBy(static other => other.Pass)
-                .TakeWhile(other => other != surface && other.Pass <= surface.Pass)
-                .Where(other => other.Vertices.Zip(surface.Vertices).All(static pair =>
-                    Vector3.DistanceSquared(pair.First.Position, pair.Second.Position) < 0.01f))
-                .Reverse().Select(other => new Ps2SurfaceTexels(other, Picture(other)))
+                .TakeWhile(other => other != surface && other.Pass <= surface.Pass).Reverse()
         ];
-        if (below.Length == 0)
+        var top = surface;
+        if (!Array.TrueForAll(lower, other => Ps2SurfaceOrder.IsSame(surface, other)))
+        {
+            var (aligned, others) = Ps2SurfaceOrder.Align(surface, lower);
+            (top, lower) = (aligned, [.. others]);
+        }
+
+        if (lower.Length == 0)
         {
             return null;
         }
 
-        var (made, pixels) = Paint(surface, picture, below);
+        var (made, pixels) = Paint(top, picture, [.. lower.Select(other => new Ps2SurfaceTexels(other, Picture(other)))]);
         var png = PngExporter.Encode(pixels);
         // High, like the other pictures this program makes itself.
         var checksum = BitOperations.RotateLeft(Ps2WorldzoneMaterialWriter.ResolvePs2GeomTextureChecksum(surface, _tex0), 7) | 0x80000000u;
@@ -212,18 +225,18 @@ internal sealed class Ps2GeomMaskedLayers
     private DecodedImage? Picture(Ps2GeomLeaf surface)
     {
         var checksum = Ps2WorldzoneMaterialWriter.ResolvePs2GeomTextureChecksum(surface, _tex0);
-        if (_decoded.TryGetValue(checksum, out var known))
+        if (_decoded.TryGetValue((checksum, surface.DmaTexa), out var known))
         {
             return known;
         }
 
-        if (checksum == 0 || _textures!(checksum) is not { } png)
+        if (checksum == 0 || _textures!(checksum, surface.DmaTexa) is not { } png)
         {
-            return _decoded[checksum] = null;
+            return _decoded[(checksum, surface.DmaTexa)] = null;
         }
 
         using var input = new MemoryStream(png, false);
-        return _decoded[checksum] = ImageFrameDecoder.DecodeFirstFrame(input, "PNG", validateCompleteImage: true, skipMetadata: false);
+        return _decoded[(checksum, surface.DmaTexa)] = ImageFrameDecoder.DecodeFirstFrame(input, "PNG", validateCompleteImage: true, skipMetadata: false);
     }
 
     private static float Cross(Vector2 a, Vector2 b) => a.X * b.Y - a.Y * b.X;

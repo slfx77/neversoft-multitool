@@ -208,8 +208,8 @@ public sealed class ThawXenRigidSceneTests(TestPaths paths)
     }
 
     [CorpusTheory]
-    [InlineData("Z_SM", "z_sm", "01D7F000", "007865A0", 2387, 7161)]
-    [InlineData("Z_BH", "z_bh", "0225B000", "008DF100", 3395, 10185)]
+    [InlineData("Z_SM", "z_sm", "01D7F000", "007865A0", 2408, 7224)]
+    [InlineData("Z_BH", "z_bh", "0225B000", "008DF100", 3449, 10347)]
     public void OriginalRigidColorsAgreeWithIndependentWindowsReader(
         string directory, string zone, string xenId, string pcId, int expectedDraws, int expectedPoints)
     {

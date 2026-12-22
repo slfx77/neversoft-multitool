@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>
@@ -26,4 +28,11 @@ public sealed record Ps2WorldzoneLeafRenderMetadata(
     float BlendOffsetX = 0f,
     float BlendOffsetY = 0f,
     float BlendOffsetZ = 0f)
-    : NativeRenderMetadata("ps2_worldzone_leaf"), IMeshDrawOrderExtras;
+    : NativeRenderMetadata("ps2_worldzone_leaf"), IMeshDrawOrderExtras
+{
+    /// <summary>
+    ///     How far a GLB moves the mesh. A blended layer goes exactly where the layer with the same polygons is: when both sides
+    ///     of a wall are seen, a layer that lies in front of it on one side is hidden by it on the other.
+    /// </summary>
+    public Vector3 GltfSeparation { get; init; } = new(BlendOffsetX, BlendOffsetY, BlendOffsetZ);
+}

@@ -12,7 +12,7 @@ internal static class Ps2GeomVifVertexDecoder
         => ExtractVerticesFromDma(data, dmaOffset, center, out _);
 
     internal static Ps2Vertex[] ExtractVerticesFromDma(byte[] data, int dmaOffset, Vector3 center,
-        out int[] batchStarts)
+        out int[] batchStarts, float positionScale = Ps2MdlUnit.InchStep)
     {
         batchStarts = [];
         var qwc = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(dmaOffset));
@@ -24,7 +24,7 @@ internal static class Ps2GeomVifVertexDecoder
             return [];
         }
 
-        return ExtractVerticesFromVif(data, pStart, pEnd, center, out batchStarts);
+        return ExtractVerticesFromVif(data, pStart, pEnd, center, out batchStarts, positionScale);
     }
 
     /// <summary>

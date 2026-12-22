@@ -42,8 +42,11 @@ internal static class Ps2WorldzoneCompatibility
             sourceTextureProvider,
             tex0Resolver,
             leaf => leafExclusion(leaf) == null);
+        var maskedLayers = new Ps2GeomMaskedLayers([.. orderedLeaves.Select(static item => item.Leaf).Where(leaf => leafExclusion(leaf) == null)],
+            sourceTextureProvider, tex0Resolver);
         var recentAlphaMasks = new Dictionary<Ps2DestinationAlphaLeafGeometryKey, Ps2DestinationAlphaMaskCandidate>();
         var overlapGroupIds = new Dictionary<Ps2DestinationAlphaLeafGeometryKey, int>();
+        var drawnShapes = new Dictionary<Ps2DestinationAlphaLeafGeometryKey, List<(Ps2Vertex[] Vertices, Vector3 Separation)>>();
         var overlapPassCounters = new Dictionary<Ps2DestinationAlphaLeafGeometryKey, int>();
 
         var isLevel = space == "world" && Ps2LevelMdlParser.IsLevelMdl(scene.MdlPreamble);
@@ -98,8 +101,14 @@ internal static class Ps2WorldzoneCompatibility
                 continue;
             }
 
-            var usesSynthesizedDestinationAlpha = false;
-            if (textureChecksum != 0 && effectiveTexaTextureProvider != null &&
+            var masked = maskedLayers.Find(leaf);
+            var usesSynthesizedDestinationAlpha = masked is not null;
+            if (masked is { } painted)
+            {
+                (leaf, textureChecksum) = (painted.Surface, painted.Checksum);
+                syntheticTextures[textureChecksum] = painted.Picture;
+            }
+            else if (textureChecksum != 0 && effectiveTexaTextureProvider != null &&
                 Ps2GeomDestinationAlphaSynthesis.TryCreateSyntheticTexture(
                     leaf,
                     textureChecksum,
@@ -117,9 +126,9 @@ internal static class Ps2WorldzoneCompatibility
             var alphaModePng = textureChecksum != 0
                 ? effectiveTexaTextureProvider?.Invoke(textureChecksum, leaf.DmaTexa)
                 : null;
-            var alphaMode =
-                Ps2MaterialWriter.ClassifyPs2GeomEffectiveAlphaMode(leaf, alphaModePng,
-                    usesSynthesizedDestinationAlpha);
+            var alphaMode = masked is not null
+                ? "BLEND"
+                : Ps2MaterialWriter.ClassifyPs2GeomEffectiveAlphaMode(leaf, alphaModePng, usesSynthesizedDestinationAlpha);
             var depthMode = alphaMode;
             if (space == "qb" && alphaMode == "BLEND" && alphaModePng is not null && !leaf.IsBillboard &&
                 Ps2GeomRenderSemantics.IsStandardSourceAlphaBlend((byte)(leaf.DmaAlpha1 & 0xFF)))
@@ -145,20 +154,32 @@ internal static class Ps2WorldzoneCompatibility
             overlapPassCounters.TryGetValue(geometryKey, out var passIndex);
             overlapPassCounters[geometryKey] = passIndex + 1;
 
+            var showsOneSide = isLevel && Ps2GeomRenderSemantics.ShowsOneSide(leaf);
             var depthBias = Ps2GeomRenderSemantics.ComputeWorldzoneMaterialDepthBias(leaf, depthMode, passIndex);
             var blendOffset = Vector3.Zero;
             if (depthBias > 0f && coordinateScale > 0f)
             {
-                var offsetDirection = ComputeOverlayOffsetDirection(leaf.Vertices);
+                var offsetDirection = ComputeOverlayOffsetDirection(leaf.Vertices, showsOneSide);
                 blendOffset = offsetDirection * (depthBias * scene.Inch * coordinateScale);
             }
 
             var sourceVertices = leaf.Vertices;
+            if (!drawnShapes.TryGetValue(geometryKey, out var drawn))
+            {
+                drawnShapes[geometryKey] = drawn = [];
+            }
+
+            var separation = blendOffset;
+            if (alphaMode == "BLEND" && drawn.FindIndex(shape => HaveSamePolygons(shape.Vertices, sourceVertices)) is >= 0 and var below)
+            {
+                separation = drawn[below].Separation;
+            }
+
+            drawn.Add((sourceVertices, separation));
             var (min, max) = ComputeBbox(sourceVertices);
             var localOrigin = (min + max) * 0.5f;
             var localizedVertices = LocalizePs2Vertices(sourceVertices, localOrigin, coordinateScale, sectorColour?.Invoke(leaf));
 
-            var showsOneSide = isLevel && Ps2GeomRenderSemantics.ShowsOneSide(leaf);
             var materialIndex = Ps2WorldzoneMaterialWriter.GetOrCreatePs2WorldzoneMaterial(
                 document,
                 materialCache,
@@ -170,7 +191,7 @@ internal static class Ps2WorldzoneCompatibility
                 usesSynthesizedDestinationAlpha,
                 alphaMode,
                 showsOneSide);
-            var preserveVertexAlpha = Ps2SceneGeometryWriter.ShouldPreservePs2GeomVertexAlpha(leaf, alphaMode);
+            var preserveVertexAlpha = masked is not null || Ps2SceneGeometryWriter.ShouldPreservePs2GeomVertexAlpha(leaf, alphaMode);
 
             var emittedLeaf = false;
             for (var placementIndex = 0; placementIndex < instances.Count; placementIndex++)
@@ -214,7 +235,7 @@ internal static class Ps2WorldzoneCompatibility
                     overlapGroup,
                     blendOffset.X,
                     blendOffset.Y,
-                    blendOffset.Z));
+                    blendOffset.Z) { GltfSeparation = separation });
                 if (leaf.BillboardDescriptor is { } billboard)
                 {
                     primitive.NativeMetadata.Add(new Ps2WorldzoneBillboardMetadata(
@@ -339,8 +360,33 @@ internal static class Ps2WorldzoneCompatibility
         return (min, max);
     }
 
-    private static Vector3 ComputeOverlayOffsetDirection(Ps2Vertex[] vertices)
+    private static bool HaveSamePolygons(Ps2Vertex[] first, Ps2Vertex[] second) =>
+        first.Length == second.Length && first.Zip(second).All(static pair =>
+            pair.First.Position == pair.Second.Position && pair.First.IsStripRestart == pair.Second.IsStripRestart);
+
+    /// <summary>Tells to which side of a surface a layer on it goes.</summary>
+    /// <param name="vertices">The layer's corners.</param>
+    /// <param name="showsOneSide">Whether they store which side is the front.</param>
+    internal static Vector3 ComputeOverlayOffsetDirection(Ps2Vertex[] vertices, bool showsOneSide)
     {
+        if (showsOneSide)
+        {
+            var front = Vector3.Zero;
+            for (var i = 2; i < vertices.Length; i++)
+            {
+                if (!vertices[i].IsStripRestart)
+                {
+                    var around = Vector3.Cross(vertices[i - 1].Position - vertices[i - 2].Position, vertices[i].Position - vertices[i - 2].Position);
+                    front += Ps2GeomRenderSemantics.FacesAlongUploadOrder(vertices[i]) ? around : -around;
+                }
+            }
+
+            if (front.LengthSquared() > 1e-8f)
+            {
+                return Vector3.Normalize(front);
+            }
+        }
+
         var normal = Vector3.Zero;
         foreach (var vertex in vertices)
         {

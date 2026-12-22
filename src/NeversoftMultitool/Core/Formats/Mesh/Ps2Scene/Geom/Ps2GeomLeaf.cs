@@ -12,6 +12,8 @@ public sealed class Ps2GeomLeaf
     /// <summary>Observed/inherited GS source state; absent values are not fabricated runtime defaults.</summary>
     internal Ps2GeomGsContext SourceGsContext { get; init; }
 
+    private uint _textureChecksum;
+
     // Set even when the level tree could not establish a sector. Other model formats retain their own name rules.
     internal Ps2GeomSectorColour.Leaf? LevelNode { get; init; }
     internal Ps2WorldzoneReflectionInput? Reflection { get; init; }
@@ -31,7 +33,12 @@ public sealed class Ps2GeomLeaf
     internal int Pass => (int)((Flags >> 6 & 3) | (Flags >> 15 & 12));
 
     public uint Checksum { get; init; }
-    public uint TextureChecksum { get; init; }
+    public uint TextureChecksum
+    {
+        get => _textureChecksum;
+        init => _textureChecksum = value;
+    }
+
     public uint GroupChecksum { get; init; }
     public uint Colour { get; init; }
 
@@ -146,6 +153,15 @@ public sealed class Ps2GeomLeaf
     ///     .blend and an axis-rotated fallback quad in .glb.
     /// </summary>
     public Ps2BillboardDescriptor? BillboardDescriptor { get; init; }
+
+    /// <summary>The same mesh with another texture.</summary>
+    /// <param name="checksum">The checksum of the texture.</param>
+    internal Ps2GeomLeaf WithTexture(uint checksum)
+    {
+        var leaf = (Ps2GeomLeaf)MemberwiseClone();
+        leaf._textureChecksum = checksum;
+        return leaf;
+    }
 
     /// <summary>The same mesh with other triangles.</summary>
     /// <param name="vertices">The new vertices.</param>

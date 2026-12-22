@@ -51,7 +51,7 @@ internal static class ThawPcWorldzoneComposer
         var visibility = new Ps2WorldzoneVisibility(document, gates.Values, [.. models.Select(static model => model.Nodes)],
             request.VisibilityOverrides, isNetwork, token, people.Select(static person => person.Gates), request.Source);
 
-        AppendSky(document, request.Source, request.WorldzoneScale, token);
+        AppendSky(document, WorldzoneSky.TryRead(request.Source, package, entries, request.WorldzoneTimeOfDay, token), request.WorldzoneScale, token);
         foreach (var level in scenes)
         {
             token.ThrowIfCancellationRequested();
@@ -82,6 +82,7 @@ internal static class ThawPcWorldzoneComposer
         Ps2WorldzonePeople.Append(document, request.Source, package, entries, people, visibility, request.VisibilityOverrides,
             request.WorldzoneScale, token);
         ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
+        WorldzoneRooms.Append(document, request);
         return document;
     }
 
@@ -101,10 +102,9 @@ internal static class ThawPcWorldzoneComposer
         return levels;
     }
 
-    // The game's load_level gives every zone the same sky (Change_Sky sky = "default_sky") and tints it by the time of day.
-    private static void AppendSky(ModelDocument document, AssetSource zone, float scale, CancellationToken token)
+    private static void AppendSky(ModelDocument document, WorldzoneSky? home, float scale, CancellationToken token)
     {
-        if (Ps2WorldzoneInstall.FromZone(zone, token)?.Find("skies/default_sky/default_sky.pak.ps2", token) is not { } source)
+        if (home is not { Package: { } source })
         {
             return;
         }
@@ -112,7 +112,7 @@ internal static class ThawPcWorldzoneComposer
         var package = source.ReadBytes();
         foreach (var sky in ReadLevels(package, PakArchive.GetTypedEntries(package, sourceName: source.EntryName), token))
         {
-            XbxGeometryWriter.PopulateXbxScene(document, sky.Scene, sky.Textures, scale,
+            XbxGeometryWriter.PopulateXbxScene(document, sky.Scene, home.Tint(sky.Textures), scale,
                 materialStartIndex: MeshModelParser.AppendXbxMaterials(document, sky.Scene, "sky__"), namePrefix: "sky__",
                 primitiveMetadata: new PsxSkyRenderMetadata(LayerIndex: 0), textureNamePrefix: "sky__");
         }

@@ -53,7 +53,8 @@ internal static class GbaGlbExportValidator
         Assert.NotNull(process);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(60));
-        var stdout = ReadBoundedAsync(process.StandardOutput, 256 * 1024, deadline.Token);
+        // The report lists every mesh and picture, and a level has hundreds.
+        var stdout = ReadBoundedAsync(process.StandardOutput, 1024 * 1024, deadline.Token);
         var stderr = ReadBoundedAsync(process.StandardError, 16 * 1024, deadline.Token);
         try
         {

@@ -65,6 +65,34 @@ public sealed class Ps2WorldzoneDrawOrderTests
         Assert.Equal(0f, basePass.BlendOffsetY, 6);
     }
 
+    [Theory]
+    [InlineData(0x00, 0x44, true)] // a blended layer
+    [InlineData(0x00, 0x00, false)] // a solid one would fight the wall
+    [InlineData(0x44, 0x44, true)]
+    public void PopulateLeaves_ABlendedLayerStaysWhereTheSamePolygonsAre(ulong below, ulong above, bool together)
+    {
+        var document = Populate([MakeQuadLeaf(0x1111_0001, below), MakeQuadLeaf(0x2222_0002, above)]);
+
+        var layers = document.Meshes.Select(static mesh => mesh.Primitives.Single().NativeMetadata.OfType<Ps2WorldzoneLeafRenderMetadata>().Single()).ToList();
+        Assert.Equal(2, layers.Count);
+        Assert.Equal(together, layers[0].GltfSeparation == layers[1].GltfSeparation);
+        // Blender has no order to draw in and still moves it.
+        Assert.Equal(0.005f * CoordinateScale, layers[1].BlendOffsetZ, 6);
+    }
+
+    [Theory]
+    [InlineData(0x20u, 1f)]
+    [InlineData(0u, -1f)]
+    public void ComputeOverlayOffsetDirection_GoesToTheSideThatShows(uint facing, float expected)
+    {
+        Vector3[] places = [Vector3.Zero, Vector3.UnitX, Vector3.UnitZ * -1];
+        Ps2Vertex[] corners = [.. places.Select((place, i) => new Ps2Vertex(place, default, 128, 128, 128, 128, 0, 0, false, false, false, i < 2) { SourcePositionW = facing })];
+
+        // A ceiling shows its lower side.
+        Assert.Equal(new Vector3(0, expected, 0), Ps2WorldzoneCompatibility.ComputeOverlayOffsetDirection(corners, true));
+        Assert.Equal(Vector3.UnitY, Ps2WorldzoneCompatibility.ComputeOverlayOffsetDirection(corners, false));
+    }
+
     [Fact]
     public void PopulateLeaves_DoesNotDisplaceBlendVertices()
     {

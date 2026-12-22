@@ -112,7 +112,7 @@ internal static class Ps2ObjectMdlParser
     }
 
     internal static void WalkNodeTree(byte[] data, int baseOffset, int rootNodeOffset, List<Ps2GeomLeaf> leaves,
-        Ps2ModelParts? parts = null)
+        Ps2ModelParts? parts = null, float step = Ps2MdlUnit.InchStep)
     {
         var stack = new Stack<(int Offset, uint SceneObject, int Part)>();
         var visited = new HashSet<int>();
@@ -159,7 +159,7 @@ internal static class Ps2ObjectMdlParser
                     var dmaAbs = (int)dmaAbs64;
                     var center = new Vector3(sphereX, sphereY, sphereZ);
                     var vertices = Ps2GeomVifVertexDecoder.ExtractVerticesFromDma(data, dmaAbs, center,
-                        out var batchStarts);
+                        out var batchStarts, step);
                     var gsCtx = Ps2GeomVifVertexDecoder.ExtractGsContextFromDma(data, dmaAbs);
 
                     if (vertices.Length > 0)

@@ -43,7 +43,7 @@ public readonly struct Ps2Vertex(
     ///     ADC/no-kick flag. When true, the GS updates the vertex queue with this
     ///     vertex but suppresses the draw kick for the current step.
     /// </summary>
-    public bool IsStripRestart { get; } = isStripRestart;
+    public bool IsStripRestart { get; init; } = isStripRestart;
 
     /// <summary>
     /// Original VIF position W lane, before compatibility batch-start ADC synthesis.

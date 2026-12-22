@@ -87,6 +87,26 @@ public sealed class Ps2GeomMaskedLayersTests
     }
 
     [Fact]
+    public void AMaskThatListsItsTrianglesInAnotherOrderLiesOnTheSamePlace()
+    {
+        Ps2GeomLeaf mask = Leaf(Mask, 0x44, 1), grass = Leaf(Grass, 0x54, 2);
+        var (_, expected, _) = Convert([mask, grass], 1);
+        var (_, picture, mesh) = Convert([mask.WithGeometry([.. Enumerable.Reverse(mask.Vertices).Select(static (vertex, i) => vertex with { IsStripRestart = i < 2 })], [0]), grass], 1);
+
+        using (expected)
+        using (picture)
+        {
+            Assert.Equal((expected.Width, expected.Height), (picture.Width, picture.Height));
+            for (var x = 0; x < picture.Width; x++)
+            {
+                Assert.Equal(expected[x, 0], picture[x, 0]);
+            }
+
+            Assert.Equal(2, mesh.Primitives.Sum(static part => part.TriangleCount));
+        }
+    }
+
+    [Fact]
     public void WhereTheMaskFailsItsTestTheDirtsAlphaIsKept()
     {
         const ulong atLeastOneOrKeep = 0x5001B;

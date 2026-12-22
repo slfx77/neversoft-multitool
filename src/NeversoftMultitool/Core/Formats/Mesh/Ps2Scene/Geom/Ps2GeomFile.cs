@@ -23,7 +23,21 @@ public static class Ps2GeomFile
         return Parse(File.ReadAllBytes(filePath));
     }
 
-    public static Ps2GeomScene Parse(byte[] data)
+    public static Ps2GeomScene Parse(byte[] data) => Parse(data, Ps2MdlUnit.Inches);
+
+    /// <summary>Reads a sky. Those that Proving Ground added measure in metres, and no field says which.</summary>
+    internal static Ps2GeomScene ParseSky(byte[] data)
+    {
+        // In the wrong unit a mesh is 256 times smaller than the sphere that the tree keeps around it.
+        const float between = 1f / 16f;
+        var metres = Parse(data, Ps2MdlUnit.Metres);
+        var filled = metres.Leaves.Where(static leaf => leaf.BoundingSphere.W > 0).Select(static leaf =>
+            (leaf.Vertices.Select(static vertex => vertex.Position).Aggregate(Vector3.Max) -
+             leaf.Vertices.Select(static vertex => vertex.Position).Aggregate(Vector3.Min)).Length() / 2 / leaf.BoundingSphere.W).Order().ToList();
+        return filled.Count > 0 && filled[filled.Count / 2] > between ? metres : Parse(data);
+    }
+
+    private static Ps2GeomScene Parse(byte[] data, Ps2MdlUnit unit)
     {
         if (data.Length < 20)
         {
@@ -44,8 +58,8 @@ public static class Ps2GeomFile
         }
 
         var leaves = new List<Ps2GeomLeaf>();
-        Ps2ObjectMdlParser.WalkNodeTree(data, baseOffset, rootNodeOffset, leaves, Ps2ModelParts.ReadFromGeom(data));
-        return new Ps2GeomScene { Leaves = leaves };
+        Ps2ObjectMdlParser.WalkNodeTree(data, baseOffset, rootNodeOffset, leaves, Ps2ModelParts.ReadFromGeom(data), unit.Step);
+        return new Ps2GeomScene { Leaves = leaves, Inch = unit.Inch };
     }
 
     public static bool IsPakMdl(byte[] data)

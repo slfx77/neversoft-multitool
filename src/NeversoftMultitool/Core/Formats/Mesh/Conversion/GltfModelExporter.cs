@@ -847,15 +847,10 @@ public sealed class GltfModelExporter : IModelExporter
             .SelectMany(static primitive => primitive.NativeMetadata)
             .OfType<IMeshDrawOrderExtras>()
             .FirstOrDefault(static metadata =>
-                metadata.DrawIndex >= 0 && SeparationOf(metadata).LengthSquared() > 1e-12f);
+                metadata.DrawIndex >= 0 && metadata.GltfSeparation.LengthSquared() > 1e-12f);
         return drawOrder == null
             ? worldTransform
-            : Matrix4x4.CreateTranslation(SeparationOf(drawOrder)) * worldTransform;
-    }
-
-    private static Vector3 SeparationOf(IMeshDrawOrderExtras metadata)
-    {
-        return new Vector3(metadata.BlendOffsetX, metadata.BlendOffsetY, metadata.BlendOffsetZ);
+            : Matrix4x4.CreateTranslation(drawOrder.GltfSeparation) * worldTransform;
     }
 
     private static int AddRigidMesh(

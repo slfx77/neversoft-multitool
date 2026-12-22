@@ -257,7 +257,8 @@ internal static class Ps2MaterialWriter
         bimodalTextureMask = false;
         if (useTextureAlphaMode && pngBytes != null)
         {
-            return Ps2GeomDestinationAlphaSynthesis.ClassifyTextureAlphaMode(pngBytes);
+            // An upper layer that is not blended would fight the surface that it lies exactly on.
+            return leaf.Pass > 0 ? "BLEND" : Ps2GeomDestinationAlphaSynthesis.ClassifyTextureAlphaMode(pngBytes);
         }
 
         if (Ps2GeomDestinationAlphaSynthesis.ShouldFallbackToSourceAlphaBlend(leaf))

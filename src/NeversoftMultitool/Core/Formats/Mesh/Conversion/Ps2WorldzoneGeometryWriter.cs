@@ -92,6 +92,12 @@ internal static class Ps2WorldzoneGeometryWriter
                 [.. ownModels.Values, .. sharedModels.Select(static shared => shared.Model)], visibilityOverrides, isNetworkArchive, token,
                 people.Select(static person => person.Gates));
 
+            // The app's own view prepares its sky apart.
+            if (nativePreparation is null && document.NativeSource is Ps2WorldzoneNativeSource game)
+            {
+                WorldzoneSky.TryRead(game.Source, pakBytes, typedEntries, timeOfDay, token)?.AppendTo(document, coordinateScale, token);
+            }
+
             // Authored levellight nodes ship as document metadata → GLB scene
             // extras (positions rescaled into export space). Data-only: the
             // TOD scripts own live brightness, so application policy belongs
@@ -193,6 +199,7 @@ internal static class Ps2WorldzoneGeometryWriter
                 if (typeHash == Ps2WorldzoneDetection.WorldzoneLevelMdlTypeHash)
                 {
                     geomScene = Ps2WorldzonePlacedModels.PlaceObjects(geomScene, nodes);
+                    geomScene = nativePreparation is null ? StillReflection.Apply(geomScene) : geomScene;
                 }
 
                 // Compact THAW object resources have no MDL bone-placement table.

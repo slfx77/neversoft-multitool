@@ -154,8 +154,8 @@ internal sealed class WorldzoneTown : IDisposable
         return model;
     }
 
-    // z_ho.pak.ps2 and z_ho_net.pak.ps2 are both Hollywood.
-    private static string? ZoneName(string file)
+    /// <summary>The name of a zone, which <c>z_ho.pak.ps2</c> and <c>z_ho_net.pak.ps2</c> share, or null for another file.</summary>
+    internal static string? ZoneName(string file)
     {
         const string Network = "_net";
         var name = Path.GetFileName(file);
@@ -172,11 +172,12 @@ internal sealed class WorldzoneTown : IDisposable
 
     private static Lazy<Ps2Texture> NoGraphic => new(() => throw new InvalidDataException("A zone's person has no graphic of their own."));
 
-    private static QbFile? Read(WorldzonePedFiles.Package package, string place) =>
+    /// <summary>Reads a script from a package.</summary>
+    internal static QbFile? Read(WorldzonePedFiles.Package package, string place) =>
         package.Read(place) is { } data ? QbFile.Parse(data, Path.GetFileName(place)) : null;
 
-    // A package with its companion data file, x.pab.ps2 beside x.pak.ps2.
-    private static WorldzonePedFiles.Package? Open(Ps2WorldzoneInstall install, string place, CancellationToken token)
+    /// <summary>Opens a package with its companion data file, <c>x.pab.ps2</c> beside <c>x.pak.ps2</c>.</summary>
+    internal static WorldzonePedFiles.Package? Open(Ps2WorldzoneInstall install, string place, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (install.Find(place, token) is not { } package)
