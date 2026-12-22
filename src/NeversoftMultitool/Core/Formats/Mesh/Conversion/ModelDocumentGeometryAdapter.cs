@@ -221,6 +221,8 @@ internal static class ModelDocumentGeometryAdapter
             WrapV = wrapV,
             NearestFilter = nearestFilter
         });
+        document.TextureTally?.AddTotal(1);
+        document.TextureTally?.Add();
         return document.Textures.Count - 1;
     }
 

@@ -59,7 +59,7 @@ internal static class Ps2WorldzoneCompatibility
             _ => static _ => true
         };
 
-        foreach (var drawItem in orderedLeaves)
+        foreach (var drawItem in document.Counted(orderedLeaves, item => ownsLeaf(item.Leaf)))
         {
             var leaf = drawItem.Leaf;
             var leafIndex = drawItem.LeafIndex;

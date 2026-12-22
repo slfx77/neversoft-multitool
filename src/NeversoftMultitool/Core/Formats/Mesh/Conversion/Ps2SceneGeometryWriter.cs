@@ -202,7 +202,7 @@ internal static class Ps2SceneGeometryWriter
         }
 
         // Layers that lie exactly on each other are told apart by the order of their meshes alone, and a scene lists them in any order.
-        foreach (var leafIndex in Enumerable.Range(0, scene.Leaves.Count).OrderBy(index => scene.Leaves[index].Pass))
+        foreach (var leafIndex in document.Counted([.. Enumerable.Range(0, scene.Leaves.Count).OrderBy(index => scene.Leaves[index].Pass)]))
         {
             cancellationToken.ThrowIfCancellationRequested();
             var leaf = scene.Leaves[leafIndex];

@@ -91,7 +91,7 @@ internal static class Thug2XbxLevelComposer
             if (levelTextures is null || skyScene is not null && skyTextures is null) return false;
 
             var composed = ModelDocument.CreateNative(request.OutputStem, ModelSourceKind.XbxScene,
-                new XbxSceneNativeSource(levelScene, levelTextures));
+                new XbxSceneNativeSource(levelScene, levelTextures)).CountInto(request);
             // Separate names preserve both banks even when their authored material or texture checksums coincide.
             if (skyScene is not null)
             {

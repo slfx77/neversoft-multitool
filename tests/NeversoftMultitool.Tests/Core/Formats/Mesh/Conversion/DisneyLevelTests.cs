@@ -5,6 +5,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 using NeversoftMultitool.Core.Formats.Texture.Ps2;
 using NeversoftMultitool.Core.Formats.Texture.Ps2Scene;
+using Slfx77.Multitool.Core.Workflows;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
@@ -65,8 +66,11 @@ public sealed class DisneyLevelTests(TestPaths paths)
             level + suffix);
         Assert.SkipWhen(!File.Exists(file), $"The level {level} is unavailable.");
 
+        var (meshes, textures) = (new LoadTally(), new LoadTally());
         var document = new MeshModelParser().Parse(new MeshImportRequest
         {
+            Meshes = meshes,
+            Textures = textures,
             Source = new FileSystemAssetSource(file),
             FileName = level + suffix,
             OutputStem = level,
@@ -83,5 +87,7 @@ public sealed class DisneyLevelTests(TestPaths paths)
         Assert.Equal(hasSky, document.Meshes.Exists(static mesh => mesh.Name.StartsWith("sky__", StringComparison.Ordinal)));
         Assert.Contains(document.Meshes, static mesh => mesh.Name.StartsWith(LevelModels.Prefix, StringComparison.Ordinal));
         Assert.Contains(document.Meshes, static mesh => mesh.Name.StartsWith(LevelPeople.Prefix, StringComparison.Ordinal));
+        Assert.True(meshes.Done > 100 && meshes.Done == meshes.Total, $"{meshes.Done} of {meshes.Total} meshes were counted.");
+        Assert.Equal((document.Textures.Count, document.Textures.Count), (textures.Done, textures.Total));
     }
 }

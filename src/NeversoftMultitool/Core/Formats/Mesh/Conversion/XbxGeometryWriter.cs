@@ -140,7 +140,7 @@ internal static class XbxGeometryWriter
 
         var hierarchyTransforms = ResolveHierarchyTransforms(scene, coordinateScale);
 
-        foreach (var sector in scene.Sectors)
+        foreach (var sector in document.Counted(scene.Sectors))
         {
             var rigidPlacement = sector.RigidTransform;
             // An explicit null removes an inactive source sector from this document.

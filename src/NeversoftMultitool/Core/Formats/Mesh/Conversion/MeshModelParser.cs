@@ -1633,11 +1633,10 @@ public sealed class MeshModelParser : IModelParser
         {
             var geomScene = Ps2GeomFile.ParsePakMdl(data);
             return BuildPs2GeomDocument(
-                request.OutputStem,
                 geomScene,
                 textureProvider,
                 tex0Resolver,
-                request.CancellationToken);
+                request);
         }
 
         var scene = request.Ps2SubFormat switch
@@ -1740,7 +1739,7 @@ public sealed class MeshModelParser : IModelParser
                 request.CancellationToken, out var mainTextureProvider, out var mainTex0Resolver);
             if (TryComposeThps4Ps2Level(request, scene, mainTextureProvider, mainTex0Resolver, packed, textures,
                     out var packedDocument)) return packedDocument;
-            return BuildPs2GeomDocument(request.OutputStem, scene, mainTextureProvider, mainTex0Resolver, request.CancellationToken);
+            return BuildPs2GeomDocument(scene, mainTextureProvider, mainTex0Resolver, request);
         }
 
         MeshChecksumTextureResolver? textureProvider;
@@ -1803,11 +1802,10 @@ public sealed class MeshModelParser : IModelParser
         }
 
         return BuildPs2GeomDocument(
-            request.OutputStem,
             scene,
             textureProvider,
             tex0Resolver,
-            request.CancellationToken);
+            request);
     }
 
     /// <summary>
@@ -1884,16 +1882,16 @@ public sealed class MeshModelParser : IModelParser
     }
 
     private static ModelDocument BuildPs2GeomDocument(
-        string name,
         Ps2GeomScene scene,
         MeshChecksumTextureResolver? textureProvider,
         Ps2Tex0ChecksumResolver? tex0Resolver,
-        CancellationToken cancellationToken = default)
+        MeshImportRequest request)
     {
+        var cancellationToken = request.CancellationToken;
         var document = ModelDocument.CreateNative(
-            name,
+            request.OutputStem,
             ModelSourceKind.Ps2Geom,
-            new Ps2GeomNativeSource(scene, textureProvider, tex0Resolver));
+            new Ps2GeomNativeSource(scene, textureProvider, tex0Resolver)).CountInto(request);
 
         AppendPs2GeomMaterials(document, scene, tex0Resolver,
             cancellationToken: cancellationToken);
@@ -1991,7 +1989,7 @@ public sealed class MeshModelParser : IModelParser
             var composed = ModelDocument.CreateNative(
                 request.OutputStem,
                 ModelSourceKind.Ps2Geom,
-                new Ps2GeomNativeSource(levelScene, levelTextureProvider, levelTex0Resolver));
+                new Ps2GeomNativeSource(levelScene, levelTextureProvider, levelTex0Resolver)).CountInto(request);
             // The native source keeps the scene as it is stored, which is what the collision is matched to.
             var nodes = LevelNodes.TryRead(composition.Main, request.VisibilityOverrides, request.CancellationToken);
             var placedLevel = nodes is null ? levelScene : LevelParts.Place(nodes, levelScene, composed);
@@ -2181,7 +2179,7 @@ public sealed class MeshModelParser : IModelParser
             var composed = ModelDocument.CreateNative(
                 request.OutputStem,
                 ModelSourceKind.Ps2Geom,
-                new Ps2GeomNativeSource(levelScene, levelTextureProvider, levelTex0Resolver));
+                new Ps2GeomNativeSource(levelScene, levelTextureProvider, levelTex0Resolver)).CountInto(request);
             // The native source keeps the scene as it is stored, which is what the collision is matched to.
             var nodes = LevelNodes.TryRead(composition.LevelSource, request.VisibilityOverrides, request.CancellationToken);
             var placedLevel = nodes is null ? levelScene : LevelParts.Place(nodes, levelScene, composed);
@@ -2333,7 +2331,7 @@ public sealed class MeshModelParser : IModelParser
             var composed = ModelDocument.CreateNative(
                 request.OutputStem,
                 ModelSourceKind.Ps2Geom,
-                new Ps2GeomNativeSource(levelScene, levelTextureProvider, levelTex0Resolver));
+                new Ps2GeomNativeSource(levelScene, levelTextureProvider, levelTex0Resolver)).CountInto(request);
             // The native source keeps the scene as it is stored, which is what the collision is matched to.
             var nodes = LevelNodes.TryRead(composition.LevelSource, request.VisibilityOverrides, request.CancellationToken);
             var placedLevel = nodes is null ? levelScene : LevelParts.Place(nodes, levelScene, composed);
@@ -2655,7 +2653,7 @@ public sealed class MeshModelParser : IModelParser
         var document = ModelDocument.CreateNative(
             request.OutputStem,
             ModelSourceKind.Ps2Worldzone,
-            new Ps2WorldzoneNativeSource(request.Source));
+            new Ps2WorldzoneNativeSource(request.Source)).CountInto(request);
 
         var pakBytes = request.Source.ReadBytes();
         var texPath = request.TexturePath ?? request.Source.FileSystemPath;
@@ -2864,7 +2862,7 @@ public sealed class MeshModelParser : IModelParser
                 AppliedTrainingVisibility = trainingVisibility?.Groups,
                 TrainingCollisionOverrides = trainingVisibility?.CollisionOverrides
             }
-        };
+        }.CountInto(request);
         if (trainingVisibility is { } visibility)
         {
             document.VisibilityGroups.AddRange(visibility.Groups);
@@ -3054,7 +3052,7 @@ public sealed class MeshModelParser : IModelParser
         document = ModelDocument.CreateNative(
             request.OutputStem,
             ModelSourceKind.XbxScene,
-            new XbxSceneNativeSource(levelScene, levelTextureProvider));
+            new XbxSceneNativeSource(levelScene, levelTextureProvider)).CountInto(request);
 
         // Shipping load_level order is sky, level, then optional outer shell.
         // Prefixing/tagging the sky feeds the shared camera-locked backdrop
@@ -3135,7 +3133,7 @@ public sealed class MeshModelParser : IModelParser
             document = ModelDocument.CreateNative(
                 request.OutputStem,
                 ModelSourceKind.XbxScene,
-                new XbxSceneNativeSource(level.Scene, levelProvider));
+                new XbxSceneNativeSource(level.Scene, levelProvider)).CountInto(request);
 
             if (sky != null)
             {

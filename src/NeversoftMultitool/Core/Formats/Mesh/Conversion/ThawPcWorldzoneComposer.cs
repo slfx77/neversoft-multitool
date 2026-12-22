@@ -42,7 +42,7 @@ internal static class ThawPcWorldzoneComposer
 
         var main = scenes.MaxBy(static scene => scene.Scene.Sectors.Length)!;
         var document = ModelDocument.CreateNative(request.OutputStem, ModelSourceKind.XbxScene,
-            new XbxSceneNativeSource(main.Scene, main.Textures));
+            new XbxSceneNativeSource(main.Scene, main.Textures)).CountInto(request);
         var isNetwork = request.Source.EntryName.Contains("_net.", StringComparison.OrdinalIgnoreCase);
         var gates = Ps2WorldzoneQbObjectResolver.ResolveLevelGeometryGates(package, entries, token);
         var nodes = Ps2WorldzonePlacedModels.Read(package, entries, token);
