@@ -285,5 +285,7 @@
       </ResolvedFileToPublish>
     </ItemGroup>
   </Target>
-  <Import Project="../../shared/Multitool.Shared/build/Multitool.ShaderPack.targets" />
+  <!-- Only the windowed application draws; the command line ships neither the shader pack nor the Direct3D 12 runtime. -->
+  <Import Project="../../shared/Multitool.Shared/build/Multitool.ShaderPack.targets"
+          Condition="$(TargetFramework.Contains('windows'))" />
 </Project>

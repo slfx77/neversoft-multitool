@@ -34,6 +34,11 @@ The ML [source directions](LICENSES/nuget/microsoft.windows.ai.machinelearning/2
 identify the supplier-declared ONNX Runtime/Eigen source, patches and source-request
 fallback. They do not assert reproduction of Microsoft's binary.
 
+The delivery also carries Microsoft's Direct3D 12 runtime, the unmodified
+`D3D12/D3D12Core.dll` of the `Microsoft.Direct3D.D3D12` 1.621.0 package, for the
+native 3D views. Its [Microsoft DirectX agreement](D3D12/LICENSE.txt) lies beside
+it and applies to that file alone, and only on Windows. Preserve it.
+
 External distribution must satisfy section 3 of the applicable Microsoft
 agreements, including significant application functionality, agreement by
 distributors and external end users to appropriately protective terms, the
