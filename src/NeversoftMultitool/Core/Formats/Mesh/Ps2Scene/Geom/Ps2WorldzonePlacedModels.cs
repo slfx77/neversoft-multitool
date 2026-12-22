@@ -2,6 +2,7 @@
 
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Qb;
 using QbKeyHash = NeversoftMultitool.Core.QbKey.QbKey;
 using static NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom.Ps2WorldzoneQbObjectResolver;
@@ -179,7 +180,7 @@ internal static class Ps2WorldzonePlacedModels
 
             TryGetName(node, VariableKey, out var variable);
             TryGetName(node, TimeOfDayKey, out var timeOfDay);
-            var rotation = kind == Vehicle && ReadNext(node, array, structures) is { } next && Facing(next - position) is { } facing
+            var rotation = kind == Vehicle && ReadNext(node, array, structures) is { } next && LevelNodeScript.Toward(position, next) is { } facing
                 ? facing
                 : CreateNodeArrayRotation(angles);
             var place = new PlacedNode(name, position, rotation, TryGetName(node, SkeletonKey, out _),
@@ -202,12 +203,8 @@ internal static class Ps2WorldzonePlacedModels
 
     // Every car's node has the angles 0. Its script starts with Car_Generic01, which calls Obj_FollowPathLinked, and that turns
     // the car toward the node it is linked to first. The front of a car is at +Z.
-    private static Quaternion? Facing(Vector3 way) => way.X * way.X + way.Z * way.Z < 1f
-        ? null
-        : Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(way.X, way.Z));
-
     // Links are places in the array of nodes that the node is in.
-    private static Vector3? ReadNext(ResolvedStruct node, ArrayValue nodes, Ps2WorldzoneQbStructResolver structures) =>
+    internal static Vector3? ReadNext(ResolvedStruct node, ArrayValue nodes, Ps2WorldzoneQbStructResolver structures) =>
         node.Fields.TryGetValue(LinksKey, out var links) && links is ArrayValue { Items: [IntegerValue { Integer: >= 0 and var first }, ..] } &&
         first < nodes.Items.Count && nodes.Items[first] is StructValue target && structures.TryResolveInline(target, out var next) &&
         TryGetVector(next, PositionKey, out var position) && IsFinite(position)

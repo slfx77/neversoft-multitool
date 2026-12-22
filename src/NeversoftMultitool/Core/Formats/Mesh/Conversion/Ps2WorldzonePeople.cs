@@ -93,7 +93,7 @@ internal static class Ps2WorldzonePeople
             if (town.Meet(person) is { } figure)
             {
                 level.Add(figure, name => town.Build(figure, name, token), Name(person.Profile), Name(person.Name),
-                    Matrix4x4.CreateFromQuaternion(person.Rotation) * Matrix4x4.CreateTranslation(person.Position));
+                    Matrix4x4.CreateFromQuaternion(town.Direction(person)) * Matrix4x4.CreateTranslation(person.Position));
             }
         }
         catch (Exception failure) when (Thps4Ps2LevelSources.IsInputFailure(failure))

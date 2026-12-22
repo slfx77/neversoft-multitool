@@ -29,7 +29,7 @@ internal sealed record LevelPerson(string Name, uint Key, Matrix4x4 Place, Level
     /// <summary>The script they start with.</summary>
     internal uint? Script { get; init; }
 
-    /// <summary>Where the first node that they link to is, for THPS3.</summary>
+    /// <summary>Where the first node that they link to is.</summary>
     internal Vector3? Next { get; init; }
 
     /// <summary>The animation their script plays when the level begins, by the name their model loads it under, for THPS3.</summary>

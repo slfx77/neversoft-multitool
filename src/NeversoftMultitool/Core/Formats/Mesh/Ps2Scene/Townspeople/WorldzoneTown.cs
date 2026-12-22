@@ -53,6 +53,9 @@ internal sealed class WorldzoneTown : IDisposable
     private readonly Dictionary<uint, Ps2Skeleton?> _rigs = [];
     private readonly Dictionary<(uint Skeleton, uint Clip), SkaAnimation?> _clips = [];
 
+    // The scripts that the nodes of the people start with, and those they call.
+    private QbScriptSet Starts { get; init; } = new([]);
+
     private WorldzoneTown(GameFiles files, WorldzonePedFiles source, ThugSkaterScripts scripts)
     {
         _files = files;
@@ -90,13 +93,28 @@ internal sealed class WorldzoneTown : IDisposable
             files.Add(new Thps3ProQb(script, token));
         }
 
+        var starts = new[] { $"worlds/worldzones/{name}/{name}.qb", $"worlds/worldzones/{name}/{name}_scripts.qb" }
+            .Select(place => Read(package, place))
+            .Concat(LevelNodeScript.SharedScripts.Select(script =>
+                Read(global, "scripts/game/" + script) ?? Read(global, "scripts/game/misc/" + script)))
+            .OfType<QbFile>().Select(script => new Thps3ProQb(script, token));
         var game = install.OpenFiles();
         return new WorldzoneTown(game, new WorldzonePedFiles(game, packages),
-            new ThugSkaterScripts(files, ["ped_editable_list", name + "_editable_list"]));
+            new ThugSkaterScripts(files, ["ped_editable_list", name + "_editable_list"])) 
+        {
+            Starts = new QbScriptSet(starts)
+        };
     }
 
     /// <inheritdoc />
     public void Dispose() => _files.Dispose();
+
+    /// <summary>Which way someone faces: along their path when the script they start with takes them there, else as their node says.</summary>
+    internal Quaternion Direction(Ps2WorldzonePeds.Ped person) =>
+        person.Script != 0 && person.Next is { } next && LevelNodeScript.FacesNext(Starts, person.Script) &&
+        LevelNodeScript.Toward(person.Position, next) is { } turn
+            ? turn
+            : person.Rotation;
 
     /// <summary>Works out what someone looks like and does, or returns null when the game lacks something of theirs.</summary>
     internal Town.Figure? Meet(Ps2WorldzonePeds.Ped person)

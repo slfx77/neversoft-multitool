@@ -22,6 +22,7 @@ internal static class Ps2WorldzonePeds
     private static readonly uint PositionKey = QbKeyHash.HashLower("pos");
     private static readonly uint AnglesKey = QbKeyHash.HashLower("Angles");
     private static readonly uint SkeletonKey = QbKeyHash.HashLower("SkeletonName");
+    private static readonly uint ScriptKey = QbKeyHash.HashLower("TriggerScript");
     private static readonly uint ClipKey = QbKeyHash.HashLower("defaultanimname");
     private static readonly uint VariableKey = QbKeyHash.HashLower("createdfromvariable");
     private static readonly uint TimeOfDayKey = QbKeyHash.HashLower("createdfromtod");
@@ -37,7 +38,14 @@ internal static class Ps2WorldzonePeds
     /// <param name="Clip">The animation that the node names, or zero when the profile decides.</param>
     /// <param name="Gates">When they are there.</param>
     internal readonly record struct Ped(
-        uint Name, uint Profile, Vector3 Position, Quaternion Rotation, uint Skeleton, uint Clip, Ps2WorldzoneNodeGates Gates);
+        uint Name, uint Profile, Vector3 Position, Quaternion Rotation, uint Skeleton, uint Clip, Ps2WorldzoneNodeGates Gates)
+    {
+        /// <summary>The checksum of the script they start with, or zero.</summary>
+        internal uint Script { get; init; }
+
+        /// <summary>Where the node is that they are linked to first.</summary>
+        internal Vector3? Next { get; init; }
+    }
 
     /// <summary>Reads the people of a zone in the order of its nodes.</summary>
     /// <param name="package">The zone's package.</param>
@@ -55,7 +63,8 @@ internal static class Ps2WorldzonePeds
             }
 
             var structures = new Ps2WorldzoneQbStructResolver(globals);
-            foreach (var item in globals.Values.OfType<ArrayValue>().SelectMany(static array => array.Items).OfType<StructValue>())
+            foreach (var (item, array) in globals.Values.OfType<ArrayValue>()
+                         .SelectMany(static array => array.Items.OfType<StructValue>().Select(item => (item, array))))
             {
                 if (structures.TryResolveInline(item, out var node) && TryGetName(node, ClassKey, out var kind) && kind == Pedestrian &&
                     TryGetName(node, NameKey, out var name) && TryGetName(node, ProfileKey, out var profile) &&
@@ -66,13 +75,18 @@ internal static class Ps2WorldzonePeds
                         angles = Vector3.Zero;
                     }
 
+                    TryGetName(node, ScriptKey, out var script);
                     TryGetName(node, SkeletonKey, out var skeleton);
                     TryGetName(node, ClipKey, out var clip);
                     TryGetName(node, VariableKey, out var variable);
                     TryGetName(node, TimeOfDayKey, out var timeOfDay);
                     people.Add(new Ped(name, profile, position, CreateNodeArrayRotation(angles), skeleton, clip,
                         new Ps2WorldzoneNodeGates(node.Flags.Contains(CreatedAtStart), variable, timeOfDay,
-                            node.Flags.Contains(AbsentInNetGames))));
+                            node.Flags.Contains(AbsentInNetGames)))
+                    {
+                        Script = script,
+                        Next = Ps2WorldzonePlacedModels.ReadNext(node, array, structures)
+                    });
                 }
             }
         }

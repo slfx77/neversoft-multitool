@@ -2,7 +2,9 @@
 
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.SkaterEditor;
+using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
+using NeversoftMultitool.Core.Formats.Qb;
 using NeversoftMultitool.Core.Formats.Texture;
 using NeversoftMultitool.Core.Formats.Texture.XbxScene;
 
@@ -14,6 +16,10 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// </summary>
 internal sealed class LevelFiles : IDisposable
 {
+    // THPS4 keeps its scripts in one folder. The Xbox game of Underground 2 has them in a package.
+    private static readonly string[] ScriptFolders =
+        ["scripts/", "scripts/game/", "scripts/game/misc/", "pre/qb_scripts/scripts/game/", "pre/qb_scripts/scripts/game/misc/"];
+
     private const string NetworkSuffix = "_net";
     private const string ScriptExtension = ".qb";
     private const string TextureExtension = ".tex";
@@ -71,9 +77,29 @@ internal sealed class LevelFiles : IDisposable
     /// <summary>Reads the script with the level's nodes, or returns null when there is none.</summary>
     internal byte[]? ReadNodes()
     {
-        // The Xbox game has the scripts of a level in a package of their own.
-        var file = Name + ScriptExtension;
-        return _scene.TryReadRelativeCompanion(file) ?? _game?.Files.Read($"pre/{Name}_scripts/levels/{Name}/{file}");
+        return ReadLevelScript(Name + ScriptExtension);
+    }
+
+    /// <summary>Reads the scripts that those of the nodes call: the level's own and the game's. What is not there is left out.</summary>
+    /// <param name="token">Cancels the reading.</param>
+    internal List<Thps3ProQb> ReadSharedScripts(CancellationToken token)
+    {
+        var scripts = new List<Thps3ProQb>();
+        var own = Name + "_scripts" + ScriptExtension;
+        if (ReadLevelScript(own) is { } level)
+        {
+            scripts.Add(new Thps3ProQb(QbFile.Parse(level, own), token));
+        }
+
+        foreach (var name in LevelNodeScript.SharedScripts)
+        {
+            if (ScriptFolders.Select(folder => _game?.Files.Read(folder + name)).FirstOrDefault(static file => file is not null) is { } file)
+            {
+                scripts.Add(new Thps3ProQb(QbFile.Parse(file, name), token));
+            }
+        }
+
+        return scripts;
     }
 
     /// <summary>Reads a model that the level's nodes name, or returns null when the game does not have it.</summary>
@@ -82,6 +108,10 @@ internal sealed class LevelFiles : IDisposable
         ReadModelFile(path + _kind.Model) is { } scene && ReadModelFile(path + TextureExtension) is { } textures
             ? _kind.Read(scene, textures)
             : null;
+
+    // The Xbox game has the scripts of a level in a package of their own.
+    private byte[]? ReadLevelScript(string file) =>
+        _scene.TryReadRelativeCompanion(file) ?? _game?.Files.Read($"pre/{Name}_scripts/levels/{Name}/{file}");
 
     private static string FileName(AssetSource scene) => Path.GetFileName(scene.EntryName.Replace('\\', '/'));
 

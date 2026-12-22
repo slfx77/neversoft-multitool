@@ -94,9 +94,15 @@ internal sealed class LevelNodes
         try
         {
             using var files = LevelFiles.Of(scene);
-            return files?.ReadNodes() is { } script
-                ? Read(new Thps3ProQb(QbFile.Parse(script, files.Name), token), files.Name, files.IsNetworkLevel, choices)
-                : null;
+            if (files?.ReadNodes() is not { } bytes)
+            {
+                return null;
+            }
+
+            var script = new Thps3ProQb(QbFile.Parse(bytes, files.Name), token);
+            var nodes = Read(script, files.Name, files.IsNetworkLevel, choices);
+            nodes?.TurnAlongPaths(new QbScriptSet([script, .. files.ReadSharedScripts(token)]), token);
+            return nodes;
         }
         catch (Exception failure) when (Thps4Ps2LevelSources.IsInputFailure(failure))
         {
@@ -166,7 +172,7 @@ internal sealed class LevelNodes
 
         var nodes = new LevelNodes(choices, isNetworkLevel, pieces, isThps3);
         var all = stored.Elements().Select(node => WithSharedFields(script, node)).ToList();
-        var positions = isThps3 ? all.ConvertAll(ReadLinkedPosition) : null;
+        var positions = all.ConvertAll(ReadLinkedPosition);
         foreach (var fields in all)
         {
             nodes.Add(fields, positions);
@@ -226,7 +232,33 @@ internal sealed class LevelNodes
         static Gates Stay(Gates gates, bool stays) => stays ? gates : gates with { IsCreatedAtStart = false };
     }
 
-    private void Add(List<Thps3ProQb.Value> fields, List<Vector3>? positions)
+    /// <summary>Turns the cars and walkers toward their paths, as the scripts they start with do.</summary>
+    /// <param name="scripts">The scripts of the level and the game.</param>
+    /// <param name="token">Cancels the work.</param>
+    internal void TurnAlongPaths(QbScriptSet scripts, CancellationToken token)
+    {
+        var answers = new Dictionary<uint, bool>();
+        Move((script, next, place) =>
+        {
+            token.ThrowIfCancellationRequested();
+            if (script is { } name && next is { } to)
+            {
+                if (!answers.TryGetValue(name, out var turns))
+                {
+                    answers[name] = turns = LevelNodeScript.FacesNext(scripts, name);
+                }
+
+                if (turns && LevelNodeScript.Toward(place.Translation, to) is { } turn)
+                {
+                    return (Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(place.Translation), null, true);
+                }
+            }
+
+            return (place, null, true);
+        });
+    }
+
+    private void Add(List<Thps3ProQb.Value> fields, List<Vector3> positions)
     {
         if (Field(fields, "Name") is not { } name)
         {
@@ -253,7 +285,7 @@ internal sealed class LevelNodes
         }
         else if (kind == Pedestrian)
         {
-            _people.Add(ReadPerson(fields, name));
+            _people.Add(ReadPerson(fields, name) with { Next = ReadNext(fields, positions) });
         }
         else if ((_isThps3 ? ReadModelName(fields) : ReadModelPath(fields)) is { } path)
         {
@@ -262,15 +294,15 @@ internal sealed class LevelNodes
                 item is { Folder: var folder } ? ItemsIdPrefix + folder : ScriptedModelsId, item?.Label ?? "Models that a script creates"))
             {
                 Key = name.Key,
-                Script = _isThps3 ? Name(fields, "TriggerScript") : null,
+                Script = Name(fields, "TriggerScript"),
                 Next = ReadNext(fields, positions)
             });
         }
     }
 
     // The node that the first of its links leads to.
-    private static Vector3? ReadNext(List<Thps3ProQb.Value> fields, List<Vector3>? positions) =>
-        positions is not null && Field(fields, "Links") is { Kind: QbTokenType.StartArray } links &&
+    private static Vector3? ReadNext(List<Thps3ProQb.Value> fields, List<Vector3> positions) =>
+        Field(fields, "Links") is { Kind: QbTokenType.StartArray } links &&
         links.Elements().Take(1).ToArray() is [{ Kind: QbTokenType.Integer } first] && (uint)first.Integer < (uint)positions.Count
             ? positions[first.Integer]
             : null;
@@ -421,10 +453,10 @@ internal sealed class LevelNodes
         /// <summary>The checksum of the node's name, by which scripts create and remove it.</summary>
         internal uint Key { get; init; }
 
-        /// <summary>The script it starts with, for THPS3.</summary>
+        /// <summary>The script it starts with.</summary>
         internal uint? Script { get; init; }
 
-        /// <summary>Where the first node that it links to is, for THPS3.</summary>
+        /// <summary>Where the first node that it links to is.</summary>
         internal Vector3? Next { get; init; }
     }
 }
