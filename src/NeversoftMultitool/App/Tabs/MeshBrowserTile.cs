@@ -57,6 +57,9 @@ internal sealed class MeshBrowserTile : ThumbnailItem<MeshFileEntry>, IListEntry
         Entry.ThpsPsxLevel?.Name ?? Entry.PsxLevelName?.Name ?? Entry.Thps3Ps2Park?.Name ?? Entry.Thps4PcPark?.Name ??
         Entry.ThugPs2Park?.Name ?? Entry.Thug2XbxPark?.Name ?? Entry.PspRemixPark?.Name ?? Entry.FileName;
 
+    /// <summary>Whether the Levels list has a name for this level other than its file name.</summary>
+    public bool HasLevelName => !string.Equals(LevelLabel, Entry.FileName, StringComparison.Ordinal);
+
     private bool IsNgageArchiveLevel =>
         Entry is { IsPsx: true, Source: ArchiveAssetSource { Backend.Type: ArchiveAssetType.Dtrz } archive } &&
         NgageLevelCatalog.IsArchiveName(Path.GetFileName(archive.Backend.ArchivePath));

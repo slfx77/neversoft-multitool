@@ -196,7 +196,7 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
                     .OrderBy(group => group.Key, StringComparer.Ordinal)
                     .Select(group => new BrowserTypeFilterOption(group.Key, group.Key, group.LongCount())));
                 _filter.SetFilter(_toolbar.Query, MatchesType);
-                _filter.ReplaceItems(captured.Select(entry => _tiles[entry]));
+                _filter.ReplaceItems(ShownOrder(captured.Select(entry => _tiles[entry])));
             }
             finally { _updatingTypes = false; }
             UpdateVisible();
@@ -349,6 +349,26 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
     /// <param name="entry">An original scanned row.</param>
     /// <returns>Whether the same row belongs to the active visible projection.</returns>
     internal bool MatchesFilter(MeshFileEntry entry) => IsCurrent && _visible.Contains(entry);
+
+    /// <summary>The first row the list shows, in its current order, or null when none is shown.</summary>
+    internal MeshFileEntry? FirstVisibleEntry => IsCurrent ? _filter.VisibleItems.FirstOrDefault()?.Entry : null;
+
+    /// <summary>Puts the rows in the order the list shows them until a column sort is chosen.</summary>
+    /// <param name="tiles">The tiles in scan order, which export and output naming keep using.</param>
+    /// <returns>
+    ///     The same order for Models. For Levels, the levels the game names first in scan order, then the rows known
+    ///     only by their file name, by file name, so the page opens on a level the game lists.
+    /// </returns>
+    private IEnumerable<MeshBrowserTile> ShownOrder(IEnumerable<MeshBrowserTile> tiles)
+    {
+        if (!TitlesByLevelName)
+        {
+            return tiles;
+        }
+        var all = tiles.ToArray();
+        return all.Where(static tile => tile.HasLevelName).Concat(all.Where(static tile => !tile.HasLevelName)
+            .OrderBy(static tile => tile.FileName, StringComparer.OrdinalIgnoreCase));
+    }
 
     /// <summary>Whether tiles take the level's own name as their title, as the Levels list shows it; Models keeps its titles.</summary>
     internal bool TitlesByLevelName { get; init; }

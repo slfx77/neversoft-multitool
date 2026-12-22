@@ -392,7 +392,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         {
             return;
         }
-        if (_items.FirstOrDefault(_browser.MatchesFilter) is { } first)
+        if (_browser.FirstVisibleEntry is { } first)
         {
             _browser.SelectForPreview(first);
         }
