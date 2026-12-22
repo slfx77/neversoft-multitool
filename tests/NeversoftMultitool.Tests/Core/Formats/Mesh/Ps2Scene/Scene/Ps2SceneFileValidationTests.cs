@@ -27,6 +27,27 @@ public sealed class Ps2SceneFileValidationTests
     }
 
     [Fact]
+    public void Parse_VertexCountBeyondTheFile_ThrowsBeforeSizingVertices()
+    {
+        var data = BuildMinimalScene(int.MaxValue);
+
+        var exception = Assert.Throws<InvalidDataException>(() => Ps2SceneFile.Parse(data));
+
+        Assert.Equal("Mesh 0x12345678 has invalid vertex count 2147483647.", exception.Message);
+    }
+
+    [Fact]
+    public void Parse_MaterialCountBeyondTheFile_ThrowsBeforeSizingMaterials()
+    {
+        var data = BuildMinimalScene(0);
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(12), int.MaxValue);
+
+        var exception = Assert.Throws<InvalidDataException>(() => Ps2SceneFile.Parse(data));
+
+        Assert.Equal("Invalid material count 2147483647 with 104 bytes left.", exception.Message);
+    }
+
+    [Fact]
     public void Parse_ZeroVertexCount_ReturnsEmptyMesh()
     {
         var scene = Ps2SceneFile.Parse(BuildMinimalScene(0));

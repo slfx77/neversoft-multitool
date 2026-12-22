@@ -63,7 +63,7 @@ public static class Ps2SceneFile
         }
 
         // Materials (per material.cpp LoadMaterials)
-        var numMaterials = r.ReadInt32();
+        var numMaterials = ReadCount(r, "material");
         var materials = new List<Ps2Material>(numMaterials);
         for (var i = 0; i < numMaterials; i++)
         {
@@ -71,7 +71,7 @@ public static class Ps2SceneFile
         }
 
         // Mesh groups (per scene.cpp LoadMeshGroup / mesh.cpp LoadVertices)
-        var numGroups = r.ReadInt32();
+        var numGroups = ReadCount(r, "mesh group");
         if (meshVersion >= 4)
         {
             r.ReadInt32(); // TotalNumMeshes (unused by parser)
@@ -115,6 +115,33 @@ public static class Ps2SceneFile
         }
     }
 
+    /// <summary>Reads a stored element count and turns down one the rest of the file cannot hold.</summary>
+    /// <param name="r">The reader, positioned at the count.</param>
+    /// <param name="what">The element named in the failure message.</param>
+    /// <returns>The count, which is at most the bytes left because every element takes at least one byte.</returns>
+    /// <exception cref="InvalidDataException">The count is negative or larger than the bytes left.</exception>
+    /// <remarks>
+    ///     A file read with the wrong layout yields counts in the hundreds of millions. Sizing a list from one
+    ///     asked for tens of gigabytes before the read failed, and the collections that followed stopped every
+    ///     thread of a folder scan for minutes.
+    /// </remarks>
+    private static int ReadCount(BinaryReader r, string what)
+    {
+        var count = r.ReadInt32();
+        var left = BytesLeft(r);
+        if (count < 0 || count > left)
+        {
+            throw new InvalidDataException($"Invalid {what} count {count} with {left} bytes left.");
+        }
+
+        return count;
+    }
+
+    /// <summary>The bytes between the reader's position and the end of the file.</summary>
+    /// <param name="r">The reader.</param>
+    /// <returns>The bytes left to read.</returns>
+    private static long BytesLeft(BinaryReader r) => r.BaseStream.Length - r.BaseStream.Position;
+
     // ================================================================
     //  Materials — per material.cpp LoadMaterials
     // ================================================================
@@ -141,7 +168,7 @@ public static class Ps2SceneFile
         uint textureChecksum = 0;
         if (matVer >= 5 && (flags & (uint)Ps2MaterialFlags.AnimatedTexture) != 0)
         {
-            var numAnimTextures = r.ReadInt32();
+            var numAnimTextures = ReadCount(r, "animated texture");
             for (var i = 0; i < numAnimTextures; i++)
             {
                 r.ReadUInt32(); // each texture checksum
@@ -192,10 +219,10 @@ public static class Ps2SceneFile
         // Note: THUG source material.cpp omits the phase read (source bug), but files include it
         if ((flags & (uint)Ps2MaterialFlags.VcWibble) != 0)
         {
-            var numSeqs = r.ReadInt32();
+            var numSeqs = ReadCount(r, "colour wibble sequence");
             for (var s = 0; s < numSeqs; s++)
             {
-                var numKeys = r.ReadInt32();
+                var numKeys = ReadCount(r, "colour wibble key");
                 r.ReadInt32(); // phase (always present in all versions)
                 r.BaseStream.Seek(numKeys * 20, SeekOrigin.Current); // time(u32) + RGBA(4×f32)
             }
@@ -250,7 +277,7 @@ public static class Ps2SceneFile
     private static Ps2MeshGroup ReadMeshGroup(BinaryReader r, int meshVer)
     {
         var groupChecksum = r.ReadUInt32();
-        var numMeshes = r.ReadInt32();
+        var numMeshes = ReadCount(r, "mesh");
 
         var meshes = new List<Ps2Mesh>(numMeshes);
         for (var m = 0; m < numMeshes; m++)
@@ -280,7 +307,7 @@ public static class Ps2SceneFile
             r.ReadUInt32(); // lod2
             r.ReadUInt32(); // hierarchy data
             var numChildren = r.ReadInt32();
-            if (numChildren < 0)
+            if (numChildren < 0 || numChildren > BytesLeft(r))
             {
                 throw new InvalidDataException(
                     $"Mesh 0x{meshChecksum:X8} has invalid child count {numChildren}.");
@@ -315,7 +342,7 @@ public static class Ps2SceneFile
 
         // Vertices
         var numVertices = r.ReadInt32();
-        if (numVertices < 0)
+        if (numVertices < 0 || numVertices > BytesLeft(r))
         {
             throw new InvalidDataException(
                 $"Mesh 0x{meshChecksum:X8} has invalid vertex count {numVertices}.");
