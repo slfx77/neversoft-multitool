@@ -188,7 +188,21 @@ internal static class Ps2SceneGeometryWriter
 
         var prefix = namePrefix ?? string.Empty;
         var layers = new Ps2GeomMaskedLayers(scene.Leaves, textureProvider, tex0Resolver);
-        for (var leafIndex = 0; leafIndex < scene.Leaves.Count; leafIndex++)
+
+        // Each surface has a material of its own, in the order of the scene.
+        var materials = new int[scene.Leaves.Count];
+        for (var leafIndex = 0; leafIndex < materials.Length; leafIndex++)
+        {
+            if (scene.Leaves[leafIndex].Vertices.Length >= 3)
+            {
+                materials[leafIndex] = materialStartIndex + leafIndex < document.Materials.Count
+                    ? materialStartIndex + leafIndex
+                    : ModelDocumentGeometryAdapter.AddMaterial(document, new RenderMaterial { Name = $"{prefix}leaf_{leafIndex:D5}" });
+            }
+        }
+
+        // Layers that lie exactly on each other are told apart by the order of their meshes alone, and a scene lists them in any order.
+        foreach (var leafIndex in Enumerable.Range(0, scene.Leaves.Count).OrderBy(index => scene.Leaves[index].Pass))
         {
             cancellationToken.ThrowIfCancellationRequested();
             var leaf = scene.Leaves[leafIndex];
@@ -197,10 +211,7 @@ internal static class Ps2SceneGeometryWriter
                 continue;
             }
 
-            var materialIndex = materialStartIndex + leafIndex < document.Materials.Count
-                ? materialStartIndex + leafIndex
-                : ModelDocumentGeometryAdapter.AddMaterial(document,
-                    new RenderMaterial { Name = $"{prefix}leaf_{leafIndex:D5}" });
+            var materialIndex = materials[leafIndex];
             var masked = layers.Find(leaf);
             leaf = masked?.Surface ?? leaf;
             var tint = masked is null ? Ps2GeomAdditiveTint.Find(leaf) : null;

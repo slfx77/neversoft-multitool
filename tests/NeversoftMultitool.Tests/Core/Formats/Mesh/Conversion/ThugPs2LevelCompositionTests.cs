@@ -154,7 +154,7 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
         Assert.Equal(32, skyCount);
         Assert.Equal(19, networkCount);
         Assert.Equal(ExpectedSceneNames.Order(StringComparer.OrdinalIgnoreCase), noSky.Order(StringComparer.OrdinalIgnoreCase));
-        Assert.Equal((1_699_134, 15_756, 502), (triangleCount, emittedTextureCount, paintedCount));
+        Assert.Equal((1_699_134, 15_756, 608), (triangleCount, emittedTextureCount, paintedCount));
         Assert.Equal((94_050, 228, 91_871), (boundMaterialCount, skyBoundMaterialCount, levelBoundMaterialCount));
     }
 
@@ -258,7 +258,7 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
 
             Assert.Equal(19, networkCount);
             Assert.Equal(32, skyCount);
-            Assert.Equal((1_699_134, 15_756, 502), (triangles, textures, paintedTextures));
+            Assert.Equal((1_699_134, 15_756, 608), (triangles, textures, paintedTextures));
             Assert.Equal((94_050, 228, 91_871), (boundMaterials, skyBoundMaterials, levelBoundMaterials));
 
             Assert.NotNull(archiveNj);
@@ -495,7 +495,7 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
         var rawOnly = Parse(parser, copiedMain);
         var extracted = Parse(parser, CopyInto(extractedRoot, sourceComposition.LevelScenePath));
         var painted = PaintedGround.Count(rawOnly);
-        Assert.Equal(65, painted);
+        Assert.Equal(92, painted);
         Assert.Equal(847, rawOnly.Textures.Count - painted - Ps2TintedPictures.Extra(rawOnly));
         Assert.Equal(5_594, rawOnly.Materials.Count(static material =>
             material.TextureIndex != null));

@@ -1383,16 +1383,21 @@ internal static class MeshCompanionResolver
         }
     }
 
+    /// <summary>Gets the pictures of a texture file by checksum.</summary>
+    /// <param name="textureBytes">The file, or null.</param>
+    /// <param name="preferZoneTex">Whether the file belongs to a packaged level.</param>
+    /// <param name="keepTransparent">Whether a picture without any alpha stays as it is. Levels have some that must not be seen, such as the light of a car's headlights by day.</param>
     internal static MeshChecksumTextureResolver? BuildPs2TextureProvider(
         byte[]? textureBytes,
-        bool preferZoneTex = false)
+        bool preferZoneTex = false,
+        bool keepTransparent = false)
     {
         if (textureBytes == null)
         {
             return null;
         }
 
-        var texResult = Ps2TexFile.Parse(textureBytes);
+        var texResult = Ps2TexFile.Parse(textureBytes, fixAllZeroAlpha: !keepTransparent);
         // The THAW zone-family TEX and the skin-companion scene TEX share a
         // version-6 header AND each parser false-accepts the other's layout
         // (measured 2026-08-19: IsThawZoneTex claims all 332 skin companions,
@@ -1408,7 +1413,7 @@ internal static class MeshCompanionResolver
 
         if (!texResult.Success)
         {
-            texResult = ThawSceneTexFile.Parse(textureBytes);
+            texResult = ThawSceneTexFile.Parse(textureBytes, fixAllZeroAlpha: !keepTransparent);
         }
 
         if (!texResult.Success && ThawZoneTexFile.IsThawZoneTex(textureBytes))

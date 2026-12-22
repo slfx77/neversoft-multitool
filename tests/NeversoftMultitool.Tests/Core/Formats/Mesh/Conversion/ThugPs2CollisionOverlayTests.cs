@@ -246,7 +246,7 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
             Assert.Equal("NJ_Sky.geom.ps2", owner.SkySceneName, true);
             Assert.False(owner.IsNetworkVariant);
             Assert.Empty(plain.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());
-            Assert.Equal((106_469, 1_041, 5_595),
+            Assert.Equal((106_469, 1_068, 5_595),
                 (plain.TriangleCount, plain.Textures.Count, plain.Materials.Count(static material => material.TextureIndex != null)));
 
             var overlay = Assert.Single(

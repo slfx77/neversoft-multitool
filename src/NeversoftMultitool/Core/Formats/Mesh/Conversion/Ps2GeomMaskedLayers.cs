@@ -94,7 +94,7 @@ internal sealed class Ps2GeomMaskedLayers
             : ByCorner(top, below, picture, inverse);
     }
 
-    /// <summary>The mask hardly changes between two corners, or its picture would be too large: each corner takes its own value.</summary>
+    /// <summary>The mask hardly changes between two corners, or repeats too often for a picture: each corner takes its own value.</summary>
     private static (Ps2GeomLeaf, DecodedImage) ByCorner(Ps2SurfaceTexels top, Ps2SurfaceTexels[] below, DecodedImage picture, bool inverse)
     {
         Ps2Vertex[] corners = [.. top.Surface.Vertices.Select((corner, i) =>
@@ -157,7 +157,10 @@ internal sealed class Ps2GeomMaskedLayers
         return (top.Surface.WithGeometry(corners, top.Surface.SourceBatchStarts, ClampBoth), new DecodedImage(width, height, pixels));
     }
 
-    /// <summary>How large the picture must be to show the surface's own as sharp as before, or null when the corners do.</summary>
+    /// <summary>
+    ///     How large the picture must be to show the surface's own as sharp as before, or null when the corners do. Across a wide
+    ///     surface it is less sharp, but the picture always shows every texel of the mask.
+    /// </summary>
     private static (Vector2 Low, Vector2 Extent, int Width, int Height)? PictureSize(Ps2SurfaceTexels top, Ps2SurfaceTexels mask,
         (int A, int B, int C)[] triangles)
     {
@@ -178,8 +181,9 @@ internal sealed class Ps2GeomMaskedLayers
         }
 
         var extent = high - low;
-        var size = Vector2.Max(extent * density, extent * texels);
-        return widest > 1f && extent is { X: > 0f, Y: > 0f } && size is { X: <= LargestPicture, Y: <= LargestPicture }
+        var least = extent * texels;
+        var size = Vector2.Min(Vector2.Max(extent * density, least), new Vector2(LargestPicture));
+        return widest > 1f && extent is { X: > 0f, Y: > 0f } && least is { X: <= LargestPicture, Y: <= LargestPicture }
             ? (low, extent, (int)MathF.Ceiling(size.X), (int)MathF.Ceiling(size.Y))
             : null;
     }

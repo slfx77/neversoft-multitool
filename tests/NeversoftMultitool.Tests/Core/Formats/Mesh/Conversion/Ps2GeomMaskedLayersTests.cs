@@ -47,6 +47,30 @@ public sealed class Ps2GeomMaskedLayersTests
     }
 
     [Fact]
+    public void AMaskIsNeverLostToALargePicture()
+    {
+        var (_, picture, _) = Convert([Leaf(Dirt, 0x0A, 0), Leaf(Mask, 0x44, 1, 64), Leaf(Grass, 0x54, 2, tiles: 5000)], 2);
+
+        using (picture)
+        {
+            Assert.Equal((1024, 1024), (picture.Width, picture.Height));
+            Assert.Equal((128, 0), (picture[0, 500].A, picture[1023, 500].A));
+        }
+    }
+
+    [Fact]
+    public void LayersAreDrawnInTheOrderOfTheirPasses()
+    {
+        var document = new ModelDocument { Name = "ground", SourceKind = ModelSourceKind.Ps2Geom };
+
+        Ps2SceneGeometryWriter.PopulatePs2Geom(document,
+            new Ps2GeomScene { Leaves = [Leaf(Grass, 0x54, 2), Leaf(Mask, 0x44, 1), Leaf(Dirt, 0x0A, 0)] }, null, null);
+
+        Assert.Equal(["leaf_00002", "leaf_00001", "leaf_00000"], document.Nodes.Select(node => document.Meshes[node.MeshIndex!.Value].Name));
+        Assert.All(document.Meshes, mesh => Assert.Equal(mesh.Name, $"leaf_{mesh.Primitives[0].MaterialIndex:D5}"));
+    }
+
+    [Fact]
     public void TheMaskAndTheGrassStayTheRightWayUp()
     {
         Rgba32 green = new(0, 200, 0, 255), blue = new(0, 0, 200, 255);
@@ -100,8 +124,9 @@ public sealed class Ps2GeomMaskedLayersTests
             Grass => grass ?? Picture(new Rgba32(0, 200, 0, 255), new Rgba32(0, 200, 0, 255)),
             _ => null
         }, null);
-        var material = document.Materials[at];
-        return (material, Image.Load<Rgba32>(document.Textures[material.TextureIndex!.Value].PngBytes), document.Meshes[at]);
+        var mesh = document.Meshes.Single(mesh => mesh.Name == $"leaf_{at:D5}");
+        var material = document.Materials[mesh.Primitives[0].MaterialIndex];
+        return (material, Image.Load<Rgba32>(document.Textures[material.TextureIndex!.Value].PngBytes), mesh);
     }
 
     private static Ps2GeomLeaf Leaf(uint texture, byte alpha, uint pass, byte opacity = 128, float tiles = 1f, float from = 0f, float shift = 0f, ulong test = 0)

@@ -81,13 +81,27 @@ public sealed class Ps2MaterialWriterBimodalCutoffTests
         Assert.Equal(expected, Apply(StandardBlendAlpha, EngineDefaultTest, null, pass, corner).AlphaMode);
     }
 
-    private static RenderMaterial Apply(ulong alpha, ulong test, string? alphaModeOverride = null, int pass = 0, params Ps2Vertex[] corners)
+    /// <summary>The grass on the hills of Disney's hub is solid, and lies exactly on brown rock.</summary>
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    public void SolidLayerStaysBlendedOnTheSurfaceBelow(int pass, bool blends)
+    {
+        var corner = new Ps2Vertex(default, default, 128, 128, 128, 128, 0, 0, false, true, true, false);
+
+        Assert.Equal(blends, Apply(StandardBlendAlpha, EngineDefaultTest, null, pass, 255, corner).AlphaMode == ModelAlphaMode.Blend);
+    }
+
+    private static RenderMaterial Apply(ulong alpha, ulong test, string? alphaModeOverride = null, int pass = 0, params Ps2Vertex[] corners) =>
+        Apply(alpha, test, alphaModeOverride, pass, 2, corners);
+
+    private static RenderMaterial Apply(ulong alpha, ulong test, string? alphaModeOverride, int pass, byte holeAlpha, params Ps2Vertex[] corners)
     {
         var document = new ModelDocument { Name = "b8_bimodal_cutoff" };
         var material = new RenderMaterial { Name = "fence" };
         document.Materials.Add(material);
 
-        var png = CreateBimodalPng();
+        var png = CreateBimodalPng(holeAlpha);
         Ps2MaterialWriter.ApplyPs2GeomMaterial(
             document,
             material,
@@ -106,12 +120,12 @@ public sealed class Ps2MaterialWriterBimodalCutoffTests
     }
 
     /// <summary>Half hole texels (α=2, the z_ho fence's actual hole alpha), half solid.</summary>
-    private static byte[] CreateBimodalPng()
+    private static byte[] CreateBimodalPng(byte holeAlpha)
     {
         using var image = new Image<Rgba32>(2, 2);
-        image[0, 0] = new Rgba32(90, 90, 90, 2);
+        image[0, 0] = new Rgba32(90, 90, 90, holeAlpha);
         image[1, 0] = new Rgba32(90, 90, 90, 255);
-        image[0, 1] = new Rgba32(90, 90, 90, 2);
+        image[0, 1] = new Rgba32(90, 90, 90, holeAlpha);
         image[1, 1] = new Rgba32(90, 90, 90, 255);
         using var stream = new MemoryStream();
         image.SaveAsPng(stream);

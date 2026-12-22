@@ -1624,7 +1624,8 @@ public sealed class MeshModelParser : IModelParser
         // other's layout, so the sub-format decides — see BuildPs2TextureProvider).
         var textureProvider = MeshCompanionResolver.BuildPs2TextureProvider(
             companionTexData,
-            request.Ps2SubFormat == Ps2SceneSubFormat.PakMdl);
+            request.Ps2SubFormat == Ps2SceneSubFormat.PakMdl,
+            request.Ps2SubFormat is Ps2SceneSubFormat.None or Ps2SceneSubFormat.Standard);
         var tex0Resolver = BuildPs2GeomTex0Resolver(
             companionTexData, request.Ps2SubFormat == Ps2SceneSubFormat.PakSkin);
 
@@ -1754,7 +1755,7 @@ public sealed class MeshModelParser : IModelParser
                 request.TexturePath,
                 true);
             request.CancellationToken.ThrowIfCancellationRequested();
-            textureProvider = MeshCompanionResolver.BuildPs2TextureProvider(companionTexData);
+            textureProvider = MeshCompanionResolver.BuildPs2TextureProvider(companionTexData, keepTransparent: true);
             tex0Resolver = BuildPs2GeomTex0Resolver(companionTexData);
         }
         catch (Exception ex) when (ex is InvalidDataException
@@ -2079,7 +2080,7 @@ public sealed class MeshModelParser : IModelParser
             }
             var bytes = MeshCompanionResolver.ReadTextureCompanion(source, stem, Ps2TexExtensions, Ps2TexSubdirs,
                 searchBuildTree: true);
-            return (MeshCompanionResolver.BuildPs2TextureProvider(bytes), BuildPs2GeomTex0Resolver(bytes));
+            return (MeshCompanionResolver.BuildPs2TextureProvider(bytes, keepTransparent: true), BuildPs2GeomTex0Resolver(bytes));
         }
     }
 
@@ -2294,7 +2295,7 @@ public sealed class MeshModelParser : IModelParser
                 request.CancellationToken);
             request.CancellationToken.ThrowIfCancellationRequested();
             var levelTextureProvider = MeshCompanionResolver.BuildPs2TextureProvider(
-                levelTextureBytes);
+                levelTextureBytes, keepTransparent: true);
             var levelTex0Resolver = levelScene.Leaves.Any(static leaf => leaf.TextureChecksum == 0)
                 ? BuildPs2GeomTex0Resolver(levelTextureBytes)
                 : null;
@@ -2309,7 +2310,7 @@ public sealed class MeshModelParser : IModelParser
                 request.CancellationToken);
             request.CancellationToken.ThrowIfCancellationRequested();
             var skyTextureProvider = MeshCompanionResolver.BuildPs2TextureProvider(
-                skyTextureBytes);
+                skyTextureBytes, keepTransparent: true);
             var skyTex0Resolver = skyScene.Leaves.Any(static leaf => leaf.TextureChecksum == 0)
                 ? BuildPs2GeomTex0Resolver(skyTextureBytes)
                 : null;
@@ -2615,7 +2616,7 @@ public sealed class MeshModelParser : IModelParser
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            textureProvider = MeshCompanionResolver.BuildPs2TextureProvider(textureBytes);
+            textureProvider = MeshCompanionResolver.BuildPs2TextureProvider(textureBytes, keepTransparent: true);
             if (scene.Leaves.Any(static leaf => leaf.TextureChecksum == 0))
             {
                 tex0Resolver = BuildPs2GeomTex0Resolver(textureBytes);

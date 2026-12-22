@@ -283,7 +283,8 @@ internal static class Ps2MaterialWriter
 
         if (alphaMode == "BLEND" && Ps2GeomRenderSemantics.IsStandardSourceAlphaBlend(alphaBlend))
         {
-            if (Ps2GeomSourceAlphaIsOpaque(leaf, pngBytes))
+            // A solid layer that lies exactly on another surface stays blended, as only that draws it after the other.
+            if (leaf.Pass == 0 && Ps2GeomSourceAlphaIsOpaque(leaf, pngBytes))
             {
                 return Ps2GeomRenderSemantics.UsesAlphaTestMask(leaf.DmaTest1)
                     ? "MASK"

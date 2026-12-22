@@ -14,7 +14,7 @@ internal sealed record Ps2GeomLayer(Ps2GeomScene Scene, MeshChecksumTextureResol
     internal static Ps2GeomLayer Read(byte[] scene, byte[] textures)
     {
         var parsed = Ps2GeomFile.Parse(scene);
-        return new Ps2GeomLayer(parsed, MeshCompanionResolver.BuildPs2TextureProvider(textures),
+        return new Ps2GeomLayer(parsed, MeshCompanionResolver.BuildPs2TextureProvider(textures, keepTransparent: true),
             parsed.Leaves.Exists(static leaf => leaf.TextureChecksum == 0)
                 ? MeshModelParser.BuildPs2GeomTex0Resolver(textures)
                 : null);
