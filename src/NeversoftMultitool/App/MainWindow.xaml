@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:loc="using:NeversoftMultitool" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:tabs="using:NeversoftMultitool" x:Class="NeversoftMultitool.MainWindow" Title="Neversoft Multitool" xmlns:shell="using:Slfx77.Multitool.WinUI.Shell">
   <shell:ApplicationShell x:Name="ApplicationFrame" Title="Neversoft Multitool">
+    <!-- The window chrome sizes and styles this as a caption button, beside the three of the window. -->
+    <shell:ApplicationShell.TrailingTitleActions>
+      <Button x:Name="KeyboardShortcutsButton" Click="KeyboardShortcuts_Click"
+              AutomationProperties.AutomationId="KeyboardShortcuts.Open"
+              loc:LiveText.Keys="AutomationProperties.Name=KeyboardShortcuts.Title;ToolTip=KeyboardShortcuts.Hint">
+        <FontIcon Glyph="&#xE897;" FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14"/>
+      </Button>
+    </shell:ApplicationShell.TrailingTitleActions>
     <shell:ApplicationShell.IconSource>
       <BitmapIconSource UriSource="ms-appx:///Assets/AppIcon.png" ShowAsMonochrome="False" />
     </shell:ApplicationShell.IconSource>

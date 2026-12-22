@@ -2,8 +2,10 @@ using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.Media.Playback;
+using Slfx77.Multitool.WinUI.Dialogs;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Settings;
+using Slfx77.Multitool.WinUI.Styles;
 using Slfx77.Multitool.WinUI.Workflows;
 using Windows.Graphics;
 using Microsoft.UI.Windowing;
@@ -18,6 +20,7 @@ namespace NeversoftMultitool;
 public sealed partial class MainWindow : Window, IAsyncDisposable
 {
     private Slfx77.Multitool.WinUI.Shell.WindowChrome? _windowChrome;
+    private DialogFrame? _keyboardShortcutsDialog;
     private Slfx77.Multitool.WinUI.Shell.WindowLifetime? _windowLifetime;
 
     /// <summary>The shared navigation owning implemented application destinations.</summary>
@@ -143,6 +146,10 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         }
 
         _windowChrome = new Slfx77.Multitool.WinUI.Shell.WindowChrome(this, ApplicationFrame);
+        _windowChrome.SetCaptionShortcut(KeyboardShortcutsButton);
+        var help = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.F1 };
+        help.Invoked += KeyboardShortcuts_Invoked;
+        ApplicationFrame.KeyboardAccelerators.Add(help);
         _windowLifetime = new Slfx77.Multitool.WinUI.Shell.WindowLifetime(this, ApplicationFrame,
             DisposeWindowOwnersAsync, ReportShutdownFailure,
             () => MeshConverterTabContent.NativeResourcesRetired && LevelsTabContent.NativeResourcesRetired &&
@@ -247,6 +254,21 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         {
             NavView.SelectedItem = ApplicationFrame.SettingsNavigationItem;
         }
+        else if (string.Equals(request.Page, "shortcuts", StringComparison.OrdinalIgnoreCase))
+        {
+            // A dialog is a popup, which the window's picture cannot hold, so the same frame is drawn inside the window.
+            var frame = new Border
+            {
+                Child = CreateKeyboardShortcuts(),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8)
+            }.Paint(Border.BackgroundProperty, "SolidBackgroundFillColorBaseBrush")
+                .Paint(Border.BorderBrushProperty, "SurfaceStrokeColorDefaultBrush");
+            Canvas.SetZIndex(frame, 30);
+            NativeContentGrid.Children.Add(frame);
+        }
         else
         {
             // "GameData/Records" opens a Data tab once the source has filled it.
@@ -271,10 +293,43 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     /// <returns>Completion after every window owner has been visited, including any collected cleanup failures.</returns>
     public ValueTask DisposeAsync() => _windowLifetime?.DisposeAsync() ?? ValueTask.CompletedTask;
 
+    private async void KeyboardShortcuts_Click(object sender, RoutedEventArgs args) => await ShowKeyboardShortcutsAsync();
+
+    private async void KeyboardShortcuts_Invoked(Microsoft.UI.Xaml.Input.KeyboardAccelerator sender,
+        Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        await ShowKeyboardShortcutsAsync();
+    }
+
+    private DialogFrame CreateKeyboardShortcuts() => KeyboardShortcutDialog.Create(Localization,
+        ApplicationFrame.Title, KeyboardShortcutList.Create(DisplayLanguage));
+
+    /// <summary>Shows Shared's shortcuts window with this window's list; a second request while it is open does nothing.</summary>
+    private async Task ShowKeyboardShortcutsAsync()
+    {
+        if (_keyboardShortcutsDialog is not null || ApplicationFrame.XamlRoot is not { } root)
+        {
+            return;
+        }
+
+        var dialog = CreateKeyboardShortcuts();
+        _keyboardShortcutsDialog = dialog;
+        try
+        {
+            await dialog.ShowAsync(root);
+        }
+        finally
+        {
+            _keyboardShortcutsDialog = null;
+        }
+    }
+
     /// <summary>Releases mounted previews before their source owner and attempts every remaining window resource.</summary>
     /// <returns>Completion after all owners are visited; collected failures are reported by the shared window coordinator.</returns>
     private async Task DisposeWindowOwnersAsync()
     {
+        _keyboardShortcutsDialog?.Close();
         NativeContentGrid.Loaded -= OnExploreLoaded;
         NavView.SelectionChanged -= NavView_SelectionChanged;
         if (_exploreWorkspace is { } workspace)
