@@ -631,6 +631,14 @@
 
     // Named views / azimuth snaps are orbit vantages — using one from
     // fly/walk returns to orbit around the model center first.
+    // Frame: back to orbit, then the whole model in the view a new load opens on
+    // (the raised opening view for a level, straight on for anything else).
+    function frameView() {
+      if (!modelRoot) return;
+      exitToOrbitForPreset();
+      frameModel(modelRoot);
+    }
+
     function exitToOrbitForPreset() {
       if (controlMode === 'orbit') return;
       controlMode = 'orbit';
@@ -2658,6 +2666,7 @@ if (psxFlags.z < 0.5) {
     window.setCamera = setCamera;
     window.stepAzimuth = stepAzimuth;
     window.setControlMode = setControlMode;
+    window.frameView = frameView;
     window.setLightingMode = setLightingMode;
     window.setSurfaceAnimationsEnabled = setSurfaceAnimationsEnabled;
     window.setOriginalHardware = setOriginalHardware;

@@ -483,6 +483,23 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         return ExecuteScriptSafeAsync($"stepAzimuth({Math.Sign(direction)})");
     }
 
+    /// <summary>Returns to orbit and shows the whole model again, in the view a new load opens on.</summary>
+    public Task FrameAsync()
+    {
+        return ExecuteScriptSafeAsync("frameView()");
+    }
+
+    /// <summary>The projection orbit mode draws, as the toolbar's projection list shows it.</summary>
+    internal ViewerProjection OrbitProjection =>
+        ProjectionCombo.SelectedIndex < 0 ? ViewerProjection.Perspective : (ViewerProjection)ProjectionCombo.SelectedIndex;
+
+    /// <summary>Chooses the projection orbit mode draws, as choosing it in the toolbar's list does.</summary>
+    /// <param name="projection">The projection.</param>
+    internal void ChooseProjection(ViewerProjection projection)
+    {
+        ProjectionCombo.SelectedIndex = (int)projection;
+    }
+
     // ─── Control modes (orbit / fly / walk) ───────────────────────────────
 
     /// <summary>
@@ -498,6 +515,22 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         }
 
         return ExecuteScriptSafeAsync($"setControlMode('{mode}')");
+    }
+
+    /// <summary>
+    ///     Switches the camera mode as the toolbar's mode buttons do: shown at once, then confirmed or corrected by the
+    ///     page's echo.
+    /// </summary>
+    /// <param name="mode">"orbit", "fly" or "walk".</param>
+    internal Task ChooseControlModeAsync(string mode)
+    {
+        if (mode == _controlMode || mode is not ("orbit" or "fly" or "walk"))
+        {
+            return Task.CompletedTask;
+        }
+
+        UpdateModeUi(mode);
+        return SetControlModeAsync(mode);
     }
 
     /// <summary>

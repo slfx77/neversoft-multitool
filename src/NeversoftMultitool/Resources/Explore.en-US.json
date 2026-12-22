@@ -1095,8 +1095,6 @@
   "Levels.List.ClearChecks": "Clear checks",
   "Levels.List.Count": "{0:N0} visible · {1:N0} checked",
   "Levels.Status": "{0} · {1:N0} triangles",
-  "Levels.Scene.Back": "Back",
-  "Levels.Scene.Forward": "Forward",
   "Levels.Hint.Orbit": "Drag to orbit · Scroll to zoom",
   "Levels.Hint.Fly": "Drag to look · WASD to fly · Q/E down/up",
   "Levels.Hint.Walk": "Drag to look · WASD to walk",

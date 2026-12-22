@@ -82,12 +82,12 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private readonly Button _clearChecks = new();
     private readonly TextBlock _levelStatus = new();
     private readonly Border _sceneCamera = new() { Visibility = Visibility.Collapsed };
+    private readonly Border _scenePicture = new() { Visibility = Visibility.Collapsed };
     private FrameworkElement? _webCamera;
+    private ModelViewerMapCommands? _webCommands;
     private long? _webCameraToken;
     private MapStage? _stage;
     private Slfx77.Multitool.Core.Localization.DisplayLanguage? _hintLanguage;
-    private readonly Button _sceneBack = new() { IsEnabled = false, Visibility = Visibility.Collapsed };
-    private readonly Button _sceneForward = new() { IsEnabled = false, Visibility = Visibility.Collapsed };
     private readonly StackPanel _sourceFiles = new();
     private Grid? _worldzoneLightingField;
     private PanelSection? _worldSettingsSection;
@@ -470,8 +470,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     }
 
     /// <summary>
-    ///     Shows the camera commands of the 3D view that draws the level on the stage: the native mesh view's with the
-    ///     gallery's Back and Forward, or the WebView viewer's toolbar; the world viewer keeps its own in Settings.
+    ///     Shows the camera commands of the 3D view that draws the level on the stage, the native mesh view's or the
+    ///     WebView viewer's, and the native view's wireframe toggle and Overlays menu at the row's end; the world viewer
+    ///     keeps its own in Settings. The page's Back and Forward are the title bar's: neither view keeps camera moves.
     /// </summary>
     private void UpdateCameraCommands()
     {
@@ -480,8 +481,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         var web = threeD && ModelViewer.Visibility == Visibility.Visible;
         var native = mesh ? Visibility.Visible : Visibility.Collapsed;
         _sceneCamera.Visibility = native;
-        _sceneBack.Visibility = native;
-        _sceneForward.Visibility = native;
+        _scenePicture.Visibility = native;
         _webCamera?.Visibility = web ? Visibility.Visible : Visibility.Collapsed;
         // How to move the camera of the view on the stage, said under the stage for every view.
         var world = threeD && NativeLevelHost.Visibility == Visibility.Visible;
@@ -519,11 +519,18 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     /// <summary>Takes room for the stage's command row only while one of its commands shows.</summary>
     private void UpdateStageCommands()
     {
-        if (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(MapStateSelector) is Panel row)
+        if (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(MapStateSelector) is not Panel row)
         {
-            row.Visibility = row.Children.Any(static command => command.Visibility == Visibility.Visible)
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+            return;
+        }
+
+        var shown = row.Children.Any(static command => command.Visibility == Visibility.Visible) ||
+            _scenePicture.Visibility == Visibility.Visible;
+        row.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+        // The row stands in a line with the commands at its end, whose margin goes with it.
+        if (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(row) is Grid line)
+        {
+            line.Visibility = row.Visibility;
         }
     }
 
@@ -663,6 +670,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                 ModelViewer.UnregisterPropertyChangedCallback(VisibilityProperty, webCameraToken);
             }
             ModelViewer.ControlModeChanged -= ModelViewer_ControlModeChanged;
+            _webCommands?.Detach();
             NativeMapMeshHost.ControlsHelpChanged -= NativeControlsHelp_Changed;
             _hintLanguage?.Changed -= HintLanguage_Changed;
             if (_preview is not null)
@@ -1328,12 +1336,18 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     /// <param name="localization">The window's display language.</param>
     private MapStage CreateStage(LocalizationController localization)
     {
-        // The native view's View, Projection, Navigation and Frame commands join the stage's row; its wireframe toggle
-        // and Overlays menu go onto the picture, as Files places them.
+        // One row for both 3D views: navigation, View and Frame from the left, and the native view's wireframe toggle
+        // and Overlays menu at the right end; nothing lies over the picture. The 2D and 3D tabs
+        // choose the view, so the native view's own scene or map list stays off the page, and its Save image is on
+        // the Export page.
         _sceneCamera.Child = NativeMapMeshHost.DetachCameraControls();
-        NativeMapMeshHost.MoveCommandsOntoPicture();
-        // The WebView viewer, which draws a level the native view declines, gives its camera toolbar to the same row.
-        _webCamera = ModelViewer.DetachCameraToolbar();
+        _scenePicture.Child = NativeMapMeshHost.DetachPictureCommands();
+        _ = NativeMapMeshHost.DetachViewMode();
+        // The WebView viewer draws a level the native view declines. Its toolbar stays the Models page's; here the same
+        // commands as the native view's drive it.
+        _ = ModelViewer.DetachCameraToolbar();
+        _webCommands = new ModelViewerMapCommands(ModelViewer, localization);
+        _webCamera = _webCommands.View;
         _webCamera.Visibility = Visibility.Collapsed;
         _webCameraToken = ModelViewer.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => UpdateCameraCommands());
         ModelViewer.ControlModeChanged += ModelViewer_ControlModeChanged;
@@ -1345,15 +1359,12 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         NativeMapMeshHost.ControlsHelpChanged += NativeControlsHelp_Changed;
         _hintLanguage = localization.Language;
         _hintLanguage.Changed += HintLanguage_Changed;
-        // The gallery's Back and Forward: the view keeps no history of camera moves, so they stay unavailable.
-        localization.Bind(_sceneBack, ContentControl.ContentProperty, "Levels.Scene.Back");
-        localization.Bind(_sceneForward, ContentControl.ContentProperty, "Levels.Scene.Forward");
         UIElement[] commands =
         [
             Take(MapStateSelector), Take(MapCameraButton), Take(MapAnimationPlayButton), Take(MapAnimationTimeButton),
-            _sceneCamera, _webCamera, _sceneBack, _sceneForward
+            _sceneCamera, _webCamera
         ];
-        _stage = new MapStage(LevelsMapPart, commands, Take(ViewModeSelector));
+        _stage = new MapStage(LevelsMapPart, commands, Take(ViewModeSelector), endCommands: [_scenePicture]);
         return _stage;
     }
 
@@ -1460,7 +1471,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         settings.Children.Add(PanelRow.Field(language.GetString("UI.Direction"), Take(DirectionCombo)));
         settings.Children.Add(PanelRow.Field(language.GetString("Levels.Render.LongEdge"), Take(RenderSizeBox)));
         settings.Children.Add(Take(OutputSizeText));
-        var render = new PanelSection(language.GetString("UI.Render"), settings, Take(RenderPngButton));
+        // The native view's Save image, with its Copy entry, saves the 3D view as it stands.
+        var render = new PanelSection(language.GetString("UI.Render"), settings, Take(RenderPngButton),
+            NativeMapMeshHost.RenderControls.DetachCaptureCommand());
         return new StackPanel { Children = { convert, render } };
     }
 
