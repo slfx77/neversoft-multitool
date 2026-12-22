@@ -18,11 +18,16 @@ internal sealed class MeshBrowserTile : ThumbnailItem<MeshFileEntry>, IListEntry
     /// <summary>Observes current row metadata without copying preview identity or checked export state.</summary>
     /// <param name="entry">The exact scanned model or level occurrence.</param>
     /// <param name="catalog">The current application display catalog.</param>
+    /// <param name="levelTitle">Whether the title is <see cref="LevelLabel" />, the level's own name, as Levels shows it.</param>
     [SetsRequiredMembers]
-    internal MeshBrowserTile(MeshFileEntry entry, IStringCatalog catalog)
+    internal MeshBrowserTile(MeshFileEntry entry, IStringCatalog catalog, bool levelTitle = false)
     {
         Reference = entry;
         DisplayName = entry.PsxSkater?.Name ?? PsxLevelTitle(entry) ?? entry.BrowserName ?? entry.FileName;
+        if (levelTitle)
+        {
+            DisplayName = LevelLabel;
+        }
         if (entry is { IsZodiacRider: true, ZodiacOutfitIndex: > 0 })
         {
             DisplayNameText = DocumentText.Resource("Models.Zodiac.Outfit", entry.ZodiacOutfitIndex);
@@ -47,8 +52,10 @@ internal sealed class MeshBrowserTile : ThumbnailItem<MeshFileEntry>, IListEntry
     public string RelativePath => Entry.IsZodiacRider ? DisplayName :
         PsxLevelTitle(Entry) ?? Entry.Thps3Ps2Park?.Name ?? Entry.Thps4PcPark?.Name ?? Entry.ThugPs2Park?.Name ??
         Entry.Thug2XbxPark?.Name ?? Entry.PspRemixPark?.Name ?? Entry.PsxSkater?.Name ?? Entry.RelativePath;
-    /// <summary>The level name for GBC and N-Gage, or the source-qualified label for other levels.</summary>
-    public string LevelLabel => Entry.IsGbcLevel || IsNgageArchiveLevel ? DisplayName : RelativePath;
+    /// <summary>The name the game gives a level or park, as the Levels list shows it, or else its file name.</summary>
+    public string LevelLabel => Entry.IsGbcLevel || IsNgageArchiveLevel ? DisplayName :
+        Entry.ThpsPsxLevel?.Name ?? Entry.PsxLevelName?.Name ?? Entry.Thps3Ps2Park?.Name ?? Entry.Thps4PcPark?.Name ??
+        Entry.ThugPs2Park?.Name ?? Entry.Thug2XbxPark?.Name ?? Entry.PspRemixPark?.Name ?? Entry.FileName;
 
     private bool IsNgageArchiveLevel =>
         Entry is { IsPsx: true, Source: ArchiveAssetSource { Backend.Type: ArchiveAssetType.Dtrz } archive } &&

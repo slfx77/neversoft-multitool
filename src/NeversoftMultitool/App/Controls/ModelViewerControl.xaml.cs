@@ -71,6 +71,28 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         return CameraToolbar;
     }
 
+    /// <summary>
+    ///     Leaves the model's description and the loading text out of the line under the picture, for a host that
+    ///     shows the model's facts in its own status line, as the Levels page does; errors still show there.
+    /// </summary>
+    /// <remarks>A host that does not call this keeps the line as it is.</remarks>
+    internal void HideModelInfo()
+    {
+        if (InfoText.Visibility == Visibility.Collapsed)
+        {
+            return;
+        }
+        InfoText.Visibility = Visibility.Collapsed;
+        InfoPanel.Visibility = ErrorText.Visibility;
+        ErrorText.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => InfoPanel.Visibility = ErrorText.Visibility);
+    }
+
+    /// <summary>The camera mode the toolbar shows: "orbit", "fly" or "walk".</summary>
+    internal string ControlMode => _controlMode;
+
+    /// <summary>Raised after the camera mode changes, from the toolbar or from the page.</summary>
+    internal event EventHandler? ControlModeChanged;
+
     /// <summary>The most recently loaded GLB, for render/export reuse.</summary>
     public byte[]? LastGlbBytes { get; private set; }
 
@@ -556,11 +578,16 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     /// </summary>
     private void UpdateModeUi(string mode)
     {
+        var changed = mode != _controlMode;
         _controlMode = mode;
         OrbitModeButton.IsChecked = mode == "orbit";
         FlyModeButton.IsChecked = mode == "fly";
         WalkModeButton.IsChecked = mode == "walk";
         ProjectionCombo.IsEnabled = mode == "orbit";
+        if (changed)
+        {
+            ControlModeChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private async void ProjectionCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)

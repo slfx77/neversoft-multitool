@@ -28,8 +28,6 @@
           Margin="0,0,0,8">
       <StackPanel Style="{StaticResource TabHeaderStackPanelStyle}">
         <TextBlock
-          Style="{StaticResource SubtitleTextBlockStyle}"  loc:LiveText.Keys="Text=UI.MeshesCharacters" />
-        <TextBlock
           Style="{StaticResource TabSubtitleStyle}"  loc:LiveText.Keys="Text=UI.ConvertMeshesToGlTFGlbOrBlenderBlendPreviewIn3DBrowseCharacterAnimations" />
       </StackPanel>
     </Grid>

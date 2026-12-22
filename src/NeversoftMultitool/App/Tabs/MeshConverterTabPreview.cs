@@ -101,6 +101,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         _thaw.ViewCopied += OnThawViewCopied;
         _world = new NativeLevelPreview(_thaw.PlacedHost, _thaw.PlacedSettings, graphics, window, NavigateWorldSource);
         _world.PresentationFailed += OnWorldPresentationFailed;
+        _world.ControlsHelpChanged += OnWorldControlsHelpChanged;
     }
 
     /// <summary>Adds placed DDM presentation to the existing Models owner before it opens a source.</summary>
@@ -119,6 +120,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         _world = new NativeLevelPreview(host, settings, graphics, window, NavigateWorldSource,
             CameraMotionMode.Orbit);
         _world.PresentationFailed += OnWorldPresentationFailed;
+        _world.ControlsHelpChanged += OnWorldControlsHelpChanged;
         _modelPresentation = true;
     }
 
@@ -132,6 +134,28 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         _status = status;
     }
+
+    /// <summary>
+    ///     Whether a native picture drawn without some parts says so in the message beside it; true unless the host turns
+    ///     it off, as Levels does (owner rule, December 15: no text about unfinished parts there).
+    /// </summary>
+    internal bool ListsPartsNotDrawn { get; set; } = true;
+
+    /// <summary>
+    ///     Whether the world viewer shows its controls help on the picture; true unless the host shows
+    ///     <see cref="WorldControlsHelpText" /> in its own layout, as Levels does under its stage.
+    /// </summary>
+    internal bool ShowWorldControlsHelp
+    {
+        get => _world?.ShowControlsHelp ?? true;
+        set => _world?.ShowControlsHelp = value;
+    }
+
+    /// <summary>The world viewer's controls help for its current camera, or empty without a world viewer.</summary>
+    internal string WorldControlsHelpText => _world?.ControlsHelpText ?? string.Empty;
+
+    /// <summary>Raised after <see cref="WorldControlsHelpText" /> changed.</summary>
+    internal event EventHandler? WorldControlsHelpChanged;
 
     /// <summary>Whether the current published preview uses the shared world renderer.</summary>
     internal bool IsWorldPreview => _current is { Published: true, NativeShown: true, IsNativeWorld: true } request && IsCurrent(request);
@@ -334,6 +358,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             if (_world is not null)
             {
                 _world.PresentationFailed -= OnWorldPresentationFailed;
+                _world.ControlsHelpChanged -= OnWorldControlsHelpChanged;
             }
             if (_thaw is not null)
             {
@@ -875,7 +900,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                                 _nativeHost.View.SetCollisionOverlayVisible(true);
                             }
                             request.NativeShown = true;
-                            if (result.NotDrawn is { Count: > 0 } notDrawn)
+                            if (ListsPartsNotDrawn && result.NotDrawn is { Count: > 0 } notDrawn)
                             {
                                 // The picture is drawn without these parts; the message names them beside it.
                                 _nativeHost.SetMessage(new ScenePreviewMessage(
@@ -1187,6 +1212,11 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Routes deferred world failures through the existing latest-only compatibility fallback.</summary>
+    private void OnWorldControlsHelpChanged(object? sender, EventArgs args)
+    {
+        WorldControlsHelpChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     private void OnWorldPresentationFailed(object identity, Exception error)
     {
         if (_current is not { } request || !IsCurrent(request) || request.FallbackTask is not null ||

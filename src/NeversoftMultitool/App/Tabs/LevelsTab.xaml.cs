@@ -84,6 +84,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private readonly Border _sceneCamera = new() { Visibility = Visibility.Collapsed };
     private FrameworkElement? _webCamera;
     private long? _webCameraToken;
+    private MapStage? _stage;
+    private Slfx77.Multitool.Core.Localization.DisplayLanguage? _hintLanguage;
     private readonly Button _sceneBack = new() { IsEnabled = false, Visibility = Visibility.Collapsed };
     private readonly Button _sceneForward = new() { IsEnabled = false, Visibility = Visibility.Collapsed };
     private readonly StackPanel _sourceFiles = new();
@@ -166,7 +168,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                 levels.OpenFirstLevelWhenShown();
             });
         _browser = new MeshBrowserPresentation(LevelsGallery, _listHeader, LevelsCacheActions,
-            FilesTableHost, "Levels", ReportBrowserFailure);
+            FilesTableHost, "Levels", ReportBrowserFailure)
+        {
+            TitlesByLevelName = true
+        };
         _browser.PreviewRequested += Browser_PreviewRequested;
         _browser.ChecksChanged += Browser_ChecksChanged;
         // The gallery's list: the search and the view tabs over the shared table, its pictures inset like its rows.
@@ -285,6 +290,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         _preview = new MeshConverterTabPreview(ModelViewer, NativeMapMeshHost, NativeLevelHost, NativeLevelSettings,
             graphics, window, () => _previewSnapshot, OriginalHardwareOptions, RevealPreviewSource, NativePsxAnimationHost);
         _preview.ConfigureStatus(Status);
+        // No text about parts a drawn level leaves out (owner rule, December 15).
+        _preview.ListsPartsNotDrawn = false;
+        // Each view's controls help shows under the stage, not on the picture (design, December 21).
+        _preview.ShowWorldControlsHelp = false;
+        _preview.WorldControlsHelpChanged += NativeControlsHelp_Changed;
         _preview.PreviewChanged += OnPreviewChanged;
         UpdatePreviewActivity();
     }
@@ -327,7 +337,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     {
         // As in the gallery the link stays on the header; it opens only a level that Assets lists.
         LevelOpenInAssets.IsEnabled = SourceAsset(entry) is not null;
-        _levelTitle?.Text = entry is null ? string.Empty : _browser.NameOf(entry) ?? entry.FileName;
+        _levelTitle?.Text = entry is null ? string.Empty : _browser.LevelLabelOf(entry) ?? entry.FileName;
         UpdateLevelStatus(entry);
     }
 
@@ -473,7 +483,37 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         _sceneBack.Visibility = native;
         _sceneForward.Visibility = native;
         _webCamera?.Visibility = web ? Visibility.Visible : Visibility.Collapsed;
+        // How to move the camera of the view on the stage, said under the stage for every view.
+        var world = threeD && NativeLevelHost.Visibility == Visibility.Visible;
+        _stage?.Hint = web && _hintLanguage is { } language
+            ? language.GetString(ModelViewer.ControlMode switch
+            {
+                "orbit" => "Levels.Hint.Orbit",
+                "walk" => "Levels.Hint.Walk",
+                _ => "Levels.Hint.Fly"
+            })
+            : mesh ? NativeMapMeshHost.ControlsHelpText
+            : world ? _preview?.WorldControlsHelpText ?? string.Empty
+            : string.Empty;
         UpdateStageCommands();
+    }
+
+    private void ModelViewer_ControlModeChanged(object? sender, EventArgs args) => UpdateCameraCommands();
+
+    private void NativeControlsHelp_Changed(object? sender, EventArgs args)
+    {
+        if (!_disposed)
+        {
+            UpdateCameraCommands();
+        }
+    }
+
+    private void HintLanguage_Changed(object? sender, EventArgs args)
+    {
+        if (!_disposed)
+        {
+            UpdateCameraCommands();
+        }
     }
 
     /// <summary>Takes room for the stage's command row only while one of its commands shows.</summary>
@@ -622,9 +662,13 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             {
                 ModelViewer.UnregisterPropertyChangedCallback(VisibilityProperty, webCameraToken);
             }
+            ModelViewer.ControlModeChanged -= ModelViewer_ControlModeChanged;
+            NativeMapMeshHost.ControlsHelpChanged -= NativeControlsHelp_Changed;
+            _hintLanguage?.Changed -= HintLanguage_Changed;
             if (_preview is not null)
             {
                 _preview.PreviewChanged -= OnPreviewChanged;
+                _preview.WorldControlsHelpChanged -= NativeControlsHelp_Changed;
             }
             _browserGeneration++;
             _previewGeneration++;
@@ -1292,6 +1336,15 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         _webCamera = ModelViewer.DetachCameraToolbar();
         _webCamera.Visibility = Visibility.Collapsed;
         _webCameraToken = ModelViewer.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => UpdateCameraCommands());
+        ModelViewer.ControlModeChanged += ModelViewer_ControlModeChanged;
+        // The status line under the stage names the format and the triangles; neither view repeats them, and the
+        // stage carries no text about parts a view leaves out (owner rule, December 15).
+        ModelViewer.HideModelInfo();
+        NativeMapMeshHost.ShowStatistics = false;
+        NativeMapMeshHost.ShowControlsHelp = false;
+        NativeMapMeshHost.ControlsHelpChanged += NativeControlsHelp_Changed;
+        _hintLanguage = localization.Language;
+        _hintLanguage.Changed += HintLanguage_Changed;
         // The gallery's Back and Forward: the view keeps no history of camera moves, so they stay unavailable.
         localization.Bind(_sceneBack, ContentControl.ContentProperty, "Levels.Scene.Back");
         localization.Bind(_sceneForward, ContentControl.ContentProperty, "Levels.Scene.Forward");
@@ -1300,7 +1353,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             Take(MapStateSelector), Take(MapCameraButton), Take(MapAnimationPlayButton), Take(MapAnimationTimeButton),
             _sceneCamera, _webCamera, _sceneBack, _sceneForward
         ];
-        return new MapStage(LevelsMapPart, commands, Take(ViewModeSelector));
+        _stage = new MapStage(LevelsMapPart, commands, Take(ViewModeSelector));
+        return _stage;
     }
 
     /// <summary>Settings: Scene, the world viewer's settings, Textures, Original hardware, Surface animations, Source.</summary>

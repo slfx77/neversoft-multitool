@@ -73,6 +73,23 @@ internal sealed class NativeLevelPreview : IAsyncDisposable
     /// <summary>Raised only for a failure after a successful adoption; synchronous refusal belongs to its caller.</summary>
     internal event Action<object, Exception>? PresentationFailed;
 
+    /// <summary>Whether the world viewer shows its controls help on the picture; Levels shows it under its stage.</summary>
+    internal bool ShowControlsHelp
+    {
+        get => _presenter.ShowControlsHelp;
+        set => _presenter.ShowControlsHelp = value;
+    }
+
+    /// <summary>The world viewer's controls help for its current camera, in the current language.</summary>
+    internal string ControlsHelpText => _presenter.ControlsHelpText;
+
+    /// <summary>Raised after <see cref="ControlsHelpText" /> changed.</summary>
+    internal event EventHandler? ControlsHelpChanged
+    {
+        add => _presenter.ControlsHelpChanged += value;
+        remove => _presenter.ControlsHelpChanged -= value;
+    }
+
     /// <summary>The exact native view used for source navigation and wireframe controls.</summary>
     internal NativeSceneView View => _presenter.SceneView;
 

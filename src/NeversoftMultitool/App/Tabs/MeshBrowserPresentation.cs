@@ -178,7 +178,7 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
                 {
                     continue;
                 }
-                var tile = new MeshBrowserTile(entry, _catalog);
+                var tile = new MeshBrowserTile(entry, _catalog, TitlesByLevelName);
                 tile.BindExportCheck(() => entry.IsChecked, value =>
                 {
                     if (IsCurrent && _tiles.ContainsKey(entry))
@@ -350,8 +350,11 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
     /// <returns>Whether the same row belongs to the active visible projection.</returns>
     internal bool MatchesFilter(MeshFileEntry entry) => IsCurrent && _visible.Contains(entry);
 
-    /// <summary>The name the list shows for a row, or null for a row it does not hold.</summary>
-    internal string? NameOf(MeshFileEntry entry) => _tiles.TryGetValue(entry, out var tile) ? tile.DisplayName : null;
+    /// <summary>Whether tiles take the level's own name as their title, as the Levels list shows it; Models keeps its titles.</summary>
+    internal bool TitlesByLevelName { get; init; }
+
+    /// <summary>The level name the Levels list shows for a row, or null for a row it does not hold.</summary>
+    internal string? LevelLabelOf(MeshFileEntry entry) => _tiles.TryGetValue(entry, out var tile) ? tile.LevelLabel : null;
 
     internal bool SelectForPreview(MeshFileEntry entry)
     {

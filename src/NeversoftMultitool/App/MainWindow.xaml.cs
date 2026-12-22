@@ -81,6 +81,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             ReportWorkflowDiagnostic, _windowProgress);
         _shellActions = new ExclusiveWorkflowOperation(static () => { }, static () => { }, ReportShellActionFailure);
         ApplicationFrame.BindLocalization(Localization);
+        // Records pages use Back and Forward in the title bar, as in BMT (owner, December 21).
+        ApplicationFrame.ShowRecordHistory();
         ApplicationFrame.SettingsNavigationItem.Tag = "Settings";
         ExploreNavigationItem.Tag = "Explore";
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext((FrameworkElement)Content, Localization);

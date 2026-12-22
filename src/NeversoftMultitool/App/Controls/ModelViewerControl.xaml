@@ -171,7 +171,8 @@
     </Grid>
 
     <!-- Model info + error -->
-    <StackPanel Grid.Row="3"
+    <StackPanel x:Name="InfoPanel"
+                Grid.Row="3"
                 Padding="12,8"
                 Spacing="2">
       <TextBlock
