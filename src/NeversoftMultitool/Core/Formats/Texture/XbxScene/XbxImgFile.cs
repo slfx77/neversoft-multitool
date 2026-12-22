@@ -66,6 +66,11 @@ public static class XbxImgFile
                 return Ps2TexResult.Fail($"Invalid dimensions {width}x{height}");
             }
 
+            if (DisneyXboxImage.IsImage(data))
+            {
+                return new Ps2TexResult([DisneyXboxImage.Read(data)]);
+            }
+
             byte[]? pixels;
 
             if (clutSize > 0)

@@ -16,7 +16,7 @@ internal abstract class ThugXboxFiles : ThugConsole
         foreach (var part in parts)
         {
             token.ThrowIfCancellationRequested();
-            sidecars.Add(read(NameOf(part + ".cas")) is { } file ? CasPolyRemovalFile.Parse(file, CasPolyRemovalPlatform.Xbox) : null);
+            sidecars.Add(read(NameOf(part + ".cas")) is { } file ? ReadHidden(file) : null);
         }
 
         var worn = sidecars.Aggregate(0u, static (mask, sidecar) => mask | (sidecar?.RemovalMask ?? 0));
@@ -34,6 +34,10 @@ internal abstract class ThugXboxFiles : ThugConsole
 
         return (scenes, hidden);
     }
+
+    /// <summary>Reads the list of the faces that parts hide.</summary>
+    /// <param name="file">The file.</param>
+    private protected virtual CasPolyRemovalDocument ReadHidden(byte[] file) => CasPolyRemovalFile.Parse(file, CasPolyRemovalPlatform.Xbox);
 
     /// <summary>Reads a skin without the faces that the other parts hide.</summary>
     /// <param name="file">The file.</param>

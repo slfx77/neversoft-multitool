@@ -29,7 +29,7 @@ public sealed class XbxTexFileTests(TestPaths paths)
     [Fact]
     public void IsTexFile_WrongVersion_ReturnsFalse()
     {
-        Assert.False(XbxTexFile.IsTexFile([0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]));
+        Assert.False(XbxTexFile.IsTexFile([0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]));
     }
 
     [Theory]

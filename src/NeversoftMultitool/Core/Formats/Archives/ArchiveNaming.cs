@@ -10,7 +10,8 @@ public static class ArchiveNaming
     ///     Normally the file name minus its last extension, but localized PRE variants
     ///     (.prd German, .prf French, .prg German-on-NGC — THUG source gs_file.cpp:52-63)
     ///     keep the full file name: they ship beside a same-stem .pre/.prx and their
-    ///     localized contents must not merge into the same directory.
+    ///     localized contents must not merge into the same directory. In Disney's Extreme
+    ///     Skate Adventure for the GameCube .prg is the ordinary archive.
     /// </summary>
     public static string GetExtractionStem(string archivePath)
     {
@@ -21,6 +22,8 @@ public static class ArchiveNaming
             return $"file{name}";
         }
 
-        return ext is ".prd" or ".prf" or ".prg" ? name : Path.GetFileNameWithoutExtension(name);
+        var isLocalized = ext is ".prd" or ".prf" ||
+                          ext is ".prg" && !(File.Exists(archivePath) && CompressedPreArchive.IsBigEndian(archivePath));
+        return isLocalized ? name : Path.GetFileNameWithoutExtension(name);
     }
 }

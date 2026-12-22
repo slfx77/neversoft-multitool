@@ -118,6 +118,11 @@ internal static class MeshContentProbe
             return ProbeNgcScene(route, data);
         }
 
+        if (DisneyNgcSceneFile.IsScene(data))
+        {
+            return route with { RequiresContentProbe = false, DisplayFormat = "GameCube Scene (Disney's Extreme Skate Adventure)" };
+        }
+
         if (ThawSceneFile.IsThawScene(data))
         {
             return route with { RequiresContentProbe = false, DisplayFormat = "THAW Scene" };

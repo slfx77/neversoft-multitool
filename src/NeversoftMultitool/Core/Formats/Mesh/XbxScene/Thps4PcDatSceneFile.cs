@@ -373,7 +373,7 @@ public static class Thps4PcDatSceneFile
         };
     }
 
-    private static XbxLink[] ReadHierarchy(Thps4PcSceneReader reader, Dictionary<int, uint> sectorsByBone)
+    internal static XbxLink[] ReadHierarchy(Thps4PcSceneReader reader, Dictionary<int, uint> sectorsByBone)
     {
         var countRaw = reader.ReadUInt32("hierarchy object count");
         if (countRaw > int.MaxValue)

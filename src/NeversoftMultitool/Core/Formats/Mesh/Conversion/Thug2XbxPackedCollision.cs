@@ -16,12 +16,13 @@ internal static class Thug2XbxPackedCollision
     {
         try
         {
-            if (!TryRead(source, sceneFileName, out var inputs, out _, out _, token) || inputs is null) return false;
-            var sky = XbxSceneFile.Parse(inputs.Sky.ReadBytes());
+            if (!TryRead(source, sceneFileName, out var inputs, out _, out _, token) ||
+                inputs is not { Sky: { } skyScene, SkyTextures: { } skyTextures }) return false;
+            var sky = XbxSceneFile.Parse(skyScene.ReadBytes());
             token.ThrowIfCancellationRequested();
             return sky.TotalTriangles > 0
                 && MeshCompanionResolver.BuildXbxSceneTextureProvider(inputs.LevelTextures, token) is not null
-                && MeshCompanionResolver.BuildXbxSceneTextureProvider(inputs.SkyTextures, token) is not null;
+                && MeshCompanionResolver.BuildXbxSceneTextureProvider(skyTextures, token) is not null;
         }
         catch (Exception error) when (Thug2XbxLevelComposer.IsOptionalFailure(error)) { return false; }
     }

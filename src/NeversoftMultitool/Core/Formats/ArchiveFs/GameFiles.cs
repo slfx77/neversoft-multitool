@@ -11,7 +11,7 @@ namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 internal abstract class GameFiles : IDisposable
 {
     private const string PackageFolder = "pre";
-    private static readonly string[] PackageExtensions = [".pre", ".prx"];
+    private static readonly string[] PackageExtensions = [".pre", ".prx", ".prg"];
 
     private readonly Dictionary<string, IReadOnlyList<IArchiveFileSystem>> _packages = new(StringComparer.OrdinalIgnoreCase);
 
@@ -19,7 +19,7 @@ internal abstract class GameFiles : IDisposable
     internal abstract string Name { get; }
 
     /// <inheritdoc />
-    public void Dispose()
+    public virtual void Dispose()
     {
         foreach (var package in _packages.Values.SelectMany(static packages => packages))
         {
@@ -49,10 +49,15 @@ internal abstract class GameFiles : IDisposable
             }
 
             // The Xbox games have their packages on the disc.
-            return PackageRoot(packed.Backend.ArchivePath) is { } disc && PackageExtensions.Contains(
-                Path.GetExtension(packed.Backend.ArchivePath), StringComparer.OrdinalIgnoreCase)
-                ? (new GameFolder(disc), $"{PackageFolder}/{Path.GetFileNameWithoutExtension(packed.Backend.ArchivePath)}/{place}")
-                : (new GameArchive(archive), place);
+            if (PackageRoot(packed.Backend.ArchivePath) is { } disc && IsPackage(packed.Backend.ArchivePath))
+            {
+                return PackagedGameFiles.Of(new GameFolder(disc),
+                    $"{PackageFolder}/{Path.GetFileNameWithoutExtension(packed.Backend.ArchivePath)}/{place}", null);
+            }
+
+            var package = packed.Backend.FileSystem.DisplayPath;
+            return PackagedGameFiles.Of(new GameArchive(archive), place,
+                packed.Backend.FileSystem.Parent is not null && IsPackage(package) ? Path.GetFileNameWithoutExtension(package) : null);
         }
 
         var folder = Path.GetDirectoryName(scene.FileSystemPath);
@@ -62,7 +67,7 @@ internal abstract class GameFiles : IDisposable
         }
 
         root = PackageRoot(root) ?? root;
-        return (new GameFolder(root), Normalize(Path.GetRelativePath(root, folder!)));
+        return PackagedGameFiles.Of(new GameFolder(root), Normalize(Path.GetRelativePath(root, folder!)), null);
     }
 
     /// <summary>Whether the game has a file, without regard to upper and lower case.</summary>
@@ -151,6 +156,8 @@ internal abstract class GameFiles : IDisposable
         Path.GetDirectoryName(path) is { } parent && Path.GetFileName(parent).Equals(PackageFolder, StringComparison.OrdinalIgnoreCase)
             ? Path.GetDirectoryName(parent)
             : null;
+
+    private static bool IsPackage(string path) => PackageExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
 
     private static string? FolderOf(string place) => place.LastIndexOf('/') is > 0 and var end ? place[..end] : null;
 }

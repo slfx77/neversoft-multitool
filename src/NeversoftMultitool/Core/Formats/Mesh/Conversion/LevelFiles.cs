@@ -6,6 +6,7 @@ using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Qb;
 using NeversoftMultitool.Core.Formats.Texture;
+using NeversoftMultitool.Core.Formats.Texture.Ngc;
 using NeversoftMultitool.Core.Formats.Texture.XbxScene;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -33,6 +34,8 @@ internal sealed class LevelFiles : IDisposable
         }),
         new(".scn.xbx", ".mdl", ThugConsole.Xbox, static (scene, textures) =>
             AppendScene(XbxSceneFile.Parse(scene), XbxTexFile.Parse(textures))),
+        new(".scn.ngc", ".mdl", ThugConsole.GameCube, static (scene, textures) =>
+            AppendScene(XbxSceneFile.Parse(scene), DisneyNgcTexFile.Parse(textures))),
         new(Thps4PcDatSceneFile.SceneSuffix, ".mdl", ThugConsole.Thps4Windows, static (scene, textures) =>
             AppendScene(Thps4PcDatSceneFile.Parse(scene), Thps4PcDatTextureFile.Parse(textures)))
     ];
@@ -109,9 +112,10 @@ internal sealed class LevelFiles : IDisposable
             ? _kind.Read(scene, textures)
             : null;
 
-    // The Xbox game has the scripts of a level in a package of their own.
+    // The Xbox game of Underground 2 has the scripts of a level in a package of their own.
     private byte[]? ReadLevelScript(string file) =>
-        _scene.TryReadRelativeCompanion(file) ?? _game?.Files.Read($"pre/{Name}_scripts/levels/{Name}/{file}");
+        _scene.TryReadRelativeCompanion(file) ?? _game?.Files.Read($"{_game?.Folder}/{file}") ??
+        _game?.Files.Read($"pre/{Name}_scripts/levels/{Name}/{file}");
 
     private static string FileName(AssetSource scene) => Path.GetFileName(scene.EntryName.Replace('\\', '/'));
 

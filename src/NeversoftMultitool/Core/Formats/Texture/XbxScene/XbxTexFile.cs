@@ -12,7 +12,13 @@ namespace NeversoftMultitool.Core.Formats.Texture.XbxScene;
 /// </summary>
 public static class XbxTexFile
 {
-    /// <summary>Returns true if the data begins with a valid Xbox TEX header (version 1).</summary>
+    // Disney's Extreme Skate Adventure stores what is not compressed in the order that the Xbox draws from.
+    private const uint SwizzledVersion = 2;
+
+    // Two pictures of that game are not compressed but say this instead of zero. They are stored row by row.
+    private const int Linear = 255;
+
+    /// <summary>Returns true if the data begins with a valid Xbox TEX header (version 1 or 2).</summary>
     public static bool IsTexFile(ReadOnlySpan<byte> data)
     {
         if (data.Length < 8)
@@ -21,7 +27,7 @@ public static class XbxTexFile
         }
 
         var version = BitConverter.ToUInt32(data);
-        return version == 1;
+        return version is 1 or SwizzledVersion;
     }
 
     /// <summary>Parse a .tex.xbx file and return all textures as RGBA32 pixel data.</summary>
@@ -50,10 +56,12 @@ public static class XbxTexFile
             }
 
             var version = BitConverter.ToUInt32(data);
-            if (version != 1)
+            if (version is not (1 or SwizzledVersion))
             {
-                return Ps2TexResult.Fail($"Unsupported TEX version {version} (expected 1)");
+                return Ps2TexResult.Fail($"Unsupported TEX version {version} (expected 1 or 2)");
             }
+
+            swizzledRawTexels |= version == SwizzledVersion;
 
             var numTextures = BitConverter.ToUInt32(data[4..]);
             var textures = new List<Ps2Texture>();
@@ -73,6 +81,12 @@ public static class XbxTexFile
                 var texelDepth = (int)BitConverter.ToUInt32(data[(offset + 16)..]);
                 // offset+20 = palDepth (unused, palette format always BGRA32)
                 var dxtVersion = (int)BitConverter.ToUInt32(data[(offset + 24)..]);
+                var isSwizzled = swizzledRawTexels;
+                if (version == SwizzledVersion && dxtVersion == Linear)
+                {
+                    (dxtVersion, isSwizzled) = (0, false);
+                }
+
                 var rawPalSize = BitConverter.ToUInt32(data[(offset + 28)..]);
                 offset += 32;
 
@@ -133,7 +147,7 @@ public static class XbxTexFile
                         }
 
                         pixels = DecodeMip(data.Slice(offset, dataSize), width, height,
-                            texelDepth, dxtVersion, palette, swizzledRawTexels);
+                            texelDepth, dxtVersion, palette, isSwizzled);
                     }
 
                     offset += dataSize;

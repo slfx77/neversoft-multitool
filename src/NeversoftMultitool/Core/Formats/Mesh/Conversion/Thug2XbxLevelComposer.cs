@@ -8,8 +8,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 internal static class Thug2XbxLevelComposer
 {
     /// <summary>Borrowed inputs remain under the request's source lease until all decoded document data is owned.</summary>
-    internal sealed record Sources(AssetSource Level, AssetSource Sky, AssetSource LevelTextures,
-        AssetSource SkyTextures, Thug2XbxLevelCompositionMetadata Metadata);
+    internal sealed record Sources(AssetSource Level, AssetSource? Sky, AssetSource LevelTextures,
+        AssetSource? SkyTextures, Thug2XbxLevelCompositionMetadata Metadata);
 
     /// <summary>Resolves only the exact original manifest owner; no source is reopened through an extracted mirror.</summary>
     /// <param name="source">The caller-retained main scene.</param>
@@ -42,7 +42,26 @@ internal static class Thug2XbxLevelComposer
             inputs = FromPacked(owned);
             return true;
         }
-        return false;
+
+        inputs = OfDisney(source);
+        return inputs is not null;
+    }
+
+    private static Sources? OfDisney(AssetSource source)
+    {
+        var isGameCube = source.EntryName.EndsWith(".ngc", StringComparison.OrdinalIgnoreCase);
+        var (scene, texture) = isGameCube ? (".scn.ngc", ".tex.ngc") : (".scn.xbx", ".tex.xbx");
+        if (DisneyLevelLayers.TryFind(source, scene, texture) is not { } layers ||
+            source.TryReadCompanion(layers.LevelName + texture) is not { } textures)
+        {
+            return null;
+        }
+
+        var name = layers.LevelName + texture;
+        return new Sources(source, layers.Sky, new BufferedAssetSource(name, name, textures), layers.SkyTextures,
+            new Thug2XbxLevelCompositionMetadata(isGameCube ? "gamecube_disney" : "xbox_disney",
+                isGameCube ? "disney_gamecube_final" : "disney_xbox_final", layers.StructureName,
+                Path.GetFileName(source.EntryName), layers.Sky?.EntryName, false));
     }
 
     /// <summary>Projects the exact borrowed packed sources into the shared composition contract.</summary>
@@ -65,20 +84,23 @@ internal static class Thug2XbxLevelComposer
         {
             var token = request.CancellationToken;
             if (!TryResolve(request.Source, out var inputs, token) || inputs is null) return false;
-            var skyScene = XbxSceneFile.Parse(inputs.Sky.ReadBytes());
+            var skyScene = inputs.Sky is null ? null : XbxSceneFile.Parse(inputs.Sky.ReadBytes());
             token.ThrowIfCancellationRequested();
-            var skyTextures = MeshCompanionResolver.BuildXbxSceneTextureProvider(inputs.SkyTextures, token);
+            var skyTextures = inputs.SkyTextures is null ? null : MeshCompanionResolver.BuildXbxSceneTextureProvider(inputs.SkyTextures, token);
             var levelTextures = MeshCompanionResolver.BuildXbxSceneTextureProvider(inputs.LevelTextures, token);
-            if (levelTextures is null || skyTextures is null) return false;
+            if (levelTextures is null || skyScene is not null && skyTextures is null) return false;
 
             var composed = ModelDocument.CreateNative(request.OutputStem, ModelSourceKind.XbxScene,
                 new XbxSceneNativeSource(levelScene, levelTextures));
             // Separate names preserve both banks even when their authored material or texture checksums coincide.
-            var skyMaterialStart = MeshModelParser.AppendXbxMaterials(composed, skyScene, "sky__");
-            XbxGeometryWriter.PopulateXbxScene(composed, skyScene, skyTextures, request.WorldzoneScale,
-                materialStartIndex: skyMaterialStart, namePrefix: "sky__",
-                primitiveMetadata: new PsxSkyRenderMetadata(LayerIndex: 0), textureNamePrefix: "sky__");
-            if (composed.TriangleCount <= 0) return false;
+            if (skyScene is not null)
+            {
+                var skyMaterialStart = MeshModelParser.AppendXbxMaterials(composed, skyScene, "sky__");
+                XbxGeometryWriter.PopulateXbxScene(composed, skyScene, skyTextures, request.WorldzoneScale,
+                    materialStartIndex: skyMaterialStart, namePrefix: "sky__",
+                    primitiveMetadata: new PsxSkyRenderMetadata(LayerIndex: 0), textureNamePrefix: "sky__");
+                if (composed.TriangleCount <= 0) return false;
+            }
 
             token.ThrowIfCancellationRequested();
             var skyTriangles = composed.TriangleCount;

@@ -33,6 +33,12 @@ public static class NgcTexFile
     internal static Ps2TexResult Parse(ReadOnlySpan<byte> data, Dictionary<uint, NgcSeparateRgba8Image>? separateRgbaImages,
         IReadOnlySet<uint>? selectedOrdinals = null)
     {
+        // The files of Disney's Extreme Skate Adventure begin with a whole word, whose first byte is zero.
+        if (DisneyNgcTexFile.IsPicture(data) || DisneyNgcTexFile.IsDictionary(data))
+        {
+            return DisneyNgcTexFile.Parse(data);
+        }
+
         // Bare .img.ngc files are a single 32-byte record with no dictionary header.
         if (IsBareRecord(data))
         {

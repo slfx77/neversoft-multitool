@@ -62,7 +62,7 @@ internal static class SkaFile
             return true;
         }
 
-        if (SkaThawParser.IsThawSka(data, out _))
+        if (SkaThawParser.IsThawSka(data, out _) || SkaDisneyNgc.IsAnimation(data))
         {
             return true;
         }
@@ -106,6 +106,12 @@ internal static class SkaFile
             }
 
             return new SkaProbeResult(thawDuration, data[0x0D]);
+        }
+
+        if (SkaDisneyNgc.IsAnimation(data))
+        {
+            var time = BinaryPrimitives.ReadSingleBigEndian(data[8..]);
+            return IsValidProbeDuration(time) ? new SkaProbeResult(time, data[15]) : null;
         }
 
         var flags = BitConverter.ToUInt32(data[4..]);
@@ -162,7 +168,7 @@ internal static class SkaFile
             return (flags & FlagUseCompressTable) != 0;
         }
 
-        return data.Length >= 8 &&
+        return SkaDisneyNgc.IsAnimation(data) || data.Length >= 8 &&
                (BinaryPrimitives.ReadUInt32LittleEndian(data[4..]) & FlagUseCompressTable) != 0;
     }
 
@@ -212,6 +218,11 @@ internal static class SkaFile
         if (SkaThawParser.IsThawSka(data, out var thawBigEndian))
         {
             return SkaThawParser.ParseThaw(data, thawBigEndian, compressTable);
+        }
+
+        if (SkaDisneyNgc.IsAnimation(data))
+        {
+            data = SkaDisneyNgc.ToXbox(data);
         }
 
         // File header (12 bytes)

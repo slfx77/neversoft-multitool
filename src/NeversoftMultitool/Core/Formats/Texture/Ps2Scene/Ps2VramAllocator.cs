@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using NeversoftMultitool.Core.Formats.Texture.Ps2;
 
 namespace NeversoftMultitool.Core.Formats.Texture.Ps2Scene;
 
@@ -92,7 +93,7 @@ public static class Ps2VramAllocator
             }
 
             var groupChecksum = ReadU32(data, ref offset);
-            ReadU32(data, ref offset); // groupFlags (all supported versions)
+            var groupFlags = ReadU32(data, ref offset); // all supported versions
 
             if (version >= 4)
             {
@@ -231,10 +232,10 @@ public static class Ps2VramAllocator
                 // Calculate next TBP (texture.cpp line 605)
                 nextTbp = (((tbp[mxl] << 8) + numVramBytes[mxl] + 0x1FFF) & 0xFFFFE000) >> 8;
 
-                // Bail if VRAM overpacked (texture.cpp lines 607-608)
+                // A texture that does not fit is left out, and the next one is tried (texture.cpp lines 607-618)
                 if (nextTbp > cbp)
                 {
-                    break;
+                    continue;
                 }
 
                 lastCbp = cbp;
@@ -258,6 +259,12 @@ public static class Ps2VramAllocator
                 }
 
                 mapping[(groupChecksum, tbp[0], cbp)] = checksum;
+                if (bpp >= 16)
+                {
+                    // Surfaces with a texture that has no palette may name 0 for it.
+                    mapping[(groupChecksum, tbp[0], 0)] = checksum;
+                }
+
                 if (indexedLayouts != null && offset <= data.Length
                     && psm is (PSMT4 or PSMT8) && cpsm is (PSMCT32 or PSMCT16))
                 {
@@ -276,6 +283,8 @@ public static class Ps2VramAllocator
                     }
                 }
             }
+
+            offset += Ps2TexFile.GetGroupTailSize(groupFlags);
         }
 
         return mapping;

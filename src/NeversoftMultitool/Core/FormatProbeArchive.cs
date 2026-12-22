@@ -104,7 +104,7 @@ internal static class FormatProbeArchive
         var version = BinaryProbeReader.ReadUInt32(header, 4);
         return version switch
         {
-            0xABCD0002 or 0xABCD0003 => new FormatProbe.FormatProbeResult(
+            0xABCD0002 or 0xABCD0003 or 0x0200CDAB => new FormatProbe.FormatProbeResult(
                 FormatProbe.FormatSupport.Supported,
                 "Compressed PRE"),
             _ => new FormatProbe.FormatProbeResult(
@@ -146,7 +146,7 @@ internal static class FormatProbeArchive
         var version = BinaryProbeReader.ReadUInt32(header, 4);
         return version switch
         {
-            0xABCD0002 or 0xABCD0003 => new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported,
+            0xABCD0002 or 0xABCD0003 or 0x0200CDAB => new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported,
                 "Compressed PRE"),
             _ => new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "PRE Archive")
         };

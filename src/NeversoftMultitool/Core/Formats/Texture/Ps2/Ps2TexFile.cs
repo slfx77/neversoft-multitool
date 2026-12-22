@@ -17,6 +17,14 @@ public static class Ps2TexFile
     // Pixel indices are stored in PS2 GS VRAM tiled layout rather than linear scan-line order.
     private const int MxlFlagGsSwizzled = 0x40000000;
 
+    // Two levels of Disney's Extreme Skate Adventure have such groups, each with a single picture without a palette.
+    private const uint GroupHasTail = 8;
+    private const int GroupTailSize = 64;
+
+    /// <summary>How many bytes follow the textures of a group.</summary>
+    /// <param name="groupFlags">The flags of the group.</param>
+    internal static int GetGroupTailSize(uint groupFlags) => (groupFlags & GroupHasTail) != 0 ? GroupTailSize : 0;
+
     /// <summary>
     ///     Parses a PS2 TEX or IMG file and returns all extracted textures.
     /// </summary>
@@ -346,10 +354,7 @@ public static class Ps2TexFile
             }
 
             ReadU32(data, ref offset); // groupChecksum
-            if (version >= 2)
-            {
-                ReadU32(data, ref offset); // groupFlags
-            }
+            var groupFlags = version >= 2 ? ReadU32(data, ref offset) : 0;
 
             if (version >= 4)
             {
@@ -414,6 +419,8 @@ public static class Ps2TexFile
                 var pixels = ReadTextureData(data, ref offset, width, height, psm, cpsm, mxl, gsSwizzled, fixAllZeroAlpha);
                 textures.Add(new Ps2Texture(checksum, width, height, psm, cpsm, pixels));
             }
+
+            offset += GetGroupTailSize(groupFlags);
         }
 
         return new Ps2TexResult(textures);

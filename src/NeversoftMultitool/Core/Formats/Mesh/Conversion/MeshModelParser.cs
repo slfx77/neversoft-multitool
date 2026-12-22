@@ -1793,6 +1793,15 @@ public sealed class MeshModelParser : IModelParser
             return composed;
         }
 
+        if (DisneyLevelLayers.TryFind(request.Source, ".geom.ps2", ".tex.ps2") is { } disney
+            && TryComposeThps4Ps2Level(request, scene, textureProvider, tex0Resolver,
+                new Thps4Ps2LevelSources(new Thps4Ps2LevelManifest.Entry(disney.StructureName, disney.LevelName, disney.SkyName, null),
+                    request.Source, disney.Sky, null, null),
+                new Thps4Ps2LevelSources.Textures(null, disney.SkyTextures?.ReadBytes(), null), out var disneyDocument))
+        {
+            return disneyDocument;
+        }
+
         return BuildPs2GeomDocument(
             request.OutputStem,
             scene,
@@ -2746,7 +2755,7 @@ public sealed class MeshModelParser : IModelParser
             _ when pspMesh != null => pspMesh.Scene,
             _ when nextGenRoute != null => nextGenRoute.Scene,
             _ when isNgc => NgcSceneFile.ParseForExport(data, out isWiiNgc, out ngcBindings),
-            _ when ThawSceneFile.IsThawScene(data) => ThawSceneFile.Parse(data),
+            _ when !DisneyNgcSceneFile.IsScene(data) && ThawSceneFile.IsThawScene(data) => ThawSceneFile.Parse(data),
             _ => XbxSceneFile.Parse(data)
         };
         var thps4PcAnimation = isThps4PcDat ? Thps4PcSkinAnimation.Select(request, scene) : null;

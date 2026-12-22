@@ -51,6 +51,7 @@ internal static class Thug2XbxParkSceneAdapter
     private static bool KnownComposition(Thug2XbxLevelCompositionMetadata value) =>
         (value.SourceLayout, value.BuildLabel) is
             ("xbox_prx", "thug2_xbox_final_packed_prx") or ("xbox_pre", "thug2_xbox_final_extracted_pre")
-            or ("windows_pre", "thug2_windows_final_extracted_pre") or ("windows_direct", "thug2_windows_final_direct");
+            or ("windows_pre", "thug2_windows_final_extracted_pre") or ("windows_direct", "thug2_windows_final_direct")
+            or ("xbox_disney", "disney_xbox_final") or ("gamecube_disney", "disney_gamecube_final");
 
 }

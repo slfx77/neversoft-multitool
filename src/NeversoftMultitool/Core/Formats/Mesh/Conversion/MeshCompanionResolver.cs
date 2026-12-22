@@ -9,6 +9,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Texture;
 using NeversoftMultitool.Core.Formats.Texture.NextGen;
+using NeversoftMultitool.Core.Formats.Texture.Ngc;
 using NeversoftMultitool.Core.Formats.Texture.Ps2;
 using NeversoftMultitool.Core.Formats.Texture.Ps2Scene.SceneTex;
 using NeversoftMultitool.Core.Formats.Texture.Ps2Scene.ZoneTex;
@@ -1022,7 +1023,8 @@ internal static class MeshCompanionResolver
         string? explicitTexturePath = null)
     {
         var isThps4PcDat = Thps4PcDatSceneFile.IsCandidateFileName(source.EntryName);
-        string[] extensions = isThps4PcDat ? [Thps4PcDatName.EndingFor(stem, "tex")] : XbxTexExtensions;
+        var extensions = isThps4PcDat ? [Thps4PcDatName.EndingFor(stem, "tex")] :
+            source.EntryName.EndsWith(".ngc", StringComparison.OrdinalIgnoreCase) ? NgcTexExtensions : XbxTexExtensions;
         var texBytes = ReadTextureCompanion(source, stem, extensions, XbxTexSubdirs, explicitTexturePath);
         if (texBytes == null)
         {
@@ -1057,7 +1059,7 @@ internal static class MeshCompanionResolver
             : XbxTexFile.Parse(texBytes);
         if (!isThps4PcDat && !texResult.Success)
         {
-            texResult = ThawTexFile.Parse(texBytes);
+            texResult = DisneyNgcTexFile.IsDictionary(texBytes) ? DisneyNgcTexFile.Parse(texBytes) : ThawTexFile.Parse(texBytes);
         }
 
         if (!texResult.Success)

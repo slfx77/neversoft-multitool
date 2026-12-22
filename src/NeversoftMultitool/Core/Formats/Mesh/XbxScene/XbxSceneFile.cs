@@ -30,6 +30,11 @@ public static class XbxSceneFile
             return false;
         }
 
+        if (DisneyNgcSceneFile.IsScene(data))
+        {
+            return true;
+        }
+
         var v0 = BitConverter.ToUInt32(data, 0);
         var v1 = BitConverter.ToUInt32(data, 4);
         var v2 = BitConverter.ToUInt32(data, 8);
@@ -43,6 +48,11 @@ public static class XbxSceneFile
 
     public static XbxScene Parse(byte[] data)
     {
+        if (DisneyNgcSceneFile.IsScene(data))
+        {
+            return DisneyNgcSceneFile.Parse(data);
+        }
+
         if (Thps4PcDatSceneFile.IsDisneyXbox(data))
         {
             return Thps4PcDatSceneFile.Parse(data);

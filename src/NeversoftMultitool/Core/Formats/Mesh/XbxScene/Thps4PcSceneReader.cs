@@ -4,7 +4,11 @@ using System.Numerics;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
-internal sealed class Thps4PcSceneReader(byte[] data)
+/// <summary>Reads the fields of a scene one after another.</summary>
+/// <param name="data">The file.</param>
+/// <param name="isBigEndian">Whether its numbers have the byte order of the GameCube.</param>
+/// <param name="format">What error messages call the file.</param>
+internal sealed class Thps4PcSceneReader(byte[] data, bool isBigEndian = false, string format = "THPS4 PC scene")
 {
     private int Offset { get; set; }
     public long Remaining => data.LongLength - Offset;
@@ -25,7 +29,7 @@ internal sealed class Thps4PcSceneReader(byte[] data)
         var value = ReadByte(field);
         if (value > 1)
         {
-            throw new InvalidDataException($"THPS4 PC scene {field} is {value}, expected 0 or 1");
+            throw new InvalidDataException($"{format} {field} is {value}, expected 0 or 1");
         }
 
         return value != 0;
@@ -39,7 +43,9 @@ internal sealed class Thps4PcSceneReader(byte[] data)
     public ushort ReadUInt16(string field)
     {
         Require(2, field);
-        var value = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(Offset, 2));
+        var value = isBigEndian
+            ? BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(Offset, 2))
+            : BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(Offset, 2));
         Offset += 2;
         return value;
     }
@@ -52,7 +58,9 @@ internal sealed class Thps4PcSceneReader(byte[] data)
     public uint ReadUInt32(string field)
     {
         Require(4, field);
-        var value = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(Offset, 4));
+        var value = isBigEndian
+            ? BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(Offset, 4))
+            : BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(Offset, 4));
         Offset += 4;
         return value;
     }
@@ -62,7 +70,7 @@ internal sealed class Thps4PcSceneReader(byte[] data)
         var value = ReadSingle(field);
         if (!float.IsFinite(value))
         {
-            throw new InvalidDataException($"THPS4 PC scene {field} is not finite");
+            throw new InvalidDataException($"{format} {field} is not finite");
         }
 
         return value;
@@ -120,7 +128,7 @@ internal sealed class Thps4PcSceneReader(byte[] data)
         var raw = ReadUInt32(field);
         if (raw == 0)
         {
-            throw new InvalidDataException($"THPS4 PC scene {field} must be nonzero");
+            throw new InvalidDataException($"{format} {field} must be nonzero");
         }
 
         return ValidateCount(raw, field, minimumRecordBytes, reserveBytes);
@@ -137,7 +145,7 @@ internal sealed class Thps4PcSceneReader(byte[] data)
         if (Remaining != 0)
         {
             throw new InvalidDataException(
-                $"THPS4 PC scene has {Remaining} trailing bytes after {field}");
+                $"{format} has {Remaining} trailing bytes after {field}");
         }
     }
 
@@ -149,7 +157,7 @@ internal sealed class Thps4PcSceneReader(byte[] data)
     {
         if (raw > int.MaxValue)
         {
-            throw new InvalidDataException($"THPS4 PC scene {field} {raw} is too large");
+            throw new InvalidDataException($"{format} {field} {raw} is too large");
         }
 
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(minimumRecordBytes);
@@ -158,7 +166,7 @@ internal sealed class Thps4PcSceneReader(byte[] data)
         if (available < 0 || raw * minimumRecordBytes > available)
         {
             throw new InvalidDataException(
-                $"THPS4 PC scene {field} {raw} exceeds the remaining payload");
+                $"{format} {field} {raw} exceeds the remaining payload");
         }
 
         return (int)raw;
@@ -169,7 +177,7 @@ internal sealed class Thps4PcSceneReader(byte[] data)
         if (count < 0 || count > Remaining)
         {
             throw new InvalidDataException(
-                $"THPS4 PC scene {field} overruns the payload at 0x{Offset:X} " +
+                $"{format} {field} overruns the payload at 0x{Offset:X} " +
                 $"({count} bytes requested, {Remaining} remain)");
         }
     }

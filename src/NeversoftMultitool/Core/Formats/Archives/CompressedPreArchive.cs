@@ -19,6 +19,8 @@ namespace NeversoftMultitool.Core.Formats.Archives;
 ///     + name(nameSize bytes) + data(pad4(actualSize))
 ///     V3/V4 per entry: dataSize(i32) + compressedDataSize(i32) + nameSize(i16) + reserved(i16)
 ///     + checksum(u32) + name(nameSize bytes) + data(pad4(actualSize))
+///     The GameCube version of Disney's Extreme Skate Adventure has V2 archives
+///     whose numbers have the byte order of that console, named .prg.
 ///     The V3/V4 checksum is QbKey of the lowercased name with '/' canonicalized
 ///     to '\' (measured exact over all 15,624 Remix PSP entries).
 /// </summary>
@@ -52,8 +54,16 @@ public static class CompressedPreArchive
 
         using var reader = new BinaryReader(stream, Encoding.ASCII, true);
         reader.ReadInt32(); // totalFileSize
-        var version = reader.ReadUInt32();
-        return version is VersionV2 or VersionV3 or VersionV4;
+        return IsVersion(reader.ReadUInt32());
+    }
+
+    /// <summary>Whether the numbers of an archive have the byte order of the GameCube.</summary>
+    /// <param name="filePath">The archive.</param>
+    internal static bool IsBigEndian(string filePath)
+    {
+        using var stream = File.OpenRead(filePath);
+        Span<byte> header = stackalloc byte[HeaderSize];
+        return stream.ReadAtLeast(header, HeaderSize, false) == HeaderSize && BinaryPrimitives.ReadUInt32BigEndian(header[4..]) == VersionV2;
     }
 
     /// <summary>
@@ -66,9 +76,11 @@ public static class CompressedPreArchive
             return false;
         }
 
-        var version = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
-        return version is VersionV2 or VersionV3 or VersionV4;
+        return IsVersion(BinaryPrimitives.ReadUInt32LittleEndian(data[4..]));
     }
+
+    private static bool IsVersion(uint word) =>
+        word is VersionV2 or VersionV3 or VersionV4 || BinaryPrimitives.ReverseEndianness(word) == VersionV2;
 
     /// <summary>Lists the supported PRE grammar using a separately owned physical input.</summary>
     /// <param name="prePath">The original archive path.</param>
@@ -97,11 +109,14 @@ public static class CompressedPreArchive
     {
         ArgumentNullException.ThrowIfNull(stream);
         stream.Position = 0;
-        using var reader = new BinaryReader(stream, Encoding.ASCII, true);
+        using var words = new BinaryReader(stream, Encoding.ASCII, true);
 
         EnsureAvailable(stream, HeaderSize, "header");
-        _ = reader.ReadInt32(); // totalFileSize (not needed for parsing)
-        var version = reader.ReadUInt32();
+        _ = words.ReadInt32(); // totalFileSize (not needed for parsing)
+        var version = words.ReadUInt32();
+        var isBigEndian = BinaryPrimitives.ReverseEndianness(version) == VersionV2;
+        version = isBigEndian ? VersionV2 : version;
+        using var reader = new EndianBinaryReader(words, isBigEndian);
         if (version is not VersionV2 and not VersionV3 and not VersionV4)
         {
             throw new InvalidDataException(
