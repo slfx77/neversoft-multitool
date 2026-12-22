@@ -42,7 +42,38 @@ public static class Ps2SceneFile
                && vertVer == 1;
     }
 
-    public static Ps2Scene Parse(byte[] data)
+    /// <summary>Reads a scene.</summary>
+    /// <param name="data">The file.</param>
+    /// <returns>The scene.</returns>
+    /// <exception cref="InvalidDataException">The file is not such a scene, or is damaged.</exception>
+    public static Ps2Scene Parse(byte[] data) => TryReadEarlySkin(data) ?? Read(data, hasFloatSkinCoordinates: false).Scene;
+
+    // The skins of the Underground demo on that game's disc (MTX) have texture coordinates of two floats, where the finished game
+    // has two short numbers. Their versions and flags are the same. Only the end tells: the meshes stop right before the count of
+    // the parts, which is zero and the last word of the file.
+    private static Ps2Scene? TryReadEarlySkin(byte[] data)
+    {
+        if (data.Length < 16 || BitConverter.ToInt32(data, 0) != 5 || BitConverter.ToInt32(data, 4) != 6 ||
+            BitConverter.ToInt32(data, data.Length - sizeof(int)) != 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            var (scene, end) = Read(data, hasFloatSkinCoordinates: true);
+            return end == data.Length - sizeof(int) &&
+                scene.MeshGroups.Any(static group => group.Meshes.Any(static mesh => (mesh.MeshFlags & Ps2MeshFlags.Skinned) != 0))
+                    ? scene
+                    : null;
+        }
+        catch (Exception failure) when (failure is InvalidDataException or IOException)
+        {
+            return null;
+        }
+    }
+
+    private static (Ps2Scene Scene, long End) Read(byte[] data, bool hasFloatSkinCoordinates)
     {
         using var ms = new MemoryStream(data);
         using var r = new BinaryReader(ms);
@@ -80,18 +111,19 @@ public static class Ps2SceneFile
         var meshGroups = new List<Ps2MeshGroup>(numGroups);
         for (var i = 0; i < numGroups; i++)
         {
-            meshGroups.Add(ReadMeshGroup(r, meshVersion));
+            meshGroups.Add(ReadMeshGroup(r, meshVersion, hasFloatSkinCoordinates));
         }
 
-        PlaceParts(data.AsSpan((int)ms.Position), meshGroups);
-        return new Ps2Scene
+        var end = ms.Position;
+        PlaceParts(data.AsSpan((int)end), meshGroups);
+        return (new Ps2Scene
         {
             MaterialVersion = matVersion,
             MeshVersion = meshVersion,
             VertexVersion = vertVersion,
             Materials = materials,
             MeshGroups = meshGroups
-        };
+        }, end);
     }
 
     // The table of the parts follows the meshes. The game itself takes a car from the .geom file, where the table is the same.
@@ -274,7 +306,7 @@ public static class Ps2SceneFile
     //  Mesh Groups — per scene.cpp LoadMeshGroup
     // ================================================================
 
-    private static Ps2MeshGroup ReadMeshGroup(BinaryReader r, int meshVer)
+    private static Ps2MeshGroup ReadMeshGroup(BinaryReader r, int meshVer, bool hasFloatSkinCoordinates)
     {
         var groupChecksum = r.ReadUInt32();
         var numMeshes = ReadCount(r, "mesh");
@@ -282,7 +314,7 @@ public static class Ps2SceneFile
         var meshes = new List<Ps2Mesh>(numMeshes);
         for (var m = 0; m < numMeshes; m++)
         {
-            meshes.Add(ReadMesh(r, meshVer));
+            meshes.Add(ReadMesh(r, meshVer, hasFloatSkinCoordinates));
         }
 
         return new Ps2MeshGroup
@@ -296,7 +328,7 @@ public static class Ps2SceneFile
     //  Meshes — per mesh.cpp LoadVertices
     // ================================================================
 
-    private static Ps2Mesh ReadMesh(BinaryReader r, int meshVer)
+    private static Ps2Mesh ReadMesh(BinaryReader r, int meshVer, bool hasFloatSkinCoordinates)
     {
         var meshChecksum = r.ReadUInt32();
 
@@ -349,7 +381,7 @@ public static class Ps2SceneFile
         }
 
         var vertices = numVertices > 0
-            ? ReadVertices(r, numVertices, meshFlags, meshVer)
+            ? ReadVertices(r, numVertices, meshFlags, meshVer, hasFloatSkinCoordinates)
             : [];
 
         return new Ps2Mesh
@@ -375,7 +407,7 @@ public static class Ps2SceneFile
     // ================================================================
 
     private static Ps2Vertex[] ReadVertices(
-        BinaryReader r, int count, Ps2MeshFlags flags, int meshVer)
+        BinaryReader r, int count, Ps2MeshFlags flags, int meshVer, bool hasFloatSkinCoordinates)
     {
         var hasTexture = (flags & Ps2MeshFlags.Texture) != 0;
         var hasColours = (flags & Ps2MeshFlags.Colours) != 0;
@@ -389,7 +421,7 @@ public static class Ps2SceneFile
         for (var i = 0; i < count; i++)
         {
             vertices[i] = usePacked
-                ? ReadVertexPacked(r, hasTexture, hasColours, hasNormals)
+                ? ReadVertexPacked(r, hasTexture, hasColours, hasNormals, hasFloatSkinCoordinates)
                 : ReadVertexFloat(r, hasTexture, hasColours, hasNormals, isSkinned, meshVer);
         }
 
@@ -477,11 +509,16 @@ public static class Ps2SceneFile
     ///     Used for: THUG/THUG2 skinned vertices only.
     /// </summary>
     private static Ps2Vertex ReadVertexPacked(
-        BinaryReader r, bool hasTexture, bool hasColours, bool hasNormals)
+        BinaryReader r, bool hasTexture, bool hasColours, bool hasNormals, bool hasFloatCoordinates)
     {
-        // ST (texture coordinates) — 2×sint16, scaled by 1/4096
+        // ST (texture coordinates) — 2×sint16, scaled by 1/4096, or two floats in the demo's skins
         float u = 0, v = 0;
-        if (hasTexture)
+        if (hasTexture && hasFloatCoordinates)
+        {
+            u = r.ReadSingle();
+            v = r.ReadSingle();
+        }
+        else if (hasTexture)
         {
             u = r.ReadInt16() * SkinUvScale;
             v = r.ReadInt16() * SkinUvScale;

@@ -3,7 +3,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Ps2Scene.Scene;
 
-public sealed class Ps2SceneFileValidationTests
+public sealed class Ps2SceneFileValidationTests(TestPaths paths)
 {
     [Fact]
     public void Parse_NegativeChildCount_Throws()
@@ -55,6 +55,87 @@ public sealed class Ps2SceneFileValidationTests
         var group = Assert.Single(scene.MeshGroups);
         var mesh = Assert.Single(group.Meshes);
         Assert.Empty(mesh.Vertices);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Parse_TellsTheTextureCoordinatesOfASkinFromWhereTheFileEnds(bool hasFloats)
+    {
+        var scene = Ps2SceneFile.Parse(BuildSkin(hasFloats));
+
+        var vertices = Assert.Single(Assert.Single(scene.MeshGroups).Meshes).Vertices;
+        Assert.Equal(3, vertices.Length);
+        Assert.All(vertices, static vertex =>
+        {
+            Assert.Equal((0.25f, 0.5f), (vertex.U, vertex.V));
+            Assert.Equal((1f, 2f, 3f), (vertex.Position.X, vertex.Position.Y, vertex.Position.Z));
+        });
+    }
+
+    [CorpusFact]
+    public void Parse_ReadsEveryModelOfTheDemoOnUndergroundsDisc()
+    {
+        Assert.SkipWhen(paths.SampleBuildsDir is null, "The sample builds are unavailable.");
+        var demo = Path.Combine(paths.SampleBuildsDir!, paths.ResolveBuildName("Tony Hawk's Underground (2003-10-2, PS2 - Final)"), "MTX");
+        Assert.SkipUnless(Directory.Exists(demo), "The demo is unavailable.");
+        var (count, negative, outside) = (0, 0, 0);
+        foreach (var data in new[] { "*.skin.ps2", "*.mdl.ps2" }.SelectMany(kind => Directory.EnumerateFiles(demo, kind, SearchOption.AllDirectories))
+                     .Select(File.ReadAllBytes).Where(Ps2SceneFile.IsPs2Scene))
+        {
+            count++;
+            foreach (var mesh in Ps2SceneFile.Parse(data).MeshGroups.SelectMany(static group => group.Meshes)
+                         .Where(static mesh => (mesh.MeshFlags & Ps2MeshFlags.Skinned) != 0))
+            {
+                // Weights below zero and corners far outside the stored sphere are those of a wrong layout.
+                negative += mesh.Vertices.Count(static vertex => Math.Min(vertex.BoneWeight0, Math.Min(vertex.BoneWeight1, vertex.BoneWeight2)) < -0.01f);
+                var (middle, radius) = (new System.Numerics.Vector3(mesh.BoundingSphere.X, mesh.BoundingSphere.Y, mesh.BoundingSphere.Z), mesh.BoundingSphere.W);
+                outside += mesh.Vertices.Count(vertex => System.Numerics.Vector3.Distance(vertex.Position, middle) > radius + 0.5f);
+            }
+        }
+
+        Assert.Equal((709, 0, 0), (count, negative, outside));
+    }
+
+    // One mesh of a skin with three corners and an empty table of parts.
+    private static byte[] BuildSkin(bool hasFloats)
+    {
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        foreach (var word in new[] { 5, 6, 1, 0, 1, 1, 0x11, 1, 0x22, 0, 0, 0, 0 })
+        {
+            writer.Write(word);
+        }
+
+        writer.Write(new byte[16]); // sphere
+        writer.Write(0x33); // material
+        writer.Write(0x17); // texture, colours, normals, skinned
+        writer.Write(new byte[40 + 8]); // bounds, pass and material name
+        writer.Write(3);
+        for (var i = 0; i < 3; i++)
+        {
+            if (hasFloats)
+            {
+                writer.Write(0.25f);
+                writer.Write(0.5f);
+            }
+            else
+            {
+                writer.Write((short)1024);
+                writer.Write((short)2048);
+            }
+
+            writer.Write(0x80808080);
+            writer.Write(new byte[4 + 4 + 4]); // normal, weights, joints
+            foreach (var place in new short[] { 16, 32, 48, 0 })
+            {
+                writer.Write(place);
+            }
+        }
+
+        writer.Write(0);
+        writer.Flush();
+        return stream.ToArray();
     }
 
     private static byte[] BuildMinimalScene(int vertexCount)
