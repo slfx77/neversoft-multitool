@@ -1,8 +1,7 @@
 #if WINDOWS_GUI
 using System.Runtime.InteropServices;
-using Microsoft.UI.Dispatching;
-using Microsoft.UI.Xaml;
 using NeversoftMultitool.CLI;
+using Slfx77.Multitool.WinUI.Shell;
 using WinRT;
 using UnhandledExceptionEventArgs = System.UnhandledExceptionEventArgs;
 
@@ -27,24 +26,15 @@ public static class GuiEntryPoint
     /// <returns>Zero after the application exits, or one when it failed to start.</returns>
     /// <remarks>
     ///     The window closes itself at the plan's deadline. If the UI thread cannot, a watchdog ends the process with
-    ///     exit code 3 after a grace period; rows already written stay on disk. The caller's synchronization context
-    ///     is restored afterwards, because the application's own context cannot run anything once its queue has ended.
+    ///     exit code 3 after a grace period; rows already written stay on disk.
     /// </remarks>
     internal static int RunViewerTiming(ViewerTimingStartup startup)
     {
         ArgumentNullException.ThrowIfNull(startup);
         App.ViewerTiming = startup;
-        var callerContext = SynchronizationContext.Current;
         using var watchdog = new Timer(static _ => EndAfterDeadline(), null,
             startup.Plan.Deadline + ViewerTimingPlan.WatchdogGrace, Timeout.InfiniteTimeSpan);
-        try
-        {
-            return Start();
-        }
-        finally
-        {
-            SynchronizationContext.SetSynchronizationContext(callerContext);
-        }
+        return Start();
     }
 
     /// <summary>Ends a viewer-timing process whose window missed its own deadline.</summary>
@@ -66,14 +56,7 @@ public static class GuiEntryPoint
         {
             Console.WriteLine("[NeversoftMultitool] Starting GUI mode...");
             ComWrappersSupport.InitializeComWrappers();
-            Application.Start(p =>
-            {
-                _ = p;
-                var context = new DispatcherQueueSynchronizationContext(
-                    DispatcherQueue.GetForCurrentThread());
-                SynchronizationContext.SetSynchronizationContext(context);
-                _ = new App();
-            });
+            WindowSynchronizationContext.Start(() => _ = new App());
 
             return 0;
         }
