@@ -20,6 +20,8 @@ internal static class Ps2WorldzoneQbNodeResolver
     private static readonly uint OutdoorGroup = QbKeyHash.HashLower("outdoor");
     private static readonly uint CreatedAtStartFlag = QbKeyHash.HashLower("CreatedAtStart");
     private static readonly uint AbsentInNetGamesFlag = QbKeyHash.HashLower("AbsentInNetGames");
+    // How the name of a zone's script file ends.
+    private const string ZoneScripts = "_scripts";
     private static readonly uint OccluderFlag = QbKeyHash.HashLower("occluder");
     private static readonly uint CreatedFromVariableKey = QbKeyHash.HashLower("createdfromvariable");
     private static readonly uint CreatedFromTodKey = QbKeyHash.HashLower("createdfromtod");
@@ -109,7 +111,40 @@ internal static class Ps2WorldzoneQbNodeResolver
             gates.Remove(checksum);
         }
 
+        ApplyStartScripts(pakBytes, typedEntries, gates, token);
         return gates;
+    }
+
+    // A zone's scripts are a file of another type than its nodes.
+    private static void ApplyStartScripts(byte[] package, IReadOnlyList<(uint TypeHash, ArchiveEntry Entry)> entries,
+        Dictionary<uint, Ps2WorldzoneNodeGates> gates, CancellationToken token)
+    {
+        foreach (var (_, entry) in entries)
+        {
+            if (!TryGetOwnerName(entry.Name, out var file) || !file.EndsWith(ZoneScripts, StringComparison.OrdinalIgnoreCase) ||
+                !TryReadEntry(package, entry, out var data))
+            {
+                continue;
+            }
+
+            QbFile scripts;
+            try
+            {
+                scripts = QbFile.Parse(data, entry.FullName);
+            }
+            catch (Exception exception) when (IsOptionalQbParseFailure(exception))
+            {
+                continue;
+            }
+
+            foreach (var (node, state) in ZoneStartScript.Read(scripts, file[..^ZoneScripts.Length], token))
+            {
+                if (gates.TryGetValue(node, out var gate) && gate.IsScripted)
+                {
+                    gates[node] = state == 0 ? gate with { CreatedAtStart = true } : gate with { CreatedFromVariable = state };
+                }
+            }
+        }
     }
 
     private static void CollectLevelGeometryGates(

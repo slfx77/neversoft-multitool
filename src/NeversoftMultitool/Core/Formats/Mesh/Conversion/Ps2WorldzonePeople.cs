@@ -44,7 +44,7 @@ internal static class Ps2WorldzonePeople
             Source = ModelVisibilityGroupSource.TriggerCondition,
             SourceReference = $"nodes of the class Pedestrian ({people.Count} nodes)"
         });
-        var scripted = people.Count(static person => Ps2WorldzoneVisibility.IsScripted(person.Gates));
+        var scripted = people.Count(static person => person.Gates.IsScripted);
         if (scripted > 0)
         {
             document.VisibilityGroups.Add(new ModelVisibilityGroup

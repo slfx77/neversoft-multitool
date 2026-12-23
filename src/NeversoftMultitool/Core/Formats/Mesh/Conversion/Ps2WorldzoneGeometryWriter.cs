@@ -88,7 +88,8 @@ internal static class Ps2WorldzoneGeometryWriter
             var people = document.NativeSource is Ps2WorldzoneNativeSource
                 ? Ps2WorldzonePeds.Read(pakBytes, typedEntries, token)
                 : [];
-            var visibility = new Ps2WorldzoneVisibility(document, nodeGates.Values,
+            var visibility = new Ps2WorldzoneVisibility(document,
+                [.. nodeGates.Where(gate => !nodes.Copies.ContainsKey(gate.Key)).Select(static gate => gate.Value)],
                 [.. ownModels.Values, .. sharedModels.Select(static shared => shared.Model)], visibilityOverrides, isNetworkArchive, token,
                 people.Select(static person => person.Gates));
 
@@ -120,7 +121,7 @@ internal static class Ps2WorldzoneGeometryWriter
             string? ExcludeReason(Ps2GeomLeaf leaf)
             {
                 var gate = GateFor(leaf);
-                if (gate is not null && visibility.ExcludeReason(gate) is { } reason)
+                if (gate is not null && visibility.ExcludePartReason(gate) is { } reason)
                 {
                     return reason;
                 }

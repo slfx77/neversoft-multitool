@@ -26,7 +26,8 @@ public sealed class Ps2WorldzoneDebugDumpTests(TestPaths paths)
         "transparent_picture",
         "local_space_no_bone_placements",
         "absent_in_net_games",
-        "variant_state_disabled"
+        "variant_state_disabled",
+        "created_by_script"
     ];
 
     [CorpusFact]

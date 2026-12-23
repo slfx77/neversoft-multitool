@@ -17,4 +17,8 @@ public sealed record Ps2WorldzoneNodeGates(
     uint CreatedFromVariable,
     uint CreatedFromTod,
     bool AbsentInNetGames,
-    bool IsOccluder = false);
+    bool IsOccluder = false)
+{
+    /// <summary>Whether only a script creates what the node has: it is not there from the start and waits for no story state.</summary>
+    internal bool IsScripted => !CreatedAtStart && CreatedFromVariable == 0 && CreatedFromTod == 0;
+}

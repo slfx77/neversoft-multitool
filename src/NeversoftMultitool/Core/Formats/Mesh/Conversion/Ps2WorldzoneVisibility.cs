@@ -15,10 +15,14 @@ internal sealed class Ps2WorldzoneVisibility
     /// <summary>The switch for the models that only a script creates, such as the cars of one goal.</summary>
     internal const string ScriptedModelsId = "thaw.scripted-models";
 
+    /// <summary>The switch for the parts of the level that only a script creates, such as the broken state of a sign.</summary>
+    internal const string ScriptedPartsId = "thaw.scripted-parts";
+
     /// <summary>How the switch for a kind of item begins, such as the letters to collect.</summary>
     internal const string ItemsIdPrefix = "thaw.items.";
 
     private readonly bool _isNetworkArchive;
+    private readonly bool _showsScriptedParts;
     private readonly HashSet<uint> _storyStates = [];
     private readonly HashSet<string> _shownModels = [];
 
@@ -31,7 +35,7 @@ internal sealed class Ps2WorldzoneVisibility
     /// <param name="token">Cancels the reading of the story's first state.</param>
     /// <param name="people">When the zone's people are there.</param>
     /// <param name="storySource">The zone's package, when the document does not name it.</param>
-    internal Ps2WorldzoneVisibility(ModelDocument document, IEnumerable<Ps2WorldzoneNodeGates> sectors,
+    internal Ps2WorldzoneVisibility(ModelDocument document, IReadOnlyCollection<Ps2WorldzoneNodeGates> sectors,
         IReadOnlyCollection<PlacedModel> models, IReadOnlyDictionary<string, bool>? choices, bool isNetworkArchive, CancellationToken token,
         IEnumerable<Ps2WorldzoneNodeGates>? people = null, AssetSource? storySource = null)
     {
@@ -41,7 +45,22 @@ internal sealed class Ps2WorldzoneVisibility
         AddStoryStates(document,
             [.. sectors, .. nodes.Select(static node => node.Gates), .. (people ?? []).Where(gates => !isNetworkArchive || !gates.AbsentInNetGames)],
             choices, storySource ?? (document.NativeSource as Ps2WorldzoneNativeSource)?.Source, token);
-        foreach (var group in nodes.Where(static node => IsScripted(node.Gates)).GroupBy(static node => ScriptedId(node.Model))
+        var scriptedParts = sectors.Count(gates => gates is { IsScripted: true, IsOccluder: false } && !(isNetworkArchive && gates.AbsentInNetGames));
+        if (scriptedParts > 0)
+        {
+            _showsScriptedParts = choices?.GetValueOrDefault(ScriptedPartsId) == true;
+            document.VisibilityGroups.Add(new ModelVisibilityGroup
+            {
+                Id = ScriptedPartsId,
+                Label = "Level parts that a script creates",
+                DefaultEnabled = false,
+                IsEnabled = _showsScriptedParts,
+                Source = ModelVisibilityGroupSource.TriggerCondition,
+                SourceReference = $"nodes without CreatedAtStart ({scriptedParts} nodes)"
+            });
+        }
+
+        foreach (var group in nodes.Where(static node => node.Gates.IsScripted).GroupBy(static node => ScriptedId(node.Model))
                      .OrderBy(static group => group.Key, StringComparer.Ordinal))
         {
             var isShown = choices?.GetValueOrDefault(group.Key) == true;
@@ -78,12 +97,17 @@ internal sealed class Ps2WorldzoneVisibility
         return gates.CreatedFromVariable != 0 && !_storyStates.Contains(gates.CreatedFromVariable) ? "variant_state_disabled" : null;
     }
 
+    /// <summary>Why a part of the level is not there, or null when it is or only the time of day decides.</summary>
+    /// <param name="gates">When the part is there.</param>
+    internal string? ExcludePartReason(Ps2WorldzoneNodeGates gates) =>
+        ExcludeReason(gates) ?? (gates.IsScripted && !_showsScriptedParts ? "created_by_script" : null);
+
     /// <summary>The places where a model stands.</summary>
     /// <param name="model">The model.</param>
     internal List<(Vector3 Position, Quaternion Rotation)> Places(PlacedModel model)
     {
         var showsScripted = _shownModels.Contains(ScriptedId(model.Model));
-        return [.. model.Nodes.Where(node => ExcludeReason(node.Gates) is null && (showsScripted || !IsScripted(node.Gates)))
+        return [.. model.Nodes.Where(node => ExcludeReason(node.Gates) is null && (showsScripted || !node.Gates.IsScripted))
             .Select(static node => (node.Position, node.Rotation))];
     }
 
@@ -91,11 +115,7 @@ internal sealed class Ps2WorldzoneVisibility
     /// <param name="gates">When they are there.</param>
     /// <param name="showsScripted">Whether those that only a script creates are shown.</param>
     internal bool IsThere(Ps2WorldzoneNodeGates gates, bool showsScripted) =>
-        ExcludeReason(gates) is null && (showsScripted || !IsScripted(gates));
-
-    /// <summary>Whether only a script creates what a node has: it is not there from the start and waits for no story state.</summary>
-    internal static bool IsScripted(Ps2WorldzoneNodeGates gates) =>
-        gates is { CreatedAtStart: false, CreatedFromVariable: 0, CreatedFromTod: 0 };
+        ExcludeReason(gates) is null && (showsScripted || !gates.IsScripted);
 
     private static string ScriptedId(string model) =>
         LevelItems.Find(model) is { Folder: var folder } ? ItemsIdPrefix + folder : ScriptedModelsId;

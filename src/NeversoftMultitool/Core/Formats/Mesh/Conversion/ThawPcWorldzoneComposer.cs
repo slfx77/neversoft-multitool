@@ -48,7 +48,8 @@ internal static class ThawPcWorldzoneComposer
         var nodes = Ps2WorldzonePlacedModels.Read(package, entries, token);
         var models = FindModels(request.Source, package, entries, nodes.Models, token);
         var people = Ps2WorldzonePeds.Read(package, entries, token);
-        var visibility = new Ps2WorldzoneVisibility(document, gates.Values, [.. models.Select(static model => model.Nodes)],
+        var visibility = new Ps2WorldzoneVisibility(document,
+            [.. gates.Where(gate => !nodes.Copies.ContainsKey(gate.Key)).Select(static gate => gate.Value)], [.. models.Select(static model => model.Nodes)],
             request.VisibilityOverrides, isNetwork, token, people.Select(static person => person.Gates), request.Source);
 
         AppendSky(document, WorldzoneSky.TryRead(request.Source, package, entries, request.WorldzoneTimeOfDay, token), request.WorldzoneScale, token);
@@ -190,7 +191,7 @@ internal static class ThawPcWorldzoneComposer
             return true;
         }
 
-        if (visibility.ExcludeReason(gate) is not null)
+        if (visibility.ExcludePartReason(gate) is not null)
         {
             return false;
         }
@@ -226,7 +227,7 @@ internal static class ThawPcWorldzoneComposer
         // What is copied stands only where its copies are.
         foreach (var sector in level.Scene.Sectors)
         {
-            if (nodes.Copies.TryGetValue(sector.Checksum, out var copies) && isShown(sector.Checksum))
+            if (nodes.Copies.TryGetValue(sector.Checksum, out var all) && all.Where(copy => isShown(copy.Name)).ToList() is { Count: > 0 } copies)
             {
                 var alone = level.Scene.Sectors.ToDictionary(static other => other, static _ => (Matrix4x4?)null,
                     (IEqualityComparer<XbxSector>)ReferenceEqualityComparer.Instance);
